@@ -32,6 +32,7 @@ export function cityTabs(receive:(event:TabEvent)=>void,snapshot?:()=>Strike[]){
       return
     }
     const event=decode(raw)
+    if(event?.type==='chat')delete event.view
     // Only a validated position admits a peer. Match the relay's 12-player limit.
     if(!event||event.type==='fireworks-request'||event.type==='report'||event.type==='badge'||event.type==='moderate'||!seen.has(peer)&&(event.type!=='pose'||seen.size>=11))return
     seen.set(peer,Date.now())

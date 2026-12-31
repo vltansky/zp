@@ -27,6 +27,7 @@ export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>s
   const wheel=()=>{(el('model') as HTMLSelectElement).selectedIndex=p.model}
   function done(){
     seat=from=undefined
+    p.coat=undefined
     p.ride=undefined
   }
   // The seat is gone and nobody has placed the player yet.
@@ -66,6 +67,7 @@ export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>s
       const to:PeerCraft={...pose.hull!,kind,x,y,z,yaw,speed:0,turn:0,places:[]}
       if(!p.craft?.join({kind,index},to,p))return false
     }
+    if(lift.kind==='car')p.coat=pose.coat??0
     seat={name:lift.name,kind:lift.kind,place:lift.place,self:self()}
     from=pose;speed=0;still();motion.at=performance.now()
     p.ride={step,end}
@@ -98,8 +100,10 @@ export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>s
   }
   function take(why:string){
     if(!seat)return
-    const {kind,mates}=seat
+    const {kind,mates}=seat,{coat}=p
     done()
+    // The car stays the one they sat in, colour and all.
+    p.coat=coat
     // They were here already: no greeting may cover the news below.
     company=new Map(mates?.map(m=>[m.name,m.place]))
     count=-300
@@ -138,6 +142,7 @@ export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>s
       if(from&&!pose.jump)track(motion,from,pose,now)
       else{still();motion.at=now}
       from=pose
+      if(seat.kind==='car')p.coat=pose.coat??0
       if(pose.model>=0&&pose.model!==p.model){p.model=pose.model;wheel()}
     },
     // The connection is closing: nobody will move this vehicle any more.

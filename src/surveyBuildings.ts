@@ -1,3 +1,5 @@
+import {borodynskyiPanels} from './borodynskyiPanels.ts'
+import {kosmosWalls} from './kosmosPanels.ts'
 import {tr} from './i18n.ts'
 import {buildingStyle,photographedWall,type BlockWall} from './buildingStyle.ts'
 import {countedFloors} from './countedFloors.ts'
@@ -9,7 +11,8 @@ import type {Building,Place,Point} from './types.ts'
 // The model gets these four storey counts from other inputs.
 const observedFloors=new Map([...countedFloors,[60905855,5] as const,[164041840,3] as const,[195056869,3] as const,[195056695,5] as const])
 // Text records in centralnyi-towers and muravchenka-7 date the lookup, not a photograph.
-const records=new Set([115330946,115330947,115330955,117092384,117092411,163207059])
+const series=new Set(borodynskyiPanels)
+const records=new Set([...series,...kosmosWalls.map(([id])=>id),191695960,115330946,115330947,115330955,117092384,117092411,163207059])
 const estimates=new Map([
   [115330955,tr('В оголошеннях вказано 11 або 12 поверхів.')],
   [60908530,tr('Кількість поверхів на панорамі приблизна.')],
@@ -21,9 +24,9 @@ const estimates=new Map([
 const hidden=new Set([60905911,60905809,60905903,60905906,60905831])
 const walls:Record<BlockWall,string>={brick:tr('Цегла'),panel:tr('Панелі'),render:tr('Штукатурка або облицювання')}
 export function observations(way:number){
-  const wall=photographedWall.get(way),levels=observedFloors.get(way)
+  const wall=series.has(way)?'panel':photographedWall.get(way),levels=observedFloors.get(way)
   return {wall,levels:hidden.has(way)?null:levels,uncertain:estimates.has(way),
-    captured:records.has(way)?'2026-12':way===475603812?'2011':'2016-08'}
+    captured:records.has(way)?'2026-12':way===98942005?'2021-09':way===475603812?'2011':'2016-08'}
 }
 
 export function surveyHouses(buildings:Building[],index:Pick<AddressData,'streets'|'addresses'>){
@@ -35,7 +38,7 @@ export function surveyHouses(buildings:Building[],index:Pick<AddressData,'street
   const houses:Place[]=[]
   for(const b of buildings){
     const way=b.id
-    if(!photographedWall.has(way)&&!observedFloors.has(way)&&!hidden.has(way))continue
+    if(!series.has(way)&&!photographedWall.has(way)&&!observedFloors.has(way)&&!hidden.has(way))continue
     const p:Point=[0,0]
     for(const [x,z] of b.p){p[0]+=x/b.p.length;p[1]+=z/b.p.length}
     const name=way===60908530?tr('Головпоштамт'):names.get(way)??tr('Контур ')+way
@@ -55,6 +58,7 @@ export function compareHouse(b:Building){
     rows.push([tr('Поверхи'),shown,String(style.levels)])
   }
   const date=o.captured==='2026-12'?tr('Дані перевірено у грудні 2026'):
+    o.captured==='2021-09'?tr('Світлина · вересень 2021'):
     tr('Панорама')+' · '+(o.captured==='2011'?tr('2011 рік'):tr('серпень 2016'))
   return {rows,note:estimates.get(b.id),date,estimated:o.uncertain||o.levels===null}
 }

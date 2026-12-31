@@ -48,7 +48,13 @@ const ownFront=b=>b.id===9298377||b.id===1464310031||buildingStyle(b).stall
 //   Корчма: khortytsia/horseTheatre log tavern behind the palisade.
 //   МЕБЛІЙОН: anholenko.ts draws glass sheets and the sign over its double doors (d01be965).
 // The two beach cafes use the pavilion shell and its own glazed bays (centralBeach.ts).
+// At Kosmichna 119 the centre replaces the entire shell, including the mapped
+// car shop. Its glazed entrance is checked at all three distances in kosmos.spec.ts.
 const bespoke=new Map([[442483737,1434634361],[442483760,1434634368],[4314526192,49046997],[428980449,428980449],[91234451,91234451],
+  [5549746193,300505633],
+  // The two Amstor buildings and the Vavilon corner have their own complete
+  // facades (baburka.spec.ts and pisky.spec.ts), including the two tenant pins.
+  [99009369,99009369],[113385785,113385785],[112619600,112619600],[5241020821,112619600],[5241020822,112619600],
   [235295090,235295090],[622286970,60908461],[1111758542,769123812],
   [129558894,129558894],[4695440090,163559971],[4178302799,164367202],
   [102131678,102131678],[431675257,431675257],[300567272,300567272]])
@@ -59,8 +65,9 @@ const cafeFronts=new Map([['kinto',49046997],['virnyi',488736974]])
 // renderer has different tenants. Mesh checks need the visible bays.
 // The market and shopping centres use custom glazing. Their doors,
 // landings and glass are covered by borodynskyi{,Shops}.spec.ts.
-const borodynskyi=new Set([154151550,154157904,154151544,154151525,162870687,154151528])
-const grocerySigns=new Map([[162870687,[7,.19]],[154151544,[5,.51]]])
+const surveyedCentres=new Set([154151550,154157904,154151544,154151525,162870687,154151528,195056680])
+// Kosmichna 96 uses a custom shop door and a blue ATB sign on reversed edge 1.
+const grocerySigns=new Map([[195056680,[1,.4]],[162870687,[7,.19]],[154151544,[5,.51]]])
 const targets=[],mappedTargets=[]
 for(const b of city.buildings){
   const front=shopfronts.get(b)
@@ -101,7 +108,7 @@ for(const b of city.buildings){
       const target={id:b.id,u,v,width:shop.width,doorOffset:shopDoor(shop)-c,name:shop.name,lettering,owned,surveyed:own,mark:venue?.mark?markCell(venue.mark):chain&&!owned&&!own?cell(chain):undefined,photo:!!source.fascia,depth,x:a[0]+u*c-v*depth,z:a[1]+v*c+u*depth,node:source.node,period:periodTowers.get(source.node)===b.id,cell:room}
       mappedTargets.push(target)
       if(platform)continue
-      if(!borodynskyi.has(b.id)){targets.push(target);continue}
+      if(!surveyedCentres.has(b.id)){targets.push(target);continue}
       // The annex has neither a period Varus logo nor a separate cafe.
       // ATB and Silpo keep their atlas marks above the custom entrances.
       const sign=grocerySigns.get(b.id)

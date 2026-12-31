@@ -80,8 +80,9 @@ export function meter(send:Send){
   let total=0, started=false, idle=Infinity, seconds=0, frames=0, slow=0, worst=0
   let vehicle:string|undefined, view:string|undefined
   let script=0,effort:Effort|undefined
-  // Other players drawn nearby and online, as of the last frame. Unknown outside the shared city.
-  let near:number|undefined,others=0,nearSum=0,othersSum=0
+  // Other players drawn nearby, those of them drawn in full, and online, as of the
+  // last frame. Unknown outside the shared city.
+  let near:number|undefined,whole=0,others=0,nearSum=0,wholeSum=0,othersSum=0
   const distance={walk:0,drive:0,ride:0}
   function flush(){
     if(!frames)return
@@ -89,19 +90,20 @@ export function meter(send:Send){
       drive_m:+distance.drive.toFixed(2),ride_m:+distance.ride.toFixed(2),fps:Math.round(frames/seconds),
       slow_s:+slow.toFixed(3),worst_ms:Math.round(worst*1000),...vehicle&&{vehicle},...view&&{view},
       ...effort&&{script_ms:+(1000*script/frames).toFixed(1),pixel_step:effort.steps[0],relief:effort.steps[1]},
-      ...near!==undefined&&{near:+(nearSum/seconds).toFixed(1),online:Math.round(othersSum/seconds)}})
-    nearSum=othersSum=script=seconds=frames=slow=worst=distance.walk=distance.drive=distance.ride=0
+      ...near!==undefined&&{near:+(nearSum/seconds).toFixed(1),near_full:+(wholeSum/seconds).toFixed(1),online:Math.round(othersSum/seconds)}})
+    nearSum=wholeSum=othersSum=script=seconds=frames=slow=worst=distance.walk=distance.drive=distance.ride=0
   }
   return {
     flush,
     input(){idle=0},
-    crowd(now?:number,online=0){
+    crowd(now?:number,online=0,full=0){
       // One record is either solo or shared, so losses divide by the right play time.
       if((now===undefined)!==(near===undefined))flush()
       near=now
       others=online
+      whole=full
     },
-    company:():Record<string,number>=>near===undefined?{}:{near,online:others},
+    company:():Record<string,number>=>near===undefined?{}:{near,near_full:whole,online:others},
     frame(dt:number,active:boolean,meters:number,mode:Mode,by?:string,quality?:string,now?:Effort){
       if(!active||dt<=0){flush();return}
       // One record holds one vehicle and one picture quality, so time adds up by either.
@@ -120,6 +122,7 @@ export function meter(send:Send){
       seconds+=dt
       frames++
       nearSum+=(near??0)*dt
+      wholeSum+=whole*dt
       othersSum+=others*dt
       effort=now
       if(now)script+=now.script
@@ -175,17 +178,43 @@ export function connectionMeter(send:Send,watch?:(online:boolean)=>void){
 export function loadingMeter(send:Send){
   let done=false, stage='open', percent=0, began=0, starter=0
   let graphics='normal',retry=0
+  const spent=new Map<string,number>()
+  let step='',mark=0,away=false,hidden=0
   const status=()=>({stage,percent,starter,graphics,retry})
+  // Charge the time since the last mark to the step on screen, or to the
+  // background: a hidden page draws no frames, so its wait is not slowness.
+  function charge(now:number){
+    if(step){
+      if(away)hidden+=now-mark
+      else spent.set(step,(spent.get(step)??0)+now-mark)
+    }
+    mark=now
+  }
+  function steps(now:number):Record<string,number>{
+    charge(now)
+    const out:Record<string,number>={}
+    for(const [name,ms] of spent)out[name+'_ms']=Math.round(ms)
+    if(step)out.hidden_ms=Math.round(hidden)
+    return out
+  }
   return {
-    at(next:string,n:number,since=0){stage=next;percent=n;began=since},
-    status,
+    at(next:string,n:number,since=0,now=performance.now()){
+      charge(now)
+      // The percentages are the progress() calls in main.ts.
+      step=next!=='city'?'':n<72?'files':n<92?'scene':n<95?'shaders':n<98?'arrivals':'reveal'
+      stage=next;percent=n;began=since
+    },
+    status,steps,
+    back(now:number){charge(now);away=false},
     boot(low:boolean,reloaded:boolean){graphics=low?'low':'normal';retry=Number(reloaded)},
     street(){starter=1;send('zp_street',{graphics,retry})},
     ready(){done=true;stage='ready'},
     leave(now:number){
+      const times=steps(now)
+      away=true
       if(done)return
       done=true
-      send('zp_leave',{...status(),waited_ms:Math.round(now-began)})
+      send('zp_leave',{...status(),...times,waited_ms:Math.round(now-began)})
     }
   }
 }
@@ -288,6 +317,21 @@ function observe(send:Send){
   return {reveal,expose}
 }
 
+// In-app browsers throw into the page, often as it closes, without an error object.
+// Send a fixed word for the message and the script, never their text or address.
+export function blankError(e:{message?:string,filename?:string,lineno?:number,colno?:number},page:string){
+  const text=e.message??'',file=e.filename??''
+  const kind=!text?'none':/^Script error/i.test(text)?'script':/ResizeObserver loop/.test(text)?'resize':
+    /\bJava (?:object|bridge|exception)/i.test(text)?'java':
+    text.match(/^(?:Uncaught )?((?:Type|Range|Reference|Syntax|Security)?Error)\b/)?.[1]??'other'
+  let from='none'
+  if(file)try{
+    const url=new URL(file),home=new URL(page)
+    from=url.origin!==home.origin?'foreign':url.pathname===home.pathname?'page':'own'
+  }catch{from='foreign'}
+  return `blank ${kind} ${from} ${Number(e.lineno)||0}:${Number(e.colno)||0}`
+}
+
 const campaignFields=['utm_source','utm_medium','utm_campaign','utm_content','utm_term']
 
 function attribution(referrer:string,get:(key:string)=>unknown){
@@ -318,6 +362,52 @@ function sessionAttribution(params:URLSearchParams,persist:boolean){
   return first
 }
 
+// The family only, never a version. Browsers built on Chrome or Safari open pages
+// ahead in their own ways, so the ones that name themselves count as other.
+function browserFamily(agent:string){
+  return /Edg|OPR\/|OPiOS|OPT\/|SamsungBrowser|YaBrowser|Vivaldi|DuckDuckGo|Ddg\//.test(agent)?'other':
+    /Firefox\/|FxiOS/.test(agent)?'firefox':
+    /Chrome\/|CriOS/.test(agent)?'chrome':
+    /Version\/[\d.]+ .*Safari\//.test(agent)?'safari':'other'
+}
+
+// How this page came to be: enough to tell a browser reloading a background tab
+// from a person, a frame or our own reload. Read before the attribution is saved,
+// or every tab would look seen. The reload guards need the same tab storage.
+function arrival(){
+  const type=(globalThis.performance?.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming|undefined)?.type??''
+  let tab_seen='blocked'
+  try{tab_seen=sessionStorage.getItem('zp-attribution')==null?'no':'yes'}catch{/* Storage blocked. */}
+  return {
+    nav:/^(navigate|reload|back_forward|prerender)$/.test(type)?type:'unknown',
+    shown:(document as Document&{prerendering?:boolean}).prerendering?'prerender':document.hidden?'hidden':'visible',
+    framed:window.top===window?'no':'yes',
+    tab_seen
+  }
+}
+
+// Keep one ID for 30 days. Failures retain the run ID without exposing exception details.
+function browserIdentity(run:string){
+  const key='zp-analytics'
+  let failure='read_failed'
+  try{
+    const saved=localStorage.getItem(key)
+    const [id,expiry]=saved?.split(':')??[]
+    const valid=/^[a-f0-9-]{36}$/.test(id)&&Number.isFinite(Number(expiry))
+    const now=Date.now()
+    if(valid&&Number(expiry)>now)return {distinct_id:id,id_storage:'reused'}
+    failure='write_failed'
+    const value=run+':'+(now+30*86400000)
+    localStorage.setItem(key,value)
+    // Verify new writes only. A mismatch can also mean another tab wrote concurrently.
+    failure='verify_failed'
+    if(localStorage.getItem(key)===value){
+      return {distinct_id:run,id_storage:saved==null?'created':valid?'rotated':'replaced'}
+    }
+  }catch{/* Storage is optional even when reading the browser property throws. */}
+  return {distinct_id:run,id_storage:failure}
+}
+
 function connect(){
   // Wix resolves both public links to /zp/index.html before the game starts.
   if(typeof window==='undefined'||!/^https:\/\/(www\.)?vltansky\.com\/zp(?:\/(?:index\.html)?)?$/.test(location.origin+location.pathname)
@@ -330,16 +420,14 @@ function connect(){
   // label even when testing the plain production URL without query parameters.
   const automation=mode==='automation'||navigator.webdriver?'yes':'no'
   const probe=mode==='probe'||automation==='yes'?'yes':'no'
+  const opened=arrival()
   const referral=sessionAttribution(params,probe==='no')
+  // Attribute this navigation, even in a tab with an earlier campaign.
+  // Never report the view hash, shared photo token or a sender identifier.
+  const via=params.get('via')
+  const photoSource=via==='photo'||via==='published'||via==='transfer'?via:undefined
   const run=crypto.randomUUID()
-  let distinct_id:string=run
-  // Rotate the anonymous browser ID after 30 days. Blocked storage falls back to one visit.
-  if(probe==='no')try{
-    const key='zp-analytics',saved=localStorage.getItem(key)
-    const [id,expiry]=saved?.split(':')??[]
-    if(/^[a-f0-9-]{36}$/.test(id)&&Number(expiry)>Date.now())distinct_id=id
-    else localStorage.setItem(key,run+':'+(Date.now()+30*86400000))
-  }catch{/* Private browsing. */}
+  const {distinct_id,id_storage}=probe==='no'?browserIdentity(run):{distinct_id:run,id_storage:undefined}
   const build=document.querySelector<HTMLScriptElement>('script[type=module][src]')?.src.match(/index-([\w-]+)\.js/)?.[1]??'unknown'
   // iPads report a Mac with a touch screen.
   const agent=navigator.userAgent??'',touch=navigator.maxTouchPoints??0
@@ -358,6 +446,9 @@ function connect(){
     try{
       const body=JSON.stringify({api_key:'phc_xfprmQ5xhrqHBfVScH6MFTGjxTUd7km2WDt9MbBU6rgQ',event,properties:{
         distinct_id,run,build,device,os,webview,dpr,probe,automation,coverage:1,run_ms:Math.round(globalThis.performance?.now()??0),$process_person_profile:false,$geoip_disable:true,
+        ...photoSource&&(event==='zp_open'||event==='zp_started'||event==='zp_first_move')&&{
+          photo_source:photoSource,photo_visitor:id_storage==='created'?'new':
+            id_storage==='reused'||id_storage==='rotated'?'returning':'unknown'},
         ...(event==='zp_open'||event==='zp_started'||event==='zp_play'?referral:{}),...data}})
       // POST survives navigation without cookies, a Referer header or a preflight.
       void fetch('https://us.i.posthog.com/i/v0/e/',{method:'POST',body,keepalive:true,
@@ -365,12 +456,12 @@ function connect(){
     }catch{/* Blocked analytics must never interrupt rendering. */}
   }
   const play=meter(send),lag=lagMeter(send),loading=loadingMeter(send),seen=new Set<string>()
-  function fault(issue:string,error?:unknown,resource=''){
+  function fault(issue:string,error?:unknown,resource='',hint=''){
     if(seen.size>=12)return
     // Keep the bundle position for debugging without arbitrary messages, chat or URLs.
     const detail=error instanceof Error?
       (error.constructor.name.match(/^[a-zA-Z]{1,32}$/)?.[0]??'Error')+' '+(error.stack?.match(/\.js:(\d+:\d+)/)?.[1]??''):
-      typeof error==='number'?String(error):''
+      typeof error==='number'?String(error):hint
     const key=issue+detail+resource
     if(seen.has(key))return
     seen.add(key)
@@ -392,7 +483,7 @@ function connect(){
   // Page-lifetime listeners register before game initialization and survive bfcache restores.
   const asset=assetMeter(send)
   window.addEventListener('error',e=>{
-    if(e.target===window)return fault('runtime',e.error)
+    if(e.target===window)return fault('runtime',e.error,'',blankError(e,location.href))
     // Never send asset paths, user text or arbitrary custom element names.
     const tag=(e.target as Element|null)?.tagName??''
     asset(tag==='SCRIPT'?'script':tag==='IMG'?'image':tag==='LINK'?'link':tag==='AUDIO'||tag==='VIDEO'?'media':'other','load',(e.target as HTMLLinkElement|null)?.rel)
@@ -403,10 +494,10 @@ function connect(){
   for(const type of ['keydown','pointerdown','touchstart'])window.addEventListener(type,play.input,{passive:true})
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden)away()
-    else{visibleSince=performance.now();watch()}
+    else{visibleSince=performance.now();loading.back(visibleSince);watch()}
   })
   window.addEventListener('pagehide',()=>{online=false;away()})
-  send('zp_open')
+  send('zp_open',{...opened,browser:browserFamily(agent),...id_storage&&{id_storage}})
   // A pong spanning a background pause measures browser suspension too.
   function pong(ms:number,now:number){
     if(!document.hidden&&now-ms>=visibleSince)lag.pong(ms,now)
@@ -422,9 +513,17 @@ function connect(){
     send('zp_stage',{stage:next})
   }
   return {...play,fault,asset,move:movementMeter(send),expose:controls.expose,
+    photoShare:(action:'attempt'|'handoff'|'cancel'|'failed'|'copy_link'|'copy_caption'|'copy_image'|'download'|'publish',
+      format:'original'|'post'|'story'|'reel',surface:'gallery'|'card'|'telegram'|'instagram',link:'photo'|'published'|'none'='none')=>
+      send('zp_photo_share',{action,format,surface,link}),
     confirmed:()=>send('zp_chat_confirmed',{sequence:++message}),lag,ping:check,pong,connection,
     loading:stage,street:loading.street,boot:loading.boot,used:choiceMeter(send),mission:missionMeter(send),
-    ready(began=0){loading.ready();controls.reveal();send('zp_ready',{...loading.status(),load_ms:Math.round(performance.now()-began)})}}
+    killed:(stage:string,seconds:number,sure:boolean,low:boolean)=>send('zp_killed',{stage,seconds,sure:Number(sure),graphics:low?'low':'normal'}),
+    ready(began=0){
+      const now=performance.now(),times=loading.steps(now)
+      loading.ready();controls.reveal()
+      send('zp_ready',{...loading.status(),...times,load_ms:Math.round(now-began)})
+    }}
 }
 
 function initialize(){

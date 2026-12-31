@@ -190,7 +190,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       if(roofline(b,building,ring,top,id===198796571?0x893f37:roof)==='flat')fallback(id)
     }
     if(id===lyceum79)lyceum79Tower(b,p,top,lod)
-    if(id===shevchenka24Id)shevchenka24Tower(b,p,y,bottom,lod)
+    if(id===shevchenka24Id)towerStone(group,b,'belvedere',y,lod<2,parts=>shevchenka24Tower(parts,p,y,bottom,lod))
     if(id===alefFront.id){
       const edge=alefFront.edge
       schoolRailing(new Face(p[edge+1],p[edge],b),elevation,lod)

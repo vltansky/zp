@@ -1,7 +1,9 @@
 /* Compact desktop HUD. Keep route and interaction prompts independent of the instruments. */
 .touchUi #hudOption,.compactHud.looking #cityChat:not(.writing) .cityBar{display:none}
 .compactHud #ui{background:linear-gradient(0deg,#0003,transparent 16%)}
-.compactHud:not(.passenger) #place.arrived{animation:streetName 3s both}
+/* The full desktop HUD already keeps the location visible. */
+body:not(.compactHud,.touchUi) #streetOption{display:none}
+.compactHud:not(.passenger,.keepStreet) #place.arrived{animation:streetName 3s both}
 .compactHud #place{max-width:min(38vw,440px);text-shadow:0 1px 4px #000,0 1px 10px #0009}
 .compactHud #name{font-size:1.1rem}
 .compactHud #addr{font-size:.83rem}

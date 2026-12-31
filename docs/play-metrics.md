@@ -5,7 +5,34 @@
 
 Одна загрузка страницы — `properties.run`, один анонимный браузер — `distinct_id`. Для связи с первым диалогом группируйте по паре этих полей. Для повторных визитов оставьте только второе. ID меняется через 30 дней, при недоступном хранилище на каждой загрузке. Сброс, несколько устройств, DNT, GPC и потеря событий смещают оценку. Личных профилей нет. Схема `coverage=1` отделяет новые события от старых. `run_ms` — время от начала навигации, включая фон. Порядок доставки не гарантирован.
 
+У обычного `zp_open` поле `id_storage` показывает результат работы с `zp-analytics`: `created` — новая запись, `reused` — повторное использование, `rotated` — истёк срок, `replaced` — замена повреждённой записи. Ошибки чтения (`read_failed`), записи (`write_failed`) и проверки записи (`verify_failed`, включая гонку вкладок) дают ID запуска. Доля ошибок — число запусков с этими тремя исходами среди запусков с известным результатом. Считайте по паре `distinct_id` и `run`. Старые сборки без поля исключайте. Успешная проверка не гарантирует сохранность между визитами.
+
+Поля `zp_open` о том, как открылась страница: `nav` — тип перехода (`navigate`, `reload`, `back_forward`, `prerender`, `unknown`), `shown` — `visible`, `hidden` или `prerender`, `framed` — страница внутри чужой рамки, `tab_seen` — нашла ли вкладка свою запись в `sessionStorage` (`yes`, `no`, `blocked`). `browser` — семейство браузера без версии: `safari`, `chrome`, `firefox`, `other` (Edge, Opera, Samsung и встроенные браузеры). Поля нужны для разбора повторных открытий: 31.12.2026 у двух игроков на Mac страница открывалась около раза в секунду по полчаса. У одного из них новые поля показали `navigate`, `hidden`, `no`, `no`: это не перезагрузка, а каждый раз новая скрытая страница. Кто её открывает, неизвестно. Такие открытия завышают `zp_open`, поэтому для долей и конверсий исключайте `shown='hidden'`. `reload` с `tab_seen=no` означал бы, что хранилище вкладки не сохраняется и защита от повторной перезагрузки не действует.
+
 Для разбивки по источнику используйте `utm_source`, а при его отсутствии — `referring_domain`. События `zp_open`, `zp_started` и `zp_play` сохраняют источник первого входа в рамках вкладки через `sessionStorage`. Если хранилище недоступно, источник фиксируется на одну загрузку. Поле `referrer` содержит только протокол HTTP(S), хост с портом и путь. Если браузер не передал пригодный адрес, оба поля источника перехода равны `direct`. Из адреса игры берутся только непустые `utm_source`, `utm_medium`, `utm_campaign`, `utm_content` и `utm_term` (до 200 символов каждое), даже при прямом входе.
+
+## Фото и новые игроки
+
+[Открыть SQL в PostHog US](https://us.posthog.com/project/829905/sql). За последние 30 дней считайте уникальные браузеры отдельно в каждом столбце. Один игрок мог и скопировать ссылку, и отправить файл. Не складывайте эти числа.
+
+```sql
+SELECT
+  uniqExactIf(distinct_id, event='zp_photo_share' AND properties.action='handoff') AS native_sharers,
+  uniqExactIf(distinct_id, event='zp_photo_share' AND properties.action IN ('copy_link','copy_caption')) AS link_copiers,
+  uniqExactIf(distinct_id, event='zp_photo_share' AND properties.action='publish') AS publishers,
+  uniqExactIf(distinct_id, event='zp_open' AND properties.shown='visible') AS photo_visitors,
+  uniqExactIf(distinct_id, event='zp_first_move') AS referred_players,
+  uniqExactIf(distinct_id, event='zp_first_move' AND properties.photo_visitor='new') AS new_players
+FROM events
+WHERE timestamp >= now() - INTERVAL 30 DAY
+  AND properties.probe='no'
+  AND (event='zp_photo_share' OR
+       (event IN ('zp_open','zp_first_move') AND properties.photo_source IN ('photo','published')))
+```
+
+- `zp_photo_share` фиксирует каждое действие. `attempt` — вызов системного меню, `handoff` — браузер подтвердил передачу, `cancel` и `failed` — отмена и ошибка. Ни один из этих исходов не доказывает публикацию в соцсети. Отдельные действия — `copy_image`, `copy_link`, `copy_caption`, `download` (запрос), `publish` (создание публичной ссылки). Поле `surface` указывает кнопку в игре, а не приложение получателя. `format` — исходный вариант, пост, история или ролик. `link` — тип приложенной ссылки или `none`.
+- На `zp_open`, `zp_started` и `zp_first_move` поле `photo_source` относится к текущему входу. Ссылки из альбома помечены `via=photo`, переход через публичное фото — `via=published`. Перенос на телефон через новый QR-код (`via=transfer`) исключён. Старые QR-коды неотличимы от публичных ссылок. Обычная ссылка из меню паузы и адрес, напечатанный на картинке, без метки.
+- `photo_visitor=new` означает, что именно при этом входе создана первая запись ID браузера. Возвраты и обновление ID дают `returning`, неизвестный статус — `unknown`. Для `new_players` требуется движение под управлением игрока в той же загрузке. Другая вкладка, перезагрузка до начала игры или потеря метки могут занизить число. На другом устройстве тот же человек может считаться новым. Исторические числа до выпуска восстановить нельзя.
 
 ## 1. Вход и поездка
 
@@ -56,6 +83,18 @@ FROM events WHERE event='zp_stage' AND properties.coverage=1
  AND properties.probe='no' AND properties.automation='no'
  AND timestamp>=today()-INTERVAL 8 DAY AND timestamp<now()-INTERVAL 1 DAY
 GROUP BY properties.device,properties.stage
+```
+
+Поля `files_ms` (до 72 %), `scene_ms` (72–91 %), `shaders_ms` (92–94 %), `arrivals_ms` (95–97 %) и `reveal_ms` (от 98 %) в `zp_ready` и `zp_leave` показывают, на что ушло время загрузки города. Считается только открытая страница, фон отдельно в `hidden_ms`. `load_ms` и `waited_ms` включают фон. Поля нет, если шаг не начался. В `zp_leave` последний шаг не закончен: его время — сколько игрок ждал, а не сколько шаг длится.
+
+```sql
+SELECT properties.os AS os, properties.webview AS webview, event, count() AS runs,
+ median(toFloat(properties.files_ms)) AS files, median(toFloat(properties.scene_ms)) AS scene,
+ median(toFloat(properties.shaders_ms)) AS shaders, median(toFloat(properties.arrivals_ms)) AS arrivals,
+ median(toFloat(properties.reveal_ms)) AS reveal
+FROM events WHERE event IN ('zp_ready','zp_leave') AND properties.device='phone' AND properties.files_ms IS NOT NULL
+ AND properties.probe='no' AND properties.automation='no' AND timestamp>now()-INTERVAL 1 DAY
+GROUP BY os,webview,event ORDER BY os,webview,event
 ```
 
 ## 3. Ресурсы и чат
@@ -128,7 +167,7 @@ GROUP BY cohort ORDER BY cohort
 
 ## 6. Потеря картинки и число игроков рядом
 
-`near` — сколько других игроков нарисовано в пределах 160 м, `online` — сколько других игроков в городе. В `zp_play` это среднее за отрезок, в `zp_fault` — значение последнего кадра. Вне общего города обоих полей нет, а отрезок `zp_play` относится либо к одиночной игре, либо к общему городу. Ноль означает, что рядом никого не было. Координаты и имена не отправляются.
+`near` — сколько других игроков нарисовано в пределах 160 м, `near_full` — сколько из них нарисовано полной моделью (на телефоне не больше четырёх, остальные стоят в общих партиях машин и прохожих, `src/peerCrowd.ts`; лодки и вертолёты сюда не входят), `online` — сколько других игроков в городе. В `zp_play` это среднее за отрезок, в `zp_fault` — значение последнего кадра. Вне общего города этих полей нет, а отрезок `zp_play` относится либо к одиночной игре, либо к общему городу. Ноль означает, что рядом никого не было. Координаты и имена не отправляются.
 
 Сравнивайте потери на минуту игры, а не их число: в толпе проводят разное время. Повторная потеря на той же странице не записывается. Сборки до 31 декабря 2026 года этих полей не отправляли, поэтому попадают в `solo or old build`. Связь с толпой не доказывает причину: сравните её отдельно по `os` и `build`.
 

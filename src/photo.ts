@@ -19,6 +19,8 @@ export class Photo {
   private album?:typeof import('./album.ts')
   private gallery?:InstanceType<typeof import('./photoGallery.ts').PhotoGallery>
   private card?:InstanceType<typeof import('./photoCard.ts').PhotoCard>
+  private thumbnail=''
+  private revision=0
   private since=0
   private aimed=''
   private camera:PerspectiveCamera
@@ -163,6 +165,9 @@ export class Photo {
     if(document.pointerLockElement)document.exitPointerLock()
     if(saved){
       this.gallery?.close();this.card?.hide()
+      this.revision++
+      URL.revokeObjectURL(this.thumbnail)
+      this.thumbnail=''
       sky.hour=saved.hour;sky.weather=saved.weather;sky.set()
       camera.fov=saved.fov;camera.updateProjectionMatrix()
       this.saved=undefined
@@ -216,9 +221,22 @@ export class Photo {
     ui.mode()
   }
   private async countShots(){
-    let shots=0
-    try{shots=await (await import('./photoStore.ts')).countPhotos()}catch{/* Blocked storage: the button works without a number. */}
-    field('openPhotoGallery').textContent=tr('Мої фото')+(shots?' · '+shots:'')
+    if(!this.active)return
+    const revision=++this.revision
+    const button=field('openPhotoGallery')
+    try{
+      const store=await import('./photoStore.ts')
+      const [shots,latest]=await Promise.all([store.countPhotos(),store.latestPhoto()])
+      if(revision!==this.revision)return
+      URL.revokeObjectURL(this.thumbnail)
+      button.textContent=tr('Мої фото')+(shots?' · '+shots:'')
+      if(latest){
+        const img=new Image()
+        img.alt=''
+        img.src=this.thumbnail=URL.createObjectURL(latest.blob)
+        button.prepend(img)
+      }
+    }catch{/* The album still opens if storage becomes available again. */}
   }
   private count(){
     const {album,found}=this.album!

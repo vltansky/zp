@@ -13,6 +13,7 @@ import type {Motorist,Traffic} from '../src/traffic.ts'
 import type {World} from '../src/geography.ts'
 import {Batch} from '../src/streetBatch.ts'
 import type {Player} from '../src/motion.ts'
+import {hexOf,paintCar} from '../src/carPaint.ts'
 
 // A plain lot with the game's own sun, sky, tone mapping and car finishes.
 // Each view frames one car (or a row) so shape and material changes can be
@@ -21,6 +22,7 @@ import type {Player} from '../src/motion.ts'
 //   &hour=14&dist=6.2&row=1
 //   &speed=60 rolls the cars in place at that many km/h (traffic and player)
 //   &cabin looks from the driver's seat (player)
+//   &colour=8 paints the car, see carPaint.ts (player)
 //   &page adds the street page's own contact decals under parked rows
 const q=new URLSearchParams(location.search)
 const mode=q.get('mode')??'traffic',model=+(q.get('model')??0)
@@ -98,6 +100,7 @@ if(mode==='traffic'){
   })
 }else{
   const car=fleet.choices[model]
+  paintCar(car,hexOf(+(q.get('colour')??0)))
   car.rotation.y=-Math.PI/2
   scene.add(car)
 }
@@ -127,7 +130,7 @@ if(mode==='player'&&q.has('cabin')){
   // &steer turns the wheel, &look and &tilt the driver's head, &lean rolls the car in a bend.
   const lean=+(q.get('lean')??0)
   if(lean)fleet.choices[model].rotation.z=lean
-  const p={model,drive:true,speed:speed||40/3.6,lean,roadContact:{suspension:{roll:0}},steer:+(q.get('steer')??0),view:+(q.get('look')??0),pitch:+(q.get('tilt')??0),gear:3,shiftTime:0,tank:{boost:0}} as unknown as Player
+  const p={model,coat:+(q.get('colour')??0),drive:true,speed:speed||40/3.6,lean,roadContact:{suspension:{roll:0}},steer:+(q.get('steer')??0),view:+(q.get('look')??0),pitch:+(q.get('tilt')??0),gear:3,shiftTime:0,tank:{boost:0}} as unknown as Player
   addEventListener('frame',()=>drive(p,camera,sky,1,performance.now()/1000,true))
 }
 

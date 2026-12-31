@@ -1,0 +1,14 @@
+{
+ "batch": "school85-osnovna",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "https://akzent.zp.ua/shkoly-zaporozhe-levogo-privodyat-v-poryadok-foto/",
+ "rights": "Akzent, reference only, not redistributed",
+ "captured": "2016-08",
+ "note": "Літній ремонт, серпень за датою публікації. Вхід і бічна стіна, див. docs/places/zavodskyi-schools.md.",
+ "items": [
+  {"way":1551796994,"fact":"levels","value":2,"note":"Два ряди вікон, над карнизом слухове вікно."},
+  {"way":1551796994,"fact":"wall","value":"brick","note":"Видно шви під світло-блакитною фарбою. Темніший цоколь."},
+  {"way":1551796994,"fact":"entrances","value":null,"note":"На першому фото білий портал. Кількість входів у всьому корпусі не видно."}
+ ]
+}

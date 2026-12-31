@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict'
 import {launch,loadGame,standalone} from './harness.mjs'
 import {previewServer} from './servers.mjs'
-import {flatten,load} from './cityFacts.mjs'
+import {surveyObservations} from './surveyObservations.mjs'
 
-// Match the inspection batches in surveyBuildings.spec.ts independently of the rendered options.
-const batches=new Set(['block-walls','floors-disagreement','kosmichna-98','sobornyi-depth','centralnyi-towers','muravchenka-7'])
-const expectedHouses=[...new Set(flatten(load().filter(b=>batches.has(b.batch))).map(o=>'b'+o.way))].sort()
+const expectedHouses=[...new Set(surveyObservations.map(o=>'b'+o.way))].sort()
 const server=await previewServer()
 try{
   const browser=await launch()

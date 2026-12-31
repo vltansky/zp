@@ -6,6 +6,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {loadModel} from './models.ts'
 import {coat,plate} from './carFinish.ts'
+import {factoryPaint} from './carPaint.ts'
 import {fleetPlates} from './regPlates.ts'
 import type {Pool,Stage} from './busFleet.ts'
 import {carErrors,farthest,scheduleLods} from './vehicleLod.ts'
@@ -304,7 +305,8 @@ function snapshot(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
   }
   car.traverse(o=>{
     if(!(o instanceof T.Mesh)||o.userData.ownerAccessory)return
-    const m=o.material as T.MeshStandardMaterial
+    // A player may have painted their own car already.
+    const m=factoryPaint(o.material as T.MeshStandardMaterial)
     const paint=['CarBody','Sedan enamel','ZAZ enamel','material_12','.019','primary'].includes(m.name)
     // The blue shell of the Nexia and the 2104 is one atlas with trim and
     // lamps. The shader repaints only its enamel, see `enamel` in carFinish.ts.

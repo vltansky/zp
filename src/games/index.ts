@@ -21,7 +21,7 @@ const taxi:Job={id:'taxi',kind:'taxi',level:0,title:tr('Таксі')}
 const load:{[k in Kind]:()=>Promise<{game:Game}>}={
   race:()=>import('./raceRun.ts'),delivery:()=>import('./deliveryRun.ts'),valet:()=>import('./valetRun.ts'),
   crane:()=>import('./craneRun.ts'),kiosk:()=>import('./kioskRun.ts'),chase:()=>import('./chaseRun.ts'),
-  shift:()=>import('./shiftRun.ts')
+  shift:()=>import('./shiftRun.ts'),search:()=>import('./searchRun.ts')
 }
 const cup={season:tr('Міські перегони'),title:tr('Кубок Запоріжжя'),lead:tr('Дві траси, три суперники. Фінішуйте на подіумі, щоб відкрити фінал.'),done:tr('Кубок ваш! Побийте власні рекорди на кожній трасі.')}
 const stars=(n:number)=>'<span class="stars" role="img" aria-label="'+n+' '+tr('з 3 зірок')+'">'+'★'.repeat(n)+'<i>'+'★'.repeat(3-n)+'</i></span>'
@@ -79,7 +79,7 @@ export function createDesk(stage:Stage){
         (!who&&!circuit?'<div class="cabList"><button class="taxiStart"><b>'+tr('Таксі')+'</b><span>'+tr('3 поїздки · чайові　›')+'</span></button><button class="turboStart"><b>'+tr('Турбо Таксі')+'</b><span>'+tr('90 с · серії ×5　›')+'</span></button></div><button class="cup"><b>'+tr('Кубок Запоріжжя')+'</b><span>'+tr('Перегони ·')+' '+racing.total+' / 9 ★　›</span></button>':'')+
         '<div class="jar"><b>'+money(book.money)+'</b><i style="--fill:'+Math.round(book.money/sum*100)+'%"></i><small>'+tr('з')+' '+money(sum)+' · '+book.total+tr(' з ')+tasks.length*3+' ★</small></div>'+
         (book.saved?'':'<p class="help">'+tr('Браузер не зберігає дані цієї сторінки. Успіхи зникнуть, коли її закриєте.')+'</p>')+
-        (!who&&!circuit?'<button class="lapStart shopOpen"><span><b>'+tr('Крамниця')+'</b><small>'+tr('Фарба, колеса, вудка · у гаманці ')+money(left())+'</small></span></button>':'')+
+        (!who&&!circuit?'<button class="lapStart shopOpen"><span><b>'+tr('Крамниця')+'</b><small>'+tr('Колеса, вудка · у гаманці ')+money(left())+'</small></span></button>':'')+
         '<ol>'+shown.map(m=>{
           const open=book.unlocked(m.id),n=book.stars(m.id),record=book.best(m.id)?.seconds
           return '<li><button type="button" data-id="'+m.id+'"'+(open?'':' aria-disabled="true"')+(m===next?' class="next"':'')+'>'+(circuit?outline(m.level):'<span class="no">'+(tasks.indexOf(m)+1)+'</span>')+'<span><b>'+esc(m.title)+'</b><small>'+

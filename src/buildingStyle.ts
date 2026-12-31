@@ -1,3 +1,5 @@
+import {kosmosWalls} from './kosmosPanels.ts'
+import {borodynskyiPanels} from './borodynskyiPanels.ts'
 import {streetBlocks as stalevarivBlocks} from './stalevarivBlocks.ts'
 import {fanatskaLibrary,libraryFacade} from './damYards09LibraryPlan.ts'
 import {parkovyi11} from './damYards02Garden.ts'
@@ -46,6 +48,10 @@ const avenueTones=new Map([
 // 149, 151, 186-А: buff ceramic ashlar of the Vegman ensemble (2013–2015 photos).
 // 24/41: four storeys with the tower.
 const photographed=new Map<number,[number,number,number]>([
+  // №85 on Osnovna, two window rows in August 2016. See docs/places/zavodskyi-schools.md.
+  [1551796994,[2,3.8,0xb2d5e2]],
+  // Three double courses above the arcade. See docs/places/kosmos.md.
+  [300505633,[4,4,0xe8e5df]],
   [194517341,[2,3.52,0xccc8b8]],
   [60908481,[5,3.55,0xd3b58a]],[60908477,[5,3.55,0xd3b58a]],[1383635459,[5,3.68,0xd3b58a]],
   [143977979,[4,3.35,0xe5d4ad]],
@@ -77,7 +83,10 @@ const blockTones:Record<BlockWall,number[]>={
 }
 const wallTones=new Map([[122371491,0xaebfc0],[47497174,0xa9bcc2],[164356368,0xb9ae94],[91234927,0xbcc3cb],[91234924,0xb28d70],[60908532,0xb8a88f],[60908551,0xc6b491],[163559971,0xb4b1af],[60905928,0xc0ae92],
   [112577408,0xd2c5a9],[112577456,0xb2b2ae],[118587483,0xd2c6ac]])
+const borodynskyiSeries=new Set(borodynskyiPanels)
 export const photographedWall=new Map<number,BlockWall>([
+  ...kosmosWalls,
+  [98942005,'brick'], // Запорізького Козацтва, 17-А (docs/places/baburka.md)
   [115330947,'brick'], // Центральний, 22-А (docs/places/centralnyi-towers.md)
   [163207059,'brick'], // Академіка Муравченка, 7, building record in docs/places/muravchenka.md
   [60908532,'brick'],[60908551,'brick'],[164033423,'brick'],[353755043,'brick'],[164372298,'brick'],
@@ -193,7 +202,8 @@ export function buildingStyle(building:Building){
   const central=centralBlock(building,type,levels)
   // Fitted paint keeps its own wall unless a photograph names it: a corner in places/ may add only a tone.
   // Everything else follows the 2016 count.
-  const block=profile||heritage||survey||seen||building.material||building.colour&&!photographedWall.has(id)||street||academy||school||finish||
+  const block=levels===9&&borodynskyiSeries.has(id)&&!building.material&&!building.colour?'panel':
+    profile||heritage||survey||seen||building.material||building.colour&&!photographedWall.has(id)||street||academy||school||finish||
     avenueTones.has(id)||id===52500958||id===steelId||type!=='apartments'&&!central&&!photographedWall.has(id)||renderZone(building)&&!photographedWall.has(id)?undefined:blockWall(building,levels,central,central&&type==='yes')
   const brick=made?.[1]??finish?.brick??(building.material?undefined:street?.brick)??(heritage&&!building.material?heritage[4]==='brick':id===164367202||id===164367169||id===164367174||academy||!!survey||id===60908530||id===475603812||id===118587485||id===118587612||id===118587605||id===47497166||!profile&&(building.material==='brick'||!building.material&&(block?block==='brick':hash(id+56)>.77)))
   const steel=id===steelId

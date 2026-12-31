@@ -333,7 +333,7 @@ const zaz:Cabin={
     k.add(satin,pad(.094,.021,.010,.004,.02),[.262,.792,on(.79,.010),lean]);k.add(steel,frame(.104,.030,.002,.010,.003),[.262,.792,on(.79,.002),lean])
     k.add(black,plate(.142,.074,.008,.012),[.545,.785,on(.785,-.006),lean])
     // Painted body shows under the dash, the wireless hangs below it.
-    const paint:Finish=[0x1d64a2,.32,.0,0]
+    const paint:Finish=[0x2469a5,.32,.0,0]
     k.add(paint,pull([[-.84,.60],[-.84,.72],[-.60,.72],[-.585,.705],[-.60,.64]],-w,w,{radius:.014}))
     k.add(satin,pad(.206,.072,.13,.01,.04),[.050,.672,-.556,-.12]);k.add(steel,frame(.196,.060,.0022,.010,.004),[.050,.672,-.492,-.12]);put(prints,.188,.054,printed.radio,[.050,.672,-.4825,-.12])
     for(const s of [-1,1])k.add(satin,knob(.0095,.016,18),[.050+s*.076,.672,-.483,-.12])

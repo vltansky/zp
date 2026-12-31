@@ -6,16 +6,19 @@ import {leaveReplacedPage} from './replacedPage.ts'
 import {deferPaint,paintCity} from './startupPaint.ts'
 import {inSlices} from './startupWork.ts'
 import {GroundQueue} from './groundQueue.ts'
-import {device,recovering} from './deviceProfile.ts'
+import {device,killed,recovering} from './deviceProfile.ts'
+import {watchPage} from './pageKill.ts'
 import {cachedMap,preloadCar,clearPreload} from './streamCache.ts'
 import {decodeSurvey,prepareSurvey} from './streamSurvey.ts'
 import satellite from '../assets/satellite.jpg'
 import rooms from '../assets/window_rooms.webp'
 import tavria from '../assets/tavria.glb'
 import {prepareRadio} from './radio.ts'
+import {hasHomeScope} from './homeSave.ts'
 import {directStart,openingId} from './menu.ts'
 import {startup,progress,mapBytes,failed,openingInput} from './startup.ts'
 import {desktopTip} from './landscape.ts'
+import {poweredBy} from './poweredBy.ts'
 import {loadsAtOnce} from './launchPolicy.ts'
 import {again,readPack} from './retry.ts'
 // Counts the visit itself, so it must not wait for the city bundle.
@@ -81,7 +84,7 @@ async function launch(){
   // The aerial view hands off to the full city on every device. Landing on a
   // starter street zoomed phones into a bare block long before the map loaded.
   // Without the flight (reduced motion) the starter is still playable at once.
-  const street=linked??(device.mobile&&directStart&&openingId==='april'&&!window.zpArrival?opening:undefined)
+  const street=linked??(device.mobile&&directStart&&openingId==='april'&&!window.zpArrival&&!hasHomeScope()?opening:undefined)
   // These images gate the first terrain draw. Discover them before module
   // evaluation starts the optional facade and vegetation downloads.
   if(linked)for(const url of [satellite,rooms]){
@@ -225,8 +228,12 @@ async function open(){
     return openSurvey(full?await fetchMap(full,5,60):undefined)
   }
   desktopTip()
+  document.querySelector('body>#loading')?.insertAdjacentHTML('beforeend',poweredBy)
   const retry=stored(()=>sessionStorage,'zp-retry')
   telemetry?.boot(recovering,retry)
+  if(killed)telemetry?.killed(killed.stage,killed.seconds,killed.sure,recovering)
+  if(device.mobile&&!new URLSearchParams(location.search).has('qa'))
+    try{watchPage(document,window,localStorage,sessionStorage,()=>document.getElementById('loading')?'loading':'play')}catch{/* Storage can be blocked. */}
   if(retry)sessionStorage.removeItem('zp-retry')
   const atOnce=loadsAtOnce({search:location.search,hash:location.hash,webdriver:navigator.webdriver,agent:navigator.userAgent,
     returning:retry||stored(()=>localStorage,'zp-played')})

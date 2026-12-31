@@ -96,7 +96,7 @@ import {avenueFront} from './sobornyi.ts'
 import {Bond} from './bond.ts'
 import {arcade,mayakovskyYardDoor} from './sobornyi186.ts'
 import {cornerPortico,ensembleFront,exedra} from './sobornyi151.ts'
-import {avenue151Id,endPortico,ensemble,inBay,inPortico,squareBay} from './shevchenkoPlan.ts'
+import {avenue151Id,boulevardRoofs,endPortico,ensemble,inBay,inPortico,squareBay} from './shevchenkoPlan.ts'
 import {arcadeId} from './arcadePlan.ts'
 import {onFront,plateEdge} from './plates.ts'
 import {avenueShops} from './sobornyi196.ts'
@@ -397,7 +397,7 @@ export function facadeWalls(s:WallScope){
       if(!shop.name){streetDisplay(f,shop,grade,id,faces);continue}
       const source=shopfronts.get(building)
       const finish=wings&&source?tenantSeed(originalRing,id,source,shop):Math.abs(id+edge*643)+i
-      storefront(f,shop,grade,finish,y+rise+.10-grade,faces)
+      storefront(f,shop,grade,finish,y+rise+.10-grade,faces,boulevardRoofs.has(id))
     }
     if(univers){
       universFront(f,y,rise,top,lod,elevation,measured??[],gate)

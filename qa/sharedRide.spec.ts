@@ -5,6 +5,7 @@ import {cafeSeats,seatAtPose,wireSeats} from '../src/cafeSeats.ts'
 import {decode,type Pose} from '../src/cityWire.ts'
 import {createCraft,type PeerCraft} from '../src/craft.ts'
 import {Player} from '../src/motion.ts'
+import {colours} from '../src/carPaint.ts'
 import {aboard,carFields,code,follow,hullFields,nearestLift,places,readRide,seatFields,type Hull,type Rider,type Seat} from '../src/sharedRide.ts'
 
 const {world:w}=packedWorld
@@ -43,6 +44,17 @@ test('the ZAZ-965 and the Lanos pass a relay that knows five cars, and others st
     assert.ok(Math.abs(back.y-y)<.001)
   }
   assert.deepEqual(carFields(-1,80.1234567),{model:-1,y:80.1234567})
+})
+test('the colour of a car passes the running relay, and an older game still sees the same car',()=>{
+  // The rule that games published before the colours use to tell the hidden cars.
+  const before=(y:number)=>[[5,.41],[6,.73]].find(([,m])=>Math.abs(y*1000-Math.floor(y*1000)-m)<.001)?.[0]
+  for(const y of [80,79.99959,12.3456789,-3.0001,151.7,0])for(let model=0;model<7;model++)for(let coat=0;coat<=colours.length;coat++){
+    const sent=carFields(model,y,coat),back=relayed({...foot,...sent})
+    assert.equal(back.model,model);assert.equal(back.coat??0,coat,model+' at '+y)
+    assert.ok(Math.abs(back.y-y)<.001)
+    if(model>3)assert.equal(before(sent.y)??4,model)
+  }
+  for(let i=0;i<2000;i++)assert.equal(relayed({...foot,model:i%4,y:80+Math.sin(i)}).coat,undefined,'a height is not a colour')
 })
 test('an older game takes neither for a chair, and real chairs and cars stay what they were',()=>{
   const chairs=wireSeats(cafeSeats(w))

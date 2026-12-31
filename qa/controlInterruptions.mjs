@@ -17,6 +17,12 @@ await withBrowser(async browser=>{
     window.setPlayers=names=>{controls.room={...hud('online',names.length,names[0]),names}}
     menuReady()
   `
+  const streetOpacity=page=>page.evaluate(()=>{
+    const place=document.getElementById('place')
+    place.classList.add('arrived')
+    place.getAnimations().forEach(a=>a.finish())
+    return getComputedStyle(place).opacity
+  })
   const desktop=await mount(browser,source,{viewport:{width:1280,height:720}})
   const pc=desktop.page
   const activeId=page=>page.evaluate(()=>document.activeElement.id)
@@ -151,7 +157,15 @@ await withBrowser(async browser=>{
   await pc.keyboard.down('Tab')
   assert.ok(await room.isHidden())
   await pc.keyboard.up('Tab')
+  assert.equal(await streetOpacity(pc),'0','compact HUD still fades by default')
+  await pc.locator('#keepStreet').check()
+  assert.equal(await streetOpacity(pc),'1','a driver can keep the current street')
+  assert.equal(await pc.evaluate(()=>localStorage.getItem('zp-keep-street')),'1')
+  await pc.locator('#keepStreet').uncheck()
+  assert.equal(await streetOpacity(pc),'0')
   await pc.locator('#fullHud').check()
+  assert.ok(await pc.locator('#streetOption').isHidden())
+  assert.equal(await streetOpacity(pc),'1','full HUD always shows the street')
   await pc.keyboard.press('Escape')
   assert.ok(await pc.locator('#radar').isVisible(),'full HUD keeps the walking map')
   assert.equal(await pc.evaluate(()=>localStorage.getItem('zp-full-hud')),'1')
@@ -252,6 +266,12 @@ await withBrowser(async browser=>{
   await keyFocus(page,'ArrowDown','openMap')
   await keyFocus(page,'ArrowUp','menuBack')
   await keyFocus(page,'Enter','tab-places')
+  await page.keyboard.press('Escape')
+  assert.equal(await streetOpacity(page),'0')
+  await page.locator('#menuBtn').tap()
+  await page.locator('#tab-settings').tap()
+  await page.locator('#keepStreet').tap()
+  assert.equal(await streetOpacity(page),'1','touch setting keeps the street')
   await page.keyboard.press('Escape')
   await page.evaluate(()=>{controls.mode();document.querySelector('#kmh').textContent='188'})
   for(const [width,height] of [[320,568],[375,667],[390,844],[844,390]]){

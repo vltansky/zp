@@ -1,6 +1,6 @@
 import {isDrive,size,type Edge,type Cell,type World} from './geography.ts'
 import {alleyBeds,alleyLight} from './hardscape.ts'
-import {boulevardLights} from './boulevard.ts'
+import {alleyStandards,boulevardLights} from './boulevard.ts'
 import {gloryBeds} from './gloryPlan.ts'
 import {damName} from './damba.ts'
 import {lampSite} from './trolleySupports.ts'
@@ -35,7 +35,10 @@ export function* indexBulbs(w:World,edges:Edge[],record?:Point[]){
   // One ground pool per standard also keeps the opening street proxy from
   // drawing extra posts for the two globes on the same crossbar.
   const clock=w.city.items.find(o=>o.type==='clock')
-  if(clock)for(const [x,z] of boulevardLights(clock.p))add(x,z,0,0)
+  if(clock){
+    for(const [x,z] of boulevardLights(clock.p))add(x,z,0,0)
+    for(const [x,z] of alleyStandards)add(x,z,0,0)
+  }
   for(const {x,z,angle} of gloryBeds(w.city))for(const side of [-1,1]){
     add(x+side*6.48*Math.cos(angle),z-side*6.48*Math.sin(angle),0,0)
   }

@@ -22,7 +22,11 @@
 [data-role=admin]::after,[data-role=vip]::before{content:attr(data-badge);display:inline-block;padding:1px 6px;border-radius:5px;font:700 11px/1.4 system-ui;text-shadow:none;vertical-align:1px}
 [data-role=admin]::after{margin-left:6px;background:var(--accent);color:#22170b}
 [data-role=vip]::before{margin-right:6px;background:#ff8ae2;color:#2b0a24}
-[data-role=vip],#cityLog button[data-role=vip],#playerAccount [data-role=vip]{color:#ff9de8}
+[data-role=vip],.cityTag[data-role=vip],#cityLog button[data-role=vip],#playerAccount [data-role=vip]{color:#ff9de8}
+#overlook.hidePeers .map-people>:not([data-me]){display:none}
+:is(#mapPlayers,#overlookPlayers){position:relative}
+:is(#mapPlayers,#overlookPlayers)[aria-pressed=true]{color:#ff9ad5}
+:is(#mapPlayers,#overlookPlayers)[aria-pressed=false]::after{content:"";position:absolute;top:50%;left:50%;width:24px;height:2px;background:currentColor;transform:translate(-50%,-50%) rotate(-45deg);box-shadow:0 1px 0 #172421}
 .map-people{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1;--who:#ff9ad5;user-select:none}
 .map-people>*{position:absolute;top:0;left:0}
 .map-people i{width:0;height:0}.map-people i[data-me],.map-people span[data-me]{--who:#6dffc1}
@@ -183,6 +187,9 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
 .rail .extras button:focus-visible,.links a:focus-visible{color:var(--accent);text-decoration:underline;text-underline-offset:4px}
 .rail #installMenu svg{color:var(--accent)}
 .links a{color:var(--muted);font-weight:500;font-size:.8rem;min-height:30px}
+.links .credit{flex:0 0 100%}
+.links .poweredBy{display:inline-block;line-height:30px}
+.links .poweredBy svg{width:auto;height:1.1em}
 .links a.highlighted{color:oklch(.9 .09 80);font-weight:600}
 .links a:is(:hover,:focus-visible){color:var(--accent)}
 .extras svg{width:16px;height:16px;flex:none;transition:color .16s ease}
@@ -376,8 +383,10 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
 #cityLog .chatSystem a:hover{color:#fff}
 #phoneFeed>div.chatSystem{color:#d8f1f5;background:#0d2b35d9;border-left:2px solid #65c9dc}
 #phoneFeed .chatSystemUrl{color:#8ee0f0;text-decoration:underline;text-underline-offset:2px;white-space:inherit}
+#phoneFeed>div.chatNotice{white-space:normal}
 #ui #phoneFeed,#ui #phoneFeed *{pointer-events:none!important}
 @media(orientation:portrait){
+  .touchUi #ui:has(#phoneChat:not([hidden]) #phoneFeed .chatNotice) #goal{top:calc(var(--top) + 238px)}
   .touchUi #phoneChat:has(.chatSystem){max-width:min(344px,calc(100vw - 2*var(--pad) - var(--safeL) - var(--safeR) - 8px))}
 }
 

@@ -46,3 +46,11 @@ test('single roadside lamps leave a dim overlap at the 39 m pitch of 12 April',(
   const row=poolGrid(cell,128).slice(8*129,9*129)
   assert.ok(row[32]>.01&&row[32]<.1)
 })
+
+test('the walk from the last basin to the aviators stays within overlapping lamp pools',async()=>{
+  const {alongBoulevard}=await import('../src/boulevard.ts')
+  for(let v=140;v<=725;v++)for(const offset of [-5,0,3]){
+    const [x,z]=alongBoulevard(offset,v)
+    assert.ok(w.near(x,z).bulbs?.some(([u,t])=>Math.hypot(x-u,z-t)<17),`station ${v}, offset ${offset}`)
+  }
+})

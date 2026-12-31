@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "change": "node changelog.mjs",
+    "build:chat": "esbuild src/chatPage.ts --bundle --minify --format=esm --target=es2022 --splitting --outdir=chat-dist --entry-names=chat && cp chat-page/index.html chat-page/chat.css chat-dist/",
     "build": "node qa/schedule.mjs build build.mjs",
     "reel": "node skills/zp-reel/reel.mjs",
     "standalone": "node qa/schedule.mjs standalone build.mjs",
@@ -49,7 +50,8 @@
   },
   "dependencies": {
     "@wix/sdk": "1.21.20",
-    "three": "0.187.0"
+    "three": "0.187.0",
+    "uqr": "^0.1.3"
   },
   "devDependencies": {
     "@dgreenheck/ez-tree": "1.1.0",

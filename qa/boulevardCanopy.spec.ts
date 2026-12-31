@@ -1,7 +1,8 @@
 import {packedWorld} from './packedWorld.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {distance,nearest} from '../src/geography.ts'
+import {farAlley} from '../src/boulevard.ts'
+import {distance,nearest,inArea} from '../src/geography.ts'
 import {pavement,onPaving} from '../src/pavement.ts'
 import {boulevardCanopy} from '../src/boulevardCanopy.ts'
 import {parkWalks} from '../src/parkWalks.ts'
@@ -12,6 +13,7 @@ test('both boulevards have planted verges clear of streets and paths',()=>{
   const extra=[...world.cells.values()].flatMap(c=>{
     const trees=boulevardCanopy(world,c)
     for(const {x,z} of trees){
+      assert.ok(!inArea(x,z,{type:'pedestrian',p:farAlley}),`tree on promenade at ${x},${z}`)
       assert.equal(c,world.near(x,z))
       const {walks,margins}=pavement(world,c)
       assert.ok(!onPaving(walks,x,z)&&!onPaving(margins,x,z))

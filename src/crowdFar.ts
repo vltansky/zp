@@ -2,7 +2,7 @@ import * as T from 'three'
 import figure from '../data/crowdFar.json'
 import {bareCalf,tan} from './outfit.ts'
 import {skirtFold} from './figure.ts'
-import {pedestrianLimit} from './footTraffic.ts'
+import {crowdRoom} from './peerCrowd.ts'
 import {rematrix} from './instanceTint.ts'
 
 // Beyond this distance a walker is under 50 px tall on a 1080p screen.
@@ -46,7 +46,7 @@ function uploadSlice(attribute:T.BufferAttribute,start:number,end:number){
 // hair included, are one draw call. `pose` adds the atlas lookup.
 export function farCrowd(pose:(m:T.MeshStandardMaterial|T.MeshDepthMaterial)=>void){
   const g=farFigure()
-  const pool=(size:number)=>new T.InstancedBufferAttribute(new Float32Array(size*pedestrianLimit),size).setUsage(T.DynamicDrawUsage)
+  const pool=(size:number)=>new T.InstancedBufferAttribute(new Float32Array(size*crowdRoom),size).setUsage(T.DynamicDrawUsage)
   const phase=pool(4),slope=pool(4),top=pool(4),legs=pool(4),hair=pool(4)
   g.setAttribute('stepPhase',phase);g.setAttribute('walkSlope',slope)
   g.setAttribute('dyeTop',top);g.setAttribute('dyeLegs',legs);g.setAttribute('dyeHair',hair)
@@ -80,7 +80,7 @@ export function farCrowd(pose:(m:T.MeshStandardMaterial|T.MeshDepthMaterial)=>vo
     `)
     s.fragmentShader='varying vec3 dye;varying vec2 cuff;flat varying vec3 bareDye;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb=cuff.x<cuff.y?bareDye:dye;')
   }
-  const mesh=new T.InstancedMesh(g,material,pedestrianLimit)
+  const mesh=new T.InstancedMesh(g,material,crowdRoom)
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
   pose(depth)

@@ -28,15 +28,17 @@ export type Cockpit={
   // driver, `gut` names the mesh whose roof lining and pillars get new trim.
   // The Nexia's one mesh loses its seats and dashboard as well.
   spare?:readonly string[];gut?:'Body'|'CarBody'
+  // Bare body paint on the dash and sills, as cabinCars.ts mixes it.
+  steel?:number
 }
 export const cockpits:readonly Cockpit[]=[
   {eye:[-.34,1.17,.05],sill:[1.02,-.99],brow:[1.36,-.69],half:[.66,.58],bow:.26,roof:1.445,side:.69,spare:['Interior','Bottom'],gut:'CarBody'},
   {eye:[-.33,1.06,.13],sill:[.88,-.8],brow:[1.235,-.3],half:[.6,.52],bow:0,roof:1.262,side:.6},
   {eye:[-.33,1.145,.13],sill:[.925,-.785],brow:[1.325,-.232],half:[.66,.52],bow:.24,roof:1.378,side:.655},
   {eye:[-.33,1.08,.065],sill:[.905,-.93],brow:[1.265,-.3],half:[.64,.5],bow:.42,roof:1.262,side:.66,gut:'Body'},
-  {eye:[-.33,1.08,.1],sill:[.865,-.84],brow:[1.245,-.53],half:[.56,.52],bow:0,roof:1.345,side:.63},
+  {eye:[-.33,1.08,.1],sill:[.865,-.84],brow:[1.245,-.53],half:[.56,.52],bow:0,roof:1.345,side:.63,steel:0x2469a5},
   // Lines of the ZAZ-965 come from data/zaz965.py itself.
-  {eye:[-.33,1.12,.1],sill:[1.0,-.815],brow:[1.325,-.61],half:[.55,.47],bow:.24,roof:1.432,side:.60},
+  {eye:[-.33,1.12,.1],sill:[1.0,-.815],brow:[1.325,-.61],half:[.55,.47],bow:.24,roof:1.432,side:.60,steel:0xd6ab2a},
   // And those of the Lanos from data/lanos.py.
   {eye:[-.35,1.15,.11],sill:[.974,-.9],brow:[1.37,-.186],half:[.655,.53],bow:.19,roof:1.402,side:.66}
 ]

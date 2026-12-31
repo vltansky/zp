@@ -18,7 +18,7 @@ test('two arena visitors alternate kicks, see each goal once and leave a clear s
   const clients=[0,1].map(i=>{
     const w=Object.create(world),p=new Player(w),toasts:string[]=[],updates:number[][]=[]
     p.x=-979;p.z=-1038;p.y=w.ground(p.x,p.z)
-    const games=new Pastimes({player:p,sky:{hour:14},toast:(text:string)=>toasts.push(text)},{
+    const games=new Pastimes({player:p,gesture:{},sky:{hour:14},toast:(text:string)=>toasts.push(text)},{
       still:{world:w,obstacle:player.obstacle},foot:{people:[]},cars:()=>undefined,
       traffic:()=>false,compile:async()=>{},fireworks:()=>undefined,
       // The second visitor wears a festive hat. A live ball takes precedence.

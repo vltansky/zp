@@ -3,7 +3,7 @@ import bob02 from '../assets/bob02.webp'
 import short03 from '../assets/short03.webp'
 import short04 from '../assets/short04.webp'
 import ponytail01 from '../assets/ponytail01.webp'
-import {pedestrianLimit} from './footTraffic.ts'
+import {crowdRoom} from './peerCrowd.ts'
 
 // The diffuse maps have different exposure. Convert each to relative
 // reflectance before applying the person's colour in the instance pass.
@@ -56,14 +56,14 @@ export function hairCards(){
       const position=new T.Float32BufferAttribute(cut.position.map(x=>x/10000),3)
       const uv=new T.Float32BufferAttribute(cut.uv.map(x=>x/10000),2)
       const levels=[cut.tri,cut.far].map(index=>{
-        const longer=new T.InstancedBufferAttribute(new Float32Array(pedestrianLimit),1).setUsage(T.DynamicDrawUsage)
+        const longer=new T.InstancedBufferAttribute(new Float32Array(crowdRoom),1).setUsage(T.DynamicDrawUsage)
         const g=new T.BufferGeometry()
         g.setAttribute('position',position)
         g.setAttribute('uv',uv)
         g.setAttribute('longer',longer)
         g.setIndex(index)
         g.computeVertexNormals()
-        const mesh=new T.InstancedMesh(g,material,pedestrianLimit)
+        const mesh=new T.InstancedMesh(g,material,crowdRoom)
         mesh.count=0
         mesh.visible=false
         mesh.castShadow=mesh.receiveShadow=true

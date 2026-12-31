@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {movementMeter,choiceMeter,loadingMeter,meter,missionMeter} from '../src/telemetry.ts'
+import {blankError,movementMeter,choiceMeter,loadingMeter,meter,missionMeter} from '../src/telemetry.ts'
 
 test('active time and travel are deltas, excluding idle, paused, stalled and jump frames',()=>{
   const records:any[]=[]
@@ -24,16 +24,16 @@ test('play time carries the players nearby, and solo time is a separate record w
   m.input()
   m.frame(1,true,0,'walk')
   assert.deepEqual(m.company(),{})
-  m.crowd(2,40)
+  m.crowd(2,40,2)
   m.frame(1.5,true,0,'walk')
-  m.crowd(10,44)
+  m.crowd(10,44,4)
   m.frame(.5,true,0,'walk')
-  assert.deepEqual(m.company(),{near:10,online:44})
+  assert.deepEqual(m.company(),{near:10,near_full:4,online:44})
   m.crowd()
   m.frame(1,true,0,'walk')
   m.flush()
   assert.deepEqual(m.company(),{})
-  assert.deepEqual(records.map(r=>[r.seconds,r.near,r.online]),[[1,undefined,undefined],[2,4,41],[1,undefined,undefined]])
+  assert.deepEqual(records.map(r=>[r.seconds,r.near,r.near_full,r.online]),[[1,undefined,undefined,undefined],[2,4,2.5,41],[1,undefined,undefined,undefined]])
   // An empty city is still a city: zero nearby is a value, not an absence.
   m.crowd(0,0)
   m.frame(1,true,0,'walk')
@@ -75,13 +75,34 @@ test('an abandoned load reports its last milestone once, and a finished load nev
   const send=(event:string,data?:object)=>{events.push({event,...data})}
   const gone=loadingMeter(send)
   gone.at('invite',0)
-  gone.at('city',40,1000)
+  gone.at('city',40,1000,1000)
   gone.leave(9000)
   gone.leave(12000)
   const loaded=loadingMeter(send)
   loaded.ready()
   loaded.leave(9000)
-  assert.deepEqual(events,[{event:'zp_leave',stage:'city',percent:40,starter:0,graphics:'normal',retry:0,waited_ms:8000}])
+  assert.deepEqual(events,[{event:'zp_leave',stage:'city',percent:40,starter:0,graphics:'normal',retry:0,files_ms:8000,hidden_ms:0,waited_ms:8000}])
+})
+
+test('a load says how long each step was on screen and keeps background time apart',()=>{
+  const events:any[]=[]
+  const load=loadingMeter((event,data)=>events.push({event,...data}))
+  load.at('invite',0,0,100)
+  load.at('city',5,1000,1000)
+  load.at('city',70,1000,4000)
+  load.at('city',72,1000,5000)
+  load.at('city',92,1000,7000)
+  load.at('city',94,1000,8000)
+  load.leave(10000)
+  load.leave(10500) // The pagehide after a hidden page adds nothing.
+  assert.deepEqual([events[0].files_ms,events[0].scene_ms,events[0].shaders_ms,events[0].hidden_ms],[4000,2000,3000,0])
+  assert.ok(!('arrivals_ms' in events[0]))
+  load.at('city',95,1000,20000) // Reached in the background.
+  load.back(30000)
+  load.at('city',98,1000,31000)
+  assert.deepEqual(load.steps(31500),{files_ms:4000,scene_ms:2000,shaders_ms:3000,arrivals_ms:1000,reveal_ms:500,hidden_ms:20000})
+  load.ready()
+  assert.equal(events.length,1)
 })
 
 test('a choice counts once per visit and cannot carry typed text',()=>{
@@ -108,13 +129,13 @@ test('browser events omit private values and respect storage, privacy and offlin
   const {stripTypeScriptTypes}=await import('node:module')
   const {readFileSync}=await import('node:fs')
   const source=stripTypeScriptTypes(readFileSync('src/telemetry.ts','utf8')).replaceAll('export ','')
-  function visit(origin:string,search='',navigator={},pathname='/zp/',leaving=false){
+  function visit(origin:string,search='',navigator={},pathname='/zp/',leaving=false,error:object={error:new Error('private-text')}){
     const events:string[]=[]
     const window=new EventTarget()
     const document=Object.assign(new EventTarget(),{querySelector:()=>null})
-    runInNewContext(source,{window,document,location:{origin,pathname,search},navigator,URLSearchParams,crypto,performance,
+    runInNewContext(source,{window,document,location:{origin,pathname,search,href:origin+pathname+search},navigator,URL,URLSearchParams,crypto,performance,
       fetch:async(_url:string,{body}:{body:string})=>{events.push(body);throw Error('blocked')}})
-    for(let i=0;i<2;i++)window.dispatchEvent(Object.assign(new Event('error'),{error:new Error('private-text')}))
+    for(let i=0;i<2;i++)window.dispatchEvent(Object.assign(new Event('error'),error))
     if(leaving)for(let i=0;i<2;i++)window.dispatchEvent(new Event('pagehide'))
     return events
   }
@@ -145,6 +166,23 @@ test('browser events omit private values and respect storage, privacy and offlin
   assert.equal(JSON.parse(bodies[0]).properties.automation,'no')
   assert.deepEqual(bodies.map(body=>JSON.parse(body).event),['zp_open','zp_fault'])
   assert.ok(!bodies.join('').includes('private-text'))
+  const blank=visit(site,'',{},'/zp/',false,{error:null,message:'Uncaught private-text',filename:'https://private-text.example/'})
+  assert.equal(JSON.parse(blank[1]).properties.detail,'blank other foreign 0:0')
+  assert.ok(!blank.join('').includes('private-text'))
+})
+
+test('a script error without an error object says what kind it is and where it came from, never its text',()=>{
+  const page='https://vltansky.com/zp/?fresh=1#festival/76'
+  const cases:[Parameters<typeof blankError>[0],string][]=[
+    [{message:'Script error.',filename:'',lineno:0,colno:0},'blank script none 0:0'],
+    [{message:'ResizeObserver loop completed with undelivered notifications.',filename:'https://vltansky.com/zp/',lineno:0,colno:0},'blank resize page 0:0'],
+    [{message:'Uncaught Error: Java object is gone',filename:'https://vltansky.com/zp/',lineno:1,colno:4021},'blank java page 1:4021'],
+    [{message:'Uncaught TypeError: private-text is null',filename:'https://vltansky.com/zp/assets/index-a.js',lineno:7,colno:12},'blank TypeError own 7:12'],
+    [{message:'Uncaught private-text',filename:'https://private-text.example/a.js',lineno:3,colno:5},'blank other foreign 3:5'],
+    [{message:'PrivateError: private-text',filename:'private-text'},'blank other foreign 0:0'],
+    [{},'blank none none 0:0'],
+  ]
+  for(const [event,expected] of cases)assert.equal(blankError(event,page),expected)
 })
 
 test('PostHog keeps sanitized first-touch attribution for the tab and only the play funnel',async()=>{
@@ -493,4 +531,137 @@ test('coarse runtime properties are bounded, classify OS/webview/DPR, and never 
     if(raw&&raw.length>8)assert.ok(!serialized.includes(raw),'raw userAgent must never be transmitted')
     assert.ok(!serialized.includes('Pixel')&&!serialized.includes('SM-S918B')&&!serialized.includes('Redmi'))
   }
+})
+
+test('zp_open reports browser ID storage outcomes without exposing storage errors',async()=>{
+  const {runInNewContext}=await import('node:vm')
+  const {stripTypeScriptTypes}=await import('node:module')
+  const {readFileSync}=await import('node:fs')
+  const source=stripTypeScriptTypes(readFileSync('src/telemetry.ts','utf8')).replaceAll('export ','')
+  function open(localStorage:unknown,search=''){
+    const events:string[]=[]
+    runInNewContext(source,{window:new EventTarget(),location:new URL('https://vltansky.com/zp/'+search),
+      document:Object.assign(new EventTarget(),{querySelector:()=>null}),navigator:{},localStorage,
+      URL,URLSearchParams,crypto,performance,fetch:async(_:string,{body}:{body:string})=>events.push(body)})
+    assert.equal(events.length,1)
+    assert.doesNotMatch(events[0],/private-detail/)
+    const {event,properties:p}=JSON.parse(events[0])
+    assert.equal(event,'zp_open')
+    if(p.id_storage!=='reused')assert.equal(p.distinct_id,p.run)
+    return p
+  }
+  let value:string|null=null
+  const storage={getItem:()=>value,setItem:(_:string,v:string)=>{value=v}}
+  const first=open(storage)
+  assert.equal(first.id_storage,'created')
+  const next=open(storage)
+  assert.equal(next.id_storage,'reused')
+  assert.equal(next.distinct_id,first.run)
+  value=first.run+':1'
+  assert.equal(open(storage).id_storage,'rotated')
+  value='private-detail'
+  assert.equal(open(storage).id_storage,'replaced')
+  const fail=()=>{throw Error('private-detail')}
+  assert.equal(open({getItem:fail}).id_storage,'read_failed')
+  assert.equal(open({getItem:()=>null,setItem:fail}).id_storage,'write_failed')
+  assert.equal(open({getItem:()=>null,setItem:()=>{}}).id_storage,'verify_failed')
+  let reads=0
+  assert.equal(open({getItem:()=>{reads++;return null}},'?telemetry=probe').id_storage,undefined)
+  assert.equal(reads,0)
+})
+
+test('zp_open says how the page was opened, so a reload loop can be told apart',async()=>{
+  const {runInNewContext}=await import('node:vm')
+  const {stripTypeScriptTypes}=await import('node:module')
+  const {readFileSync}=await import('node:fs')
+  const source=stripTypeScriptTypes(readFileSync('src/telemetry.ts','utf8')).replaceAll('export ','')
+  function open({type='navigate',page={},framed=false,tab={},timing=true}:{type?:string;page?:object;framed?:boolean;tab?:unknown;timing?:boolean}){
+    const events:string[]=[],window=Object.assign(new EventTarget(),{top:null as unknown})
+    window.top=framed?{}:window
+    runInNewContext(source,{window,location:new URL('https://vltansky.com/zp/'),
+      document:Object.assign(new EventTarget(),{querySelector:()=>null,referrer:'',...page}),navigator:{},sessionStorage:tab,
+      performance:{now:()=>1,...timing?{getEntriesByType:()=>[{type}]}:{}},
+      URL,URLSearchParams,crypto,fetch:async(_:string,{body}:{body:string})=>events.push(body)})
+    const {nav,shown,framed:inside,tab_seen}=JSON.parse(events[0]).properties
+    return {nav,shown,framed:inside,tab_seen}
+  }
+  const saved=new Map<string,string>()
+  const tab={getItem:(k:string)=>saved.get(k)??null,setItem:(k:string,v:string)=>{saved.set(k,v)}}
+  assert.deepEqual(open({tab}),{nav:'navigate',shown:'visible',framed:'no',tab_seen:'no'})
+  assert.deepEqual(open({tab,type:'reload',page:{hidden:true}}),{nav:'reload',shown:'hidden',framed:'no',tab_seen:'yes'})
+  // A page the browser prepares ahead of a click is hidden too, but nobody reloads it.
+  assert.equal(open({tab,page:{hidden:true,prerendering:true}}).shown,'prerender')
+  assert.equal(open({tab,framed:true}).framed,'yes')
+  // Storage that forgets between loads would also disarm the once-in-ten-minutes reload guards.
+  assert.equal(open({type:'reload',tab:{getItem:()=>null,setItem:()=>{}}}).tab_seen,'no')
+  assert.equal(open({tab:{getItem(){throw Error('blocked')}}}).tab_seen,'blocked')
+  assert.equal(open({tab,timing:false}).nav,'unknown')
+  assert.equal(open({tab,type:'private-detail'}).nav,'unknown')
+})
+
+test('zp_open names the browser coarsely and never sends its version',async()=>{
+  const {runInNewContext}=await import('node:vm')
+  const {stripTypeScriptTypes}=await import('node:module')
+  const {readFileSync}=await import('node:fs')
+  const source=stripTypeScriptTypes(readFileSync('src/telemetry.ts','utf8')).replaceAll('export ','')
+  const mac='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ',webkit='AppleWebKit/605.1.15 (KHTML, like Gecko) '
+  const blink=mac+'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.7.7.7 Safari/537.36',phone='Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) '+webkit
+  for(const [userAgent,expected] of [
+    [mac+webkit+'Version/26.1 Safari/605.1.15','safari'],
+    [phone+'Version/26.1 Mobile/15E148 Safari/604.1','safari'],
+    [blink,'chrome'],
+    [phone+'CriOS/143.7.7.7 Mobile/15E148 Safari/604.1','chrome'],
+    ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:145.0) Gecko/20100101 Firefox/145.0','firefox'],
+    [phone+'FxiOS/145.0 Mobile/15E148 Safari/605.1.15','firefox'],
+    // Built on Chrome or Safari, but with their own way of opening pages ahead.
+    [blink+' Edg/143.7.7.7','other'],
+    [blink+' OPR/127.0.0.0','other'],
+    [phone+'EdgiOS/143.7.7.7 Version/26.1 Mobile/15E148 Safari/604.1','other'],
+    ['Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/29.0 Chrome/143.7.7.7 Mobile Safari/537.36','other'],
+    [phone+'Mobile/15E148 Instagram 400.0','other'],
+    [undefined,'other']
+  ]){
+    const events:string[]=[]
+    runInNewContext(source,{window:new EventTarget(),location:new URL('https://vltansky.com/zp/'),
+      document:Object.assign(new EventTarget(),{querySelector:()=>null}),navigator:{userAgent},
+      URL,URLSearchParams,crypto,performance,fetch:async(_:string,{body}:{body:string})=>events.push(body)})
+    assert.equal(JSON.parse(events[0]).properties.browser,expected,userAgent)
+    assert.doesNotMatch(events[0],/143\.7|Mozilla|AppleWebKit/)
+  }
+})
+
+test('photo referrals classify this entry and controlled play without photo contents or tokens',async()=>{
+  const {runInNewContext}=await import('node:vm')
+  const {stripTypeScriptTypes}=await import('node:module')
+  const {readFileSync}=await import('node:fs')
+  const source=stripTypeScriptTypes(readFileSync('src/telemetry.ts','utf8')).replaceAll('export ','')
+  const data=new Map<string,string>()
+  const storage={getItem:(key:string)=>data.get(key)??null,setItem:(key:string,v:string)=>data.set(key,v)}
+  function visit(search:string,localStorage:unknown=storage){
+    const events:string[]=[]
+    const location=new URL('https://vltansky.com/zp/'+search+'#photo/secret')
+    const t=runInNewContext(source+'\ntelemetry',{window:new EventTarget(),location,navigator:{},sessionStorage:storage,
+      document:Object.assign(new EventTarget(),{querySelector:()=>null}),URL,URLSearchParams,crypto,performance,localStorage,
+      fetch:async(_:string,{body}:{body:string})=>events.push(body)})
+    t.frame(.1,true,1,'walk')
+    t.move('city','walk',.3)
+    t.move('city','walk',.5)
+    t.photoShare('handoff','story','gallery','photo')
+    assert.doesNotMatch(events.join(''),/secret/)
+    return events.map(body=>JSON.parse(body))
+  }
+  const first=visit('?season=summer&via=photo')
+  assert.deepEqual(first.map(e=>e.event),['zp_open','zp_started','zp_first_move','zp_photo_share'])
+  for(const {properties:p} of first.slice(0,3)){
+    assert.equal(p.photo_source,'photo')
+    assert.equal(p.photo_visitor,'new')
+  }
+  const share=first[3].properties
+  assert.deepEqual([share.action,share.format,share.surface,share.link],['handoff','story','gallery','photo'])
+  const next=visit('?via=published')[2].properties
+  assert.equal(next.photo_visitor,'returning')
+  assert.equal(next.photo_source,'published')
+  assert.equal(visit('?via=transfer')[2].properties.photo_source,'transfer')
+  assert.equal(visit('?via=photo',{})[2].properties.photo_visitor,'unknown')
+  for(const query of ['','?via=secret'])assert.equal(visit(query)[2].properties.photo_source,undefined)
 })

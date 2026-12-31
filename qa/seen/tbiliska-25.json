@@ -1,0 +1,12 @@
+{
+ "batch": "tbiliska-25",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "СЕТАМ, 18.03.2021, https://setam.net.ua/auction/471263",
+ "rights": "Public building facts only, no photographs stored",
+ "captured": "2026-12",
+ "note": "Місяць перевірки текстового запису. Поверховість будинку за адресою, без відомостей про квартири. docs/places/tbiliska-25.md",
+ "items": [
+  {"way":191695960,"fact":"levels","value":12}
+ ]
+}

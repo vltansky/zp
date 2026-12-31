@@ -1,0 +1,12 @@
+{
+ "batch": "baburka-tower",
+ "date": "2026-12-31",
+ "pick": "survey",
+ "captured": "2021-09",
+ "source": "https://1news.zp.ua/ru/v-zaporozhe-na-baburke-zakanchivayut-rekonstrukcziyu-eshhe-odnoj-biblioteki-fotoreportazh/",
+ "rights": "Перший Запорізький, лише для візуальної звірки, без передруку.",
+ "note": "Публікація 07.09.2021 з обстеження наприкінці ремонту, точна дата знімання невідома. Ракурс з боку Ентузіастів, docs/places/baburka.md.",
+ "items": [
+  {"way":98942005,"fact":"wall","value":"brick","note":"Світла цегла на стіні вежі над рогом бібліотеки, видно нижні засклені лоджії."}
+ ]
+}

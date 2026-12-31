@@ -17,6 +17,57 @@ const source=`
 `
 
 await withBrowser(async browser=>{
+  // Changing the starting point must not finish the car sheet or replace its draft.
+  const start=await mount(browser,source,{viewport:{width:390,height:844},hasTouch:true})
+  try{
+    const {page,errors}=start
+    page.setDefaultTimeout(6000)
+    const choose=async key=>{
+      await page.locator('[data-spawn-toggle]').tap()
+      await page.locator('[data-spawn="'+key+'"]').tap()
+    }
+    const go=()=>page.locator('#arrivalSetup .next').tap()
+    const again=async()=>{
+      await page.waitForFunction(()=>!uiTest.paused)
+      await page.evaluate(()=>uiTest.openArrivalSetup())
+    }
+    const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('zp-spawn-choice')))
+    await go()
+    assert.equal(await saved(),null)
+    await again()
+    await page.locator('#arrivalSetup .nick').fill('Лада')
+    await choose('map')
+    await page.locator('#list button').nth(1).tap()
+    await page.locator('#homeMap').tap()
+    assert.equal(await page.locator('#arrivalSetup .nick').inputValue(),'Лада')
+    assert.equal(await page.locator('[data-spawn-home]').isChecked(),false)
+    await go()
+    assert.equal((await saved()).kind,'point')
+    assert.equal(await page.evaluate(()=>localStorage.getItem('zp-home')),null)
+    await again()
+    await choose('island')
+    await go()
+    assert.deepEqual(await saved(),{kind:'place',id:'island'})
+    assert.ok(await page.evaluate(()=>{
+      const {x,z,world}=uiTest.player
+      const p=world.city.places.find(p=>p.id==='island').p
+      return Math.hypot(x-p[0],z-p[1])<=120
+    }))
+    await again()
+    await choose('random')
+    await go()
+    assert.deepEqual(await saved(),{kind:'random'})
+    await again()
+    await choose('search')
+    await page.locator('#searchInput').fill('Соборний 152')
+    await page.locator('#searchList li:has(b)').first().tap()
+    await page.locator('[data-spawn-home]').check()
+    await go()
+    assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('zp-home')).p))
+    assert.equal(await saved(),null)
+    assert.deepEqual(errors,[])
+  }finally{await start.page.close()}
+
   // 1. Hosted account enabled, guest state: car picker, drive spec, arrows, 1-click social login, Enter-to-go.
   const guest=await mount(browser,source,{
     hasTouch:true,
@@ -111,7 +162,7 @@ await withBrowser(async browser=>{
       localStorage.setItem('zp-member:bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb:zp-nick','Дніпро')
       localStorage.setItem('zp-member:bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb:zp-account-car','ЗАЗ-965')
     },
-    route:req=>new URL(req.url()).pathname.startsWith('/api/zp/account/')?{contentType:'application/json',body:JSON.stringify({member:memberId,profile:{nickname:'Дніпро',car:'ЗАЗ-965'}})}:undefined,
+    route:req=>new URL(req.url()).pathname.startsWith('/api/zp/account/')?{contentType:'application/json',body:JSON.stringify({member:memberId,profile:{nickname:'Дніпро',car:'ЗАЗ-965',home:{p:[964,1031],target:[964,1030]}}})}:undefined,
   })
   try{
     const {page,errors}=signedIn
@@ -120,9 +171,46 @@ await withBrowser(async browser=>{
     assert.equal(await page.locator('#arrivalSetup .garage button[data-model="5"]').getAttribute('aria-pressed'),'true')
     assert.match(await page.locator('#arrivalSetup .accountRow').innerText(),/Прогрес зберігається/)
     assert.equal(await page.locator('#arrivalSetup [data-login-progress]').innerText(),'Обліковий запис')
+    const profile=page.locator('#playerAccount')
+    const choose=async id=>{
+      await profile.locator('[data-spawn-toggle]').click()
+      await profile.locator('[data-spawn="'+id+'"]').click()
+    }
+    const state=()=>page.evaluate(member=>{
+      const get=key=>JSON.parse(localStorage.getItem('zp-member:'+member+':'+key))
+      const {x,z}=uiTest.player
+      return {x,z,home:get('zp-home'),spawn:get('zp-spawn-choice')}
+    },memberId)
+    await page.locator('#arrivalSetup [data-login-progress]').click()
+    await profile.locator('#cardNick').waitFor()
+    const original=await state()
+    assert.deepEqual(original.home,{p:[964,1031],target:[964,1030]})
+    assert.equal(await profile.locator('[data-spawn-home]').count(),0)
+    await choose('festival')
+    assert.deepEqual(await state(),{...original,spawn:{kind:'place',id:'festival'}})
+    await choose('home')
+    assert.deepEqual(await state(),original)
+    await choose('search')
+    await page.locator('#searchInput').fill('Соборний 152')
+    await page.locator('#searchList li:has(b)').first().click()
+    const address=await state()
+    assert.equal(address.spawn.kind,'point')
+    assert.deepEqual(address,{...original,spawn:address.spawn})
+    await choose('map')
+    await page.locator('#list button').nth(2).click()
+    await page.locator('#homeMap').click()
+    const map=await state()
+    assert.notDeepEqual(map.spawn,address.spawn)
+    assert.deepEqual(map,{...original,spawn:map.spawn})
+    await profile.locator('[data-close]').click()
     await page.keyboard.press('Escape')
     await page.waitForFunction(()=>!uiTest.paused)
     assert.deepEqual(await page.evaluate(()=>[uiTest.paused,window.doneCount]),[false,1])
+    await page.evaluate(()=>{document.querySelector('#menuBtn').click();document.querySelector('#tab-places').click()})
+    await page.locator('#goHome').click()
+    const arrived=await state()
+    assert.ok(Math.hypot(arrived.x-964,arrived.z-1031)<=120)
+    assert.deepEqual(arrived.spawn,map.spawn)
     assert.deepEqual(errors,[])
   }finally{await signedIn.page.close()}
 
@@ -165,5 +253,5 @@ await withBrowser(async browser=>{
     assert.deepEqual(errors,[])
   }finally{await offline.page.close()}
 
-  console.log('Arrival setup: showroom framing, drive spec, arrows, 1-click social login, Enter-to-go, and OAuth return passed')
+  console.log('Arrival setup: showroom framing, drive spec, arrows, 1-click social login, Enter-to-go, profile spawn, home return and OAuth return passed')
 })

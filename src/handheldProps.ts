@@ -2,7 +2,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {lightBody} from './bounceLight.ts'
 import {figurePoint} from './figure.ts'
-import {pedestrianLimit} from './footTraffic.ts'
+import {crowdRoom} from './peerCrowd.ts'
 import type {Doing} from './handheld.ts'
 
 // Phones and umbrellas in the hands of the street crowd. Both meshes stay out
@@ -20,7 +20,7 @@ function pieces(parts:Piece[],roughness:number){
   }))
   const m=new T.MeshStandardMaterial({vertexColors:true,roughness})
   lightBody(m)
-  const mesh=new T.InstancedMesh(g,m,pedestrianLimit)
+  const mesh=new T.InstancedMesh(g,m,crowdRoom)
   mesh.castShadow=true
   mesh.count=0
   mesh.visible=false

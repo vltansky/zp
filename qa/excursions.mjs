@@ -74,7 +74,7 @@ await withBrowser(async browser=>{
   await page.locator('#photoGallery img').waitFor({state:'visible'})
   assert.equal(await page.locator('#photoGallery output').textContent(),'1 / 1')
   const photoLink=await page.locator('#photoGallery [data-link-box] input').inputValue()
-  assert.ok(photoLink.startsWith('https://www.vltansky.com/zp/?season=summer#photo/Overcast/'))
+  assert.ok(photoLink.startsWith('https://www.vltansky.com/zp/?season=summer&via=photo#photo/Overcast/'))
   await page.screenshot({path:out+'/gallery.png'})
   const download=page.waitForEvent('download')
   await page.locator('#photoGallery [data-original]').click()

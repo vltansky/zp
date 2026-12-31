@@ -27,6 +27,7 @@ interface Panel{
   paused:boolean
   traffic:boolean
   last:number
+  audio?:AudioContext
   touch:boolean
   operator?:Operator
   openGames?:()=>void
@@ -65,6 +66,7 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     calm:matchMedia('(prefers-reduced-motion: reduce)').matches,
     jump(place){jump(place);ui.release();ui.mode();ui.atlas.goal=undefined},
     toast:text=>ui.toast(text),
+    audio:()=>ui.audio,
     finds:()=>ui.openFinds?.(),
     guide(pos,path){
       if(!path){ui.atlas.goal=undefined;return}

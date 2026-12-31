@@ -2,12 +2,11 @@ import {addressOutlines,addressStoreys,surveyAddresses} from '../src/surveyAddre
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {flatten,load} from './cityFacts.mjs'
+import {surveyObservations as seen} from './surveyObservations.mjs'
 import {packedWorld} from './packedWorld.ts'
 import {streetPlan} from '../src/streetProfile.ts'
 import {observations,surveyHouses,compareHouse} from '../src/surveyBuildings.ts'
 
-const seen=flatten(load().filter(b=>['block-walls','floors-disagreement','kosmichna-98','sobornyi-depth','centralnyi-towers','muravchenka-7'].includes(b.batch)))
 const w=packedWorld.world
 const houses=surveyHouses(w.city.buildings,JSON.parse(readFileSync('data/addresses.json','utf8')))
 

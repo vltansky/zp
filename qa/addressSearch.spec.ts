@@ -220,6 +220,14 @@ test('landmarks and curated places are found by name',()=>{
   assert.ok(top('Хортица').label.includes('Хортиц'))
 })
 
+test('the sports palace and its abbreviation point to Yunist on Peremohy',()=>{
+  for(const q of ['Палац спорту Юність','ПС Юність','Yunist Sports Palace']){
+    const hit=top(q)
+    assert.equal(hit.label,'Палац спорту «Юність»',q)
+    assert.deepEqual(hit.p,[1003.2,1679.5],q)
+  }
+})
+
 test('distances read in metres, then kilometres',()=>{
   assert.equal(formatDistance(4),'0 м')
   assert.equal(formatDistance(237),'240 м')
@@ -332,6 +340,9 @@ test('district nicknames route from the dam to mapped streets without renaming a
   for(const [district,street,...queries] of [
     ['Осипенківський мікрорайон','вулиця Руставі','Осіпок','Осипок','Осипенківський','Osypok'],
     ['Бородинський мікрорайон','вулиця Петра Сагайдачного','Бородок','Borodok'],
+    ['Південний мікрорайон','Новокузнецька вулиця','Піски','Пески','Pisky','Peski'],
+    ['Хортицький район','проспект Ювілейний','Бабурка','Baburka'],
+    ['Верхня Хортиця','вулиця Тараса Бульби','Верхняя Хортица','Verkhnia Khortytsia'],
   ]){
     const dest=top(district,from)
     assert.equal(dest.label,district)
@@ -342,6 +353,18 @@ test('district nicknames route from the dam to mapped streets without renaming a
     const [x,z]=path.at(-1)!
     assert.ok(Math.hypot(x-dest.p[0],z-dest.p[1])<1)
   }
+  assert.deepEqual(index.search('Бабурка',[3937,2359]).slice(0,2).map(h=>h.label),['Хортицький район','Поле Бабурка'])
+  assert.equal(top('Поле Бабурка').label,'Поле Бабурка')
   assert.equal(top('Руставі 1').label,'вулиця Руставі, 1')
   assert.ok(!index.search('Осіпок 1').some(h=>h.category==='address'))
+})
+
+test('both names of the medical university lead to the campus, not its college',()=>{
+  const campus=data.landmarks.find(row=>row[5]==='w162975642')!
+  for(const q of ['ЗДМУ','ЗДМФУ','ZSMU','ZSMPhU','Запорізький державний медико-фармацевтичний університет']){
+    const hit=top(q,[321,1472])
+    assert.equal(hit.label,'Запорізький державний медичний університет',q)
+    assert.deepEqual(hit.p,campus.slice(2,4),q)
+  }
+  assert.equal(top('Медичний коледж ЗДМУ').label,'Медичний коледж ЗДМУ')
 })

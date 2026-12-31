@@ -21,6 +21,7 @@ import {DriveOrder} from './driveOrder.ts'
 import {Coffee} from './coffee.ts'
 import {changes} from './wallet.ts'
 import {dress} from './ownLook.ts'
+import {gestureFields} from '../gesture.ts'
 
 const noises:Record<Touch,Knock>={bounce:'bounce',wall:'bounce',post:'metal',net:'net',rim:'rim',goal:'net',basket:'net'}
 
@@ -116,7 +117,7 @@ export class Pastimes{
     for(const b of this.balls.values())if(b.owner==='me'&&(!mine||b.since>mine.since))mine=b
     // A festive hat must not hide a moving ball or a goal from the other player.
     const pose=mine?.fields(p,p.world.ground(mine.x,mine.z,mine.y),now)
-    return mine&&pose&&(!mine.resting||mine.secondsLeft(now))?pose:this.around.party?.fields()??pose
+    return mine&&pose&&(!mine.resting||mine.secondsLeft(now))?pose:gestureFields(this.ui.gesture.move,this.around.party?.fields())??pose
   }
   receive(name:string,p:Pose){
     this.snow.receive(name,p,this.ui.player)

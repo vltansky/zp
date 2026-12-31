@@ -113,6 +113,15 @@ await withBrowser(async browser=>{
     {query:'qa&multiplayer=local',html:chatShell})
   const button=live.page.locator('#moderate')
   assert.equal(await button.isVisible(),false)
+  // `.cityTag` sets its own white, so the VIP colour over the head needs a stronger rule.
+  assert.equal(await live.page.evaluate(()=>{
+    const tag=document.createElement('div')
+    tag.className='cityTag';tag.dataset.role='vip'
+    document.body.append(tag)
+    const {color}=getComputedStyle(tag)
+    tag.remove()
+    return color
+  }),'rgb(255, 157, 232)')
   await live.page.evaluate(()=>socket.emit({type:'role',name:'Гість 1',role:'admin'}))
   await button.click()
   assert.match(await live.page.locator('#moderation li').innerText(),/Крикун\s+5 м/)

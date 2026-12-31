@@ -117,3 +117,13 @@ test('hanging petunias stay on the inner lamp circuit around the Fountain of Lif
     assert.equal(baskets.filter(({x,z})=>Math.hypot(x-p[0],z-p[1])<1).length,1)
   }
 })
+
+test('each boulevard light beyond the fountains has one physical post and one ground source',async()=>{
+  const {alleyStandards}=await import('../src/boulevard.ts')
+  for(const [x,z] of alleyStandards){
+    const cell=w.near(x,z)
+    assert.equal(parkWalks(w,cell).filter(f=>f.kind==='lamp'&&f.x===x&&f.z===z).length,1)
+    assert.equal(cell.bulbs?.filter(([u,v])=>u===x&&v===z).length,1)
+    assert.ok(Math.hypot(x-19.28,z-454.73)>5.5)
+  }
+})

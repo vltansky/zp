@@ -1,0 +1,14 @@
+{
+ "batch": "borodynskyi-school100",
+ "date": "2026-12-31",
+ "pick": "survey",
+ "source": "zhuk1, Wikimapia https://photos.wikimapia.org/p/00/01/43/82/15_full.jpg",
+ "rights": "reference only, not distributed",
+ "captured": "2011",
+ "note": "Орієнтовна верхня межа за відносним віком публікації (16 років). Дату зйомки не встановлено. docs/places/borodynskyi.md",
+ "items": [
+  {"way":87141213,"fact":"levels","value":4,"note":"Кількість рядів вікон на високому крилі."},
+  {"way":87141213,"fact":"wall","value":"brick","note":"Світла цегла."},
+  {"way":87141213,"fact":"entrances","value":null,"note":"Знімок лише з подвір’я."}
+ ]
+}

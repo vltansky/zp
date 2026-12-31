@@ -10,8 +10,8 @@
 .touchUi #radar{width:84px;height:84px;left:calc(var(--pad) + var(--safeL));top:var(--top);bottom:auto;border-color:#fffa}
 .touchUi #ui #place{left:calc(var(--pad) + var(--safeL) + 94px);right:calc(var(--pad) + var(--safeR) + 114px);max-width:none;opacity:0}
 .touchUi #ui:has(#fullBtn:not([hidden])) #place{right:calc(var(--pad) + var(--safeR) + 170px)}
-.touchUi:not(.passenger) #ui #place.arrived{animation:streetName 3s both}
-.touchUi.passenger #ui #place{opacity:1}
+.touchUi:not(.passenger,.keepStreet) #ui #place.arrived{animation:streetName 3s both}
+.touchUi:is(.passenger,.keepStreet) #ui #place{opacity:1}
 @keyframes streetName{0%,80%{opacity:1}100%{opacity:0}}
 .touchUi :is(#name,#addr){overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .touchUi #name{font-size:1rem}

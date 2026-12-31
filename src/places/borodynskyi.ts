@@ -1,6 +1,6 @@
 import {Face,type Vertex} from '../masonry.ts'
 import {domeCross,domeProfile,halfDisc,prism,tangent,turned,type Axis} from '../turnedForms.ts'
-import type {Place} from './place.ts'
+import type {BuildingHooks,Place} from './place.ts'
 
 const cream=0xecd1a0,white=0xf5efe2,tin=0x61727a,gilt=0xd4a133,glass=0x273037
 
@@ -14,9 +14,30 @@ function slit(f:Face,x:number,y:number,h:number,r:number,near:boolean){
   for(let i=1;i<4;i++)f.panel(x,y+h*i/4,2*r,.034,.055,0x877866)
 }
 
+// Tovaryska 68. A technical storey over the sixteenth residential floor.
+// Keep the existing doors, balconies and walkway plan on the stock walls.
+const tower:BuildingHooks={facade({ring,top,tint,cap,b,lod,building}){
+  if(ring.length!==4||building.levels!==16)return false
+  const eave=top+2.13
+  cap(b,ring,eave,0x787572)
+  for(const [i,a] of ring.entries()){
+    const f=new Face(a,ring[(i+1)%4],b),w=f.length
+    f.panel(w/2,top,w,eave-top,0,tint,b.stucco)
+    f.box(w/2,eave-.16,w+.15,.17,.18,.2,0x86817a)
+    if(lod===2)continue
+    const n=Math.round(w/7)
+    for(let j=0;j<n;j++){
+      const x=w*(j+.5)/n
+      f.panel(x,top+.84,.79,.46,.025,glass)
+      if(!lod)for(let k=1;k<=3;k++)f.panel(x,top+.84+k*.11,.79,.037,.047,tin)
+    }
+  }
+  return false
+}}
+
 // The photographed porch faces the break in the fence. Keep its posts and
 // recessed door inside the mapped projection so the footpath stays clear.
-export const place:Place={name:'borodynskyi',buildings:[[475887523,{replace({building,b,elevation,lod}){
+export const place:Place={name:'borodynskyi',buildings:[[725956111,tower],[475887523,{replace({building,b,elevation,lod}){
   const {p}=building
   if(p.length!==12)return false
   const ground=p.map(q=>elevation(...q)),base=Math.min(...ground)-.4,y=Math.max(...ground)+.08

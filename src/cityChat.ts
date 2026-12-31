@@ -104,6 +104,12 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     chatToggle.setAttribute('aria-expanded',String(expanded))
     if(!expanded)close(false)
   }
+  // A clicked button keeps the focus, and the handbrake (Space) would press it
+  // again and take the player out of the city. Keyboard presses have no detail.
+  dock.addEventListener('click',e=>{
+    const pressed=(e.target as Element).closest('button')
+    if(e.detail&&pressed===document.activeElement)pressed?.blur()
+  })
   button('connection').onclick=toggle
   button('speak').onclick=open
   const adminButtons=[button('moderate'),dock.querySelector<HTMLButtonElement>('#phoneModerate')!]
@@ -236,44 +242,58 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     if(!self)peek(name,label,text)
   }
   // Local notices only: never sent to the relay or shown as a player's speech bubble.
-  const systemLinks=[
-    {prefix:tr('Спільнота:'),href:'https://t.me/gta_zp',text:'t.me/gta_zp'}
+  // Every notice appears on connection, then once in `every` rounds of five minutes.
+  // The alpha notice comes last: a phone on its side shows only the last line.
+  const systemNotices:{every:number,hold:number,prefix:string,href?:string,text?:string}[]=[
+    {every:4,hold:12000,prefix:tr('Спільнота:'),href:'https://t.me/gta_zp',text:'t.me/gta_zp'},
+    {every:1,hold:16000,prefix:tr('Це альфа-версія! Всі ідеї та претензії щодо локацій бажано висловлювати через внутрішню ігрову кнопку "I" прив\'язкою по місцевості')}
   ]
-  const systemEvery=20*60*1000
-  let systemSession=false,systemConnected=false,systemDue=0,systemTimer=0,systemRestore=false
-  let systemRows:HTMLElement[]=[]
+  const systemEvery=5*60*1000
+  let systemSession=false,systemConnected=false,systemDue=0,systemRound=0,systemTimer=0,systemRestore=false
+  let systemRows:{item:typeof systemNotices[number],row:HTMLElement}[]=[]
   function systemPeek(){
-    for(const row of systemRows){
+    for(const {item,row} of systemRows){
       row.classList.remove('old')
-      window.setTimeout(()=>row.classList.add('old'),12000)
+      window.setTimeout(()=>row.classList.add('old'),item.hold)
     }
     if(!ui.touch||silent)return
-    for(const item of systemLinks){
-      const row=document.createElement('div'),text=document.createElement('span'),url=document.createElement('span')
+    for(const {item} of systemRows){
+      const row=document.createElement('div'),text=document.createElement('span')
       row.className='chatSystem'
-      url.className='chatSystemUrl'
-      url.textContent=item.text
-      text.append(item.prefix+' ',url)
+      text.textContent=item.prefix
+      if(item.text){
+        const url=document.createElement('span')
+        url.className='chatSystemUrl'
+        url.textContent=item.text
+        text.append(' ',url)
+      }else row.classList.add('chatNotice')
       row.append(text)
       feed.append(row)
       while(feed.childElementCount>2)feed.firstChild!.remove()
-      setTimeout(()=>row.classList.add('fading'),9500)
-      setTimeout(()=>row.remove(),10500)
+      setTimeout(()=>row.classList.add('fading'),item.hold-2500)
+      setTimeout(()=>row.remove(),item.hold-1500)
     }
   }
   function showSystem(){
     systemRows=[]
-    for(const item of systemLinks){
-      const row=document.createElement('div'),link=document.createElement('a')
+    // One copy of the long notice is enough: repeats must not push players' messages out.
+    for(const row of [...log.querySelectorAll('.chatNotice')])row.remove()
+    for(const item of systemNotices){
+      if(systemRound%item.every)continue
+      const row=document.createElement('div')
       row.className='chatSystem'
-      link.href=item.href
-      link.target='_blank'
-      link.rel='noopener noreferrer'
-      link.textContent=item.text
-      for(const type of ['pointerdown','mousedown','touchstart'])link.addEventListener(type,e=>e.stopPropagation())
-      row.append(item.prefix+' ',link)
+      row.append(item.prefix)
+      if(item.href){
+        const link=document.createElement('a')
+        link.href=item.href
+        link.target='_blank'
+        link.rel='noopener noreferrer'
+        link.textContent=item.text!
+        for(const type of ['pointerdown','mousedown','touchstart'])link.addEventListener(type,e=>e.stopPropagation())
+        row.append(' ',link)
+      }else row.classList.add('chatNotice')
       log.append(row)
-      systemRows.push(row)
+      systemRows.push({item,row})
       while(log.childElementCount>40)log.firstChild!.remove()
     }
     log.scrollTop=log.scrollHeight
@@ -296,7 +316,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
       return
     }
     revealStart=0
-    if(!systemRows.some(row=>log.contains(row)))return
+    if(!systemRows.some(({row})=>log.contains(row)))return
     for(const row of [...feed.querySelectorAll('.chatSystem')])row.remove()
     systemPeek()
   }
@@ -310,7 +330,9 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
       return
     }
     const initial=!systemDue
+    if(initial)systemRound=0
     showSystem()
+    systemRound++
     // Keep the notice in history immediately, and renew its short display once
     // the player has finished loading and choosing a car.
     if(initial&&(document.getElementById('loading')||ui.arrivalOpen?.()||ui.arriving?.())){

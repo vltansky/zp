@@ -27,7 +27,8 @@ export const givers:readonly Giver[]=[
   {who:tr('Сусід Вітя'),p:[366,850],to:[371,846],seed:1308844,tasks:['yard-1']},
   {who:tr('Баба Галя'),p:[365,847.6],to:[371,846],seed:2425423,tasks:['round-2']},
   {who:tr('Дядько Микола'),p:[-702,-1673],to:[-700,-1665],seed:2742183,tasks:['port-1','port-3']},
-  {who:tr('Диспетчерка Світлана'),p:[-1003,-1333],to:[-997,-1340],seed:100032,tasks:['shift-1']}
+  {who:tr('Диспетчерка Світлана'),p:[-1003,-1333],to:[-997,-1340],seed:100032,tasks:['shift-1']},
+  {who:tr('Студентка Настя'),p:[468,7],to:[462,4],seed:131704,tasks:['phone-1']}
 ]
 // Open and not yet done.
 const offers=(g:Giver,stars:Stars)=>g.tasks.filter(id=>!stars(id)&&(!before(id)||!!stars(before(id)!)))

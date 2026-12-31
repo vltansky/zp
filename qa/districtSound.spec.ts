@@ -93,7 +93,8 @@ test('industrial and residential streets, playgrounds, woods and rail have separ
 
 test('vendors offer only the goods of the local market, and never call all night',()=>{
   for(const b of bazaars){
-    const p=b.gate!.at
+    // Ювілейний has covered rows but no documented entrance arch.
+    const p=b.gate?.at??b.rowOrigins![0]
     const {clips}=hear(p)
     const produce=b.trades.some(([trade])=>trade==='produce')
     const clothes=b.trades.some(([trade])=>trade==='clothes'||trade==='secondhand')

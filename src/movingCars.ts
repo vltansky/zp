@@ -33,6 +33,8 @@ import type {tyreTracks} from './tyreTracks.ts'
 import {released,type Loose} from './looseCars.ts'
 import {flashing,winking,indicator,lampFits,trafficLamps} from './trafficLamps.ts'
 import {device} from './deviceProfile.ts'
+import {standIns,type StandInCar} from './peerCrowd.ts'
+import {coatOf,hexOf} from './carPaint.ts'
 
 // Zaporizhzhia street mix around 2015: white and silver dominate, then dark
 // and faded Soviet enamels. Repeats weight the common shades.
@@ -63,7 +65,7 @@ function trackBody(motion:VehicleMotion,body:object,model:number,range:number){
   const {head,tail}=lampFits[model]
   motion.track(body,pose,range,Math.max(head[0],-tail[0][0])+.12,model===12?2.56:1.62,tracks[model][2]+.18)
 }
-const white=new T.Color(0xffffff),tint=new T.Color(),grey=new T.Color()
+const white=new T.Color(0xffffff),tint=new T.Color(),grey=new T.Color(),ownPaint=new T.Color()
 // Base wear by traffic model: the Soviet fleet is mostly 20-40 years old,
 // the Nexias and Octavias are newer (order of `fleet` below).
 const ageing=[.55,.42,.56,.22,.6,.68,.15,.72,.76,.25,.18,.06,.14]
@@ -247,7 +249,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
   const beacon=roofLights(pool,stage)
   const drawTram=tramFleet(tram,pool,stage,drawCabin)
   const bounds=new T.Sphere()
-  const tiers=new TierMemory<Motorist>(),parkedTiers=new TierMemory<Parked>(),tramTiers=new TierMemory<Tram>()
+  const tiers=new TierMemory<Motorist>(),parkedTiers=new TierMemory<Parked>(),tramTiers=new TierMemory<Tram>(),peerTiers=new TierMemory<StandInCar>()
   const nearby:[range:number,car:Parked,visible:boolean][]=[],nearbyPool:[range:number,car:Parked,visible:boolean][]=[]
   const drift=new Map<Parked,Loose>()
   const direction=new T.Vector3(),view=new T.Frustum(),projection=new T.Matrix4()
@@ -328,6 +330,18 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       if(range<activeTyreRange&&!loose?.rollHit?.air)tyres(pose,model,.004,true,resting(car,model,car[3]+yawJitter))
       if(loose)stamp(pose,0,.03,0,5.5,2.9,blob)
     }
+    // Other players' cars beyond the few drawn in full. Their lamps and tyre
+    // marks come from peerCars.ts.
+    for(const car of standIns.cars){
+      const e=car.pose.elements,x=e[12],z=e[14],range=Math.hypot(x-camX,z-camZ)
+      bounds.center.set(x,e[13]+1,z);bounds.radius=3
+      const visible=view.intersectsSphere(bounds)
+      if(!visible&&range>18)continue
+      const lod=Math.max(range*1.8,range*2.5-10),tier=peerTiers.pick(car,screenRange(lod,camera.fov,reduced))
+      wear=2
+      fleet[car.model](car.pose,car.color,car.metres,tier,0,0,0,0,!visible||sight?.covers(car,camera,x,e[13]-.2,z,2.6,2),.5)
+      wear=0
+    }
     const body=player?.borrowed,at=player?.drive?player:player?.waiting
     if(player&&body&&at){
       const {model,paint,seed}=body,{x,y,z,yaw}=at,driving=player.drive
@@ -342,8 +356,10 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       // or the chase camera smears the body as if it were stationary scenery.
       if(driving&&motion)trackBody(motion,body,model,0)
       body.metres+=spinSpeed(speed)*dt
-      wear=carWear(model,paint,seed)+(driving?2:0)
-      fleet[model](pose,weathered(tint,paintOf(model,paint),wear),body.metres,0,
+      // A colour the player chose is fresh paint.
+      const chosen=hexOf(coatOf(player)),age=chosen===undefined?carWear(model,paint,seed):.1
+      wear=age+(driving?2:0)
+      fleet[model](pose,chosen===undefined?weathered(tint,paintOf(model,paint),wear):ownPaint.setHex(chosen),body.metres,0,
         driving?Math.tan(player.steer)/player.wheelbase:0,0,support.twist,blurAmount(speed),false,
         body.parked?hash(seed,paint+37):hash(paint,seed+37))
       wear=0

@@ -1,4 +1,15 @@
 export default {
+  'Допоможіть розповісти про гру':'Help spread the word',
+  'Я відтворюю Запоріжжя, яким його пам’ятаю. Якщо вам тут сподобалося, надішліть гру друзям або поділіться фото в соцмережах. Дякую! Влад':'I’m recreating Zaporizhzhia as I remember it. If you enjoyed your visit, send the game to friends or post a photo on social media. Thanks! Vlad',
+  'Поділитися грою':'Share the game',
+  'Покажіть друзям, яким ви побачили Запоріжжя.':'Show friends your view of Zaporizhzhia.',
+  'Поділіться з друзями, щоб більше людей дізналися про гру.':'Share with friends to help more people discover the game.',
+  'Поділитися з друзями':'Share with friends',
+  'Копіювати фото з адресою гри':'Copy photo with game URL',
+  'Завантажити фото з адресою гри':'Save photo with game URL',
+  'Увійти для QR-коду фото':'Sign in to get a photo QR code',
+  'Створити посилання та QR-код':'Create link and QR code',
+  'Відскануйте, щоб відкрити оригінал на телефоні. Фото доступне всім за посиланням, доки ви його не вимкнете.':'Scan to open the original on your phone. Anyone with the link can see the photo until you disable it.',
   // album.ts
   'Годинник закоханих':'Lovers’ Clock',
   'Початок бульвару Шевченка, зовсім поруч із Соборним.':'The start of Shevchenko Boulevard, right next to Sobornyi.',
@@ -39,8 +50,6 @@ export default {
   // photo.ts
   'Посилання відкриває місце зйомки без публікації фото.':'This link opens the camera view without publishing the photo.',
   'Фото доступне всім за посиланням.':'Anyone with this link can see the photo.',
-  'Увійти, щоб поділитися фото за посиланням':'Sign in to share a photo link',
-  'Створити посилання на фото':'Create photo link',
   'Вимкнути посилання':'Disable link',
   'Ракурс у грі':'Camera view in game',
   'Публічне фото':'Public photo',
@@ -105,7 +114,6 @@ export default {
   'Не вдалося підготувати відео для Reels':'Could not prepare the Reel video',
   'Копіювати підпис':'Copy caption',
   'Відкрити Instagram':'Open Instagram',
-  'Мій кадр із гри «Запоріжжя»':'My shot from the game Zaporizhzhia',
   'Підпис скопійовано':'Caption copied',
   'Натисніть «Поділитися» й виберіть Instagram.':'Tap Share and choose Instagram.',
   'Збережіть файл і виберіть його в Instagram.':'Save the file and select it in Instagram.',

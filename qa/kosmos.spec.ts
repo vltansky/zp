@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {buildingStyle} from '../src/buildingStyle.ts'
+import {isDrive} from '../src/geography.ts'
+import {schools} from '../src/schoolSites.ts'
+import {importSource} from './mount.mjs'
+import {surveyWorld} from './surveyWorld.ts'
+import {targets} from './shopTargets.mjs'
+
+const {world}=surveyWorld
+const building=(id:number)=>world.city.buildings.find(b=>b.id===id)!
+
+test('Kosmichna stays open past 98, the merge and the shopping centre',()=>{
+  for(const id of [163063849,163063850,163063853,516078575,30909483,839905243,1115165787]){
+    const road=world.city.roads.find(r=>r.id===id)!
+    const drive=id!==1115165787
+    assert.equal(isDrive(road),drive)
+    for(const [i,[x,z]] of road.p.slice(1).entries()){
+      const [u,v]=road.p[i],n=Math.ceil(Math.hypot(x-u,z-v)/2)
+      for(let j=0;j<=n;j++)assert.ok(!world.wall(u+(x-u)*j/n,v+(z-v)*j/n,drive?.95:.38),[id,i,j].join())
+    }
+  }
+  for(const id of [195056869,300505633])assert.equal(world.city.areas.filter(a=>a.id===-id&&a.use==='forecourt').length,1)
+  assert.equal(schools.get(195056875),80)
+  assert.equal(schools.get(195056876),7)
+  assert.equal(buildingStyle(building(195056699)).levels,14)
+})
+
+test('119 faces the southwest apron at every LOD, with no shop lettering or ground obstruction',async()=>{
+  const shop=targets.find(t=>t.node===5549746193)
+  assert.equal(shop?.id,300505633)
+  assert.equal(shop?.surveyed,true)
+  const {probe}=await importSource(`
+    import {buildingHooks} from './src/places/registry.ts'
+    import {batches} from './src/masonry.ts'
+    import {clockwise} from './src/storefronts.ts'
+    export function probe(building,lod,top){
+      const b=batches(),ring=clockwise(building.p)
+      const ok=buildingHooks.get(building.id).facade({b,building,ring,bottom:-1,top,y:0,lod})
+      const xyz=b.plain.positions
+      return {ok,sign:b.sign.positions.length,n:xyz.length,peak:Math.max(...xyz.filter((_,i)=>i%3===1))}
+    }`)
+  const mall=building(300505633),s=buildingStyle(mall),top=s.levels*s.rise+.66
+  const count=[]
+  for(const lod of [0,1,2]){
+    const m=probe(mall,lod,top)
+    assert.ok(m.ok&&m.peak>top+.95)
+    assert.equal(m.sign,0)
+    count.push(m.n)
+    for(const id of [195056869,195056695,195056699,195056858,195056859,195056866,195056867,195056868,195056870,195056698]){
+      const r=probe(building(id),lod,40)
+      assert.ok(!r.ok&&r.peak>40,String(id))
+    }
+  }
+  assert.ok(count[0]>count[1]&&count[1]>count[2])
+  const [[x,z],...rest]=mall.p,[u,v]=rest.at(-1)!,w=Math.hypot(u-x,v-z)
+  for(let d=1;d<19;d+=.5){
+    const t=.45-6/w
+    assert.ok(!world.wall(x+(u-x)*t-(v-z)*d/w,z+(v-z)*t+(u-x)*d/w,.4))
+  }
+})
+
+test('former cinema and school 80 keep their stepped roofs, street faces and pedestrian routes',async()=>{
+  const {draw}=await importSource(`
+    import {buildingHooks} from './src/places/registry.ts'
+    import {batches} from './src/masonry.ts'
+    import {clockwise} from './src/storefronts.ts'
+    import {cap} from './src/roofline.ts'
+    import {doorways} from './src/doorways.ts'
+    export function draw(building,lod,top){
+      const b=batches(),ring=clockwise(building.p),doors=[]
+      doorways.set(b,doors)
+      const ok=buildingHooks.get(building.id).shell({b,building,ring,bottom:-1,top,y:0,lod,cap,elevation:()=>0})
+      const xyz=b.plain.positions
+      return {ok,n:xyz.length,sign:b.sign.positions.length,doors,
+        peak:Math.max(...xyz.filter((_,i)=>i%3===1)),finite:xyz.every(Number.isFinite)}
+    }`)
+  for(const id of [309261931,195056875]){
+    const block=building(id),s=buildingStyle(block),top=s.levels*s.rise+.66
+    const views=[0,1,2].map(lod=>draw(block,lod,top))
+    assert.ok(views[0].n>views[2].n)
+    for(const v of views){
+      assert.ok(v.ok&&v.finite)
+      assert.ok(v.peak>top+1,id+' '+v.peak)
+      assert.equal(v.peak,views[0].peak)
+      if(id===309261931)assert.equal(v.doors.length,0)
+      else{
+        const [x,z]=world.doors.get(block)![0].p
+        assert.equal(v.doors.length,1)
+        const d=v.doors[0]
+        assert.ok(Math.hypot(x-d.x,z-d.z)<.21)
+        assert.ok(d.nx<0&&d.nz<0)
+      }
+    }
+  }
+})
+
+test('Kosmichna 96 has one shop door and the seven brick towers keep their ground floors',async()=>{
+  const {render}=await importSource(`
+    import {buildingHooks} from './src/places/registry.ts'
+    import {batches} from './src/masonry.ts'
+    import {doorways} from './src/doorways.ts'
+    export function render(building,lod){
+      const b=batches(),h=buildingHooks.get(building.id),doors=[]
+      doorways.set(b,doors)
+      const ok=h.facade({b,building,bottom:-1,top:building.levels===14?43.36:12.66,y:0,lod,tint:0xdad5c7,elevation:()=>0})
+      const xyz=b.plain.positions
+      return {ok,n:xyz.length,doors,sign:b.sign.positions.length,stacks:building.p.filter((_,i)=>h.upperBay?.(i,0)).length,
+        low:Math.min(...xyz.filter((_,i)=>i%3===1))}
+    }`)
+  const supermarket=building(195056680)
+  const near=render(supermarket,0)
+  assert.equal(near.doors.length,1)
+  const [d]=near.doors
+  assert.ok(d.nx>0&&d.nz<0&&d.name==='АТБ')
+  for(let s=.5;s<=5;s+=.25)assert.ok(!world.wall(d.x+s*d.nx,d.z+s*d.nz,.4))
+  assert.ok(near.sign>0&&render(supermarket,2).sign===0)
+  for(const id of [195056856,195056853,195056748,195056705,195056692,195056808,195056812]){
+    const b=building(id),views=[0,1,2].map(lod=>render(b,lod))
+    assert.equal(b.levels,14)
+    assert.ok(views.every(v=>v.stacks>0&&v.low>2.9&&!v.ok&&v.sign===0),String(id))
+    assert.ok(views[0].n>views[1].n&&views[1].n>views[2].n)
+  }
+  for(const id of [309261931,195056875,195056876,195056680])
+    assert.equal(world.city.areas.filter(a=>a.id===-id&&a.use==='forecourt').length,1)
+})

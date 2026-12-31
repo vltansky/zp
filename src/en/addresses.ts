@@ -28,6 +28,9 @@ export default {
   // addressSearch.ts
   'Осипенківський мікрорайон':'Osypenkivskyi district',
   'Бородинський мікрорайон':'Borodynskyi district',
+  'Південний мікрорайон':'Pivdennyi district',
+  'Хортицький район':'Khortytskyi district',
+  'Верхня Хортиця':'Verkhnia Khortytsia',
   'м':'m',
   'км':'km',
   // Kinds of places, src/addressSearch.ts

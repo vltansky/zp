@@ -1,3 +1,5 @@
+import {spawnChoice} from '../src/spawnChoice.ts'
+import {homePose} from '../src/homeSave.ts'
 import {validAvatar} from '../src/accountAvatar.ts'
 import {manageShare,publicShare} from './photoShare.mjs'
 import {parseView} from '../src/photoView.ts'
@@ -52,7 +54,13 @@ async function readJson(request) {
 }
 
 function profile(value) {
+  const spawn = spawnChoice(value?.spawn)
+  if (value?.spawn != null && !spawn) throw new RequestError(400, 'Invalid spawn choice')
+  const home = homePose(value?.home)
+  if (value?.home != null && !home) throw new RequestError(400, 'Invalid home position')
   return {
+    ...(spawn ? {spawn} : {}),
+    ...(home ? {home} : {}),
     ...(typeof value?.title === 'string' && /^[a-z0-9-]{1,48}$/.test(value.title) ? {title: value.title} : {}),
     ...(validAvatar(value?.avatar) ? {avatar: value.avatar} : {}),
     nickname: typeof value?.nickname === 'string' ? [...value.nickname].slice(0, 20).join('') : '',
@@ -133,7 +141,7 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
       }
 
       if (method === 'GET' && route.startsWith('/shared/')) {
-        return await publicShare(store, media, new URL(publicOrigin(request)).origin, route)
+        return await publicShare(store, media, new URL(publicOrigin(request)).origin, route, url.searchParams.get('via') === 'transfer')
       }
       if (method === 'GET' && route === '/badge-key') return json(await publicKey(store))
       // The ID must come from the server-side Wix session. The browser header is only a tab binding.

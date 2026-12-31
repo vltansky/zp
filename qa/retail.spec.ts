@@ -206,6 +206,10 @@ test('both Stalevariv rows retain their wall axes and street-facing displays',as
     const style=buildingStyle(b)
     assert.equal(style.brick,plan.brick)
     assert.equal(style.tint,plan.wall)
+    if(id===47497164){
+      const red=style.tint>>16,green=style.tint>>8&255,blue=style.tint&255
+      assert.ok(red>140&&red<green&&green<blue,'the street wall at Stalevariv 26 is light blue')
+    }
     for(const at of plan.balconies)assert.ok(at>0&&at<1)
   }
   assert.deepEqual(seen,new Set(houses))

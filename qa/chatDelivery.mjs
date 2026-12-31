@@ -54,6 +54,11 @@ window.game={multiplayer}`,{query:'qa&multiplayer=local',viewport:{width:700,hei
   await submit('ахуеть как')
   assert.equal(await page.evaluate(()=>sent.length),1)
   assert.match(await output.innerText(),/заблоковано/)
+  await submit('заходь на casino.com')
+  assert.equal(await page.evaluate(()=>sent.length),1)
+  assert.match(await output.innerText(),/Посилання/)
+  await page.evaluate(()=>socket.emit({type:'chat',id:998,text:'дзвони 067 123 45 67',name:'self'}))
+  assert.equal(await page.locator('#cityLog bdi').count(),1)
   await page.evaluate(()=>socket.emit({type:'chat',id:999,text:'хохол',name:'self'}))
   assert.equal(await page.locator('#cityLog bdi').count(),1)
   await submit('  draft  ')
@@ -128,4 +133,53 @@ window.game={multiplayer}`,{query:'qa&multiplayer=local',viewport:{width:700,hei
   assert.match(await page.locator('#cityStatus').innerText(),/призупинено/)
   assert.deepEqual(errors,[])
   console.log('PASS late echo, rate rejection, retry identity, duplicate echo, edits, report, suspension, reconnect, send failure')
+})
+
+// The game sends the player's place and the actual camera direction with a chat message.
+await withBrowser(async browser=>{
+  const {page,errors}=await mount(browser,"import {multiplayer} from './src/multiplayer.ts'\nimport {PerspectiveCamera} from 'three'\nwindow.game={multiplayer,PerspectiveCamera}",{query:'qa&multiplayer=local',viewport:{width:700,height:350},html:chatShell})
+  await page.evaluate(()=>{
+    window.sent=[]
+    window.WebSocket=class {
+      static OPEN=1
+      readyState=1
+      constructor(){window.socket=this}
+      send(raw){if(raw!=='ping')sent.push(JSON.parse(raw))}
+      close(){}
+      emit(data){this.onmessage({data:JSON.stringify(data)})}
+    }
+    window.ui={player:{drive:false,x:125.678,y:12.345,z:-80.111,yaw:0},release(){},toast(){}}
+    window.cam=new game.PerspectiveCamera()
+    cam.position.set(130,20,-70)
+    cam.lookAt(cam.position.x+10,cam.position.y-5,cam.position.z)
+    game.multiplayer(ui,{follow(){},guests(){}},{add(){}},cam,[])
+    socket.emit({type:'welcome',roomId:'test',chat:true,name:'self',roster:[]})
+  })
+  const chats=()=>page.evaluate(()=>sent.filter(e=>e.type==='chat'))
+  const submit=async text=>{
+    await page.keyboard.press('t')
+    await page.locator('#message').fill(text)
+    await page.keyboard.press('Enter')
+  }
+  const finish=async()=>{
+    await page.evaluate(()=>socket.emit({...sent.filter(e=>e.type==='chat').at(-1),name:'self'}))
+  }
+  await submit('Схід')
+  let [m]=await chats()
+  assert.deepEqual(m.view,[125.68,12.35,-80.11,90,-26.6])
+  await finish()
+
+  for(const [dx,dz,yaw] of [[0,-1,0],[0,1,180],[-1,0,270]]){
+    await page.evaluate(([dx,dz])=>{cam.lookAt(cam.position.x+dx,cam.position.y,cam.position.z+dz)},[dx,dz])
+    await submit('Напрямок '+yaw)
+    m=(await chats()).at(-1)
+    assert.deepEqual(m.view.slice(3),[yaw,0])
+    await finish()
+  }
+  await page.evaluate(()=>{cam.lookAt(cam.position.x,cam.position.y+10,cam.position.z-10);ui.player.x=5})
+  await submit('Вгору')
+  m=(await chats()).at(-1)
+  assert.deepEqual(m.view,[5,12.35,-80.11,0,45])
+  assert.deepEqual(errors,[])
+  console.log('Chat view sent correctly')
 })

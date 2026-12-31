@@ -8,8 +8,7 @@ import {buildBuildings} from './buildings.ts'
 import {batches,type Batches} from './masonry.ts'
 import {shaded,wallTexture} from './wallMaps.ts'
 import {skyline} from './distantWindows.ts'
-import {illuminated} from './towerLight.ts'
-import type {Tower} from './aprilPlan.ts'
+import {illuminated,type LitTower} from './towerLight.ts'
 import type {PorchLamp} from './porchLights.ts'
 import type {World,Cell} from './geography.ts'
 
@@ -21,7 +20,7 @@ type Part={
   attributes:[string,T.TypedArray,number,boolean][]
   bounds:[number,number,number,number]
   box:[number,number,number,number,number,number]
-  tower?:{t:Tower;y:number}
+  tower?:{t:LitTower;y:number}
 }
 type Buildings={
   bays?:Bay[]
@@ -81,7 +80,7 @@ export function* unpackBuildings({bays,doors,parts,shade,clock,clockAt}:Building
   group.userData.bays=bays
   group.userData.doors=doors
   const texture=shade&&wallTexture(shade.data,shade.width,shade.height)
-  const towers=new Map<Tower,T.Group>()
+  const towers=new Map<LitTower,T.Group>()
   for(const [i,{material,cast,index,attributes,ranges,bounds,box,tower}] of parts.entries()){
     // Return control to the page deadline between batches of material clones.
     // The group stays private until every mesh and clock hand is attached.

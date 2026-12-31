@@ -1,7 +1,9 @@
+import type {SpawnChoice} from './spawnChoice.ts'
+import type {Home} from './homeSave.ts'
 import {accountsEnabled,hostedAccounts,saveScope} from './playerSave.ts'
 
 export type AccountEntry='menu'|'album'|'connect'
-export type AccountProfile={nickname:string;car:string;avatar?:string;title?:string}
+export type AccountProfile={nickname:string;car:string;avatar?:string;title?:string;home?:Home|null;spawn?:SpawnChoice|null}
 export const accountEntryKey='zp-account-entry'
 export const pendingProfileKey='zp-account-pending-profile'
 export const googleLoginKey='zp-google-login'
@@ -24,7 +26,9 @@ export function prepareHostedSignIn(entry:AccountEntry){
 }
 
 export let applyNickname:(name:string,refused?:boolean)=>void=()=>{}
-export function configurePlayerAccount(read:()=>AccountProfile,onReady?:(message:string)=>void,setNick?:(name:string,refused?:boolean)=>void){
+export let mountProfileSpawn:((root:HTMLElement)=>void)|undefined
+export function configurePlayerAccount(read:()=>AccountProfile,onReady?:(message:string)=>void,setNick?:(name:string,refused?:boolean)=>void,spawn?:typeof mountProfileSpawn){
+  mountProfileSpawn=spawn
   if(setNick)applyNickname=setNick
   if(!accountsEnabled)return
   currentProfile=read

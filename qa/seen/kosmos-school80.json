@@ -1,0 +1,13 @@
+{
+ "batch": "kosmos-school80",
+ "date": "2026-12-31",
+ "pick": "survey",
+ "source": "https://school80.at.ua/foto_school/shkola_v_1963.jpg",
+ "rights": "Архів школи №80, лише локальна звірка",
+ "captured": "1963",
+ "note": "Рік за підписом файлу. Магара, 5-А, три ряди вікон. docs/places/kosmos.md",
+ "items": [
+  {"way":195056875,"fact":"levels","value":3},
+  {"way":195056875,"fact":"entrances","value":null,"note":"Лише одна стіна за деревами. Не видно дверей з боку двору."}
+ ]
+}

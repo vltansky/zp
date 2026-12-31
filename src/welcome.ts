@@ -1,3 +1,4 @@
+import {savedHome} from './homeSave.ts'
 import {nameField,savedStart} from './playerProfile.ts'
 import {icon} from './controlIcons.ts'
 import {garagePhotos as photos} from './garagePhotos.ts'
@@ -52,7 +53,7 @@ export function welcome(models:string[],home:Place,april:Place,profile:Profile,s
       if(key==='home'&&from==='april')continue
       const row=document.createElement('div')
       const b=button(row,icon('search')+'<b>'+name+'</b><span></span>',()=>{editing=key;search()})
-      b.querySelector('span')!.textContent=places[key]?.label??hint
+      b.querySelector('span')!.textContent=places[key]?.label??(key==='home'&&savedHome()?tr('Мій дім'):hint)
       if(places[key])button(row,icon('close'),()=>{delete places[key];stops()}).setAttribute('aria-label',tr('Скинути · ')+name)
       list.append(row)
     }

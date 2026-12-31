@@ -23,11 +23,16 @@ function normalize(text:string){
 
 const phrases=new RegExp(`(?:^| )(?:${terms.map(normalize).join('|')})(?: |$)`, 'u')
 
+// Safari before 16.4 cannot parse a lookbehind and then the whole game does not
+// start, so «not after these two letters» is spelled out. It may take in the letter
+// before the root, which is fine for test().
+const notAfter=([a,b]:string,root:string)=>`(?:^|^${b}|[^${b}]|[^${a}]${b})${root}`
+
 // Cyrillic words arrive folded: і ы → и, ё є э → е, ґ → г, ъ and apostrophes → ь.
 // й and ї stay, because «їб» is a root and «іб» starts «ібупрофен».
 const cyrillic=new RegExp([
   // Unmistakable anywhere, so glued words are caught too.
-  'пизд','бляд','ху[йї]л[оа]','хуесос','хуепл','(?<!па)нахуй','пид[ао]рас','педераст','мудак','д[ао]лб[ао]й?еб','(?<!на)йоб[аулен]','^найоб(?:а(?!ч)|к(?!ур)|ув)','(?<!ра)їб[аунл]',
+  'пизд','бляд','ху[йї]л[оа]','хуесос','хуепл',notAfter('па','нахуй'),'пид[ао]рас','педераст','мудак','д[ао]лб[ао]й?еб',notAfter('на','йоб[аулен]'),'^найоб(?:а(?!ч)|к(?!ур)|ув)',notAfter('ра','їб[аунл]'),
   // «страхує», «психую» and «рахуй» contain the same letters after other prefixes.
   '^(?:(?:на|по|ни|не|до|за|ви|о|а|от|при|рас|роз|пере|под|пид|с)ь?)?ху[йїиеяю](?!т$)','^хули$','^пезд','^пздц?$','^пзд[еи]ц',
   '^(?:за)?блят','^а?бля$','^(?:на|по|ви)блят','^блеат',
@@ -92,7 +97,7 @@ function profane(text:string){
     if(parts.length>1&&parts.some(p=>p.length<3)&&badWord(parts.join('')))return true
   }
   // Letters set apart by spaces: «х у й».
-  for(const run of lower.match(/(?<![\p{L}\p{N}])\p{L}+(?:[^\p{L}\p{N}]+\p{L}(?![\p{L}\p{N}]))+/gu)??[]){
+  for(const run of lower.match(/(?:^|[^\p{L}\p{N}])\p{L}+(?:[^\p{L}\p{N}]+\p{L}(?![\p{L}\p{N}]))+/gu)??[]){
     const letters=run.split(/[^\p{L}]+/u).filter(s=>[...s].length===1)
     for(let i=0;i+2<letters.length;i++)for(let n=3;n<=10&&i+n<=letters.length;n++)if(badWord(letters.slice(i,i+n).join('')))return true
   }
@@ -110,4 +115,36 @@ export function blockedChat(text:string){
     known.set(text,bad)
   }
   return bad
+}
+
+// Links and phone numbers bring strangers and scams to a chat that children read.
+// The game's own address and its Telegram channel may be shared.
+const own=/(^|[^\p{L}\p{N}.@/-])(?:https?:\/\/)?(?:(?:www\.)?vltansky\.com(?![\p{L}\p{N}.@:-])(?:\/[\w/?#=&%-]*)?|t\.me\/gta_zp(?!\w))/gu
+const domains='com|net|org|info|biz|ua|укр|ru|рф|su|pl|de|eu|uk|kz|gg|io|tv|cc|xyz|app|dev|site|online|shop|store|link|website|space'
+const link=new RegExp('://|(?:^|[^\\p{L}\\p{N}])www\\.|[\\p{L}\\p{N}]\\.(?:'+domains+')(?![\\p{L}\\p{N}])'+
+  // Endings that are also words count only with an address behind them: t.me/name.
+  '|(?:^|[^\\p{L}\\p{N}.])[a-z\\d][a-z\\d-]*(?:\\.[a-z\\d-]+)*\\.[a-z]{2,}/[^\\s/]','u')
+const ukrainian=/^(?:3?8)?0[3-9]\d{8}$/
+function phone(text:string){
+  for(const run of text.match(/\+?\d(?:[\s().–_-]{0,3}\d){8,}/g)??[]){
+    const groups=run.match(/\d+/g)!
+    const digits=groups.join('').length
+    if(run[0]==='+'&&digits>=10&&digits<=15)return true
+    // «2015 2016 2017» and «10 9 8 7» are not numbers to call: a phone starts with its code.
+    for(let i=0;i<groups.length;i++){
+      if(!/^0[3-9]\d|^3?80|^0$/.test(groups[i]))continue
+      const spelled=groups[i]==='0'
+      let whole=''
+      for(let k=i;k<groups.length&&whole.length<12;k++){
+        if(spelled&&groups[k].length>1)break
+        whole+=groups[k]
+        if(ukrainian.test(whole))return true
+      }
+    }
+  }
+  return false
+}
+export function sharesContact(text:string){
+  const open=text.normalize('NFKC').replace(/\p{Cf}/gu,'').toLowerCase().replace(own,'$1 ')
+  return link.test(open)||phone(open)
 }

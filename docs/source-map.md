@@ -19,6 +19,7 @@
 | Столкновения | `src/motion.ts`, `src/collisionIndex.ts`, `src/landmark-collision.ts` |
 | Ходьба и персонаж | `src/motion.ts`, `src/stride.ts`, `src/walker.ts` |
 | Машина игрока | `src/vehicle.ts`, `src/handling.ts`, `src/suspension.ts` |
+| Цвет машины игрока | `src/carPaint.ts`, `src/colourRow.ts`, [car-paint.md](car-paint.md) |
 | Лодки и вертолёт | `src/craft.ts` |
 | Полёт лелекой | `src/storkFlight.ts`, `src/relief.ts` (что птица видит под собой и впереди), `src/storkModel.ts`, `src/plumage.ts` |
 | Сигарета: рука, дым, кнопки | `src/smoking.ts` (время), `src/cigarette.ts` (вид), `src/smokeBreak.ts` (связь с игрой) |
@@ -47,7 +48,7 @@
 | Английский текст и выбор языка | `src/i18n.ts`, `src/en.ts`, `src/en/`, `src/enStart.ts`, `speak()` в `src/previewClient.js` |
 | Звук и радио | `src/citySound.ts`, `src/soundField.ts`, `src/soundScene.ts`, `src/radio.ts` |
 | Качество на телефоне и слабых картах | `src/deviceProfile.ts`, `src/frameBudget.ts`, `src/textureCache.ts` |
-| Сетевая игра | `src/multiplayer.ts`, `src/cityWire.ts`, `src/peerDrive.ts`, `src/npcSync.ts`, `src/citySeat.ts`, `src/spawnStreets.ts`, `relay/` |
+| Сетевая игра | `src/multiplayer.ts`, `src/cityWire.ts`, `src/peerCrowd.ts`, `src/peerDrive.ts`, `src/npcSync.ts`, `src/citySeat.ts`, `src/spawnStreets.ts`, `relay/` |
 | Поездки вместе с другими игроками | `src/sharedRide.ts`, `src/ridePlay.ts`, [ride-together.md](ride-together.md) |
 | Запросы игроков из игры | `src/changeRequests.ts`, `src/changeRequestPanel.ts`, `relay/requests.js` |
 
@@ -119,6 +120,7 @@
 | `adr/` | Принятые решения об устройстве кода |
 | `assets/` | Модели, текстуры, звук и файлы с лицензиями |
 | `changes/` | Одна запись журнала на файл |
+| `chat-page/` | Отдельная страница городского чата, вход для администраторов |
 | `docs/` | [Указатель](README.md) |
 | `relay/` | Сервер сетевой игры на Cloudflare |
 | `skills/` | Навыки агентов |

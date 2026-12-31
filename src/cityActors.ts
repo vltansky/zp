@@ -1,7 +1,11 @@
 import type {Role} from './roleBadge.ts'
 import {markRole} from './cityHud.ts'
 import {staleCar} from './driveGhost.ts'
+import {hexOf,paintCar} from './carPaint.ts'
+import {stockRims} from './carWheels.ts'
 import {festSeat} from './newYear/gifts.ts'
+import {readGesture} from './gesture.ts'
+import {gesturePose} from './gesturePose.ts'
 import {sparkler,festiveHat} from './newYear/sparkler.ts'
 import {cushion} from './cafeTable.ts'
 import * as T from 'three'
@@ -13,6 +17,7 @@ import type {Surface} from './vehiclePose.ts'
 import {peerContact,peerLamps,peerWheels} from './peerCars.ts'
 import {carBlend,predict,sideCorrection,track,type Motion} from './sampleMotion.ts'
 import {peerDrive} from './peerDrive.ts'
+import {closest,enamelOf,fullPeers,guestWalker,poseCar,standInCar,standIns,walkGuest,type StandInCar} from './peerCrowd.ts'
 import type {tyreTracks} from './tyreTracks.ts'
 import {playerFleet,tracks} from './vehiclePose.ts'
 import {blendGait,gaitFor,gaitSpeed} from './gaitBlend.ts'
@@ -28,8 +33,9 @@ function guest(body:T.Object3D,clips:T.AnimationClip[]){
   const mixer=new T.AnimationMixer(mesh)
   const actions=(['Idle','Walk','Run'] as const).map(name=>({name,
     action:mixer.clipAction(T.AnimationClip.findByName(clips,name)!).setEffectiveWeight(Number(name==='Idle')).play()}))
-  const chair=seatPose(mesh),water=swimPose(mesh)
-  return {mesh,chair,water,stroke:new Stroke(),update(dt:number,speed:number){
+  const chair=seatPose(mesh),water=swimPose(mesh),gesture=gesturePose(mesh)
+  return {mesh,chair,water,gesture,stroke:new Stroke(),update(dt:number,speed:number){
+    gesture.restore()
     water.restore()
     chair.restore()
     blendGait(actions,gaitFor(speed),dt,name=>Math.min(speed/gaitSpeed[name],1.55))
@@ -70,8 +76,12 @@ type Actor={
   unfade?:()=>void
   spark?:ReturnType<typeof sparkler>;hat?:T.Mesh
   pose:Rider,position:T.Vector3,yaw:number,person?:Person,car?:T.Object3D,
+  // Outside the full set: where the body would be, and what is drawn there.
+  spot?:T.Object3D,standIn?:StandInCar,walker?:ReturnType<typeof guestWalker>
   // Present while the driver's client reports its own velocity.
   drive?:ReturnType<typeof peerDrive>
+  // The colour of a stand-in whose driver chose one.
+  own?:T.Color
   motion:Motion,pitch:number,roll:number,power:number
   // A remote player's glass at a terrace table and the counts replayed.
   drink?:ReturnType<typeof cafeDrink>,sip?:number,cheer?:number
@@ -80,11 +90,12 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
   blocked:(x:number,z:number,r:number)=>boolean,
   // Surface of the water around a point below it.
   surface?:(x:number,y:number,z:number)=>number|undefined,
-  trace?:ReturnType<typeof tyreTracks>['trace']){
+  trace?:ReturnType<typeof tyreTracks>['trace'],limit=fullPeers){
   const actors=new Map<string,Actor>(),labels=new Map<string,HTMLElement>()
   let seats:readonly CafeSeat[]=[]
   const swimmers:Swimming[]=[]
   const group=new T.Group()
+  group.name='Other players'
   let road:Surface=(_x,_z,y)=>y,contact:ReturnType<typeof peerContact>|undefined
   let lights:ReturnType<typeof peerLamps>|undefined
   scene.add(group)
@@ -92,22 +103,50 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     labels.get(name)?.remove()
     labels.delete(name)
   }
+  // Clones own their skeleton textures. Materials and geometry belong to the garage.
+  function release(actor:Actor){
+    actor.unfade?.()
+    actor.spark?.wand.removeFromParent()
+    actor.spark?.dispose()
+    actor.hat?.removeFromParent()
+    actor.drink?.dispose()
+    for(const obj of [actor.person?.mesh,actor.car]){
+      obj?.removeFromParent()
+      obj?.traverse(child=>{if(child instanceof T.SkinnedMesh)child.skeleton.dispose()})
+    }
+    actor.unfade=actor.spark=actor.hat=actor.drink=actor.person=actor.car=actor.wheels=undefined
+  }
   function leave(name:string){
     removeLabel(name)
     const actor=actors.get(name)
     if(actor){
-      // Clones own their skeleton textures. Materials and geometry belong to the garage.
-      actor.unfade?.()
-      actor.spark?.wand.removeFromParent()
-      actor.spark?.dispose()
-      actor.hat?.removeFromParent()
-      actor.drink?.dispose()
-      for(const obj of [actor.person?.mesh,actor.car]){
-        obj?.removeFromParent()
-        obj?.traverse(child=>{if(child instanceof T.SkinnedMesh)child.skeleton.dispose()})
-      }
+      release(actor)
       actors.delete(name)
     }
+  }
+  const nearest=closest<Actor>(limit),enamels=new Map<number,T.Color>()
+  // Fully drawn players of the last frame.
+  let full=0
+  // Players outside the full set are still placed, labelled, lit and counted.
+  // Only their body comes from the batches of the street, which have no café glass,
+  // sparkler, festive hat or fade of a stale car.
+  function standFor(a:Actor,dt:number,dx:number,dz:number,seat?:{x:number;y:number;z:number;yaw:number}){
+    const p=a.pose,spot=a.spot!
+    if(p.model<0){
+      if(seat){spot.position.set(seat.x,seat.y-cushion,seat.z);spot.rotation.y=Math.PI-seat.yaw}
+      a.walker??=guestWalker()
+      walkGuest(a.walker,spot,dt,seat?0:dx,seat?0:dz,!!seat)
+      standIns.walkers.push(a.walker)
+      return
+    }
+    let color=enamels.get(p.model)
+    if(!color)enamels.set(p.model,color=enamelOf(cars[p.model]))
+    a.standIn??=standInCar(p.model,color)
+    const hex=hexOf(p.coat??0)
+    a.standIn.color=hex===undefined?color:(a.own??=new T.Color()).setHex(hex)
+    a.standIn.metres+=dx*Math.sin(a.yaw)-dz*Math.cos(a.yaw)
+    poseCar(a.standIn,spot,dx,dz)
+    standIns.cars.push(a.standIn)
   }
   // Half of this player's round trip, ms. Set each frame, used on arrival.
   let lag=0
@@ -197,7 +236,16 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     lag=ownLag
     const now=performance.now()
     let riding=false,near=0
-    for(const a of actors.values())riding||=!!a.pose.ride
+    full=0
+    standIns.reset()
+    nearest.reset()
+    for(const [name,a] of actors){
+      riding||=!!a.pose.ride
+      if(a.pose.ride||a.pose.hull||name===driver)continue
+      const range=cam.position.distanceToSquared(a.position)
+      if(range<=sight)nearest.offer(a,range)
+    }
+    nearest.settle()
     vessels.length=0
     swimmers.length=0
     lights?.reset()
@@ -248,8 +296,13 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       }
       near++
       let model:T.Object3D
-      const seat=p.model<0?seatAtPose(seats,p):undefined
-      if(p.model<0){
+      const seat=p.model<0?seatAtPose(seats,p):undefined,whole=nearest.has(a)
+      if(whole){full++;a.spot=undefined}
+      // A stand-in shows from the next frame. The body stays for this one, so
+      // the player never blinks out between the two.
+      else if(a.spot)release(a)
+      if(!whole&&!a.person&&!a.car)model=a.spot??=new T.Object3D()
+      else if(p.model<0){
         a.person??=guest(source,clips)
         model=a.person.mesh
         const speed=seat||p.carousel?0:distance/Math.max(dt,.001)
@@ -258,17 +311,20 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
         if(!a.car){
           a.car=clone(cars[p.model])
           a.wheels=peerWheels(a.car,p.model)
+          stockRims(a.car)
           // The original may carry this player's own passengers.
           for(const o of a.car.children.filter(o=>o.name==='Seated passenger'))a.car.remove(o)
         }
         model=a.car
+        // A clone starts in this player's own colour and wheels.
+        if(!a.unfade)paintCar(model,hexOf(p.coat??0))
         if(p.ghost||staleCar(now,a.motion.at))a.unfade??=fadeCar(model)
         else if(a.unfade){a.unfade();a.unfade=undefined}
         const metres=(a.position.x-oldX)*Math.sin(a.yaw)-(a.position.z-oldZ)*Math.cos(a.yaw)
         a.wheels!(metres,dt,p,a.motion,a.drive)
         fillSeats(model,inside)
       }
-      if(!model.parent)group.add(model)
+      if(model!==a.spot&&!model.parent)group.add(model)
       model.visible=true
       model.position.copy(a.position)
       model.rotation.set(0,(p.model<0?Math.PI:0)-a.yaw,0)
@@ -283,6 +339,11 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
         }
         lights??=peerLamps(scene)
         lights.add(model,p.model,p.braking??now<(a.brakeUntil??0))
+      }
+      if(!whole){
+        const spot=a.spot??=new T.Object3D()
+        if(spot!==model){spot.position.copy(model.position);spot.rotation.copy(model.rotation)}
+        standFor(a,dt,a.position.x-oldX,a.position.z-oldZ,p.carousel??seat)
       }
       if(p.carousel&&a.person){
         const s=p.carousel
@@ -314,13 +375,18 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
             water.apply(stroke,x,top,z,y,Math.PI-a.yaw)
             swimmers.push({x,surface:top,z,yaw:a.yaw,stroke})
           }
+          const {move}=readGesture(p),{gesture}=a.person
+          // Someone who walks off no longer dances, even before the news arrives.
+          if(top===undefined&&(move||gesture.active)&&cam.position.distanceToSquared(a.position)<120**2)
+            gesture.apply(move==='dance'&&distance/Math.max(dt,.001)>1?undefined:move,dt)
         }
       }
       if(p.seat===festSeat&&a.person&&cam.position.distanceToSquared(a.position)<80**2){
-        if(p.sip&&p.sip<=3){
+        const {spark}=readGesture(p)
+        if(spark){
           if(!a.spark){a.spark=sparkler();group.add(a.spark.wand)}
           a.spark.raise(model)
-          a.spark.frame(p.sip,cam.position)
+          a.spark.frame(spark,cam.position)
         }
         if(p.cheer===1){
           if(!a.hat){a.hat=festiveHat();group.add(a.hat)}
@@ -357,6 +423,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     return m&&performance.now()-m.at<1000?Math.hypot(m.vx,m.vz):0
   }
   return {group,receive,frame,leave,pace,swimmers,
+    drawn:()=>full,
     // Where a car is drawn now, ahead of its last report.
     place(name:string){
       const a=actors.get(name)
@@ -372,6 +439,8 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     lights?.reset()
     contact?.reset()
     for(const key of actors.keys())leave(key)
+    standIns.reset()
+    full=0
     vessels.length=0
     for(const tag of labels.values())tag.remove()
     labels.clear()

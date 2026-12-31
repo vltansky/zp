@@ -1,4 +1,7 @@
 import {opening} from './fittings.ts'
+import * as T from 'three'
+import {nightPower} from './lampGlow.ts'
+import {displayGlass} from './shopGlass.ts'
 import {Face,type Batches} from './masonry.ts'
 import type {Point} from './types.ts'
 import {side,tower,towerCorners} from './shevchenkoPlan.ts'
@@ -20,6 +23,37 @@ function balustrade(f:Face,y:number,d:number,lod:Lod){
   if(lod===2){f.box(f.length/2,y+.16,w,.76,d-.08,d+.2,shadow);return}
   for(let x=-d+.18;x<f.length+d;x+=.27)f.box(x,y+.16,.13,.76,d-.1,.13,trim)
   for(const x of [-d+.18,f.length/2,f.length+d-.18])f.box(x,y+.16,.36,.76,d-.04,.36,trim)
+}
+
+// Only this tower uses these two stone batches. Cache the variants by
+// source and grade so a rebuilt page cannot move a loaded page's lights.
+const washes=new WeakMap<T.MeshStandardMaterial,Map<number,T.MeshStandardMaterial>>()
+export function belvedereWash(source:T.MeshStandardMaterial,y:number){
+  const grades=washes.get(source)??new Map<number,T.MeshStandardMaterial>()
+  const known=grades.get(y)
+  if(known)return known
+  const material=source.clone()
+  material.customProgramCacheKey=()=>'shevchenka-belvedere'
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.nightPower=nightPower
+    shader.uniforms.towerGrade={value:y}
+    shader.vertexShader='uniform float towerGrade; varying float tier;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      tier=position.y-towerGrade;
+    `)
+    shader.fragmentShader='uniform float nightPower; varying float tier;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+      #include <emissivemap_fragment>
+      float ledge=.82-.64*dot(normal,viewMatrix[1].xyz);
+      float shaft=.06+.23*smoothstep(9.,14.,tier);
+      float gold=smoothstep(17.9,19.2,tier)*(1.-smoothstep(22.5,23.5,tier));
+      float crown=smoothstep(23.4,25.,tier)*(1.-smoothstep(28.8,29.7,tier));
+      vec3 flood=vec3(1.,.52,.16)*(shaft+gold*2.15)+vec3(2.35,2.18,1.96)*crown;
+      totalEmissiveRadiance+=nightPower*ledge*flood*diffuseColor.rgb;
+    `)
+  }
+  grades.set(y,material)
+  washes.set(source,grades)
+  return material
 }
 
 export function shevchenka24Tower(b:Batches,p:Point[],y:number,bottom:number,lod:Lod){
@@ -69,7 +103,9 @@ export function shevchenka24Tower(b:Batches,p:Point[],y:number,bottom:number,lod
     if(i===0)for(let k=-1;k<=1;k++){
       // Arched shop windows on the ground floor face the boulevard.
       f.panel(w/2+k*w*.27,y+.35,1.55,2.4,.03,0x4f4a44)
-      f.pane(w/2+k*w*.27,y+.45,1.35,2.2,.06,k+2)
+      const x=w/2+k*w*.27
+      displayGlass(f,x,y+.45,1.35,2.2,0,[k+1,3,4.05],false,.06)
+      f.lightStrip(x,y+2.48,1.35,.16,.07,0xfff6e3)
     }
   }
   // Belvedere: eight columns under a drum, a shallow cap and the mast.

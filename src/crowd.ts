@@ -23,6 +23,7 @@ import {realPeople} from './realPeople.ts'
 import {personalEffects} from './personalEffects.ts'
 import * as T from 'three'
 import {pedestrianLimit,type FootTraffic} from './footTraffic.ts'
+import {crowdRoom,guestLimit,standIns} from './peerCrowd.ts'
 import parts from '../data/pedestrians.json'
 
 type Skin=T.SkinnedMesh<T.BufferGeometry,T.MeshStandardMaterial>
@@ -251,12 +252,12 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
   const levels=['street','distant','skin','portrait','long','short','longFar','shortFar','hair','hairFar'].map(mode=>{
     const summer=mode.startsWith('short'),outfit=summer||mode.startsWith('long')
     const far=mode==='distant'||mode.endsWith('Far')
-    const matrices=new T.InstancedBufferAttribute(new Float32Array(16*pedestrianLimit),16).setUsage(T.DynamicDrawUsage)
-    const faces=new T.InstancedBufferAttribute(new Float32Array(4*pedestrianLimit),4).setUsage(T.DynamicDrawUsage)
-    const expressions=new T.InstancedBufferAttribute(new Float32Array(4*pedestrianLimit),4).setUsage(T.DynamicDrawUsage)
-    const slopes=new T.InstancedBufferAttribute(new Float32Array(4*pedestrianLimit),4).setUsage(T.DynamicDrawUsage)
-    const phases=new T.InstancedBufferAttribute(new Float32Array(4*pedestrianLimit),4).setUsage(T.DynamicDrawUsage)
-    const styles=new T.InstancedBufferAttribute(new Float32Array(4*pedestrianLimit),4).setUsage(T.DynamicDrawUsage)
+    const matrices=new T.InstancedBufferAttribute(new Float32Array(16*crowdRoom),16).setUsage(T.DynamicDrawUsage)
+    const faces=new T.InstancedBufferAttribute(new Float32Array(4*crowdRoom),4).setUsage(T.DynamicDrawUsage)
+    const expressions=new T.InstancedBufferAttribute(new Float32Array(4*crowdRoom),4).setUsage(T.DynamicDrawUsage)
+    const slopes=new T.InstancedBufferAttribute(new Float32Array(4*crowdRoom),4).setUsage(T.DynamicDrawUsage)
+    const phases=new T.InstancedBufferAttribute(new Float32Array(4*crowdRoom),4).setUsage(T.DynamicDrawUsage)
+    const styles=new T.InstancedBufferAttribute(new Float32Array(4*crowdRoom),4).setUsage(T.DynamicDrawUsage)
     let hasPortrait=false,hasStyle=false
     const batches=skins.flatMap((o,i)=>{
       const part=parts[i]
@@ -306,7 +307,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       // Eyes, eyebrows and inner ankle linings are enclosed by the head/legs
       // and never contribute a shadow pixel; skip casting and depth shaders.
       const castsShadow=profile!=='eyes'&&profile!=='brows'
-      const mesh=new T.InstancedMesh(g,m,pedestrianLimit)
+      const mesh=new T.InstancedMesh(g,m,crowdRoom)
       // All parts of one level share identical instance transforms; one upload feeds every batch.
       mesh.instanceMatrix=matrices
       if(dye){
@@ -370,17 +371,23 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
     cuts.start()
     background.start()
     real.start()
-    let drawn=0
-    const cast=flow.cast,people=flow.people,total=cast.length+people.length
+    let drawn=0,guests=0
+    // Other players come first and have places of their own, so a full street
+    // never hides one.
+    const peers=standIns.walkers,cast=flow.cast,people=flow.people,staged=peers.length+cast.length,total=staged+people.length
     for(let wi=0;wi<total;wi++){
-      const w=wi<cast.length?cast[wi]:people[wi-cast.length]
+      const guest=wi<peers.length
+      const w=guest?peers[wi]:wi<staged?cast[wi-peers.length]:people[wi-staged]
       sphere.center.set(w.x,w.y+.9,w.z)
-      const distance=sphere.center.distanceTo(cam.position)
+      const range=sphere.center.distanceTo(cam.position)
+      // A crowd of players steps down to the plain figure sooner.
+      const distance=guest?range*1.8:range
       const inside=w.ride?.phase==='aboard',climbing=w.ride?.phase==='climb'
       if(inside&&distance>39)continue
-      if(distance>15&&!frustum.intersectsSphere(sphere)){known.delete(w);continue}
+      if(range>15&&!frustum.intersectsSphere(sphere)){known.delete(w);continue}
       // The buffers hold the street limit. Staged people take places from it.
-      if(drawn++>=pedestrianLimit)break
+      if(guest){if(guests++>=guestLimit)continue}
+      else if(drawn++>=pedestrianLimit)break
       const distant=distance>18
       const f=features(w.seed)
       let body=w.garb===undefined?known.get(w)??(real.ready?real.kind(w.seed,f.tile<4):-1):-1
@@ -393,8 +400,9 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       else mat.makeRotationY(w.heading).setPosition(w.x,w.y,w.z)
       mat.scale(axes.set(breadth,tall,tall))
       grade.set(0,0)
-      // Stairs, seats and vehicles already have authored support heights.
-      if(!w.edge.crossing&&!w.ride&&!w.seated){
+      // Stairs, seats and vehicles already have authored support heights. A player
+      // may stand on a roof or a bridge.
+      if(!guest&&!w.edge.crossing&&!w.ride&&!w.seated){
         const cached=graded.get(w)
         if(cached&&cached.tall===tall&&cached.breadth===breadth&&(
           cached.x===w.x&&cached.z===w.z&&cached.wy===w.y&&cached.h===w.heading||

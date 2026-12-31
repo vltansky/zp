@@ -16,11 +16,19 @@ await withBrowser(async browser=>{
           window.copied=await item.getType('image/png')
         }}},
         canShare:{value:({files})=>!window.noShare&&files[0] instanceof File},
-        share:{value:async({files})=>{window.shared=files[0].type}},
+        share:{value:async({files,url})=>{window.shared=files?.[0].type;window.sharedUrl=url}},
       })
       window.open=url=>{throw new Error('Unexpected link share: '+url)}
     }})
-  await page.keyboard.press('p')
+  await page.evaluate(()=>localStorage.setItem('zp-stats',JSON.stringify([['test',301,0,[],1]])))
+  await page.evaluate(()=>document.querySelector('#menuBtn').click())
+  const invitation=page.locator('#shareInvitation')
+  await invitation.waitFor({state:'visible'})
+  await page.screenshot({path:out+'/invitation.png'})
+  await invitation.locator('[data-game]').click()
+  assert.equal(await page.evaluate(()=>window.sharedUrl),'https://www.vltansky.com/zp/')
+  await invitation.locator('[data-photo]').click()
+  await invitation.waitFor({state:'detached'})
   await page.locator('#shutter').click()
   const card=page.locator('#photoCard')
   await card.waitFor({state:'visible'})
@@ -46,8 +54,9 @@ await withBrowser(async browser=>{
   assert.ok(await card.isVisible())
   await page.mouse.move(400,400)
   await card.waitFor({state:'hidden',timeout:20000})
+  assert.ok(await page.locator('#openPhotoGallery img').evaluate(img=>img.naturalWidth>0))
   await page.locator('#shutter').click()
-  await card.locator('[data-open]').click()
+  await card.locator('[data-sheet]').click()
   await page.locator('#photoGallery img').waitFor({state:'visible'})
   assert.ok(await card.isHidden())
   assert.equal(await page.locator('#photoGallery output').textContent(),'1 / 2')
@@ -75,7 +84,8 @@ await withBrowser(async browser=>{
   assert.equal(await page.evaluate(()=>window.shared),'image/png')
   await page.evaluate(()=>document.body.classList.remove('touchUi'))
   const link=await album.locator('input').inputValue()
-  assert.ok(link.startsWith('https://www.vltansky.com/zp/?season=summer#photo/'))
+  assert.ok(link.startsWith('https://www.vltansky.com/zp/?season=summer&via=photo#photo/'))
+  assert.equal(await page.evaluate(()=>window.sharedUrl),link)
   const post=album.locator('[data-post]')
   const instagram=album.locator('[data-instagram-help]')
   const exportFile=async(button,extension)=>{
@@ -86,6 +96,7 @@ await withBrowser(async browser=>{
     return result
   }
   const png=await exportFile(post,'.png')
+  assert.ok(await album.locator('img').evaluate(async img=>{await img.decode();return img.naturalHeight>800}))
   const original=await album.locator('img').evaluate(async img=>{
     const reader=new FileReader()
     const blob=await fetch(img.src).then(response=>response.blob())
@@ -129,7 +140,7 @@ await withBrowser(async browser=>{
   }
   await page.evaluate(()=>{window.shared=null;document.body.classList.add('touchUi')})
   await post.click()
-  assert.equal(await page.evaluate(()=>window.shared),'image/png')
+  await page.waitForFunction(()=>window.shared==='image/png')
   assert.ok(await instagram.locator('a').isHidden())
   await album.locator('[data-story]').click()
   await page.waitForFunction(()=>window.shared==='image/jpeg')
@@ -137,9 +148,13 @@ await withBrowser(async browser=>{
   await page.screenshot({path:out+'/instagram-mobile.png'})
   await page.evaluate(()=>{window.noShare=true;window.shared=null})
   await post.click()
-  assert.ok(await album.locator('[data-share]').isHidden())
+  await album.locator('[data-share]').waitFor({state:'hidden'})
+  await album.locator('[data-copy-print]').click()
+  await page.waitForFunction(()=>window.copied?.type==='image/png')
   assert.equal(await page.evaluate(()=>window.shared),null)
+  await album.locator('[data-next]').click()
   await exportFile(album.locator('[data-original]'),'.png')
+  await album.locator('[data-previous]').click()
   const state=()=>page.evaluate(()=>[sim.ui.photo.active,...sim.cam.position.toArray(),sim.ui.photo.yaw,sim.ui.photo.pitch,sim.cam.fov,sim.sky.hour,sim.sky.weather])
   const before=await state()
   await page.goto('about:blank')

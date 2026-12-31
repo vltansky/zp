@@ -58,8 +58,16 @@ await withBrowser(async browser=>{
     localStorage.setItem('zp-member:'+member+':zp-nick','Локальна зміна')
     sessionStorage.removeItem('zp-wix-player')
   },member)
+  // The check runs while the city loads, so a reload there restarts the whole download.
+  let loads=0
+  const count=frame=>{if(frame===signedIn.mainFrame())loads++}
+  signedIn.on('framenavigated',count)
+  const checked=signedIn.waitForResponse('**/api/zp/account/session')
   await signedIn.reload()
-  await signedIn.waitForFunction(member=>window.restoredAccount?.member===member,member,{timeout:5000})
+  await checked
+  await signedIn.waitForTimeout(500)
+  signedIn.off('framenavigated',count)
+  assert.equal(loads,1,'a new tab of a signed-in player reloaded while loading')
   assert.deepEqual(await signedIn.evaluate(()=>window.restoredAccount),{member,...profile,nickname:'Локальна зміна'})
   await signedIn.goto('http://localhost/zp/?account=ready')
   const field=signedIn.locator('#cardNick')
@@ -132,6 +140,10 @@ await withBrowser(async browser=>{
   const expired=await open({member:null},member)
   await expired.waitForFunction(()=>window.restoredAccount?.member===null,undefined,{timeout:5000})
   assert.equal(await expired.locator('#playerAccount[open]').count(),0)
+  // The next tab must not open under the account that signed out.
+  await expired.evaluate(()=>sessionStorage.removeItem('zp-wix-player'))
+  await expired.reload()
+  assert.equal(await expired.evaluate(()=>window.restoredAccount.member),null)
   await expired.close()
 
   for(const session of [{member:null},null]){

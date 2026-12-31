@@ -3,12 +3,17 @@ import * as T from 'three'
 import type {Tower} from './aprilPlan.ts'
 import {nightPower} from './lampGlow.ts'
 import {batches,type Batches} from './masonry.ts'
+import {belvedereWash} from './shevchenka24.ts'
 
-// Only the two landmark towers get a wash. Reuse both material variants across
+// This discriminator survives the worker transfer. Material callbacks do not.
+export type LitTower=Tower|'belvedere'
+
+// Only the landmark towers get a wash. Reuse both material variants across
 // reloads and LOD swaps, leaving glass on its independent occupancy schedule.
 const variants=new WeakMap<T.MeshStandardMaterial,Map<Tower['number'],T.MeshStandardMaterial>>()
 
-export function illuminated(source:T.MeshStandardMaterial,t:Tower,y:number){
+export function illuminated(source:T.MeshStandardMaterial,t:LitTower,y:number){
+  if(t==='belvedere')return belvedereWash(source,y)
   const pair=variants.get(source)??new Map<Tower['number'],T.MeshStandardMaterial>()
   if(pair.has(t.number))return pair.get(t.number)!
   const material=source.clone()
@@ -70,7 +75,7 @@ export function illuminated(source:T.MeshStandardMaterial,t:Tower,y:number){
   return material
 }
 
-export function towerStone(group:T.Group,b:Batches,t:Tower,y:number,cast:boolean,draw:(parts:Batches)=>void){
+export function towerStone(group:T.Group,b:Batches,t:LitTower,y:number,cast:boolean,draw:(parts:Batches)=>void){
   const {plain,stucco}=batches()
   draw({...b,plain,stucco})
   const walls=new T.Group()

@@ -42,11 +42,34 @@ test('hosted account routes trust the Wix member, preserve guest access, and onl
   equal((await hit('/initialize','POST','{"nickname":"Козак","car":"Таврія"}')).status,200)
   equal((await hit('/initialize','POST','{"nickname":"Replacement"}')).status,200)
   deepEqual(await hit('/session').then(res=>res.json()),{member:alice,profile:{nickname:'Козак',car:'Таврія'}})
+  const home={p:[41,52],target:[42,51]}
+  const saveSpawn=(spawn:unknown)=>hit('/save','POST',JSON.stringify({profile:{spawn}}))
+  const point={kind:'point',p:[55,56]}
+  for(const spawn of [{kind:'default'},{kind:'random'},{kind:'place',id:'island'},point]){
+    equal((await saveSpawn({...spawn,label:'private'})).status,200)
+    deepEqual((await (await hit('/session')).json()).profile.spawn,spawn)
+  }
+  equal((await saveSpawn({kind:'place',id:'bad id'})).status,400)
+  equal((await saveSpawn({kind:'point',p:[1,null]})).status,400)
+  const saveHome=(home:unknown,member=alice)=>hit('/save','POST',JSON.stringify({profile:{home}}),member)
+  equal((await saveHome({...home,label:'private',p:[41,52]})).status,200)
+  deepEqual((await (await hit('/session')).json()).profile.home,home)
+  equal((await saveHome({p:[3,null],target:[0,0]})).status,400)
+  equal((await saveHome(null,bob)).status,409)
   const progress={'zp-finds':'{"dam":{"at":1}}','zp-stats':'[["phone",30,110,[],1]]'}
   await hit('/save','POST',JSON.stringify({profile:{title:'scout'},progress}))
   await hit('/save','POST',JSON.stringify({progress}))
   const restored=await (await hit('/session')).json()
   equal(restored.profile.title,'scout')
+  deepEqual(restored.profile.home,home)
+  deepEqual(restored.profile.spawn,point)
+  equal((await saveSpawn(null)).status,200)
+  equal((await (await hit('/session')).json()).profile.spawn,undefined)
+  owner=bob
+  equal((await (await hit('/session')).json()).profile,undefined)
+  owner=alice
+  equal((await saveHome(null)).status,200)
+  equal((await (await hit('/session')).json()).profile.home,undefined)
   deepEqual(restored.progress,progress)
   const update=(avatar:string)=>hit('/save','POST',JSON.stringify({profile:{avatar}}))
   await update('stork')
@@ -72,7 +95,10 @@ test('hosted account routes trust the Wix member, preserve guest access, and onl
   owner=null
   const html=await hit(route).then(r=>r.text())
   equal(html.includes('property="og:image" content="'+origin+shared+'/image.png"'),true)
-  equal(html.includes('location.replace("/zp/'+view+'")'),true)
+  equal(html.includes('location.replace("/zp/'+view.replace('#','&via=published#')+'")'),true)
+  const transfer=await hit(route+'?via=transfer').then(r=>r.text())
+  equal(transfer.includes('location.replace("/zp/'+view.replace('#','&via=transfer#')+'")'),true)
+  equal(transfer.includes('via=published'),false)
   equal(html.includes(alice),false)
   const image=await hit(route+'/image.png')
   equal(image.headers.get('content-type'),'image/png')

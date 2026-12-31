@@ -13,6 +13,7 @@ const raw:City=surveyCity
 const city={...raw,buildings:resolvedOutlines(raw.buildings)}
 const byId=(id:number)=>raw.buildings.find(b=>b.id===id)!
 const plans=planAll(city)
+const unsigned=new Set(['w98977350','w98944323','w99145206'])
 
 test('mapped marketplaces retain their registry coverage and known survey gaps',()=>{
   const ids=new Set(bazaars.map(b=>b.osm))
@@ -24,8 +25,7 @@ test('mapped marketplaces retain their registry coverage and known survey gaps',
   assert.deepEqual(mapped.filter(id=>!ids.has(id)).sort(),[
     'w112050329','w112605947','w117334640','w119505691','w199366025','w409852145',
     'w430635632','w430636075','w440123015','w440123016','w50884870',
-    'w697411071','w82487561','w831778506','w890627375','w98944323','w98977350',
-    'w99145206'
+    'w697411071','w82487561','w831778506','w890627375'
   ])
   assert.equal(ids.size,bazaars.length)
   // A copied ground must stay identical to the imported outline.
@@ -65,7 +65,8 @@ test('stalls stand inside their ground, clear of walls, roads and each other',()
   for(const {bazaar:b,stalls,gate} of plans){
     assert.ok(stalls.length>=Math.min(b.limit,12),`${b.id}: ${stalls.length}`)
     assert.ok(stalls.length<=b.limit)
-    assert.ok(gate,`${b.id} has an entrance arch`)
+    if(unsigned.has(b.osm))assert.equal(gate,undefined)
+    else assert.ok(gate,`${b.id} has an entrance arch`)
     const blocked=mapBlocker(city,b.ground)
     for(const s of stalls){
       const c=Math.cos(s.angle),n=Math.sin(s.angle)
@@ -90,7 +91,8 @@ test('layout is deterministic and every sign is painted',()=>{
   assert.deepEqual(again.map(p=>p.stalls),plans.map(p=>p.stalls))
   const names=new Set(signNames)
   for(const {bazaar,stalls,gate} of plans){
-    assert.ok(names.has(gate!.sign),bazaar.id)
+    if(unsigned.has(bazaar.osm))assert.ok(stalls.every(s=>s.sign===undefined))
+    else assert.ok(names.has(gate!.sign),bazaar.id)
     for(const s of stalls)if(s.sign)assert.ok(names.has(s.sign),s.sign)
   }
   const trades=new Set(plans.flatMap(p=>p.stalls.map(s=>s.trade)))

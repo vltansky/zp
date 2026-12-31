@@ -217,6 +217,7 @@
 - [Парковки и бульвар Шевченко](parking.md)
 - [Заправки и автомойки](fuel-forecourts.md)
 - [Салоны машин игрока](car-cabins.md)
+- [Цвет машины игрока](car-paint.md)
 - [Отделка машин](car-finish.md)
 - [Фонари машин](car-lamps.md)
 - [Daewoo Lanos](car-lanos.md)

@@ -78,6 +78,7 @@ export default {
   'Дія поруч: сісти в автобус, човен чи гелікоптер, за столик, поговорити · вийти':'Action nearby: board a bus, boat or helicopter, sit at a table, talk · leave',
   'Сісти до іншого гравця або у своє авто · здалеку викликати авто · вийти':'Get in with another player or into your car · call your car from afar · get out',
   'Сісти у своє авто поруч або вийти':'Get into your car nearby or get out',
+  'Пішки: помахати · тримати — станцювати гопак':'On foot: wave · hold to dance the hopak',
   'Закурити · затяжка · тримати — викинути':'Light a cigarette · drag · hold to put it out',
   'Вибрати транспорт: авто, гелікоптер, човен, лелека':'Choose transport: car, helicopter, boat, stork',
   'Гальмо в авто · тримайте для заднього ходу':'Brake in a car · hold to reverse',

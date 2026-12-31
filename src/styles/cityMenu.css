@@ -74,3 +74,14 @@
 #sit,#sip,#cheer,#puff{color:var(--accent)}
 .passenger:not(.photograph) #stick.touch,.passenger:not(.photograph) #pad.touch{display:none!important}
 .photograph :is(#cityChat,.cityTag,#menuBtn,#find,#place,#hint,#action,#radar,#goal,#speed,#chooser){display:none}
+
+#homeMap{width:100%;margin-top:7px;border:1px solid var(--line);border-radius:8px}
+#homeMap svg{width:18px}
+#homeStatus:empty{display:none}
+#homeStatus{color:var(--accent);font-size:.9rem}
+#homeConfirm{width:min(24rem,calc(100vw - 2rem));padding:1.25rem;color:var(--ink);background:#18231f;border:1px solid var(--line);border-radius:1rem}
+#homeConfirm::backdrop{background:#080e0bd1}
+#homeConfirm h3{margin:0}
+#homeConfirm p{color:var(--muted);line-height:1.5}
+#homeConfirm button{min-height:44px;border-radius:.55rem;padding:0 .75rem}
+#homeSave{background:var(--accent);color:#22170b;font-weight:700}

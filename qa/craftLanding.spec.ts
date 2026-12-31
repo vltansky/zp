@@ -114,12 +114,21 @@ test('the raised café sign and dish at Peremohy 49-А exclude roof landings',()
   assert.equal(deckOf(cafe),undefined)
 })
 
+test('district roof plant, hips and stepped halls are not flat landing decks',()=>{
+  for(const id of [309261931,195056875,87141213,22206015,154159415,
+    154157904,99250334,91462310,725956111,385354803,300505633,195056869,195056695,195056699,
+    195056858,195056859,195056866,195056867,195056868,195056870,195056698]){
+    const block=w.city.buildings.find((b:Building)=>b.id===id)!
+    assert.equal(deckOf(block),undefined,String(id))
+  }
+})
+
 test('every roof the rule calls flat is drawn as a clear slab at that height',()=>{
   const ray=new Raycaster(),down=new Vector3(0,-1,0),solid=new MeshBasicMaterial({side:DoubleSide})
   const decks=w.city.buildings.filter((b:Building)=>deckOf(b)!==undefined&&middle(b,2.6))
   assert.ok(decks.length>6000,String(decks.length))
   // Keep the custom office in the sample even if city order changes.
-  for(const b of decks.filter((b,i)=>i%3===0||b.id===93_000_041_661)){
+  for(const b of decks.filter((b,i)=>i%3===0||b.id===93_000_041_661||(b.id<=-1126059470&&b.id>=-1126059481))){
     const deck=deckOf(b)!,group=buildBuildings([b],w.height,1,w.doors)
     group.updateMatrixWorld(true)
     group.traverse((o:InstanceType<typeof Mesh>)=>{if(o.isMesh)o.material=solid})

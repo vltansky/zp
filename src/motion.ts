@@ -60,6 +60,8 @@ export class Player extends Handling {
     else this.protection.update(now,Math.hypot(this.speed,this.side),input,this.occupied)
   }
   borrowed?:StreetCar
+  // The colour of a car another player drives or left behind, see carPaint.ts.
+  coat?:number
   override get bulk(){return this.borrowed?.bus&&bulkOf(this.borrowed.bus.service!)}
   // The vehicle as a row of discs along its axis.
   get discs(){return this.bulk?.discs??carProbes}
@@ -91,6 +93,8 @@ export class Player extends Handling {
   private sinking=0
   // In the water on foot. Cars still sink and return to the bank.
   swim?:Swim
+  // Seen from outside while it lasts, see gesture.ts.
+  dancing=false
   // Downward speed at the last touchdown on foot, read and cleared by the
   // camera for its landing dip.
   landed=0

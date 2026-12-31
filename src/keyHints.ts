@@ -4,7 +4,7 @@ import {tr} from './i18n.ts'
 export type HintMode='foot'|'car'|'bus'|'tram'|'swim'|'passenger'|'guest'|'none'
 type Row=[keys:string,what:string]
 const rows:Record<Exclude<HintMode,'none'>,Row[]>={
-  foot:[['W A S D',tr('Рух')],[tr('Пробіл'),tr('Стрибок')],['F',tr('Авто')],['V',tr('Транспорт')]],
+  foot:[['W A S D',tr('Рух')],[tr('Пробіл'),tr('Стрибок')],['F',tr('Авто')],['G',tr('Помахати')],['V',tr('Транспорт')]],
   car:[['W S',tr('Газ · гальмо')],['A D',tr('Кермо')],['Z',tr('Салон')],['G',tr('Сигнал')],[tr('Пробіл'),tr('Ручник')],['J',tr('Перегони')],['F',tr('Вийти')],['V',tr('Транспорт')]],
   bus:[['W S',tr('Газ · гальмо')],['A D',tr('Кермо')],['G',tr('Сигнал')],['F',tr('Вийти')],['V',tr('Транспорт')]],
   tram:[['W S',tr('Хід · гальмо')],['E',tr('Двері')],['Z',tr('Салон')],['G',tr('Дзвінок')],[tr('Пробіл'),tr('Екстрене гальмо')],['F',tr('Вийти')]],

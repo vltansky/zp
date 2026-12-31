@@ -1,8 +1,11 @@
+import {borodynskyiCounts} from './borodynskyiPanels.ts'
+
 // Storeys from panoramas and address records, in buildings that have
 // neither a mapped count nor a height in the snapshot. A count is evidence, so
 // it goes into `levels` and outranks the neighbour guess. The method, what is
 // hidden and what stays open are in docs/floor-guess.md.
 export const countedFloors=new Map<number,number>([
+  ...borodynskyiCounts.map(id=>[id,9] as const),
   [1453778289,4], // Жаботинського, 20
   [515730679,4],  // 19, in the yard behind Жаботинського, 17 and 21
   [87141813,4],   // Незалежної України, 60-Б
@@ -26,6 +29,7 @@ export const countedFloors=new Map<number,number>([
   [353766678,3],  // Дніпровська, 45
   [353774286,2],  // 73, the hall with the domed turret
   [279454653,5],  // Соборний, 42/24
+  [191695960,12], // Тбіліська, 25 (docs/places/tbiliska-25.md)
   [163207059,4],  // Академіка Муравченка, 7 (docs/places/muravchenka.md)
   // Центральний бульвар, 22, 22-А, 23, 24 and 27 (docs/places/centralnyi-towers.md).
   [115330946,12],[115330947,12],[117092384,13],[115330955,12],[117092411,14]

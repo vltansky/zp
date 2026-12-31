@@ -1,3 +1,5 @@
+import {spawnChoice} from '../src/spawnChoice.ts'
+import {homePose} from '../src/homeSave.ts'
 import {validAvatar} from '../src/accountAvatar.ts'
 import {randomUUID} from 'node:crypto'
 import {createClient, OAuthStrategy} from '@wix/sdk'
@@ -50,7 +52,13 @@ async function readJson(request) {
 }
 
 function profile(value) {
+  const spawn = spawnChoice(value?.spawn)
+  if (value?.spawn != null && !spawn) throw new AccountError(400, 'Invalid spawn choice')
+  const home = homePose(value?.home)
+  if (value?.home != null && !home) throw new AccountError(400, 'Invalid home position')
   return {
+    ...(spawn ? {spawn} : {}),
+    ...(home ? {home} : {}),
     ...(typeof value?.title === 'string' && /^[a-z0-9-]{1,48}$/.test(value.title) ? {title: value.title} : {}),
     ...(validAvatar(value?.avatar) ? {avatar: value.avatar} : {}),
     nickname: typeof value?.nickname === 'string' ? [...value.nickname].slice(0, 20).join('') : '',

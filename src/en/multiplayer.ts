@@ -1,6 +1,12 @@
 export default {
   // cityChat.ts
   'Чат і гравці':'Chat and players',
+  'Чат міста':'City chat',
+  'Перевіряємо вхід…':'Checking sign-in…',
+  'Цей обліковий запис не має доступу до чату.':'This account cannot open the chat.',
+  'Не вдалося перевірити вхід.':'Could not check sign-in.',
+  'Чат міста лише для адміністраторів.':'The city chat is for admins only.',
+  'Хто в місті':'Who is in the city',
   'Чат':'Chat',
   'Сховати чат':'Hide chat',
   'Сховати':'Hide',
@@ -30,6 +36,7 @@ export default {
   'Підвези':'Give me a ride',
   'Чат на екрані':'Chat on screen',
   'Спільнота:':'Community:',
+  'Це альфа-версія! Всі ідеї та претензії щодо локацій бажано висловлювати через внутрішню ігрову кнопку "I" прив\'язкою по місцевості':'This is an alpha version! Please send ideas and complaints about places through the in-game "I" button, which ties them to the spot on the map',
   // cityHud.ts
   'гравець':'player',
   'гравці':'players',
@@ -58,6 +65,7 @@ export default {
   'Обидві дії діють 30 хвилин. Найближчі гравці вгорі.':'Both actions last 30 minutes. The nearest players come first.',
   'Знайти гравця':'Find a player',
   'Гравці':'Players',
+  'Інші гравці на мапі':'Other players on the map',
   'Точно?':'Sure?',
   'Вимкнути чат':'Turn off chat',
   'Прибрати з міста':'Remove from city',
@@ -76,6 +84,7 @@ export default {
   'Цей гелікоптер щойно взяв':'This helicopter was just taken by',
   'Зачекайте й повторіть':'Wait a little and try again',
   'Повідомлення заблоковано. Змініть текст і спробуйте ще раз.':'Message blocked. Edit it and try again.',
+  'Посилання й номери телефонів у чаті не надсилаються':'Links and phone numbers can’t be sent in the chat',
   'пропонує маршрут · відкрийте мапу':'suggests a route · open the map',
   'Збережено режим соло. «У місто» повертає до спільного міста.':'Solo mode kept. “Join the city” takes you back to the shared city.',
 } as Readonly<Record<string,string>>

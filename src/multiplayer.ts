@@ -9,14 +9,15 @@ import {telemetry} from './telemetry.ts'
 import type {Controls} from './control.ts'
 import {Vector3} from 'three'
 import {cityChat} from './cityChat.ts'
-import {blockedChat} from './chatFilter.ts'
+import {blockedChat,sharesContact} from './chatFilter.ts'
 import {cabin} from './cabinMode.ts'
 import {ridePlay} from './ridePlay.ts'
 import {fillSeats} from './driverSeat.ts'
 import {overlappingCars} from './driveGhost.ts'
 import {carFields,code,hullFields,readRide,seatFields,type Rider} from './sharedRide.ts'
 import {cityActors} from './cityActors.ts'
-import {closeReason,configuredCity,endpoint,revision,type Act,type Npc,type Pose} from './cityWire.ts'
+import {coatOf} from './carPaint.ts'
+import {closeReason,configuredCity,endpoint,revision,type Act,type ChatViewWire,type Npc,type Pose} from './cityWire.ts'
 import {companyReach,posePeriod,sendBudget} from './sendBudget.ts'
 import {goMeter,linkLag} from './peerDrive.ts'
 import {citySeat} from './citySeat.ts'
@@ -225,8 +226,22 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   }
   const ready=(now:number)=>socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<8192&&budget.free(now)
   const moderationNotice=()=>tr('Повідомлення заблоковано. Змініть текст і спробуйте ще раз.')
+  // A snapshot for the owner's chat history, taken only when a message is sent.
+  function sentView():{view?:ChatViewWire}{
+    try{
+      const p=ui.player,cam=args[1]
+      if(!cam||![p.x,p.y,p.z].every(Number.isFinite))return {}
+      const d=cam.getWorldDirection(new Vector3())
+      const bearing=Math.atan2(d.x,-d.z)
+      const yaw=Math.round(((bearing*180/Math.PI)%360+360)%360*10)/10%360
+      const pitch=Math.round(Math.asin(Math.max(-1,Math.min(1,d.y)))*180/Math.PI*10)/10+0
+      if(!Number.isFinite(yaw)||!Number.isFinite(pitch))return {}
+      return {view:[Math.round(p.x*100)/100+0,Math.round(p.y*100)/100+0,Math.round(p.z*100)/100+0,yaw,pitch]}
+    }catch{return {}}
+  }
   function send(text:string,retryDraft:boolean){
     if(blockedChat(text))return chat.finish(moderationNotice())
+    if(sharesContact(text))return chat.finish(tr('Посилання й номери телефонів у чаті не надсилаються'))
     if(tabs){
       if(!tabs.chat(++request,text))return chat.finish(tr('Немає інших вкладок'))
       // BroadcastChannel does not echo to the sending tab or acknowledge delivery.
@@ -238,7 +253,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     // Timeout leaves the ID live for a late echo or an explicit retry on this socket.
     // Disconnect invalidates it because the relay assigns a new guest on reconnect.
     if(!retryDraft||!waiting)waiting=++request
-    try{post(socket,JSON.stringify({type:'chat',text,id:waiting}))}
+    try{post(socket,JSON.stringify({type:'chat',text,id:waiting,...sentView()}))}
     catch{
       waiting=0
       return chat.finish(tr('Немає зв’язку'))
@@ -247,7 +262,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   }
   function toggle(){
     solo=!!tabs||!!socket||link==='reconnecting'
-    try{localStorage.setItem('zp-solo',solo?'1':'0')}catch{/* Keep this choice for the current tab. */}
+    try{sessionStorage.setItem('zp-solo',solo?'1':'0')}catch{/* The choice then lasts until a reload. */}
     if(solo){
       stop('solo')
       if(address)ui.toast(tr('Ви граєте соло. «У місто» повертає до спільного міста.'))
@@ -295,7 +310,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       }else{
         if(!socket||!ready(performance.now()))return false
         pendingPin=++request
-        try{post(socket,JSON.stringify({type:'chat',text,id:pendingPin}))}
+        try{post(socket,JSON.stringify({type:'chat',text,id:pendingPin,...sentView()}))}
         catch{pendingPin=0;return false}
         pinTimeout=window.setTimeout(()=>finishPin(false),6000)
       }
@@ -494,7 +509,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       crowd.receive(event.name,event,now)
     }
     else if(event.type==='chat'||event.type==='reject'){
-      if(event.type==='chat'&&blockedChat(event.text))return
+      if(event.type==='chat'&&(blockedChat(event.text)||sharesContact(event.text)))return
       if(pendingPin&&event.id===pendingPin&&(event.type==='reject'||event.name===self))finishPin(event.type==='chat')
       if(waiting&&event.id===waiting&&(event.type==='reject'||event.name===self)){
         // Only the matching relay echo confirms a draft. A retry reuses its
@@ -620,14 +635,13 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   window.addEventListener('pagehide',()=>stop('solo'))
   const menu=document.querySelector<HTMLDialogElement>('#cityMenu')
   window.addEventListener('pageshow',e=>{if(e.persisted&&!solo&&!menu?.open)connect()})
-  // The title must not claim a public seat.
+  // The title must not claim a public seat. Closing it joins every time: a page
+  // restored from the back-forward cache behind the title is disconnected again.
+  menu?.addEventListener('close',()=>{if(!solo&&link==='solo')connect()})
   if(solo){
     stop('solo')
     if(address)ui.toast(tr('Збережено режим соло. «У місто» повертає до спільного міста.'))
-  }else if(address&&menu?.open)menu.addEventListener('close',()=>{
-    if(!solo&&!socket)connect()
-  },{once:true})
-  else connect()
+  }else if(!address||!menu?.open)connect()
   return {
     startFireworks(){
       if(tabs){
@@ -676,7 +690,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         const seat=rides.seat,called=delivery(now),hull=seat?undefined:p.craft?.hull??called?.hull
         const at=called??(seat||hull?p:p.craft?.presence??p)
         const canHost=managed&&pace.fit(now)&&ui.traffic&&trafficReady&&!ui.paused&&!p.craft?.flying&&!seat
-        const state={...(canHost?{host:true as const}:{}),...(ui.nick&&(tabs||chatOn)?{nick:ui.nick}:{}),x:at.x,z:at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),...carFields(p.drive&&!seat?p.model:-1,at.y),
+        const state={...(canHost?{host:true as const}:{}),...(ui.nick&&(tabs||chatOn)?{nick:ui.nick}:{}),x:at.x,z:at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),...carFields(p.drive&&!seat?p.model:-1,at.y,p.drive&&!seat?coatOf(p):0),
           ...(p.drive&&!seat?{braking:p.braking,steer:Math.round(p.steer*1000)/1000,...(go?{go}:{}),...(p.skid>.05?{skid:Math.min(1,Math.round(p.skid*100)/100)}:{})}:{}),
           ...(p.ghost&&!seat?{ghost:true as const}:{}),
           ...(seat?seatFields({code:code(seat.name),place:seat.place}):hull?hullFields(hull):{}),
@@ -720,7 +734,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(motion&&socket)post(socket,motion)
       const {craft}=p,active=craft?.active
       const near=actors.frame(dt,now,tabs?0:lag.ms,chat.lines,self,bodies,me.set(p.x,p.y,p.z),active==='heli'?3.95:active==='boat'?1.7:p.drive?1.78:1.99,visible,rides.driver,display,roles)
-      telemetry?.crowd(near,bodies.size)
+      telemetry?.crowd(near,bodies.size,actors.drawn())
       const places=rides.places
       // From inside, a passenger must not see their own head.
       if(p.drive)fillSeats(cars[p.model],cabin.on&&rides.seat?places.filter(n=>n!==rides.seat!.place):places)
