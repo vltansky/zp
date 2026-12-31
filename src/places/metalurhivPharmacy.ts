@@ -1,7 +1,7 @@
 import {entry} from '../fittings.ts'
 import {Face} from '../masonry.ts'
 import type {Place} from './place.ts'
-import {pharmacy} from './scenery/metalurhivServices.ts'
+import {pharmacy} from './scenery/singleStoreyServices.ts'
 
 // The street pavilion at No. 7 is separate from the dark clinic at No. 9.
 // No modern opening hours or branding on the historical pharmacy.

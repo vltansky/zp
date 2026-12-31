@@ -26,6 +26,8 @@
   {"match": "amenity=(parcel_locker|charging_station|bicycle_rental|recycling)|advertising=(poster_box|billboard|totem)|amenity=post_box", "status": "later", "why": "Почтоматы и зарядки появились после 2016 года. Реклама ведётся по реестру 2016 года, docs/places/roadside-advertising.md"}
  ],
  "places": [
+  {"id": 390550163, "name": "Автозаводська, 4", "p": [5161, 7005], "status": "drawn", "why": "Одноповерхова прибудова з аптекою, окрема від дев’ятиповерхівки. docs/places/chain-shops.md"},
+  {"id": 200241838, "name": "Сорочинська, 9", "p": [-5791, 3385], "status": "drawn", "why": "Один торговельний поверх за контуром і точкою аптеки 2016 року. docs/places/chain-shops.md"},
   {"id": 163207059, "name": "Академіка Муравченка, 7", "p": [7143, 2205], "status": "drawn", "why": "Чотири поверхи замість п’яти за замовчуванням. #399, docs/places/muravchenka.md"},
   {"id": 475839945, "name": "ЗІЕІТ", "p": [-3167.755, -2412.24], "status": "drawn", "why": "Портик, напис, вхід і рами з боку подвір’я. #397, docs/zieit.md"},
   {"id": 475887523, "name": "Храм Іоанна Богослова", "p": [-2869, -5121], "status": "drawn", "why": "Товариська, 76. Вхід, барабан і баня за архівним фото. docs/places/borodynskyi.md"},
