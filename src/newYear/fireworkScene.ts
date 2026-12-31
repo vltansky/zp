@@ -1,10 +1,10 @@
 import * as T from 'three'
 import {skyGlow} from './skyGlow.ts'
-import {midnightDuration} from './showPlan.ts'
+import type {Gala} from './showPlan.ts'
 import {random} from '../geography.ts'
 
 const gold=0xffa03f,white=0xffefd4,blue=0x659bff,red=0xff3d27,green=0x71ffa2
-type Shape='chrysanthemum'|'peony'|'willow'|'palm'
+type Shape='chrysanthemum'|'peony'|'willow'|'palm'|'year'
 type Cue=[time:number,x:number,y:number,z:number,colour:number,shape:Shape,scale:number]
 const cues:Cue[]=[
   [.96,-4,45,1,gold,'chrysanthemum',1.05],
@@ -26,12 +26,55 @@ const acts:Cue[][]=[
   [...cues.slice(0,7),...Array.from({length:10},(_,i):Cue=>[8+i*.27,((i*3)%10-4.5)*7,44+i*2,1,i%2?white:blue,'peony',1.05]),
     [10.9,-24,54,-5,gold,'willow',1.3],[10.9,24,54,-5,gold,'willow',1.3],[10.9,0,68,0,gold,'willow',1.54]]
 ]
-const actLength=midnightDuration/1000/acts.length
 
 // Lower, staggered neighbourhood shells under the main skyline.
 for(const [i,act] of acts.entries()){
   for(let j=0;j<4;j++)act.push([1.85+j*3.3+i*.12,(j%2?1:-1)*(11+i*3),21+(j*7+i)%10,12,[gold,red,green,white][j],'peony',.43])
   act.sort((a,b)=>a[0]-b[0])
+}
+
+// The midnight show opens with the year, plays the rehearsal's acts between
+// larger ones and ends on the year again. Volleys stay half a second apart:
+// more shells at once, but no faster flicker and no denser thunder.
+const sky=0x3f86ff,sun=0xffd21f
+const volleys=(n:number,from:number,step:number,shells:(i:number)=>[x:number,y:number,colour:number,shape:Shape,scale:number][])=>
+  Array.from({length:n},(_,i)=>shells(i).map(([x,y,...rest],j):Cue=>[from+i*step+j*.05,x,y,j%2?-6:2,...rest])).flat()
+const opening:Cue[]=[
+  [1.7,0,37,0,white,'year',1],
+  ...volleys(3,5.8,1.7,i=>[[-25+i*4,48+i*4,gold,'chrysanthemum',1.45],[25-i*4,48+i*4,gold,'chrysanthemum',1.45]])
+]
+const flag=volleys(8,1.3,1.25,i=>[[-26+i*7.4,57,sky,'peony',1.35],[26-i*7.4,36,sun,'peony',1.25]])
+const giants=volleys(5,1.4,2.3,i=>[[[-17,19,-6,8,0][i],52+i*2,[gold,red,blue,green,gold][i],i%4?'chrysanthemum':'willow',2.1+i*.08]])
+const fans=volleys(9,1.3,1.1,i=>[[-31,40+i%3*7,i%2?red:white,'palm',1.2],[0,56-i%3*6,i%2?white:green,'palm',1.2],[31,40+i%3*7,i%2?red:white,'palm',1.2]])
+const rise=volleys(11,1.2,.9,i=>[[-20-i%3*6,38+i*1.7,[red,sky,green][i%3],'peony',1.15+i*.03],[20+i%3*6,38+i*1.7,[sun,white,sky][i%3],'peony',1.15+i*.03]])
+const finale:Cue[]=[
+  ...volleys(9,1.2,.75,i=>[[-30+i%3*7,42+i*2,[red,sky,sun][i%3],'chrysanthemum',1.4],[30-i%3*7,42+i*2,[sun,green,white][i%3],'chrysanthemum',1.4]]),
+  ...volleys(1,8.6,1,()=>[[-29,56,gold,'willow',1.9],[29,56,gold,'willow',1.9],[0,68,gold,'willow',2.2]]),
+  [9.3,0,35,6,white,'year',1]
+]
+const midnight=[opening,...acts.slice(0,3),flag,acts[3],giants,fans,acts[4],rise,volleys(6,1.3,1.7,i=>[[-24+i*3,54,gold,'willow',1.6],[24-i*3,54,gold,'willow',1.6]]),finale]
+export const actLength=15
+export const scores:Record<Gala['kind'],Cue[][]>={rehearsal:acts,midnight}
+
+// The four digits of 2027 as strokes in a unit box, traced by evenly set embers.
+const zero=Array.from({length:17},(_,i)=>[.5+.5*Math.sin(i*Math.PI/8),.5+.5*Math.cos(i*Math.PI/8)])
+const two=[[0,.76],[.12,.93],[.34,1],[.66,1],[.88,.93],[1,.76],[.97,.58],[.8,.42],[0,0],[1,0]]
+const digits=[two,zero,two,[[0,1],[1,1],[.32,0]]]
+function yearPoints(){
+  const wide=6.6,high=14,gap=2.7,points:[number,number][]=[]
+  for(const [n,path] of digits.entries()){
+    const left=n*(wide+gap)-(4*wide+3*gap)/2
+    let carry=0
+    for(let i=1;i<path.length;i++){
+      const [ax,ay]=path[i-1],[bx,by]=path[i],l=Math.hypot((bx-ax)*wide,(by-ay)*high)
+      for(;carry<l;carry+=.6){
+        const t=carry/l
+        points.push([left+(ax+(bx-ax)*t)*wide,(ay+(by-ay)*t-.5)*high])
+      }
+      carry-=l
+    }
+  }
+  return points
 }
 
 // Linear drag applies to gravity and wind too. D is integrated velocity
@@ -72,8 +115,16 @@ function trails(cues:Cue[]){
       add(launch+vx*reach+drift,1+vy*reach-5.4*drift,z+vz*reach+.54*drift,
         (rnd()-.5)*4,2+rnd()*9,(rnd()-.5)*4,cream,at-climb+t,.26+rnd()*.5,.25+rnd()*.3,.12,2.1,6,.56,rnd())
     }
+    if(shape==='year'){
+      // Strong drag halts each ember on its stroke, weak gravity lets the sign hang.
+      // The sectors look inward, so left and right swap.
+      const drag=3.4
+      for(const [px,py] of yearPoints())for(const k of [0,1])
+        add(x,y,z,(-px*scale+(rnd()-.5)*.22)*drag,(py*scale+(rnd()-.5)*.22)*drag,(rnd()-.5)*2,ink.clone().lerp(new T.Color(gold),.45+k*.5),at,5.2+rnd()*.4,.8+k*.5,.1,drag,.45,1.7-k*.8,rnd())
+      continue
+    }
     const palm=shape==='palm',willow=shape==='willow',peony=shape==='peony'
-    const count=palm?74:willow?178:peony?143:168
+    const count=Math.round((palm?74:willow?178:peony?143:168)*(scale>1.55?1.35:1))
     for(let j=0;j<count;j++){
       const h=1-2*((j+rnd()*.88)/count),r=Math.sqrt(Math.max(0,1-h*h))
       let angle=j*2.399963+rnd()*.36
@@ -123,15 +174,38 @@ function smoke(cues:Cue[]){
   return geometry
 }
 
+/** One bang for a volley: a bigger show, not a louder one. */
+const volleyBangs=(times:number[])=>times.reduce<number[]>((kept,at)=>{
+  if(!kept.length||at-kept[kept.length-1]>=.8)kept.push(at)
+  return kept
+},[])
+
 export function fireworkScene(){
   const sky=new T.Group()
   sky.name='Festival fireworks'
   sky.visible=false
-  const build=(score:Cue[])=>({score,streaks:trails(score),clouds:smoke(score),colours:score.map(c=>new T.Color(c[4]))})
+  const build=(score:Cue[])=>{
+    const built={score,streaks:trails(score),clouds:smoke(score),colours:score.map(c=>new T.Color(c[4]))}
+    // The giants reach past the sphere of the everyday show.
+    if(score.some(c=>c[6]>1.55))for(const g of [built.streaks,built.clouds])g.boundingSphere!.set(new T.Vector3(0,48,0),135)
+    return built
+  }
   const manual=build(cues),{streaks,clouds}=manual
   let current=manual
-  const programmes:typeof manual[]=[]
-  const preload=()=>{if(!programmes.length)programmes.push(...acts.map(build))}
+  const programmes=new Map<Cue[],typeof manual>()
+  const programmeOf=(score:Cue[])=>{
+    let built=programmes.get(score)
+    if(!built)programmes.set(score,built=build(score))
+    return built
+  }
+  /** Builds one missing act per call, so the countdown never stutters. */
+  const preload=(kind:Gala['kind'])=>{
+    const missing=scores[kind].find(score=>!programmes.has(score))
+    if(missing)programmeOf(missing)
+    return !missing
+  }
+  const thunder=(score:Cue[][])=>score.flatMap((act,i)=>act.map(c=>i*actLength+c[0]+.48))
+  let facing=0,turned:Cue[]|undefined
   const layers:{smokeLayer:T.Points;embers:T.Mesh}[]=[]
   const source={value:new T.Vector3()},radiance={value:new T.Color()}
   const clock={value:0},viewSize={value:new T.Vector2()},night={value:1},soft={value:1}
@@ -162,10 +236,14 @@ export function fireworkScene(){
         vec4 prev=projectionMatrix*modelViewMatrix*vec4(old,1.);
         if(clip.w<=0.||prev.w<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
         vec2 along=(clip.xy/clip.w-prev.xy/prev.w)*viewSize;
+        // An ember of the year stands still: give its spark a short tail of its own.
+        float still=step(3.,burn.x)*smoothstep(.2,.7,t);
+        along=mix(along,vec2(0.,1.),still);
         vec2 across=vec2(-along.y,along.x)/max(.01,length(along));
         float width=max(1.15,timing.z*viewSize.y*3.0/clip.w);
         width*=mix(1.,.16,pow(position.y,.72))*mix(.18,1.,smoothstep(0.,.032,position.y));
         clip.xy+=across*position.x*width*clip.w*2./viewSize;
+        clip.y-=still*(position.y-.3)*timing.z*8.;
         gl_Position=clip;
         float warm=clamp(t/timing.y,0.,1.);
         float shimmer=.83+.17*sin(t*(30.+16.*burn.w)+burn.w*138.);
@@ -250,11 +328,10 @@ export function fireworkScene(){
     layers.push({smokeLayer,embers})
     sector.add(smokeLayer,embers);sky.add(sector)
   }
-  return {sky,preload,midnightBursts:acts.flatMap((act,i)=>act.map(c=>i*actLength+c[0]+.48)),bursts:cues.map(([time])=>time+.48),frame(seconds:number,eye:T.Vector3,daylight=.5,calm=false,scheduled=false,flashScale=1){
-    if(scheduled)preload()
-    const part=scheduled?Math.min(acts.length-1,Math.floor(seconds/actLength)):0
+  return {sky,preload,galaBursts:{rehearsal:thunder(acts),midnight:volleyBangs(thunder(midnight))},bursts:cues.map(([time])=>time+.48),frame(seconds:number,eye:T.Vector3,daylight=.5,calm=false,gala?:Gala['kind'],flashScale=1,view=0){
+    const score=gala&&scores[gala],part=score?Math.min(score.length-1,Math.max(0,Math.floor(seconds/actLength))):0
     age=seconds-part*actLength
-    const programme=scheduled?programmes[part]:manual
+    const programme=score?programmeOf(score[part]):manual
     if(current!==programme){
       current=programme
       for(const {embers,smokeLayer} of layers){
@@ -262,7 +339,12 @@ export function fireworkScene(){
         smokeLayer.geometry=current.clouds
       }
     }
-    sky.rotation.y=part*.41
+    // The year is written for the way each player looks when its act begins.
+    if(turned!==programme.score){
+      turned=programme.score
+      facing=turned.some(c=>c[5]==='year')?view:part*.41
+    }
+    sky.rotation.y=facing
     sky.position.copy(eye)
     night.value=1-daylight
     soft.value=calm?.23:1

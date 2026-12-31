@@ -3,7 +3,7 @@ import {AddressIndex} from '../src/addressSearch.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {City} from '../relay/city.js'
-import {cooldown,countdown,fireworkFalloff,kyivMidnight,launchChoice,launchReach,launchStand,launcherCooldown,midnightDuration,midnightWindow,overlapsMidnight,readFireworks,roomCooldown,showDuration} from '../src/newYear/showPlan.ts'
+import {clearView,cooldown,countdown,fireworkFalloff,galaPreview,galas,galaWindow,kyivMidnight,launchChoice,launchReach,launchStand,launcherCooldown,midnightDuration,nextGala,overlapsGala,readFireworks,rehearsalDuration,rehearsalStart,roomCooldown,showDuration} from '../src/newYear/showPlan.ts'
 
 test('only a nearby player on foot can start one shared fireworks countdown',t=>{
   let now=Date.UTC(2026,11,29)
@@ -51,6 +51,9 @@ test('only a nearby player on foot can start one shared fireworks countdown',t=>
   now=show.starts+showDuration+launcherCooldown
   city.receive(reconnect.socket,request)
   assert.equal(guest.inbox.length,3)
+  now=rehearsalStart
+  city.receive(second.socket,request)
+  assert.equal(guest.inbox.length,3,'the rehearsal has the sky to itself')
   now=kyivMidnight-countdown
   city.receive(second.socket,request)
   assert.equal(guest.inbox.length,3,'the automatic show has the sky to itself')
@@ -107,15 +110,15 @@ test('the one-time show starts at 00:00 on 1 January in Kyiv',()=>{
     timeZone:'Europe/Kyiv',dateStyle:'short',timeStyle:'short',hourCycle:'h23'
   })
   assert.equal(local.format(kyivMidnight),'01/01/2027, 00:00')
-  assert.equal(midnightWindow(kyivMidnight-countdown-1),false)
-  assert.equal(midnightWindow(kyivMidnight-countdown),true)
-  assert.equal(midnightWindow(kyivMidnight),true)
-  assert.equal(midnightWindow(kyivMidnight+midnightDuration-1),true)
-  assert.equal(midnightWindow(kyivMidnight+midnightDuration),false)
-  assert.equal(midnightWindow(Date.UTC(2027,11,31,22)),false)
-  assert.equal(overlapsMidnight(kyivMidnight-countdown-showDuration),false)
-  assert.equal(overlapsMidnight(kyivMidnight-countdown-showDuration+1),true)
-  assert.equal(overlapsMidnight(kyivMidnight+midnightDuration),false)
+  assert.equal(galaWindow(kyivMidnight-countdown-1),false)
+  assert.equal(galaWindow(kyivMidnight-countdown),true)
+  assert.equal(galaWindow(kyivMidnight),true)
+  assert.equal(galaWindow(kyivMidnight+midnightDuration-1),true)
+  assert.equal(galaWindow(kyivMidnight+midnightDuration),false)
+  assert.equal(galaWindow(Date.UTC(2027,11,31,22)),false)
+  assert.equal(overlapsGala(kyivMidnight-countdown-showDuration),false)
+  assert.equal(overlapsGala(kyivMidnight-countdown-showDuration+1),true)
+  assert.equal(overlapsGala(kyivMidnight+midnightDuration),false)
 })
 
 test('the stand offers just the missing part of a winter night',()=>{
@@ -132,21 +135,63 @@ test('the searchable map destination faces the button from within walking reach'
   assert.ok(d>1&&d<launchReach)
 })
 
+test('the rehearsal runs at 23:00 in Kyiv, an hour before the midnight show',()=>{
+  const local=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Kyiv',dateStyle:'short',timeStyle:'short',hourCycle:'h23'})
+  assert.equal(local.format(rehearsalStart),'31/12/2026, 23:00')
+  assert.equal(nextGala(rehearsalStart-1)?.kind,'rehearsal')
+  assert.equal(nextGala(rehearsalStart+rehearsalDuration)?.kind,'midnight')
+  assert.equal(nextGala(kyivMidnight+midnightDuration),undefined)
+  assert.equal(galaWindow(rehearsalStart-countdown),true)
+  assert.equal(galaWindow(rehearsalStart+rehearsalDuration),false)
+  assert.equal(overlapsGala(rehearsalStart-countdown-showDuration+1),true)
+  // The preview needs ?qa, so an ordinary link cannot move the shows.
+  assert.equal(galaPreview(new URLSearchParams('fireworks=midnight')),galas)
+  assert.equal(galaPreview(new URLSearchParams('qa&fireworks=1')),galas)
+  assert.deepEqual(galaPreview(new URLSearchParams('qa&fireworks=midnight'),5).map(g=>[g.kind,g.starts]),[['midnight',60_005]])
+})
+
+test('the year is written ahead of the player and beside the tree, not behind it',()=>{
+  const gap=(a:number,b:number)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)))
+  assert.equal(clearView({x:0,z:0},.4),Math.PI-.4)
+  // South of the tree and looking north at it.
+  const north=Math.PI
+  for(const yaw of [-.2,0,.2])assert.ok(gap(clearView({x:2156,z:1337},yaw),north)>.5,'yaw '+yaw)
+  assert.ok(gap(clearView({x:2156,z:1337},2),Math.PI-2)<1e-9)
+})
+
+test('the midnight show is bigger than the rehearsal but no denser in sound',async()=>{
+  const {actLength,scores,fireworkScene}=await import('../src/newYear/fireworkScene.ts')
+  const {galaBursts}=fireworkScene()
+  assert.equal(scores.midnight.length*actLength*1000,midnightDuration)
+  assert.equal(scores.rehearsal.length*actLength*1000,rehearsalDuration)
+  const shells=(kind:'rehearsal'|'midnight')=>scores[kind].flat().length
+  assert.ok(shells('midnight')>shells('rehearsal')*2)
+  assert.ok(galaBursts.midnight.length/midnightDuration<=galaBursts.rehearsal.length/rehearsalDuration)
+  const largest=(kind:'rehearsal'|'midnight')=>Math.max(...scores[kind].flat().map(c=>c[6]))
+  assert.ok(largest('midnight')>largest('rehearsal')*1.4)
+  // Sparks must burn out before the next act replaces them.
+  for(const act of Object.values(scores).flat())for(const [at,,,,,shape] of act)
+    assert.ok(at+(shape==='year'?5.6:shape==='willow'?4.1:2.7)<=actLength+.2,shape+' at '+at)
+  assert.ok(!scores.rehearsal.flat().some(c=>c[5]==='year'),'the year is kept for midnight')
+  assert.equal(scores.midnight.flat().filter(c=>c[5]==='year').length,2)
+})
+
 test('late arrivals see the same finale, flash scales cleanly and manual launch uses its original score',async()=>{
   const {fireworkScene}=await import('../src/newYear/fireworkScene.ts')
   const {Vector3}=await import('three')
   const host=fireworkScene(),guest=fireworkScene(),eye=new Vector3(2156,2,1311)
-  host.preload()
-  assert.equal(midnightDuration,75000)
+  let calls=0
+  while(!host.preload('midnight'))calls++
+  assert.ok(calls>=11,'one act is built per frame')
   assert.equal(showDuration,17000)
-  assert.ok(host.midnightBursts.length>host.bursts.length*4)
-  assert.ok(host.midnightBursts.every((at,i,times)=>at<midnightDuration/1000&&(!i||at>=times[i-1])))
+  assert.ok(host.galaBursts.midnight.length>host.bursts.length*4)
+  assert.ok(host.galaBursts.midnight.every((at,i,times)=>at<midnightDuration/1000&&(!i||at>=times[i-1])))
   const manual=host.frame(1.15,eye,0).strength
   const attenuated=host.frame(1.15,eye,0,false,false,.25).strength
   assert.ok(Math.abs(attenuated-manual*.25)<1e-6)
-  for(const at of [1,16,31,46,61])host.frame(at,eye,0,false,true)
-  const finale=host.frame(71.05,eye,0,false,true)
+  for(const at of [1,16,31,46,61])host.frame(at,eye,0,false,'midnight')
+  const finale=host.frame(174.05,eye,0,false,'midnight')
   assert.ok(finale.strength>0)
-  assert.deepEqual(guest.frame(71.05,eye,0,false,true),finale)
+  assert.deepEqual(guest.frame(174.05,eye,0,false,'midnight'),finale)
   assert.equal(host.frame(1.15,eye,0).strength,manual)
 })

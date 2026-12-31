@@ -26,6 +26,7 @@ import {trackPlayerStats} from './playerStats.ts'
 import {followService} from './passenger.ts'
 import {multiplayer} from './multiplayer.ts'
 import {FireworkPlay} from './newYear/fireworkPlay.ts'
+import {galaPreview} from './newYear/showPlan.ts'
 import {changeRequestPanel} from './changeRequestPanel.ts'
 import {gameHost} from './games/host.ts'
 import {dniproHes} from './dniproHes.ts'
@@ -696,7 +697,7 @@ async function start(){
     ui.photo.yaw=shot.yaw
     ui.photo.pitch=shot.pitch
   }
-  const fireworks=newYear?new FireworkPlay(ui,scene,()=>session?.startFireworks()??false):undefined
+  const fireworks=newYear?new FireworkPlay(ui,scene,()=>session?.startFireworks()??false,galaPreview(params)):undefined
   const party=newYear?.festival(ui,scene,cam,()=>fireworks!.now(),yaw=>{
     player.yaw=yaw;player.view=0;player.pitch=0
     pedestrian?.resetHeading(yaw)

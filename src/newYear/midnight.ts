@@ -1,7 +1,7 @@
 import * as T from 'three'
 import cheers from '../../assets/midnight-cheers.mp3'
 import {sound} from '../radio.ts'
-import {midnightDuration} from './showPlan.ts'
+import type {Gala} from './showPlan.ts'
 import {railings} from './balconyPlaces.ts'
 import {skyGlow} from './skyGlow.ts'
 import {Kit} from './kit.ts'
@@ -39,15 +39,16 @@ function neighbours(){
 export function midnightCity(scene:T.Scene){
   let crowd:ReturnType<typeof neighbours>|undefined,clip:AudioBuffer|undefined,loading=false
   let source:AudioBufferSourceNode|undefined,played=false
-  return (seconds:number,eye:T.Vector3,audio?:AudioContext)=>{
-    const left=midnightDuration/1000-seconds
+  return (gala:Gala|undefined,now:number,eye:T.Vector3,audio?:AudioContext,hushed=false)=>{
+    const seconds=gala?(now-gala.starts)/1000:-Infinity,left=gala?gala.duration/1000-seconds:0,quiet=sound.muted||hushed
     if(seconds< -60||left<=0){
       skyGlow.festivalTime.value=0
       if(crowd)crowd.group.visible=false
       if(source){source.stop();source=undefined}
       return
     }
-    if(!loading&&audio){
+    // The cheering belongs to the New Year itself.
+    if(!loading&&audio&&gala?.kind==='midnight'){
       loading=true
       void fetch(cheers).then(r=>r.arrayBuffer()).then(b=>audio.decodeAudioData(b)).then(b=>{clip=b}).catch(()=>{})
     }
@@ -56,8 +57,8 @@ export function midnightCity(scene:T.Scene){
     crowd.group.visible=true
     crowd.frame(seconds,eye)
     skyGlow.festivalTime.value=Math.min(1,(seconds+10)/8,left/4)
-    if(source&&sound.muted){source.stop();source=undefined}
-    if(!played&&audio?.state==='running'&&clip&&!sound.muted&&seconds>=0&&seconds<clip.duration){
+    if(source&&quiet){source.stop();source=undefined}
+    if(!played&&gala?.kind==='midnight'&&audio?.state==='running'&&clip&&!quiet&&seconds>=0&&seconds<clip.duration){
       played=true
       const gain=audio.createGain()
       gain.gain.value=.54

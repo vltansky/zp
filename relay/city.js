@@ -1,5 +1,5 @@
 import {overlappingCars,staleCar} from '../src/driveGhost.ts'
-import {cooldown,countdown,launchReach,launchStand,launcherCooldown,midnightWindow,overlapsMidnight,roomCooldown,showDuration} from '../src/newYear/showPlan.ts'
+import {cooldown,countdown,galaWindow,launchReach,launchStand,launcherCooldown,overlapsGala,roomCooldown,showDuration} from '../src/newYear/showPlan.ts'
 import {accepts,needsWork,contactDistance,damageKey,mode,repairs,secondary} from '../src/streetDamage.ts'
 import {decode,revision,dropReason} from '../src/cityWire.ts'
 import {spawnPath,spawnStreets} from '../src/spawnStreets.ts'
@@ -315,7 +315,7 @@ export class City {
       p.fresh=p.stale=p.warm=true
       if(traffic)this.traffic(socket,p,traffic,allow)
     }else if(event.type==='fireworks-request'){
-      if(midnightWindow(now)||overlapsMidnight(now+countdown)||!p.fireworks||p.pose?.model!==-1||!close(p.pose,{x:launchStand[0],z:launchStand[1]},launchReach+1))return
+      if(galaWindow(now)||overlapsGala(now+countdown)||!p.fireworks||p.pose?.model!==-1||!close(p.pose,{x:launchStand[0],z:launchStand[1]},launchReach+1))return
       const shared=this.peers.size>1,gap=shared?roomCooldown:cooldown
       if(this.show&&now<this.show.starts+showDuration+gap){
         if(now<this.show.starts)this.send(socket,JSON.stringify(this.show))

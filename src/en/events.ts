@@ -49,6 +49,9 @@ export default {
   'Автор салюту — {name}':'Launched by {name}',
   'З Новим роком, Запоріжжя!':'Happy New Year, Zaporizhzhia!',
   'Опівночі за Києвом — новорічний салют!':'New Year fireworks at midnight Kyiv time!',
+  'О 23:00 за Києвом — репетиція салюту!':'Fireworks rehearsal at 23:00 Kyiv time!',
+  'Великий салют — опівночі.':'The big show is at midnight.',
+  'Репетиція салюту':'Fireworks rehearsal',
   'Зимова ніч увімкнеться автоматично.':'Winter night will start automatically.',
   'Салют не запустився. Спробуйте ще раз.':'Fireworks did not start. Try again.',
 } as Readonly<Record<string,string>>
