@@ -101,7 +101,7 @@ online.onclick=()=>setPeople(!people.classList.contains('open'))
 // minutes and the community link every twenty.
 const notices:{every:number,prefix:string,href?:string,text?:string}[]=[
   {every:4,prefix:tr('Спільнота:'),href:'https://t.me/gta_zp',text:'t.me/gta_zp'},
-  {every:1,prefix:tr('Це альфа-версія! Всі ідеї та претензії щодо локацій бажано висловлювати через внутрішню ігрову кнопку "I" прив\'язкою по місцевості')}
+  {every:1,prefix:tr('Це альфа-версія! Всі ідеї та претензії щодо локацій бажано висловлювати через внутрішню ігрову кнопку "I" прив\'язкою по місцевості. Чат зберігається на сервері, його може читати автор гри')}
 ]
 let round=0,noticeTimer=0,greeted=false
 function showNotices(){

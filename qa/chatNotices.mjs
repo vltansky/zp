@@ -3,7 +3,7 @@ import {withBrowser} from './harness.mjs'
 import {chatShell,mount} from './mount.mjs'
 
 const minute=60*1000
-const alpha='Це альфа-версія! Всі ідеї та претензії щодо локацій бажано висловлювати через внутрішню ігрову кнопку "I" прив\'язкою по місцевості'
+const alpha='Це альфа-версія! Всі ідеї та претензії щодо локацій бажано висловлювати через внутрішню ігрову кнопку "I" прив\'язкою по місцевості. Чат зберігається на сервері, його може читати автор гри'
 await withBrowser(async browser=>{
   for(const touch of [false,true]){
     const html=chatShell+'<button id="chatMenu" hidden></button>'
