@@ -36,7 +36,7 @@ export default {
   'Підвези':'Give me a ride',
   'Чат на екрані':'Chat on screen',
   'Спільнота:':'Community:',
-  'Це альфа-версія! Всі ідеї та претензії щодо локацій бажано висловлювати через внутрішню ігрову кнопку "I" прив\'язкою по місцевості. Чат зберігається на сервері, його може читати автор гри':'This is an alpha version! Please send ideas and complaints about places through the in-game "I" button, which ties them to the spot on the map. Chat is stored on the server and the game\'s author can read it',
+  'Це альфа-версія! Всі ідеї та претензії щодо локацій бажано висловлювати через внутрішню ігрову кнопку "I" прив\'язкою по місцевості':'This is an alpha version! Please send ideas and complaints about places through the in-game "I" button, which ties them to the spot on the map',
   // cityHud.ts
   'гравець':'player',
   'гравці':'players',

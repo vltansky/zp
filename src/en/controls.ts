@@ -101,6 +101,7 @@ export default {
   'Швидкі дії':'Quick actions',
   'Розділи меню':'Menu sections',
   'Про гру':'About',
+  'Чат зберігається на сервері, його може читати автор гри.':'Chat is stored on the server and the game\'s author can read it.',
   'Сезон, погода й час':'Season, weather & time',
   'Точний час':'Exact time',
   'Час доби':'Time of day',
