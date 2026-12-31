@@ -4,7 +4,7 @@ import {hash} from './buildingStyle.ts'
 
 // One-storey market rows: roller shutters, a trade band and a tarpaulin.
 const bands=[0x2f7a3a,0x1f58b5,0x8b1e1e,0xe8b81f,0xf2f0ea,0xe66a1f]
-const words=['ПРОДУКТЫ','ОВОЩИ ФРУКТЫ','ОДЕЖДА','ОБУВЬ','ХОЗТОВАРЫ','КАНЦТОВАРЫ','МЯСО','ВЗУТТЯ','ТКАНИ','КВІТИ']
+const words=['ПРОДУКТИ','ОВОЧІ ФРУКТИ','ОДЯГ','ВЗУТТЯ','ГОСПТОВАРИ','КАНЦТОВАРИ','М’ЯСО','ВЗУТТЯ','ТКАНИНИ','КВІТИ']
 const tarps=[0x2459a6,0x3c7a44,0xb59a6a,0x4b6f8f,0x9a3a2e]
 export function marketRow(f:Face,id:number,edge:number,top:number,lod:number,elevation:Elevation){
   const w=f.length

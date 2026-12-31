@@ -3,8 +3,8 @@ import {device} from './deviceProfile.ts'
 import type {Sign} from './bazaarGrounds.ts'
 
 // One painted sheet for every market: gate boards, row signs and three
-// display walls. Gate names follow the official Ukrainian names, trade
-// boards mix Russian and Ukrainian as on the 2011–2016 photographs.
+// display walls. Gate names follow the official Ukrainian names, generic
+// trade boards use Ukrainian labels in the existing atlas cells.
 // Lettering is generic, no trademarks or photographs are copied.
 export type Wall='garments'|'shoes'|'shutter'
 const gates:[Sign,string,string,string][]=[
@@ -15,13 +15,13 @@ const gates:[Sign,string,string,string][]=[
   ['second','СЕКОНД-ХЕНД','#e8e2cf','#b3261e'],['pryvokzalnyi','ПРИВОКЗАЛЬНИЙ РИНОК','#2a5d9b','#ffffff'],
   ['avto','АВТОРИНОК','#e8e2cf','#1d3f8f']]
 const trades:[Sign,string,string,string][]=[
-  ['ovochi','ОВОЧІ · ФРУКТИ','#2f7a3a','#ffffff'],['ovoshchi','ФРУКТЫ · ОВОЩИ','#f2d33a','#b3261e'],
-  ['kvity','КВІТИ','#f6f4ee','#c21f4a'],['tsvety','ЦВЕТЫ','#2a6a3a','#ffffff'],
-  ['miaso','М’ЯСО · МОЛОКО','#8b1e1e','#ffffff'],['moloko','МОЛОКО · СЫР','#ffffff','#1f58b5'],
-  ['ryba','РЫБА','#1f58b5','#ffffff'],['odezhda','ОДЕЖДА · ОБУВЬ','#f2f0ea','#202020'],
-  ['vzuttia','ВЗУТТЯ','#202a44','#ffd23f'],['khoz','ХОЗТОВАРЫ','#e66a1f','#ffffff'],
-  ['zoo','ЗООТОВАРЫ','#ffd23f','#245f9e'],['secondhand','ОДЯГ З ЄВРОПИ','#b3261e','#ffffff'],
-  ['zapchasti','ЗАПЧАСТИ','#202020','#ffd23f'],['produkty','ПРОДУКТИ','#efe6c8','#8b1e1e']]
+  ['ovochi','ОВОЧІ · ФРУКТИ','#2f7a3a','#ffffff'],['ovoshchi','ФРУКТИ · ОВОЧІ','#f2d33a','#b3261e'],
+  ['kvity','КВІТИ','#f6f4ee','#c21f4a'],['tsvety','КВІТИ','#2a6a3a','#ffffff'],
+  ['miaso','М’ЯСО · МОЛОКО','#8b1e1e','#ffffff'],['moloko','МОЛОКО · СИР','#ffffff','#1f58b5'],
+  ['ryba','РИБА','#1f58b5','#ffffff'],['odezhda','ОДЯГ · ВЗУТТЯ','#f2f0ea','#202020'],
+  ['vzuttia','ВЗУТТЯ','#202a44','#ffd23f'],['khoz','ГОСПТОВАРИ','#e66a1f','#ffffff'],
+  ['zoo','ЗООТОВАРИ','#ffd23f','#245f9e'],['secondhand','ОДЯГ З ЄВРОПИ','#b3261e','#ffffff'],
+  ['zapchasti','ЗАПЧАСТИНИ','#202020','#ffd23f'],['produkty','ПРОДУКТИ','#efe6c8','#8b1e1e']]
 const walls:Wall[]=['garments','shoes','shutter']
 const S=1024,H=2112,gateH=128,tradeW=512,tradeH=64,tradeTop=gates.length*gateH,wallTop=tradeTop+Math.ceil(trades.length/2)*tradeH
 
