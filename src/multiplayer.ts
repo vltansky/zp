@@ -652,7 +652,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         if(b.ride||b.hull||b.ghost||b.model>=0&&actors.stale(name,now))continue
         const g=guests[count++]??={x:0,y:0,z:0,yaw:0,drive:false}
         const at=actors.place(name)??b
-        g.x=at.x;g.y=at.y;g.z=at.z;g.yaw=b.yaw;g.drive=b.model>=0
+        g.x=at.x;g.y=at.y;g.z=at.z;g.yaw=b.yaw;g.drive=b.model>=0;g.speed=g.drive?actors.pace(name):0
       }
       guests.length=count
       crowd.guests(guests)

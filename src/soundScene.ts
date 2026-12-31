@@ -14,7 +14,7 @@ type Listener={x:number;z:number;yaw:number;speed?:number}
 type Source={type:string;p:readonly [number,number]}
 type Channel={gain:number;pan:number;p?:Point}
 // A tram is heard as transit: traction hum plus rail roar, lower than a bus.
-export type Vehicle=Pick<Motorist,'x'|'z'|'speed'|'service'>&Partial<Pick<Motorist,'u'|'v'|'seed'|'braking'|'bumped'|'waiting'|'courtesy'|'dash'|'stalled'>>&{tram?:boolean}
+export type Vehicle=Pick<Motorist,'x'|'z'|'speed'|'service'>&Partial<Pick<Motorist,'u'|'v'|'seed'|'braking'|'bumped'|'waiting'|'courtesy'|'dash'|'stalled'|'startled'>>&{tram?:boolean}
 export type Row=Partial<Record<keyof typeof seat,number>>
 // A continuous source competing for one of the worklet seats. Beds carry a
 // large priority so a busy avenue never pushes out wind or rain.

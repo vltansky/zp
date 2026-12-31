@@ -16,6 +16,7 @@ import {railMass} from './impact.ts'
 import {coachDiscs,coachRadius,shuttleDiscs,shuttleRadius,trolleyDiscs,trolleyRadius} from './bulk.ts'
 import {awake,bustle,outdoors} from './bustle.ts'
 import {device} from './deviceProfile.ts'
+import {choose,danger,reaction,type Dodge,type Threat} from './dodge.ts'
 
 // Subdividing a bend must not re-roll traffic on every subsequent street.
 // Keep the original spacing trials in source order, then project successful
@@ -94,6 +95,9 @@ export type Motorist=Start&Body&{
   // `way` names the streets it takes, in order, each once.
   dash?:{pace:number;siren?:boolean;way?:readonly string[]}
   drift?:number
+  // Getting out of the way of a player's car, see dodge.ts. `startled` lasts a
+  // moment: the horn and the flashed headlamps.
+  dodge?:Dodge;startled?:boolean
   // Where the space around the car was last checked for walls.
   space?:{x:number;z:number;open:boolean}
   // When the car reached a Tovaryska approach; the gate serves it in turn.
@@ -107,13 +111,14 @@ const motorist=(c:Motorist):Motorist=>({
   lane:c.lane,at:c.at,seed:c.seed,service:c.service,x:c.x,z:c.z,u:c.u,v:c.v,speed:c.speed,cruise:c.cruise,
   exit:c.exit,paint:c.paint,shape:c.shape,metres:c.metres,braking:c.braking,
   curvature:c.curvature,sweep:c.sweep,committed:c.committed,waiting:c.waiting,courtesy:c.courtesy,bumped:c.bumped,
-  knock:c.knock,dash:c.dash,drift:c.drift,space:c.space,gated:c.gated,stalled:c.stalled,y:c.y
+  knock:c.knock,dash:c.dash,drift:c.drift,space:c.space,gated:c.gated,stalled:c.stalled,y:c.y,
+  dodge:c.dodge,startled:c.startled
 })
 type Knock={rollHit?:CrashRoll;vx:number;vz:number;spin:number;rest:number}
-type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{ghost?:boolean;belowStreet?:boolean;y?:number;trip?:Player['trip'];bulk?:Player['bulk']}
+type Observer=Pick<Player,'x'|'z'|'drive'|'yaw'>&{ghost?:boolean;belowStreet?:boolean;y?:number;trip?:Player['trip'];bulk?:Player['bulk'];speed?:number;braking?:boolean}
 type Blocked=(x:number,z:number,r:number)=>boolean
 // Other players in a shared city, from their last received pose.
-export type Guest={x:number;y:number;z:number;yaw:number;drive:boolean}
+export type Guest={x:number;y:number;z:number;yaw:number;drive:boolean;speed?:number}
 // Cars at once on an ordinary street. The middle of Sobornyi takes more, up to
 // `device.cars`, in step with how busy the place is.
 export const capacity=48
@@ -544,6 +549,8 @@ export class Traffic {
   private corners=new Float64Array((most+8)*2)
   private planned:Planned[]=[]
   private chase:Motorist[]=[]
+  // Players' cars moving fast enough to run into somebody.
+  private threats:(Threat&{y?:number})[]=[]
   // Cars this place holds, and the player's course since the last refill.
   private limit=capacity
   private last?:{x:number;z:number}
@@ -631,7 +638,7 @@ export class Traffic {
         if(score<best){best=score;lane=l;at=along}
       }
       if(!lane)continue
-      const next=motorist({...c,lane,at,exit:exit(lane,c.seed,c.service),waiting:undefined,committed:undefined,space:undefined})
+      const next=motorist({...c,lane,at,exit:exit(lane,c.seed,c.service),waiting:undefined,committed:undefined,space:undefined,dodge:undefined,startled:false})
       if(this.clear(next,p))cars.push(next)
     }
     if(!cars.length)return false
@@ -955,6 +962,55 @@ export class Traffic {
     }
     return false
   }
+  private threaten(p:Observer){
+    const out=this.threats
+    out.length=0
+    const add=({x,z,yaw,y,speed=0}:Pick<Observer,'x'|'z'|'yaw'|'y'|'speed'>,braking?:boolean)=>{
+      if(Math.abs(speed)>5)out.push({x,z,y,vx:Math.sin(yaw)*speed,vz:-Math.cos(yaw)*speed,braking})
+    }
+    if(p.drive&&!p.ghost&&!p.trip&&!p.belowStreet)add(p,p.braking)
+    for(const g of this.guests)if(g.drive)add(g)
+  }
+  private avoid(c:Motorist,now:number){
+    let from:Threat&{y?:number}|undefined,t=Infinity
+    for(const p of this.threats){
+      const left=danger(c,p)
+      if(left!==undefined&&left<t&&!this.apart(c,p.y)){t=left;from=p}
+    }
+    const d=c.dodge
+    if(!from){
+      // A moment's scare that passed before the driver could react, or the end.
+      if(d&&(!d.again||now>d.until))c.dodge=undefined
+    }else if(!d)c.dodge={act:now+reaction(c.seed),again:0,until:Infinity,front:false}
+    else if(now>=d.act&&now>=d.again){
+      const next=choose(c,from,t,lateral(c.lane,c.seed,c.service,c.at),now,!c.service,(way,front)=>this.passable(c,way,front))
+      next.act=d.act
+      c.dodge=next
+    }
+    c.startled=!!c.dodge&&now>=c.dodge.act&&now<c.dodge.act+.9
+  }
+  // Could the car move over to this line, metres right of the road's axis?
+  private passable(c:Motorist,way:number,front:boolean){
+    const {a,u,v,len,road}=c.lane,own=(c.z-a[1])*u-(c.x-a[0])*v
+    for(const o of this.cars){
+      if(o===c)continue
+      const along=(o.x-c.x)*u+(o.z-c.z)*v
+      if(along< -9||along>60)continue
+      const side=(o.z-a[1])*u-(o.x-a[0])*v
+      // Only cars on the strip this one would sweep.
+      const room=radius(c)+radius(o)+.25
+      if(side<Math.min(own,way)-room||side>Math.max(own,way)+room)continue
+      if(o.u*u+o.v*v< -.3){if(Math.abs(side-way)<room)return false}
+      else if(along<5+overhang(o)&&Math.abs(side-own)>1)return false
+      // Never swing over the centre line to pass a queue.
+      else if(front&&!road.oneway&&way<0&&along>0)return false
+    }
+    for(const ahead of [4.5,8,12]){
+      const at=Math.min(len,c.at+ahead),x=a[0]+u*at-v*way,z=a[1]+v*at+u*way
+      if(this.blocked(x,z,1.1)||this.world.wall(x,z,1.1)||this.world.wet(x,z))return false
+    }
+    return true
+  }
   // Would car c, moved to x, z with heading u, v, overlap another car?
   private bumps(c:Motorist,x:number,z:number,u:number,v:number){
     const cars=this.cars,out=this.hit,pts=anchors(c),r=radius(c),hasGhosts=this.ghosts.length>0
@@ -1005,15 +1061,20 @@ export class Traffic {
       replan(c,paths,spans,corners,i,this.planned[i])
       if(c.dash)chase.push(c)
     }
+    this.threaten(p)
+    const now=this.wave+this.clock
     const ends=p.bulk?.discs??carEnds
     const pSin=p.drive?Math.sin(p.yaw):0,pCos=p.drive?Math.cos(p.yaw):0
     for(let i=0;i<cars.length;i++){
       const c=cars[i]
-      if(c.knock){this.slide(c,i,dt,p,wet);continue}
+      if(c.knock){c.dodge=undefined;c.startled=false;this.slide(c,i,dt,p,wet);continue}
       const berth=(c.service?.trolley?this.trolleys:this.buses).advance(c,dt)
       if(berth===0){c.speed=0;c.braking=true;c.waiting=undefined;c.stalled=false;continue}
-      if(chase.length||c.drift){
-        const drift=sidestep(c,chase,p,cars),step=dt*(c.dash?5.5:1.9)
+      if((this.threats.length||c.dodge)&&!c.dash)this.avoid(c,now)
+      const dodge=c.dodge&&now>=c.dodge.act?c.dodge:undefined,way=dodge?.way
+      if(chase.length||c.drift||way!==undefined){
+        const usual=way===undefined?0:lateral(c.lane,c.seed,c.service,c.at)
+        const drift=way===undefined?sidestep(c,chase,p,cars):way-usual,step=dt*(c.dash?5.5:way===undefined?1.9:4.6)
         c.drift=(c.drift??0)+Math.max(-step,Math.min(step,drift-(c.drift??0)))
         if(!c.dash&&Math.abs(c.drift)<.01)c.drift=undefined
       }
@@ -1021,31 +1082,39 @@ export class Traffic {
       const turn=steering(c,end,start)
       const remaining=end-c.at
       const bend=1-(c.lane.u*c.exit.u+c.lane.v*c.exit.v)
-      const limit=(c.dash?Math.min(c.dash.pace,c.lane.limit*2.1):c.lane.limit*c.cruise*(c.drift?.55:1))*(wet?.79:1)
+      const limit=(c.dash?Math.min(c.dash.pace,c.lane.limit*2.1):c.lane.limit*c.cruise*(!c.drift||way!==undefined?1:chase.length?.55:.8))*(wet?.79:1)
       let target=Math.min(limit,limit/(1+Math.abs(turn)*(c.dash?1.1:1.8)))
       if(bend>.21)target=Math.min(target,Math.sqrt((c.dash?44:15)+(c.dash?11:5)*Math.max(0,remaining-4)))
-      const brake=(wet?3.8:5.2)*(c.dash?1.5:1)
+      const brake=(wet?3.8:5.2)*(c.dash||dodge?1.5:1)
       const line=c.dash?Infinity:Math.min(lights?signalGap(lights,c,brake):Infinity,mergeGap(c,cars,this.wave+this.clock),junctionGap(c,cars),sichGap(c,cars))
       // Berth position is for the centre of the vehicle. Unlike the stop
       // line it needs no additional following gap ahead of the bonnet.
       if(berth<Infinity)target=Math.min(target,Math.sqrt(2*2.8*berth))
       let gap=line,lead=0,waiting:Motorist|undefined,courtesy=false
       const over=overhang(c),cx=c.x,cz=c.z,cu=c.u,cv=c.v
-      if(!p.ghost&&!p.trip&&!p.belowStreet){
+      // Slow down for somebody head-on, but keep rolling: a car that has stopped
+      // cannot steer. Once on its new line it minds the player as usual.
+      if(dodge?.front)target=Math.min(target,Math.max(5,limit*.6))
+      if(dodge?.stop){
+        const room=(dodge.stop.x-cx)*cu+(dodge.stop.z-cz)*cv
+        if(room<gap)gap=Math.max(0,room)
+      }
+      const evading=way!==undefined&&Math.abs((cz-c.lane.a[1])*c.lane.u-(cx-c.lane.a[0])*c.lane.v-way)>.35
+      if(!evading&&!p.ghost&&!p.trip&&!p.belowStreet){
         const dx=p.x-cx,dz=p.z-cz,along=dx*cu+dz*cv,r=p.drive?2.02:1.55
         if(along>=0&&Math.abs(dx*cv-dz*cu)<r){
           const available=along-(r+1.38+over)
           if(available<gap){gap=available;lead=0;waiting=undefined;courtesy=false}
         }
       }
-      if(!p.ghost&&p.drive)for(let j=0;j<ends.length;j++){
+      if(!evading&&!p.ghost&&p.drive)for(let j=0;j<ends.length;j++){
         const d=ends[j],dx=p.x+pSin*d-cx,dz=p.z-pCos*d-cz,along=dx*cu+dz*cv
         if(along>=0&&Math.abs(dx*cv-dz*cu)<2){
           const available=along-(3.38+over)
           if(available<gap){gap=available;lead=0;waiting=undefined;courtesy=false}
         }
       }
-      for(let gi=0;gi<this.guests.length;gi++){
+      if(!evading)for(let gi=0;gi<this.guests.length;gi++){
         const g=this.guests[gi]
         if(Math.abs(g.x-cx)>42||Math.abs(g.z-cz)>42)continue
         {
@@ -1180,7 +1249,7 @@ export class Traffic {
       c.stalled=gap===player&&target<.15&&line===Infinity
       c.waiting=target<.15?waiting:undefined;c.courtesy=courtesy;c.bumped=false
       c.braking=c.speed>target+.35||target<.15
-      c.speed+=Math.max(-dt*brake,Math.min(dt*(c.dash?6.5:2.34),target-c.speed))
+      c.speed+=Math.max(-dt*brake,Math.min(dt*(c.dash?6.5:evading?4.2:2.34),target-c.speed))
       c.gated=junctionDistance(c)<28&&!junctionCommitted(c)?c.gated??this.wave+this.clock:undefined
       const d=Math.min(c.speed*dt,line,berth)
       if(d<.0001)continue

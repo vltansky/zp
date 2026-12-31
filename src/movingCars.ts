@@ -22,7 +22,7 @@ import {TierMemory,farthest,screenRange} from './vehicleLod.ts'
 import {eachParked,parkedModel,parkedPose,parkedSupport,parkedCurvature,type Parked} from './vehicle.ts'
 import type {tyreTracks} from './tyreTracks.ts'
 import {released,type Loose} from './looseCars.ts'
-import {flashing,indicator,lampFits,trafficLamps} from './trafficLamps.ts'
+import {flashing,winking,indicator,lampFits,trafficLamps} from './trafficLamps.ts'
 import {device} from './deviceProfile.ts'
 
 // Zaporizhzhia street mix around 2015: white and silver dominate, then dark
@@ -394,7 +394,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       // outside each lamp as dipped beams spread toward the kerb.
       if(night>.03)for(const sign of sides)stage(beams,transform.makeTranslation(nose+5.45,.058,sign*(head[2]+.2)).premultiply(pose),tint.copy(warm).multiplyScalar(night*.1))
       const turn=indicator(car,pose)
-      lamps(pose,model,night,car.braking,turn,turn!==0&&flashing(car,clock))
+      lamps(pose,model,night,car.braking,turn,turn!==0&&flashing(car,clock),winking(car,clock))
     }
     // Trams stand out much farther than cars: a 15 m body over the street.
     for(const t of trams.trams){

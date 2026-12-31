@@ -7,7 +7,7 @@ const noLane=undefined as unknown as Lane
 // A copy for the player to drive. The original leaves the street, and in a
 // shared city it goes on driving for the player whose traffic it belongs to.
 export function takeBus(c:Motorist):Motorist{
-  return {...c,lane:noLane,exit:noLane,waiting:undefined,knock:undefined,committed:undefined,drift:undefined,braking:false,
+  return {...c,lane:noLane,exit:noLane,waiting:undefined,knock:undefined,committed:undefined,drift:undefined,dodge:undefined,startled:false,braking:false,
     service:{...c.service!,atStop:undefined,entering:undefined,onboard:undefined,passenger:false,remaining:0}}
 }
 

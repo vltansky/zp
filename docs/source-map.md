@@ -24,7 +24,7 @@
 | Сигарета: рука, дым, кнопки | `src/smoking.ts` (время), `src/cigarette.ts` (вид), `src/smokeBreak.ts` (связь с игрой) |
 | Двери, домофоны, подъезд и магазины внутри | `src/doorPlay.ts`, `src/doorways.ts`, `src/indoors/plan.ts`, [doors.md](doors.md) |
 | Плавание | `src/swimming.ts`, `src/swimPose.ts`, `src/swimFoam.ts` |
-| Поток машин, автобусы, трамваи | `src/traffic.ts`, `src/streetFleet.ts`, `src/busNetwork.ts`, `src/trams.ts`, `src/trolleyBus.ts` |
+| Поток машин, автобусы, трамваи | `src/traffic.ts`, уклонение от игрока — `src/dodge.ts`, `src/streetFleet.ts`, `src/busNetwork.ts`, `src/trams.ts`, `src/trolleyBus.ts` |
 | Прохожие | `src/crowd.ts`, `src/footTraffic.ts`, переходы — `src/zebras.ts` |
 | Птицы | `src/birds.ts`, `src/birdFlight.ts` |
 | «Запоріжсталь» на горизонте | `src/works/skyline.ts`, `src/works/plan.ts` |

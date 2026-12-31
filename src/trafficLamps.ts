@@ -200,10 +200,10 @@ export function trafficLamps(pool:Pool,stage:Stage){
     local.elements[3]=0;local.elements[7]=1;local.elements[11]=kind
     stage(lamps,local,tint.copy(color).multiplyScalar(power))
   }
-  return (pose:T.Matrix4,model:number,night:number,braking:boolean,turn:number,on:boolean)=>{
+  return (pose:T.Matrix4,model:number,night:number,braking:boolean,turn:number,on:boolean,wink=false)=>{
     const fit=lampFits[model],beam=beamLevel(night)
     for(const side of [-1,1]){
-      put(pose,fit.head,side,Kind.head,head,beam>.03?1.4+2*beam:0,.45+.45*beam)
+      put(pose,fit.head,side,Kind.head,head,wink?4.6:beam>.03?1.4+2*beam:0,wink?1.1:.45+.45*beam)
       // Brake lamps outshine the night tail lamps in either light.
       const rear=braking?1.5+1.1*night:.95*night
       for(const lens of fit.tail)put(pose,lens,side,Kind.tail,red,rear,braking?.5+.4*night:.36*night)
@@ -223,9 +223,11 @@ export function indicator(car:Motorist,pose:T.Matrix4){
   const {lane,exit}=car
   if(lane&&exit&&lane.u*exit.u+lane.v*exit.v<.8&&lane.len-car.at<36)sign=Math.sign(lane.u*exit.v-lane.v*exit.u)
   else if(Math.abs(car.curvature??0)>.06)sign=Math.sign(car.curvature!)
-  if(!sign)return 0
+  if(!sign||car.dodge)return 0
   side.set(-car.v*sign,0,car.u*sign)
   const e=pose.elements
   return Math.sign(side.x*e[8]+side.z*e[10])
 }
+// Two quick flashes of the main beam from a driver the player scares.
+export const winking=(car:Motorist,time:number)=>!!car.startled&&!car.service&&car.seed%3!==0&&(time*4)%1<.5
 export const flashing=(car:Motorist,time:number)=>(time*blink+car.seed*.618)%1<.5

@@ -18,7 +18,7 @@ import type {Lane} from './trafficLanes.ts'
 // snapshots. Column order is part of the wire revision in cityWire.ts.
 //   car:    seed x z yaw speed shape paint kind line door flags curvature sweep
 //   person: seed x y z heading speed stride phase blend rest scale jersey flags waiting lead stopPose
-// kind: 0 car, 1 coach, 2 shuttle, 3 Sprinter, 4 Ruta, 5 trolleybus. Car flags: 1 braking, 2 out of service, 4 alternate livery.
+// kind: 0 car, 1 coach, 2 shuttle, 3 Sprinter, 4 Ruta, 5 trolleybus. Car flags: 1 braking, 2 out of service, 4 alternate livery, 8 startled.
 // Person flags: 1 seated, 2 starting, 4 waiting, 8 sitting down, 16 on the phone, 32 taking a picture, 64 under an umbrella.
 const round=(v:number,k=100)=>Math.round(v*k)/k
 const clamp=(v:number,a:number,b:number)=>Math.min(b,Math.max(a,v))
@@ -32,7 +32,7 @@ function carRow(c:Motorist):number[]{
   // Late departures exceed the relay uint32 limit. Preserve the low bits
   // used for seeded models without changing the simulation clock.
   return [c.seed>>>0,round(c.x),round(c.z),round(Math.atan2(c.v,c.u),1000),round(c.speed),round(c.shape,1000),round(c.paint,1000),
-    kind,s?.line.id??0,round(s?.door??0),(c.braking?1:0)|(s?.outOfService?2:0)|(alternate?4:0),round(c.curvature??0,1e4),round(c.sweep??0,1000)]
+    kind,s?.line.id??0,round(s?.door??0),(c.braking?1:0)|(s?.outOfService?2:0)|(alternate?4:0)|(c.startled?8:0),round(c.curvature??0,1e4),round(c.sweep??0,1000)]
 }
 
 function personRow(w:Person):number[]{
@@ -148,7 +148,7 @@ export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
       const c=t.item
       c.speed=moved?Math.max(0,speed):0
       c.shape=clamp(shape,0,.999);c.paint=clamp(paint,0,.999)
-      c.braking=!!(flags&1);c.curvature=curvature;c.sweep=sweep
+      c.braking=!!(flags&1);c.startled=!!(flags&8);c.curvature=curvature;c.sweep=sweep
       c.service=service(kind,line,door,flags,c.service)
     }
     for(const key of cars.keys())if(!carKeys.has(key))cars.delete(key)

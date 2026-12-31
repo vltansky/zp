@@ -51,7 +51,7 @@ export function horn(car:Vehicle,random:Random){
   return new Float32Array([...first,...second])
 }
 
-type Driver={seen:number;speed:number;patienceUntil?:number;tried:boolean;quietUntil:number}
+type Driver={seen:number;speed:number;patienceUntil?:number;tried:boolean;quietUntil:number;scared?:boolean}
 
 // Give each obstruction one chance to provoke a horn, independent of FPS.
 // A red light, a scheduled bus stop and an ordinary yield are quiet.
@@ -71,6 +71,15 @@ function trafficHorns(random:Random){
       const dt=t-state.seen
       const sudden=car.braking&&dt>0&&state.speed-speed>Math.max(1.5,dt*7)
       state.seen=t;state.speed=speed
+      // A driver the player nearly ran into leans on the horn, at any hour.
+      const scare=!!car.startled&&!state.scared
+      state.scared=!!car.startled
+      if(scare&&!chosen&&t>=state.quietUntil&&random()<.6){
+        chosen=car
+        state.quietUntil=t+6+random()*6
+        quietUntil=Math.max(quietUntil,t+2)
+        continue
+      }
       // A player in the way of a free road hears about it again and again.
       const held=!!car.stalled&&speed<.6
       const blocked=held||!!car.waiting&&!car.courtesy&&speed<.6
