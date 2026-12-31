@@ -1,0 +1,12 @@
+{
+ "batch": "sobornyi-144-yard",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "https://domik.ua/uk/korysne/photoalbum/zaporizhzhya-lenina-prosp-144-120745.html",
+ "rights": "Reference only, no image in repository",
+ "captured": "2012-09",
+ "note": "Соборний, 144. Третє фото, дата на кадрі 06/09/2012. Вид з кута на торцеві лоджії та частину дворового фасаду. Не видно всієї стіни спільного контуру будинків 144 і 146, тому не прибираємо балкони вздовж усієї стіни за цим кадром.",
+ "items": [
+  {"way":1498754240,"fact":"entrances","value":null,"note":"Низ будинку та продовження фасаду за межами кадру."}
+ ]
+}
