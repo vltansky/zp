@@ -64,6 +64,8 @@ keep = sh.STRtree(
     + [sh.Polygon(g).buffer(4) for g in markets]
     # The stands of Slavutych Arena are drawn by src/slavutychArena.ts.
     + [sh.Polygon(c["p"]).buffer(12) for c in world["campuses"] if c["id"] == "w95359781"]
+    # Open approach to the rides at Dubovyi Hai, not a shed (roof 25503).
+    + [sh.Point(4175.55, 4918.55).buffer(3)]
     # Measured avenue trees keep the clearance they were placed with.
     + [
         sh.Point(x, z).buffer(max(2.6, h * 0.23) + 0.3)
