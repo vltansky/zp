@@ -15,6 +15,7 @@ import {sobornyiRails} from './sobornyiMedian.ts'
 import {dkGrade} from './dkCourt.ts'
 import {shelterOutlines,spreadTracks} from './tramSpacing.ts'
 import {withInstituteSite} from './institutePlan.ts'
+import {withBiriuk} from './places/scenery/biriukPlan.ts'
 import {withAnholenko} from './places/scenery/anholenkoPlan.ts'
 import {withSerikova} from './places/scenery/serikovaPlan.ts'
 import {withPanoramaCorners} from './places/scenery/panoramaCorners.ts'
@@ -337,6 +338,7 @@ export class World {
     const forecourts=avenueForecourts(city.buildings)
     city=withSerednia(withIslandBanks(withLanes(city)))
     city=withOakGlade(withCentre(withEmbankment(withArena(withMyru(withVinter(withPravdyYards(withCoast(withMarketYard(withPanoramaCorners(withSportsSchool(withKyiashkaPlaza(withInstituteSite(withSerikova(withAnholenko(city)))))))))))))))
+    city=withBiriuk(city)
     const buildings=resolvedOutlines(city.buildings).map(lobanovKindergarten)
     for(const forecourt of forecourts){
       const index=buildings.findIndex(b=>b.id===forecourt.building.id)

@@ -1,5 +1,6 @@
 import {onZavodskyiWalk,palaceLamps} from './places/scenery/zavodskyiParks.ts'
 export {biryukPines} from './places/scenery/zavodskyiParks.ts'
+import {clearBiriuk} from './places/scenery/biriukPlan.ts'
 import {tunnelTrees,tunnelShrubs} from './labourGrove.ts'
 import {sportsTrees,sportsShrubs,tractorTrees,tractorShrubs} from './labourPlanting.ts'
 import {Species} from './treeSurvey.ts'
@@ -35,6 +36,7 @@ const eastVerge=(x:number,z:number)=>x>556&&x<598&&z>451&&z<607
 // The tree survey and procedural fixtures must leave both courts clear.
 export function clearParkPlanting(x:number,z:number){
   if(onZavodskyiWalk(x,z)||islandClear(x,z)||lockClear(x,z)||centreClear(x,z)||railClear(x,z)||planeClear(x,z))return true
+  if(clearBiriuk(x,z))return true
   return clearUpperCourt(x,z)||nearBalka(x,z)||
     (Math.abs(x-giraffeCentre[0])<2.3&&Math.abs(z-giraffeCentre[1])<2.3)||
     (x>526&&x<556&&z>450&&z<519)||
@@ -267,6 +269,7 @@ export function parkWalks(w:World,cell:Cell){
   if(planting&&w.near(...playSites.tunnel).areas.some(a=>a.p===playClearing))result.push(...planting)
   result.push(...railFixtures(w,cell))
   for(const f of gardenSeats(w,cell,result)){
+    if(clearBiriuk(f.x,f.z))continue
     if(cell.i===3&&cell.j===1&&artFrames.some(([x,z])=>Math.hypot(x-f.x,z-f.z)<2.7))continue
     result.push(f)
   }

@@ -65,6 +65,7 @@ import {drawBench} from './benches.ts'
 import {stampGrove,stampTree,nearTrunk} from './streetTree.ts'
 import {boulevardCanopy} from './boulevardCanopy.ts'
 import {biryukPines,isParkWalk,parkWalks,parkTreeForm,clearParkPlanting} from './parkWalks.ts'
+import {biriukSquare} from './places/scenery/biriukSquare.ts'
 import {lifeBasket,onMayakovsky} from './lifePlan.ts'
 import {lens,localLamp} from './lampGlow.ts'
 import {drawTramTies,roadsideLights} from './tramSupports.ts'
@@ -535,6 +536,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     }
     for(const [x,z] of forecourtSeats)if(inside(x,z))bench(x,z,-.706,{seats:4,backrest:true})
   }
+  biriukSquare(batch,w,c,lod,blocks,inside,bench)
   pintaGarden(batch,w,lod,inside,bench,tree)
   drawZlataYard(batch,w,lod,inside,bench,tree)
   drawLobanovCourtyards(batch,w,lod,inside)

@@ -1,3 +1,4 @@
+import {tree,treeHeight} from '../places/scenery/biriukPlan.ts'
 import type {Point} from '../types.ts'
 
 // Where Zaporizhzhia put its New Year trees in the winter of 2015–2016, after
@@ -40,7 +41,9 @@ export const sites:readonly Site[]=[
   {id:'citymall',name:'Ялинка біля «Сіті Молу»',at:[3497,3447],h:11,r:2.5,seed:31,made:true,
     toys:{count:110,kinds:['ball'],colours:[0xb3121d,0xd9a21b]}},
   {id:'amstor',name:'Ялинка біля «Амстора»',at:[972,1545],h:11,r:2.5,seed:36,made:true,fence:'banners',out:3.4,
-    toys:{count:110,kinds:['ball'],colours:[0xb3121d,0xd9a21b]}}
+    toys:{count:110,kinds:['ball'],colours:[0xb3121d,0xd9a21b]}},
+  {id:'biriuk',name:'Ялинка у сквері імені Олександра Бірюка',at:tree,h:treeHeight,r:2.15,seed:356,
+    toys:{count:18,kinds:['ball'],colours:[0xb3121d,0xd9a21b,0xd8dde4]}}
 ]
 
 /** Invented, as any yard may have one. */
