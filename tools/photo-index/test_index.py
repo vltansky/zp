@@ -4,6 +4,7 @@ from tempfile import TemporaryDirectory
 import csv
 import json
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from lxml import html
@@ -90,6 +91,27 @@ class IndexTests(unittest.TestCase):
             fill(Path(folder), 2)
             self.assertEqual(run.call_count, 2)
             self.assertFalse((Path(folder) / 'raw' / cache_name(url)).exists())
+
+    @patch('fetch.time.sleep')
+    @patch('fetch.subprocess.run')
+    def test_same_card_can_redirect_to_ukrainian(self, run, sleep):
+        url = WIKI + '39712872/ru/'
+        target = WIKI + '39712872/uk/cafe'
+        run.return_value.returncode = 0
+        with TemporaryDirectory() as tmp, patch('fetch.wiki_urls', return_value=[url]):
+            root = Path(tmp)
+            for other in (WIKI + '39712873/uk/cafe', WIKI + '39712872/ukraine/cafe'):
+                run.return_value.stdout = f'\n301\n{other}'.encode()
+                fill(root, 2, 'cards')
+                self.assertEqual(run.call_args.args[0][-1], url)
+            run.side_effect = [
+                SimpleNamespace(returncode=0, stdout=f'\n301\n{target}'.encode()),
+                SimpleNamespace(returncode=0, stdout=b'<meta property="place:location:latitude">\n200\n'),
+            ]
+            fill(root, 2, 'cards')
+            self.assertEqual(run.call_args.args[0][-1], target)
+            self.assertTrue((root / 'raw' / cache_name(url)).is_file())
+            sleep.assert_called_once()
 
     @patch('fetch.subprocess.run')
     def test_source_batches_are_independent_and_resume(self, run):

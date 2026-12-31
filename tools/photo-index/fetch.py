@@ -150,8 +150,11 @@ def fill(folder, limit, source='all'):
                 ], capture_output=True)
                 body, _, redirect = result.stdout.rpartition(b'\n')
                 body, _, status = body.rpartition(b'\n')
+                # Some cards have a Ukrainian title only. Keep the same host,
+                # numeric id, one-hop budget and cache key for both locales.
+                prefixes = (url.encode(), url.replace('/ru/', '/uk/').encode())
                 if (attempt or result.returncode or status not in (b'301', b'302')
-                        or not url.startswith(WIKI) or not redirect.startswith(url.encode())):
+                        or not url.startswith(WIKI) or not redirect.startswith(prefixes)):
                     break
                 target = redirect.decode()
             if result.returncode or status != b'200':
