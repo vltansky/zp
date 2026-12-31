@@ -14,9 +14,17 @@ ORIGINS = "https://www.vltansky.com,https://vltansky.com"
 CHAT = "on"
 # Public half of the key that signs admin and VIP badges. Remove it to turn badges off.
 BADGE_KEY = "https://www.vltansky.com/api/zp/account/badge-key"
+# SHA-256 of the owner's token for /chat-history. The token itself is never stored here.
+CHAT_READ_HASH = "0bf126e722da1759f3cf17c8e90eb4288fc75c57eb3f3cb8126993255c72edea"
 [[durable_objects.bindings]]
 name = "CITY"
 class_name = "City"
+[[durable_objects.bindings]]
+name = "HISTORY"
+class_name = "ChatHistory"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["City"]
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["ChatHistory"]

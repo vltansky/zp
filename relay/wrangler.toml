@@ -5,15 +5,23 @@ workers_dev = false
 [vars]
 ORIGINS = "http://localhost:4178,http://127.0.0.1:4178,http://localhost:5193,http://127.0.0.1:5193,http://localhost:5173,http://127.0.0.1:5173"
 CHAT = "on"
+# SHA-256 of "local". Only for the relay on this machine.
+CHAT_READ_HASH = "25bf8e1a2393f1108d37029b3df5593236c755742ec93465bbafa9b290bddcf6"
 [[durable_objects.bindings]]
 name = "CITY"
 class_name = "City"
 [[durable_objects.bindings]]
 name = "REQUESTS"
 class_name = "Requests"
+[[durable_objects.bindings]]
+name = "HISTORY"
+class_name = "ChatHistory"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["City"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["Requests"]
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["ChatHistory"]

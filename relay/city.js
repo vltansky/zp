@@ -8,7 +8,9 @@ import {assignHosts} from './hosts.js'
 import {banTime,focus,nearHost,plausible,repeated,reportAge,reports,sourceOf,spawnPicker} from './rules.js'
 import {badgeCheck} from './badge.js'
 import {changeRequests,path} from './requests.js'
+import {chatHistory,historyPath,record} from './history.js'
 export {Requests} from './requests.js'
+export {ChatHistory} from './history.js'
 
 // Player 301 lands in a second city instead of a refusal. The header tells a
 // city which one it is. It is always set here, so a client cannot choose it.
@@ -38,6 +40,7 @@ export default {
   fetch(request,env){
     // Plain HTTP with CORS for the static site. The socket rule below stays exact.
     if(new URL(request.url).pathname===path)return changeRequests(request,env)
+    if(new URL(request.url).pathname===historyPath)return chatHistory(request,env)
     if(!env.ORIGINS.split(',').includes(request.headers.get('Origin')))return new Response(null,{status:403})
     if(new URL(request.url).pathname==='/'+spawnPath)return spawn(request,env)
     if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response(null,{status:426})
@@ -81,6 +84,8 @@ export class City {
   room={start:0,count:0}
   // Guest numbers can be reused only after a restart. Scope client mutes to this roster.
   roomId=crypto.randomUUID()
+  // Which of the two cities this is. Known from the first join.
+  city=1
   serial=0
   reports=reports()
   // Sources an admin silenced. Applied when they return, not to others already here.
@@ -90,6 +95,7 @@ export class City {
   names=new Map()
   ticks=0
   constructor(_state,env){
+    this.env=env
     this.chat=env.CHAT==='on'
     this.proven=env.BADGE_KEY?badgeCheck(env.BADGE_KEY):undefined
   }
@@ -126,6 +132,7 @@ export class City {
     else{
       this.joins.set(source,entry)
       const other=city==='2'||city==='2-return'
+      this.city=other?2:1
       const {name,key}=this.identify(held,socket,now,other?second:'')
       const peer={name,key,source,since:now,managed:params.get('host')==='1',leaps:[],fakes:[],reported:new Set(),stream:params.get('stream')==='1',fireworks:params.get('fireworks')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
       for(const [key,until] of this.mutes)if(until<=now)this.mutes.delete(key)
@@ -336,6 +343,7 @@ export class City {
       p.id=event.id
       p.lastText=event.text
       this.broadcast({...event,name:p.name})
+      void record(this.env,{at:now,city:this.city,room:this.roomId,name:p.name,nick:p.pose?.nick,text:event.text})
     }
   }
   // Everyone learns who holds a role only after the site's signature checks out.
