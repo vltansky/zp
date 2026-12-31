@@ -132,6 +132,20 @@ test('2015-2016 names of renamed streets find today’s addresses',()=>{
   }
 })
 
+test('the old Borodynska name finds №25 instead of suggesting №13',()=>{
+  const street='вулиця Петра Сагайдачного',point=address(street,'25')
+  for(const q of ['ул Бородинская 25','Бородинская 25','вул. Бородінська 25','Бородинська 25','Borodynska 25','Петра Сагайдачного 25']){
+    const hit=top(q,[4221,2640])
+    assert.equal(hit.label,street+', 25',q)
+    assert.deepEqual(hit.p,point,q)
+    assert.ok(!hit.approximate,q)
+  }
+  for(const number of ['7','13']){
+    const point=address('Бородинська вулиця',number)
+    assert.ok(index.search('Бородинська '+number).some(h=>!h.approximate&&h.p[0]===point[0]&&h.p[1]===point[1]))
+  }
+})
+
 test('intersections match in either order and with any separator',()=>{
   const lines=(name:string)=>city.roads.filter(r=>r.name===name).flatMap(r=>r.p)
   const near=(p:[number,number],name:string)=>Math.min(...lines(name).map(q=>Math.hypot(p[0]-q[0],p[1]-q[1])))
