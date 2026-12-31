@@ -1,0 +1,12 @@
+{
+ "batch": "chervona-22",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "КП «Наше місто», рядок 225, https://zp.gov.ua/upload/editor/kp_nashe_misto.pdf#page=7",
+ "rights": "Building facts only, no images stored",
+ "captured": "2026-12",
+ "note": "Місяць перевірки текстового запису, літ. А-3. docs/places/chervona-22.md",
+ "items": [
+  {"way":355061496,"fact":"levels","value":3}
+ ]
+}

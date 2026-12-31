@@ -1,6 +1,6 @@
 # Цікаві місця: места с историей
 
-Пятьдесят пять мест города рассказывают о себе. Ещё четыре вещи пришли из [фотоальбома](album.md). Очков и наград нет.
+Пятьдесят шесть мест города рассказывают о себе. Ещё четыре вещи пришли из [фотоальбома](album.md). Очков и наград нет.
 
 ## Как это работает
 
@@ -38,6 +38,7 @@
 
 | Место | Источник |
 | --- | --- |
+| Обласна дитяча лікарня | [Діти Запоріжжя](https://www.deti.zp.ua/page/900168) |
 | Годинник закоханих | [zaporizhzhia.city](https://zaporizhzhia.city/places/chasy-vlyublennyh), [Википедия](https://uk.wikipedia.org/wiki/Бульвар_Шевченка_(Запоріжжя)). Один сайт (rest.guru.ua) называет 2003 год, это год курантов |
 | Запоріжжя промислове | [zaporizhzhia.city](https://zaporizhzhia.city/places/stella-zaporozhe-promyshlennoe) |
 | Сталевар | [zaporizhzhia.city](https://zaporizhzhia.city/places/pamyatnik-stalevaru) |

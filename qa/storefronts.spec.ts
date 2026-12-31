@@ -2,7 +2,7 @@ import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {distance,nearest,inside} from '../src/geography.ts'
-import {indexShops,pavedFronts,shopfronts,snapReach} from '../src/storefronts.ts'
+import {indexShops,pavedFronts,shopDoor,shopfronts,snapReach} from '../src/storefronts.ts'
 import {buildingTenant,eraItems} from '../src/eraShops.ts'
 import {courtArches} from '../src/courtyardArchPlan.ts'
 import {retailStyle} from '../src/retail.ts'
@@ -154,8 +154,34 @@ test('summer storefronts use the occupants before the retail conversions',()=>{
 test('unprofiled malls receive commercial glazing without replacing bespoke centres',async()=>{
   const {commercialWall}=await import('../src/centrePlan.ts')
   const ids=city.buildings.filter(b=>commercialWall(b)).map(b=>b.id)
-  assert.deepEqual(ids,[118934176,163553759,378959351,1367410059,154151550,890644042,
-    154157904,300628699,311086751,1482253614,200028071,112619600,112619603,113385785])
+  assert.deepEqual(ids,[118934176,163553759,163559953,378959351,1367410059,154151550,890644042,
+    154157904,300628699,311086751,1482253614,200028071,112619600,112619603,113385785,195056679])
+})
+
+test('a single Varus faces Samsona at the mapped entrance without displacing ALLO',()=>{
+  const b=city.buildings.find(b=>b.id===195056679)!
+  const fronts=shopfronts.get(b)!
+  assert.deepEqual([...fronts.values()].flat().map(s=>s.name).sort(),['ALLO','Varus'])
+  const [varus]=fronts.get(b.p[2])!
+  assert.equal(varus.name,'Varus')
+  assert.equal(retailStyle(varus.source,0).chain?.id,'varus')
+  assert.equal(fronts.get(b.p[3])![0].name,'ALLO')
+  const [x,z]=b.p[2],[a,c]=b.p[1],w=distance(b.p[2],b.p[1]),u=(a-x)/w,v=(c-z)/w
+  const door:Point=[x+u*shopDoor(varus),z+v*shopDoor(varus)]
+  assert.ok(distance(door,b.entrances![0])<1.1)
+  for(let d=.5;d<=6;d+=.5)assert.ok(!world.wall(door[0]-v*d,door[1]+u*d,.32),String(d))
+})
+
+test('Fortuna keeps a single frontage on Sobornyi and a clear approach',()=>{
+  const b=city.buildings.find(b=>b.id===163559953)!
+  const fronts=shopfronts.get(b)!
+  assert.equal(fronts.size,1)
+  const shops=fronts.get(b.p[4])!
+  assert.deepEqual(shops.map(f=>f.name),['Фортуна'])
+  const [door]=b.entrances!
+  assert.ok(Math.abs(shops[0].center-distance(b.p[4],door))<.02)
+  const [x,z]=door
+  for(let d=.5;d<=8;d+=.5)assert.ok(!world.wall(x+d*.635,z-d*.773,.32),String(d))
 })
 
 test('Panorama has three levels and a glazed door on the eastern arc above the square',async()=>{

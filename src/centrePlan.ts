@@ -15,8 +15,12 @@ export const centres=new Map<number,readonly [start:number,fraction:number,heigh
   [432338037,[0,.5,10.6]] // Parking side, closing edge. See docs/places/silpoKhortytske.md.
 ])
 
+// Shopping centres tagged by their anchor tenant. See docs/places/fortuna.md and varus-samsona.md.
+const anchorCentres=new Set([163559953,195056679])
+
 // Ukraina and Athena own their curtain walls and their tenant signs.
 export function commercialWall(b:Building){
   // Chaika was a local grocery before the 2018 rebuild.
-  return b.id!==112565554&&b.shop==='mall'&&!centres.has(b.id)&&b.id!==60908531&&b.id!==312042813
+  const mall=b.shop==='mall'||(b.shop==='department_store'||b.shop==='supermarket')&&anchorCentres.has(b.id)
+  return b.id!==112565554&&mall&&!centres.has(b.id)&&b.id!==60908531&&b.id!==312042813
 }

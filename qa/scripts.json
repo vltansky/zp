@@ -37,6 +37,11 @@
     "{out}"
    ]
   },
+  "accountDeletion": {
+   "args": [
+    "{out}"
+   ]
+  },
   "accountReferrals": {
    "args": [
     "{out}"
@@ -474,6 +479,16 @@
   "woodlandTurn": {},
   "yardTrees": {},
   "peerCrowd": {
+   "args": [
+    "{out}"
+   ]
+  },
+  "oldIphone": {
+   "args": [
+    "{out}"
+   ]
+  },
+  "peerArrival": {
    "args": [
     "{out}"
    ]

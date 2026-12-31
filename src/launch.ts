@@ -1,3 +1,4 @@
+import './oldSafari.ts'
 import './installPrompt.ts'
 import {showLoadingTips} from './loadingTips.ts'
 import {addWords,english,tr} from './i18n.ts'
@@ -9,6 +10,7 @@ import {GroundQueue} from './groundQueue.ts'
 import {device,killed,recovering} from './deviceProfile.ts'
 import {watchPage} from './pageKill.ts'
 import {cachedMap,preloadCar,clearPreload} from './streamCache.ts'
+import {gunzip} from './gunzip.ts'
 import {decodeSurvey,prepareSurvey} from './streamSurvey.ts'
 import satellite from '../assets/satellite.jpg'
 import rooms from '../assets/window_rooms.webp'
@@ -46,10 +48,10 @@ async function fetchMap(url:string,from:number,to:number){
   return bytes
 }
 async function downloadMap(url:string,from:number,to:number){
-  let http=false
+  let status=0
   async function read(response:Response,bump:()=>void){
-    http=!response.ok
-    if(http)throw Error('Map HTTP '+response.status)
+    status=response.ok?0:response.status
+    if(status)throw Error('Map HTTP '+response.status)
     // Compressed transfer sizes cannot be compared with decoded stream chunks.
     const length=response.headers.has('content-encoding')?0:Number(response.headers.get('content-length'))
     if(!response.body||typeof TransformStream==='undefined')return new Uint8Array(await response.arrayBuffer())
@@ -72,7 +74,7 @@ async function downloadMap(url:string,from:number,to:number){
   try{
     return await readPack(options=>fetch(url,options),read,downloadTimeout)
   }catch(error){
-    telemetry?.asset('map',error instanceof Error&&error.message==='Map timeout'?'timeout':http?'http':'network')
+    telemetry?.asset('map',error instanceof Error&&error.message==='Map timeout'?'timeout':status?'http':'network',undefined,status||undefined)
     throw error
   }
 }
@@ -106,10 +108,7 @@ async function launch(){
         startup.cover=cachedMap(cover,()=>readPack(options=>fetch(cover,options),async response=>{
           if(!response.ok)throw Error('Cover HTTP '+response.status)
           return new Uint8Array(await response.arrayBuffer())
-        },downloadTimeout)).then(async bytes=>{
-          const input=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
-          return new Uint8Array(await new Response(input).arrayBuffer())
-        })
+        },downloadTimeout)).then(async bytes=>new Uint8Array(await (await gunzip(bytes)).arrayBuffer()))
         void startup.cover.catch(()=>{})
       }
       if(window.zpArrival||device.mobile&&(location.hash||visiting))void startup.map.then(bytes=>{

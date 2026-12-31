@@ -139,6 +139,9 @@ type ShopWall=Pick<PhotographedShop,'building'|'from'|'to'|'at'>
 export type ShopPin=[name:string,width:number,tone:number,wall?:ShopWall,retail?:string]
 const datedPins=new Map<number,ShopPin>([
   ...panoramaPins,
+  // Varus 10-А: move the deep indoor pin to the main entrance, keeping ALLO
+  // on the adjoining bay. The sign span is estimated (docs/places/varus-samsona.md).
+  [10242932793,['Varus',17.6,0xfffcf4,{building:195056679,from:2,to:1,at:9},'supermarket']],
   // The 2022 indoor pin replaces Silpo on way 353906841 from December 2015.
   // The main sliding door faces Ivanova, see docs/places/silpo-ivanova.md.
   [10108749104,['Сільпо',7.4,0xf9f8ed,{building:353906841,from:6,to:5,at:30.55}]],
@@ -149,6 +152,9 @@ const datedPins=new Map<number,ShopPin>([
   // Istorychna 22, way 311769692 v6. The 2023 indoor pin is too deep
   // to select the street wall reliably. See docs/places/istorychna-atb.md.
   [10961954482,['АТБ',9,0x204981,{building:311769692,from:0,to:7,at:18.5}]],
+  // Avramenka 5, July 2016. The salon opens on the short end of the
+  // block, not the courtyard return. See docs/places/avramenka-5.md.
+  [4319752295,['Модна цирюльня',6.95,0x824157,{building:378794710,from:6,to:5,at:3.8}]],
   [2088778494,['Економ Продукти',12,0xea531a]],
   [6328486889,['Алло',3.1,0xd41136]],
   [6328503186,['EVA',3.5,0xf77921]],
@@ -160,6 +166,8 @@ const datedPins=new Map<number,ShopPin>([
 const photographed:PhotographedShop[]=[
   ...september,
   ...panoramaShops,
+  // Чарівна, 44. West end of the shop row, docs/places/charivna-44.md.
+  {building:476437850,from:2,to:1,at:10,name:'Золота Осінь',retail:'convenience',fascia:{width:13,tone:0x864127}},
   // Inspection plan of 30 November 2016, row 135. The doorway comes from #334.
   {building:312042833,from:5,to:4,at:10.62,name:'БігДент',retail:'dentist',fascia:{width:5.6,tone:0x376f79}},
   // 12 March 2016, corner at Medvedieva. The return sign shares this shop.

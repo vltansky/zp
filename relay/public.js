@@ -1,6 +1,6 @@
 import city from './city.js'
 import {spawnPath} from '../src/spawnStreets.ts'
-import {onlinePath} from '../src/onlineCount.ts'
+import {onlinePath} from '../src/cityServer.ts'
 import {historyPath} from './history.js'
 export {City,ChatHistory,CityMemory} from './city.js'
 export default {

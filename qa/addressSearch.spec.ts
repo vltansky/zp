@@ -132,6 +132,31 @@ test('2015-2016 names of renamed streets find today’s addresses',()=>{
   }
 })
 
+test('the old Borodynska name finds №25 instead of suggesting №13',()=>{
+  const street='вулиця Петра Сагайдачного',point=address(street,'25')
+  for(const q of ['ул Бородинская 25','Бородинская 25','вул. Бородінська 25','Бородинська 25','Borodynska 25','Петра Сагайдачного 25']){
+    const hit=top(q,[4221,2640])
+    assert.equal(hit.label,street+', 25',q)
+    assert.deepEqual(hit.p,point,q)
+    assert.ok(!hit.approximate,q)
+  }
+  for(const number of ['7','13']){
+    const point=address('Бородинська вулиця',number)
+    assert.ok(index.search('Бородинська '+number).some(h=>!h.approximate&&h.p[0]===point[0]&&h.p[1]===point[1]))
+  }
+})
+
+test('Kosmos before Chumachenka finds the same building on either stretch',()=>{
+  const street='вулиця Чумаченка'
+  for(const n of ['37','6'])for(const name of ['Космос Чумаченко','Космос Чумаченка','Чумаченка']){
+    const hit=top(name+' '+n,[917,207])
+    assert.equal(hit.label,street+', '+n)
+    assert.deepEqual(hit.p,address(street,n))
+    assert.ok(!hit.approximate)
+  }
+  assert.equal(top('Космос',[917,207]).label,'Космос')
+})
+
 test('intersections match in either order and with any separator',()=>{
   const lines=(name:string)=>city.roads.filter(r=>r.name===name).flatMap(r=>r.p)
   const near=(p:[number,number],name:string)=>Math.min(...lines(name).map(q=>Math.hypot(p[0]-q[0],p[1]-q[1])))
@@ -343,6 +368,7 @@ test('district nicknames route from the dam to mapped streets without renaming a
     ['Південний мікрорайон','Новокузнецька вулиця','Піски','Пески','Pisky','Peski'],
     ['Хортицький район','проспект Ювілейний','Бабурка','Baburka'],
     ['Верхня Хортиця','вулиця Тараса Бульби','Верхняя Хортица','Verkhnia Khortytsia'],
+    ['Павло-Кічкас','вулиця Історична','павло кичкас','Павло Кічкас','Pavlo-Kichkas'],
   ]){
     const dest=top(district,from)
     assert.equal(dest.label,district)
@@ -367,4 +393,13 @@ test('both names of the medical university lead to the campus, not its college',
     assert.deepEqual(hit.p,campus.slice(2,4),q)
   }
   assert.equal(top('Медичний коледж ЗДМУ').label,'Медичний коледж ЗДМУ')
+})
+
+test('the short cemetery name and English label select the same point on the Nasosna side',()=>{
+  for(const name of ['Павло-Кічкаське кладовище','Кічкаське кладовище','Кічкаський цвинтар','Pavlo-Kichkas Cemetery']){
+    const hit=top(name,[5293,-4842])
+    assert.equal(hit.label,'Павло-Кічкаське кладовище')
+    assert.equal(hit.detail,'вулиця Насосна')
+    assert.deepEqual(hit.target,[5049.28,-4840.98])
+  }
 })

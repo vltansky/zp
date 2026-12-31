@@ -11,6 +11,9 @@ importers:
       '@wix/sdk':
         specifier: 1.21.20
         version: 1.21.20
+      fflate:
+        specifier: 0.8.4
+        version: 0.8.4
       three:
         specifier: 0.187.0
         version: 0.187.0

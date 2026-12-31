@@ -82,10 +82,12 @@ const blockTones:Record<BlockWall,number[]>={
   render:[0xa09d9c,0xcbbfa6,0xd4c8b0,0xb1aba0,0xbfb39d]
 }
 const wallTones=new Map([[122371491,0xaebfc0],[47497174,0xa9bcc2],[164356368,0xb9ae94],[91234927,0xbcc3cb],[91234924,0xb28d70],[60908532,0xb8a88f],[60908551,0xc6b491],[163559971,0xb4b1af],[60905928,0xc0ae92],
-  [112577408,0xd2c5a9],[112577456,0xb2b2ae],[118587483,0xd2c6ac]])
+  [112577408,0xd2c5a9],[112577456,0xb2b2ae],[118587483,0xd2c6ac],[161851491,0xe2ada5],
+  [112787644,0xdbc392]])
 const borodynskyiSeries=new Set(borodynskyiPanels)
 export const photographedWall=new Map<number,BlockWall>([
   ...kosmosWalls,
+  [161851491,'render'], // Моторобудівників, 64 (docs/places/motorobudivnykiv-64.md)
   [98942005,'brick'], // Запорізького Козацтва, 17-А (docs/places/baburka.md)
   [115330947,'brick'], // Центральний, 22-А (docs/places/centralnyi-towers.md)
   [163207059,'brick'], // Академіка Муравченка, 7, building record in docs/places/muravchenka.md
@@ -106,6 +108,7 @@ export const photographedWall=new Map<number,BlockWall>([
   // Honcharenka 10 and 10-А, Zhabotynskoho 13 and the block behind the
   // two-storey shops on Sobornyi. See docs/places/sobornyi-depth.md.
   [112577408,'brick'],[112577456,'render'],[118587483,'brick'],[60908593,'panel'],
+  [112787644,'panel'], // Новокузнецька, 21 (docs/places/pisky.md)
   // Kosmichna 98 over the cellar cafe of issue #246, and its neighbour 100.
   [195056869,'brick'],[195056695,'brick']
 ])

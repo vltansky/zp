@@ -21,8 +21,9 @@ export const place:Place={name:'zavodskyi-school',buildings:[[school46,{facade({
       if(j&&j%4===0&&n>=8)f.box(j*w/n,y+.86,.58,top-y-1.08,.19,.21,white)
       if(k===11&&j===3){
         const h=elevation(...forecourt(0,0))
-        schoolDoor(f,x,h,1.8,white,2)
-        f.box(x,h+3.05,3.28,.16,1.1,1.12,white)
+        // Street photograph in #652: canopy about 3.2 door widths.
+        schoolDoor(f,x,h,1.8,0x714837,2)
+        f.box(x,h+3.05,5.76,.16,1.1,1.12,white)
         if(lod<2){
           f.box(x,h+2.51,2.7,.5,.14,.12,0x244838)
           f.text('ШКОЛА №46',x,h+2.62,.27,.18)

@@ -1,8 +1,8 @@
 import {overlappingCars,staleCar} from '../src/driveGhost.ts'
-import {cooldown,countdown,launchReach,launchStand,launcherCooldown,midnightWindow,overlapsMidnight,roomCooldown,showDuration} from '../src/newYear/showPlan.ts'
+import {cooldown,countdown,galaWindow,launchReach,launchStand,launcherCooldown,overlapsGala,roomCooldown,showDuration} from '../src/newYear/showPlan.ts'
 import {accepts,needsWork,contactDistance,damageKey,mode,repairs,secondary} from '../src/streetDamage.ts'
 import {decode,revision,dropReason} from '../src/cityWire.ts'
-import {onlinePath} from '../src/onlineCount.ts'
+import {cityServers,onlinePath,seatServer} from '../src/cityServer.ts'
 import {spawnPath,spawnStreets} from '../src/spawnStreets.ts'
 import {blockedChat,sharesContact} from '../src/chatFilter.ts'
 import {assignHosts} from './hosts.js'
@@ -15,23 +15,30 @@ export {Requests} from './requests.js'
 export {ChatHistory} from './history.js'
 export {CityMemory} from './memory.js'
 
-// Player 301 lands in a second city instead of a refusal. The header tells a
+// Player 301 lands in the next city instead of a refusal. The header tells a
 // city which one it is. It is always set here, so a client cannot choose it.
 // 503 means "not in this one" and is never shown to a player.
-const second='2-'
+const rooms=Array.from({length:cityServers},(_,i)=>i?'public-'+(i+1):'public')
+const keyMark=city=>city>1?city+'-':''
 async function admit(request,env){
-  const ask=(name,city)=>{
+  const ask=(city,mode='')=>{
     const forwarded=new Request(request)
-    forwarded.headers.set('X-City',city)
-    return env.CITY.get(env.CITY.idFromName(name)).fetch(forwarded)
+    forwarded.headers.set('X-City',city+mode)
+    return env.CITY.get(env.CITY.idFromName(rooms[city-1])).fetch(forwarded)
   }
-  // A dropped guest of the second city goes back to the people they left there.
-  if(new URL(request.url).searchParams.get('resume')?.startsWith(second)){
-    const back=await ask('public-2','2-return')
+  const {searchParams}=new URL(request.url),home=seatServer(searchParams.get('resume')??'')
+  // A dropped guest of another city goes back to the people they left there.
+  if(home>1&&home<=rooms.length){
+    const back=await ask(home,'-return')
     if(back.status!==503)return back
   }
-  const first=await ask('public','1')
-  return first.status===503?ask('public-2','2'):first
+  // From the chosen city on, then the ones before it.
+  const wanted=Number(searchParams.get('server')),from=wanted>=1&&wanted<=rooms.length?Math.floor(wanted):1
+  for(let i=0;i<rooms.length-1;i++){
+    const reply=await ask((from-1+i)%rooms.length+1)
+    if(reply.status!==503)return reply
+  }
+  return ask((from-2+rooms.length)%rooms.length+1,'-last')
 }
 const answer=(request,body,status=200)=>new Response(body,{status,headers:{'content-type':'application/json','cache-control':'no-store',
   'access-control-allow-origin':request.headers.get('Origin'),vary:'Origin'}})
@@ -39,11 +46,17 @@ async function spawn(request,env){
   const reply=await admit(request,env)
   return answer(request,reply.body,reply.status)
 }
-// Everybody in both cities, for the start lobby. An empty second city is not woken for it.
+// How many play in each city, for the start lobby. Many lobbies share one answer for a few seconds.
+const countAge=5000
+let counted
 async function online(request,env){
-  const count=async name=>(await (await env.CITY.get(env.CITY.idFromName(name)).fetch(new Request(request))).json()).online
-  const first=await count('public')
-  return answer(request,JSON.stringify({online:first+(first<seats/2?0:await count('public-2'))}))
+  // Only the finished numbers are kept: a Worker may not wait for another request's promise.
+  if(!counted||counted.env!==env||Date.now()-counted.at>countAge){
+    const count=async name=>(await (await env.CITY.get(env.CITY.idFromName(name)).fetch(new Request(request))).json()).online
+    const servers=await Promise.all(rooms.map(count))
+    counted={env,at:Date.now(),servers}
+  }
+  return answer(request,JSON.stringify({servers:counted.servers,seats}))
 }
 
 export default {
@@ -72,7 +85,7 @@ const poseTick=25
 // approaching from across the city already has a pose. Followers keep a host
 // out to 220 m, so traffic snapshots reach a little farther.
 const near=300,farTicks=2000/poseTick,crowdReach=260
-const midTicks=200/poseTick,choiceTicks=500/poseTick
+const midTicks=200/poseTick,choiceTicks=500/poseTick,scoreTicks=10000/poseTick
 // A name outlives its connection this long, so a dropped player returns as themselves.
 const nameTime=600000,nameLimit=2000
 const close=(a,b,reach)=>!!a&&!!b&&Math.hypot(a.x-b.x,a.z-b.z)<reach
@@ -142,8 +155,8 @@ export class City {
   }
   roster(now){
     // A new observer has no local pose history to detect a suspended tab.
-    return Array.from(this.peers.values(),({name,pose,sample,role})=>({
-      name,...role&&{role},pose:pose?.model>=0&&staleCar(now,sample)?{...pose,ghost:true}:pose
+    return Array.from(this.peers.values(),({name,pose,sample,role,score})=>({
+      name,...role&&{role},...score&&{score},pose:pose?.model>=0&&staleCar(now,sample)?{...pose,ghost:true}:pose
     }))
   }
   fetch(request){
@@ -151,16 +164,16 @@ export class City {
     return this.memory?this.memory.mark(source).then(mark=>this.enter(request,mark)):this.enter(request,source)
   }
   enter(request,source){
-    const now=Date.now(),url=new URL(request.url),params=url.searchParams,city=request.headers.get('X-City')
+    const now=Date.now(),url=new URL(request.url),params=url.searchParams,[city,mode]=(request.headers.get('X-City')??'1').split('-')
     const known=this.names.get(params.get('resume')),full=this.peers.size-(known?.socket?1:0)>=seats
     if(url.pathname==='/'+onlinePath)return new Response(JSON.stringify({online:this.peers.size}))
     if(url.pathname==='/'+spawnPath){
-      if(full&&city==='1')return new Response(null,{status:503})
+      if(full&&mode!=='last')return new Response(null,{status:503})
       const poses=Array.from(this.peers.values(),p=>p.pose).filter(Boolean)
       return new Response(JSON.stringify({spot:this.pickSpawn(spawnStreets,poses,Date.now())}))
     }
-    if(city==='2-return'&&(!known||!this.peers.size&&now>=this.regather||full)||
-      full&&city==='1'&&params.get('v')===revision&&!this.reports.banned(source,now))
+    if(mode==='return'&&(!known||!this.peers.size&&now>=this.regather||full)||
+      full&&mode!=='last'&&params.get('v')===revision&&!this.reports.banned(source,now))
       return new Response(null,{status:503})
     const [client,socket]=Object.values(new WebSocketPair())
     socket.accept()
@@ -176,15 +189,14 @@ export class City {
     else if(++entry.count>20||this.joins.size>=1000)socket.close(4003,'busy')
     else{
       this.joins.set(source,entry)
-      const other=city==='2'||city==='2-return'
-      this.city=other?2:1
-      const {name,key}=this.identify(held,socket,now,other?second:'')
+      this.city=Number(city)
+      const {name,key}=this.identify(held,socket,now,keyMark(this.city))
       const peer={name,key,source,since:now,managed:params.get('host')==='1',leaps:[],fakes:[],reported:new Set(),stream:params.get('stream')==='1',fireworks:params.get('fireworks')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
       for(const [key,until] of this.mutes)if(until<=now)this.mutes.delete(key)
       peer.quiet=this.mutes.get(source)
       const roster=this.roster(now)
       // Only clients that opt in may send paired frames. Keep older clients at 100 ms.
-      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,rate:100,resume:key,reports:true,...this.proven&&{badges:true,moderation:true},...other&&{city:2},...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
+      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,rate:100,resume:key,reports:true,scores:true,...this.proven&&{badges:true,moderation:true},...this.city>1&&{city:this.city},...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
       this.broadcast({type:'join',name})
       this.peers.set(socket,peer)
       // Stop the timer with the last socket so an empty room can be evicted.
@@ -229,6 +241,7 @@ export class City {
   // Poses that changed since the last tick, each serialised once and shared by every recipient.
   flush(){
     const now=Date.now(),wide=++this.ticks%farTicks===0
+    if(this.ticks%scoreTicks===0)this.tally()
     for(const [s,p] of this.peers)if(now-p.last>30000)this.drop(s,dropReason.idle_timeout)
     if(wide&&this.damage.size){
       const players=[...this.peers.values()].map(p=>p.pose).filter(Boolean)
@@ -262,6 +275,12 @@ export class City {
       for(const p of far)if(p!==me&&!close(p.pose,me.pose,near))list.push(p.raw)
       if(list.length)this.send(socket,'{"type":"poses","list":['+list.join(',')+']}')
     }
+  }
+  // One message with every changed score, so a full room costs a send per player, not per pair.
+  tally(){
+    const list=[]
+    for(const p of this.peers.values())if(p.scored){p.scored=false;list.push([p.name,p.score])}
+    if(list.length)this.broadcast({type:'scores',list})
   }
   // Whom each player watches closely. Unset while everyone near fits.
   focus(){
@@ -325,7 +344,7 @@ export class City {
       p.fresh=p.stale=p.warm=true
       if(traffic)this.traffic(socket,p,traffic,allow)
     }else if(event.type==='fireworks-request'){
-      if(midnightWindow(now)||overlapsMidnight(now+countdown)||!p.fireworks||p.pose?.model!==-1||!close(p.pose,{x:launchStand[0],z:launchStand[1]},launchReach+1))return
+      if(galaWindow(now)||overlapsGala(now+countdown)||!p.fireworks||p.pose?.model!==-1||!close(p.pose,{x:launchStand[0],z:launchStand[1]},launchReach+1))return
       const shared=this.peers.size>1,gap=shared?roomCooldown:cooldown
       if(this.show&&now<this.show.starts+showDuration+gap){
         if(now<this.show.starts)this.send(socket,JSON.stringify(this.show))
@@ -370,6 +389,10 @@ export class City {
       this.damageEvent(event)
     }else if(event.type==='badge'){
       void this.crown(p,event.badge)
+    }else if(event.type==='score'){
+      // Shown to others as the game counted it. Nothing is stored or rewarded.
+      p.score=event.score
+      p.scored=true
     }else if(event.type==='moderate'){
       this.moderate(socket,p,event,now,allow)
     }else if(event.type==='report'){

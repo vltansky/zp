@@ -1,5 +1,6 @@
 import {flatten,load} from './cityFacts.mjs'
 
 // Both the city data check and the browser selector must match the same independent observations.
-const batches=new Set(['block-walls','tbiliska-25','floors-disagreement','kosmichna-98','sobornyi-depth','centralnyi-towers','muravchenka-7','kosmos-housing','borodynskyi-480a','baburka-tower'])
+const batches=new Set(['block-walls','tbiliska-25','charivna-44','charivna-52','chervona-22','floors-disagreement','kosmichna-98','sobornyi-depth','centralnyi-towers','muravchenka-7','kosmos-housing','borodynskyi-480a','baburka-tower','motorobudivnykiv-64','pisky-21'])
 export const surveyObservations=flatten(load().filter(b=>batches.has(b.batch)))
+  .filter(o=>o.fact==='levels'||o.fact==='wall'&&o.value!==null)

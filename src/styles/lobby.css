@@ -5,9 +5,19 @@
 #lobby header{position:absolute;z-index:3;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:max(20px,env(safe-area-inset-top)) var(--edge) 0;pointer-events:none}
 #lobby header>*{pointer-events:auto}
 #lobby .title{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 18px}
-#lobby .online{font-size:15px;font-weight:600;white-space:nowrap}
-#lobby .online::before{content:"";display:inline-block;width:9px;height:9px;margin-right:8px;border-radius:50%;background:#57d977}
-#lobby .online[hidden]{display:none}
+#lobby .online{position:relative;display:flex;align-items:center;font-size:15px;font-weight:600;white-space:nowrap}
+#lobby .online>span::before{content:"";display:inline-block;width:9px;height:9px;margin-right:8px;border-radius:50%;background:#57d977}
+#lobby .online[hidden],#lobby .server[hidden],#lobby .servers[hidden]{display:none}
+#lobby .online button{border:0;color:#fff;text-shadow:none;white-space:nowrap}
+#lobby .server{display:flex;align-items:center;gap:8px;min-height:44px;margin-left:14px;padding:0 14px;border-radius:12px;background:#10131899;font:600 14px/1 system-ui}
+#lobby .server::after{content:"";width:6px;height:6px;margin-top:-4px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#lobby .server:hover{background:#101318d9}
+#lobby .servers{position:absolute;z-index:1;top:calc(100% + 6px);right:0;min-width:240px;padding:6px;border-radius:14px;background:#171a20;box-shadow:0 12px 32px #0006}
+#lobby .servers button{display:flex;justify-content:space-between;align-items:center;gap:20px;width:100%;min-height:44px;padding:0 12px;border-radius:9px;background:none;font:600 15px/1 system-ui;text-align:left}
+#lobby .servers button:enabled:hover,#lobby .servers button:focus-visible{background:#ffffff14}
+#lobby .servers [aria-checked=true]{background:#ffffff1f}
+#lobby .servers small{color:#ffffffb3;font:500 14px/1 system-ui;font-variant-numeric:tabular-nums}
+#lobby .servers button:disabled{color:#ffffff73;cursor:default}
 #lobby .tools{display:flex;gap:8px}
 #lobby .account{max-width:190px;min-height:44px;padding:0 18px;border:0;border-radius:12px;background:#10131899;color:#fff;font:600 14px/1 system-ui;text-shadow:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #lobby .account:hover{background:#101318d9}
@@ -111,7 +121,10 @@
 #lobby .title{flex-direction:column;gap:2px;min-width:0}
 #lobby .tools{flex:none}
 #lobby .languages [aria-pressed=true]{display:none}
-#lobby .online{white-space:normal;font-size:14px;line-height:18px}
+#lobby .online{flex-wrap:wrap;font-size:14px;line-height:18px}
+#lobby .server{margin:4px 0 0;padding:0 12px}
+#lobby .online>span{flex-basis:100%}
+#lobby .servers{left:0;right:auto}
 #lobby h1{font-size:16px;line-height:24px;white-space:nowrap}
 #lobby section:first-child{flex-basis:64px}
 #lobby .languages button,#lobby .account{padding:0 11px}

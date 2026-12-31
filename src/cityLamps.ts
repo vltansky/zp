@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {device} from './deviceProfile.ts'
 import type {World} from './geography.ts'
+import {gunzip} from './gunzip.ts'
 import {bankDepth} from './horizonShader.ts'
 import {lightBlend,nightPower} from './lampGlow.ts'
 import {lampPicture,lampPlan,unpackLamps} from './lampList.ts'
@@ -26,7 +27,7 @@ async function lampPositions(world:World){
   }
   const response=await fetch(url,{signal:AbortSignal.timeout(20000)})
   if(!response.ok||!response.body)throw Error('Lamps HTTP '+response.status)
-  const bytes=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+  const bytes=await (await gunzip(response.body)).arrayBuffer()
   return unpackLamps(new Int32Array(bytes))
 }
 

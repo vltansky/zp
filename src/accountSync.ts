@@ -8,6 +8,10 @@ import type {AccountProfile} from './accountEntry.ts'
 export {markPending,pendingKeys} from './playerSave.ts'
 
 type Change={profile:Partial<AccountProfile>;progress?:AccountProgress}
+let paused=false
+/** No saves leave this tab while its account is being deleted. */
+export const pauseSync=(on:boolean)=>{paused=on}
+
 export function startSync(send:(change:Change)=>Promise<unknown>,failure:(error:unknown)=>void){
   const member=saveScope
   if(!member)return
@@ -22,6 +26,7 @@ export function startSync(send:(change:Change)=>Promise<unknown>,failure:(error:
   // write. Serialize requests so an older name cannot overwrite a newer edit.
   function flush():Promise<void>{
     if(running)return running
+    if(paused)return Promise.resolve()
     const keys=pendingKeys(member!)
     if(!keys.size)return Promise.resolve()
     const version=revision

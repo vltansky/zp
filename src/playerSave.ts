@@ -48,7 +48,17 @@ function scopedKey(key:string,member:string|null){
 }
 
 export const readSave=(key:string,member=saveScope)=>localStorage.getItem(scopedKey(key,member))
-export const writeSave=(key:string,value:string,member=saveScope)=>localStorage.setItem(scopedKey(key,member),value)
+let forgotten:string|undefined
+export function writeSave(key:string,value:string,member=saveScope){
+  if(!member||member!==forgotten)localStorage.setItem(scopedKey(key,member),value)
+}
+
+/** Clears a deleted account from this browser. The game still saves on its way out, so later writes are dropped. */
+export function forgetMember(member:string){
+  forgotten=member
+  const prefix=scopedKey('',member)
+  for(const key of Object.keys(localStorage))if(key.startsWith(prefix))localStorage.removeItem(key)
+}
 
 export function pendingKeys(member:string){
   return new Set(readSave(pending,member)?.split(',').filter(Boolean))

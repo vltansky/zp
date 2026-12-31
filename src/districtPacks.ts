@@ -5,6 +5,7 @@ import type {Building} from './types.ts'
 import type {World} from './geography.ts'
 import {cachedMap} from './streamCache.ts'
 import {patientFetch} from './retry.ts'
+import {gunzip} from './gunzip.ts'
 
 type Tile={i:number;j:number}
 export type DistrictRows=(
@@ -50,7 +51,7 @@ async function download(url:string):Promise<DistrictRows>{
       return new Uint8Array(await response.arrayBuffer())
     }finally{clearTimeout(timer)}
   })
-  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
+  return (await gunzip(bytes)).json()
 }
 
 export class DistrictPacks{

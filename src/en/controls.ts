@@ -37,6 +37,7 @@ export default {
   'Виберіть «Додати на головний екран» або «Встановити й створити ярлик».':'Choose Add to Home screen or Install and create shortcut.',
   'Натисніть «Встановити» й підтвердьте вибір.':'Tap Install and confirm.',
   'Встановити гру':'Install game',
+  'Завантажити APK':'Download APK',
   // contextLoss.ts
   'Браузер зупинив 3D-графіку.':'The browser stopped 3D graphics.',
   'Запустити з нижчою якістю':'Start with lower quality',
@@ -100,6 +101,7 @@ export default {
   'Швидкі дії':'Quick actions',
   'Розділи меню':'Menu sections',
   'Про гру':'About',
+  'Гравці в місті бачать час у грі, шлях, зірки й місця одне одного.':'Players in the city see each other’s play time, distance, stars and places.',
   'Чат зберігається на сервері, його може читати автор гри.':'Chat is stored on the server and the game\'s author can read it.',
   'Сезон, погода й час':'Season, weather & time',
   'Точний час':'Exact time',
@@ -413,7 +415,7 @@ export default {
   'Огляд':'Look',
   'Біг':'Run',
   'Кроль':'Crawl',
-  'Гравці (тримати)':'Players (hold)',
+  'Рахунок (тримати)':'Scores (hold)',
   'Усі клавіші':'All keys',
   'На дорогу':'Back to the road',
   // Buttons

@@ -47,7 +47,9 @@ export class GroundQueue{
   stats={used:0,cached:0,wallHits:0,failed:false}
   constructor(mode:'worker'|'local'|'deferred'='worker'){
     if(mode==='local')return
-    if(typeof Worker==='undefined'||typeof OffscreenCanvas==='undefined')return
+    // The worker unpacks the map with the browser's own stream (gunzip.ts has the
+    // fallback, for the page only). Without it pages are built on the main thread.
+    if(typeof Worker==='undefined'||typeof OffscreenCanvas==='undefined'||typeof DecompressionStream==='undefined')return
     if(mode==='deferred'){this.deferred=true;return}
     this.spawn()
   }

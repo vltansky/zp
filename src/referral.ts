@@ -1,5 +1,7 @@
 // The first link that brought this browser wins and is kept for 30 days. The code
 // stays in the address, so "open in browser" from a messenger does not lose it.
+import {accountPath,hostedAccounts} from './playerSave.ts'
+
 const key='zp-ref'
 const keep=30*86400000
 const report=120
@@ -15,7 +17,12 @@ export function referral(now=Date.now()){
 export function rememberReferral(now=Date.now()){
   try{
     const code=new URLSearchParams(location.search).get('ref')
-    if(code&&/^[a-f0-9]{10}$/.test(code)&&!referral(now))localStorage.setItem(key,code+':'+(now+keep))
+    if(code&&/^[a-f0-9]{10}$/.test(code)&&!referral(now)){
+      localStorage.setItem(key,code+':'+(now+keep))
+      // Once per browser. Test browsers do not count.
+      if(hostedAccounts&&!navigator.webdriver)void fetch(accountPath+'/open',{method:'POST',keepalive:true,
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({code})}).catch(()=>{})
+    }
   }catch{/* Storage blocked. */}
 }
 
@@ -35,7 +42,7 @@ function gamepadUsed(){
 }
 
 let counting=false
-/** Reports play time of an invited member until the server says the hour is full. */
+/** Reports play time of an invited member while the page is open. */
 export function countPlay(send:(seconds:number)=>Promise<{done:boolean}>){
   if(counting)return
   counting=true

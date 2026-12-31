@@ -97,7 +97,7 @@ export default {
   'На весь екран · назад':'Full screen · back',
   'Коло з початку':'Restart the lap',
   'Запросити зміни на карті':'Request a change to the map',
-  'Гравці в кімнаті (утримуйте)':'Players in the room (hold)',
+  'Гравці й рахунок (утримуйте)':'Players and scores (hold)',
   'Перемикати станції · після останньої вимкнути радіо':'Switch stations · after the last one the radio turns off',
   'Сховати інтерфейс':'Hide the interface',
   'Геймпад':'Gamepad',

@@ -7,20 +7,21 @@ import {telemetry} from './telemetry.ts'
 import {mergeProgress,readProgress,storeProgress,type AccountProgress} from './accountProgress.ts'
 import {avatarKey} from './accountAvatar.ts'
 import {seedProfile,type Defaults} from './googleProfile.ts'
-import {startSync,pendingKeys} from './accountSync.ts'
+import {pauseSync,startSync,pendingKeys} from './accountSync.ts'
 import {nickname} from './playerProfile.ts'
 import {flushPlayerStats} from './playerStats.ts'
 import {showCard} from './accountCard.ts'
+import {deletionSection,showDeletion} from './accountDeletion.ts'
 import {countPlay,referral} from './referral.ts'
 import {referralSection,showReferrals,type Referrals} from './referralCard.ts'
 import {restoreSpawnChoice} from './spawnChoice.ts'
 import {restoreHome,takeOpeningSession} from './homeSave.ts'
-import {accountPath,titleKey,hostedAccounts,chosenCarKey,nextSaveScope,readSave,rememberMember,saveScope,writeSave} from './playerSave.ts'
+import {accountPath,titleKey,hostedAccounts,chosenCarKey,forgetMember,nextSaveScope,readSave,rememberMember,saveScope,writeSave} from './playerSave.ts'
 import {mountProfileSpawn,googleLoginKey,rememberProvider,accountEntryKey as entryKey,pendingProfileKey as pendingProfile,wixReturnTo,wixSocialUrl,type AccountEntry,type AccountProfile} from './accountEntry.ts'
 
 type Backup={id:string;date:number}
 type WixCredentialReply={loginState?:string;redirectUrl?:string;error?:string;errorCode?:string}
-export type Session={member:null}|{member:string;defaults?:Defaults;profile?:AccountProfile;progress?:AccountProgress;role?:Role;owner?:true;timed?:true;badge?:string}
+export type Session={member:null}|{member:string;defaults?:Defaults;profile?:AccountProfile;progress?:AccountProgress;role?:Role;owner?:true;timed?:true;badge?:string;deletable?:true;deleting?:true}
 type SessionProfile=Pick<Extract<Session,{member:string}>,'profile'|'progress'>
 
 const dateFormat=new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short'})
@@ -111,11 +112,23 @@ export async function resume(read:()=>AccountProfile,state:string|null,onReady?:
     if(dialog?.open)dialog.querySelector('[data-note]')?.replaceChildren(message)
     else onReady?.(message)
   })
+  if(state==='deleted')onReady?.(tr('Обліковий запис видалено.'))
+  if(state==='deleted'||state==='delete')history.replaceState(history.state,'',accountURL())
+  // The public deletion page opens the game with this state.
+  if(state==='delete'&&hostedAccounts){
+    await open('delete',read)
+    return
+  }
   if(state!=='connected'&&state!=='ready'&&state!=='error'){
     if(!hostedAccounts)return
     try{
       const session=await loadSession({signal:AbortSignal.timeout(5000)})
-      if(dialog?.open||session.member===saveScope)return
+      if(dialog?.open)return
+      if(session.member&&session.deleting){
+        await open('delete',read)
+        return
+      }
+      if(session.member===saveScope)return
       // Wix cookies survive a new tab, but the game's save scope is tab-local.
       // Reload only when that scope changes so progress loads under the right member.
       if(session.member)switchAccount(session.member,session,true)
@@ -128,7 +141,7 @@ export async function resume(read:()=>AccountProfile,state:string|null,onReady?:
   }
   history.replaceState(history.state,'',accountURL())
   const storedEntry=sessionStorage.getItem(entryKey)
-  const entry:AccountEntry=storedEntry==='album'?'album':storedEntry==='connect'?'connect':'menu'
+  const entry:AccountEntry=storedEntry==='album'?'album':storedEntry==='connect'?'connect':storedEntry==='delete'?'delete':'menu'
   if(hostedAccounts&&state==='error')telemetry?.fault('wix_sign_in_return')
   // Returning from arrival sign-in with no guest progress to import drops straight into the car.
   if(state==='ready'&&entry==='connect'&&saveScope){
@@ -215,6 +228,32 @@ function bindWixEmail(
   }
 }
 
+function signOut(returnTo='/zp/'){
+  nextSaveScope(null)
+  const form=document.createElement('form')
+  form.method='post'
+  form.action='/api/auth/logout?returnToUrl='+encodeURIComponent(returnTo)
+  document.body.append(form)
+  form.submit()
+}
+
+async function deleteAccount(member:string){
+  await flush?.()
+  pauseSync(true)
+  try{await post('/delete',{confirm:true})}
+  catch(error){
+    // The reply can get lost after the account is gone. Then there is no member to sign in as.
+    const session=await request<Session>('/session').catch(()=>undefined)
+    if(!session||session.member){
+      pauseSync(false)
+      throw error
+    }
+  }
+  for(const key of [entryKey,pendingProfile,googleLoginKey])sessionStorage.removeItem(key)
+  forgetMember(member)
+  signOut('/zp/?account=deleted')
+}
+
 function setup(){
   const panel=document.createElement('dialog')
   panel.id='playerAccount'
@@ -287,7 +326,9 @@ ${hostedAccounts?referralSection():''}
         <button type="button" data-copy disabled>${tr('Копіювати вибрані фото')}</button>
       </fieldset>
       <section data-cloud hidden><h3>${tr('Фото в хмарі')}</h3><div data-downloads></div></section>
-    </section>`
+      <button type="button" data-delete-account hidden>${tr('Видалити обліковий запис')}</button>
+    </section>
+${hostedAccounts?deletionSection():''}`
   for(const button of panel.querySelectorAll<HTMLButtonElement>('[data-close],[data-continue-guest]'))button.onclick=()=>panel.close()
   panel.addEventListener('close',()=>{
     if(panel.open)return
@@ -367,7 +408,9 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
 
   guest.hidden=true;member.hidden=true;cloud.hidden=true;local.hidden=true
   get('[data-roles]').hidden=true
-  if(hostedAccounts)get('[data-referrals]').hidden=true
+  if(hostedAccounts)get('[data-referrals]').hidden=get('[data-deletion]').hidden=true
+  const remove=get<HTMLButtonElement>('[data-delete-account]')
+  remove.hidden=true
   importProgress.hidden=true
   login.disabled=false
   rows.replaceChildren();downloads.replaceChildren()
@@ -379,16 +422,18 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     if(hostedAccounts)rememberProvider()
     const session=await loadSession(google?{headers:{'X-ZP-Google':'1'}}:undefined)
     if(!currentView())return
+    if(session.member&&session.deleting)entry='delete'
     if(!session.member){
       if(checkingSignIn)telemetry?.fault('wix_sign_in_return')
       if(saveScope){
+        if(entry==='delete')sessionStorage.setItem(entryKey,entry)
         nextSaveScope(null)
         location.replace(accountURL('ready'))
         return
       }
       guest.hidden=false
       const loginError=initialMessage??(checkingSignIn?tr('Не вдалося увійти через Wix.'):'')
-      status(loginError,!!loginError)
+      status(loginError||(entry==='delete'?tr('Увійдіть, щоб видалити обліковий запис.'):''),!!loginError)
       const remember=(provider?:string)=>{
         rememberProvider(provider)
         sessionStorage.setItem(entryKey,entry)
@@ -419,14 +464,14 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
       }
       return
     }
-    if(hostedAccounts&&!session.profile){
+    if(hostedAccounts&&!session.profile&&!session.deleting){
       await request('/initialize',{method:'POST',headers:{'Content-Type':'application/json','X-ZP-Member':session.member},
         body:JSON.stringify({...JSON.parse(sessionStorage.getItem(pendingProfile)??'null')??read(),ref:referral()})})
       const initialized=await request<Session>('/session')
       if(initialized.member!==session.member)throw new Error('Wix member session changed')
       session.profile=initialized.profile
     }
-    if(hostedAccounts&&returningFromWix&&session.member!==saveScope){
+    if(hostedAccounts&&returningFromWix&&session.member!==saveScope&&!session.deleting){
       const pending=sessionStorage.getItem(pendingProfile)
       await seedProfile(session.member,session.profile,pending?nickname(JSON.parse(pending)?.nickname):'',session.defaults)
       if(!currentView())return
@@ -439,6 +484,12 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     }
 
     checkingSignIn=false
+    const account=session.member
+    const askDeletion=()=>showDeletion(panel,!!session.deleting,()=>deleteAccount(account),status)
+    if(session.deleting){
+      askDeletion()
+      return
+    }
     status(initialMessage??'')
     member.hidden=false
     flushPlayerStats()
@@ -456,12 +507,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
       try{
         await flush?.()
         if(hostedAccounts){
-          nextSaveScope(null)
-          const form=document.createElement('form')
-          form.method='post'
-          form.action='/api/auth/logout?returnToUrl='+encodeURIComponent('/zp/')
-          document.body.append(form)
-          form.submit()
+          signOut()
           return
         }
         const {url}=await post<{url:string}>('/logout',{})
@@ -469,6 +515,13 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
         location.assign(url)
       }catch(error){failure(error,'Не вдалося вийти з облікового запису.')}
       finally{logout.disabled=false}
+    }
+    remove.hidden=!session.deletable
+    remove.onclick=askDeletion
+    if(entry==='delete'){
+      sessionStorage.removeItem(entryKey)
+      if(session.deletable)askDeletion()
+      else status(tr('Цей обліковий запис не можна видалити тут.'),true)
     }
     const guestProgress=readProgress(null)
     const current=readProgress(session.member)
@@ -489,7 +542,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
       finally{importProgress.disabled=false}
     }
 
-    const [{photos:backups},localPhotos]=await Promise.all([request<{photos:Backup[]}>('/photos'),listPhotos()])
+    const [{photos:backups,deletable},localPhotos]=await Promise.all([request<{photos:Backup[];deletable?:true}>('/photos'),listPhotos()])
     if(!currentView())return
     const saved=new Set(backups.map(photo=>photo.id))
     function addDownload(photo:Backup){
@@ -508,7 +561,28 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
         }catch(error){failure(error,'Не вдалося завантажити фото.')}
         finally{button.disabled=false}
       }
-      downloads.append(button)
+      const row=document.createElement('div')
+      row.append(button)
+      if(deletable){
+        const drop=document.createElement('button')
+        drop.type='button'
+        drop.textContent=tr('Видалити')
+        drop.setAttribute('aria-label',tr('Видалити фото з хмари')+' · '+dateFormat.format(photo.date))
+        drop.onclick=async()=>{
+          if(!window.confirm(tr('Видалити це фото з хмари? Публічне посилання теж перестане працювати.')))return
+          drop.disabled=true
+          try{
+            await request('/photos/'+encodeURIComponent(photo.id),{method:'DELETE'})
+            row.remove()
+            cloud.hidden=!downloads.childElementCount
+          }catch(error){
+            drop.disabled=false
+            failure(error,'Не вдалося видалити фото.')
+          }
+        }
+        row.append(drop)
+      }
+      downloads.append(row)
       cloud.hidden=false
     }
     backups.forEach(addDownload)

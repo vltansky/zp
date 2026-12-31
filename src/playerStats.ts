@@ -72,6 +72,7 @@ export function journey(){
   let pending=empty(),previous:Position|undefined,last=0,idle=Infinity
   return {
     get seconds(){return pending.seconds},
+    get metres(){return pending.metres},
     sample(now:number,next?:Position){
       const from=previous,dt=now-last
       previous=next;last=now
@@ -99,31 +100,33 @@ export function journey(){
   }
 }
 
-let flush=()=>{}
+let flush=()=>{},trip:ReturnType<typeof journey>|undefined
+/** Counted since the last save. */
+export const unsavedTrip=()=>({seconds:trip?.seconds??0,metres:trip?.metres??0})
 export function flushPlayerStats(){flush()}
 
 export function trackPlayerStats(position:()=>Position|undefined){
-  const trip=journey()
+  const current=trip=journey()
   flush=()=>{
     // A brief guest frame while Wix restores the member must not create an import.
-    if(!trip.seconds||(!saveScope&&trip.seconds<5))return
+    if(!current.seconds||(!saveScope&&current.seconds<5))return
     try{
       let id=readSave(sourceKey)
       if(!id){
         id=Array.from(crypto.getRandomValues(new Uint32Array(3)),n=>n.toString(36)).join('-')
         writeSave(sourceKey,id)
       }
-      playerStore.setItem(key,trip.append(readSave(key)??undefined,id))
-      trip.saved()
+      playerStore.setItem(key,current.append(readSave(key)??undefined,id))
+      current.saved()
     }catch{/* Keep the batch in memory and retry on the next save. */}
   }
   // Sample only four times a second outside the renderer. Flush before the
   // account sync listener sends its final keepalive request on tab exit.
-  const stop=()=>{trip.sample(performance.now()/1000);flush()}
+  const stop=()=>{current.sample(performance.now()/1000);flush()}
   window.addEventListener('pagehide',stop,true)
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()},true)
   window.setInterval(()=>{
-    trip.sample(performance.now()/1000,document.hidden?undefined:position())
-    if(trip.seconds>=30)flush()
+    current.sample(performance.now()/1000,document.hidden?undefined:position())
+    if(current.seconds>=30)flush()
   },250)
 }

@@ -9,6 +9,26 @@ import {surveyWorld} from './surveyWorld.ts'
 const {city,world}=surveyWorld
 const shops=world.city.buildings.flatMap(b=>[...shopfronts.get(b)?.values()??[]].flat())
 
+test('Avramenka 5 has one salon facing the end approach, not the courtyard',()=>{
+  const block=world.city.buildings.find(b=>b.id===378794710)!
+  const end=visibleFronts(block)?.get(block.p[6])??[]
+  const salon=end.find(f=>'node' in f.source&&f.source.node===4319752295)
+  assert.equal(salon?.name,'Модна цирюльня')
+  assert.equal(shops.filter(f=>'node' in f.source&&f.source.node===4319752295).length,1)
+})
+
+test('Charivna 44 has its own Zolota Osin on the low street row ahead of the flats',()=>{
+  const row=world.city.buildings.find(b=>b.id===476437850)!
+  const front=visibleFronts(row)?.get(row.p[2])??[]
+  const shop=front.find(f=>f.name==='Золота Осінь')
+  assert.ok(shop)
+  assert.ok(Math.abs(shop.center-10)<.01)
+  for(const id of [476437853,476437854,476437852]){
+    const tower=world.city.buildings.find(b=>b.id===id)!
+    assert.ok(![...visibleFronts(tower)?.values()??[]].flat().some(f=>f.name===shop.name))
+  }
+})
+
 test('retail keeps mapped names and categories at existing addresses',()=>{
   // Both indoor pins at 214 belong to the square frontage. A nearest-wall
   // match can shift the bank onto the gallery or Laura into the courtyard.
@@ -52,7 +72,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Dental surgery on Metalurhiv 5, inspection plan of November 2016 (#334).
   // Ivanova 1A regains the supermarket that moved to a separate pin (#386).
   // Ten shops on the corner of Sobornyi and Metalurhiv, panorama of 2016 (#395).
-  assert.equal(shops.length,1233)
+  // Золота Осінь on Чарівна, 44 (#625).
+  assert.equal(shops.length,1234)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!

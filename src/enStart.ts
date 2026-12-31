@@ -129,6 +129,8 @@ export default {
   'гравці':'players',
   'гравців':'players',
   'онлайн':'online',
+  'Сервер':'Server',
+  'заповнений':'full',
   'Міський транспорт':'Public transport',
   'Пішки':'On foot',
   'Задній привід':'Rear-wheel drive',

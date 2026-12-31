@@ -9,6 +9,7 @@ import {gzipSync} from 'node:zlib'
 import sharp from 'sharp'
 import {basename} from 'node:path'
 import {changelog} from './changelog.mjs'
+import {accountPage} from './accountPage.mjs'
 import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync, globSync, statSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -162,7 +163,7 @@ export default {
   build: { target: browserTarget, reportCompressedSize: false },
   assetsInclude: ['**/*.glb','**/*.hdr'],
   worker: { plugins: () => [packedModels, workerTextures, shaderComments] },
-  plugins: [wixAccount(), changelog, assetCache, retainRelease, shaderComments, streetTextures, packedModels, {
+  plugins: [wixAccount(), changelog, accountPage(), assetCache, retainRelease, shaderComments, streetTextures, packedModels, {
     name: 'city-survey',
     async buildStart() {
       if (this.meta.watchMode) return
@@ -210,7 +211,7 @@ export default {
       return html.replace('id="data">CITYDATA','id="data" data-links=\''+maps.links+'\' data-cover="'+maps.cover+'" data-full="'+maps.full+'" data-opening="'+maps.opening+'">')
     },
     generateBundle() {
-      const source = ['NOTICE','LICENSE','assets/streets-gl-LICENSE.txt','assets/canopy-CREDITS.txt','assets/audio-CREDITS.txt', 'node_modules/three/LICENSE', 'assets/lada2107-CREDITS.txt', 'assets/sam-pedestrian-CREDITS.txt', 'assets/people-CREDITS.txt', 'assets/zaporizhzhia-arms-CREDITS.txt', 'src/meshopt/LICENSE.md', 'src/portal/LICENSE.txt'].map(read).join('\n')
+      const source = ['NOTICE','LICENSE','assets/streets-gl-LICENSE.txt','assets/canopy-CREDITS.txt','assets/audio-CREDITS.txt', 'node_modules/three/LICENSE', 'node_modules/fflate/LICENSE', 'assets/lada2107-CREDITS.txt', 'assets/sam-pedestrian-CREDITS.txt', 'assets/people-CREDITS.txt', 'assets/zaporizhzhia-arms-CREDITS.txt', 'src/meshopt/LICENSE.md', 'src/portal/LICENSE.txt'].map(read).join('\n')
       this.emitFile({ type: 'asset', fileName: 'credits.txt', source })
       // Other towns show this view in their portals, so the address is fixed.
       this.emitFile({ type: 'asset', fileName: 'portal.jpg', source: readFileSync(new URL('./assets/portals/portal.jpg', import.meta.url)) })

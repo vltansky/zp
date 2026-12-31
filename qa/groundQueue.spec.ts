@@ -29,6 +29,12 @@ test('terrain can download before the map and fall back if the worker fails earl
   const local=new GroundQueue('local')
   assert.equal(Worker.current,undefined)
   local.dispose()
+  // Without the browser's unpacker the worker could never read the map.
+  const native=globalThis.DecompressionStream
+  Reflect.deleteProperty(globalThis,'DecompressionStream')
+  new GroundQueue().dispose()
+  globalThis.DecompressionStream=native
+  assert.equal(Worker.current,undefined)
   const queue=new GroundQueue(),tile={i:0,j:0,lod:0 as const,priority:0}
   assert.ok(Worker.current)
   assert.deepEqual(messages,[])

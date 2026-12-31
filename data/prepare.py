@@ -152,6 +152,8 @@ for place in PLACES:
     if place["way"] is None:
         del place["way"]
 BUILDING_IDS = {
+    # Vocational school on Zavodska, see docs/places/zavodska-9.md.
+    580830704: "college",
     # The Orbita POI nodes belong to two distinct building=yes outlines.
     117093256: "civic",
     117093249: "sports_centre",
@@ -179,6 +181,7 @@ BUILDING_IDS = {
 
 # Visible roof forms and documented storeys for the recovered footprints.
 BUILDING_FORM = {
+    580830704: dict(number="9", name="Запорізьке вище професійне училище", levels=3, roof="flat"),
     # Zaporizka across from City Mall, see docs/places/zaporizka-towers.md.
     164033368: dict(levels=9),
     164033369: dict(levels=16),

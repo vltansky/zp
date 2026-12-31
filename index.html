@@ -3,14 +3,46 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Запоріжжя">
 <meta name="theme-color" content="#11191e">
-<meta name="zp-relay" content="wss://zp-multiplayer.vl-tansky.workers.dev/"><meta name="zp-requests" content=""><script>addEventListener('error',e=>{
-  // The game's own entry was refused, so nothing of ours runs yet. Ask for the page again, once in ten minutes.
+<meta name="zp-relay" content="wss://zp-multiplayer.vl-tansky.workers.dev/"><meta name="zp-requests" content=""><script>addEventListener('error',(()=>{
+  // The host refused the game's own entry, so nothing of ours runs yet. Ask for the page until the host
+  // answers, then open it once in ten minutes. A refused page would leave the player on a bare error.
   // Files of a running game arrive after the page is complete and never reload it.
-  if(document.readyState==='complete'||!e.target.matches?.('script[type=module],link[rel=stylesheet]')||location.search.includes('qa'))return
-  try{
-    if(Date.now()-sessionStorage.getItem('zp-reload')<600000)return
-    sessionStorage.setItem('zp-reload',Date.now())
-    setTimeout(()=>{const u=new URL(location.href);u.searchParams.set('fresh',String(Date.now()));location.replace(u.href)},2500)
-  }catch{}
-},true)</script><title>Запоріжжя · Місто, яке ми пам’ятаємо</title><meta name="description" content="Тривимірна прогулянка Запоріжжям 2015–2016 років: Соборний проспект, Дніпро, дворики й маршрутки. Місто, яке ми пам’ятаємо."><meta property="og:type" content="website"><meta property="og:locale" content="uk_UA"><meta property="og:site_name" content="Запоріжжя"><meta property="og:title" content="Запоріжжя · Місто, яке ми пам’ятаємо"><meta property="og:description" content="Тривимірна прогулянка Запоріжжям 2015–2016 років: Соборний проспект, Дніпро, дворики й маршрутки. Місто, яке ми пам’ятаємо."><link rel="icon" type="image/svg+xml" href="./assets/zaporizhzhia-arms.svg"><link rel="apple-touch-icon" href="./assets/zaporizhzhia-arms-180.png"><link rel="stylesheet" href="./src/game.css"></head>
+  let asking,over,dead
+  const show=()=>{
+    over=true
+    const meter=dead&&document.querySelector('#loading .loadTrack')
+    if(!meter)return
+    window.zpArrival?.dispose()
+    const en=document.documentElement.lang==='en',retry=document.createElement('button')
+    retry.textContent=en?'Try again':'Повторити'
+    retry.onclick=()=>location.reload()
+    meter.replaceChildren(en?'Couldn’t load the city. Wait a minute and try again. ':'Не вдалося завантажити місто. Зачекайте хвилину й спробуйте ще раз. ',retry)
+  }
+  const ask=async()=>{
+    let after=0
+    for(const pause of [2500,5000,10000]){
+      await new Promise(done=>setTimeout(done,Math.max(pause,after)))
+      const u=new URL(location.href);u.searchParams.set('fresh',String(Date.now()))
+      try{
+        const page=await fetch(u.href,{cache:'no-store'})
+        if(page.ok){location.replace(u.href);return}
+        after=1000*page.headers.get('retry-after')||0
+      }catch{after=0}
+      // The player may already drive without the refused stylesheet. A wait past half a minute is theirs to choose.
+      if(!document.getElementById('loading')||after>30000)break
+    }
+    show()
+  }
+  return e=>{
+    if(document.readyState==='complete'||!e.target.matches?.('script[type=module][src*="assets/"],link[rel=stylesheet][href*="assets/"]')||location.search.includes('qa'))return
+    dead||=e.target.tagName==='SCRIPT'
+    if(asking){if(over)show();return}
+    asking=true
+    try{
+      if(Date.now()-sessionStorage.getItem('zp-reload')<600000){show();return}
+      sessionStorage.setItem('zp-reload',Date.now())
+    }catch{show();return}
+    void ask()
+  }
+})(),true)</script><title>Запоріжжя · Місто, яке ми пам’ятаємо</title><meta name="description" content="Тривимірна прогулянка Запоріжжям 2015–2016 років: Соборний проспект, Дніпро, дворики й маршрутки. Місто, яке ми пам’ятаємо."><meta property="og:type" content="website"><meta property="og:locale" content="uk_UA"><meta property="og:site_name" content="Запоріжжя"><meta property="og:title" content="Запоріжжя · Місто, яке ми пам’ятаємо"><meta property="og:description" content="Тривимірна прогулянка Запоріжжям 2015–2016 років: Соборний проспект, Дніпро, дворики й маршрутки. Місто, яке ми пам’ятаємо."><link rel="icon" type="image/svg+xml" href="./assets/zaporizhzhia-arms.svg"><link rel="apple-touch-icon" href="./assets/zaporizhzhia-arms-180.png"><link rel="stylesheet" href="./src/game.css"></head>
 <body><canvas id="game"></canvas><div id="loading" role="status"><div class="loadTrack"><i aria-hidden="true"></i><strong>Завантаження…</strong> <span aria-hidden="true">0%</span><small>Запускаємо гру</small></div></div><div id="ui"></div><!--ARRIVAL--><script type="application/octet-stream" id="data">CITYDATA</script><script type="module" src="./src/launch.ts"></script></body></html>

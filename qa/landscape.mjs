@@ -144,6 +144,10 @@ await withBrowser(async browser=>{
   const a=android.page
   await a.evaluate(()=>{for(let i=0;i<30;i++)controls.installation.moved(1)})
   await a.locator('#menuBtn').tap()
+  const apk=a.locator('.androidApk')
+  assert.equal(await apk.count(),2,'the install window and the menu offer the file')
+  assert.match(await apk.first().getAttribute('href'),/\.apk$/)
+  await shot(a,dir,'install-android-apk')
   await a.locator('#installNow').tap()
   assert.match(await a.locator('#installSheet').innerText(),/Chrome/)
   await a.locator('#installLater').tap()

@@ -41,6 +41,19 @@ test('school numbers on Zavodskyi plaques follow the campus and POI, not the str
   }
 })
 
+test('Zavodska 9 faces the street as a vocational school without residential balconies',()=>{
+  const b=byId.get(580830704)!
+  const plan=institutions.get(b)!,front=plan.front!
+  assert.equal(plan.kind,'college')
+  assert.equal(fascia(plan),'УЧИЛИЩЕ')
+  assert.equal(b.number,'9')
+  assert.equal(buildingStyle(b).domesticBalconies,false)
+  assert.equal(buildingStyle(b).levels,3)
+  assert.deepEqual([front.a,front.b],[b.p[0],b.p[3]])
+  const [x,z]=front.door,[nx,nz]=front.normal
+  for(let d=.5;d<=12;d+=.5)assert.ok(!world.wall(x+nx*d,z+nz*d,.32),String(d))
+})
+
 test('city.json keeps campus grounds and building purpose tags', () => {
   const campuses=city.campuses!
   // Five reviewed roof outlines are building volumes in the current slice.

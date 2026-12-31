@@ -21,7 +21,7 @@ function serveWorker(){
   }},{},bundle)
   assert.doesNotMatch(script,/^(.*(?:\.bin|\.html|\.json|unchanged\.webp))\n/)
   const stored=new Map<string,Response>(),calls:string[]=[],events=new Map<string,(event:unknown)=>void>()
-  const state={local:undefined as Response|undefined,now:Date.UTC(2026,0,1),failStorage:false,failNetwork:false,transient:0,controls:'public,max-age=0,must-revalidate',contentType:'text/javascript'}
+  const state={local:undefined as Response|undefined,now:Date.UTC(2026,0,1),failStorage:false,failNetwork:false,transient:0,retryAfter:'',controls:'public,max-age=0,must-revalidate',contentType:'text/javascript'}
   let claimed=false
   const cache={
     match:async(request:Request)=>stored.get(request.url)?.clone(),
@@ -41,7 +41,7 @@ function serveWorker(){
       }
       calls.push(request.url)
       if(state.transient===-1){state.transient=0;throw new TypeError('offline')}
-      if(state.transient>0){state.transient--;return new Response(null,{status:state.transient===1?429:503})}
+      if(state.transient>0){state.transient--;return new Response(null,{status:state.transient===1?429:503,headers:{'retry-after':state.retryAfter}})}
       return new Response('asset '+calls.length,{status:state.failNetwork?404:200,headers:{
         date:new Date(state.now).toUTCString(),'content-type':state.contentType,'cache-control':state.controls
       }})
@@ -133,6 +133,23 @@ test('an offline launch offers retry without caching HTML or intercepting other 
   assert.equal(offline!.status,503)
   assert.match(await offline!.text(),/location.reload/)
   assert.equal((await worker.request(scope,{},true))!.status,200)
+  assert.equal(worker.stored.size,0)
+})
+
+test('a busy host is asked for the page again, then the player gets a retry button',async()=>{
+  const worker=serveWorker()
+  worker.state.transient=2
+  assert.equal((await worker.request(scope,{},true))!.status,200)
+  assert.equal(worker.calls.length,3)
+  worker.state.transient=9
+  const busy=await worker.request(scope,{},true)
+  assert.equal(busy!.status,503)
+  assert.match(await busy!.text(),/location.reload/)
+  assert.equal(worker.calls.length,6)
+  // A wait past ten seconds is left to the player instead of being cut short.
+  worker.state.retryAfter='60'
+  assert.equal((await worker.request(scope,{},true))!.status,503)
+  assert.equal(worker.calls.length,7)
   assert.equal(worker.stored.size,0)
 })
 

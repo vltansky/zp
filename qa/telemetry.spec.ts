@@ -419,6 +419,8 @@ test('events share a run and send only bounded asset, exposure and stage labels'
   t.asset('link','load','modulepreload')
   t.asset('link','load','private')
   assert.deepEqual(events.slice(-2).map(e=>e.properties.kind),['modulepreload',undefined])
+  t.asset('map','http',undefined,429)
+  assert.deepEqual([events.at(-1)!.properties.reason,events.at(-1)!.properties.status],['http',429])
   assert.ok(!JSON.stringify(events).includes('private'))
 })
 
@@ -485,7 +487,9 @@ test('coarse runtime properties are bounded, classify OS/webview/DPR, and never 
     t.frame(.02,true,1,'drive','Tavria','medium')
     t.flush()
     t.crowd(7,120)
+    t.clues(()=>({place:'april',peers_10s:3,programs_10s:20,peer_age_s:1}))
     t.fault('runtime',new Error('secret'))
+    document.dispatchEvent(new Event('webglcontextlost'))
     return events
   }
   const cases:[object,number|undefined,{device:string,os:string,webview:string,dpr:number}][]=[
@@ -518,6 +522,9 @@ test('coarse runtime properties are bounded, classify OS/webview/DPR, and never 
     const names=events.map(e=>e.event)
     const {near,online}=events.find(e=>e.event==='zp_fault').properties
     assert.deepEqual([near,online],[7,120])
+    // Only a lost picture carries what appeared just before it.
+    assert.deepEqual(events.filter(e=>e.event==='zp_fault').map(({properties:p})=>[p.issue,p.place,p.peers_10s,p.programs_10s,p.peer_age_s]),
+      [['runtime',undefined,undefined,undefined,undefined],['webgl','april',3,20,1]])
     assert.ok(names.includes('zp_open')&&names.includes('zp_ready')&&names.includes('zp_play')&&names.includes('zp_fault'))
     for(const e of events){
       const {device,os,webview,dpr}=e.properties

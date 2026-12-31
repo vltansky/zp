@@ -53,11 +53,21 @@ checked on the relay or the site, never in the game. VIP has no powers.
 Every signed-in player has a link `/zp/?ref=<code>` in the account window. The browser keeps the first
 code for 30 days. When a **new** account is created, `referrals.mjs` stores a row `<member>-ref` with the
 inviter. Existing accounts never count. The game then reports active play time (visible page, input within
-the last minute) every two minutes until one hour is reached. The server never adds more than the time that
-really passed. A player sees two totals, never names. An owner also sees who invited how many.
+the last minute) every two minutes. The server never adds more than the time that
+really passed. A player sees two totals, never names. An owner also sees, per inviter and
+in total: browsers that opened the link, new accounts, accounts active in the last 7 days, accounts with an hour
+or more, and all play time. `POST /open` is public and approximate: it counts a browser once.
 
-The site adapter must pass `store.referrals(inviter?)`, which lists rows with `kind: 'referral'`.
-Without it the feature is off and the section stays hidden.
+The site adapter must pass `store.referrals(inviter?)`, which lists rows with `kind: 'referral'`,
+and `store.referralOpens()`, which lists rows with `kind: 'referral-opens'`.
+Without the first the feature is off and the section stays hidden.
+
+## Account deletion
+
+`POST /delete` removes the member's rows, photo files, role and Wix sign-in. `DELETE /photos/:id` removes one
+cloud photo with its link. The site adapter must pass `removeMember`, `store.owned(member)` and `media.remove(ids)`.
+Without them both are off and the buttons stay hidden. Every row about a player must carry their ID in `memberId`.
+[How it works and how to release it](../docs/account-deletion.md).
 
 ## Hosted photo links
 

@@ -1,5 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {askOnline,firstServer,seatServer} from '../src/cityServer.ts'
 import relay,{City} from '../relay/city.js'
 import {assignHosts} from '../relay/hosts.js'
 import {banTime,focus,nearHost,plausible,reportAge,reports,reportsNeeded,reportWindow,sourceOf,spawnPicker} from '../relay/rules.js'
@@ -285,12 +286,38 @@ test('a spawn is given only to the game and needs no socket',async()=>{
   city.stop()
 })
 
-test('the start lobby learns how many play in both cities',async()=>{
+test('the start lobby learns how many play in every city',async()=>{
   const city=relayWith(),online=async()=>JSON.parse((await city.ask('online')).reply.body as string)
-  assert.deepEqual(await online(),{online:0})
-  assert.equal(city.rooms.size,1,'an empty second city is not woken')
-  for(let i=0;i<302;i++)await city.ask(seat())
-  assert.deepEqual(await online(),{online:302})
-  assert.equal((await city.ask('online',{Origin:'https://elsewhere.test'})).reply.status,403)
+  assert.deepEqual(await online(),{servers:[0,0,0],seats:300})
   city.stop()
+  const busy=relayWith()
+  for(let i=0;i<302;i++)await busy.ask(seat())
+  assert.deepEqual(JSON.parse((await busy.ask('online')).reply.body as string),{servers:[300,2,0],seats:300})
+  assert.equal((await busy.ask('online',{Origin:'https://elsewhere.test'})).reply.status,403)
+  busy.stop()
+})
+
+test('a player joins the chosen city, and a full one sends them on',async()=>{
+  const city=relayWith(),join=async(server:number|string)=>(await city.ask(seat()+'&server='+server)).socket
+  const where=(s:Socket)=>(s.of('welcome')[0] as unknown as {city?:number}).city??1
+  assert.equal(where(await join(2)),2)
+  assert.equal(where(await join(3)),3)
+  for(const odd of ['','0','4','x','-1'])assert.equal(where(await join(odd)),1)
+  for(let i=1;i<300;i++)await join(2)
+  assert.equal(where(await join(2)),3,'the second city is full')
+  for(let i=2;i<300;i++)await join(3)
+  assert.equal(where(await join(3)),1,'after the last city comes the first')
+  for(let i=0;i<294;i++)await join(1)
+  assert.deepEqual((await join(2)).closed,[4002,'full'])
+  city.stop()
+})
+
+test('the lobby offers the first server with people and a free seat',async()=>{
+  const reply=(servers:unknown)=>askOnline(new URL('https://vltansky.com/zp/'),'wss://relay.test/',async()=>new Response(JSON.stringify({servers,seats:300})))
+  assert.equal(firstServer((await reply([12,3,0]))!),1)
+  assert.equal(firstServer((await reply([300,3,0]))!),2)
+  assert.equal(firstServer((await reply([0,3,0]))!),2)
+  assert.equal(firstServer((await reply([0,0,0]))!),undefined)
+  assert.equal(await reply('many'),undefined)
+  assert.equal(seatServer('abc'),1);assert.equal(seatServer('2-abc'),2)
 })

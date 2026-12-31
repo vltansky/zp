@@ -4,7 +4,8 @@ import {players} from './playerCount.ts'
 import {garagePhotos} from './garagePhotos.ts'
 import {initialSpawn,saveHome,savedHome,type Home} from './homeSave.ts'
 import {english,switchLanguage,tr} from './i18n.ts'
-import {askOnline} from './onlineCount.ts'
+import {askOnline,firstServer,pickServer} from './cityServer.ts'
+import type {CityServer} from './cityServer.ts'
 import {commitName,savedNick} from './playerProfile.ts'
 import {colours,coloursKey,factory,readColours} from './palette.ts'
 import {accountsEnabled,chosenCarKey,hostedAccounts,playerStore,saveScope} from './playerSave.ts'
@@ -85,7 +86,7 @@ export function openLobby(tips:()=>void):Lobby{
   choice=kept()
   let open=panels.findIndex(p=>p.id===read(()=>localStorage.getItem(placeKey)))
   if(open<0||open===own&&!choice)open=choice?own:0
-  let stopCounting=()=>{}
+  let stopCounting=()=>{},server=():number|undefined=>undefined
 
   function element<K extends keyof HTMLElementTagNameMap>(parent:Element,tag:K,className='',text=''){
     const e=document.createElement(tag)
@@ -129,19 +130,59 @@ export function openLobby(tips:()=>void):Lobby{
     dialog.onclose=()=>dialog.remove()
     dialog.showModal()
   }
+  // Everybody online, and which server to join. Without a choice it is the first one with people and a free seat.
   function count(parent:Element){
-    const line=element(parent,'span','online')
-    line.hidden=true
+    const line=element(parent,'div','online'),total=element(line,'span')
+    const open=button(line,'server','',()=>toggle(list.hidden===true)),list=element(line,'div','servers')
     const host=document.querySelector<HTMLMetaElement>('meta[name="zp-relay"]')?.content??''
+    let servers:CityServer[]=[],mine:number|undefined
+    line.hidden=list.hidden=true
+    list.setAttribute('role','menu')
+    open.setAttribute('aria-haspopup','menu')
+    const title=(id:number)=>tr('Сервер')+' '+id
+    const chosenServer=()=>servers.some(s=>s.id===mine&&!s.full)?mine:firstServer(servers)
+    function toggle(show:boolean){
+      list.hidden=!show
+      open.setAttribute('aria-expanded',String(show))
+      if(show)(list.querySelector<HTMLElement>('[aria-checked=true]')??list.querySelector('button'))?.focus()
+    }
+    function draw(){
+      const now=chosenServer(),had=list.contains(document.activeElement)
+      total.textContent=players(servers.reduce((n,s)=>n+s.online,0))+' '+tr('онлайн')
+      open.hidden=servers.length<2
+      if(open.hidden)toggle(false)
+      open.textContent=now?title(now):tr('Сервер')
+      list.replaceChildren(...servers.map(s=>{
+        const b=button(list,'',title(s.id),()=>{mine=s.id;toggle(false);draw();open.focus()})
+        b.setAttribute('role','menuitemradio')
+        b.setAttribute('aria-checked',String(s.id===now))
+        b.disabled=s.full
+        element(b,'small','',s.full?tr('заповнений'):players(s.online))
+        return b
+      }))
+      if(had)list.querySelector<HTMLElement>('[aria-checked=true]')?.focus()
+    }
+    line.onkeydown=e=>{
+      if(list.hidden)return
+      const items=[...list.querySelectorAll<HTMLElement>('button:enabled')],at=items.indexOf(document.activeElement as HTMLElement)
+      const step=e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0
+      if(step){e.preventDefault();items[(at+step+items.length)%items.length]?.focus()}
+      if(e.key==='Escape'){toggle(false);open.focus()}
+      e.stopPropagation()
+    }
+    const outside=(e:Event)=>{if(!list.hidden&&!line.contains(e.target as Node))toggle(false)}
+    document.addEventListener('pointerdown',outside)
     const ask=async()=>{
       if(document.hidden)return
-      const n=await askOnline(new URL(location.href),host)
-      line.hidden=n===undefined
-      if(n!==undefined)line.textContent=players(n)+' '+tr('онлайн')
+      const reply=await askOnline(new URL(location.href),host)
+      servers=reply?.filter(s=>s.online)??[]
+      line.hidden=!reply
+      if(reply)draw()
     }
     void ask()
     const timer=setInterval(()=>void ask(),20000)
-    stopCounting=()=>clearInterval(timer)
+    server=chosenServer
+    stopCounting=()=>{clearInterval(timer);document.removeEventListener('pointerdown',outside)}
   }
 
   async function search(chosen:(hit:Hit)=>void){
@@ -235,6 +276,7 @@ export function openLobby(tips:()=>void):Lobby{
       const panel=panels[open]
       read(()=>localStorage.setItem(placeKey,panel.id))
       read(()=>sessionStorage.setItem('zp-solo',solo?'1':'0'))
+      pickServer(server())
       stopCounting()
       settlePlace(open===own?ownStart():{at:panel.at&&{id:panel.id,name:panel.title,current:panel.title,note:'',p:panel.at[0],target:panel.at[1]}})
       garage()

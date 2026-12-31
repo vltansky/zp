@@ -1,3 +1,4 @@
+import {gunzip} from './gunzip.ts'
 import type {City} from './types.ts'
 
 type Bytes=Uint8Array<ArrayBuffer>
@@ -5,8 +6,7 @@ export type Survey=City&{green2016:string}
 let pending:{bytes:Bytes;survey:Promise<Survey>}|undefined
 
 export function decodeSurvey(bytes:Bytes):Promise<Survey>{
-  const input=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
-  return new Response(input).json()
+  return gunzip(bytes).then(unpacked=>unpacked.json())
 }
 
 // Overlap survey decoding with the full module download. Linked streets
@@ -17,7 +17,7 @@ export function prepareSurvey(bytes:Bytes){
   void survey.catch(()=>{}) // takeSurvey forwards the error to startup.
 }
 
-// Blob must snapshot bytes before the ground worker takes their buffer.
+// gunzip must snapshot bytes before the ground worker takes their buffer.
 // Drop the module reference so the parsed city can be released normally.
 export function takeSurvey(bytes:Bytes){
   const ready=pending
