@@ -9,6 +9,8 @@ type State={hit:Strike,start:number,settled:boolean,damaged:number,reacted:boole
 export class DamageScene{
   private props=new Map<string,Prop>()
   private states=new Map<string,State>()
+  // Broken here, whole on a relay that has restarted, and when to mend it.
+  private stale=new Map<string,number>()
   private check=0
   private surfaces=new Set<Prop>()
   private effects=new Map<Prop,ReturnType<typeof debris>>()
@@ -114,8 +116,16 @@ export class DamageScene{
     return !!p.down
   }
   apply(hit:Strike,settled=false){
-    const key=damageKey(hit),old=this.states.get(key),now=performance.now()
-    if(!accepts(old?.hit,hit)||!old&&this.states.size>=512)return false
+    const key=damageKey(hit),now=performance.now()
+    let old=this.states.get(key)
+    // The relay no longer knew the earlier blow. It lies broken already, so nothing replays.
+    if(this.stale.delete(key)&&old&&!accepts(old.hit,hit)){this.states.delete(key);old=undefined;settled=true}
+    if(!accepts(old?.hit,hit))return false
+    if(!old&&this.states.size>=512){
+      const [spare]=this.stale.keys()
+      if(spare===undefined)return false
+      this.repair(spare)
+    }
     const start=now+(settled?-2000:hit.via?590:0)
     this.states.set(key,{hit,start,settled,damaged:hit.work&&old?old.damaged:now,reacted:settled||!hit.via})
     const p=this.props.get(key)
@@ -127,7 +137,23 @@ export class DamageScene{
     }
     return true
   }
+  // The relay's state after a short outage. What it does not know any more, as
+  // after its restart, is mended out of sight rather than all at once.
+  sync(hits:readonly Strike[]){
+    const now=performance.now(),known=new Map(hits.map(hit=>[damageKey(hit),hit]))
+    this.stale.clear()
+    for(const [key,{hit}] of this.states)
+      if(!known.has(key)&&mode(hit.kind,hit.power)!=='shake')this.stale.set(key,now+10000+Math.random()*8000)
+    for(const [key,hit] of known){
+      const old=this.states.get(key)?.hit
+      if(old&&old.power===hit.power&&old.angle===hit.angle&&old.work===hit.work)continue
+      this.states.delete(key)
+      this.apply(hit,true)
+    }
+    this.managed=true
+  }
   repair(key:string){
+    this.stale.delete(key)
     if(!this.states.delete(key))return
     const p=this.props.get(key)
     if(p){this.pose(p);if(p.kind==='tree'||p.kind==='lamp')this.changed()}
@@ -139,6 +165,7 @@ export class DamageScene{
     }
     if(this.states.size)this.changed()
     this.states.clear()
+    this.stale.clear()
     this.managed=false
   }
   snapshot(){
@@ -148,6 +175,10 @@ export class DamageScene{
     if(!this.states.size)return
     const now=performance.now(),check=!this.managed&&now>=this.check
     if(check)this.check=now+1000
+    for(const [key,due] of this.stale){
+      const hit=this.states.get(key)?.hit,far=hit?Math.hypot(hit.x-player.x,hit.z-player.z):Infinity
+      if(far>80||now>=due&&far>8)this.repair(key)
+    }
     for(const [key,state] of this.states){
       const age=now-state.start,{hit}=state
       if(age<0)continue

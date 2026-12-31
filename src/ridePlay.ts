@@ -2,6 +2,7 @@ import {tr} from './i18n.ts'
 import type {Controls} from './control.ts'
 import type {PeerCraft} from './craft.ts'
 import {aboard,follow,kindOf,nearestLift,places,type Rider,type RideKind,type Seat} from './sharedRide.ts'
+import {catchUp,coast,returnRange} from './heldPeers.ts'
 import {predict,track,type Motion} from './sampleMotion.ts'
 import {telemetry} from './telemetry.ts'
 
@@ -16,6 +17,9 @@ export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>s
   const p=ui.player
   let seat:Seat|undefined,from:Rider|undefined,speed=0,own=p.model
   let company=new Map<string,number>(),count=0
+  // Rolling to a stop while the connection is gone, the speed it began with,
+  // and closing the distance to a driver who is back.
+  let rolling:ReturnType<typeof coast>|undefined,pushed=0,catching=false
   const motion:Motion={at:0,gap:0,vx:0,vy:0,vz:0,spin:0}
   const still=()=>{motion.sampleAt=undefined;motion.gap=motion.vx=motion.vy=motion.vz=motion.spin=0}
   function offer(){
@@ -26,7 +30,8 @@ export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>s
   }
   const wheel=()=>{(el('model') as HTMLSelectElement).selectedIndex=p.model}
   function done(){
-    seat=from=undefined
+    seat=from=rolling=undefined
+    catching=false
     p.coat=undefined
     p.ride=undefined
   }
@@ -37,12 +42,20 @@ export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>s
     else p.craft?.drop()
     done()
   }
+  const along=()=>motion.vx*Math.sin(p.yaw)-motion.vz*Math.cos(p.yaw)
   function smoothed(dt:number,now:number,limit:number){
-    const to=predict(motion,from!,now),far=Math.hypot(to.x-p.x,to.y-p.y,to.z-p.z)>limit,k=far?1:1-Math.exp(-dt*16)
+    if(rolling){
+      const {pace,...to}=rolling(now)
+      speed=pushed*pace
+      return to
+    }
+    const to=predict(motion,from!,now),gap=Math.hypot(to.x-p.x,to.y-p.y,to.z-p.z)
+    let k=gap>limit?1:1-Math.exp(-dt*16)
+    if(gap<1||gap>limit)catching=false
+    if(catching)k=catchUp(k,gap,Math.hypot(motion.vx,motion.vz),dt)
     const turn=Math.atan2(Math.sin(to.yaw-p.yaw),Math.cos(to.yaw-p.yaw))
-    const along=motion.vx*Math.sin(p.yaw)-motion.vz*Math.cos(p.yaw)
     // Between samples the driver may have stopped without another word.
-    const live=now-motion.at<600?along:0
+    const live=now-motion.at<600?along():0
     speed+=(live-speed)*(1-Math.exp(-dt*7))
     if(Math.abs(speed)<.05&&!live)speed=0
     return {x:p.x+(to.x-p.x)*k,y:p.y+(to.y-p.y)*k,z:p.z+(to.z-p.z)*k,yaw:p.yaw+turn*k}
@@ -50,7 +63,7 @@ export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>s
   function step(dt:number){
     if(!seat||!from||dt<=0)return
     const now=performance.now()
-    if(seat.kind==='car')p.carry(dt,smoothed(dt,now,24),speed)
+    if(seat.kind==='car')p.carry(dt,smoothed(dt,now,catching?returnRange:24),speed)
     else if(from.hull){
       const {landed,pitch,roll,power}=from.hull
       p.craft?.carry(p,dt,{...smoothed(dt,now,80),speed,turn:motion.spin,landed,pitch,roll,power},motion.vy)
@@ -139,11 +152,22 @@ export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>s
     receive(name:string,pose:Rider){
       if(name!==seat?.name||kindOf(pose)!==seat.kind)return
       const now=performance.now()
-      if(from&&!pose.jump)track(motion,from,pose,now)
+      if(rolling){
+        rolling=undefined;catching=true
+        still();motion.at=now
+      }else if(from&&!pose.jump)track(motion,from,pose,now)
       else{still();motion.at=now}
       from=pose
       if(seat.kind==='car')p.coat=pose.coat??0
       if(pose.model>=0&&pose.model!==p.model){p.model=pose.model;wheel()}
+    },
+    // The connection dropped and may be back in a moment. The vehicle eases to a
+    // stop meanwhile, and the seat is kept until `lost`.
+    hold(now:number,blocked?:(x:number,z:number,r:number)=>boolean){
+      if(!seat||!from||rolling)return
+      pushed=along()
+      rolling=coast(p,motion,now,seat.kind==='car'&&blocked?(x,z)=>blocked(x,z,.4):undefined)
+      still()
     },
     // The connection is closing: nobody will move this vehicle any more.
     lost(){take(tr('Зв’язок зник.'));company=new Map();count=0},

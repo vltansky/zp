@@ -21,6 +21,7 @@ import {closeReason,configuredCity,endpoint,revision,type Act,type ChatViewWire,
 import {companyReach,posePeriod,sendBudget} from './sendBudget.ts'
 import {goMeter,linkLag} from './peerDrive.ts'
 import {citySeat} from './citySeat.ts'
+import {holdTime} from './heldPeers.ts'
 import {heartbeat} from './heartbeat.ts'
 import {hostPace} from './hostPace.ts'
 import {moderation} from './moderation.ts'
@@ -88,6 +89,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   // Where everyone else is, for the maps. The relay covers the whole city.
   ui.others=()=>[...bodies].map(([name,{x,y,z,yaw,model,hull,ride}])=>({peer:name,name:display(name),x,y,z,yaw,drive:model>=0||!!hull||!!ride}))
   const peers=new Map<string,number>(),roles=new Map<string,Role>(),scores=new Map<string,Score>()
+  // A short outage: the timer that ends it, and who was here when it began.
+  let gap=0,was='',known:string[]=[]
   // Whether this relay checks badges, the pass it has from us, and whether it lets admins act.
   let badges=false,passed='',moderated=false
   // Whether this relay shares scores, the last one sent and when to look again.
@@ -118,6 +121,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     damage.publish=hit=>{
       if(tabs)tabs.strike(hit)
       else if(damage.managed){
+        // Nobody to tell during a short outage. The next welcome settles it.
+        if(!self)return
         if(socket&&ready(performance.now()))post(socket,JSON.stringify(hit))
         else damage.repair(damageKey(hit))
       }
@@ -344,14 +349,49 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   }
   ui.toastTogether=()=>raise('')
   ui.onNick=()=>show()
+  const games=()=>[carousels,ui.pebble,ui.pastimes]
+  // Everything of other players left on the screen.
+  function clearCity(){
+    clearTimeout(gap)
+    gap=0
+    rides.lost()
+    damage?.reset()
+    actors.clear()
+    if(ui.player.craft)ui.player.craft.places=[]
+    fillSeats(cars[ui.player.model],[])
+    for(const game of games())game?.clear()
+  }
+  // Most outages end within two seconds. Until then the others stay as a
+  // picture. The roster, bodies and hosts are gone at once, so nothing counts
+  // them, collides with them or boards them.
+  function holdCity(now:number){
+    was=self
+    known=[...peers.keys()]
+    actors.hold(self,now)
+    rides.hold(now,args[5])
+    gap=window.setTimeout(clearCity,holdTime)
+  }
+  // Settles the held picture with a new roster. `event` still has the old `roomId` to compare with.
+  function resume(event:Event&{type:'welcome'}){
+    clearTimeout(gap)
+    gap=0
+    const same=!!event.roomId&&event.roomId===roomId,stay=same&&event.name===was,{driver}=rides
+    // Without the same names on both sides nobody can go on steering for this player.
+    if(!stay)rides.lost()
+    if(same){
+      const here=new Set(event.roster.map(p=>p.name))
+      for(const name of known)if(!here.has(name))for(const game of games())game?.leave(name)
+    }else for(const game of games())game?.clear()
+    actors.welcome(performance.now(),same,stay,driver)
+  }
   function stop(next:Link,reconnecting=false){
+    if(!reconnecting||!gap)clearCity()
     clearTimeout(retry)
     clearTimeout(ack)
     clearTimeout(pinTimeout)
     pendingPin=0
     offered=undefined
     pair=toastPair()
-    rides.lost()
     retry=waiting=0
     const old=socket
     // Invalidate callbacks before closing. A late close must not clear a new roster.
@@ -360,24 +400,17 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     tabs?.close()
     tabs=undefined
     fireworks=false
-    damage?.reset()
     stream=false
     lag.reset()
     self=previous=''
     jump=true
-    actors.clear()
     telemetry?.crowd()
-    if(ui.player.craft)ui.player.craft.places=[]
-    fillSeats(cars[ui.player.model],[])
     peers.clear()
     roles.clear()
     scores.clear()
     badges=moderated=scored=false
     passed=''
     if(!reconnecting)admin.close()
-    carousels.clear()
-    ui.pebble?.clear()
-    ui.pastimes?.clear()
     bodies.clear()
     telemetry?.lag.reset()
     hosts.clear()
@@ -409,7 +442,10 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     if(event.type==='strike')return void damage?.apply(event,event.work==='up')
     if(event.type==='repair')return damage?.repair(event.key)
     if(event.type==='welcome'){
-      if(damage){
+      const kept=!!gap
+      if(kept)resume(event)
+      if(kept&&event.damage)damage?.sync(event.damage)
+      else if(damage){
         damage.reset()
         // The old relay rejects unknown messages. Only publish after the
         // room has advertised support with an initial damage snapshot.
@@ -442,6 +478,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         const pose=readRide(peer.pose)
         actors.receive(peer.name,pose)
         bodies.set(peer.name,pose)
+        rides.receive(peer.name,pose)
       }
       chatOn=event.chat
       // Negotiate both directions. Old Workers reject paired messages and
@@ -614,6 +651,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     // sessions once per 30 s so flapping links cannot exhaust the relay join limit.
     const quick=self&&code<4000&&now>=fastRetryAt
     if(quick)fastRetryAt=now+30000
+    if(self)holdCity(now)
     stop('reconnecting',true)
     const base=Math.min(30000,1000*2**attempt)
     attempt++
@@ -654,6 +692,10 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   // The title must not claim a public seat. Closing it joins every time: a page
   // restored from the back-forward cache behind the title is disconnected again.
   menu?.addEventListener('close',()=>{if(!solo&&link==='solo')connect()})
+  function draw(dt:number,now:number,visible:boolean){
+    const p=ui.player,active=p.craft?.active
+    return actors.frame(dt,now,tabs?0:lag.ms,chat.lines,self,bodies,me.set(p.x,p.y,p.z),active==='heli'?3.95:active==='boat'?1.7:p.drive?1.78:1.99,visible,rides.driver,display,roles)
+  }
   if(solo){
     stop('solo')
     if(address)ui.toast(tr('Збережено режим соло. «У місто» повертає до спільного міста.'))
@@ -679,10 +721,16 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     jump(){
       jump=true
       origin=undefined
+      // Held players belong to the place left behind.
+      if(gap)clearCity()
+      else actors.drop()
     },
     frame(dt:number,now:number,visible:boolean,trafficReady=true){
       pace.frame(now)
-      if(!self)return
+      if(!self){
+        if(gap)draw(dt,now,visible)
+        return
+      }
       settled()
       // The account may answer after the city does, so wait for both.
       if(badges&&own.badge&&own.badge!==passed&&socket&&ready(performance.now())){
@@ -698,7 +746,10 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       }
       const p=ui.player
       const go=meter.frame(p,dt,p.drive&&!rides.seat)
+      const {driver}=rides
       rides.frame(dt,now)
+      // The car taken over from a driver who did not return is this player's now.
+      if(driver!==undefined&&driver!==rides.driver)actors.drop(driver)
       if(chat.writing&&p.drive)p.speed*=Math.exp(-dt*8)
       // Lone walkers need fresh positions at the launch stand for relay validation.
       const activePose=p.drive||!!p.trip||!!p.craft?.hull||!!p.craft?.called||!!p.swing||
@@ -756,8 +807,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         else if(socket&&ready(performance.now()))post(socket,JSON.stringify(npc))
       }
       if(motion&&socket)post(socket,motion)
-      const {craft}=p,active=craft?.active
-      const near=actors.frame(dt,now,tabs?0:lag.ms,chat.lines,self,bodies,me.set(p.x,p.y,p.z),active==='heli'?3.95:active==='boat'?1.7:p.drive?1.78:1.99,visible,rides.driver,display,roles)
+      const {craft}=p
+      const near=draw(dt,now,visible)
       telemetry?.crowd(near,bodies.size,actors.drawn())
       const places=rides.places
       // From inside, a passenger must not see their own head.

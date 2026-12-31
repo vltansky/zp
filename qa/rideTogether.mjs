@@ -242,10 +242,12 @@ try{await withBrowser(async browser=>{
     await b.waitForTimeout(2000);await together(c,b,12)
     s=await state(b)
     assert.ok(s.y>pad.y+30);say('pilot lost:',s.toast,'height',s.y-pad.y,'other passenger now with',(await state(c)).driver)
-    // The passenger's own connection drops: the copy of the helicopter is theirs.
-    await c.evaluate(()=>window.citySocket.close())
-    await c.waitForFunction(()=>!sim.player.ride&&sim.vessels.craft.active==='heli')
-    assert.ok((await state(c)).y>pad.y+30);say('own connection lost:',(await state(c)).toast)
+    // The passenger's own connection drops for a moment: the seat is kept.
+    await c.evaluate(()=>{window.lostSocket=window.citySocket;window.citySocket.close()})
+    await c.waitForFunction(()=>window.citySocket!==window.lostSocket&&window.citySocket.readyState===1&&document.querySelector('#cityStatus').textContent.includes('Гість'))
+    await c.waitForTimeout(2500)
+    assert.equal(await c.evaluate(()=>sim.ui.rides.driver),b.guest)
+    await together(c,b,12);say('own connection back, still with',b.guest)
   }
   if(parts.includes('boat')){
     // A boat, seen from the shore.

@@ -39,7 +39,9 @@ type Refusal='speed'|'air'|'shore'
 export type Offer={kind:Parked;index:number}
 // A boat, helicopter or stork another player steers, already smoothed.
 export type PeerCraft={kind:CraftKind;index:number;x:number;y:number;z:number;yaw:number;pitch:number;roll:number;
-  power:number;speed:number;turn:number;landed:boolean;places:readonly number[]}
+  power:number;speed:number;turn:number;landed:boolean;places:readonly number[]
+  // The connection is gone and this is only its last picture: solid to nobody.
+  held?:boolean}
 
 const boardReach={boat:3.1,heli:4.6}
 // A craft left behind returns to its berth once nobody can see it.
@@ -301,7 +303,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
   const solid=(x:number,z:number,r:number)=>
     boats.some((b,i)=>!taken('boat',i)&&hullGap(b,x,z,1.5,.85)<r)||
     helis.some((h,i)=>!taken('heli',i)&&hullGap(h,x,z,1.6,.95)<r)||
-    peers.some(c=>c.kind==='heli'&&c.landed&&hullGap(c,x,z,1.6,.95)<r)
+    peers.some(c=>!c.held&&c.kind==='heli'&&c.landed&&hullGap(c,x,z,1.6,.95)<r)
   const stork=new Stork(air,solid)
 
   // Helicopters standing or coming down on the ground away from their pads.
@@ -314,7 +316,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
       for(const [d,r] of hull)(list??=[]).push({x:c.x+Math.sin(c.yaw)*d,z:c.z-Math.cos(c.yaw)*d,r})
     }
     for(const c of peers){
-      if(c.kind!=='heli'||!c.landed||c.y-w.height(c.x,c.z)>2)continue
+      if(c.held||c.kind!=='heli'||!c.landed||c.y-w.height(c.x,c.z)>2)continue
       for(const [d,r] of hull)(list??=[]).push({x:c.x+Math.sin(c.yaw)*d,z:c.z-Math.cos(c.yaw)*d,r})
     }
     return list??nothing

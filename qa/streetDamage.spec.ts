@@ -66,6 +66,42 @@ test('one impact frees every probe, survives re-streaming and restores the origi
   assert.equal(blockAt(pages,12,6,1),block)
 })
 
+test('a restarted relay mends the street out of sight, the same room keeps it',t=>{
+  let now=1000
+  t.mock.method(performance,'now',()=>now)
+  const near:Strike={...hit,x:20,z:0},far:Strike={...hit,x:200,z:0},player={x:0,z:0} as Parameters<DamageScene['frame']>[0]
+  const keys=(s:DamageScene)=>s.snapshot().map(damageKey).sort()
+  const fresh=()=>{
+    const s=new DamageScene(()=>{})
+    s.apply(near,true)
+    s.apply(far,true)
+    return s
+  }
+  const same=fresh()
+  same.sync([near,far])
+  now+=60000
+  same.frame(player)
+  assert.deepEqual(keys(same),[near,far].map(damageKey).sort())
+
+  const restarted=fresh()
+  restarted.sync([])
+  restarted.frame(player)
+  assert.deepEqual(keys(restarted),[damageKey(near)],'the far one is mended unseen, the near one waits')
+  // Broken again before it was mended: the new blow is the relay's own.
+  restarted.apply({...near,power:9.8})
+  now+=60000
+  restarted.frame(player)
+  assert.deepEqual(keys(restarted),[damageKey(near)])
+
+  const waiting=fresh()
+  waiting.sync([])
+  now+=20000
+  waiting.frame({...player,x:19} as typeof player)
+  assert.deepEqual(keys(waiting),[damageKey(near)],'never beside the player')
+  waiting.frame(player)
+  assert.deepEqual(keys(waiting),[])
+})
+
 test('the opening in a mesh fence stops at the neighbouring panel',()=>{
   const record:MapDetail={id:'test',kind:'fence',p:[[0,0],[5,0]]}
   const scene=new DamageScene(()=>{}),group=new T.Group()

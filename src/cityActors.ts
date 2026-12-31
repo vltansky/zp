@@ -15,6 +15,7 @@ import type {PeerCraft} from './craft.ts'
 import {fillSeats} from './driverSeat.ts'
 import type {Surface} from './vehiclePose.ts'
 import {peerContact,peerLamps,peerWheels} from './peerCars.ts'
+import {catchUp,coast,heir,heldUntil,returnRange} from './heldPeers.ts'
 import {carBlend,predict,sideCorrection,track,type Motion} from './sampleMotion.ts'
 import {peerDrive} from './peerDrive.ts'
 import {closest,enamelOf,fullPeers,guestWalker,poseCar,standInCar,standIns,walkGuest,type StandInCar} from './peerCrowd.ts'
@@ -86,6 +87,11 @@ type Actor={
   motion:Motion,pitch:number,roll:number,power:number,near?:boolean
   // A remote player's glass at a terrace table and the counts replayed.
   drink?:ReturnType<typeof cafeDrink>,sip?:number,cheer?:number
+  // The connection is gone: a picture easing to a stop, under a key of its own.
+  held?:{name:string;text:string;role?:Role;old:boolean;until:number;since:number;speed:number
+    at:ReturnType<typeof coast>;dive:number;lean:number}
+  // Back again, and still some way from where the held picture stood.
+  catching?:boolean
 }
 export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D[],source:T.Object3D,clips:T.AnimationClip[],
   blocked:(x:number,z:number,r:number)=>boolean,
@@ -169,16 +175,90 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
   // Half of this player's round trip, ms. Set each frame, used on arrival.
   let lag=0
   const wall=(x:number,z:number)=>blocked(x,z,.4)
+  // Players shown when the connection closed, and the code their passengers use for this one.
+  let most=0,serial=0,mine=NaN
+  function rekey(key:string,name:string,a:Actor){
+    actors.delete(key)
+    actors.set(name,a)
+    const tag=labels.get(key)
+    if(tag){labels.delete(key);labels.set(name,tag)}
+  }
+  // Guest names may pass to other people while nobody listens, so held players
+  // leave the names free. They stay until `welcome` or `clear`.
+  function hold(self:string,now:number){
+    removeLabel(self)
+    mine=code(self)
+    for(const [name,a] of [...actors]){
+      if(a.held)continue
+      const {x,y,z}=a.position,m=a.motion
+      a.held={name,text:display(name),role:badges.get(name),old:false,until:Infinity,since:now,speed:Math.hypot(m.vx,m.vz),
+        at:coast({x,y,z,yaw:a.yaw},m,now,a.pose.hull?undefined:wall),dive:a.drive?.dive??0,lean:a.drive?.lean??0}
+      a.drive=a.catching=undefined
+      a.motion={at:now,gap:0,vx:0,vy:0,vz:0,spin:0}
+      rekey(name,'~'+ ++serial,a)
+    }
+    for(const name of [...labels.keys()])if(!actors.has(name))removeLabel(name)
+    most=actors.size
+  }
+  // This page is back. `same` room: names still mean the same people. `stay`:
+  // so does this player's, and a shared ride goes on.
+  function welcome(now:number,same:boolean,stay:boolean,driver?:string){
+    const waiting=[...actors].filter(([,a])=>a.held)
+      .sort(([,a],[,b])=>cam.position.distanceToSquared(b.position)-cam.position.distanceToSquared(a.position))
+    for(const [i,[key,a]] of waiting.entries()){
+      const h=a.held!
+      // Their vehicle, or their seat, is this player's own from now on.
+      if(!stay&&!h.old&&(h.name===driver||a.pose.ride?.code===mine)){leave(key);continue}
+      if(!same)h.old=true
+      if(h.until===Infinity)h.until=heldUntil(h.since,now,i/waiting.length)
+    }
+  }
+  function drop(name?:string){
+    for(const [key,a] of actors)if(a.held&&(name===undefined||!a.held.old&&a.held.name===name))leave(key)
+  }
+  function* waiting(){
+    for(const [key,{held:h,pose,position:{x,z}}] of actors)
+      if(h)yield [key,{name:h.name,pose,x,z,speed:h.speed,since:h.since,old:h.old}] as const
+  }
+  // The held picture of a player who has just reported, now theirs again.
+  function returned(name:string,p:Rider,now:number){
+    const key=heir(waiting(),name,p,now),a=key===undefined?undefined:actors.get(key)
+    if(!a){
+      // Never keep more bodies than the crowd had before the outage.
+      if(actors.size<most)return
+      let last:string|undefined,range=-1
+      for(const [key,a] of actors)if(a.held){
+        const d=cam.position.distanceToSquared(a.position)
+        if(d>range){range=d;last=key}
+      }
+      if(last!==undefined)leave(last)
+      return
+    }
+    if(a.pose.model!==p.model||a.pose.hull?.kind!==p.hull?.kind){leave(key!);return}
+    rekey(key!,name,a)
+    a.held=a.brakeUntil=undefined
+    a.pose=p
+    a.motion={at:now,gap:0,vx:0,vy:0,vz:0,spin:0}
+    // Counters went on meanwhile. Do not replay a toast from the gap.
+    a.sip=p.sip;a.cheer=p.cheer
+    point.set(p.x,p.y,p.z)
+    a.catching=point.distanceTo(a.position)<=(p.hull?400:returnRange)
+    if(!a.catching){a.position.copy(point);a.yaw=p.yaw}
+    return a
+  }
   function receive(name:string,p:Rider){
-    let actor=actors.get(name)
-    if(actor&&p.seq<=actor.pose.seq)return
+    const back=actors.has(name)?undefined:returned(name,p,performance.now())
+    let actor=back??actors.get(name)
+    if(!back&&actor&&p.seq<=actor.pose.seq)return
     const target=new T.Vector3(p.x,p.y,p.z)
-    if(actor&&(actor.pose.model!==p.model||actor.pose.hull?.kind!==p.hull?.kind||p.jump||target.distanceTo(actor.position)>(p.hull?400:24))){
+    const limit=p.hull?400:actor?.catching?returnRange:24
+    if(!back&&actor&&(actor.pose.model!==p.model||actor.pose.hull?.kind!==p.hull?.kind||p.jump||target.distanceTo(actor.position)>limit)){
       leave(name)
       actor=undefined
     }
     const now=performance.now()
-    if(actor){
+    // Whoever is back is already placed.
+    if(actor&&!back){
       // The relay repeats far players only every two seconds, and aircraft are seen from there.
       const speed=Math.hypot(actor.motion.vx,actor.motion.vz)
       track(actor.motion,actor.pose,p,now,p.hull?3.5:1.5)
@@ -187,14 +267,14 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       if(p.model>=0&&p.braking===undefined&&m.gap>0&&m.gap<=.2&&speed-Math.hypot(m.vx,m.vz)>2.5*m.gap)
         actor.brakeUntil=now+180
       actor.pose=p
-    }else actors.set(name,actor={pose:p,position:target,yaw:p.yaw,motion:{at:now,gap:0,vx:0,vy:0,vz:0,spin:0},
+    }else if(!actor)actors.set(name,actor={pose:p,position:target,yaw:p.yaw,motion:{at:now,gap:0,vx:0,vy:0,vz:0,spin:0},
       pitch:p.hull?.pitch??0,roll:p.hull?.roll??0,power:p.hull?.power??0})
     if(p.model>=0&&p.go){
       const {x,y,z}=actor.position
       ;(actor.drive??=peerDrive(wall)).receive(p,actor.motion,now,lag,{x,y,z,yaw:actor.yaw})
     }else actor.drive=undefined
   }
-  let display=(name:string)=>name,held:ReadonlyMap<string,Role>=new Map()
+  let display=(name:string)=>name,badges:ReadonlyMap<string,Role>=new Map()
   const point=new T.Vector3()
   // Names of passengers stack in rows above the driver's.
   function label(name:string,pos:T.Vector3,height:number,line?:string,row=0,reach=35){
@@ -208,9 +288,9 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       document.getElementById('ui')!.append(tag)
       labels.set(name,tag)
     }
-    const text=display(name)
+    const held=actors.get(name)?.held,text=held?held.text:display(name)
     if(tag.lastChild!.textContent!==text)tag.lastChild!.textContent=text
-    markRole(tag,held.get(name))
+    markRole(tag,held?held.role:badges.get(name))
     const bubble=tag.firstElementChild as HTMLElement
     if(bubble.textContent!==(line??''))bubble.textContent=line??''
     point.copy(pos)
@@ -246,7 +326,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
   // Returns how many other players are drawn within sight.
   function frame(dt:number,frameAt:number,ownLag:number,lines:Map<string,string>,self:string,bodies:ReadonlyMap<string,Rider>,me:T.Vector3,height:number,shown:boolean,driver?:string,showName?:(name:string)=>string,roles?:ReadonlyMap<string,Role>){
     if(showName)display=showName
-    if(roles)held=roles
+    if(roles)badges=roles
     cam.updateMatrixWorld()
     for(const tag of labels.values())tag.hidden=true
     if(self&&shown&&lines.has(self))label(self,me,height,lines.get(self))
@@ -254,12 +334,23 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     lag=ownLag
     const now=performance.now()
     let riding=false,near=0
+    for(const [key,a] of actors)if(a.held&&now>=a.held.until)leave(key)
+    const isDriver=(name:string,{held:h}:Actor)=>driver!==undefined&&(h?!h.old&&h.name===driver:name===driver)
+    const said=(name:string,{held:h}:Actor)=>h?self?undefined:lines.get(h.name):lines.get(name)
+    // Held passengers sit with held drivers of the same room, live ones with live.
+    const together=(a:Actor,b:Actor)=>a.held?.old===b.held?.old
+    function seated(name:string,a:Actor){
+      if(!a.held)return aboard(bodies,name).map(o=>o.place)
+      const wanted=code(a.held.name),list:number[]=[]
+      for(const b of actors.values())if(b.pose.ride?.code===wanted&&together(a,b))list.push(b.pose.ride.place)
+      return list
+    }
     full=0
     standIns.reset()
     nearest.reset()
     for(const [name,a] of actors){
       riding||=!!a.pose.ride
-      if(a.pose.ride||a.pose.hull||name===driver)continue
+      if(a.pose.ride||a.pose.hull||isDriver(name,a))continue
       const range=cam.position.distanceToSquared(a.position)
       if(range<=sight)nearest.offer(a,range)
     }
@@ -276,14 +367,20 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
         a.drink?.stand()
         continue
       }
-      const p=a.pose,ahead=a.drive?.frame(dt,frameAt)??predict(a.motion,p,p.model>=0?frameAt:now,p.model>=0)
+      const p=a.pose,h=a.held,ahead=h?.at(now)??a.drive?.frame(dt,frameAt)??predict(a.motion,p,p.model>=0?frameAt:now,p.model>=0)
       const gap=Math.hypot(ahead.x-a.position.x,ahead.z-a.position.z)
-      const blend=a.drive?1:p.model>=0?carBlend(a.motion,dt,gap):1-Math.exp(-dt*(p.hull&&a.motion.gap>1?2:16))
+      let blend=h||a.drive?1:p.model>=0?carBlend(a.motion,dt,gap):1-Math.exp(-dt*(p.hull&&a.motion.gap>1?2:16))
+      if(a.catching){
+        // Exact motion pays the distance back by itself, so `gap` says nothing there.
+        if(a.drive?Math.hypot(p.x-a.position.x,p.z-a.position.z)<20:gap<1)a.catching=false
+        else if(!a.drive)blend=catchUp(blend,gap,Math.hypot(a.motion.vx,a.motion.vz),dt)
+      }
+      if(h){h.dive*=Math.exp(-dt*4);h.lean*=Math.exp(-dt*4)}
       const distance=gap*blend
       const oldX=a.position.x,oldZ=a.position.z
       a.position.lerp(point.set(ahead.x,ahead.y,ahead.z),blend)
       const turn=Math.atan2(Math.sin(ahead.yaw-a.yaw),Math.cos(ahead.yaw-a.yaw))*blend
-      if(p.model>=0&&!a.drive){
+      if(p.model>=0&&!a.drive&&!h){
         const heading=a.yaw+turn*.5
         const side=sideCorrection(a.motion,p.yaw,heading,a.position.x-oldX,a.position.z-oldZ,dt,frameAt)
         a.position.x+=side*Math.cos(heading)
@@ -291,22 +388,22 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       }
       a.yaw+=turn
       const close=cam.position.distanceToSquared(a.position)<=sight
-      if(close&&!a.near)arrived++
+      if(close&&!a.near&&!h)arrived++
       a.near=close
-      if(name===driver){
+      if(isDriver(name,a)){
         if(a.car)a.car.visible=false
-        label(name,me,height,lines.get(name))
+        label(name,me,height,said(name,a))
         continue
       }
-      const inside=riding&&(p.hull||p.model>=0)?aboard(bodies,name).map(o=>o.place):empty
+      const inside=riding&&(p.hull||p.model>=0)?seated(name,a):empty
       if(p.hull){
         const {kind,index,landed,pitch,roll,power}=p.hull,{motion:m}=a,sin=Math.sin(a.yaw),cos=Math.cos(a.yaw)
         if(a.person)a.person.mesh.visible=false
-        if(close)near++
+        if(close&&!h)near++
         vessels.push({kind,index,landed,pitch:a.pitch=mix(a.pitch,pitch,blend),roll:a.roll=mix(a.roll,roll,blend),
           power:a.power=mix(a.power,power,blend*.3),x:a.position.x,y:a.position.y,z:a.position.z,yaw:a.yaw,
-          speed:m.vx*sin-m.vz*cos,turn:m.spin,places:inside})
-        label(name,a.position,tall(p),lines.get(name),0,reach(p))
+          speed:m.vx*sin-m.vz*cos,turn:m.spin,places:inside,...h&&{held:true}})
+        label(name,a.position,tall(p),said(name,a),0,reach(p))
         continue
       }
       if(!close){
@@ -315,11 +412,11 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
         if(a.drink)a.drink.group.visible=false
         continue
       }
-      near++
+      if(!h)near++
       let model:T.Object3D
       const seat=p.model<0?seatAtPose(seats,p):undefined
       const whole=nearest.has(a)&&(warmup?.ready(p.model<0?source:cars[p.model])??true)
-      if(whole){full++;a.spot=undefined}
+      if(whole){if(!h)full++;a.spot=undefined}
       // A stand-in shows from the next frame. The body stays for this one, so
       // the player never blinks out between the two.
       else if(a.spot)release(a)
@@ -340,7 +437,9 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
         model=a.car
         // A clone starts in this player's own colour and wheels.
         if(!a.unfade)paintCar(model,hexOf(p.coat??0))
-        if(p.ghost||staleCar(now,a.motion.at)){if(a.unfade||fadeReady(p.model))a.unfade??=fadeCar(model)}
+        // Silence says nothing about a held driver: leave the car as it was.
+        if(h){/* As it was. */}
+        else if(p.ghost||staleCar(now,a.motion.at)){if(a.unfade||fadeReady(p.model))a.unfade??=fadeCar(model)}
         else if(a.unfade){a.unfade();a.unfade=undefined}
         const metres=(a.position.x-oldX)*Math.sin(a.yaw)-(a.position.z-oldZ)*Math.cos(a.yaw)
         a.wheels!(metres,dt,p,a.motion,a.drive)
@@ -355,9 +454,10 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
           contact??=peerContact(scene)
           contact.add(model,a.position,a.yaw,p.model,road,!!a.unfade)
         }
-        if(a.drive){
-          if(p.model){model.rotation.x+=a.drive.dive;model.rotation.z+=a.drive.lean}
-          if(p.skid&&trace&&!a.unfade&&cam.position.distanceToSquared(a.position)<80*80)skidMark(a,p.model,p.skid)
+        const body=h??a.drive
+        if(body){
+          if(p.model){model.rotation.x+=body.dive;model.rotation.z+=body.lean}
+          if(!h&&p.skid&&trace&&!a.unfade&&cam.position.distanceToSquared(a.position)<80*80)skidMark(a,p.model,p.skid)
         }
         lights??=peerLamps(scene)
         lights.add(model,p.model,p.braking??now<(a.brakeUntil??0))
@@ -417,7 +517,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
           a.hat.visible=true
         }
       }
-      label(name,a.position,tall(p),lines.get(name))
+      label(name,a.position,tall(p),said(name,a))
     }
     contact?.flush()
     lights?.flush()
@@ -429,11 +529,12 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       if(!ride)continue
       const row=(rows.get(ride.code)??0)+1
       rows.set(ride.code,row)
-      const own=ride.code===code(self)||driver!==undefined&&ride.code===code(driver)
-      if(own){label(name,me,height,lines.get(name),row);continue}
-      for(const [other,b] of actors)if(!b.pose.ride&&code(other)===ride.code){
+      const own=(a.held?!a.held.old&&ride.code===mine:ride.code===code(self))||
+        !a.held?.old&&driver!==undefined&&ride.code===code(driver)
+      if(own){label(name,me,height,said(name,a),row);continue}
+      for(const [other,b] of actors)if(!b.pose.ride&&together(a,b)&&code(b.held?.name??other)===ride.code){
         a.position.copy(b.position)
-        label(name,b.position,tall(b.pose),lines.get(name),row,reach(b.pose))
+        label(name,b.position,tall(b.pose),said(name,a),row,reach(b.pose))
         break
       }
     }
@@ -444,7 +545,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     const m=actors.get(name)?.motion
     return m&&performance.now()-m.at<1000?Math.hypot(m.vx,m.vz):0
   }
-  return {group,receive,frame,leave,pace,swimmers,
+  return {group,receive,frame,leave,hold,welcome,drop,pace,swimmers,
     drawn:()=>full,arrived:()=>arrived,
     // Where a car is drawn now, ahead of its last report.
     place(name:string){
