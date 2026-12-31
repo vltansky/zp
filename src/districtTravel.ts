@@ -2,13 +2,13 @@ import {size} from './grid.ts'
 
 type Tile={i:number;j:number}
 type Region=(i:number,j:number)=>string
-const support=2
+export const districtSupport=2
 export const mapApproach=120
 export const landingTolerance=28
 // Include the three-circle car hull and the street fixtures whose owner
 // page is across a seam.
 export const landingCollisionReach=landingTolerance+5
-export const landingPackRadius=support+1
+export const landingPackRadius=districtSupport+1
 const mapPackRadius=landingPackRadius+Math.ceil(mapApproach/size)
 
 export function predictedTile(x:number,z:number,vx:number,vz:number):Tile|undefined{

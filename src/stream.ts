@@ -109,9 +109,9 @@ export class District{
     if(this.predicting||now<this.predictionAfter)return
     this.predictionAfter=now+200
     const tile=predictedTile(x,z,vx,vz)
-    if(!tile||region(tile.i,tile.j)===region(Math.floor(x/size),Math.floor(z/size)))return
+    if(!tile)return
     // A single speculative district leaves connections for the visible queue.
-    const waiting=this.packs.request(tile,0)
+    const waiting=this.packs.prefetch(tile)
     if(!waiting)return
     this.predicting=true
     const done=()=>{this.predicting=false}

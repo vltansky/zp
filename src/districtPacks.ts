@@ -1,3 +1,4 @@
+import {districtSupport} from './districtTravel.ts'
 import {applyGeometry,type GeometryPatch} from './districtGeometry.ts'
 import type {Footprint} from './districtBuildings.ts'
 import type {Building} from './types.ts'
@@ -64,14 +65,22 @@ export class DistrictPacks{
   }
   // The worker and renderer can keep building ready pages while one
   // district is still downloading. Do not allocate promises in that loop.
-  ready({i,j}:Tile,radius=2){
+  ready({i,j}:Tile,radius=districtSupport){
     for(let x=east(i-radius);x<=east(i+radius);x++)for(let z=south(j-radius);z<=south(j+radius);z++){
       if(this.missing.has(x+'_'+z))return false
     }
     return true
   }
   // Include neighbouring crowns used for wear, ground cover and stem clearance.
-  request({i,j}:Tile,radius=2){
+  request(tile:Tile,radius=districtSupport){
+    return this.load(tile,radius,false)
+  }
+  // The collision margin reaches a new district before the player's tile
+  // changes owners. Limit the prediction to one pending download.
+  prefetch(tile:Tile){
+    return this.load(tile,districtSupport,true)
+  }
+  private load({i,j}:Tile,radius:number,speculative:boolean){
     if(!this.missing.size)return
     let waits:Promise<void>[]|undefined
     for(let x=east(i-radius);x<=east(i+radius);x++)for(let z=south(j-radius);z<=south(j+radius);z++){
@@ -89,6 +98,7 @@ export class DistrictPacks{
         // A background miss retries on demand, without a per-frame retry storm.
         void work.catch(()=>setTimeout(()=>this.pending.delete(id),2000))
       }
+      if(speculative)return work
       ;(waits??=[]).push(work)
     }
     if(!waits)return
