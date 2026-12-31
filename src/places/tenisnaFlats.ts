@@ -8,7 +8,8 @@ import {flats} from './scenery/tenisnaPlan.ts'
 // Both long walls facing Tenisna are retail at grade. The residential
 // entrance moves to the yard. Bay widths and door positions are estimates.
 const mixed:BuildingHooks={facade({b,building,ring,top,y,bottom,lod,elevation}){
-  if(ring.length!==4||building.levels&&building.levels!==2)return false
+  const levels=building.levels
+  if(ring.length!==4||levels!==3)return false
   roofline(b,building,ring,top,0x8b7d6e)
   const trim=0xe1dacf
   for(const [i,a] of ring.entries()){
@@ -16,14 +17,14 @@ const mixed:BuildingHooks={facade({b,building,ring,top,y,bottom,lod,elevation}){
     const front=a===building.p[0],yard=a===building.p[2]
     const grade=(x:number)=>elevation(f.x+f.u*x,f.z+f.v*x)
     f.panel(w/2,bottom,w,y+.48-bottom,0,0x746c63,b.basement)
-    f.panel(w/2,y+.48,w,top-y-.48,0,building.number?0xb7977c:0xb7a088,b.stucco)
+    f.panel(w/2,y+.48,w,top-y-.48,0,building.number?0xb7977c:0xb7a088,b.brick)
     f.box(w/2,top-.23,w+.21,.26,.24,.25,trim)
     const count=yard||front?9:3
     for(let j=0;j<count;j++){
       const x=w*(j+.5)/count
-      for(const row of front?[1]:[0,1]){
+      for(let row=front?1:0;row<levels;row++){
         if(yard&&!row&&j===4)continue
-        const h=y+row*(top-y)/2+.97
+        const h=y+row*(top-y)/levels+.97
         f.roomWindow(x,h,1.54,1.68,.041,(j+i+row*3)%12,trim)
         if(!lod)f.box(x,h-.06,1.71,.07,.18,.19,trim)
       }

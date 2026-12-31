@@ -12,11 +12,15 @@ const {world,city}=surveyWorld
 const building=world.city.buildings.find(b=>b.id===palace)!
 const at=(s:number,d:number):Point=>[2871.67+.921755*s+.387773*d,-5047.32-.387773*s+.921755*d]
 
-test('only the Tenisna hall acquires three storeys from the photographed facade',()=>{
+test('the Tenisna hall and the three photographed houses acquire three storeys',()=>{
   const patched=withTenisna(city)
   assert.equal(patched,withTenisna(patched))
   assert.equal(patched.buildings.find(b=>b.id===arcade)?.levels,2)
-  for(const [i,b] of city.buildings.entries())if(b.id!==palace&&b.id!==supermarket&&b.id!==market)assert.equal(patched.buildings[i],b)
+  const houses=new Set([311086320,311086418,311086585])
+  for(const [i,b] of city.buildings.entries()){
+    if(houses.has(b.id))assert.deepEqual(patched.buildings[i],{...b,levels:3,material:'brick',roof:'hipped'})
+    else if(b.id!==palace&&b.id!==supermarket&&b.id!==market)assert.equal(patched.buildings[i],b)
+  }
   assert.equal(building.number,'42/50')
   const style=buildingStyle(building)
   assert.equal(style.levels,3)

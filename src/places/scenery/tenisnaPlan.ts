@@ -21,6 +21,12 @@ export function withTenisna(city:City):City{
     }
     const atb=b.id===supermarket&&b.p.length===4
     const mixed=flats.includes(b.id)&&b.p.length===4
+    // Three brick storeys facing the palace, including the shop floor.
+    // The map gives 4 and 6 two storeys and leaves 10 uncounted.
+    if((mixed||b.id===311086320)&&b.p.length===4&&(b.levels!==3||b.material!=='brick'||!b.roof)){
+      if(buildings===city.buildings)buildings=buildings.slice()
+      buildings[i]={...b,levels:3,material:'brick',roof:b.roof??'hipped'}
+    }
     if(!mixed&&!atb&&(b.id!==arcade||b.p.length!==6))continue
     if(atb&&b.type==='yes'){
       if(buildings===city.buildings)buildings=buildings.slice()

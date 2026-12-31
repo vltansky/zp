@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {surveyWorld} from './surveyWorld.ts'
 import {importSource} from './mount.mjs'
 import {shopfronts} from '../src/storefronts.ts'
+import {roofDeck,roofTop} from '../src/roofTops.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {arcade,supermarket} from '../src/places/scenery/tenisnaPlan.ts'
 import {inArea} from '../src/geography.ts'
@@ -48,17 +49,31 @@ test('one entrance and five unsigned shops face Tenisna, only ATB has roof aeria
   }
 })
 
+test('all three photographed houses across from the palace have three brick storeys under a pitched roof',()=>{
+  for(const id of [311086320,311086418,311086585]){
+    const b=world.city.buildings.find(b=>b.id===id)!
+    const roof=roofTop(world,b)
+    assert.equal(roof.style.levels,3,String(id))
+    assert.ok(roof.style.brick&&roof.pitched,String(id))
+    assert.equal(roofDeck(b,roof),undefined,String(id))
+    assert.deepEqual(b.p,city.buildings.find(raw=>raw.id===id)!.p)
+  }
+})
+
 test('the two mixed houses have separate shop doors facing Tenisna and one stair in each yard',async()=>{
   const {packedWorld:{world}}=await import('./packedWorld.ts')
   const {sample}=await loadFacade()
   for(const id of [311086585,311086418]){
     const b=world.city.buildings.find(b=>b.id===id)!
     const apron=world.city.areas.find(a=>a.id===-id)!
-    assert.equal(buildingStyle(b).levels,2)
+    assert.equal(buildingStyle(b).levels,3)
     assert.equal(shopfronts.get(b)?.size??0,0)
     for(const lod of [0,1,2]){
-      const {ok,doors}=sample(b,undefined,lod)
+      const {ok,doors,rows}=sample(b,undefined,lod)
       assert.ok(ok)
+      // Nine bays along each long wall, three on each end. Shops replace
+      // the front row and the stair takes one window on the yard side.
+      assert.deepEqual(rows,[14,24,24],id+' lod '+lod)
       assert.equal(doors.length,lod?1:6)
       let stairs=0
       for(const {kind,name,x,z,nx,nz} of doors){
@@ -78,6 +93,7 @@ test('the two mixed houses have separate shop doors facing Tenisna and one stair
 
 function loadFacade(){
   return importSource(`
+    import {buildingStyle} from './src/buildingStyle.ts'
     import {doorways} from './src/doorways.ts'
     import {buildingHooks} from './src/places/registry.ts'
     import {batches} from './src/masonry.ts'
@@ -86,9 +102,13 @@ function loadFacade(){
       const b=batches(),doors=[]
       doorways.set(b,doors)
       if(fronts)shopfronts.set(building,fronts)
+      const {levels,rise}=buildingStyle(building)
       const ok=buildingHooks.get(building.id).facade({b,building,ring:clockwise(building.p),
-        bottom:-1,y:0,top:7.54,elevation:()=>0,lod})
+        bottom:-1,y:0,top:levels*rise+.66,elevation:()=>0,lod})
       const peak=Math.max(...b.plain.positions.filter((_,i)=>i%3===1))
-      return {ok,doors,peak}
+      // Count the four-vertex residential panes, excluding glazed shop doors.
+      const rows=Array(levels).fill(0),glass=b.glass.positions
+      for(let i=1;i<glass.length;i+=12)if(Math.abs(glass[i+6]-glass[i]-1.68)<.01)rows[Math.floor(glass[i]/rise)]++
+      return {ok,doors,peak,rows}
     }`)
 }

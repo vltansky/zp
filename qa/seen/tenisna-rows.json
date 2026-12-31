@@ -1,0 +1,20 @@
+{
+ "batch": "tenisna-rows",
+ "date": "2026-12-31",
+ "pick": "player",
+ "source": "Wikimapia, NickSharov (2016) and zugunder (2018)",
+ "rights": "Reference only. No photographs stored in the repository.",
+ "captured": "2016-05",
+ "note": "docs/places/tenisna-flats.md",
+ "items": [
+  {"way":311086585,"fact":"levels","value":3,"captured":"2016-05","source":"https://photos.wikimapia.org/p/00/05/50/12/63_full.jpg","note":"№10. Три ряда окон во дворе, над ними карниз и слуховое окно."},
+  {"way":311086585,"fact":"wall","value":"brick","captured":"2016-05","source":"https://photos.wikimapia.org/p/00/05/50/12/63_full.jpg","note":"Открытая кирпичная кладка на жилых этажах."},
+  {"way":311086585,"fact":"entrances","value":null,"captured":"2016-05","source":"https://photos.wikimapia.org/p/00/05/50/12/63_full.jpg","note":"На фото не видна вся дворовая сторона. Число жилых подъездов неизвестно."},
+  {"way":311086418,"fact":"levels","value":3,"captured":"2018-09","source":"https://photos.wikimapia.org/p/00/06/98/41/58_full.jpg","note":"№6. Три этажа над цоколем. На уличном снимке 2717250 видны магазины и два жилых ряда."},
+  {"way":311086418,"fact":"wall","value":"brick","captured":"2018-09","source":"https://photos.wikimapia.org/p/00/06/98/41/58_full.jpg","note":"Открытая кирпичная кладка на жилых этажах."},
+  {"way":311086418,"fact":"entrances","value":null,"captured":"2018-09","source":"https://photos.wikimapia.org/p/00/06/98/41/58_full.jpg","note":"На фото не видна вся дворовая сторона. Число жилых подъездов неизвестно."},
+  {"way":311086320,"fact":"levels","value":3,"captured":"2018-09","source":"https://photos.wikimapia.org/p/00/06/98/41/50_full.jpg","note":"№4. Два ряда над помещением с витринами. Фронтон выше третьего ряда."},
+  {"way":311086320,"fact":"wall","value":"brick","captured":"2018-09","source":"https://photos.wikimapia.org/p/00/06/98/41/50_full.jpg","note":"Открытая кирпичная кладка на жилых этажах."},
+  {"way":311086320,"fact":"entrances","value":null,"captured":"2018-09","source":"https://photos.wikimapia.org/p/00/06/98/41/50_full.jpg","note":"На фото не видна вся дворовая сторона. Число жилых подъездов неизвестно."}
+ ]
+}
