@@ -72,7 +72,7 @@ export default {
   'нікнейм, аватар і ваш вхід у гру':'your nickname, avatar and sign-in',
   'прогрес, досягнення й точку старту':'progress, achievements and start point',
   'фото в хмарі та публічні посилання на них':'cloud photos and their public links',
-  'ваше посилання для друзів і лічильники запрошень':'your invite link and invitation totals',
+  'ваше посилання для друзів, лічильники запрошень і години VIP':'your invite link, invitation totals and VIP hours',
   'Гостьовий прогрес і фото на цьому пристрої залишаться. Надіслані запити на зміни не пов’язані з обліковим записом.':'Guest progress and photos on this device stay. Change requests you sent are not linked to your account.',
   'Розумію, що скасувати це неможливо':'I understand this cannot be undone',
   'Видалити назавжди':'Delete for good',

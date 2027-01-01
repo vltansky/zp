@@ -95,6 +95,8 @@ export async function report(store, now = Date.now(), limit = 30) {
 // balance outside the editable profile and derive grants instead of adding
 // hours on every visit. Only a play report can change the amount spent.
 const rewardKey = member => member + '-vip'
+/** Both rows of the balance, for account deletion. */
+export const rewardKeys = member => [rewardKey(member), rewardKey(member) + '-usage']
 export async function balance(store, member, played, now = Date.now()) {
   const key = rewardKey(member)
   const row = await store.get(key)
