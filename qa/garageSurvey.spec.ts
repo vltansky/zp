@@ -74,3 +74,16 @@ test('stepped row keeps the same endpoints and uphill headroom on each shell',()
     assert.ok(garageTop(s,height,0)>=height(0,mid)+2.48)
   }
 })
+
+test('the cooperative at Dniprovski Porohy 29-А keeps all mapped ground plans',()=>{
+  const {world}=packedWorld
+  const rows=world.city.buildings.filter(b=>b.name==='Гаражний кооператив')
+  assert.deepEqual(rows.map(b=>b.id).sort(),[475887378,475887380,475887381])
+  for(const row of rows){
+    assert.equal(row.type,'garages')
+    assert.equal(buildingStyle(row).levels,1)
+    assert.deepEqual(row.p,surveyCity.buildings.find(b=>b.id===row.id)!.p)
+    const x=row.p.reduce((s,p)=>s+p[0],0)/row.p.length,z=row.p.reduce((s,p)=>s+p[1],0)/row.p.length
+    assert.ok(world.wall(x,z,.5))
+  }
+})

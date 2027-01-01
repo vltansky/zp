@@ -34,6 +34,9 @@ const garages:Building={id:-10944286301,type:'garages',levels:1,height:2.85,gara
 export function withSingleStoreyServices(city:City):City{
   let corner=false,market=false,west=false,east=false,bar=false,opposite=false,row=false
   const buildings=city.buildings.map(b=>{
+    // Dniprovski Porohy 29-А. All three cooperative rows carry building=yes.
+    if((b.id===475887378||b.id===475887380||b.id===475887381)&&b.type==='yes'&&!b.levels&&!b.height)
+      return {...b,type:'garages',levels:1,height:2.85,roof:'flat'}
     if(b.id===355344463)west=true
     if(b.id===355344458)east=true
     if(b.id===pidrizka.id)bar=true
