@@ -7,7 +7,15 @@ import {targets} from './shopTargets.mjs'
 
 const [out='dist/displays',game,...layouts]=process.argv.slice(2)
 const requested=new Set(layouts.length?layouts:interiors.slice(kinds.length))
-const rows=targets.filter(t=>!t.owned&&!t.period&&!t.surveyed&&requested.has(interiors[t.cell]))
+// A building can have several windows of the same layout without individual
+// node IDs. Allocate names in survey order before pages split the work.
+const counts=new Map()
+const rows=targets.filter(t=>!t.owned&&!t.period&&!t.surveyed&&requested.has(interiors[t.cell])).map(t=>{
+  const base=interiors[t.cell]+'-'+(t.node??t.id)+(t.bay!=null?'-'+t.bay:'')
+  const n=(counts.get(base)??0)+1
+  counts.set(base,n)
+  return {t,id:n===1?base:base+'-view'+n}
+})
 assert.ok(rows.length>0,'No mapped fronts for the selected layouts')
 const maxPages=Number(process.env.ZP_SURVEY_PAGES??1)
 assert.ok(Number.isSafeInteger(maxPages)&&maxPages>0,'ZP_SURVEY_PAGES must be a positive integer')
@@ -28,8 +36,7 @@ await browserTurns('retailSurvey',rows,batch=>withBrowser(async browser=>{
         const item=items.next()
         if(item.done)break
         // Reserve the report position before any await. Pages can finish out of order.
-        const t=item.value,index=nextIndex++
-        const id=interiors[t.cell]+'-'+(t.node??t.id)+(t.bay!=null?'-'+t.bay:'')
+        const {t,id}=item.value,index=nextIndex++
         await page.evaluate(async t=>{
           const {city,world,player,jump,stats,district}=sim
           // Web builds stream collision data. Until it arrives player.free
