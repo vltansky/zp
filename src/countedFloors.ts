@@ -6,6 +6,7 @@ import {borodynskyiCounts} from './borodynskyiPanels.ts'
 // hidden and what stays open are in docs/floor-guess.md.
 export const countedFloors=new Map<number,number>([
   ...borodynskyiCounts.map(id=>[id,9] as const),
+  [117092392,13], // Патріотична, 82 (docs/places/patriotychna-82.md)
   [1453778289,4], // Жаботинського, 20
   [311086781,9],[311086518,10],[311086646,10],[311086705,1], // Платона Майбороди (docs/places/maiborody.md)
   [515730679,4],  // 19, in the yard behind Жаботинського, 17 and 21

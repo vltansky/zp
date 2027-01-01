@@ -122,6 +122,7 @@
 - [Отмеченные места по панорамам августа 2016 года](panorama-corners.md)
 - [Парковки и аллея фонтанов](parking-fountain-alley.md)
 - [Тротуары и подходы к витринам](pavements-shopfronts.md)
+- [Патріотична, 82](patriotychna-82.md)
 - [EVA на Павлокічкаській, 15](pavlokichkaska-eva.md)
 - [Павлокічкаська, 25, 29 и 31, химчистка и гимназия](pavlokichkaska.md)
 - [Перемоги и соседние кварталы · крыши](peremohy-roofs.md)

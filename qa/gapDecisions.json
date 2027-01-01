@@ -85,6 +85,7 @@
   {"id": 154244035, "name": "Шкільна, 6", "p": [3513, 2557], "status": "drawn", "why": "12 поверхів за адресною карткою, docs/places/shkilna-towers.md"},
   {"id": 154244046, "name": "Українська, 37", "p": [3496, 2607], "status": "drawn", "why": "12 поверхів за адресною карткою, docs/places/shkilna-towers.md"},
   {"id": -15424403501, "name": "Двоповерхова будівля перед вежами на Шкільній", "p": [3552, 2581], "status": "open", "why": "На панорамі 2016 року з перехрестя, межі потребують обміру, docs/places/shkilna-towers.md"},
+  {"id": 117092392, "name": "Патріотична, 82", "p": [2499, 1889], "status": "drawn", "why": "Орієнтовно 13 поверхів за кроком лоджій. #760, docs/places/patriotychna-82.md"},
   {"id": 311086312, "name": "Перспективна, 33", "p": [4225, -4617], "status": "drawn", "why": "Два поверхи. #731, docs/places/perspektyvna-houses.md"},
   {"id": 311086781, "name": "Платона Майбороди, 68", "p": [3363, -4382], "status": "drawn", "why": "Дев’ять поверхів, панелі. #744, docs/places/maiborody.md"},
   {"id": 311086518, "name": "Платона Майбороди, 25-А", "p": [2856, -4248], "status": "drawn", "why": "Десять поверхів, цегла. #745, docs/places/maiborody.md"},

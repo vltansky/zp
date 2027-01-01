@@ -109,6 +109,7 @@ export const photographedWall=new Map<number,BlockWall>([
   [311086781,'panel'],[311086518,'brick'],[311086646,'brick'],[311086705,'brick'], // Платона Майбороди
   [91234924,'brick'],[91234927,'panel'],
   // Blocks from countedFloors.ts, bare brick on the same panoramas.
+  [117092392,'brick'], // Патріотична, 82
   [1453778289,'brick'],[91234453,'brick'],[112577420,'brick'],[143232562,'brick'],[143232568,'brick'],
   [60905870,'brick'],[164033455,'brick'],[196972946,'brick'],[165613417,'brick'],[60905824,'brick'],[60905900,'brick'],
   [60905914,'brick'],[164425767,'brick'],[353766678,'brick'],[279454653,'brick'],[60905942,'render'],

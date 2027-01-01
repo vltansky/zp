@@ -1,0 +1,12 @@
+{
+ "batch": "patriotychna-82",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "Панорами 2016 на Патріотичній, 35.143768 47.833199 і 35.143208 47.833436. docs/places/patriotychna-82.md",
+ "rights": "Building facts only, no images stored.",
+ "captured": "2016",
+ "items": [
+  {"way":117092392,"fact":"levels","value":13,"sure":false,"note":"Оцінка за кроком лоджій над червонуватим першим поверхом. Нижні ряди частково закриті деревами."},
+  {"way":117092392,"fact":"wall","value":"brick","note":"Цегляний торець між двома секціями."}
+ ]
+}
