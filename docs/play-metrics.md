@@ -13,7 +13,9 @@ node qa/telemetrySql.mjs slots zp_play       # в какой колонке ка
 node qa/telemetrySql.mjs sql "SELECT ..."    # свой запрос
 ```
 
-Готовые запросы: `opens`, `faults`, `webgl`, `fps`, `lobby`, `loops`, `android`, `restarts`, `voice`, `funnel`, `builds`, `details`, `ioswebgl`, `androidfps`, `volume`. `--print` показывает SQL без отправки, `--json` отдаёт строки целиком. Данные хранятся три месяца.
+Готовые запросы: `login`, `opens`, `faults`, `webgl`, `fps`, `lobby`, `loops`, `android`, `restarts`, `voice`, `funnel`, `builds`, `details`, `ioswebgl`, `androidfps`, `volume`. `--print` показывает SQL без отправки, `--json` отдаёт строки целиком. Данные хранятся три месяца.
+Запрос `login` считает по сборке и устройству отметки `zp_use` при уходе со страницы: `login:authenticated` — Wix подтвердил вход после возврата, `login:ready` — профиль доступен, `login:panel` — открылась карточка, `login:recovered` — помог автоматический повтор. Карточку можно открыть и без нового входа. В `zp_fault` отделены `wix_session`, `wix_profile` и `wix_photos`. Для сеанса и профиля `resource` содержит этап и длительность в секундах.
+
 
 - База может хранить одну строку за несколько. Число событий — `SUM(_sample_interval)`, сумма поля — `SUM(_sample_interval*doubleN)`. `count()` занижает.
 - Игроков отбирает `blob7='player'`. Проверки — `probe`, автоматический браузер — `automation`.

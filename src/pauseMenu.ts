@@ -1,4 +1,5 @@
 import {tr} from './i18n.ts'
+import {guideUrl} from './aiAssistants.ts'
 import {outbound} from './gameUrl.ts'
 // The pause menu groups controls by purpose. Settings keeps only technical
 // preferences. Weather, places and vehicles each have their own tab.
@@ -42,11 +43,18 @@ export const bindings:[string,[string,string][]][]=[
 // Links under every section. Absolute, so the standalone file opens them too.
 // The donation goes straight to the foundation: this is its own page, checked
 // against look-alikes such as savelife.net.ua. The game takes no money itself.
+declare const __ZP_POLICY__:boolean
+// Both app stores ask for the policy inside the app. accountPage.mjs turns the link on together with the page.
+const policy=typeof __ZP_POLICY__!=='undefined'&&__ZP_POLICY__
+  ?[{icon:'history',label:tr('Політика конфіденційності'),href:'https://www.vltansky.com/zp/privacy/',about:true}] as const:[]
 export const links=[
   {icon:'heart',label:tr('Донат фонду «Повернись живим»'),href:outbound('https://savelife.in.ua/donate/')},
+  // aiContribute.ts opens its sheet instead; the address is the same story in words.
+  {icon:'code',label:tr('Зробити зміну з ChatGPT'),href:guideUrl,id:'aiMenu'},
   {icon:'news',label:tr('Що нового'),href:'https://www.vltansky.com/zp/changelog/',about:true},
   {icon:'send',label:tr('Спільнота в Telegram'),href:'https://t.me/gta_zp',highlighted:true},
-  {icon:'code',label:tr('Код гри на GitHub'),href:'https://github.com/vltansky/zp',about:true}
+  {icon:'code',label:tr('Код гри на GitHub'),href:'https://github.com/vltansky/zp',about:true},
+  ...policy
 ] as const
 
 // Mouse look turns 0.0034 rad per pixel at the default sensitivity.

@@ -1,5 +1,8 @@
-// Google Play needs a public page where a player can delete the account without the app.
-// Both values are shown to everyone. The page is not built until they are filled in.
+import {readFileSync} from 'node:fs'
+
+// Google Play needs a public page where a player can delete the account without the app, and
+// both stores need the privacy policy at a public address. The two values are shown to
+// everyone. Neither page is built until they are filled in.
 export const contact = {developer: '', email: ''}
 
 const file = 'account-deletion/index.html'
@@ -46,12 +49,56 @@ article+article{border-top:1px solid #bdc9c5;margin-top:48px}
 <p>You can delete cloud photos one by one in the Account window and keep the account.</p></article></main></html>`
 }
 
+const policyFile = 'privacy/index.html'
+const draft = new URL('./docs/privacy-policy.md', import.meta.url)
+const inline = text => safe(text)
+  .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+  .replace(/https:\/\/[^\s<),]+[^\s<),.]/g, url => `<a href="${url}">${url}</a>`)
+
+/** The policy from docs/privacy-policy.md without the notes around it, or the choices still open in it. */
+export function policy({developer, email}, text = readFileSync(draft, 'utf8')) {
+  const parts = text.split(/^---$/m).slice(1, 3).map(part => part
+    .replace(/`\[(?:ім'я розробника|developer name)[^\]]*\]`/g, () => developer)
+    .replace(/`\[(?:електронна пошта|email)\]`/g, () => email))
+  const open = [...new Set(parts.join('').match(/`\[[^\]]*\]`/g))]
+  const html = part => part.trim().split(/\n{2,}/).map(block => {
+    const lines = block.split('\n'), [, marks, title] = block.match(/^(#{1,2}) (.+)$/) ?? []
+    if (marks) return `<h${marks.length}>${inline(title)}</h${marks.length}>`
+    if (lines.every(line => line.startsWith('- '))) return `<ul>${lines.map(line => `<li>${inline(line.slice(2))}</li>`).join('')}</ul>`
+    if (lines[0].startsWith('|')) {
+      const row = (line, tag) => `<tr>${line.slice(1, -1).split('|').map(cell => `<${tag}>${inline(cell.trim())}</${tag}>`).join('')}</tr>`
+      return `<table>${row(lines[0], 'th')}${lines.slice(2).map(line => row(line, 'td')).join('')}</table>`
+    }
+    return `<p>${inline(lines.join(' '))}</p>`
+  }).join('\n')
+  return {open, page: `<!doctype html><html lang="uk"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Політика конфіденційності · Запоріжжя</title>
+<style>
+body{margin:0 auto;padding:clamp(20px,6vw,72px) 24px;max-width:760px;background:#f6f4ec;color:#192f35;font:18px/1.5 system-ui;overflow-wrap:anywhere}
+a{color:#12655c}
+h1{font:bold clamp(30px,5vw,46px)/1.15 Georgia;margin:.6em 0}
+h2{font-size:22px;margin:32px 0 8px}
+table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #bdc9c5;padding:8px 12px 8px 0;text-align:left;vertical-align:top}
+article+article{border-top:1px solid #bdc9c5;margin-top:48px}
+</style><nav><a href="/zp/">← Запоріжжя</a> · <a href="#en" lang="en">English</a></nav>
+<main><article>${html(parts[0])}</article>
+<article id="en" lang="en">${html(parts[1])}</article></main></html>`}
+}
+
 export function accountPage(who = contact) {
   const ready = !!(who.developer && who.email)
   return {
     name: 'game-account-page',
+    // The menu of the game links to the policy only when the page exists.
+    config: () => ({define: {__ZP_POLICY__: JSON.stringify(ready && !policy(who).open.length)}}),
     generateBundle() {
-      if (ready) this.emitFile({type: 'asset', fileName: file, source: render(who)})
+      if (!ready) return
+      this.emitFile({type: 'asset', fileName: file, source: render(who)})
+      const {open, page} = policy(who)
+      // A missing policy must not stop a release of the game.
+      if (open.length) console.warn('The privacy policy is not published. Decide in docs/privacy-policy.md: ' + open.join(', '))
+      else this.emitFile({type: 'asset', fileName: policyFile, source: page})
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {

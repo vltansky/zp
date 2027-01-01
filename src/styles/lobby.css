@@ -236,3 +236,20 @@ body>#loading #lobby .poweredBy{left:var(--edge);right:auto;padding:10px 12px 20
 @media(orientation:landscape){#lobby .returning section:not(.open){padding-inline:clamp(9px,1.1vw,18px)}#lobby .returning section:not(.open) .name{font-size:clamp(13.5px,1.55vw,24px)}}
 #lobby .returning section.open:first-child .name{font-size:clamp(34px,4.4vw,64px)}
 @media(orientation:portrait){#lobby .returning section.open{flex-grow:4.8}#lobby .returning section.open:last-child{flex-grow:7.4}}
+#lobby .vip{display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--accent);color:#22170b;font:800 15px/1 system-ui;white-space:nowrap}
+#lobby .vip:hover{background:#ffd06e}
+#lobby .vip span:not(:empty){margin-left:9px;padding-left:9px;border-left:1px solid #22170b55;font:650 14px/1.2 system-ui;font-variant-numeric:tabular-nums}
+[data-lobby=garage] #lobby>.go.unlock{background:var(--accent)}
+@media(orientation:landscape) and (max-width:850px){
+#lobby .tools:has(.vip) .languages [aria-pressed=true]{display:none}
+#lobby .tools:has(.vip) .account{max-width:120px}
+}
+@media(max-width:620px){
+#lobby h1{white-space:normal}
+#lobby .languages [aria-pressed=true]{display:none}
+#lobby .languages button{font-size:0;padding:0 11px}
+#lobby .languages button::before{content:attr(data-short);font-size:13px}
+#lobby .tools:has(.vip){display:grid;grid-template-columns:minmax(0,1fr) auto;width:min(46vw,182px)}
+#lobby .vip{grid-row:2;grid-column:1/-1;padding:0 6px}
+#lobby .account{display:block;min-width:0;padding:0 6px}
+}

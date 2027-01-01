@@ -1,4 +1,5 @@
 import {androidDownload} from './androidApp.ts'
+import {insideIosApp} from './appShell.ts'
 import {icon} from './controlIcons.ts'
 import {tr} from './i18n.ts'
 import {installed,pending,requestInstall,watchInstall} from './installPrompt.ts'
@@ -9,7 +10,7 @@ export function installGame(panel:HTMLElement,pause:(active:boolean)=>void=()=>{
     (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
   const desktop=!ios&&!/Android/i.test(navigator.userAgent)
   const standalone=matchMedia('(display-mode: standalone)')
-  if(standalone.matches||(navigator as Navigator&{standalone?:boolean}).standalone)return
+  if(insideIosApp()||standalone.matches||(navigator as Navigator&{standalone?:boolean}).standalone)return
 
   // Unsupported desktop browsers never get a dead button or mobile instructions.
   if(desktop&&!pending){

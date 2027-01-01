@@ -6,7 +6,7 @@ import {blankError,movementMeter,loadingMeter,missionMeter} from '../src/telemet
 import {lagMeter,meter,usageMeter} from '../src/telemetrySummaries.ts'
 
 // The page script as one piece, so a check can run it in a made-up browser.
-const source=['telemetrySummaries','telemetryDelivery','telemetry']
+const source=['appShell','telemetrySummaries','telemetryDelivery','telemetry']
   .map(name=>stripTypeScriptTypes(readFileSync(`src/${name}.ts`,'utf8')).replace(/^import .*$/gm,'').replaceAll('export ','')).join('\n')
 // One text per event, whichever sink ships: the relay takes batches, PostHog single events.
 const each=(body:string):string[]=>{
@@ -700,10 +700,10 @@ test('the Android app is told apart, its first start counts once and downloads n
   }
   // Advance the simulated phone clock independently of the test runner.
   let now=Date.UTC(2026,0,1)
-  function open(referrer:string,localStorage:unknown,sessionStorage:unknown=store(),search='',click?:object,standalone=false,runMs=1){
+  function open(referrer:string,localStorage:unknown,sessionStorage:unknown=store(),search='',click?:object,standalone=false,runMs=1,userAgent=''){
     const events:string[]=[]
     const document=Object.assign(new EventTarget(),{querySelector:()=>null,referrer})
-    runInNewContext(source,{window:new EventTarget(),location:new URL('https://www.vltansky.com/zp/'+search),document,navigator:{},
+    runInNewContext(source,{window:new EventTarget(),location:new URL('https://www.vltansky.com/zp/'+search),document,navigator:{userAgent},
       Date:{now:()=>now},performance:{now:()=>runMs},
       matchMedia:()=>({matches:standalone}),localStorage,sessionStorage,URL,URLSearchParams,crypto,fetch:async(_:string,{body}:{body:string})=>events.push(...each(body))})
     if(click)document.dispatchEvent(Object.defineProperty(new Event('click'),'target',{value:click}))
@@ -726,6 +726,7 @@ test('the Android app is told apart, its first start counts once and downloads n
   // A game installed from the site is not the app. The app itself is standalone too.
   assert.deepEqual(open('',store(),store(),'',undefined,true),[['zp_open','standalone']])
   assert.equal(open(app,store(),store(),'',undefined,true)[0][1],'android')
+  assert.deepEqual(open('',store(),store(),'',undefined,true,1,'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile/15E148 ZaporizhzhiaApp/1.0.0'),[['zp_open','ios']])
   // Chrome on the same phone, and other apps that open the link.
   for(const other of ['','https://t.me/','android-app://org.telegram.messenger/','android-app://com.vltansky.zpfake/'])
     assert.deepEqual(open(other,store()),[['zp_open','none']],other)

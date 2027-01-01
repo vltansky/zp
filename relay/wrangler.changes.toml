@@ -1,0 +1,24 @@
+# Takes changes that players made with ChatGPT. Deploying it does not touch the game relay. It has no secrets.
+name = "zp-player-changes"
+main = "playerChanges.js"
+compatibility_date = "2026-01-01"
+workers_dev = true
+preview_urls = false
+[observability]
+enabled = true
+[observability.logs]
+enabled = true
+invocation_logs = false
+[vars]
+# "off" stops new codes and changes at once; the game then says that changes are not accepted.
+OPEN = "on"
+ORIGINS = "https://www.vltansky.com,https://vltansky.com"
+AUDIENCE = "zp-player-changes"
+REPOSITORY_ID = "1500256953"
+WORKFLOW = "vltansky/zp/.github/workflows/player-changes.yml@refs/heads/main"
+[[durable_objects.bindings]]
+name = "CHANGES"
+class_name = "Changes"
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Changes"]

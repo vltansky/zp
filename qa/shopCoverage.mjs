@@ -142,7 +142,7 @@ if(!isMainThread){
   assert.ok(targets.some(t=>t.id===164372298&&t.name==='Продовольча крамниця'&&!t.mark))
   const silpo=targets.filter(t=>t.name==='Сільпо')
   assert.deepEqual(silpo.filter(t=>t.mark).map(t=>t.id).sort((a,b)=>a-b),[
-    51014118,92417267,112579548,113194755,119505544,119505724,119895677,162870687,195056824,224731164,296930077,353906841,354412744,432338037
+    51014118,92417267,112579548,113194755,119505544,119505724,119895677,162870687,164033390,195056824,224731164,231018582,296930077,353906841,354412744,432338037
   ])
   // Ukraina, Charivna and Kyiashka own their signs. A second generic mark would cover them.
   assert.deepEqual(silpo.filter(t=>!t.mark).map(t=>[t.id,t.owned,t.surveyed]).sort((a,b)=>a[0]-b[0]),[
@@ -161,13 +161,16 @@ if(!isMainThread){
     assert.ok(targets.some(t=>t.id===id&&t.name==='АТБ-Маркет'&&t.mark),String(id))
   assert.ok(targets.some(t=>t.id===112049990&&t.node===1277150132&&t.name==='АТБ'&&t.mark))
   assert.ok(targets.some(t=>t.id===1159882933&&t.node===4612122591&&t.name==='АТБ-Маркет'&&t.mark))
-  assert.equal(mappedTargets.filter(t=>t.mark).length,203)
+  assert.equal(mappedTargets.filter(t=>t.mark).length,207)
   const annex=targets.find(t=>t.id===154151525&&t.name==='Varus')
   assert.ok(annex?.surveyed&&!annex.mark)
   assert.ok(mappedTargets.some(t=>t.id===200028071&&t.node===358040350&&t.mark))
   assert.deepEqual(targets.filter(t=>t.id===200028071||t.id===300601884)
     .map(t=>[t.name,t.surveyed,!!t.mark]).sort(),[['Soho',true,false],['Амстор',true,false],['Сільпо',true,false]])
-  assert.equal(report.brands,201)
+  assert.ok(targets.some(t=>t.id===99858309&&t.name==='УкрСиббанк'&&!t.mark))
+  for(const [id,name] of [[310856409,'ПриватБанк'],[378128358,'Ощадбанк']])
+    assert.ok(targets.some(t=>t.id===id&&t.name===name&&t.mark),name+' '+id)
+  assert.equal(report.brands,205)
   assert.deepEqual(targets.filter(t=>t.id===516781902).map(t=>interiors[t.cell]),
     ['general','bake','bank','bank','pharmacy'])
   // Verify each claimed atlas cell against its tenant before wall placement.

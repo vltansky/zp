@@ -446,3 +446,6 @@ body:has(#arrivalSetup[open]) #ui>:not(dialog){visibility:hidden}
 #playerAccount .vipProgress dl { padding-bottom: .7rem; }
 #playerAccount [data-top] dt { overflow-wrap: anywhere; }
 #playerAccount [data-top] div:last-child { padding-top: .6rem; border-top: 1px solid var(--line); }
+#playerAccount [data-recovery]:not([hidden]) { display: grid; gap: .5rem; margin-top: 1rem; }
+#playerAccount [data-recovery] button { min-height: 44px; border: 1px solid var(--line); border-radius: .65rem; }
+#playerAccount [data-account-retry] { background: var(--accent); color: #22170b; font-weight: 700; }

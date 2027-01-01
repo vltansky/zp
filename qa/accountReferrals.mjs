@@ -15,7 +15,7 @@ const source=`
   window.vipOpen=vipOpen
   rememberReferral()
   configurePlayerAccount(()=>({nickname:'Форріс',car:'Таврія'}),undefined,undefined,undefined,()=>!window.paused)
-  window.account=()=>openPlayerAccount('menu')
+  window.account=(entry='menu')=>openPlayerAccount(entry)
 `
 await withBrowser(async browser=>{
   const open=async(data,viewport,query='x',scope=member,profile={nickname:'Форріс',car:'Таврія'})=>{
@@ -42,7 +42,13 @@ await withBrowser(async browser=>{
   for(const [name,viewport,data] of [['desktop',{width:1000,height:900},{code,joined:23,played:9,report}],
     ['phone',{width:390,height:780},{code,joined:23,played:9,report}],['player',{width:390,height:780},{code,joined:23,played:9}]]){
     const {page,errors}=await open({...data,opened:61},viewport)
+    await page.evaluate(()=>window.account('vip'))
+    await page.waitForSelector('#referralLink')
+    assert.equal(await page.textContent('#playerAccountTitle'),'VIP')
+    assert.equal(await page.locator('[data-member]').isVisible(),false)
+    await page.click('#playerAccount [data-close]')
     await show(page)
+    assert.equal(await page.textContent('#playerAccountTitle'),'Обліковий запис')
     await page.waitForSelector('[data-referrals]:not([hidden])')
     assert.match(await page.inputValue('#referralLink'),new RegExp('/zp/\\?ref='+code+'$'))
     assert.equal(await page.textContent('[data-joined]'),'23')

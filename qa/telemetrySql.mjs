@@ -50,7 +50,15 @@ export function voiceSummary(rows){
   return [...groups.values()].map(g=>({...g,two_way_pct:g.nearby?+(100*g.two_way/g.nearby).toFixed(1):null}))
 }
 
+const loginCount=key=>count(slot('zp_use','used')+" LIKE '% login:"+key+" %'")
 export const queries={
+  login:{about:'Wix callback, profile, account panel and automatic recovery per visit',sql:hours=>`SELECT blob3 AS build, blob4 AS device,
+  ${loginCount('authenticated')} AS authenticated, ${loginCount('ready')} AS profile_ready,
+  ${loginCount('panel')} AS panel_opened, ${loginCount('recovered')} AS recovered,
+  ${count("blob8 IN ('wix_sign_in_return','wix_sign_in_start','wix_session')")} AS login_errors,
+  ${count("blob8='wix_profile'")} AS profile_errors
+${from(hours,['zp_use','zp_fault'])}
+GROUP BY build, device ORDER BY authenticated DESC LIMIT 100`},
   voice:{about:'observed runs at each voice stage, by build and device',sql:hours=>`SELECT ${voice('build')} AS build, ${voice('device')} AS device,
   max(${rows}) AS sampling, max(${voice('near_s')}) AS near_s,
   ${stages.map(key=>'max('+voice(key)+') AS v_'+key).join(', ')}

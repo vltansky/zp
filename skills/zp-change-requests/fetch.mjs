@@ -15,7 +15,7 @@ import {join,resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 
 export const notesApi='https://zp-player-notes.vl-tansky.workers.dev'
-// Voice notes and pictures in issues are still served by Wix Media. The collection is the old store, see import.mjs.
+// Voice notes and pictures in issues are still served by Wix Media. The collection is the old store, kept as a copy.
 export const wixSite={siteId:'ed87627d-f31f-4105-85d2-f001ac93cb0a',collection:'ZpChangeRequests',api:'https://www.wixapis.com/wix-data/v2'}
 export const statuses=['new','in_progress','reviewed','done','archived']
 // Statuses that close a request: claiming or releasing one needs --force.

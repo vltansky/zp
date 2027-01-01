@@ -89,6 +89,7 @@
     "{out}"
    ]
   },
+  "aiContribute": {},
   "arrival": {},
   "arrivalSetup": {},
   "repeatStart": {
@@ -652,6 +653,7 @@
   "reconnectGap": {
    "manual": "needs wrangler (npx wrangler@4.59.2) for the local relay; two players, about 2 minutes"
   },
-  "lateTraffic": {}
+  "lateTraffic": {},
+  "loginRecovery": {}
  }
 }

@@ -1,3 +1,4 @@
+import {recover,loginMessage} from './loginRecovery.ts'
 import {tr,locale} from './i18n.ts'
 import {icon} from './controlIcons.ts'
 import {listPhotos} from './photoStore.ts'
@@ -47,8 +48,9 @@ const post=<T>(endpoint:string,body:unknown)=>request<T>(endpoint,{
 })
 
 // The garage opens its VIP cars when the pass arrives, see vipCars.ts.
-function setBadge(badge:string){
-  if(own.badge===badge)return
+function setBadge(badge:string,seconds=0){
+  if(own.badge===badge&&own.remaining===seconds)return
+  own.remaining=seconds
   own.badge=badge
   window.dispatchEvent(new Event('zp-badge'))
 }
@@ -61,7 +63,7 @@ function applyPass(session:Session){
   remaining=member?.remaining??0
   clearTimeout(renewal)
   clearTimeout(expiry)
-  setBadge(member?.badge??'')
+  setBadge(member?.badge??'',remaining)
   if(!member?.timed){
     clock?.stop()
     clock=undefined
@@ -73,6 +75,7 @@ function applyPass(session:Session){
     })
     if(metered&&result.remaining!==undefined){
       remaining=result.remaining
+      if(remaining)setBadge(own.badge,remaining)
       if(!remaining){
         ++passVersion
         clearTimeout(renewal)
@@ -108,7 +111,7 @@ async function loadSession(options?:RequestInit){
   const session=(options?.headers?undefined:await opening)??await request<Session>('/session',options)
   // A second device may have discovered places since this tab last signed in.
   // Merge only the active account and refresh its open diary without a reload.
-  if(session.member&&session.member===saveScope){
+  if(session.member&&session.member===saveScope&&session.profile){
     rememberMember(session.member)
     restoreHome(session.member,session.profile?.home)
     restoreSpawnChoice(session.member,session.profile?.spawn)
@@ -135,12 +138,14 @@ function accountURL(state?:string){
 function switchAccount(member:string,state:SessionProfile,restore=false){
   const merged=mergeProgress(readProgress(member),state.progress)
   storeProgress(member,merged)
-  restoreHome(member,state.profile?.home)
-  restoreSpawnChoice(member,state.profile?.spawn)
-  restoreVisit(member,state.profile?.last)
+  if(state.profile){
+    restoreHome(member,state.profile.home)
+    restoreSpawnChoice(member,state.profile.spawn)
+    restoreVisit(member,state.profile.last)
+  }
   const pending=pendingKeys(member)
   for(const [key,value] of [['zp-nick',state.profile?.nickname],[chosenCarKey,state.profile?.car],[avatarKey,state.profile?.avatar],[titleKey,state.profile?.title]] as const){
-    if(!pending.has(key)&&(!restore||!readSave(key,member)))writeSave(key,value??'',member)
+    if(state.profile&&!pending.has(key)&&(!restore||!readSave(key,member)))writeSave(key,value??'',member)
   }
   nextSaveScope(member)
   location.replace(accountURL(restore?undefined:'ready'))
@@ -188,7 +193,7 @@ export async function resume(read:()=>AccountProfile,state:string|null,onReady?:
   }
   history.replaceState(history.state,'',accountURL())
   const storedEntry=sessionStorage.getItem(entryKey)
-  const entry:AccountEntry=storedEntry==='album'?'album':storedEntry==='connect'?'connect':storedEntry==='delete'?'delete':'menu'
+  const entry:AccountEntry=storedEntry==='vip'&&hostedAccounts?'vip':storedEntry==='album'?'album':storedEntry==='connect'?'connect':storedEntry==='delete'?'delete':'menu'
   if(hostedAccounts&&state==='error')telemetry?.fault('wix_sign_in_return',undefined,'','no member')
   // Returning from arrival sign-in with no guest progress to import drops straight into the car.
   if(state==='ready'&&entry==='connect'&&saveScope){
@@ -267,7 +272,7 @@ function bindWixEmail(
         }
       }catch(error){
         telemetry?.fault('wix_sign_in_start',error)
-        if(currentView())status(tr('Не вдалося увійти через Wix.'),true)
+        if(currentView())status(loginMessage(error,false),true)
       }finally{
         if(currentView()&&!leaving)submit.disabled=false
       }
@@ -310,7 +315,12 @@ function setup(){
       <h2 id="playerAccountTitle">${tr('Обліковий запис')}</h2>
       <button type="button" data-close aria-label="${tr('Закрити')}">${icon('close')}</button>
     </header>
+    <p data-vip-intro hidden>${tr('З VIP ви можете керувати BMW M5 та Audi RS6. Запросіть 10 друзів і отримайте годину VIP, коли кожен зіграє 10 хвилин.')}</p>
     <p id="playerAccountNote" data-note role="status"></p>
+    <div data-recovery hidden>
+      <button type="button" data-account-retry>${tr('Спробувати ще раз')}</button>
+      <button type="button" data-keep-playing>${tr('Продовжити гру')}</button>
+    </div>
     <div data-guest hidden>
       <p>${tr('Синхронізуйте нікнейм, вибране авто й прогрес. Зберігайте в хмарі лише вибрані фото.')}</p>
       ${hostedAccounts?`
@@ -377,7 +387,7 @@ ${hostedAccounts?referralSection():''}
       <button type="button" data-delete-account hidden>${tr('Видалити обліковий запис')}</button>
     </section>
 ${hostedAccounts?deletionSection():''}`
-  for(const button of panel.querySelectorAll<HTMLButtonElement>('[data-close],[data-continue-guest]'))button.onclick=()=>panel.close()
+  for(const button of panel.querySelectorAll<HTMLButtonElement>('[data-close],[data-continue-guest],[data-keep-playing]'))button.onclick=()=>panel.close()
   panel.addEventListener('close',()=>{
     if(panel.open)return
     dropThumbnails()
@@ -433,6 +443,9 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
   const currentView=()=>panel.open&&view===shown
   dropThumbnails()
   const get=<T extends HTMLElement=HTMLElement>(s:string)=>panel.querySelector<T>(s)!
+  const vip=entry==='vip'&&hostedAccounts
+  get('#playerAccountTitle').textContent=vip?'VIP':tr('Обліковий запис')
+  get('[data-vip-intro]').hidden=!vip
   const note=get('[data-note]')
   const guest=get('[data-guest]')
   const member=get('[data-member]')
@@ -454,6 +467,14 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     status(tr(message),true)
   }
 
+  const recovery=get('[data-recovery]')
+  recovery.hidden=true
+  const retry=get<HTMLButtonElement>('[data-account-retry]')
+  retry.onclick=()=>{
+    if(!currentView())return
+    panel.close()
+    void open(entry,read,undefined,returningFromWix)
+  }
   guest.hidden=true;member.hidden=true;cloud.hidden=true;local.hidden=true
   get('[data-roles]').hidden=true
   if(hostedAccounts)get('[data-referrals]').hidden=get('[data-deletion]').hidden=true
@@ -464,24 +485,31 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
   rows.replaceChildren();downloads.replaceChildren()
   status(initialMessage??tr('Завантаження…'),!!initialMessage)
   panel.showModal()
-  let checkingSignIn=hostedAccounts&&returningFromWix
+  const checkingSignIn=hostedAccounts&&returningFromWix
+  const started=performance.now()
+  let signedIn=false,retried=false,phase='session'
+  const retrying=()=>{
+    retried=true
+    status(tr('Відновлюємо з’єднання…'))
+  }
   try{
     const google=checkingSignIn&&sessionStorage.getItem(googleLoginKey)==='1'
-    if(hostedAccounts)rememberProvider()
-    const session=await loadSession(google?{headers:{'X-ZP-Google':'1'}}:undefined)
+    const headers=checkingSignIn?{'X-ZP-Login':'1',...(google&&{'X-ZP-Google':'1'})}:undefined
+    const session=await recover(signal=>loadSession({signal,headers}),currentView,retrying)
     if(!currentView())return
     if(session.member&&session.deleting)entry='delete'
     if(!session.member){
       if(checkingSignIn)telemetry?.fault('wix_sign_in_return',undefined,'','no member')
+      if(hostedAccounts)rememberProvider()
       if(saveScope){
-        if(entry==='delete')sessionStorage.setItem(entryKey,entry)
+        if(entry==='delete'||vip)sessionStorage.setItem(entryKey,entry)
         nextSaveScope(null)
         location.replace(accountURL('ready'))
         return
       }
       guest.hidden=false
-      const loginError=initialMessage??(checkingSignIn?tr('Не вдалося увійти через Wix.'):'')
-      status(loginError||(entry==='delete'?tr('Увійдіть, щоб видалити обліковий запис.'):''),!!loginError)
+      const loginError=initialMessage??(checkingSignIn?tr('Сеанс завершився. Увійдіть знову.'):'')
+      status(loginError||(vip?tr('Увійдіть, щоб отримати посилання для друзів.'):entry==='delete'?tr('Увійдіть, щоб видалити обліковий запис.'):''),!!loginError)
       const remember=(provider?:string)=>{
         rememberProvider(provider)
         sessionStorage.setItem(entryKey,entry)
@@ -512,13 +540,23 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
       }
       return
     }
+    signedIn=true
+    if(checkingSignIn)telemetry?.used('login','authenticated')
     if(hostedAccounts&&!session.profile&&!session.deleting){
-      await request('/initialize',{method:'POST',headers:{'Content-Type':'application/json','X-ZP-Member':session.member},
-        body:JSON.stringify({...JSON.parse(sessionStorage.getItem(pendingProfile)??'null')??read(),ref:referral()})})
-      const initialized=await request<Session>('/session')
-      if(initialized.member!==session.member)throw new Error('Wix member session changed')
+      phase='initialize'
+      const body=JSON.stringify({...JSON.parse(sessionStorage.getItem(pendingProfile)??'null')??read(),ref:referral()})
+      await recover(signal=>request('/initialize',{signal,method:'POST',headers:{'Content-Type':'application/json','X-ZP-Member':session.member},body}),currentView,retrying)
+      phase='reload'
+      const initialized=await recover(signal=>request<Session>('/session',{signal}),currentView,retrying)
+      if(!currentView())return
+      if(initialized.member!==session.member)throw new RefusedSave(409)
+      if(!initialized.profile)throw new RefusedSave(503)
       session.profile=initialized.profile
     }
+    if(hostedAccounts)rememberProvider()
+    if(checkingSignIn&&!session.deleting)telemetry?.used('login','ready')
+    if(retried)telemetry?.used('login','recovered')
+    phase='profile'
     if(hostedAccounts&&returningFromWix&&session.member!==saveScope&&!session.deleting){
       const pending=sessionStorage.getItem(pendingProfile)
       await seedProfile(session.member,session.profile,pending?nickname(JSON.parse(pending)?.nickname):'',session.defaults)
@@ -531,31 +569,45 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
       return
     }
 
-    checkingSignIn=false
     const account=session.member
     const askDeletion=()=>showDeletion(panel,!!session.deleting,()=>deleteAccount(account),status)
     if(session.deleting){
+      get('[data-vip-intro]').hidden=true
+      get('#playerAccountTitle').textContent=tr('Обліковий запис')
       askDeletion()
       return
     }
+    if(hostedAccounts){
+      const section=get('[data-referrals]')
+      // The VIP shortcut shows just the rewards. Restore their usual place on account visits.
+      if(vip)member.before(section)
+      else get('[data-roles]').before(section)
+      request<Referrals>('/referrals').then(data=>{
+        if(!currentView())return
+        if(!data?.code||!Number.isSafeInteger(data.played)||!Number.isSafeInteger(data.joined)){
+          telemetry?.used('referral','invalid')
+          if(vip)status(tr('Не вдалося завантажити нагороди VIP.'),true)
+          return
+        }
+        if(vip)status('')
+        telemetry?.used('referral',data.title??'card')
+        showReferrals(panel,data,status,()=>request('/referrals/week'))
+      },error=>{
+        telemetry?.used('referral','error')
+        if(vip)status(tr('Не вдалося завантажити нагороди VIP.'),true)
+        console.warn('Referrals:',error)
+      })
+      if(vip)return
+    }
     status(initialMessage??'')
     member.hidden=false
+    if(hostedAccounts)telemetry?.used('login','panel')
     flushPlayerStats()
     const displayed=read()
     showCard(panel,displayed.nickname,session.member,currentView,status)
     mountProfileSpawn?.(get('[data-profile-spawn]'))
     get('[data-car]').textContent=displayed.car
     markRole(get('[data-nickname]'),session.role)
-    // An extra: without it the account window still works.
-    if(hostedAccounts)request<Referrals>('/referrals').then(data=>{
-      if(!currentView())return
-      if(!data?.code||!Number.isSafeInteger(data.played)||!Number.isSafeInteger(data.joined)){
-        telemetry?.used('referral','invalid')
-        return
-      }
-      telemetry?.used('referral',data.title??'card')
-      showReferrals(panel,data,status,()=>request('/referrals/week'))
-    },error=>{telemetry?.used('referral','error');console.warn('Referrals:',error)})
     if(session.owner)roleList(panel,currentView,failure)
     logout.onclick=async()=>{
       logout.disabled=true
@@ -597,6 +649,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
       finally{importProgress.disabled=false}
     }
 
+    phase='photos'
     const [{photos:backups,deletable},localPhotos]=await Promise.all([request<{photos:Backup[];deletable?:true}>('/photos'),listPhotos()])
     if(!currentView())return
     const saved=new Set(backups.map(photo=>photo.id))
@@ -689,7 +742,25 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
       copy.disabled=!choices.some(choice=>choice.check.checked)
     }
   }catch(error){
-    if(checkingSignIn)telemetry?.fault('wix_sign_in_return',error)
-    failure(error,'Не вдалося завантажити обліковий запис.')
+    if(!currentView())return
+    const code=error instanceof RefusedSave?error.status:error
+    const seconds=Math.round((performance.now()-started)/1000)
+    if(phase==='photos'){
+      if(hostedAccounts)telemetry?.fault('wix_photos',code)
+      status(tr('Не вдалося завантажити фото.'),true)
+      return
+    }
+    // Keep the active save scope and pending edits intact until the full profile is available.
+    if(hostedAccounts&&phase==='session'&&!(error instanceof RefusedSave&&error.status===401)){
+      const identity=await request<{member:string|null}>('/identity',{signal:AbortSignal.timeout(3000)}).catch(()=>null)
+      if(!currentView())return
+      signedIn=!!identity?.member
+      if(signedIn&&checkingSignIn)telemetry?.used('login','authenticated')
+    }
+    if(error instanceof RefusedSave&&[401,409].includes(error.status))signedIn=false
+    if(hostedAccounts)telemetry?.fault(signedIn?'wix_profile':checkingSignIn?'wix_sign_in_return':'wix_session',code,phase+'-'+seconds)
+    status(loginMessage(error,signedIn),true)
+    recovery.hidden=false
+    retry.focus()
   }
 }

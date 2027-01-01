@@ -162,6 +162,9 @@ export default {
   'Передній привід':'Front-wheel drive',
   'Повний привід':'All-wheel drive',
   'VIP · запросіть 10 друзів':'VIP · invite 10 friends',
+  'год':'h',
+  'хв':'min',
+  'Відкрити VIP':'Unlock VIP',
   'Лише для VIP':'VIP only',
   'Авто чекатиме поруч':'Your car waits beside you',
   'Автобус':'Bus',
@@ -185,6 +188,7 @@ export default {
   // menu.ts
   'Грати':'Play',
   'Код гри на GitHub':'Game code on GitHub',
+  'Політика конфіденційності':'Privacy policy',
   // portal/gates.ts
   'Львів':'Lviv',
   'Одеса':'Odesa',
