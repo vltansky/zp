@@ -1,3 +1,4 @@
+import {molochnaHome} from './molochnaHomes.ts'
 import {court,foodRow,stalls,west as marketWest} from './zavodskaMarket.ts'
 import type {Building,City} from '../../types.ts'
 
@@ -99,7 +100,8 @@ export function withSingleStoreyServices(city:City):City{
     // when its shop moved to node 1277150132 (docs/places/budivelnykiv-atb.md).
     if(b.id===112049990&&b.type==='yes'&&!b.levels&&b.p.length===10)
       return {...b,type:'retail',shop:'supermarket',levels:1,roof:'flat'}
-    if(b.levels!==1||b.type!=='yes')return b
+    if(b.type!=='yes')return b
+    if(b.levels!==1)return molochnaHome(b)
     const type=uses.get(b.id)
     return type?{...b,type}:b
   })
