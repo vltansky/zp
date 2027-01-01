@@ -4,6 +4,9 @@ import type {Area,Building,City,Point} from '../../types.ts'
 // Street panoramas stop at the gates, so the plan is read from an undated summer
 // satellite picture lined up with the footprints. See docs/places/pravdy-yards.md.
 const centre=118587617,houseSix=138150860
+// Approximate position under the window right of the outer long-wing door.
+// Keep the existing path seat as well. No historical source for this bench.
+export const pravdyWindowBench={p:[-5.51,-131.93] as Point,angle:Math.atan2(-28.38,-22.68)}
 // A roof outline imported in the middle of the garden is its summerhouse.
 const summerhouseOutline=92000074031
 

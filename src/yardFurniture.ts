@@ -10,7 +10,9 @@ import {drawBench} from './benches.ts'
 import {annualPatch} from './flowerbeds.ts'
 import {ironwork} from './ironwork.ts'
 import {streetFittings} from './streetFittings.ts'
-import type {World,Cell} from './geography.ts'
+import {size,type World,type Cell} from './geography.ts'
+import {pravdyWindowBench} from './places/scenery/pravdyYards.ts'
+import {HOME} from './profiles.ts'
 import type {Batch,Blocker} from './street.ts'
 
 const block=new RoundedBoxGeometry(1,.98,1,1,.057)
@@ -21,6 +23,9 @@ export function streetFurniture(w:World,c:Cell,batch:Batch,blocks:Blocker[],lod:
   laneBorder(w,c,batch,blocks,lod)
   yardEquipment(w,c,batch,blocks,lod)
   yardLife(w,c,batch,blocks,lod)
+  const {p,angle}=pravdyWindowBench
+  if(lod<2&&c.i===Math.floor(p[0]/size)&&c.j===Math.floor(p[1]/size)&&c.walls.some(b=>b.id===HOME))
+    drawBench(batch,w,lod,blocks,p,angle,roadway,entranceBench,HOME)
   if(lod<2)for(const seat of entranceSeats(w,c)){
     drawBench(batch,w,lod,blocks,seat.p,seat.angle,roadway,entranceBench,seat.seed)
   }
