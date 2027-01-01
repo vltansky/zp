@@ -53,6 +53,34 @@ test('play time carries the players nearby, and solo time adds up in a separate 
   assert.deepEqual([records[2].near,records[2].online],[0,0])
 })
 
+test('active seconds split by district and way of moving leave with the usage summary',()=>{
+  const records:any[]=[]
+  let at:'voz'|'dni'|'out'='voz',looks=0
+  const m=meter(()=>{}),usage=usageMeter((event,data)=>records.push({event,...data}),m.districts)
+  m.district(()=>{looks++;return at})
+  m.input()
+  for(let i=0;i<40;i++)m.frame(.25,true,.5,'walk')
+  assert.equal(looks,10)
+  m.frame(.25,false,5,'drive')
+  at='dni'
+  // A change of picture quality and the five-minute play record do not split the time.
+  for(let i=0;i<80;i++)m.frame(.25,true,5,'drive','car',i<40?'high':'low')
+  m.flush()
+  at='out'
+  m.frame(.25,true,.5,'ride')
+  usage.flush()
+  // The lookup may lag by up to a second, and a stay shorter than half a second is dropped.
+  assert.equal(records.length,1)
+  assert.equal(records[0].event,'zp_use')
+  assert.match(records[0].districts,/^ voz:0010:000[01]:0000 dni:0000:00(19|20):0000 $/)
+  // Nothing is sent twice, and without a city there is no field.
+  usage.flush()
+  assert.equal(records.length,1)
+  const plain=usageMeter((event,data)=>records.push({event,...data}))
+  plain.used('open','map');plain.flush()
+  assert.deepEqual(records[1],{event:'zp_use',used:' open:map ',shown:''})
+})
+
 test('input starts a stationary session, background flushes once and a long ride checkpoints every five minutes',()=>{
   const events:string[]=[]
   const m=meter((event,data)=>events.push(event+':'+(data?.ride_m??0)))

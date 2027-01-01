@@ -1,4 +1,4 @@
-import type {EventName} from './telemetryWire.ts'
+import type {DistrictCode,EventName} from './telemetryWire.ts'
 
 // Numbers that used to go out every thirty seconds. A visit keeps them in memory and
 // sends one summary when the page hides, and every five minutes of a long game: a
@@ -92,6 +92,11 @@ export function meter(send:Send){
   const fresh=(city:string,view?:string)=>({city,view,seconds:0,frames:0,slow:0,worst:0,script:0,near:0,whole:0,others:0,
     walk:0,drive:0,ride:0,effort:undefined as Effort|undefined,vehicles:new Map<string,number>()})
   const parts=new Map<string,ReturnType<typeof fresh>>()
+  // Time by district leaves with the usage summary: zp_play has no free column.
+  // Crossing a border is slow next to a frame, so the district is looked up once a second.
+  let district:(()=>DistrictCode)|undefined,here:DistrictCode|undefined,looked=Infinity
+  const spent=new Map<DistrictCode,Record<Mode,number>>()
+  const four=(seconds:number)=>String(Math.min(9999,Math.round(seconds))).padStart(4,'0')
   function flush(){
     for(const p of parts.values()){
       const vehicle=[...p.vehicles].sort((a,b)=>b[1]-a[1])[0]?.[0]
@@ -108,6 +113,13 @@ export function meter(send:Send){
   return {
     flush,
     input(){idle=0},
+    district(at:typeof district){district=at},
+    districts(){
+      const list=[...spent].filter(([,t])=>t.walk+t.drive+t.ride>=.5)
+        .map(([code,t])=>code+':'+four(t.walk)+':'+four(t.drive)+':'+four(t.ride)).join(' ')
+      spent.clear()
+      return list&&' '+list+' '
+    },
     crowd(now?:number,online=0,full=0){
       city=now===undefined?'solo':'shared'
       near=now
@@ -136,6 +148,12 @@ export function meter(send:Send){
       p.others+=others*dt
       p.effort=now
       if(now)p.script+=now.script
+      if(district){
+        if((looked+=dt)>=1){here=district();looked=0}
+        let t=spent.get(here!)
+        if(!t)spent.set(here!,t={walk:0,drive:0,ride:0})
+        t[mode]+=dt
+      }
       if(by)p.vehicles.set(by,(p.vehicles.get(by)??0)+dt)
       // An average hides stutter. Below 20 fps the car stops feeling connected to the wheel.
       if(dt>.05)p.slow+=dt
@@ -149,7 +167,7 @@ export function meter(send:Send){
 // count of taps. Both lists are space-padded, so SQL finds a whole entry with
 // LIKE '% weather:rain %'. Callers pass fixed names only. The pattern is a second guard:
 // sentences, addresses and Cyrillic text do not fit it. The cap bounds one page load.
-export function usageMeter(send:Send){
+export function usageMeter(send:Send,where:()=>string=()=>''){
   const seen=new Set<string>()
   let tried:string[]=[],shown:string[]=[]
   const list=(names:string[])=>names.length?' '+names.join(' ')+' ':''
@@ -162,8 +180,9 @@ export function usageMeter(send:Send){
     },
     shown(feature:string){shown.push(feature)},
     flush(){
-      if(!tried.length&&!shown.length)return
-      send('zp_use',{used:list(tried),shown:list(shown)})
+      const districts=where()
+      if(!tried.length&&!shown.length&&!districts)return
+      send('zp_use',{used:list(tried),shown:list(shown),...districts&&{districts}})
       tried=[];shown=[]
     }
   }
