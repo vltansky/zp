@@ -397,6 +397,7 @@ export function facadeWalls(s:WallScope){
       if(!shop.name){streetDisplay(f,shop,grade,id,faces);continue}
       const source=shopfronts.get(building)
       const finish=wings&&source?tenantSeed(originalRing,id,source,shop):Math.abs(id+edge*643)+i
+      if(s.storefront?.(f,shop,grade,finish,lod,faces))continue
       storefront(f,shop,grade,finish,y+rise+.10-grade,faces,boulevardRoofs.has(id))
     }
     if(univers){

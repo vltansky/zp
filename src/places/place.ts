@@ -1,5 +1,6 @@
 import type * as T from 'three'
-import type {Batches} from '../masonry.ts'
+import type {Batches,Face} from '../masonry.ts'
+import type {Frontage} from '../storefronts.ts'
 import type {Staircase} from '../entrances.ts'
 import type {Building,Elevation,Point} from '../types.ts'
 
@@ -14,6 +15,9 @@ interface Shell extends Base {ring:Point[]; y:number; bottom:number; top:number;
 // A hook returns true when it drew the building. False falls through to the
 // next engine stage exactly as if no place owned the id.
 export interface BuildingHooks {
+  /** Draw a single named bay of a generic wall, including the door marker.
+   * Return false for neighbours. Keep the shared wall and upper floors. */
+  storefront?:(f:Face,shop:Frontage,grade:number,seed:number,lod:Lod,near:boolean)=>boolean
   /** Suppress stock upper windows only where a place supplies the complete bay. */
   upperBay?:(edge:number,column:number)=>boolean
   /** Masonry behind a banner: no stock window centred here, w wide, h tall from y. */
