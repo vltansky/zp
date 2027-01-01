@@ -169,6 +169,7 @@
 - [«Сільпо» на Іванова, 1А](silpo-ivanova.md)
 - [«Сільпо», Хортицьке шосе, 30-А](silpoKhortytske.md)
 - [«Сільпо», угол Кияшка и Вінтера, 30](silpo-kyiashka.md)
+- [Стоянка на Скельній](skelna-parking.md)
 - [«Славутич-Арена»](slavutych-arena.md)
 - [Басейн «Славутич»](slavutychPool.md)
 - [Соборный, 152 · Дом печати](sobornyi-152.md)
