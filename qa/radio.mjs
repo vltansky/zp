@@ -39,7 +39,9 @@ const source=`
 `
 await withBrowser(async browser=>{
   const streams=[]
-  const options={html,css:false,query:'',route:request=>{
+  const telemetry=`window.faults=[];window.used=[]
+    export const telemetry={fault:(issue,error,resource,why)=>faults.push(issue+' '+why),used:(feature,choice)=>used.push(feature+':'+choice)}`
+  const options={html,css:false,query:'',telemetry,route:request=>{
     if(!live.test(request.url()))return
     streams.push(request.url())
     return {status:404,body:''}
@@ -58,6 +60,11 @@ await withBrowser(async browser=>{
   assert.match(streams[0],/HitFM_Best/)
   assert.equal(await page.evaluate(()=>contexts.length),1)
   await until(()=>toasts.some(t=>t.includes('«Шовковиця»')))
+  // All three tries failed: the report names the station that was asked for.
+  const report=await page.evaluate(()=>({faults,skipped:used.filter(u=>u.startsWith('radio-skip'))}))
+  assert.equal(report.faults.length,1)
+  assert.match(report.faults[0],/^radio error \w+ live-10$/)
+  assert.deepEqual(report.skipped,['radio-skip:live-10','radio-skip:live-0','radio-skip:live-1'])
   await page.waitForTimeout(2500)
   const cabin=await mean()
   // Out of the car: the same song, muffled, from where it stands.

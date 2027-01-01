@@ -9,9 +9,9 @@ const min=60_000,day=Date.UTC(2026,11,31,15)
 function game(start=day){
   const page=Object.assign(new EventTarget(),{hidden:false}) as EventTarget&{hidden:boolean}
   const s={now:start,city:1 as number|undefined,online:190,riding:false,carried:false,left:0,linked:true,x:0,key:'home' as string|undefined,
-    cities:{seats:200,online:[190,20,0,0,0,0,0,0,0,30]},moves:[] as unknown[][],toasts:[] as string[]}
+    cities:{seats:200,online:[190,20,0,0,0,0,0,0,0,30]},moves:[] as unknown[][],toasts:[] as string[],steps:[] as string[]}
   const idle=idleSeat({city:()=>s.city,online:()=>s.online,riding:()=>s.riding,carried:()=>s.carried,leave(){s.left++},linked:()=>s.linked,key:()=>s.key,
-    place:()=>({x:s.x,z:0}),go:(...a)=>{s.moves.push(a)},cities:async()=>s.cities,toast:t=>{s.toasts.push(t)}},
+    place:()=>({x:s.x,z:0}),go:(...a)=>{s.moves.push(a)},cities:async()=>s.cities,toast:t=>{s.toasts.push(t)},report:a=>{s.steps.push(a)}},
     page as unknown as Document,()=>s.now)
   return {s,idle,
     wait(ms:number){for(let t=0;t<ms;t+=10_000){s.now+=10_000;idle.tick()}},
@@ -180,6 +180,19 @@ test('on a nearly full server an open game also stays from before the first show
   await tab.show(false)
   tab.wait(4*min)
   assert.equal(tab.s.moves.length,1)
+})
+
+test('the statistics learn how long a seat is held by nobody',async()=>{
+  const g=game()
+  g.s.online=5
+  g.wait(4*min)
+  await g.key()
+  g.wait(15*min)
+  assert.deepEqual(g.s.steps,['still-3','still-3','still-8','still-13','leave'])
+  const ride=game()
+  ride.s.riding=ride.s.carried=true
+  for(let i=0;i<120;i++){ride.s.x+=50;ride.wait(10_000)}
+  assert.deepEqual(ride.s.steps,['ride-3','ride-8','ride-13','ride-18'])
 })
 
 test('the mark of an absent player travels in the place and moves nobody',()=>{

@@ -23,6 +23,10 @@ export function returnCity({seats,online}:Cities,home:number){
   return online.map((_,i)=>i+1).filter(n=>n!==idleCity&&free(n)).sort((a,b)=>online[b-1]-online[a-1]||a-b)[0]
 }
 
+// `still-8`: online and untouched for 8 minutes. `ride-18`: the same in a shared ride on the move.
+export type IdleStep='ask'|'away'|'back'|'leave'|'return'|`still-${number}`|`ride-${number}`
+const reportEvery=5*minute
+
 type Game={
   city():number|undefined
   online():number
@@ -39,7 +43,7 @@ type Game={
   leave():void
   cities():Promise<Cities|undefined>
   toast(text:string,ms:number):void
-  report?(action:'ask'|'away'|'back'|'leave'|'return'):void
+  report?(action:IdleStep):void
 }
 
 // Whoever is not playing gives a seat on a nearly full server to somebody who
@@ -47,7 +51,7 @@ type Game={
 // them back, under the same guest name while the relay still remembers it.
 export function idleSeat(game:Game,page:Pick<Document,'hidden'|'addEventListener'>=document,now:()=>number=Date.now){
   let active=now(),hidden=page.hidden?now():undefined,asked:number|undefined,talked=-Infinity
-  let away:{home?:number;key?:string}|undefined,asking=false,gone=false,x=NaN,z=NaN
+  let away:{home?:number;key?:string}|undefined,asking=false,gone=false,x=NaN,z=NaN,told=-Infinity
   // One move per absence. A relay that seats the player elsewhere is not asked again.
   let spent=false
   async function back(){
@@ -97,6 +101,11 @@ export function idleSeat(game:Game,page:Pick<Document,'hidden'|'addEventListener
         game.report?.('leave')
         return game.leave()
       }
+      // Proof that nobody keeps a seat for longer. Starts anew with each absence.
+      if(at-active>=awayAfter&&(told<active||at-told>=reportEvery)){
+        told=at
+        game.report?.(`${moved&&game.riding()?'ride':'still'}-${Math.floor((at-active)/minute)}`)
+      }
       if(away||spent||!city||city===idleCity||game.online()<crowded||game.riding()||at-talked<talkFor||
         gathering(at)||hidden===undefined&&fireworkNight(at)){
         asked=undefined
@@ -118,6 +127,7 @@ export function idleSeat(game:Game,page:Pick<Document,'hidden'|'addEventListener
       game.go(idleCity,undefined,true)
     },
     get away(){return !!away},
+    get gone(){return gone},
     // Nobody has touched the game for a while. Others see it by the name.
     get still(){return gone||now()-active>=awayAfter},
     // The press that ends the absence.

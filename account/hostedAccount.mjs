@@ -76,7 +76,8 @@ function profile(value) {
 // `confirmedEmail` returns the member's sign-in address only when Wix has verified it.
 // `owners` may edit the roles and are admins themselves. `roles` is the list to start from.
 // Deletion is offered only when the site passes `removeMember`, `store.owned` and `media.remove`.
-export function createHostedAccount({publicOrigin, currentMember, confirmedEmail = async () => '', removeMember, owners = [], roles = [], store, media}) {
+// `canRemove` throws when Wix would refuse, so a deletion never stops halfway for that reason.
+export function createHostedAccount({publicOrigin, currentMember, confirmedEmail = async () => '', removeMember, canRemove, owners = [], roles = [], store, media}) {
   const deletable = !!(removeMember && store.owned && media?.remove)
   const ownerEmails = new Set(owners.map(cleanEmail).filter(Boolean))
 
@@ -233,7 +234,7 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
         if ((await readJson(request)).confirm !== true) return fail(400, 'Confirm the deletion')
         // Losing the owner would leave nobody who can manage the roles.
         if (await isOwner(owner)) return fail(403, 'The owner account cannot be deleted here')
-        await deleteAccount({store, media, removeMember, confirmedEmail, roles}, owner)
+        await deleteAccount({store, media, removeMember, canRemove, confirmedEmail, roles}, owner)
         return json({deleted: true})
       }
       if (route === '/roles' && ['GET', 'POST'].includes(method)) {
