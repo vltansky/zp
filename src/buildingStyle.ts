@@ -49,6 +49,7 @@ const avenueTones=new Map([
 // 24/41: four storeys with the tower.
 // A storey count alone keeps the usual rise and the surveyed wall below.
 const photographed=new Map<number,[number,number,number]|[number]>([
+  [476436605,[1,3.16,0x805d48]], // Кафе на Чарівній, 64. docs/places/charivna-44.md
   [303929126,[4]], // Пожежне депо, docs/places/fire-hall.md
   [311086578,[2,3.44,0xd4d1c5]], // Історична, 49-А. See docs/places/istorychna-fok.md.
   [311086772,[1]], // Один високий торговий зал (docs/places/maiborody-shop.md)

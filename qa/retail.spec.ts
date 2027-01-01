@@ -53,7 +53,7 @@ test(`Building ${building} has one ${chain} entrance on its surveyed street bay`
   }
 })
 
-for(const [building,from,to,name] of [[840153305,3,2,'Кафе'],[516995484,4,3,'Гюлістан']] as const)
+for(const [building,from,to,name] of [[840153305,3,2,'Кафе'],[516995484,4,3,'Гюлістан'],[476436605,1,0,'Перевал']] as const)
 test(`Charivna cafe ${building} has one shopfront facing the pavement`,()=>{
   const cafe=world.city.buildings.find(b=>b.id===building)!
   const fronts=visibleFronts(cafe)!
@@ -199,7 +199,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Cashier at Charivna 54 (#895).
   // Single-storey ATB west of 14 Zhovtnia (#493).
   // ATB on Motorobudivnykiv 62-А (#606).
-  assert.equal(shops.length,1247)
+  // Pereval on Charivna 64 (#868).
+  assert.equal(shops.length,1248)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!

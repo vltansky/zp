@@ -190,6 +190,8 @@ export const photographed:readonly PhotographedShop[]=[
   {building:311086789,from:0,to:12,at:17.25,name:'Крамниця',retail:'convenience',fascia:{width:5,tone:0xe2b14a}},
   // Підрізка, Перша Ливарна. The pale sign above the double doors in 2016.
   {building:-355344458,from:0,to:3,at:3.5,name:'Підрізка',retail:'bar',fascia:{width:4.6,tone:0xf4eddb}},
+  // Чарівна, 64. A sign beside the entrance path dates the restaurant to 2016.
+  {building:476436605,from:1,to:0,at:7,name:'Перевал',retail:'cafe',fascia:{width:5.6,tone:0x78402b}},
   // Чарівна, 52-А. The dated sign was on the approach to the recessed entrance.
   {building:516995484,from:4,to:3,at:10,name:'Гюлістан',retail:'cafe',fascia:{width:5.4,tone:0x354537}},
   // Чарівна, 145-В. Keep only the trade on the blue sign above the glazed end.
