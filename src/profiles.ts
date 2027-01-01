@@ -17,6 +17,7 @@ export const HOME=138150860
 export const yuvileinyiFloors=9 // Соборний, 111, docs/places/sobornyi-111.md
 export const profiles = new Map<number, [number,number,number]>([
   ...baburkaPavilionProfiles,
+  [235262443,[1,18,0xad5f2e]], // Wooden church at the market, crosses included.
   [283632961,[1,23.4,0xfff1db]], // Sanctuary: include the crosses in flight clearance.
   // The archive locates the old shell but not its door or balconies.
   [dobrolubova19,[2,3.38,0xc5b6a1]],
