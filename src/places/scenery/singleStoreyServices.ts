@@ -1,3 +1,4 @@
+import {arcade,height as arcadeHeight,paving} from '../entrances/istorychnaArcade.ts'
 import {withPeremohy24} from './peremohy24.ts'
 import {withMetaBank} from './metaBank.ts'
 import {withIstorychna22} from './istorychna22.ts'
@@ -182,6 +183,10 @@ export function withSingleStoreyServices(city:City):City{
     if(b.type!=='yes')return b
     if(b.levels!==1)return molochnaHome(b)
     if(b.height==null&&baburkaLow.has(b.id))return {...b,height:5.5}
+    if(b.id===arcade&&b.p.length===4&&!b.height){
+      areas=[...areas,...paving(b.p)]
+      return {...b,type:'retail',height:arcadeHeight,roof:'flat'}
+    }
     const type=uses.get(b.id)
     return type?{...b,type}:b
   })
