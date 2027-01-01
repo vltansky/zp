@@ -3,6 +3,7 @@ import {polytechnicCampus,polytechnicGate} from './places/scenery/polytechnicGat
 import {academy226,academyAccess,academyCampus} from './academy226Plan.ts'
 import {fanatskaLibrary} from './damYards09LibraryPlan.ts'
 import {lyceum79,lyceum79Campus,lyceum79Gate,lyceum79Court,lyceum79RearPad,lyceum79FrontWalk,lyceum79YardWalk} from './quarter20.ts'
+import {titanCampus,titanGate} from './places/scenery/titan.ts'
 import {osnovaCampus,osnovaGate} from './edu/osnovaPlan.ts'
 import {sonechkoBuilding,sonechkoCampus,sonechkoCourt,sonechkoTurn,sonechkoWalk} from './sonechkoPlan.ts'
 import {gorobchikBuilding,gorobchikCampus,gorobchikCourt,gorobchikShelterApron,gorobchikWalk} from './gorobchikPlan.ts'
@@ -397,6 +398,7 @@ export function* planCampuses(city:City,bespoke:(id:number)=>boolean,surveyOnly=
         }
       }
     }
+    if(c.id===titanCampus)gates.push(titanGate)
     if(c.id===osnovaCampus){
       gates.push(osnovaGate)
       plan.walks.push({a:[1748.8,1068.1],b:osnovaGate,width:3.15})

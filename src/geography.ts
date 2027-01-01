@@ -1,3 +1,4 @@
+import {withTitan} from './places/scenery/titan.ts'
 import {victoryBanks,withVictoryStream} from './places/terrain/victoryStream.ts'
 import {metalurhivCut,metalurhivWalk} from './places/terrain/metalurhivCut.ts'
 import {panelAt} from './damagePanels.ts'
@@ -381,6 +382,7 @@ export class World {
     city=withCityMallParking(city)
     city=withOakGlade(withCentre(withEmbankment(withArena(withMyru(withVinter(withPravdyYards(withCoast(withMarketYard(withPanoramaCorners(withSportsSchool(withKyiashkaPlaza(withInstituteSite(withSerikova(withAnholenko(city)))))))))))))))
     city=withBiriuk(city)
+    city=withTitan(city)
     city=withPavlokichkaska(city)
     city=withSingleStoreyServices(city)
     city=withZalkSquare(city)

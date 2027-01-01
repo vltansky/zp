@@ -1,3 +1,4 @@
+import {hasTitan,titan,titanStands} from './places/scenery/titan.ts'
 import {glow,backlit,globeLight} from './lampGlow.ts'
 import {loopMast,loopWire} from './places/scenery/kichkasLoop.ts'
 import {gate,wheel,hasGrove} from './places/scenery/dubovyiPlan.ts'
@@ -651,6 +652,7 @@ export function landmarks(w:World){
   })
   const loop=loopWire(w.city)
   stamp('kichkas-mast',loop,6,s=>loopMast(w,s,loop))
+  if(hasTitan(w.city))stamp('titan',[titan],70,s=>titanStands((x,z)=>w.height(x,z),s))
   if(hasGrove(w.city)){
     lazy([gate],26,async()=>{
       const {drawGate}=await import('./places/scenery/dubovyiGate.ts')
