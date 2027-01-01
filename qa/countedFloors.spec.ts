@@ -27,6 +27,19 @@ test('counts leave the neighbours guesses alone',()=>{
   for(const b of city.buildings)assert.equal(b.guess,before.get(b.id),String(b.id))
 })
 
+test('Kozacha 47 and 49 are nine-storey panel blocks, with 49-А counted separately',()=>{
+  const {buildings}=read()
+  applyFloorGuesses(buildings)
+  for(const [id,number] of [[143232593,'47'],[529210791,'49']] as const){
+    const house=buildings.find(b=>b.id===id)!
+    assert.equal(house.number,number)
+    const style=buildingStyle(house)
+    assert.equal(style.levels,9)
+    assert.equal(style.block,'panel')
+  }
+  assert.ok(!countedFloors.has(529210793))
+})
+
 test('Amatorska retains nine storeys across both later address splits',()=>{
   const {buildings}=read()
   applyFloorGuesses(buildings)

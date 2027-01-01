@@ -127,6 +127,7 @@ export const photographedWall=new Map<number,BlockWall>([
   [163207055,'brick'], // Школа фізичної культури №18
   [311086360,'panel'], // Республіканська, 88
   [734622855,'brick'], // Поштова, 119 (docs/places/poshtova-119.md)
+  [143232593,'panel'],[529210791,'panel'], // Козача, 47 і 49 (docs/places/kozacha.md)
   [112787644,'panel'], // Новокузнецька, 21 (docs/places/pisky.md)
   // Kosmichna 98 over the cellar cafe of issue #246, and its neighbour 100.
   [195056869,'brick'],[195056695,'brick']

@@ -1,0 +1,15 @@
+{
+ "batch": "kozacha",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "RIELTOR.UA, дві окремі адресні картки, docs/places/kozacha.md",
+ "rights": "Building facts only, no listing text or photographs stored.",
+ "captured": "2027-01",
+ "note": "Місяць перевірки записів, не дата знімка. Тип конструкції та поверховість за описами квартир.",
+ "items": [
+  {"way":143232593,"fact":"levels","value":9,"source":"https://rieltor.ua/zaporozhje/flats-rent/view/13267744/","note":"Козача, 47. П’ятий поверх із дев’яти."},
+  {"way":143232593,"fact":"wall","value":"panel","source":"https://rieltor.ua/zaporozhje/flats-rent/view/13267744/","note":"У картці вказана панельна технологія."},
+  {"way":529210791,"fact":"levels","value":9,"source":"https://0738128840.rieltor.ua/deals/?page=7","note":"Козача, 49. Шостий поверх із дев’яти."},
+  {"way":529210791,"fact":"wall","value":"panel","source":"https://0738128840.rieltor.ua/deals/?page=7","note":"В описі однокімнатної квартири біля парку Перемоги вказана панельна конструкція."}
+ ]
+}
