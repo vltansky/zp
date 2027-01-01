@@ -12,6 +12,7 @@ export default {
   'Оголосити збір':'Announce meetup',
   'Там, де ви зараз':'Where you are now',
   'Вибрана точка':'Selected point',
+  'Я тут':'I am here',
   'Точка на мапі':'Point on the map',
   'Немає зв’язку з містом':'No connection to the city',
   'через ':'in ',

@@ -47,6 +47,10 @@ const style=`
 #meetups .row button[aria-pressed=true]{outline:1px solid var(--accent);color:var(--accent)}
 #meetups .row button.drop{color:var(--muted);padding:2px 7px}
 #meetupCard{order:-1}
+#meetupMarks{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#meetupMarks i{position:absolute;left:-11px;top:-11px;width:22px;height:22px;border-radius:50%;background:#ffc24d;border:1.5px solid #152321;display:grid;place-items:center;box-shadow:0 0 0 4px #ffc24d44}
+#meetupMarks i[hidden]{display:none}
+#meetupMarks svg{width:13px;height:13px;color:#152321;stroke:#152321}
 #meetupCard .what{cursor:default}
 @media(max-width:790px){#meetups{padding:6px 15px 2px;max-height:40%}#meetupForm .chips button{min-height:38px}}
 `
@@ -69,10 +73,11 @@ export function meetups(ui:Controls,link:Link){
   form.id='meetupForm';form.hidden=true
   board.id='meetups';board.hidden=true
   board.setAttribute('aria-label',tr('Збори'))
-  let kind:MeetupKind='meet',wait=0,spot:'pin'|'here'='pin'
+  let kind:MeetupKind='meet',wait=0,spot:'pin'|'here'='here',tapped=false
   const chips=(name:string,items:[string,string][])=>'<div class="chips" data-'+name+'>'+items.map(([v,t])=>'<button type="button" data-v="'+v+'">'+esc(t)+'</button>').join('')+'</div>'
   form.innerHTML='<small class="where"></small>'+
     chips('kind',meetupKinds.map(k=>[k,tr(kindName[k])]))+
+    chips('spot',[['pin',tr('Вибрана точка')],['here',tr('Я тут')]])+
     chips('wait',[['0',tr('Зараз')],['10',tr('Через 10 хв')],['20',tr('Через 20 хв')]])+
     '<button type="button" class="go">'+tr('Оголосити збір')+'</button>'
   if(detail){
@@ -99,6 +104,7 @@ export function meetups(ui:Controls,link:Link){
   }
   function paintForm(){
     for(const b of form.querySelectorAll<HTMLButtonElement>('[data-kind] button'))b.setAttribute('aria-pressed',String(b.dataset.v===kind))
+    for(const b of form.querySelectorAll<HTMLButtonElement>('[data-spot] button'))b.setAttribute('aria-pressed',String(b.dataset.v===spot))
     for(const b of form.querySelectorAll<HTMLButtonElement>('[data-wait] button'))b.setAttribute('aria-pressed',String(Number(b.dataset.v)===wait))
     const p=where()
     form.querySelector('.where')!.textContent=(spot==='here'?tr('Там, де ви зараз'):tr('Вибрана точка'))+' · '+label(p)
@@ -108,6 +114,7 @@ export function meetups(ui:Controls,link:Link){
     if(!b)return
     const group=b.parentElement?.dataset
     if(group?.kind!==undefined)kind=b.dataset.v as MeetupKind
+    else if(group?.spot!==undefined){spot=b.dataset.v as 'pin'|'here';if(spot==='pin')tapped=true}
     else if(group?.wait!==undefined)wait=Number(b.dataset.v)
     else if(b.classList.contains('go')){
       const [x,z]=where()
@@ -120,15 +127,16 @@ export function meetups(ui:Controls,link:Link){
   open.onclick=()=>{
     if(!form.hidden){form.hidden=true;return}
     // A selected point on the map is the spot; otherwise the player's own place.
-    spot=ui.atlas.selection?.id==='pin'?'pin':'here'
+    spot=tapped?'pin':'here'
     form.hidden=false
     paintForm()
     telemetry?.used('meetup','open')
   }
   // Choosing another point moves the spot to it.
   places?.querySelector('#atlas')?.addEventListener('pointerup',()=>setTimeout(()=>{
+    tapped=true
     if(form.hidden)return
-    if(ui.atlas.selection?.id==='pin')spot='pin'
+    spot='pin'
     paintForm()
   }))
 
@@ -180,7 +188,32 @@ export function meetups(ui:Controls,link:Link){
     else{ui.atlas.goal=[m.x,m.z];ui.atlas.render()}
   }
 
-  // Markers on the map, drawn like the match marker.
+  // Markers on the full map: the canvas draws events only on the minimap, so
+  // the full map gets the same amber badges as DOM marks over it.
+  const side=document.getElementById('mapSide')
+  const marks=document.createElement('div')
+  marks.id='meetupMarks'
+  side?.append(marks)
+  function placeMarks(){
+    const live=supported&&places?.hasAttribute('open')?list.filter(m=>m.start+life>now()):[]
+    if(marks.childElementCount!==live.length||[...marks.children].some((c,i)=>(c as HTMLElement).dataset.id!==String(live[i].id))){
+      marks.replaceChildren(...live.map(m=>{
+        const d=document.createElement('i')
+        d.dataset.id=String(m.id)
+        d.innerHTML=icon(kindIcon[m.kind])
+        d.title=tr(kindName[m.kind])+' · '+label([m.x,m.z])
+        return d
+      }))
+    }
+    const canvas=ui.atlas.map,w=canvas.clientWidth,h=canvas.clientHeight
+    live.forEach((m,i)=>{
+      const el=marks.children[i] as HTMLElement
+      const x=w/2+(m.x-ui.atlas.cx)*ui.atlas.zoom,y=h/2+(m.z-ui.atlas.cz)*ui.atlas.zoom
+      el.hidden=x<0||y<0||x>w||y>h
+      el.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px)'
+    })
+  }
+  // Markers on the minimap, drawn like the match marker.
   const previous=ui.atlas.events
   ui.atlas.events=()=>[...(previous?.()??[]),...supported?list.filter(m=>m.start+life>now()).map(m=>({icon:kindIcon[m.kind],p:[m.x,m.z] as Point})):[] ]
 
@@ -225,8 +258,12 @@ export function meetups(ui:Controls,link:Link){
     paintBoard()
     remind()
     if(places?.hasAttribute('open'))ui.atlas.render()
+    placeMarks()
   },1000)
-  places?.addEventListener('toggle',()=>{open.hidden=!supported;paintBoard()})
+  places?.addEventListener('toggle',()=>{open.hidden=!supported;paintBoard();setTimeout(placeMarks,50)})
+  side?.addEventListener('pointermove',()=>requestAnimationFrame(placeMarks))
+  side?.addEventListener('wheel',()=>requestAnimationFrame(placeMarks),{passive:true})
+  side?.addEventListener('pointerup',()=>setTimeout(placeMarks,30))
 
   const reasons:Record<MeetupNo['why'],string>={
     muted:'Вам вимкнено чат, тож збір оголосити не можна.',
@@ -256,6 +293,7 @@ export function meetups(ui:Controls,link:Link){
       paintBoard()
       remind()
       if(places?.hasAttribute('open'))ui.atlas.render()
+      placeMarks()
     },
     refused(event:MeetupNo){
       ui.toast(tr(reasons[event.why]??reasons.bad),4500)

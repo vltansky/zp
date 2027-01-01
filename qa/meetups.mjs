@@ -22,7 +22,7 @@ async function player(browser,mobile){
   return page
 }
 const press=(page,mobile,sel)=>mobile?page.locator(sel).tap():page.locator(sel).click()
-const map=async page=>{await page.keyboard.press('Shift+KeyM');await page.waitForSelector('#places[open]',{timeout:20_000})}
+const map=async page=>{await page.evaluate(()=>document.getElementById('radar').click());await page.waitForSelector('#places[open]',{timeout:20_000})}
 try{
   await withBrowser(async browser=>{
     for(const mobile of [false,true]){
