@@ -33,7 +33,12 @@ const garages:Building={id:-10944286301,type:'garages',levels:1,height:2.85,gara
 
 export function withSingleStoreyServices(city:City):City{
   let corner=false,market=false,west=false,east=false,bar=false,opposite=false,row=false
-  const buildings=city.buildings.map(b=>{
+  let ridingYard=-1
+  const buildings=city.buildings.map((b,i)=>{
+    // Two low ranges flanked the open court in 2016 (khortytsia-stables.md).
+    if(b.id===553319175)ridingYard=i
+    if((b.id===553319173||b.id===553319177)&&!b.levels&&!b.height)
+      return {...b,type:'stable',levels:1,height:3,roof:'gabled'}
     // Tall garage north of Maiborody 43-А. See docs/places/maiborody-shop.md.
     if(b.id===311086785&&b.type==='yes'&&b.levels==null&&b.height==null&&b.p.length===8)
       return {...b,type:'garages',levels:1,height:4.5,roof:'flat'}
@@ -74,6 +79,7 @@ export function withSingleStoreyServices(city:City):City{
     const type=uses.get(b.id)
     return type?{...b,type}:b
   })
+  if(ridingYard>=0)buildings.splice(ridingYard,1)
   if(corner&&!market)buildings.push({...charivna})
   if(west&&east&&!bar)buildings.push({...pidrizka})
   if(opposite&&!row&&city.roads.some(r=>r.id===109442863))buildings.push({...garages})

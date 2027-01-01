@@ -100,6 +100,7 @@
 - [Хортица, двор Сечи, площадь музея, Козацьке Коло и Тарасова Стежка](khortytsia-museum-green.md)
 - [Пушки на редуте у музея на Хортице](khortytsia-redoubt-cannons.md)
 - [Хортица, каменные святилища, курганы и Триглав](khortytsia-sanctuaries.md)
+- [Стайні Хортиці біля селища Овочеводів](khortytsia-stables.md)
 - [Остановка «Павло-Кічкас» и кафе возле аллеи](kichkas-stop.md)
 - [Киоски](kiosks.md)
 - [Космічний, житлові серії](kosmos-housing.md)
