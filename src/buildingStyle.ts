@@ -88,6 +88,7 @@ const blockTones:Record<BlockWall,number[]>={
 }
 const wallTones=new Map([[122371491,0xaebfc0],[47497174,0xa9bcc2],[164356368,0xb9ae94],[91234927,0xbcc3cb],[91234924,0xb28d70],[60908532,0xb8a88f],[60908551,0xc6b491],[163559971,0xb4b1af],[60905928,0xc0ae92],
   [112577408,0xd2c5a9],[112577456,0xb2b2ae],[118587483,0xd2c6ac],[161851491,0xe2ada5],
+  [311086518,0xc6b499],[311086646,0xc6b499],[311086705,0xc9bba1],
   [112787644,0xdbc392]])
 const borodynskyiSeries=new Set(borodynskyiPanels)
 export const photographedWall=new Map<number,BlockWall>([
@@ -105,6 +106,7 @@ export const photographedWall=new Map<number,BlockWall>([
   // Painted panels on Peremohy 49 and 55, cream render on Honcharenka 27.
   [122371491,'panel'],[47497174,'panel'],[164356368,'render'],
   // Rekordna 26-А is a bare brick works, 26-Г offices in grey cladding cassettes.
+  [311086781,'panel'],[311086518,'brick'],[311086646,'brick'],[311086705,'brick'], // Платона Майбороди
   [91234924,'brick'],[91234927,'panel'],
   // Blocks from countedFloors.ts, bare brick on the same panoramas.
   [1453778289,'brick'],[91234453,'brick'],[112577420,'brick'],[143232562,'brick'],[143232568,'brick'],

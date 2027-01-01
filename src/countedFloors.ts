@@ -7,6 +7,7 @@ import {borodynskyiCounts} from './borodynskyiPanels.ts'
 export const countedFloors=new Map<number,number>([
   ...borodynskyiCounts.map(id=>[id,9] as const),
   [1453778289,4], // Жаботинського, 20
+  [311086781,9],[311086518,10],[311086646,10],[311086705,1], // Платона Майбороди (docs/places/maiborody.md)
   [515730679,4],  // 19, in the yard behind Жаботинського, 17 and 21
   [87141813,4],   // Незалежної України, 60-Б
   [91234453,5],   // бульвар Шевченка, 42

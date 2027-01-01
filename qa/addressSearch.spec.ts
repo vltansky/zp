@@ -424,3 +424,12 @@ test('Hudymenka 16-A resolves to the same exact house as the renamed street',()=
     assert.deepEqual(hit.target,current.target,q)
   }
 })
+
+test('the district registry resolves to Maiborody 25-Б',()=>{
+  for(const q of ['Заводський РАЦС','Заводський ДРАЦС','Заводской ЗАГС','Zavodskyi Registry Office']){
+    const hit=top(q,[2883,-4256])
+    assert.equal(hit.label,'Заводський РАЦС',q)
+    assert.equal(hit.detail,'вулиця Платона Майбороди, 25-Б')
+    assert.deepEqual(hit.target,[2898,-4257])
+  }
+})

@@ -179,3 +179,16 @@ test('Young Reader is marked once on the street side of Lobanovskoho 14',()=>{
   assert.ok(!world.wall(...pin.p,.32))
   assert.ok(world.wall(pin.p[0],pin.p[1]-5,.32))
 })
+
+test('the Zavodskyi registry has one map pin at the low extension beside 25-Б',()=>{
+  const pins=pois.filter(p=>p.label==='Заводський РАЦС')
+  assert.deepEqual(pins.map(p=>p.id),['w311086705'])
+  const [pin]=pins
+  for(const [w,h] of [[390,465],[766,720]]){
+    assert.ok(labels(w,h,[2883,-4256],.85).some(m=>m.poi===pin))
+  }
+  for(const drive of [true,false]){
+    const spot=arrivalSpot(world,pin.p,drive)
+    assert.ok(spot&&Math.hypot(spot.x-pin.p[0],spot.z-pin.p[1])<40)
+  }
+})
