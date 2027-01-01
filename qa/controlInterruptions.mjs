@@ -90,36 +90,34 @@ await withBrowser(async browser=>{
   for(const width of [540,1024,1280,1920]){
     await pc.setViewportSize({width,height:720})
     const radar=await pc.locator('#radar').boundingBox(),speed=await pc.locator('#speed').boundingBox()
-    // The invitation to write to us and the full screen button under it stay in every state and clear of the street name.
+    // The invitation to write to us and the menu stay in every state, clear of the map corner and the street name.
     for(const state of ['driving','passenger','sailing','looking']){
-      const invite=await pc.evaluate(state=>{
+      const fault=await pc.evaluate(state=>{
         const had=document.body.classList.contains(state)
         document.body.classList.add(state)
-        const box=q=>document.querySelector(q).getBoundingClientRect(),b=box('#requestHud'),full=box('#fullBtn'),place=box('#place')
+        const box=q=>document.querySelector(q).getBoundingClientRect()
+        const bar=['#requestHud','#menuBtn'].map(box),rest=['#place','#radar','#speed'].map(box)
         if(!had)document.body.classList.remove(state)
-        return full.top>=b.bottom&&[b,full].every(b=>b.width>0&&b.left>=place.right&&b.right<=innerWidth&&b.top>=0)
+        const hit=(a,b)=>a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom
+        return bar.some(b=>!b.width||b.left<0||b.right>innerWidth||b.top<0||rest.some(r=>hit(b,r)))||hit(rest[0],rest[1])||hit(rest[0],rest[2])
       },state)
-      assert.ok(invite,'corner chips while '+state+' at '+width)
+      assert.equal(fault,false,'corner bar while '+state+' at '+width)
     }
-    assert.ok(radar.width>=108&&radar.width<=156&&radar.x+radar.width<speed.x&&speed.x+speed.width<width/2,'compact driving HUD at '+width)
-    assert.equal(await pc.locator('#speed svg,#speed #gear').filter({visible:true}).count(),0)
+    assert.ok(radar.width>=108&&radar.width<=156&&radar.x+radar.width<width/2&&speed.x>width/2&&speed.x+speed.width<=width,'map on the left, speed on the right at '+width)
+    assert.equal(await pc.locator('#speed #gear,#speed #nitro').filter({visible:true}).count(),0,'free driving has no nitro to count')
   }
+  await pc.evaluate(()=>{controls.player.tank={level:.4,limited:true};controls.nitroGauge()})
+  assert.ok(await pc.locator('#speed #nitro').isVisible(),'a race shows the nitro left')
+  await pc.evaluate(()=>{controls.player.tank={level:1};controls.nitroGauge()})
   await pc.evaluate(()=>{controls.player.drive=false;controls.mode()})
   assert.equal((await pc.locator('#radar').boundingBox()).width,156,'walking keeps the driving minimap')
-  // The key works while the mouse is captured, and the button steps aside in full screen.
-  const full=pc.locator('#fullBtn'),filled=on=>pc.waitForFunction(on=>!!document.fullscreenElement===on,on,{timeout:5000})
-  assert.match(await full.innerText(),/U\s+На весь екран/)
+  // The key works while the mouse is captured. The button lives in the settings.
+  const filled=on=>pc.waitForFunction(on=>!!document.fullscreenElement===on,on,{timeout:5000})
   await pc.keyboard.press('u')
   await filled(true)
-  await full.waitFor({state:'hidden'})
   assert.equal(await pc.evaluate(()=>controls.paused),false,'full screen keeps the game running')
   await pc.keyboard.press('u')
   await filled(false)
-  await full.click()
-  await filled(true)
-  await pc.keyboard.press('u')
-  await filled(false)
-  await full.waitFor()
   const room=pc.locator('#roomList')
   const players=names=>pc.evaluate(names=>setPlayers(names),names)
   await pc.keyboard.down('w')
@@ -169,12 +167,8 @@ await withBrowser(async browser=>{
   await pc.keyboard.down('Tab')
   assert.ok(await room.isHidden())
   await pc.keyboard.up('Tab')
-  assert.equal(await streetOpacity(pc),'0','compact HUD still fades by default')
-  await pc.locator('#keepStreet').check()
-  assert.equal(await streetOpacity(pc),'1','a driver can keep the current street')
-  assert.equal(await pc.evaluate(()=>localStorage.getItem('zp-keep-street')),'1')
-  await pc.locator('#keepStreet').uncheck()
-  assert.equal(await streetOpacity(pc),'0')
+  assert.equal(await streetOpacity(pc),'1','the street stays beside the map')
+  assert.ok(await pc.locator('#streetOption').isHidden(),'a computer needs no setting for it')
   await pc.locator('#fullHud').check()
   assert.ok(await pc.locator('#streetOption').isHidden())
   assert.equal(await streetOpacity(pc),'1','full HUD always shows the street')
@@ -284,13 +278,17 @@ await withBrowser(async browser=>{
   await page.locator('#tab-settings').tap()
   await page.locator('#keepStreet').tap()
   assert.equal(await streetOpacity(page),'1','touch setting keeps the street')
+  assert.equal(await page.evaluate(()=>localStorage.getItem('zp-keep-street')),'1')
   await page.keyboard.press('Escape')
   await page.evaluate(()=>{controls.mode();document.querySelector('#kmh').textContent='188'})
+  const named=()=>page.locator('#ui > button:visible,#bar button:visible,#action button:visible,#pad button:visible,#cityChat button:visible').evaluateAll(bs=>bs.map(b=>b.id).sort())
+  assert.deepEqual(await named(),['FootBrake','Nitro','barChat','barRoom','menuBtn','radar','requestHud'],'on the move only the pedals, the map and the corner bar stay')
+  await page.evaluate(()=>{controls.player.speed=0;controls.mode()})
   for(const [width,height] of [[320,568],[375,667],[390,844],[844,390]]){
     await page.setViewportSize({width,height})
     const blocked=await page.evaluate(()=>{
       // The star (games) button is gone from the phone HUD; «Перегони» stays in the menu.
-      const ids=['base','Nitro','FootBrake','radar','menuBtn','requestHud','photoHud','speed','viewSeat','radioBtn']
+      const ids=['base','Nitro','FootBrake','radar','menuBtn','requestHud','photoHud','speed','viewSeat','radioBtn','barChat','barRoom']
       const boxes=ids.map(id=>document.getElementById(id).getBoundingClientRect())
       return ids.filter((id,i)=>{
         const b=boxes[i]
@@ -303,7 +301,7 @@ await withBrowser(async browser=>{
     assert.deepEqual(blocked,[],'reachable controls at '+width)
     assert.equal(await page.locator('#speak').isVisible(),false)
     assert.ok(await page.locator('#base').evaluate(b=>Number(getComputedStyle(b).opacity)>0))
-    assert.deepEqual(await page.locator('#ui > button:visible,#action button:visible,#pad button:visible,#cityChat button:visible').evaluateAll(bs=>bs.map(b=>b.id).sort()),['FootBrake','Nitro','fullBtn','menuBtn','photoHud','radar','radioBtn','requestHud','viewSeat'])
+    assert.deepEqual(await named(),['FootBrake','Nitro','barChat','barRoom','menuBtn','mode','photoHud','radar','radioBtn','requestHud','viewSeat'])
     await page.locator('#menuBtn').tap()
     await page.locator('#chatMenu').tap()
     assert.equal(await page.locator('#speak').isVisible(),true)

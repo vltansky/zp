@@ -11,7 +11,7 @@
 #photoTune output{text-align:right}
 #bare svg{width:20px;height:20px}
 #photoPanel:has(#photoTune input:active){background:none;backdrop-filter:none;text-shadow:0 0 4px #000,0 0 4px #000}
-#photoPanel.bare,.bareShot :is(#stick,#pad,#toast,#requestHud,#photoCard){visibility:hidden}
+#photoPanel.bare,.bareShot :is(#stick,#pad,#toast,#bar,#photoCard){visibility:hidden}
 #photoCard{position:absolute;right:calc(var(--pad) + var(--safeR,0px));bottom:var(--pad);display:flex;align-items:center;gap:12px;max-width:calc(100vw - 2*var(--pad));padding:8px 14px 8px 8px;background:var(--panel);border-radius:12px;font-size:.88rem}
 #photoCard>button{flex:none;padding:0;min-height:0;border-radius:7px;overflow:hidden}
 #photoCard img{display:block;width:132px;height:92px;object-fit:cover}
@@ -85,7 +85,7 @@
   #photoGallery [data-link-box]{padding:8px}
 }
 .photograph #KeyQ svg{color:var(--ink)}
-@media(max-width:790px){#place{max-width:calc(100vw - 2 * var(--pad) - 228px)}#action{flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 2 * var(--pad) - 110px)}#action button{font-size:.82rem;padding:0 7px}#photoPanel{font-size:.85rem;gap:4px}#lens{width:90px}#places aside{overflow:auto}}
+@media(max-width:790px){#action{flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 2 * var(--pad) - 110px)}#action button{font-size:.82rem;padding:0 7px}#photoPanel{font-size:.85rem;gap:4px}#lens{width:90px}#places aside{overflow:auto}}
 
 
 body:not(.photoLearned) #settings .rail #quickPhoto{background:oklch(.83 .15 80/.16);border-color:oklch(.83 .15 80/.36);color:var(--accent)}
@@ -93,17 +93,10 @@ body:not(.photoLearned) #settings .rail #quickPhoto{background:oklch(.83 .15 80/
 body:not(.photoLearned) #hint [data-key=P]{color:var(--accent)}
 .photoLearned #hint [data-key=P]{display:none}
 
-#photoHud{position:absolute;top:var(--top);right:calc(var(--pad) + var(--safeR) + 56px);width:48px;height:48px;border-radius:50%;background:var(--accent);color:#211608;border:1px solid #ffffff40;box-shadow:0 2px 8px #0003}
-#fullBtn:not([hidden]) + #photoHud{right:calc(var(--pad) + var(--safeR) + 112px)}
-#photoHud svg{width:23px;height:23px;stroke-width:1.9}
-#photoHud span{position:absolute;right:calc(100% + 6px);font-size:.76rem;font-weight:600;white-space:nowrap;padding:5px 8px;color:white;border-radius:8px;background:#101319ed}
-.photoLearned #photoHud{background:var(--glass);color:var(--ink);border-color:var(--line);box-shadow:none}
-.photoLearned #photoHud span,body:has(dialog[open]) #photoHud,.photograph #photoHud{display:none}
-#ui:has(#photoHud span:not([hidden])) #place{visibility:hidden}
-@media(max-width:386px){
-  #fullBtn:not([hidden]) + #photoHud span{right:0;top:calc(100% + 6px)}
-  #ui:has(#photoHud span:not([hidden])) #requestHud{visibility:hidden}
-}
+#photoHud{position:relative}
+body:not(.photoLearned) #photoHud svg{color:var(--accent)}
+#photoHud span{position:absolute;top:calc(100% + 60px);right:0;font-size:.76rem;font-weight:600;white-space:nowrap;padding:5px 8px;color:white;border-radius:8px;background:#101319ed}
+.photoLearned #photoHud span{display:none}
 
 @media(prefers-reduced-motion:no-preference){
   #photoHud span.fading{opacity:0;transition:opacity .25s}

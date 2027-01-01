@@ -19,7 +19,7 @@ window.game={cityChat}`,{query:'qa'+(touch?'&touch=1':''),viewport:touch?{width:
       chat.status({status:'Онлайн · 4 гравці',action:'У соло',tone:'online',online:true,name:'Влад'},true)
     },touch)
     const input=page.locator('#message'),list=page.locator('#tagList'),names=()=>list.locator('button').allTextContents()
-    const open=()=>touch?page.locator('#phoneChatBtn').tap():page.keyboard.press('t')
+    const open=()=>touch?page.locator('#barChat').tap():page.keyboard.press('t')
     await page.evaluate(()=>chat.append('Гість 2','@Влад, їдемо на Хортицю?',false,'Оля',true))
     assert.deepEqual(await page.evaluate(()=>toasts),['Оля згадує вас у чаті'])
     assert.equal(await page.locator('#cityLog .tagged mark[data-me]').textContent(),'@Влад')

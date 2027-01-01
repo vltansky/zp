@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fullscreenLabel,fullscreenSupported,inFullscreen,platform,shortcutHint,showFullscreenButton,toggleFullscreen} from '../src/fullscreen.ts'
+import {fullscreenLabel,fullscreenSupported,inFullscreen,platform,shortcutHint,toggleFullscreen} from '../src/fullscreen.ts'
 
 const ua={
   mac:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
@@ -38,15 +38,15 @@ test('hints pair the game key with the native browser shortcut',()=>{
 
 const request=()=>Promise.resolve()
 const page=(over:object={})=>({fullscreenEnabled:true,fullscreenElement:null,documentElement:{requestFullscreen:request},...over})
-test('the button shows only where fullscreen is possible and not yet active',()=>{
-  assert.equal(showFullscreenButton(page()),true)
+test('the menu offers fullscreen only where the page can take it',()=>{
+  assert.equal(fullscreenSupported(page()),true)
   // Safari before 16.4 exposes only the prefixed API.
-  assert.equal(showFullscreenButton({webkitFullscreenEnabled:true,documentElement:{webkitRequestFullscreen:request}}),true)
-  assert.equal(showFullscreenButton(page({fullscreenElement:{} as Element})),false)
-  assert.equal(showFullscreenButton(page({webkitFullscreenElement:{} as Element})),false)
+  assert.equal(fullscreenSupported({webkitFullscreenEnabled:true,documentElement:{webkitRequestFullscreen:request}}),true)
+  assert.equal(inFullscreen(page()),false)
+  assert.equal(inFullscreen(page({fullscreenElement:{} as Element})),true)
   assert.equal(inFullscreen(page({webkitFullscreenElement:{} as Element})),true)
   // iPhone Safari: no enabled flag and no request method on the page.
-  assert.equal(showFullscreenButton({documentElement:{}}),false)
+  assert.equal(fullscreenSupported({documentElement:{}}),false)
   assert.equal(fullscreenSupported(page({fullscreenEnabled:false})),false)
   assert.equal(fullscreenSupported(page({documentElement:{}})),false)
 })

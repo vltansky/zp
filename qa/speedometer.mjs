@@ -6,9 +6,9 @@ const speedSamples=['0','48','112','188']
 export function dialClearance(page){
   return page.evaluate(samples=>{
     const box=document.querySelector('#speed'),kmh=document.querySelector('#kmh'),label=box.querySelector('small')
-    const svg=box.querySelector('svg').getBoundingClientRect(),m=Math.min(svg.width/100,svg.height/54)
-    // viewBox 0 0 100 54, arc centre (50,50), radius 43, stroke 5.
-    const cx=svg.left+svg.width/2,cy=svg.top+(svg.height-54*m)/2+50*m,inner=40.5*m
+    const svg=box.querySelector('svg').getBoundingClientRect(),m=Math.min(svg.width/160,svg.height/128)
+    // viewBox 0 0 160 128, arc centre (80,80), nitro radius 58, stroke 4.
+    const cx=svg.left+svg.width/2,cy=svg.top+(svg.height-128*m)/2+80*m,inner=56*m
     const ctx=document.createElement('canvas').getContext('2d')
     const glyph=e=>{
       const st=getComputedStyle(e),r=e.getBoundingClientRect()

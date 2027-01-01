@@ -57,7 +57,6 @@ await withBrowser(async browser=>{
         Object.defineProperties(document,{fullscreenEnabled:{value:false},webkitFullscreenEnabled:{value:false}})
       },query:standalone?'qa&installed':'qa'})
     assert.equal(await page.evaluate(()=>window.checks),Number(standalone))
-    assert.ok(await page.locator('#fullBtn').isHidden())
     await page.locator('#menuBtn').tap()
     assert.equal(await page.locator('#installMenu').isVisible(),!standalone)
     await page.locator('#tab-settings').tap()
@@ -229,16 +228,15 @@ await withBrowser(async browser=>{
   })
   for(const viewport of [upright,sideways]){
     await p.setViewportSize(viewport)
-    const full=p.locator('#fullBtn')
-    assert.ok(await full.isVisible())
-    const box=await full.boundingBox(),menu=await p.locator('#menuBtn').boundingBox()
-    assert.ok(box.width>=48&&box.x+box.width<=menu.x)
+    await p.locator('#menuBtn').tap()
+    await p.locator('#tab-settings').tap()
+    const full=p.locator('#full')
+    await full.scrollIntoViewIfNeeded()
     await full.tap()
     await p.waitForFunction(()=>!!document.fullscreenElement)
-    assert.ok(await full.isHidden())
     assert.deepEqual(await p.evaluate(()=>window.turns),[])
     await p.evaluate(()=>document.exitFullscreen())
-    await full.waitFor()
+    await p.evaluate(()=>document.getElementById('resume').click())
   }
   console.log('Fullscreen entry, exit, rotation and iPhone Home Screen checked')
   const cdp=await p.context().newCDPSession(p)
@@ -254,7 +252,7 @@ await withBrowser(async browser=>{
     await p.setViewportSize({width,height})
     await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{left:inset,right:inset,bottom:inset&&21}})
     const report=await p.evaluate(inset=>{
-      const ids=['base','FootBrake','Nitro','radar','menuBtn','fullBtn','speed','place','goal','toast','action']
+      const ids=['base','FootBrake','Nitro','radar','menuBtn','requestHud','speed','place','goal','toast','action']
       const boxes=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]).filter(([,e])=>e.checkVisibility()).map(([id,e])=>{
         const {left:l,top:t,right:r,bottom:b}=e.getBoundingClientRect();return [id,{l,t,r,b}]
       }))
@@ -264,12 +262,12 @@ await withBrowser(async browser=>{
         overlaps:all.flatMap(([a,x],i)=>all.slice(i+1).filter(([,y])=>hit(x,y)).map(([b])=>a+'/'+b)),
         clipped:all.filter(([,b])=>b.l<inset||b.t<0||b.r>innerWidth-inset||b.b>innerHeight-(inset&&21)).map(([id])=>id),
         middle:all.filter(([,b])=>hit(b,middle)).map(([id])=>id),
-        small:['base','FootBrake','Nitro','menuBtn','fullBtn','radar'].filter(id=>boxes[id]&&Math.min(boxes[id].r-boxes[id].l,boxes[id].b-boxes[id].t)<48)}
+        small:['base','FootBrake','Nitro','menuBtn','radar'].filter(id=>boxes[id]&&Math.min(boxes[id].r-boxes[id].l,boxes[id].b-boxes[id].t)<48)}
     },inset)
     const {boxes,...faults}=report,at=`${width}x${height} inset ${inset} `+JSON.stringify(boxes)
     await shot(p,dir,`hud-${width}-${inset}`)
     assert.deepEqual(faults,{overlaps:[],clipped:[],middle:[],small:[]},at)
-    assert.ok(boxes.fullBtn&&boxes.base.r<width*.42&&boxes.FootBrake.l>width*.6,'thumb zones '+at)
+    assert.ok(boxes.requestHud&&boxes.base.r<width*.42&&boxes.FootBrake.l>width*.6,'thumb zones '+at)
   }
   // The chat opens only from the menu, so its button has to be in view.
   await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{}})
@@ -299,7 +297,7 @@ await withBrowser(async browser=>{
     assert.ok(panel.inside&&(height===320||panel.hidden<=1),'the vehicle choice fits '+width+' '+JSON.stringify(panel))
   }
   assert.ok(await p.locator('#pad').isHidden(),'pedals never cover the choice')
-  for(const id of ['requestHud','gamesBtn','menuBtn','fullBtn'])assert.ok(await p.locator('#'+id).isHidden(),id+' never covers a car')
+  for(const id of ['requestHud','gamesBtn','menuBtn'])assert.ok(await p.locator('#'+id).isHidden(),id+' never covers a car')
   await shot(p,dir,'chooser')
   await p.keyboard.press('Escape')
   // Menus stay clear of the cutout too.
@@ -314,9 +312,6 @@ await withBrowser(async browser=>{
     await shot(p,dir,id)
     await p.evaluate(id=>document.getElementById(id).close(),id)
   }
-  // Turning the phone keeps fullscreen available.
-  await p.setViewportSize(upright)
-  assert.ok(await p.locator('#fullBtn').isVisible())
   assert.deepEqual(drive.errors,[])
   await p.close()
 })
