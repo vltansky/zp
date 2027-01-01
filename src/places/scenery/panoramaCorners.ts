@@ -62,7 +62,7 @@ const zelinskoho:Area={type:'pedestrian',use:'forecourt',surface:'paving_stones'
 
 export function withPanoramaCorners(city:City):City{
   if(city.buildings.some(b=>b.id===domovychokId))return city
-  city=lakhti(station(city))
+  city=libraryCorner(lakhti(station(city)))
   const details:MapDetail[]=[]
   if(city.buildings.some(b=>b.id===47497173)){
     city={...city,buildings:city.buildings.map(b=>tones.has(b.id)?{...b,colour:tones.get(b.id)}:b)}
@@ -111,4 +111,16 @@ function lakhti(city:City):City{
   const apron:Area={id:mall.id,type:'pedestrian',use:'forecourt',surface:'paving_stones',
     p:[p[10],p[0],p[1],[3976.78,2334.63],[3936.82,2367.08],[3959.32,2395.99]]}
   return {...city,buildings,areas:[...city.areas,apron]}
+}
+
+// The retail shell mapped in 2023 covers the 2016 grass lot, not the library.
+// Park on the opposite side of the existing service drive. See #810.
+function libraryCorner(city:City):City{
+  const shop=city.buildings.find(b=>b.id===1191309635)
+  if(shop?.type!=='retail'||shop.levels!==1||shop.p.length!==4||shop.p[0][0]!==4135)return city
+  const bay=(along:number,depth:number):Point=>[4192.6-.8*along+.6*depth,2623.85+.6*along+.8*depth]
+  const lot:Area={type:'parking',surface:'asphalt',p:[bay(-2,1.8),bay(12,1.8),bay(12,7.9),bay(-2,7.9)],
+    parking:{id:-60905925,access:'yes',surface:'asphalt',
+      cars:[0,3.6,7.2].map(s=>[...bay(s,4.85),-Math.atan2(.8,.6)])}}
+  return {...city,buildings:city.buildings.filter(b=>b!==shop),areas:[...city.areas,lot]}
 }
