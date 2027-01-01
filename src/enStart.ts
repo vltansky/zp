@@ -2,6 +2,7 @@
 // at once. Each player downloads it, so keep the rest in en.ts.
 export default {
   'Залишилось':'Remaining',
+  'Новини в Telegram':'Updates on Telegram',
   'М’ятна':'Mint',
   'Темно-фіолетова':'Deep purple',
   'Золотиста':'Gold',

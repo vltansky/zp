@@ -75,6 +75,7 @@ import {crashHaptics,deckHaptics,savedHaptics,saveHaptics} from './haptics.ts'
 import {impacts} from './impact.ts'
 import {telemetry} from './telemetry.ts'
 import {drivingPrompt,hintMode,keyHints} from './keyHints.ts'
+import {controlsGuide} from './controlsGuide.ts'
 import {bindings,escapeAction,forecasts,gestures,links,lookScale,presets,savedLook,saveLook,seasons,sensitivity,tabs,winterNames,winterPresets,type Tab} from './pauseMenu.ts'
 import {cityDay} from './cityDay/mode.ts'
 import {keepSpot,leaveFair,openFair,season,switchSeason,winter,type Season} from './season.ts'
@@ -494,7 +495,7 @@ export class Controls{
         try{localStorage.setItem('zp-screen-chat',screenChat.checked?'1':'0')}catch{}
       }
     }
-    this.hints=keyHints(el('hint'),this.touch)
+    this.hints=keyHints(el('hint'),this.touch);controlsGuide(this)
     const canvas=el('game'),places=el<HTMLDialogElement>('places'),settings=el<HTMLDialogElement>('settings')
     this.photo=new Photo(camera,this,sky)
     const atlas=this.atlas=new Atlas(player.world.city,player)
