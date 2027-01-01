@@ -44,6 +44,10 @@ export function withSingleStoreyServices(city:City):City{
     // Workshop facing the taxi depot lot. See docs/places/shkilna-depot.md.
     if(b.id===1311378343&&b.type==='yes'&&b.levels==null&&b.height==null)
       return {...b,type:'industrial',levels:1,height:5,roof:'gabled'}
+    // The 2011 supermarket polygon was retagged as an unclassified building
+    // when its shop moved to node 1277150132 (docs/places/budivelnykiv-atb.md).
+    if(b.id===112049990&&b.type==='yes'&&!b.levels&&b.p.length===10)
+      return {...b,type:'retail',shop:'supermarket',levels:1,roof:'flat'}
     if(b.levels!==1||b.type!=='yes')return b
     const type=uses.get(b.id)
     return type?{...b,type}:b

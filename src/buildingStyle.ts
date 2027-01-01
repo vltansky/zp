@@ -110,6 +110,7 @@ export const photographedWall=new Map<number,BlockWall>([
   [122371491,'panel'],[47497174,'panel'],[164356368,'render'],
   // Rekordna 26-А is a bare brick works, 26-Г offices in grey cladding cassettes.
   [303929126,'brick'], // Високий корпус над депо
+  [112049990,'render'], // АТБ біля бульвару Будівельників
   [311086772,'brick'], // Крамниця біля Вроцлавської
   [311086781,'panel'],[311086518,'brick'],[311086646,'brick'],[311086705,'brick'], // Платона Майбороди
   [91234924,'brick'],[91234927,'panel'],

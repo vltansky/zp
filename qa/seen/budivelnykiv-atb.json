@@ -1,0 +1,12 @@
+{
+ "batch": "budivelnykiv-atb",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "Панорами 2016 з боку бульвару Будівельників і 14 Жовтня, docs/places/budivelnykiv-atb.md",
+ "rights": "Observations only, no photos stored.",
+ "captured": "2016",
+ "items": [
+  {"way":112049990,"fact":"levels","value":1,"note":"Низький торговий зал з плоскою покрівлею, видно обидва крила."},
+  {"way":112049990,"fact":"wall","value":"render","note":"Світле облицювання навколо розвантажувальної рампи та на північній стіні."}
+ ]
+}

@@ -97,8 +97,7 @@ if(!isMainThread){
   const {interiors}=await import('../src/retail.ts')
   const {chainFor,markCell}=await import('../src/chains.ts')
   const {cafeFor}=await import('../src/cafes.ts')
-  const {buildingTenant}=await import('../src/eraShops.ts')
-  const {panoramaShops}=await import('../src/panoramaShops.ts')
+  const {buildingTenant,photographed}=await import('../src/eraShops.ts')
   const {surveyWorld}=await import('./surveyWorld.ts')
   const {targets,mappedTargets,custom,periodTowers}=await import('./shopTargets.mjs')
 
@@ -156,10 +155,13 @@ if(!isMainThread){
   // All 127 marks at 2b6db814 survived the map extensions bacb4079 (+22)
   // and 96e05728 (+42). Summer tenant histories restored three Сільпо (46f656da).
   assert.ok(targets.some(t=>t.id===311769692&&t.node===10961954482&&t.name==='АТБ'&&t.mark))
-  assert.equal(mappedTargets.filter(t=>t.mark).length,196)
+  for(const id of [164033378,295806833,293584022])
+    assert.ok(targets.some(t=>t.id===id&&t.name==='АТБ-Маркет'&&t.mark),String(id))
+  assert.ok(targets.some(t=>t.id===112049990&&t.node===1277150132&&t.name==='АТБ'&&t.mark))
+  assert.equal(mappedTargets.filter(t=>t.mark).length,199)
   const annex=targets.find(t=>t.id===154151525&&t.name==='Varus')
   assert.ok(annex?.surveyed&&!annex.mark)
-  assert.equal(report.brands,195)
+  assert.equal(report.brands,198)
   assert.deepEqual(targets.filter(t=>t.id===516781902).map(t=>interiors[t.cell]),
     ['general','bake','bank','bank','pharmacy'])
   // Verify each claimed atlas cell against its tenant before wall placement.
@@ -170,7 +172,7 @@ if(!isMainThread){
   for(const t of targets){
     if(!t.mark)continue
     const label=t.id+' '+t.name
-    const source=t.node!=null?shops.get(t.node):t.photo?panoramaShops.find(s=>s.building===t.id&&s.name===t.name):
+    const source=t.node!=null?shops.get(t.node):t.photo?photographed.find(s=>s.building===t.id&&s.name===t.name):
       buildings.find(b=>b.id===t.id)
     assert.ok(source&&!used.has(source),label)
     used.add(source)

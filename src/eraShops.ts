@@ -153,6 +153,8 @@ const datedPins=new Map<number,ShopPin>([
   // Keep only the trade, not the later chain (docs/places/symchycha-57.md).
   [3166315683,['ПриватБанк',2.36,0xf8f8ed,{building:311086221,from:3,to:2,at:17}]],
   [13313040969,['Аптека',2.36,0x267151,{building:311086221,from:3,to:2,at:20.3}]],
+  // Blue projecting sign on the west approach, service doors on the east.
+  [1277150132,['АТБ',12,0x204981,{building:112049990,from:1,to:0,at:12.6}]],
   // Istorychna 22, way 311769692 v6. The 2023 indoor pin is too deep
   // to select the street wall reliably. See docs/places/istorychna-atb.md.
   [10961954482,['АТБ',9,0x204981,{building:311769692,from:0,to:7,at:18.5}]],
@@ -167,7 +169,7 @@ const datedPins=new Map<number,ShopPin>([
   [11169830108,['Page',7,0x232020,{building:430218954,from:2,to:1,at:24}]],
   [11435610418,['Київстар',4.2,0x0088cd,{building:430218954,from:2,to:1,at:32}]]
 ])
-const photographed:PhotographedShop[]=[
+export const photographed:readonly PhotographedShop[]=[
   ...september,
   ...panoramaShops,
   // Радистів, 54. The April 2016 opening notice and store locator

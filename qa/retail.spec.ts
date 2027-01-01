@@ -34,6 +34,7 @@ test('Radystiv 54 has a single auto parts storefront on the recessed street wall
 
 for(const [building,from,to,chain] of [
   [295806833,7,6,'atb'],[293586308,3,2,'eva'],[296930077,5,4,'silpo'], // Charivna
+  [112049990,1,0,'atb'], // Budivelnykiv, west side
   [293584022,9,8,'atb'], // Charivna 145-Б
   [164033378,1,0,'atb'], // Zaporizka 4
 ] as const)
@@ -88,6 +89,19 @@ test('Nova Poshta 28 reuses its 2016 pin on the street return of Zaporizka 2',()
   const [x,z]=block.p[3],[u,v]=block.p[2],length=Math.hypot(u-x,v-z)
   const door=shopDoor(branch[0])
   for(let d=.6;d<10;d+=.25)assert.ok(!world.wall(x+((u-x)*door-(v-z)*d)/length,z+((v-z)*door+(u-x)*d)/length,.32))
+})
+
+test('the west-side supermarket reuses the mapped ATB node and keeps the tower next door',()=>{
+  const hall=world.city.buildings.find(b=>b.id===112049990)!
+  assert.equal(hall.type,'retail')
+  assert.equal(hall.shop,'supermarket')
+  assert.equal(hall.levels,1)
+  const bay=visibleFronts(hall)!.get(hall.p[1])![0]
+  assert.ok('node' in bay.source&&bay.source.node===1277150132)
+  assert.deepEqual(world.city.items.filter(o=>o.node===1277150132),[bay.source])
+  const tower=world.city.buildings.find(b=>b.id===112067844)!
+  assert.equal(tower.type,'apartments')
+  assert.equal(tower.levels,16)
 })
 
 test('the 2015 ATB outline fills the gap at Charivna 145-Б without blocking its drive',()=>{
@@ -182,7 +196,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Cafe on Charivna 52-А (#894).
   // Grocery next to Chumachenka 124 (#836).
   // Cashier at Charivna 54 (#895).
-  assert.equal(shops.length,1245)
+  // Single-storey ATB west of 14 Zhovtnia (#493).
+  assert.equal(shops.length,1246)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!
