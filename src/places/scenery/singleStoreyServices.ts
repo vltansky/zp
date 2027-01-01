@@ -1,4 +1,5 @@
 import {withLakhtynskaBooks} from './lakhtynskaBooks.ts'
+import {withRetailKiosks} from './retailKiosks.ts'
 import {withPiskyService} from './piskyService.ts'
 import {deer,emus,zooShelter} from './childrenZooPlan.ts'
 import {cafe,ekonom} from './ekonomPlus.ts'
@@ -66,6 +67,7 @@ const tower:Building={
 }
 
 export function withSingleStoreyServices(city:City):City{
+  city=withRetailKiosks(city)
   let corner=false,market=false,west=false,east=false,bar=false,opposite=false,row=false
   let zavodska=false,hasStalls=false
   let fitHaus=false,hasHall=false
