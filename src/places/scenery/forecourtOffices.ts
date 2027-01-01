@@ -2,7 +2,7 @@ import type {FuelCanopy} from '../../fuelForecourtPlan.ts'
 import type {MapDetail} from '../../mapDetail.ts'
 import type {Area,Building,City,Point} from '../../types.ts'
 
-export const khortytske=112067854,bratska=224259727,portova=213867038
+export const khortytske=112067854,bratska=224259727,portova=213867038,peremohy=162942166
 const bay=224764724,summerNode=2330779060
 const pump=(p:Point)=>({kind:'pump' as const,p,width:2.25,depth:1.16})
 function frame([x,z]:Point,[a,b]:Point){
@@ -20,9 +20,20 @@ export const portovaOutline:Point[]=[
 export const portovaClearance=4.4
 export const priceBoard:Point=[-742.08,-1688.13]
 
+// Peremohy 74. The August 2016 outline is the canopy, including the
+// recess occupied by the cashier on the road side. Keep their edges shared.
+export const peremohyOutline:Point[]=[
+  [1879.78,2276.5],[1879.66,2269.32],[1895.83,2270.48],[1896.11,2274.52],
+  [1899.44,2279.3],[1905.94,2283.94],[1913.08,2286.11],[1912.49,2298.71],
+  [1902.73,2298.95],[1894.23,2296.11],[1888.09,2291.54],[1882.79,2283.9]
+]
+export const peremohyClearance=5
+export const peremohyBoard:Point=[1871.6,2235.5]
+
 export function withForecourtOffices(city:City):City{
-  let red:Building|undefined,blue:Building|undefined,curve:Building|undefined,corner:Building|undefined
+  let red:Building|undefined,blue:Building|undefined,curve:Building|undefined,corner:Building|undefined,fan:Building|undefined
   for(const b of city.buildings){
+    if(b.id===peremohy&&b.p.length===13&&b.p[0][0]===1879.66)fan=b
     if(b.id===khortytske&&b.p.length===4&&b.p[0][0]===-6158.4)red=b
     if(b.id===bratska&&b.p.length===4&&b.p[0][0]===-6168.17)blue=b
     if(b.id===bay&&b.p.length===10&&b.p[0][0]===-6163.29)curve=b
@@ -32,7 +43,7 @@ export function withForecourtOffices(city:City):City{
   const made=(id:number)=>city.details?.some(d=>d.id==='fuel/'+id)
   function add(shop:Building,p:Point[],id:number,outline:Point[],fuel:FuelCanopy,paving:Point[],name?:string){
     offices.set(shop,{id:shop.id,p,name,number:shop.number,amenity:'fuel',
-      type:'commercial',height:shop.id===portova?4.2:3.45,levels:1,roof:'flat',material:'render'})
+      type:'commercial',height:shop.id===portova||shop.id===peremohy?4.2:3.45,levels:1,roof:'flat',material:'render'})
     details.push({id:'fuel/'+id,kind:'fuel_canopy',p:outline,fuel})
     areas.push({id:-id,type:'pedestrian',use:'forecourt',surface:'asphalt',p:paving})
   }
@@ -69,6 +80,17 @@ export function withForecourtOffices(city:City):City{
       fixtures:[pump(at(5.7,10.4)),pump(at(8.7,16.1)),
         {kind:'pylon',p:priceBoard,width:.55,depth:1.7}]},
       [at(-10,-6),at(15,-11),at(24,6),at(16,23),at(5,26),at(-6,15)],'Shell')
+  }
+  if(fan&&!made(peremohy)){
+    const roof=peremohyOutline
+    const office:Point[]=[[1895.83,2266.2],[1901.4,2265],[1906.5,2267],[1909.4,2271.6],
+      [1909.4,2276.4],[1905.94,2283.94],...roof.slice(2,5).reverse()]
+    add(fan,office,peremohy,roof,{p:roof[0],angle:.95,width:30,depth:15,
+      clearance:peremohyClearance,livery:'red',integrated:true,
+      fixtures:[pump([1884,2279.3]),pump([1891.5,2290.2]),pump([1904.7,2295.5]),
+        {kind:'pylon',p:peremohyBoard,width:.55,depth:1.7}]},
+      [[1858,2227],[1862,2225],[1894,2252],[1937,2287],[1948,2290],[1942,2299],
+        [1914,2307],[1888,2303],[1872,2284],[1868,2248]],'Shell')
   }
   if(!details.length)return city
   const avias=blue&&offices.has(blue)

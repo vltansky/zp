@@ -6,7 +6,7 @@ import {Player} from '../src/motion.ts'
 import {inArea} from '../src/planar.ts'
 import {roofTop} from '../src/roofTops.ts'
 import {visibleFronts} from '../src/storefronts.ts'
-import {bratska,khortytske,portova,withForecourtOffices} from '../src/places/scenery/forecourtOffices.ts'
+import {bratska,khortytske,peremohy,portova,withForecourtOffices} from '../src/places/scenery/forecourtOffices.ts'
 import type {Point} from '../src/types.ts'
 import {packedWorld} from './packedWorld.ts'
 import {surveyWorld} from './surveyWorld.ts'
@@ -15,6 +15,7 @@ import {buildBuildings} from './passageGeometry.mjs'
 const plans:[number,number,number,Point[][]][]=[
   [khortytske,khortytske,4,[[[-4,-2],[-4,29]],[[10,-2],[10,28]],[[-2,6.4],[10,6.4]]]],
   [bratska,224764725,2,[[[-6,1],[18,1]],[[-8,8.25],[21,8.55]]]],
+  [peremohy,peremohy,3,[]],
   [portova,213867037,2,[[[-4,-2],[20,-2]]]]
 ]
 for(const [source,{world}] of [['packed',packedWorld],['survey',surveyWorld]] as const){
@@ -54,6 +55,40 @@ for(const [source,{world}] of [['packed',packedWorld],['survey',surveyWorld]] as
     }
   })
 
+  test(source+' Peremohy 74 keeps the mapped bend, both approaches and the sidewalk open',()=>{
+    const driver=new Player(world)
+    for(const id of [162863286,763057100,763057099,1441597811,1441597812]){
+      const road=city.roads.find(r=>r.id===id)!
+      for(let i=1;i<road.p.length;i++){
+        const a=road.p[i-1],b=road.p[i]
+        for(const [[x,z],[u,v]] of [[a,b],[b,a]]){
+          const length=Math.hypot(u-x,v-z),dx=(u-x)/length,dz=(v-z)/length,yaw=Math.atan2(dx,-dz)
+          for(let t=0;t<=length;t+=.2){
+            assert.ok(driver.free(x+dx*t,z+dz*t,road.type==='service',yaw),'obstruction on '+id+' at '+t)
+          }
+        }
+      }
+    }
+    // Steer through the bend at about 18 km/h without resetting the car
+    // between the straight sections of the service road.
+    const p=city.roads.find(r=>r.id===763057100)!.p
+    for(const [[x,z],[u,v],[a,b]] of [p,p.slice().reverse()]){
+      const car=new Player(world)
+      car.board(0)
+      car.x=x;car.z=z;car.yaw=Math.atan2(u-x,z-v);car.y=world.ground(x,z)
+      let turn=false
+      const remaining=()=>Math.hypot(car.x-a,car.z-b)
+      for(let t=0;t<600&&remaining()>.6;t++){
+        assert.ok(world.near(car.x,car.z).areas.some(r=>r.use==='forecourt'&&inArea(car.x,car.z,r)))
+        if(Math.hypot(car.x-u,car.z-v)<5)turn=true
+        const delta=Math.atan2((turn?a:u)-car.x,car.z-(turn?b:v))-car.yaw
+        const steer=Math.max(-1,Math.min(1,Math.atan2(Math.sin(delta),Math.cos(delta))*2.2))
+        car.tick(1/60,car.speed<5?1:0,steer,false,false,false)
+      }
+      assert.ok(remaining()<=.6,'drive blocked at '+[car.x,car.z])
+    }
+  })
+
   test(source+' Bratska keeps the whole mapped truck lane clear in both directions',()=>{
     const car=new Player(world),road=city.roads.find(r=>r.id===224764726)!
     for(let i=1;i<road.p.length;i++){
@@ -74,7 +109,7 @@ test('office meshes have no generic entry at any distance and both shared roofs 
       assert.equal(mesh.userData.doors?.length??0,0)
       const panels:number[][]=[]
       drawFuelForecourt({block(){},shadow(){},lean:(...v:number[])=>panels.push(v)} as unknown as Parameters<typeof drawFuelForecourt>[0],roof,world.height,lod)
-      if(office===portova){
+      if(office===portova||office===peremohy){
         assert.equal(roof.integrated,true)
         const under=world.height(...roof.p)+roof.clearance!
         assert.ok(under<=eaves&&under>=eaves-.5)
