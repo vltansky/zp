@@ -1,3 +1,4 @@
+import {school18Flowers} from './edu/school18Flowers.ts'
 import {untilSpring} from './snowCover.ts'
 import {planterCenters} from './civicPlan.ts'
 import * as T from 'three'
@@ -88,6 +89,9 @@ export function flowerbeds(batch:Batch,c:Cell,w:World,lod:number,tree:Tree,block
   const own=(x:number,z:number)=>Math.floor(x/size)===c.i&&Math.floor(z/size)===c.j
   const clear=(x:number,z:number)=>!c.edges.some(e=>!e.r.bridge&&distance([x,z],nearest(x,z,e.a,e.b))<e.r.w/2+.25)
   const near=lod===0
+  if(lod<2)for(const [x,z,s,tint] of school18Flowers){
+    if(own(x,z))annualPatch(batch,x,w.height(x,z),z,-.188,s,tint,near)
+  }
   if(c.i>=16&&c.i<=18&&c.j>=8&&c.j<=9){
     // The low planted islands inside the administration lawns are visible
     // in the 2016 oblique photos. Only the outer lawn outlines are surveyed.
