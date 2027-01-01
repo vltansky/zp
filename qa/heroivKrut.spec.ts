@@ -187,8 +187,14 @@ test('mapped doors visible in the common entrance renderer stay open at distance
   const [[x,z]]=atb.entrances!
   assert.ok(Math.hypot(doorsAtShop[0].x-x,doorsAtShop[0].z-z)<.28)
   for(const set of panes)assert.ok(![...set].some(d=>d.b===atb))
-  assert.deepEqual(panes.map(set=>set.size),[113,278,278])
-  assert.equal(visible.size,278)
+  // Only the middle door on Nasosna changes to a shop. The others keep their panes.
+  const row=house(311086789),[first,middle,last]=row.entrances!
+  const shopDoors=nearDoors(row).filter(d=>d.kind==='shop')
+  assert.equal(shopDoors.length,1)
+  assert.ok(Math.hypot(shopDoors[0].x-middle[0],shopDoors[0].z-middle[1])<.28)
+  for(const set of panes)assert.deepEqual([...set].filter(d=>d.b===row).map(d=>d.p),[first,last])
+  assert.deepEqual(panes.map(set=>set.size),[112,277,277])
+  assert.equal(visible.size,277)
   for(const set of panes)assert.deepEqual([...set].filter(d=>d.b.id===311086644).map(d=>d.p),
     [[3419.66,-5160.65],[3427.34,-5176.05]],'clinic 4 tram and Istorychna doors')
   for(const set of panes)assert.ok([...set].some(d=>d.b.id===311086256),'school 46 gated entrance')

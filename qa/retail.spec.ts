@@ -49,6 +49,19 @@ test(`Building ${building} has one ${chain} entrance on its surveyed street bay`
   }
 })
 
+test('the Nasosna shop opens at the middle mapped door beside the tram',()=>{
+  const row=world.city.buildings.find(b=>b.id===311086789)!
+  assert.equal(row.levels,1)
+  assert.equal(row.type,'retail')
+  const shops=visibleFronts(row)?.get(row.p[0])??[]
+  assert.equal(shops.length,1)
+  assert.equal(shops[0].name,'Крамниця')
+  const [x,z]=row.p[0],[u,v]=row.p[12],length=Math.hypot(u-x,v-z)
+  const door=shopDoor(shops[0]),[a,b]=row.entrances![1]
+  assert.ok(Math.abs(door-Math.hypot(a-x,b-z))<.1)
+  for(let d=.6;d<4;d+=.25)assert.ok(!world.wall(a-(v-z)*d/length,b+(u-x)*d/length,.32))
+})
+
 test('Charivna 44 has its own Zolota Osin on the low street row ahead of the flats',()=>{
   const row=world.city.buildings.find(b=>b.id===476437850)!
   const front=visibleFronts(row)?.get(row.p[2])??[]
@@ -107,7 +120,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Золота Осінь on Чарівна, 44 (#625).
   // DETALI.ZP.UA opened its warehouse shop on Radystiv in April 2016 (#693).
   // ATB by the restaurant at Zaporizka 4 (#840).
-  assert.equal(shops.length,1236)
+  // One-storey shop on the Nasosna corner (#790).
+  assert.equal(shops.length,1237)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!

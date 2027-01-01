@@ -14,6 +14,12 @@ export function withPavlokichkaska(city:City):City{
   let buildings=city.buildings
   let apron:Area|undefined
   for(const [i,b] of city.buildings.entries()){
+    // Nasosna corner, #790. Keep the one-storey shop out of slab massing.
+    if(b.id===311086789&&b.type==='yes'&&!b.height&&!b.levels){
+      if(buildings===city.buildings)buildings=buildings.slice()
+      buildings[i]={...b,type:'retail',levels:1,roof:'hipped'}
+      continue
+    }
     if(b.id===corner12&&b.p.length===6){
       // The paved stretch in the 2016 view joins sidewalk 1457718149.
       // Run a narrower strip to the doors along the western return.
