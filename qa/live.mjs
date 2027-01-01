@@ -54,7 +54,7 @@ async function serve(){
   const mobile=rest.includes('--mobile')
   const [width,height]=option('size',mobile?'390x844':'640x360').split('x').map(Number)
   const reel=rest.includes('--reel')
-  const load={base,file,query:option('query',reel?'qa&reel&season=summer':'qa&reference'),hash:option('hash',reel?'home':undefined),idle:!reel,drain:true,timeout:300_000}
+  const load={base,file,query:option('query',reel?'qa&reel&season=summer':'qa&reference'),hash:option('hash',reel?'home':undefined),idle:!reel,drain:true,timeout:900_000}
   // Probes look at a place, not at how it streams in.
   const quick={frames:2,drain:true}
   const browser=await launch(reel?{args:['--enable-gpu']}:undefined)
@@ -165,9 +165,9 @@ async function start(){
   const log=openSync(logFile,'w')
   // Detached so the session outlives this command; it removes its record when it exits.
   spawn(process.execPath,[fileURLToPath(import.meta.url),'serve',...rest],{cwd:root,detached:true,stdio:['ignore',log,log]}).unref()
-  const deadline=Date.now()+300_000
+  const deadline=Date.now()+900_000
   while(!await state()){
-    if(Date.now()>deadline)throw Error('Live session did not start in 5 min:\n'+(await readFile(logFile,'utf8')).slice(-3000))
+    if(Date.now()>deadline)throw Error('Live session did not start in 15 min:\n'+(await readFile(logFile,'utf8')).slice(-3000))
     await new Promise(r=>setTimeout(r,500))
     const log=await readFile(logFile,'utf8')
     if(/Error|throw/.test(log)&&!await state())throw Error('Live session failed:\n'+log.slice(-3000))

@@ -133,7 +133,7 @@ export async function hashStandalone(file){
 // http://127.0.0.1:5173 or .../zp/); without it the standalone file is used.
 export function gameUrl({file,base,query='qa&reference',hash}={}){
   const url=base?new URL(base):pathToFileURL(resolve(file??standalone))
-  if(base&&!url.pathname.startsWith('/zp/'))url.pathname='/zp/'
+  if(base&&!url.pathname.startsWith('/zp/')&&!url.pathname.endsWith('.html'))url.pathname='/zp/'
   url.search=query
   if(hash)url.hash=hash
   return url.href
@@ -198,10 +198,13 @@ export async function loadGame(page,{file,base,query,hash,init,frames=2,idle=fal
   // init: a function, {script,arg} for addInitScript(script,arg), or an array of either.
   for(const item of [init].flat())if(item)await(typeof item==='function'?page.addInitScript(item):page.addInitScript(item.script,item.arg))
   const url=gameUrl({file:target,base,query,hash}),options=waitUntil?{waitUntil}:undefined
-  if(target&&process.env.ZP_QA_LOOPBACK==='1'){
-    const origin=await localDocument(page,resolve(target))
-    await page.goto(gameUrl({base:origin,query,hash}),options)
-  }else await page.goto(url,options)
+  const loopback=async()=>page.goto(gameUrl({base:await localDocument(page,resolve(target)),query,hash}),options)
+  if(target&&process.env.ZP_QA_LOOPBACK==='1')await loopback()
+  else try{await page.goto(url,options)}catch(e){
+    // A managed Chrome, such as the one in ChatGPT's cloud computer, forbids file:// pages.
+    if(!target||!/ERR_BLOCKED/.test(e.message))throw e
+    await loopback()
+  }
   if(frames===false)return page
   await page.waitForFunction(frames=>window.sim?.stats.frames>frames||/Could not start/.test(document.body.innerText),frames,timeout===undefined?undefined:{timeout})
   if(!await page.evaluate(()=>!!window.sim))throw Error('Game did not start: '+(await page.evaluate(()=>document.body.innerText)).slice(0,500))

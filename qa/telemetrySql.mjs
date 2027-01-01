@@ -169,7 +169,7 @@ export async function playerPulls(hours,request=fetch){
     found.push(...list)
     if(list.length<100)break
   }
-  return found.filter(p=>p.pull_request&&p.number!==935&&p.created_at>=since).map(p=>({number:p.number,merged:!!p.pull_request.merged_at}))
+  return found.filter(p=>p.pull_request&&![935,1062].includes(p.number)&&p.created_at>=since).map(p=>({number:p.number,merged:!!p.pull_request.merged_at}))
 }
 
 const loginCount=key=>count(slot('zp_use','used')+" LIKE '% login:"+key+" %'")
