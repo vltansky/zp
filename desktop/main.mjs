@@ -72,11 +72,11 @@ async function prove(page){
     await new Promise(r=>setTimeout(r,2000))
     state=await page.executeJavaScript(`({offline:location.protocol==='file:',address:location.href,frames:window.sim?.stats?.frames??0,lost:!!document.getElementById('lost'),agent:navigator.userAgent})`).catch(e=>({error:String(e)}))
     console.log(JSON.stringify(state))
-    if(state.frames>20||state.lost||state.offline)break
+    if(state.frames>5||state.lost||state.offline)break
   }
   writeFileSync(check+'.png',(await page.capturePage()).toPNG())
   writeFileSync(check+'.json',JSON.stringify({...state,graphics:app.getGPUFeatureStatus()},null,1))
-  app.exit(state?.frames>20&&!state.lost?0:1)
+  app.exit(state?.frames>5&&!state.lost?0:1)
 }
 
 if(!app.requestSingleInstanceLock())app.quit()

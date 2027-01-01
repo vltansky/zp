@@ -38,8 +38,6 @@ jobs:
           node-version: 24
       - run: pnpm install --ignore-workspace --frozen-lockfile
       - run: pnpm run dist
-        env:
-          GH_TOKEN: ${{ github.token }}
       - name: Show the Mac signature
         if: runner.os == 'macOS'
         run: codesign --verify --deep --strict dist/mac-universal/Zaporizhzhia.app && codesign -d --entitlements - dist/mac-universal/Zaporizhzhia.app

@@ -17,6 +17,7 @@
   },
   "build": {
     "appId": "com.vltansky.zp",
+    "publish": null,
     "files": [
       "main.mjs",
       "offline.html"
