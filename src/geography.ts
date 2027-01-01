@@ -23,6 +23,7 @@ import {withInstituteSite} from './institutePlan.ts'
 import {withBiriuk} from './places/scenery/biriukPlan.ts'
 import {withPavlokichkaska} from './places/scenery/pavlokichkaskaPlan.ts'
 import {withSymchycha57} from './places/scenery/symchycha57.ts'
+import {withZaitsevaAtb} from './places/scenery/zaitsevaAtb.ts'
 import {withZaitsevaRow} from './places/scenery/zaitsevaRow.ts'
 import {courtyardDoors} from './places/scenery/courtyardDoors.ts'
 import {withAvanhardSquare} from './places/scenery/avanhard.ts'
@@ -350,6 +351,7 @@ export class World {
     city=withIstorychnaClinic(city)
     city=withAvanhardSquare(city)
     city=withSymchycha57(city)
+    city=withZaitsevaAtb(city)
     city=withZaitsevaRow(city)
     const buildings=resolvedOutlines(city.buildings).map(b=>courtyardDoors(lobanovKindergarten(b)))
     for(const forecourt of forecourts){
