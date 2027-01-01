@@ -2,6 +2,7 @@ import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {inArea} from '../src/geography.ts'
+import {visibleFronts,shopDoor} from '../src/storefronts.ts'
 import {Player} from '../src/motion.ts'
 import type {Point} from '../src/types.ts'
 
@@ -28,25 +29,48 @@ test('Sobornyi 17-V service lane is open to a car between both avenueside cuts',
 test('canopy belongs to one cell and only the shop and fixtures block movement',()=>{
   const details=[...world.cells.values()].flatMap(c=>c.details).filter(d=>d.kind==='fuel_canopy')
   // The fifth stands by the dealer on Рекордна, from src/centre/worksPlan.ts.
-  assert.equal(details.length,5)
+  // The sixth is across from Silpo on Charivna.
+  assert.equal(details.length,6)
   const roof=details.find(d=>d.id==='fuel/'+stationId)!.fuel!
   assert.equal(roof.fixtures.filter(f=>f.kind==='pump').length,3)
   for(const f of roof.fixtures)assert.ok(world.wall(...f.p,.32))
   assert.ok(world.wall(5508,5037,.32),'the attendant shop remains solid')
   assert.equal(world.city.buildings.filter(b=>b.id===stationId).length,1)
-  for(const b of city.buildings.filter(b=>![stationId,162950535,354362946].includes(b.id)&&['fuel','car_wash'].includes(b.amenity??''))){
+  for(const b of city.buildings.filter(b=>![stationId,162950535,354362946,450210520].includes(b.id)&&['fuel','car_wash'].includes(b.amenity??''))){
     assert.deepEqual(world.city.buildings.find(a=>a.id===b.id)?.p,b.p,`unexpected change to ${b.id}`)
   }
 })
 
-test('both additional canopies leave the service lane clear between solid pumps',()=>{
+test('Charivna 64-А retains one solid cashier and a paved lane between pump islands',()=>{
+  const id=450210520
+  const source=city.buildings.find(b=>b.id===id)!
+  const shops=world.city.buildings.filter(b=>b.id===id)
+  assert.equal(shops.length,1)
+  assert.deepEqual(shops[0].p,source.p.slice(5,9))
+  assert.ok(world.wall(8892,827,.32))
+  const [store]=shops,fronts=visibleFronts(store)!
+  assert.deepEqual([...fronts.keys()],[store.p[0]])
+  const [shop]=fronts.get(store.p[0])!
+  assert.equal(shop.name,'WOG')
+  const [x,z]=store.p[0],[u,v]=store.p[3],length=Math.hypot(u-x,v-z)
+  const door=shopDoor(shop)
+  for(let d=.6;d<9;d+=.25)assert.ok(!world.wall(x+((u-x)*door-(v-z)*d)/length,z+((v-z)*door+(u-x)*d)/length,.32))
+  const roofs=[...world.cells.values()].flatMap(c=>c.details).filter(d=>d.id==='fuel/'+id)
+  assert.equal(roofs.length,1)
+  assert.equal(roofs[0].fuel!.fixtures.length,3)
+  for(const f of roofs[0].fuel!.fixtures)assert.ok(world.wall(...f.p,.32))
+  const lane=world.city.roads.find(r=>r.id===763156085)!
+  assert.ok(world.city.areas.some(a=>a.use==='forecourt'&&lane.p.every(p=>inArea(...p,a))))
+})
+
+test('additional canopies leave the service lane clear between solid pumps',()=>{
   const player=new Player(world)
   for(const id of [162950535,354362946]){
     const roofs=[...world.cells.values()].flatMap(c=>c.details).filter(d=>d.id==='fuel/'+id)
     assert.equal(roofs.length,1)
     for(const f of roofs[0].fuel!.fixtures)assert.ok(world.wall(...f.p,.32))
   }
-  for(const id of [162950536,763057089,763057090,989314744,989314745,989314746]){
+  for(const id of [162950536,763057089,763057090,989314744,989314745,989314746,763156086,763156085,450208437]){
     const p=world.city.roads.find(r=>r.id===id)!.p
     for(let i=1;i<p.length;i++){
       const [x,z]=p[i-1],dx=p[i][0]-x,dz=p[i][1]-z,n=Math.ceil(Math.hypot(dx,dz)*4)

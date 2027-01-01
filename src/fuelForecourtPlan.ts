@@ -63,6 +63,21 @@ export function fuelFixtureBlocked(canopy:FuelCanopy,x:number,z:number,radius:nu
   })
 }
 
+// Charivna 64-А. A narrow roof joins the pump canopy to the enclosed shop.
+// Keep road 763156085 open between the first two islands. The pump spacing
+// and the extent of the hardstanding are estimates, docs/places/charivna-44.md.
+function charivnaStation(station:Building){
+  const p=station.p,[x,z]=p[0],[u,v]=p[1]
+  const angle=Math.atan2(v-z,u-x),width=Math.hypot(u-x,v-z),depth=Math.hypot(p[12][0]-x,p[12][1]-z)
+  const at=(a:number,d:number):Point=>[x+Math.cos(angle)*a-Math.sin(angle)*d,z+Math.sin(angle)*a+Math.cos(angle)*d]
+  const roof:FuelCanopy={p:p[0],angle,width,depth,
+    fixtures:[2.9,10.2,18.3].map(d=>({kind:'pump',p:at(width/2,d),width:2.25,depth:1.16}))}
+  const paving:Area={type:'pedestrian',use:'forecourt',surface:'asphalt',
+    p:[at(-7,-2),at(38,-2),at(38,24),at(-7,26)]}
+  return {building:{...station,p:p.slice(5,9),type:'retail',height:3.65,levels:1,roof:'flat',colour:'#989e9c'},annex:undefined,paving,
+    detail:{id:'fuel/'+station.id,kind:'fuel_canopy',p:[p[0],p[1],at(width,depth),at(0,depth)],fuel:roof}}
+}
+
 // Two additional composite outlines on the avenue. Keep the enclosed
 // footprints solid and use the intervening roof as overhead geometry.
 // Pump positions and apron margins are estimates, clear of the lane.
@@ -72,6 +87,10 @@ export function avenueForecourts(buildings:Building[]){
   if(first)plans.push({...first,annex:undefined})
   for(const b of buildings){
     if(b.amenity!=='fuel')continue
+    if(b.id===450210520&&b.p.length===14&&b.p[0][0]===8860.2&&b.p[5][0]===8885.16){
+      plans.push(charivnaStation(b))
+      continue
+    }
     const p=b.p,small=b.id===162950535&&p.length===12&&p[4][0]===3444.38
     if(!small&&!(b.id===354362946&&p.length===10&&p[1][0]===3093.2))continue
     const [x,z]=small?p[4]:p[1],[u,v]=small?p[5]:p[2]

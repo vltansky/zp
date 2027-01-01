@@ -149,7 +149,7 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // One-storey shop on the Nasosna corner (#790).
   // ATB on Charivna 145-Б, missing building tag (#863).
   // Nova Poshta 28 on Zaporizka 2 (#841).
-  assert.equal(shops.length,1239)
+  assert.equal(shops.length,1240)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!
