@@ -136,7 +136,9 @@ function watchWait(){
 // The game waits for the player's choice in the lobby. Nothing is slow then.
 export async function chosen<T>(choice:Promise<T>){
   clearWait()
+  telemetry?.choosing(true)
   const result=await choice
+  telemetry?.choosing(false)
   watchWait()
   return result
 }

@@ -19,6 +19,7 @@ import {busLamps} from './busLamps.ts'
 import type {Motorist} from './traffic.ts'
 import {rearAd} from './avenuePosters.ts'
 import type {Rear2016} from './sobornyiAds2016.ts'
+import {finish} from './startupWork.ts'
 import {uploadOnce} from './uploadOnce.ts'
 import {type ThreeDoor,poleBase,poleGauge,poleTip,trolleyAxles,trolleyBody,trolleyDoorSide,trolleyDoors,trolleyLeaf,trolleyLength,wheelRadius} from './trolleybusBody.ts'
 
@@ -52,25 +53,34 @@ const up=new T.Vector3(0,1,0),dir=new T.Vector3(),turn=new T.Quaternion(),scale=
 const sides=[-1,1] as const,shuttleAxles=[-1.78,1.78] as const,coachAxles=[2.17,-1.35] as const
 const trolleyWheelSlots=[[trolleyAxles[0],.19],[trolleyAxles[1],.19],[trolleyAxles[1],.52]] as const
 
-export function busFleet(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandardMaterial,buses:T.Group,wireAt:WireAt=()=>undefined,w?:World,drawCabin=cabin(pool,stage,riders)){
+export const busFleet=(...parts:Parameters<typeof busFleetSteps>)=>finish(busFleetSteps(...parts))
+// In steps, because each body takes a slow phone a tenth of a second or more.
+export function *busFleetSteps(pool:Pool,stage:Stage,riders:Riders,glass:T.MeshStandardMaterial,buses:T.Group,wireAt:WireAt=()=>undefined,w?:World,drawCabin=cabin(pool,stage,riders)){
   const roof=w&&trolleyRoof(w,pool,stage),ivory=new T.Color(0xf3f1e7)
   const detail=new T.MeshStandardMaterial({roughness:.67,metalness:.12})
   const coach=busBody(buses,'Bogdan',glass,pool,stage)
+  yield
   const sprinter=busBody(buses,'Sprinter',glass,pool,stage)
+  yield
   const ruta=busBody(buses,'Ruta',glass,pool,stage)
+  yield
   const doorGlass=pool(new T.PlaneGeometry(),glass,4,false)
   // Trim, wheels, trolleybus door leaves, and roof poles sit inside or above
   // the bus/trolleybus shadowProxy hull; keep receiving shadows without casting.
   const noCastPool:Pool=(g,m,parts)=>pool(g,m,parts,false,true)
   const trim=pool(new T.BoxGeometry(),detail,128,false,true)
   const wheel=busWheels(noCastPool,stage),lights=busLamps(buses,pool,stage)
+  yield
   const boards=new Map<string,T.InstancedMesh>()
   const lamp=pool(new T.BoxGeometry(),new T.MeshBasicMaterial(),4,false)
   // Each variant shares one set of body and door pools across its fleet.
   function model(kind:ThreeDoor){
     return {body:trolleyBody(glass,pool,stage,kind),leaf:pool(trolleyLeaf(kind),fittingMaterial(),6,false,true)}
   }
-  const models:Partial<Record<ThreeDoor,ReturnType<typeof model>>>={high:model('high'),dnipro:model('dnipro')}
+  const models:Partial<Record<ThreeDoor,ReturnType<typeof model>>>={high:model('high')}
+  yield
+  models.dnipro=model('dnipro')
+  yield
   const trolleyWheel=lodPools(crosswise(wheelGeometry('coach',wheelRadius,.3)),g=>pool(g,fittingMaterial(),6,false,true))
   const drums=pool(new T.CylinderGeometry(.5,.5,1,22).rotateX(Math.PI/2),detail,8,false,true)
   const bulb=pool(new T.CylinderGeometry(.5,.5,1,24).rotateZ(Math.PI/2),new T.MeshBasicMaterial(),2,false)

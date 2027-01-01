@@ -27,6 +27,9 @@ export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>perf
   // Programs a draw had to skip. The rest were queued beside the picture.
   const needed=new Set<Program>()
   const lights=lightUniforms(()=>renderer.info.render.frame)
+  // Materials and shapes a pass has met. The first draw of each uploads it and writes its shader.
+  const met=new WeakSet<object>()
+  let share=Infinity,spent=0,unmet=false
   let hooked:Program[]|undefined,holding=false,active=false,skipped=0,tick=0
   const adopt=(program:Program)=>{
     // Three deletes a program with its last material. Streets come back with
@@ -86,12 +89,21 @@ export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>perf
       finally{holding=outer}
       return
     }
+    const fresh=share<Infinity&&!(met.has(material)&&met.has(geometry))
+    if(fresh&&spent>=share){skipped++;unmet=true;return}
+    const from=fresh?now():0
     holding=true
     try{direct.call(renderer,camera,drawScene,geometry,material,object,group)}
     catch(error){
       if(error!==linking)throw error
       skipped++
-    }finally{holding=false}
+    }finally{
+      holding=false
+      if(fresh){
+        met.add(material).add(geometry)
+        spent+=now()-from
+      }
+    }
   }
   counters.set(renderer,()=>skipped)
   return {
@@ -113,11 +125,17 @@ export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>perf
     // Loading screens and captures need complete pictures and may wait.
     set active(value:boolean){active=value},
     get active(){return active},
+    // Milliseconds one pass may give to meshes it has not met. The rest wait for
+    // the next pass, so a page in use can answer in between.
+    set share(ms:number){share=ms},
+    // The last pass used up its share. Another one asks for more shaders while the driver builds the first.
+    get unmet(){return unmet},
     // Call before the frame's first draw. Even a linked program answers its
     // first lookup only after the queued GPU commands, so do it on an empty
     // queue and stop at the budget.
     frame(budget=1.5,limit=Infinity){
       hook()
+      spent=0;unmet=false
       tick++
       if(!active||!waiting.size)return
       const start=now(),stop=start+budget
