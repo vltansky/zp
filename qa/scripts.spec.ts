@@ -56,3 +56,37 @@ test('HUD styles use UI coverage, not the word game in a path variable or commen
   assert.equal(mentionsSource('src/traffic.ts','other','sim.traffic'),true)
   assert.equal(mentionsSource('src/game.ts','other','sim.game'),true)
 })
+
+test('English dictionaries skip transitive tr() fan-out while keeping direct imports and dependencies()',async()=>{
+  const {browserPlan,dependencies}=await import('./browserSelection.mjs')
+  const scripts=new Map([
+    ['welcome',{}],
+    ['landscape',{}],
+    ['mapDrag',{}],
+    ['gate',{smoke:true}],
+  ])
+  const inputs={
+    'qa/welcome.mjs':{imports:[{path:'src/i18n.ts'}]},
+    'qa/landscape.mjs':{imports:[{path:'src/en.ts'}]},
+    'qa/mapDrag.mjs':{imports:[{path:'src/map.ts'}]},
+    'qa/gate.mjs':{imports:[]},
+    'src/map.ts':{imports:[{path:'src/i18n.ts'}]},
+    'src/i18n.ts':{imports:[{path:'src/enStart.ts'}]},
+    'src/enStart.ts':{imports:[]},
+    'src/en.ts':{imports:[{path:'src/en/places.ts'}]},
+    'src/en/places.ts':{imports:[]},
+  }
+  const sources=new Map([
+    ['welcome',''],
+    ['landscape','import words from "./src/en.ts"\nhtml:\'<html lang="en">\''],
+    ['mapDrag','import {Atlas} from "./src/map.ts"'],
+    ['gate',''],
+  ])
+  // dependencies() stays intact for browserProgress cache hashing.
+  assert.ok(dependencies('qa/mapDrag.mjs',inputs).has('src/enStart.ts'))
+  const enStartPlan=browserPlan(scripts,['src/enStart.ts'],inputs,sources)
+  assert.deepEqual([...enStartPlan.keys()].sort(),['gate','landscape','welcome'])
+  const enPlan=browserPlan(scripts,['src/en.ts'],inputs,sources)
+  assert.deepEqual([...enPlan.keys()].sort(),['gate','landscape','welcome'])
+  assert.equal(enPlan.get('landscape'),'imports src/en.ts')
+})

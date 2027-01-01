@@ -114,8 +114,37 @@
    ]
   },
   "bazaars": {},
-  "benches": {},
-  "bond": {},
+  "benches": {
+   "sweep": true,
+   "owners": [
+    "src/bench",
+    "src/street.ts",
+    "src/yard149Plan.ts",
+    "src/places/scenery/rememberedYards.ts",
+    "src/institutePlan.ts",
+    "data/city.json"
+   ]
+  },
+  "bond": {
+   "sweep": true,
+   "owners": [
+    "src/bond",
+    "src/buildings.ts",
+    "src/buildingStyle.ts",
+    "src/buildingBuffers.ts",
+    "src/facadeWalls.ts",
+    "src/groundCoats.ts",
+    "src/blockFittings.ts",
+    "src/apartment",
+    "src/housing",
+    "src/sobornyi190.ts",
+    "src/clockWing.ts",
+    "src/avenueHeritage.ts",
+    "src/courtyardArch",
+    "src/masonry.ts",
+    "src/wallMaps.ts"
+   ]
+  },
   "bounceCost": {
    "timing": true
   },

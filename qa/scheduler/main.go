@@ -179,7 +179,7 @@ func main() {
 	sockPath := flag.String("sock", "", "unix socket path")
 	browserLimit := flag.Int("browser-limit", 1, "max concurrent browser jobs")
 	domLimit := flag.Int("dom-limit", 3, "max concurrent lightweight dom jobs")
-	cpuLimit := flag.Int("cpu-limit", 1, "max concurrent cpu jobs")
+	cpuLimit := flag.Int("cpu-limit", 1, "max concurrent cpu/build jobs (passed by schedule.mjs)")
 	quickLimit := flag.Int("quick-limit", 2, "max concurrent quick jobs")
 	idleMs := flag.Int64("idle-ms", 30000, "exit after idle ms")
 	flag.Parse()

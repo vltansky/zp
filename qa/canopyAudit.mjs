@@ -6,7 +6,7 @@ import {readFile,writeFile} from 'node:fs/promises'
 
 const [game,file='dist/crowns.json',views,previous]=process.argv.slice(2)
 await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{file:game,viewport:{width:870,height:520},console:true})
+  const {page,errors}=await openGame(browser,{file:game,viewport:{width:870,height:520},console:true,noRaster:true})
   await settle(page,{glazing:false})
   // Pull both centres and rings from the loaded build. A newer checkout
   // must never silently change a saved game's route or basin dimensions.

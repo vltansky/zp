@@ -8,7 +8,7 @@ indexCourtArches(data)
 const paths=rows.get(data.buildings.find(b=>b.id===92417267))
 assert.equal(paths.length,3)
 await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{file:process.argv[2],viewport:{width:920,height:550},frames:5})
+  const {page,errors}=await openGame(browser,{file:process.argv[2],viewport:{width:920,height:550},frames:5,noRaster:true})
   for(const path of paths){
     const result=await page.evaluate(({x,z,u,v,length,walkOnly})=>{
       const {player:p,jump,city,renderer}=sim

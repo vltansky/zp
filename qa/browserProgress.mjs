@@ -1,11 +1,14 @@
 // Keep one atomic checkpoint per checkout outside dist, plus a shared
-// cross-worktree pass cache keyed by exact input fingerprint.
-import {dependencies} from './browserSelection.mjs'
+// cross-worktree pass cache keyed by exact input fingerprint and git tree.
+import {browserPlan,dependencies} from './browserSelection.mjs'
+import {treeId} from './passes.mjs'
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {existsSync,globSync,mkdirSync,readFileSync,renameSync,rmSync,statSync,writeFileSync} from 'node:fs'
 import {release} from 'node:os'
-import {dirname,join,resolve} from 'node:path'
+import {basename,dirname,join,resolve} from 'node:path'
+
+export {treeId}
 
 const digest=value=>createHash('sha256').update(value).digest('hex')
 export const checkpointPath=root=>join(root,'node_modules/.cache/zp-browser',digest(root)+'.json')
@@ -53,7 +56,7 @@ export function inputKeys(root,build,inputs,names,scripts,http,env=process.env){
     '/opt/google/chrome/chrome','/usr/bin/chromium',env.PROGRAMFILES&&join(env.PROGRAMFILES,'Google/Chrome/Application/chrome.exe')]
     .filter(Boolean).map(path=>[path,statSync(path,{throwIfNoEntry:false})?.mtimeMs])
   const shared=['package.json','pnpm-lock.yaml','tsconfig.json','qa/run.mjs','qa/browserProgress.mjs',
-    'qa/browserSelection.mjs','qa/affectedSpecs.mjs','qa/graph/main.go','qa/failure.mjs','qa/schedule.mjs','qa/harness.mjs']
+    'qa/browserSelection.mjs','qa/affectedSpecs.mjs','qa/passes.mjs','qa/graph/main.go','qa/failure.mjs','qa/schedule.mjs','qa/harness.mjs']
   const key=digest(JSON.stringify([process.version,process.arch,release(),chrome,
     settings.map(k=>[k,env[k]]),shared.map(fingerprint)]))
   const styles=globSync('src/styles/*.css',{cwd:root}).sort()
@@ -81,12 +84,87 @@ export function recordBrowserPass(dir,name,key,seconds){
     const tmp=file+'.'+process.pid+'.tmp'
     writeFileSync(tmp,JSON.stringify({version:1,name,key,seconds,at:new Date().toISOString()}))
     renameSync(tmp,file)
-    const all=globSync(join(dir,'*.json'))
+    // Filter out tree-*.json so exact-key and tree-diff pools retain independently.
+    const all=globSync(join(dir,'*.json')).filter(f=>!basename(f).startsWith('tree-'))
     if(all.length>600){
       const stale=all.map(f=>[f,statSync(f,{throwIfNoEntry:false})?.mtimeMs??0]).sort((a,b)=>b[1]-a[1]).slice(500)
       for(const [f] of stale)rmSync(f,{force:true})
     }
   }catch{}
+}
+
+// Retain tree-diff records separately from exact-key records so concurrent
+// worktrees do not evict each other's cross-rebase pass history.
+const treeKeep=100
+export function recordTreePass(dir,envKey,tree,name,seconds){
+  if(!dir||!envKey||!tree||!name)return
+  try{
+    mkdirSync(dir,{recursive:true})
+    const file=join(dir,'tree-'+tree+'.json')
+    let passed={}
+    try{
+      const old=JSON.parse(readFileSync(file,'utf8'))
+      if(old.version===2&&old.key===envKey&&old.passed&&typeof old.passed==='object')passed={...old.passed}
+    }catch{}
+    passed[name]=seconds
+    const tmp=file+'.'+process.pid+'.tmp'
+    writeFileSync(tmp,JSON.stringify({version:2,key:envKey,tree,passed,at:new Date().toISOString()}))
+    renameSync(tmp,file)
+    const all=globSync(join(dir,'tree-*.json'))
+    if(all.length>treeKeep){
+      const stale=all.map(f=>[f,statSync(f,{throwIfNoEntry:false})?.mtimeMs??0]).sort((a,b)=>b[1]-a[1]).slice(treeKeep)
+      for(const [f] of stale)rmSync(f,{force:true})
+    }
+  }catch{}
+}
+
+// Packaging, build pipeline, asset, manifest and world-data changes can affect
+// every full-game bundle regardless of module imports; skip tree-diff reuse for them.
+const buildBreaking=/^(?:build\.mjs|vite\.config\.[^/]+|index\.html|package\.json|pnpm-lock\.yaml|cityPayload\.mjs|indexedPayload\.mjs|payloadCache\.mjs|aerialPreview\.mjs|openingCity\.mjs|browserTarget\.mjs|inlineWorker\.mjs|assets\/.*|data\/city\.json|qa\/scripts\.json)$/
+const maxTreeChecks=25
+
+export function stillPassingBrowser({names,scripts,tree,envKey,inputs,sources,sharedDir,diff,cwd}={}){
+  if(!sharedDir||!tree||!envKey||!inputs||!sources||!names?.length)return []
+  const eligible=names.filter(name=>{
+    const entry=scripts.get(name)
+    return entry&&!entry.timing&&!entry.manual&&!entry.smoke&&sources.has(name)
+  })
+  if(!eligible.length)return []
+  let files
+  try{
+    files=globSync(join(sharedDir,'tree-*.json'))
+      .map(f=>[f,statSync(f,{throwIfNoEntry:false})?.mtimeMs??0])
+      .sort((a,b)=>b[1]-a[1])
+      .map(([f])=>f)
+  }catch{return []}
+  const treeDiff=diff??((from,to)=>execFileSync('git',['diff','--no-renames','--name-only','-z',from,to],
+    {cwd,encoding:'utf8',maxBuffer:1<<26}).split('\0').filter(Boolean))
+  const reused=new Map()
+  let checked=0
+  for(const file of files){
+    if(reused.size===eligible.length||checked>=maxTreeChecks)break
+    let record
+    try{
+      record=JSON.parse(readFileSync(file,'utf8'))
+    }catch{continue}
+    if(record.version!==2||record.key!==envKey||!record.tree||!record.passed||typeof record.passed!=='object')continue
+    if(!eligible.some(n=>!reused.has(n)&&record.passed[n]!==undefined&&record.passed[n]!==null))continue
+    checked++
+    let changed
+    try{
+      changed=record.tree===tree?[]:treeDiff(record.tree,tree)
+    }catch{continue}
+    if(changed.some(f=>buildBreaking.test(f)))continue
+    const rerun=browserPlan(scripts,changed,inputs,sources,{includeSweeps:true})
+    for(const name of eligible){
+      if(reused.has(name))continue
+      const seconds=record.passed[name]
+      if(seconds!==undefined&&seconds!==null&&!rerun.has(name)){
+        reused.set(name,{name,code:0,seconds:seconds??0,status:'pass',reused:true})
+      }
+    }
+  }
+  return [...reused.values()]
 }
 
 export function reusable(previous,keys,names,scripts,{sharedDir,allowShared=false}={}){

@@ -1,11 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
+import {copyFileSync,existsSync,globSync,mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,symlinkSync,utimesSync,writeFileSync} from 'node:fs'
 import {execFileSync,spawnSync} from 'node:child_process'
 import {join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 import {browserPlan,mentionsSource,runtimeFiles} from './browserSelection.mjs'
-import {checkpointPath,inputKeys,readProgress,remainingWork,reusable} from './browserProgress.mjs'
+import {checkpointPath,inputKeys,readProgress,recordBrowserPass,recordTreePass,remainingWork,reusable,stillPassingBrowser} from './browserProgress.mjs'
 
 test('registry coverage preserves explicit reads, transitive imports and smoke, not incidental words',()=>{
   const file='src/places/entrances/index.ts'
@@ -78,7 +78,7 @@ test('the CLI checkpoints a drained pool on exit 75 and resumes after dist is re
   for(const pkg of ['playwright','esbuild'])symlinkSync(resolve('node_modules',pkg),join(root,'node_modules',pkg),'dir')
   execFileSync('git',['-c','core.fsmonitor=false','init','-q'],{cwd:root})
   put('.gitignore','dist/\nnode_modules/\n')
-  for(const file of ['run','browserProgress','browserSelection','affectedSpecs','failure'])
+  for(const file of ['run','browserProgress','browserSelection','affectedSpecs','failure','passes'])
     copyFileSync('qa/'+file+'.mjs',join(root,'qa',file+'.mjs'))
   put('qa/schedule.mjs','export const browserLimit=2,domLimit=2,acquire=async()=>()=>{}')
   put('qa/harness.mjs',`
@@ -203,4 +203,147 @@ test('estimates account for parallel work, serial measurements and missing histo
   const scripts=new Map(names.map(n=>[n,{timing:n==='timed'}]))
   assert.deepEqual(remainingWork(names,durations,scripts,2),{seconds:38,unknown:0})
   assert.deepEqual(remainingWork([...names,'new'],durations,scripts,1),{seconds:63,unknown:1})
+})
+
+test('tree-diff pass cache reuses unaffected full-game scenarios across rebases and enforces safety gates',t=>{
+  const sharedDir=mkdtempSync(join(tmpdir(),'zp-tree-pass-'))
+  t.after(()=>rmSync(sharedDir,{recursive:true,force:true}))
+  const scripts=new Map([
+    ['traffic',{}],
+    ['chatDelivery',{}],
+    ['balconies',{sweep:true,owners:['src/balcony.ts']}],
+    ['gate',{smoke:true}],
+    ['fps',{timing:true}],
+    ['inspect',{manual:'by eye'}],
+  ])
+  const sources=new Map([
+    ['traffic',''],
+    ['chatDelivery',"import '../src/chatFilter.ts'"],
+    ['balconies',''],
+    ['gate',''],
+    ['fps',''],
+    ['inspect',''],
+  ])
+  const inputs={
+    'qa/traffic.mjs':{imports:[]},
+    'qa/chatDelivery.mjs':{imports:[{path:'src/chatFilter.ts'}]},
+    'qa/balconies.mjs':{imports:[{path:'qa/headlessDom.mjs'}]},
+    'qa/headlessDom.mjs':{imports:[{path:'src/chatFilter.ts'}]},
+    'qa/gate.mjs':{imports:[]},
+    'qa/fps.mjs':{imports:[]},
+    'qa/inspect.mjs':{imports:[]},
+  }
+  const names=[...scripts.keys()]
+  const envKey='env-v1'
+
+  for(const name of names)recordTreePass(sharedDir,envKey,'tree-old',name,12)
+  // Merging onto the same tree preserves earlier passes and updates the latest one.
+  recordTreePass(sharedDir,envKey,'tree-old','traffic',9)
+  const stored=JSON.parse(readFileSync(join(sharedDir,'tree-tree-old.json'),'utf8'))
+  assert.equal(stored.version,2)
+  assert.equal(stored.key,envKey)
+  assert.equal(stored.passed.traffic,9)
+  assert.equal(stored.passed.chatDelivery,12)
+
+  // Unrelated edit reuses traffic, skips affected chatDelivery and transitively affected sweep balconies,
+  // and never reuses smoke, timing, or manual scripts.
+  const reused=stillPassingBrowser({
+    names,scripts,tree:'tree-new',envKey,inputs,sources,sharedDir,
+    diff:()=>['src/chatFilter.ts'],
+  })
+  assert.deepEqual(reused,[{name:'traffic',code:0,seconds:9,status:'pass',reused:true}])
+
+  // Packaging/build changes and asset edits invalidate tree-diff reuse for full-game scripts.
+  assert.deepEqual(stillPassingBrowser({
+    names,scripts,tree:'tree-new',envKey,inputs,sources,sharedDir,
+    diff:()=>['build.mjs'],
+  }),[])
+  assert.deepEqual(stillPassingBrowser({
+    names,scripts,tree:'tree-new',envKey,inputs,sources,sharedDir,
+    diff:()=>['assets/brick_wall_diffuse.webp'],
+  }),[])
+
+  // Mismatched envKey never reuses records.
+  assert.deepEqual(stillPassingBrowser({
+    names,scripts,tree:'tree-new',envKey:'env-v2',inputs,sources,sharedDir,
+    diff:()=>[],
+  }),[])
+
+  // Pruned/corrupt git tree error in diff is skipped and falls through to older valid tree records.
+  recordTreePass(sharedDir,envKey,'tree-pruned','traffic',3)
+  const oldTime=new Date(Date.now()-10_000)
+  const newTime=new Date(Date.now())
+  utimesSync(join(sharedDir,'tree-tree-old.json'),oldTime,oldTime)
+  utimesSync(join(sharedDir,'tree-tree-pruned.json'),newTime,newTime)
+  const fallback=stillPassingBrowser({
+    names:['traffic','chatDelivery'],scripts,tree:'tree-new',envKey,inputs,sources,sharedDir,
+    diff:(from:string)=>{
+      if(from==='tree-pruned')throw new Error('fatal: bad object tree-pruned')
+      return ['src/chatFilter.ts']
+    },
+  })
+  assert.deepEqual(fallback,[{name:'traffic',code:0,seconds:9,status:'pass',reused:true}])
+
+  // Retention keeps tree-*.json separate from exact-key *.json files and caps tree-*.json at 100.
+  recordBrowserPass(sharedDir,'traffic','exact-key-1',5)
+  for(let i=0;i<105;i++)recordTreePass(sharedDir,envKey,`tree-cap-${i}`,'traffic',1)
+  assert.ok(existsSync(join(sharedDir,'exact-key-1.json')))
+  assert.equal(globSync(join(sharedDir,'tree-*.json')).length,100)
+  assert.equal(stillPassingBrowser({
+    names:['traffic'],scripts,tree:'tree-new',envKey,inputs,sources,sharedDir,
+    diff:()=>['src/chatFilter.ts'],
+  }).length,1)
+})
+
+test('CLI reuses unaffected full-game pass via tree diff after bundle rebuild and --fresh bypasses it',t=>{
+  const root=mkdtempSync(join(tmpdir(),'zp-browser-tree-cli-'))
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  const put=(name:string,text:string)=>writeFileSync(join(root,name),text)
+  mkdirSync(join(root,'qa'))
+  mkdirSync(join(root,'src'))
+  mkdirSync(join(root,'dist'))
+  mkdirSync(join(root,'node_modules'))
+  for(const pkg of ['playwright','esbuild'])symlinkSync(resolve('node_modules',pkg),join(root,'node_modules',pkg),'dir')
+  execFileSync('git',['-c','core.fsmonitor=false','init','-q'],{cwd:root})
+  put('.gitignore','dist/\nnode_modules/\n')
+  for(const file of ['run','browserProgress','browserSelection','affectedSpecs','failure','passes'])
+    copyFileSync('qa/'+file+'.mjs',join(root,'qa',file+'.mjs'))
+  put('qa/schedule.mjs','export const browserLimit=2,domLimit=2,acquire=async()=>()=>{}')
+  put('qa/harness.mjs',`
+    import {readFileSync} from 'node:fs'
+    export const chromeArgs=[],standalone='dist/Zaporizhzhia.html',freshStandalone=async()=>standalone,staleBuild=async()=>false
+    export const hashStandalone=async file=>({sha256:readFileSync(file,'utf8')})
+  `)
+  put('qa/gapAudit.bench.ts','')
+  put('qa/coverageRuntime.ts','')
+  put('src/chatFilter.ts','export const filter=1\n')
+  put('dist/Zaporizhzhia.html','bundle-v1')
+  put('qa/scripts.json',JSON.stringify({scripts:{
+    traffic:{turns:true},
+    chatDelivery:{turns:true},
+    gate:{smoke:true,turns:true},
+  }}))
+  put('qa/traffic.mjs','export {}')
+  put('qa/chatDelivery.mjs',"import '../src/chatFilter.ts'")
+  put('qa/gate.mjs','export {}')
+  execFileSync('git',['add','-A'],{cwd:root})
+  execFileSync('git',['-c','user.email=test@example.com','-c','user.name=Test','commit','-q','-m','init'],{cwd:root})
+  const run=(...args:string[])=>spawnSync(process.execPath,['qa/run.mjs',...args],{cwd:root,encoding:'utf8',timeout:15000})
+  const first=run('traffic','chatDelivery','gate')
+  assert.equal(first.status,0,first.stderr)
+
+  // Unrelated src edit + rebuilt bundle invalidates exact-key cache; tree diff reuses only traffic.
+  put('src/chatFilter.ts','export const filter=2\n')
+  put('dist/Zaporizhzhia.html','bundle-v2')
+  const preview=run('--resume','traffic','chatDelivery','gate','--dry')
+  assert.equal(preview.status,0,preview.stderr)
+  assert.match(preview.stdout,/1 reusable, 2 to run/)
+  assert.match(preview.stdout,/traffic +reused pass/)
+  assert.doesNotMatch(preview.stdout,/chatDelivery +reused pass/)
+  assert.doesNotMatch(preview.stdout,/gate +reused pass/)
+
+  // --fresh bypasses both exact-key and tree-diff caches.
+  const freshPreview=run('--resume','traffic','chatDelivery','gate','--fresh','--dry')
+  assert.equal(freshPreview.status,0,freshPreview.stderr)
+  assert.match(freshPreview.stdout,/0 reusable, 3 to run/)
 })
