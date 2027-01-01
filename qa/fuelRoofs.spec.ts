@@ -55,7 +55,7 @@ test('Yuvileinyi keeps the cashier solid, the door accessible and the entire lan
   pass([...entry.p.slice(1),...exit.p.slice(1,4)])
 })
 
-for(const [id,count] of [[379714256,3],[355160902,4]])test('the overhead link meets the cashier roof '+id+' at all three distances',()=>{
+for(const [id,count] of [[379714256,3],[355160902,4],[162942168,2]])test('the overhead link meets the cashier roof '+id+' at all three distances',()=>{
   const fuel=roof(id,count),shop=city.buildings.find(b=>b.id===id)!
   const eaves=roofTop(world,shop).eaves
   for(const lod of [0,1,2]){

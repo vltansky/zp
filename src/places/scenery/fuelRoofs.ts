@@ -1,4 +1,5 @@
 import {withForecourtOffices} from './forecourtOffices.ts'
+import {withPeremohy74a} from './peremohy74a.ts'
 import {withPumpIslands} from './pumpIslands.ts'
 import {withDomakha} from './domakha.ts'
 import type {FuelCanopy} from '../../fuelForecourtPlan.ts'
@@ -38,6 +39,7 @@ function peremohy(roof:Building){
 
 export function withFuelRoofs(city:City):City{
   city=withForecourtOffices(city)
+  city=withPeremohy74a(city)
   city=withPumpIslands(city)
   city=withDomakha(city)
   const remove=new Set<Building>(),areas:Area[]=[],details:MapDetail[]=[]

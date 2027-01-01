@@ -14,7 +14,10 @@ test('the added layer keeps mapped sources separate and preserves manual approac
   assert.ok(details.filter(r=>r.id.startsWith('ts/')).length>150)
   // Ten permits on the river walk stood empty in August 2016 (veselyi-rodzher.md).
   const kept=new Map(w.city.details!.map(r=>[r.id,r]))
-  assert.equal(details.filter(r=>r.kind==='kiosk'&&!kept.has(r.id)).length,10)
+  // One further kiosk record stands for the whole fuel roof at Peremohy 74-А.
+  const removed=details.filter(r=>r.kind==='kiosk'&&!kept.has(r.id))
+  assert.equal(removed.length,11)
+  assert.ok(removed.some(r=>r.id==='osm/w162942168')&&kept.has('fuel/162942168'))
   for(const r of details){
     assert.ok(!['ts/1848','ts/1890'].includes(r.id))
     for(const [x,z] of r.p)assert.ok(Number.isFinite(x+z))

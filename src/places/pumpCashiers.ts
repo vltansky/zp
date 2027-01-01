@@ -1,4 +1,5 @@
 import {Face} from '../masonry.ts'
+import {peremohy74a} from './scenery/peremohy74a.ts'
 import type {BuildingHooks,Place} from './place.ts'
 
 // Low cashier at the closed end of the canopy. The width of the dark
@@ -24,5 +25,5 @@ function kiosk(edge:number,stripe?:number):BuildingHooks{
 
 export const place:Place={name:'pump-cashiers',buildings:[
   [354356649,kiosk(1)],[-1747386750,kiosk(1)],[224768807,kiosk(0)],[109373803,kiosk(3)],
-  [355160902,kiosk(2,0xb62e28)],[113418402,kiosk(3)],[113418405,kiosk(1,0x204582)]
+  [peremohy74a,kiosk(3,0xb62e28)],[355160902,kiosk(2,0xb62e28)],[113418402,kiosk(3)],[113418405,kiosk(1,0x204582)]
 ]}

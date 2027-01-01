@@ -7,6 +7,7 @@ import {inArea} from '../src/planar.ts'
 import {roofTop} from '../src/roofTops.ts'
 import {visibleFronts} from '../src/storefronts.ts'
 import {bratska,khortytske,peremohy,portova,preobrazhenskoho,riverRoof,riverShop,withForecourtOffices} from '../src/places/scenery/forecourtOffices.ts'
+import {peremohy74a,withPeremohy74a} from '../src/places/scenery/peremohy74a.ts'
 import type {Point} from '../src/types.ts'
 import {packedWorld} from './packedWorld.ts'
 import {surveyWorld} from './surveyWorld.ts'
@@ -16,6 +17,7 @@ const plans:[number,number,number,Point[][]][]=[
   [khortytske,khortytske,4,[[[-4,-2],[-4,29]],[[10,-2],[10,28]],[[-2,6.4],[10,6.4]]]],
   [bratska,224764725,2,[[[-6,1],[18,1]],[[-8,8.25],[21,8.55]]]],
   [peremohy,peremohy,3,[]],
+  [peremohy74a,peremohy74a,2,[[[-4,1],[-4,25]]]],
   [preobrazhenskoho,preobrazhenskoho,3,[[[-2,9],[11,9]],[[-2,18.7],[11,18.7]]]],
   [riverShop,riverRoof,3,[[[0,-2],[36,-2]],[[0,-10],[36,-10]]]],
   [portova,213867037,2,[[[-4,-2],[20,-2]]]]
@@ -102,6 +104,28 @@ for(const [source,{world}] of [['packed',packedWorld],['survey',surveyWorld]] as
       assert.ok(progress()>=length,'lane blocked at '+[car.x,car.z])
     }
   }
+  test(source+' Peremohy 74-А replaces the grocery kiosk and keeps the three service ways clear',()=>{
+    assert.equal(withPeremohy74a(city),city)
+    assert.ok(!details.some(d=>d.id==='osm/w'+peremohy74a))
+    assert.equal(city.buildings.find(b=>b.id===peremohy74a)?.name,undefined)
+    assert.equal(city.areas.filter(a=>a.id===-peremohy74a).length,1)
+    const driver=new Player(world)
+    for(const id of [162942167,763057094,763057093]){
+      const path=city.roads.find(r=>r.id===id)!.p
+      if(id===763057094)crossing(path)
+      for(let i=1;i<path.length;i++){
+        const [x,z]=path[i-1],[a,b]=path[i],yaw=Math.atan2(a-x,z-b)
+        const steps=Math.ceil(Math.hypot(a-x,b-z)*5)
+        for(let j=0;j<=steps;j++){
+          const u=x+(a-x)*j/steps,v=z+(b-z)*j/steps
+          assert.ok(!world.wall(u,v,.32))
+          for(const angle of [yaw,yaw+Math.PI])assert.ok(driver.free(u,v,true,angle),'blocked '+id+' at '+[u,v])
+          if(id===763057094)assert.ok(world.near(u,v).areas.some(r=>r.use==='forecourt'&&inArea(u,v,r)))
+        }
+      }
+    }
+  })
+
   test(source+' southern riverside forecourt leaves the three access lanes clear',()=>{
     assert.ok(!city.buildings.some(o=>o.id===riverRoof))
     assert.equal(city.buildings.find(o=>o.id===riverShop)?.name,undefined)
@@ -142,6 +166,19 @@ test('office meshes have no generic entry at any distance and both shared roofs 
       assert.equal(mesh.userData.doors?.length??0,0)
       const panels:number[][]=[]
       drawFuelForecourt({block(){},shadow(){},lean:(...v:number[])=>panels.push(v)} as unknown as Parameters<typeof drawFuelForecourt>[0],roof,world.height,lod)
+      if(office===peremohy74a){
+        const [a,,,d]=shop.p
+        let panes=0
+        for(const m of mesh.children)if(m.isMesh&&m.material.name==='glass'){
+          const p=m.geometry.attributes.position
+          panes+=p.count/4
+          for(let i=0;i<p.count;i++){
+            const distance=Math.abs((p.getX(i)-a[0])*(d[1]-a[1])-(p.getZ(i)-a[1])*(d[0]-a[0]))/Math.hypot(d[0]-a[0],d[1]-a[1])
+            assert.ok(distance<.1,'The window faces the pumps')
+          }
+        }
+        assert.equal(panes,lod===2?0:4)
+      }
       if(office===portova||office===peremohy){
         assert.equal(roof.integrated,true)
         const under=world.height(...roof.p)+roof.clearance!
