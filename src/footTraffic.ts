@@ -56,7 +56,7 @@ export type Person=Step & Holding & {
   ride?:Ride
   seed:number;x:number;z:number;y:number;heading:number;speed:number
   stride:typeof strides[number]
-  jersey?:number;garb?:number;lead?:number
+  jersey?:number;garb?:number;suit?:number;lead?:number
   waited?:boolean;seated?:boolean;stop?:number;look?:number;waiting?:number;rest:number;phase:number;metres:number;pause:number;scale:number;blend:number;cruise:number
 }
 export const pedestrianLimit=device.pedestrians

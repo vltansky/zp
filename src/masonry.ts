@@ -1,3 +1,4 @@
+import {noteSlab} from './doorsteps.ts'
 import {doorways,type Doorway} from './doorways.ts'
 import {fronts,type Bay} from './damageFronts.ts'
 import {flagCloth} from './flagCloth.ts'
@@ -617,6 +618,7 @@ export class Face {
   }
   box(x:number,y:number,w:number,h:number,d:number,thickness:number,col:number,back=false) {
     this.wall?.box(x,y,w,h,d,thickness)
+    noteSlab(this,x,y+h,w,d,thickness)
     const l=x-w/2,r=x+w/2,t=y+h,k=d-thickness
     // Deep projections (overhangs, cornices, balconies, window jambs/lintels)
     // darken subtly toward the wall-contact crease without adding triangles.

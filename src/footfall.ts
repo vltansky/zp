@@ -1,6 +1,7 @@
 import {MathUtils,Quaternion,Vector3,type Object3D,type AnimationAction} from 'three'
 import {leg,strides} from './stride.ts'
 import {firstStepPhase} from './pivot.ts'
+import {stand} from './standing.ts'
 
 const pos=(node:Object3D)=>node.getWorldPosition(new Vector3())
 type Motion='Walk'|'Run'|'Idle'
@@ -13,8 +14,11 @@ export function footfall(body:Object3D){
   const legs=[-1,1].map(side=>{
     const joint=(name:string)=>bone(name+(side<0?'_r':'_l'))
     const thigh=joint('thigh'),calf=joint('calf'),foot=joint('foot')
-    const rest=new Vector3(side*.126,.073,.012+side*.042)
-    return {thigh,calf,foot,rest,cuff:calf.worldToLocal(pos(foot)),flat:foot.quaternion.clone(),
+    const {x,z,yaw}=stand(side),rest=new Vector3(x,.073,z)
+    // The toes point out as in the idle clip, or the shoe twists when it takes over.
+    const parent=foot.parent!.getWorldQuaternion(new Quaternion())
+    const flat=parent.clone().invert().multiply(new Quaternion().setFromAxisAngle(new Vector3(0,1,0),yaw)).multiply(parent).multiply(foot.quaternion)
+    return {thigh,calf,foot,rest,cuff:calf.worldToLocal(pos(foot)),flat,
       anchor:new Vector3(),rotation:new Quaternion()}
   })
   const saved=[pelvis,...legs.flatMap(l=>[l.thigh,l.calf,l.foot])].map(node=>({node,p:new Vector3(),q:new Quaternion()}))

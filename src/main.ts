@@ -20,6 +20,7 @@ import {completeWarmup,uniforms} from './warmScene.ts'
 import {startup,chosen,progress,failed,land} from './startup.ts'
 import {clubMemory} from './clubMemory.ts'
 import {doorPlay} from './doorPlay.ts'
+import {drawnDoors} from './doorsteps.ts'
 import {basinReflections} from './poolMirror.ts'
 import {advanceWind,leafArraysReady,startLeafNormals} from './foliage.ts'
 import {telemetry} from './telemetry.ts'
@@ -237,6 +238,7 @@ async function start(){
   const shaders=programReady(renderer,scene,undefined,mobileFast?200:0)
   if(gentle)await resumeLater()
   const sky=new Atmosphere(scene,Math.min(renderer.capabilities.maxTextureSize,device.shadowMapSize)),district=new District(world,scene,groundQueue,renderer.extensions.has('WEBGL_multi_draw')),player=new Player(world)
+  drawnDoors.lists=()=>district.doors()
   player.sport=true
   district.overview(renderer,mesh=>optic.compileAsync(mesh,sky.quality))
   const bounce=new BounceLight(groundQueue)

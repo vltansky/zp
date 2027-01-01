@@ -17,7 +17,7 @@
 | Высота, поиск по карте, индекс города | `src/geography.ts` |
 | Загрузка и выгрузка ячеек | `src/stream.ts`, `src/streamPolicy.ts` |
 | Столкновения | `src/motion.ts`, `src/collisionIndex.ts`, `src/landmark-collision.ts` |
-| Ходьба и персонаж | `src/motion.ts`, `src/stride.ts`, `src/walker.ts` |
+| Ходьба и персонаж | `src/motion.ts`, `src/stride.ts`, `src/standing.ts`, `src/walker.ts`, вид игрока — `src/playerScan.ts`, взмах и танец — `src/gesturePose.ts` |
 | Машина игрока | `src/vehicle.ts`, `src/handling.ts`, `src/suspension.ts` |
 | Цвет машины игрока | `src/carPaint.ts`, `src/colourRow.ts`, [car-paint.md](car-paint.md) |
 | Лодки и вертолёт | `src/craft.ts` |
@@ -26,7 +26,7 @@
 | Двери, домофоны, подъезд и магазины внутри | `src/doorPlay.ts`, `src/doorways.ts`, `src/indoors/plan.ts`, [doors.md](doors.md) |
 | Плавание | `src/swimming.ts`, `src/swimPose.ts`, `src/swimFoam.ts` |
 | Поток машин, автобусы, трамваи | `src/traffic.ts`, уклонение от игрока — `src/dodge.ts`, наглые маршрутки — `src/boldVans.ts`, `src/streetFleet.ts`, `src/busNetwork.ts`, `src/trams.ts`, `src/trolleyBus.ts` |
-| Прохожие | `src/crowd.ts`, `src/footTraffic.ts`, переходы — `src/zebras.ts` |
+| Прохожие | `src/crowd.ts`, `src/footTraffic.ts`, `src/realPeople.ts`, одежда — `src/wardrobe.ts`, `src/scanCloth.ts`, `src/packStraps.ts`, скамейки — `src/manners.ts`, ступени у дверей — `src/doorsteps.ts`, переходы — `src/zebras.ts` |
 | Птицы | `src/birds.ts`, `src/birdFlight.ts` |
 | «Запоріжсталь» на горизонте | `src/works/skyline.ts`, `src/works/plan.ts` |
 | Детская железная дорога | `src/childRail/plan.ts`, `src/childRail/train.ts` |

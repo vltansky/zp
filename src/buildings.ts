@@ -55,6 +55,7 @@ import * as T from 'three'
 import {eastPowerhouseId} from './dniproHesPlan.ts'
 import type {Building,Elevation} from './types.ts'
 import {batches,Face} from './masonry.ts'
+import {collectSlabs,settleSlabs} from './doorsteps.ts'
 import {metalBox,garageSections,garageTop} from './garageFronts.ts'
 import {cap,ridgedRoof,roofline} from './roofline.ts'
 import {buildingHooks} from './places/registry.ts'
@@ -66,6 +67,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
   const group=new T.Group()
   const shade=lod<2?new Facades(lod,textureSize!==undefined?Math.min(1024,textureSize):undefined):undefined
   const b=batches(lod<2?group.userData.bays=[]:undefined,lod===0?group.userData.doors=[]:undefined)
+  if(lod===0)collectSlabs(b)
   const fallback=(id:number)=>(group.userData.flatRoofFallbacks??=[]).push(id)
   // Keep an identical vertex layout across distant pages. A separate
   // material for blank walls splits each skyline batch in two.
@@ -210,6 +212,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
       tint,top,tower,tunnel,type,wings,y})
   }
   if(porches)porches.push(...b.plain.porches)
+  if(group.userData.doors)settleSlabs(b,group.userData.doors)
   const maps=shade&&wallMaps(shade,cache)
   for(const batch of Object.values(b))batch.add(group,lod<2&&batch!==b.rain&&batch!==b.tags&&batch!==b.glass&&batch!==b.flag,maps)
   return group

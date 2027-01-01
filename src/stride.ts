@@ -1,4 +1,5 @@
 import {finish} from './startupWork.ts'
+import {stand} from './standing.ts'
 import {entryTurn,landing,treadDepth,treadHeight,entryRoot,entryTime,floor,stance} from './boarding.ts'
 import {AnimationClip,AnimationMixer,MathUtils,Object3D,Quaternion,QuaternionKeyframeTrack,Vector3,VectorKeyframeTrack} from 'three'
 
@@ -67,9 +68,10 @@ function step(t:number,side:number,length:number){
   return {target:new Vector3(side*(.082+.016*arc*arc),y,z),pitch}
 }
 
-// Pelvis height in metres at successive support phases on Sam's rig.
+// Pelvis height in metres of someone standing, then at successive support phases on Sam's rig.
 // Shorter steps need less drop into double support. The periodic spline
 // preserves velocity when support switches from one leg to the other.
+const standing=.937
 const heights=[.872,.891,.912,.931,.942,.938,.918,.889]
 function walkHeight(phase:number,length:number){
   const t=phase*2*heights.length,i=Math.floor(t),u=t-i
@@ -130,7 +132,7 @@ function stepUp({t,coach,exit}:Entry,side:number){
   const tread=treadHeight(coach),depth=treadDepth(coach)
   // Lift the toe before crossing the sill. Keep the planted ankle fixed
   // in vehicle space while the body moves through the opening.
-  const toe=.012+side*.042
+  const toe=stand(side).z
   let y=0,z=exit?-toe:toe
   function move(a:number,b:number,h:number,d:number){
     const f=smooth(t,a,b)
@@ -144,7 +146,7 @@ function stepUp({t,coach,exit}:Entry,side:number){
     move(.234,.605,floor(coach),start-.62-z)
     move(.765,.978,0,0)
   }
-  const target=new Vector3(side*.126,y+.073-up,z-forward)
+  const target=new Vector3(stand(side).x,y+.073-up,z-forward)
   // On descent the rider faces the kerb. Keep the same tread and
   // deck contacts in vehicle space, with the toes pointing out.
   if(exit){
@@ -187,20 +189,24 @@ export function reachFor(arm:Object3D,elbow:Object3D,hand:Object3D,palm:Object3D
 }
 
 export const riseDuration=1.52
-function pose(bones:Map<string,Object3D>,cuffs:Map<Object3D,Vector3>,motion:string,phase:number,length:number,rise:number,entry?:Entry,waitingSide=0){
+function pose(bones:Map<string,Object3D>,cuffs:Map<Object3D,Vector3>,motion:string,phase:number,length:number,rise:number,entry?:Entry,waitingSide=0,manner=''){
   const bone=(name:string)=>bones.get(name)!
   const pelvis=bone('pelvis'),idle=motion==='Idle',running=motion==='Run'
   const cycle=phase*Math.PI*2
-  const hips=pos(pelvis)
+  const hips=pos(pelvis),turned=new Quaternion()
   const pocket=waitingSide?smooth(phase,.055,.23)-smooth(phase,.702,.89):0
   const seated=1-smooth(rise,.26,.91)
   const tuck=entry?smooth(entry.t,.02,.28)*(1-smooth(entry.t,.71,.99)):0
-  const lean=(entry?.exit?.32:.59)*tuck+.1*seated+.61*(smooth(rise,0,.34)-smooth(rise,.37,.95))
+  // Nobody stands on both legs equally. The weight rests on one, its hip rides
+  // up and the other knee goes slack; then it moves across and rests again.
+  const weight=idle?Math.sin(Math.PI/2*MathUtils.clamp(Math.cos(cycle)*(waitingSide||1)-1.6*waitingSide*pocket,-1,1))*(1-seated)*(entry?1-smooth(entry.t,0,.2)+smooth(entry.t,.9,1):1):0
+  const lean=(entry?.exit?.32:.59)*tuck+(manner==='slump'?.62:-.13)*seated+.61*(smooth(rise,0,.34)-smooth(rise,.37,.95))
   {
     // A runner's narrow track needs less sway over the support foot.
-    const sway=idle?.031*Math.cos(cycle)*(waitingSide||1)-.034*waitingSide*pocket:
+    const sway=idle?.044*weight:
       running?-.012*Math.sin(cycle+Math.PI*contactShare):-.023*Math.sin(cycle)
-    const centre=new Vector3(sway,idle?hips.y-.01:running?runHeight(phase):walkHeight(phase,length),hips.z)
+    // The loaded knee stays a little soft instead of locking straight.
+    const centre=new Vector3(sway,idle?standing-.002*Math.abs(weight):running?runHeight(phase):walkHeight(phase,length),hips.z+(idle?.03:0))
     if(entry){
       centre.y-=.092*tuck*(1-.52*smooth(entry.t,.31,.53))
       centre.x+=.067*(smooth(entry.t,.17,.35)-2*smooth(entry.t,.47,.62)+smooth(entry.t,.79,.96))
@@ -219,8 +225,15 @@ function pose(bones:Map<string,Object3D>,cuffs:Map<Object3D,Vector3>,motion:stri
     }
     place(pelvis,centre)
     const twist=idle?.015*Math.cos(cycle):running?.11*Math.cos(cycle+.3):.093*Math.cos(cycle)
-    rotate(pelvis,new Quaternion().setFromAxisAngle(up,twist))
-    rotate(bone('spine_01'),new Quaternion().setFromAxisAngle(up,-1.83*twist))
+    turned.setFromAxisAngle(up,twist)
+    rotate(pelvis,turned)
+    rotate(bone('spine_01'),new Quaternion().setFromAxisAngle(up,-2.1*twist))
+    if(weight){
+      const tilt=.072*weight
+      rotate(pelvis,new Quaternion().setFromAxisAngle(forward,tilt))
+      rotate(bone('spine_01'),new Quaternion().setFromAxisAngle(forward,-1.5*tilt))
+      rotate(bone('neck_01'),new Quaternion().setFromAxisAngle(forward,.4*tilt))
+    }
     if(waitingSide){
       // Transfer weight over the planted leg before resting the other
       // hand by the pocket. Counter-rotate the neck to keep the gaze level.
@@ -237,7 +250,7 @@ function pose(bones:Map<string,Object3D>,cuffs:Map<Object3D,Vector3>,motion:stri
     if(!idle){
       // The chest flexes most as the supporting knee absorbs the load.
       const load=running?Math.cos(2*cycle-2*Math.PI*contactShare)*.026:Math.cos(2*cycle-.66)*.018
-      rotate(bone('spine_02'),new Quaternion().setFromAxisAngle(right,.076+load))
+      rotate(bone('spine_02'),new Quaternion().setFromAxisAngle(right,.03+load))
       rotate(bone('neck_01'),new Quaternion().setFromAxisAngle(right,-.022-load*.67))
       // Counterbalance the pelvis over the supporting leg. Keep the gaze
       // level through the weight transfer and leave the foot targets alone.
@@ -246,6 +259,9 @@ function pose(bones:Map<string,Object3D>,cuffs:Map<Object3D,Vector3>,motion:stri
       rotate(bone('neck_01'),new Quaternion().setFromAxisAngle(forward,-roll*.78))
     }
     rotate(bone('neck_01'),new Quaternion().setFromAxisAngle(up,.7*twist))
+    // The neutral clip carries the chin ahead of the chest.
+    rotate(bone('neck_01'),new Quaternion().setFromAxisAngle(right,-.1))
+    rotate(bone('head'),new Quaternion().setFromAxisAngle(right,.07))
     if(idle){
       // The head leads the upper body into a glance, then linger. Slow sinusoidal
       // head turns read as continuous swivelling on a stationary pedestrian.
@@ -255,6 +271,15 @@ function pose(bones:Map<string,Object3D>,cuffs:Map<Object3D,Vector3>,motion:stri
       rotate(bone('neck_01'),new Quaternion().setFromAxisAngle(up,.41*turn))
       rotate(bone('head'),new Quaternion().setFromAxisAngle(up,.43*turn))
       rotate(bone('head'),new Quaternion().setFromAxisAngle(right,.044+.115*glance(.37,.468)+.025*Math.sin(cycle*2)))
+      // Between glances the trunk is never still: breath lifts the chest, and
+      // a slow drift off the spine keeps balance. A sitter shifts on the seat.
+      const settle=Math.sin(2*cycle+.8)+.5*Math.sin(3*cycle+2.1),breath=Math.sin(2*cycle)
+      const loose=1+2.8*seated
+      rotate(bone('spine_02'),new Quaternion().setFromAxisAngle(forward,.014*loose*settle))
+      rotate(bone('spine_02'),new Quaternion().setFromAxisAngle(right,.008*loose*Math.sin(2*cycle+1)-.011*breath))
+      rotate(bone('spine_03'),new Quaternion().setFromAxisAngle(up,.018*loose*Math.sin(2*cycle+2.6)))
+      rotate(bone('neck_01'),new Quaternion().setFromAxisAngle(forward,-.015*loose*settle))
+      rotate(bone('neck_01'),new Quaternion().setFromAxisAngle(right,.009*breath))
     }
   }
   for(const side of [1,-1]){
@@ -262,9 +287,10 @@ function pose(bones:Map<string,Object3D>,cuffs:Map<Object3D,Vector3>,motion:stri
     const foot=joint('foot'),t=(phase+(side===1?.5:0))%1
     const {target,pitch}=running?runStep(t,side)
       :entry?{target:stepUp(entry,side),pitch:0}
-      :idle?{target:new Vector3(side*.126,.073,.012+side*.042),pitch:0}:step(t,side,length)
+      :idle?{target:new Vector3(stand(side).x,.073,stand(side).z),pitch:0}:step(t,side,length)
     leg(joint('thigh'),joint('calf'),foot,target,cuffs.get(foot)!)
     rotate(foot,new Quaternion().setFromAxisAngle(right,pitch))
+    if(idle)rotate(foot,new Quaternion().setFromAxisAngle(up,stand(side).yaw*(entry?1-landingWeight(entry.t,side):1)))
     if(entry&&!entry.exit){
       // Turn the shoe during the swing, then counter the cabin yaw on contact.
       const yaw=entryTurn(1)*landingWeight(entry.t,side)-entryTurn(entry.t)
@@ -273,13 +299,13 @@ function pose(bones:Map<string,Object3D>,cuffs:Map<Object3D,Vector3>,motion:stri
     const arm=joint('upperarm'),elbow=joint('lowerarm'),hand=joint('hand')
     // Elbows lead the change of direction. Offset the forearm and hand
     // reversals so they do not swing as a single rigid pendulum.
-    const swing=(lag:number)=>-.105*(length/strides[0].length)*Math.cos(2*Math.PI*(t-lag))
+    const swing=(lag:number)=>-.15*(length/strides[0].length)*Math.cos(2*Math.PI*(t-lag))
     // The runner's arm is furthest back as the same-side knee drives through.
     const balance=entry?.exit?.075*side*Math.sin(2*Math.PI*entry.t)*tuck:0
-    const reach=idle?balance+.084*tuck+.021*Math.sin(cycle+side):running?-.19*Math.cos(2*Math.PI*(t-.93)):swing(.012)-.016
+    const reach=idle?balance+.084*tuck+.021*Math.sin(cycle+side)+.011*Math.sin(2*cycle+2*side):running?-.19*Math.cos(2*Math.PI*(t-.93)):swing(.012)-.016
     const follow=idle||running?reach:swing(.063)
     const across=idle||running?0:Math.max(0,follow)
-    const flex=idle||running?0:.016+.042*Math.max(0,swing(.035)/.105)
+    const flex=idle||running?0:.014+.066*Math.max(0,swing(.035)/.15)
     const lap=smooth(seated,0,1)
     const upper=new Vector3(side*(.052-(idle?.016:running?0:.011)*(1-lap)*(1-tuck)),-.24,reach-(running?.11:.04)+lap*.088)
     aim(arm,pos(elbow).sub(pos(arm)),upper)
@@ -301,8 +327,13 @@ function pose(bones:Map<string,Object3D>,cuffs:Map<Object3D,Vector3>,motion:stri
     // on the thighs. Release the hands before the pelvis clears the seat.
     if(lap){
       const support=pos(joint('thigh')).lerp(pos(joint('calf')),.61)
-      support.add(new Vector3(side*.027,.119,0))
+      support.add(new Vector3(side*.027,.137,0))
       reachFor(arm,elbow,hand,palm,support,new Vector3(side*.55,-.45,-1),new Vector3(-side*.018,-.032,.104),1-smooth(rise,.025,.35))
+    }
+    if(manner==='slump'){
+      // Forearms on the thighs, hands loosely together between the knees.
+      const knees=pos(joint('calf')).lerp(pos(bone(side===1?'calf_r':'calf_l')),.5)
+      reachFor(arm,elbow,hand,palm,knees.add(new Vector3(side*.062,.085+side*.012,.03)),new Vector3(side*.8,-.35,-.6),new Vector3(-side*.07,-.055,.075),1)
     }
     if(pocket&&side===waitingSide){
       const target=pos(pelvis).add(new Vector3(side*.203,.091,.108))
@@ -360,7 +391,7 @@ export function* strideSteps(body:Object3D,clips:AnimationClip[]){
       for(const {name,length} of strides)result.push(yield* generate(clip,name,length))
     }else result.push(yield* generate(clip,clip.name,strides[0].length))
   }
-  for(const name of ['WaitLeft','WaitRight','Bench','Rise','BoardCoach','BoardVan','ExitVan'])
+  for(const name of ['WaitLeft','WaitRight','Bench','BenchSlump','Rise','BoardCoach','BoardVan','ExitVan'])
     result.push(yield* generate(idle,name,0))
   return result
   function* generate(clip:AnimationClip,name:string,length:number){
@@ -382,8 +413,9 @@ export function* strideSteps(body:Object3D,clips:AnimationClip[]){
       yield
       mixer.setTime(striding||rising||boarding||i===count?0:times[i])
       const saved=tracks.map(({node,key})=>key==='quaternion'?node.quaternion.clone():node.position.clone())
-      pose(bones,cuffs,clip.name,rising||boarding?0:i%count/count,length,rising?i/count:name==='Bench'?0:1,
-        boarding?{coach:name==='BoardCoach',exit:name==='ExitVan',t:i/count}:undefined,name==='WaitLeft'?1:name==='WaitRight'?-1:0)
+      pose(bones,cuffs,clip.name,rising||boarding?0:i%count/count,length,rising?i/count:name.startsWith('Bench')?0:1,
+        boarding?{coach:name==='BoardCoach',exit:name==='ExitVan',t:i/count}:undefined,name==='WaitLeft'?1:name==='WaitRight'?-1:0,
+        name==='BenchSlump'?'slump':'')
       for(const {node,key,values} of tracks){
         values.push(...(key==='quaternion'?node.quaternion:node.position).toArray())
       }

@@ -5,6 +5,13 @@ License: Creative Commons Attribution 4.0 International (CC BY 4.0), https://cre
 
 Changes made for the game: the LOD2 scans were fitted to another skeleton and
 posture, reduced to two levels of detail and repacked into smaller textures;
-two men in winter jackets were put together from two scans each; the game dyes
-some shirts, jackets and hair. See data/scan_people.mjs. Digital Reality Lab
+some people in winter clothes were put together from two scans each; the game
+dyes some shirts, jackets, trousers, hats and hair, and players wear the same
+scans. See data/scan_people.mjs. Digital Reality Lab
 does not endorse this game.
+
+The wave and the dance of players are based on recordings 141_16 and 90_31 from
+the CMU Graphics Lab Motion Capture Database, http://mocap.cs.cmu.edu, free for
+all uses. The database was created with funding from NSF EIA-0196217. BVH
+conversion by B. Hahne. The legs of the dance were solved again for the game,
+see data/captured_moves.mjs.

@@ -90,9 +90,10 @@ export function poseCar(car:StandInCar,body:T.Object3D,dx:number,dz:number){
 // Stand-ins never consult the path network.
 const nowhere={} as Person['edge']
 // This seed gives Sam's short dark hair and jeans, and no glasses or backpack.
-// Garb and jersey dress him in a long navy top like the player's own.
-export const guestWalker=():Person=>({edge:nowhere,sign:1,at:0,seed:2241291,x:0,y:0,z:0,heading:0,speed:0,
-  stride:strides[0],rest:0,phase:0,metres:0,pause:0,scale:1,blend:0,cruise:0,garb:0,jersey:0})
+// Garb and jersey dress him in a long navy top. Once the scans are in, `suit`
+// picks the same person and clothes as the full body wears.
+export const guestWalker=(suit?:number):Person=>({edge:nowhere,sign:1,at:0,seed:2241291,x:0,y:0,z:0,heading:0,speed:0,
+  stride:strides[0],rest:0,phase:0,metres:0,pause:0,scale:1,blend:0,cruise:0,garb:0,jersey:0,suit})
 // Moves a stand-in by the metres its player walked in this frame.
 export function walkGuest(w:Person,body:T.Object3D,dt:number,dx:number,dz:number,seated:boolean){
   const step=Math.hypot(dx,dz),speed=seated?0:step/Math.max(dt,.001)

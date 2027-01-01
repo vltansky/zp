@@ -8,7 +8,7 @@ import {festSeat} from './newYear/gifts.ts'
 // reads a tens digit as "no sparkler" and still draws the hat.
 export type Move='wave'|'dance'
 const codes={wave:10,dance:20} as const
-export const waving=2600
+export const waving=2000
 
 type Fields={seat:number;sip:number;cheer:number}
 export const gestureFields=(move:Move|undefined,party?:Fields):Fields|undefined=>

@@ -1,6 +1,6 @@
 // Packs the scanned passers-by of assets/people*.glb.
 // Sources are not in the repository: put `<id>/<id>_LOD2.obj` and its PNG from the
-// LOD2 archives of huggingface.co/datasets/digitalrealitylab/HSRD-100 (CC BY 4.0)
+// `<id>-Scan-LOD2.zip` archives of huggingface.co/datasets/digitalrealitylab/HSRD-100 (CC BY 4.0)
 // into one folder and run
 //   node data/scan_people.mjs <folder> [python]
 import {execFile} from 'node:child_process'
@@ -17,15 +17,19 @@ const [folder,python='python3']=process.argv.slice(2)
 const run=promisify(execFile),here=name=>fileURLToPath(new URL(name,import.meta.url))
 // Women first. After the id: what the game may dye, who is slim enough for the
 // rucksack, and `rare` for a face that must not come round twice in one street.
-// `jacket~head` is a man put together from two scans, see rehead().
+// `jacket~head~hat:wool:scarf` is put together from scans, see rehead(); `gloves`
+// and `boots` darken bare hands and light shoes, `capped` says that the crown is a hat,
+// `black` covers rents in dark trousers, `ironed` clears the folds under a shirt tail.
 const files={
-  '':[['HSR0015-Body-023','female','shirt','pack'],['HSR0028-Body-058','female','pack'],['HSR0081-Body-020','female','pack'],['HSR0112-Body-036','female'],['HSR0027-Body-053','female'],
-    ['HSR0102-Body-042','female','rare'],['HSR0040-Body-086','male','shirt','hair'],['HSR0023-Body-042','male'],['HSR0040-Body-037','male','shirt','hair']],
-  '-winter':[['HSR0081-Body-004','female','coat'],['HSR0027-Body-004','female','coat'],['HSR0112-Body-062','female'],
-    ['HSR0040-Body-012~HSR0040-Body-086','male','coat','hair'],['HSR0040-Body-012~HSR0023-Body-042','male','coat'],['HSR0042-Body-011','male','rare']]}
+  '':[['HSR0015-Body-023','female','pack'],['HSR0028-Body-058','female','pack'],['HSR0081-Body-020','female','pack'],['HSR0112-Body-062','female','black'],
+    ['HSR0102-Body-042','female','rare'],['HSR0040-Body-086','male','shirt','hair'],['HSR0023-Body-042','male','hair','ironed'],['HSR0040-Body-037','male','shirt','hair'],['HSR0023-Body-017','male','hair']],
+  '-winter':[['HSR0081-Body-004','female','coat','long','boots','trousers','capped','gloves'],['HSR0027-Body-004','female','coat','trousers'],['HSR0112-Body-007~HSR0112-Body-036~HSR0015-Body-009:wine:wine','female','coat','trousers','gloves','boots'],
+    ['HSR0015-Body-009~HSR0028-Body-058~HSR0028-Body-016:navy:grey','female','coat','trousers','gloves'],['HSR0015-Body-009~HSR0081-Body-020~HSR0015-Body-009:sand:sand','female','coat','trousers','boots','gloves'],
+    ['HSR0040-Body-012~HSR0040-Body-086~HSR0028-Body-016:grey:black','male','coat','short','trousers','gloves','boots'],['HSR0040-Body-012~HSR0023-Body-042~HSR0015-Body-009:black:green','male','coat','short','trousers','gloves'],
+    ['HSR0040-Body-012~HSR0023-Body-017~HSR0028-Body-016:black:grey','male','coat','short','trousers','gloves','boots'],['HSR0042-Body-011','male','rare']]}
 const work=await mkdtemp(join(tmpdir(),'scan-people-'))
 
-// Sam standing at ease, as the game poses him.
+// Sam standing at ease and at six moments of his walk, as the game poses him.
 const bundle=await build({bundle:true,write:false,format:'esm',platform:'node',stdin:{resolveDir:here('..'),loader:'ts',contents:`
   import {readFileSync} from 'node:fs'
   import * as T from 'three'
@@ -35,18 +39,21 @@ const bundle=await build({bundle:true,write:false,format:'esm',platform:'node',s
   g.materials=g.materials.map((m:{name:string})=>({name:m.name}))
   file.fill(32,20,end);Buffer.from(JSON.stringify(g)).copy(file,20)
   const {scene,animations}=await new GLTFLoader().parseAsync(new Uint8Array(file).buffer,'')
-  const mixer=new T.AnimationMixer(scene),clip=naturalStride(scene,animations).find(c=>c.name==='Idle')!
+  const mixer=new T.AnimationMixer(scene),clips=naturalStride(scene,animations)
   let skeleton:T.Skeleton|undefined
   scene.traverse(o=>{if(o instanceof T.SkinnedMesh)skeleton??=o.skeleton})
-  mixer.clipAction(clip).play();mixer.setTime(0);scene.updateMatrixWorld(true);skeleton!.update()
-  console.log(JSON.stringify(Object.fromEntries(skeleton!.bones.map((b,i)=>[b.name,[...skeleton!.boneMatrices!.slice(i*16,i*16+16)]]))))`}})
-await writeFile(join(work,'ease.mjs'),bundle.outputFiles[0].text)
-await writeFile(join(work,'ease.json'),(await run('node',[join(work,'ease.mjs')])).stdout)
+  console.log(JSON.stringify([['Idle',0],...[0,1,2,3,4,5].map(k=>['Walk',k/6])].map(([name,at])=>{
+    const clip=clips.find(c=>c.name===name)!
+    mixer.stopAllAction();mixer.clipAction(clip).play();mixer.setTime(Number(at)*clip.duration);scene.updateMatrixWorld(true);skeleton!.update()
+    return Object.fromEntries(skeleton!.bones.map((b,i)=>[b.name,[...skeleton!.boneMatrices!.slice(i*16,i*16+16)]]))
+  })))`}})
+await writeFile(join(work,'poses.mjs'),bundle.outputFiles[0].text)
+await writeFile(join(work,'poses.json'),(await run('node',[join(work,'poses.mjs')])).stdout)
 
-const queue=Object.values(files).flat().map(([id,,...looks])=>[id,...looks.filter(l=>['shirt','coat','hair'].includes(l))].join('+'))
+const queue=Object.values(files).flat().map(([id,,...looks])=>[id,...looks.filter(l=>!['pack','rare'].includes(l))].join('+'))
 await Promise.all([0,1,2,3].map(async()=>{
   while(queue.length){
-    const {stdout}=await run(python,[here('scan_people.py'),folder,here('scanJoints.json'),join(work,'ease.json'),work,queue.shift()],{env:{...process.env,OPENBLAS_NUM_THREADS:'1'}})
+    const {stdout}=await run(python,[here('scan_people.py'),folder,here('scanJoints.json'),join(work,'poses.json'),work,queue.shift()],{env:{...process.env,OPENBLAS_NUM_THREADS:'1'}})
     process.stdout.write(stdout)
   }
 }))

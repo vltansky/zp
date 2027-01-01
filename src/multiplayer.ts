@@ -1,5 +1,6 @@
 import {countdown,launchStand,type Fireworks} from './newYear/showPlan.ts'
 import {tr} from './i18n.ts'
+import {nameSelf} from './playerScan.ts'
 import {Carousels} from './carousel.ts'
 import {damageKey,type Repair,type Strike} from './streetDamage.ts'
 import type {Point} from './types.ts'
@@ -523,7 +524,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       // Keep history across transport loss only if guest numbers still identify the same people.
       if(!event.chat||!event.roomId||event.roomId!==roomId)chat.resetHistory()
       roomId=event.roomId
-      self=event.name
+      nameSelf(self=event.name)
       managed=event.host===true
       reports=event.reports===true
       seat.keep(idle?idle.landed(event.city??1,event.resume):event.resume)
@@ -680,7 +681,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
           if(before!==peers.size)show('tabs')
         },()=>damage?.snapshot()??[])
         ui.onCityJoin?.()
-        self=tabs.name
+        nameSelf(self=tabs.name)
         interval=fast
         peers.set(self,0)
         show('tabs')

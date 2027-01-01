@@ -3,21 +3,28 @@ import {withBrowser} from './harness.mjs'
 import {mount} from './mount.mjs'
 
 // Contact sheet of the wave and the hopak, seen from the front quarter and
-// from the side: `node qa/gestureSheet.mjs [file.jpg]`.
-const out=process.argv[2]??'dist/gesture.jpg'
+// from the side: `node qa/gestureSheet.mjs [file.jpg] [player name]`.
+const out=process.argv[2]??'dist/gesture.jpg',who=process.argv[3]??'Гість 1'
 await withBrowser(async browser=>{
   const {page,errors}=await mount(browser,`
     import * as T from 'three'
+    const who=${JSON.stringify(who)}
     import {loadModel} from './src/models.ts'
     import {naturalStride} from './src/stride.ts'
     import {gesturePose} from './src/gesturePose.ts'
+    import {waving} from './src/gesture.ts'
     import source from './assets/sam-pedestrian.glb'
+    import {realPeople} from './src/realPeople.ts'
+    import {scansReady,wearScan} from './src/playerScan.ts'
     async function sheet(){
     const W=250,H=330,COLS=8
     const {scene:body,animations:raw}=await loadModel(source)
     const clips=naturalStride(body,raw),mixer=new T.AnimationMixer(body)
     mixer.clipAction(T.AnimationClip.findByName(clips,'Idle')).play()
-    const rows=[['wave',.1,.3,0],['dance',.1,.23,0],['dance',.1,.23,1],['dance',4.4,.4,0]]
+    realPeople(new T.Group(),()=>{})
+    for(let i=0;i<400&&!scansReady();i++)await new Promise(done=>setTimeout(done,50))
+    wearScan(body,who)
+    const rows=[['wave',.1,.24,0],['wave',1.85,.09,0],['dance',.1,.19,0],['dance',1.35,.13,0],['dance',1.35,.13,1],['dance',4.6,.19,0]]
     const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
     renderer.setSize(W*COLS,H*rows.length);renderer.setScissorTest(true);renderer.toneMapping=T.ACESFilmicToneMapping
     const scene=new T.Scene();scene.background=new T.Color(0x9fb6c8)
@@ -32,7 +39,7 @@ await withBrowser(async browser=>{
         for(;t<start+i*step;t+=1/60){
           pose.restore()
           if(body.position.lengthSq()||Math.abs(body.quaternion.w-1)>1e-9)still=false
-          mixer.update(1/60);pose.apply(move,1/60)
+          mixer.update(1/60);pose.apply(move==='wave'&&t>waving/1000?undefined:move,1/60)
         }
         const cam=new T.PerspectiveCamera(30,W/H,.05,50)
         cam.position.set(side?4.6:1.7,1.3,side?0:4.3);cam.lookAt(0,.95,0)
@@ -43,7 +50,7 @@ await withBrowser(async browser=>{
     })
     window.sheet={still,image:renderer.domElement.toDataURL('image/jpeg',.9)}
     }
-    void sheet()
+    sheet().catch(e=>{console.error(e);window.sheet={still:false}})
   `,{models:true})
   await page.waitForFunction(()=>window.sheet)
   const {still,image}=await page.evaluate(()=>window.sheet)

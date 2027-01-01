@@ -1,4 +1,5 @@
 import {MathUtils,Quaternion,Vector3,type Object3D} from 'three'
+import {stand} from './standing.ts'
 import {leg,rotate} from './stride.ts'
 import {settle,turnFraction,type Pivot} from './pivot.ts'
 
@@ -16,7 +17,7 @@ function turnFoot(side:number,angle:number,t:number){
   const weight=Math.sin(u*Math.PI)**2
   const yaw=angle*(MathUtils.smoothstep(u,.06,.94)-turnFraction(t))
   const lift=.023+.014*Math.abs(angle)
-  const target=new Vector3(side*(.126-.012*weight),.073+lift*weight,.012+side*.042)
+  const target=new Vector3(stand(side).x-side*.012*weight,.073+lift*weight,stand(side).z)
   target.applyAxisAngle(up,yaw)
   return {target,yaw}
 }
@@ -39,7 +40,7 @@ export function pivotStrips(body:Object3D,first:number){
         const load=Math.sin(Math.PI*t)
         const centre=pos(hips)
         centre.x=centre.x*(1-load)-.048*transfer
-        centre.y+=.009*load
+        centre.y-=.016*load;centre.z-=.03*load
         hips.position.copy(hips.parent!.worldToLocal(centre))
         rotate(chest,new Quaternion().setFromAxisAngle(up,.14*angle*load*(1+.5*Math.cos(Math.PI*t))))
         for(const {side,thigh,calf,foot,cuff,arm,elbow} of legs){
@@ -77,7 +78,7 @@ export function pivotStrips(body:Object3D,first:number){
     for(const {side,thigh,calf,foot,cuff} of legs){
       const target=pos(foot)
       const weight=side<0?MathUtils.smoothstep(t,.55,.75):MathUtils.smoothstep(t,.26,.45)
-      target.x=MathUtils.lerp(side*.126,target.x,weight)
+      target.x=MathUtils.lerp(stand(side).x,target.x,weight)
       leg(thigh,calf,foot,target,cuff)
     }
     write()

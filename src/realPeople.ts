@@ -8,16 +8,16 @@ import {rematrix} from './instanceTint.ts'
 import {loadModel} from './models.ts'
 import {winter} from './season.ts'
 import {ownSnow} from './snowCover.ts'
-import {jacket} from './winterCoat.ts'
+import {scanCloth,type ClothMeans} from './scanCloth.ts'
+import {stockScans} from './playerScan.ts'
+import {coatOf,hairOf,hatOf,trousersOf} from './wardrobe.ts'
 
 // Passers-by scanned from real people (HSRD-100), fitted to Sam's skeleton by
 // data/scan_people.mjs. They read the same poses as he does.
 const realNear=9
 const unit=1/8000
 
-type RealLook={shirt:T.Color;legs:T.Color;hair:T.Color;female:boolean;rare:boolean;dyed:boolean;grey:boolean;pack:boolean}
-// Two of three men with grey curls get darker hair, so that they are not all sixty.
-const crowns=[[.035,.024,.017],[.085,.052,.031],[.016,.013,.012],[.14,.088,.05]].map(c=>new T.Color(...c as [number,number,number]))
+type RealLook={shirt:T.Color;legs:T.Color;hair:T.Color;female:boolean;rare:boolean;dyed:boolean;grey:boolean;trousers:boolean;hat:boolean;pack?:T.BufferGeometry}
 const mix=(n:number)=>Math.imul(n^(n>>>15),0x2c1b3c6d)>>>0
 type Pool={mesh:T.InstancedMesh;phases:T.InstancedBufferAttribute;slopes:T.InstancedBufferAttribute;gaze:T.InstancedBufferAttribute;dyes:T.InstancedBufferAttribute;crowns:T.InstancedBufferAttribute;room:T.Box3}
 
@@ -40,6 +40,9 @@ export function realPeople(group:T.Group,pose:(m:T.MeshStandardMaterial|T.MeshDe
   const kinds:{near:Pool;far:Pool;look:RealLook}[]=[]
   const spot=new T.Vector3()
   let ready=false
+  // How many of each body stood near the camera last frame, those counted so
+  // far in this one, and those just picked.
+  const crowded=new Float32Array(32),about=new Float32Array(32),arrived=new Float32Array(32)
   const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
   const bend=(m:T.MeshStandardMaterial|T.MeshDepthMaterial,key:string)=>{
     pose(m)
@@ -54,18 +57,7 @@ export function realPeople(group:T.Group,pose:(m:T.MeshStandardMaterial|T.MeshDe
         s.vertexShader=s.vertexShader.replace('#include <skinbase_vertex>','#include <skinbase_vertex>\nfloat turning=0.;mat2 turn=mat2(1.);')
         return
       }
-      s.uniforms.shirtMean={value:m.userData.shirtMean}
-      s.uniforms.hairMean={value:m.userData.hairMean}
-      s.vertexShader='attribute vec4 dye;\nattribute vec4 crown;\nflat varying vec4 shirtDye;\nflat varying vec4 hairDye;\nvarying float onHead;\n'+s.vertexShader.replace('#include <skinning_vertex>','#include <skinning_vertex>\nshirtDye=dye;hairDye=crown;onHead=dot(skinWeight,step(abs(skinIndex-51.),vec4(.5)));')
-      // Alpha marks what may be dyed: hair on the head, the shirt below it.
-      s.fragmentShader='flat varying vec4 shirtDye;flat varying vec4 hairDye;varying float onHead;uniform float shirtMean;uniform float hairMean;\n'+s.fragmentShader.replace('#include <map_fragment>',`
-        #include <map_fragment>
-        float marked=smoothstep(.85,.4,diffuseColor.a),value=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
-        diffuseColor.rgb=onHead>.5
-          ?mix(diffuseColor.rgb,hairDye.rgb*min(value/hairMean,2.6),marked*hairDye.w)
-          :mix(diffuseColor.rgb,shirtDye.rgb*min(.74*value/shirtMean,1.2),marked*shirtDye.w);
-        diffuseColor.a=1.;
-      `)
+      scanCloth(s,m.userData as ClothMeans)
     }
   }
   bend(depth,'real-person-depth')
@@ -77,20 +69,24 @@ export function realPeople(group:T.Group,pose:(m:T.MeshStandardMaterial|T.MeshDe
       node.traverse(o=>{
         if(!(o instanceof T.Mesh))return
         const loaded=o.material as T.MeshStandardMaterial
-        const {shirt,legs,hair,sex,tags}=loaded.userData as {shirt:number[];legs:number[];hair:number[];sex:string;tags:string[]}
+        const {shirt,legs,hair,hat,sex,tags}=loaded.userData as {shirt:number[];legs:number[];hair:number[];hat:boolean;sex:string;tags:string[]}
         look??={shirt:new T.Color(...shirt),legs:new T.Color(...legs),hair:new T.Color(...hair),female:sex==='female',
-          rare:tags.includes('rare'),dyed:tags.includes('shirt')||tags.includes('coat'),grey:tags.includes('hair'),pack:tags.includes('pack')}
+          rare:tags.includes('rare'),dyed:tags.includes('shirt')||tags.includes('coat'),grey:tags.includes('hair'),trousers:tags.includes('trousers'),hat}
         const map=loaded.map!
         map.anisotropy=Math.min(4,device.anisotropy)
-        // The folds of a real jacket would catch snow in shreds.
-        const m=ownSnow(new T.MeshStandardMaterial({map,roughness:.82,side:T.FrontSide}))
+        // The folds of a real jacket would catch snow in shreds. Both sides are
+        // drawn: where a sleeve was cut from the coat one sees cloth, not the street.
+        const m=ownSnow(new T.MeshStandardMaterial({map,roughness:.82,side:T.DoubleSide}))
         m.name='Real | '+node.name
         m.userData.shirtMean=.2126*shirt[0]+.7152*shirt[1]+.0722*shirt[2]
         m.userData.hairMean=.2126*hair[0]+.7152*hair[1]+.0722*hair[2]
+        m.userData.legsMean=.2126*legs[0]+.7152*legs[1]+.0722*legs[2]
         bend(m,'real-person')
         const g=new T.BufferGeometry()
         for(const [key,a] of Object.entries(o.geometry.attributes))g.setAttribute(key,a as T.BufferAttribute)
         g.setIndex(o.geometry.index)
+        // The shape a rucksack is fitted to.
+        if(tags.includes('pack'))look.pack??=g
         const pool=()=>new T.InstancedBufferAttribute(new Float32Array(4*crowdRoom),4).setUsage(T.DynamicDrawUsage)
         const phases=pool(),slopes=pool(),gaze=pool(),dyes=pool(),crowns=pool()
         g.setAttribute('stepPhase',phases);g.setAttribute('walkSlope',slopes);g.setAttribute('gaze',gaze);g.setAttribute('dye',dyes);g.setAttribute('crown',crowns)
@@ -109,34 +105,44 @@ export function realPeople(group:T.Group,pose:(m:T.MeshStandardMaterial|T.MeshDe
       kinds.push({near:pools[0],far:pools[1],look:look!})
     }
     group.add(...added)
+    stockScans(kinds.map(({near,look})=>({geometry:near.mesh.geometry,material:near.mesh.material as T.MeshStandardMaterial,look})))
     ready=true
   }).catch(error=>console.warn('Using Sam for every passer-by',error))
   return {
     get ready(){return ready},
     kind(seed:number,soft:boolean){
-      const hash=mix(seed),some=kinds.filter(k=>k.look.female===soft&&k.look.rare===(hash%29===0))
-      return kinds.indexOf(some[(hash>>>8)%some.length]??kinds[0])
+      const hash=mix(seed)
+      let best=0,least=Infinity
+      // Whoever is least about already, so that twins do not share a pavement.
+      for(let i=0;i<kinds.length;i++){
+        const at=(i+(hash>>>8))%kinds.length,{look}=kinds[at]
+        if(look.female!==soft||look.rare!==(hash%29===0)||crowded[at]+arrived[at]>=least)continue
+        least=crowded[at]+arrived[at];best=at
+      }
+      arrived[best]++
+      return best
     },
+    seen(kind:number,distance:number){about[kind]+=distance<60?1+Math.max(0,24-distance)/6:0},
     look(kind:number){return kinds[kind].look},
     /** The game's colour for the shirt or the jacket, if this person takes one. */
-    wear(kind:number,shirt:T.Color|undefined){
-      if(!kinds[kind].look.dyed)return undefined
-      return winter?jacket(kind*977+(shirt?.getHex()??0)):shirt
-    },
-    hair(kind:number,seed:number){return kinds[kind].look.grey&&mix(seed^0x5bd1)%3?crowns[mix(seed^0x9e37)%crowns.length]:undefined},
+    wear(kind:number,seed:number,shirt:T.Color|undefined){return kinds[kind].look.dyed?winter?coatOf(seed):shirt:undefined},
+    legs(kind:number,seed:number){return kinds[kind].look.trousers?trousersOf(seed):undefined},
+    /** The colour of a knitted hat, or of grey hair. */
+    hair(kind:number,seed:number){const {hat,grey}=kinds[kind].look;return hat?hatOf(seed):grey?hairOf(seed):undefined},
     start(){
+      crowded.set(about);about.fill(0);arrived.fill(0)
       for(const {near,far} of kinds)for(const pool of [near,far]){
         pool.mesh.count=0
         pool.room.makeEmpty()
       }
     },
-    add(kind:number,distance:number,root:T.Matrix4,t:number,blend:number,rest:number,swing:number,grade:T.Vector2,yaw:number,shirt:T.Color|undefined,hair:T.Color|undefined){
+    add(kind:number,distance:number,root:T.Matrix4,t:number,blend:number,rest:number,swing:number,grade:T.Vector2,yaw:number,shirt:T.Color|undefined,hair:T.Color|undefined,legs:T.Color|undefined){
       const pool=distance<realNear?kinds[kind].near:kinds[kind].far,i=pool.mesh.count++
       rematrix(pool.mesh.instanceMatrix,i,root)
       pool.room.expandByPoint(spot.setFromMatrixPosition(root))
       pool.phases.setXYZW(i,t,blend,rest,swing)
-      pool.slopes.setXYZW(i,grade.x,grade.y,0,0)
-      pool.gaze.setXYZW(i,Math.sin(yaw),Math.cos(yaw),0,0)
+      pool.slopes.setXYZW(i,grade.x,grade.y,legs?.r??0,legs?.g??0)
+      pool.gaze.setXYZW(i,Math.sin(yaw),Math.cos(yaw),legs?.b??0,legs?1:0)
       pool.dyes.setXYZW(i,shirt?.r??0,shirt?.g??0,shirt?.b??0,shirt?1:0)
       pool.crowns.setXYZW(i,hair?.r??0,hair?.g??0,hair?.b??0,hair?1:0)
     },
