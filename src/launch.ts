@@ -4,6 +4,7 @@ import {showLoadingTips} from './loadingTips.ts'
 import {addWords,english,tr} from './i18n.ts'
 import {registerAssetCache} from './assetCache.ts'
 import {leaveReplacedPage} from './replacedPage.ts'
+import {askToLoad,reachedCity,reloadLoop} from './autoReload.ts'
 import {deferPaint,paintCity} from './startupPaint.ts'
 import {inSlices} from './startupWork.ts'
 import {GroundQueue} from './groundQueue.ts'
@@ -195,6 +196,7 @@ async function launch(){
 
 // The next visit loads without waiting for a gesture.
 function played(){
+  reachedCity()
   try{localStorage.setItem('zp-played','1')}catch{/* The next visit waits for a gesture again. */}
 }
 function stored(area:()=>Storage,key:string){
@@ -240,6 +242,12 @@ function showKeys(){
 }
 async function open(){
   rememberReferral()
+  // A tab that keeps opening by itself and never reaches the city waits for the player.
+  if(reloadLoop()){
+    telemetry?.fault('reload_loop')
+    await words
+    await askToLoad()
+  }
   // Starts now and is checked before the city loads, so the request overlaps the invitation.
   const replacedPage=leaveReplacedPage()
   if(new URLSearchParams(location.search).has('survey')){

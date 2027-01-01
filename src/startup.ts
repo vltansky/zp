@@ -5,6 +5,7 @@ import type {streetRenderer} from './streetRenderer.ts'
 import type {Player} from './motion.ts'
 import type {Thumb} from './joystick.ts'
 import {telemetry} from './telemetry.ts'
+import {mayReload,reopen} from './autoReload.ts'
 
 type DriveStart={cars:()=>import('./traffic.ts').Motorist[];shot:ReturnType<typeof arrivalCamera>;shared?:ReturnType<typeof streetRenderer>;player:Player;thumb:Thumb;timing:KeyboardDrive;keys:Set<string>;held:Map<number,string>;stop:()=>void;finish:()=>void}
 // Loading time counts from the gesture that asked for the city, or from navigation.
@@ -35,12 +36,9 @@ function reload(){
 // A page left open during a release asks for files that no longer exist. The
 // new page has them. Only once in ten minutes, so a real fault still shows.
 function reloadOnce(){
-  if(location.search.includes('qa'))return false
-  try{
-    if(Date.now()-Number(sessionStorage.getItem('zp-reload'))<600000)return false
-    sessionStorage.setItem('zp-reload',String(Date.now()))
-  }catch{return false}
-  reload()
+  if(location.search.includes('qa')||!mayReload())return false
+  try{sessionStorage.setItem('zp-retry','1')}catch{/* The reload asks for a gesture. */}
+  reopen()
   return true
 }
 

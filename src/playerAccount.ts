@@ -18,6 +18,7 @@ import {referralSection,showReferrals,type Referrals} from './referralCard.ts'
 import {restoreSpawnChoice} from './spawnChoice.ts'
 import {restoreHome,takeOpeningSession} from './homeSave.ts'
 import {restoreVisit} from './lastVisit.ts'
+import {mayReload,reopen} from './autoReload.ts'
 import {accountPath,titleKey,hostedAccounts,chosenCarKey,forgetMember,nextSaveScope,readSave,rememberMember,saveScope,writeSave} from './playerSave.ts'
 import {playing,mountProfileSpawn,googleLoginKey,rememberProvider,accountEntryKey as entryKey,pendingProfileKey as pendingProfile,wixReturnTo,wixSocialUrl,type AccountEntry,type AccountProfile} from './accountEntry.ts'
 
@@ -148,7 +149,7 @@ function accountURL(state?:string){
   return url
 }
 
-function switchAccount(member:string,state:SessionProfile,restore=false){
+function switchAccount(member:string,state:SessionProfile,restore=false,manual=false){
   const merged=mergeProgress(readProgress(member),state.progress)
   storeProgress(member,merged)
   if(state.profile){
@@ -161,7 +162,10 @@ function switchAccount(member:string,state:SessionProfile,restore=false){
     if(state.profile&&!pending.has(key)&&(!restore||!readSave(key,member)))writeSave(key,value??'',member)
   }
   nextSaveScope(member)
-  location.replace(accountURL(restore?undefined:'ready'))
+  // A restore opens the page by itself, so it is marked and counted as such.
+  if(manual)location.replace(accountURL().href)
+  else if(restore)reopen(accountURL().href)
+  else location.replace(accountURL('ready'))
 }
 
 export async function resume(read:()=>AccountProfile,state:string|null,onReady?:(message:string)=>void){
@@ -193,13 +197,34 @@ export async function resume(read:()=>AccountProfile,state:string|null,onReady?:
         await open('delete',read)
         return
       }
-      if(session.member===saveScope)return
+      // A reply without a member is a guest, like null. Comparing it with null reloaded forever.
+      const member=session.member||null
+      if(member===saveScope)return
       // Wix cookies survive a new tab, but the game's save scope is tab-local.
       // Reload only when that scope changes so progress loads under the right member.
-      if(session.member)switchAccount(session.member,session,true)
+      // A tab whose storage forgets the scope would reload forever: it stays as it is,
+      // and the player's own reload opens the account.
+      if(!mayReload(2)){
+        // The account needs another page. Only the player can open it now.
+        document.getElementById('accountReload')?.remove()
+        const note=document.createElement('div'),button=document.createElement('button')
+        note.id='accountReload';note.setAttribute('role','alert')
+        note.style.cssText='position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:2147483647;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;padding:12px 16px;border-radius:9px;background:#11191e;color:#fff;font:500 15px/1.4 system-ui'
+        button.textContent=tr('Повторити')
+        button.style.cssText='min-height:36px;padding:0 14px;border-radius:8px;cursor:pointer'
+        button.onclick=()=>{
+          telemetry?.navigating()
+          if(member)switchAccount(member,session as SessionProfile,true,true)
+          else{nextSaveScope(null);location.replace(accountURL().href)}
+        }
+        note.append(tr('Не вдалося відкрити обліковий запис. Натисніть, щоб перезавантажити сторінку. '),button)
+        document.body.append(note)
+        return
+      }
+      if(member)switchAccount(member,session as SessionProfile,true)
       else{
         nextSaveScope(null)
-        location.replace(accountURL())
+        reopen(accountURL().href)
       }
     }catch(error){
       console.warn('Wix account restore:',error)
