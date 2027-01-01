@@ -1,0 +1,27 @@
+name: Shader compile timing (temporary)
+on:
+  push:
+    branches: [vladta/project-thread-u1qj17]
+    paths: ['qa/tmp-shader/**']
+permissions:
+  contents: read
+concurrency:
+  group: tmp-shader-bench
+  cancel-in-progress: true
+jobs:
+  time:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - run: |
+          cd qa/tmp-shader
+          python -c "import lzma;open('all.json','wb').write(lzma.open('all.json.xz').read())" || python3 -c "import lzma;open('all.json','wb').write(lzma.open('all.json.xz').read())"
+          npm init -y >/dev/null && npm i --no-save playwright-core@1.56.1 >/dev/null
+          node bench.mjs all.json
