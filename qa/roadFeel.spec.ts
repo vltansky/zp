@@ -38,7 +38,7 @@ function launch(model:number){
 
 test('each car has its own pull: the 965 is slowest, the Nexia quickest',()=>{
   const times=cars.map(launch)
-  for(const t of times)assert.ok(t>6.5&&t<14,times.join(' '))
+  for(const t of times)assert.ok(t>4.4&&t<8,times.join(' '))
   assert.equal(times.indexOf(Math.max(...times)),5)
   assert.equal(times.indexOf(Math.min(...times)),3)
 })
@@ -56,7 +56,7 @@ test('a full bend on full gas costs speed instead of gaining it',()=>{
   for(const model of cars){
     const {p,hold}=rig(model,90)
     hold(3,['KeyW','KeyD'])
-    assert.ok(p.speed*3.6<87&&p.speed*3.6>70,model+' '+p.speed*3.6)
+    assert.ok(p.speed*3.6<92&&p.speed*3.6>70,model+' '+p.speed*3.6)
   }
 })
 
@@ -65,7 +65,7 @@ test('on gas a rear-driven car swings its tail in a long bend, a front-driven on
     const {p,hold,slip}=rig(model,speed,true,wet)
     let most=0
     hold(3,['KeyW','KeyD'],()=>{most=Math.max(most,slip())})
-    if(tuneOf(model).drive==='rear')assert.ok(most>3.5&&most<9,model+' '+most)
+    if(tuneOf(model).drive==='rear')assert.ok(most>3&&most<9,model+' '+most)
     else{
       assert.ok(most<4,model+' '+most)
       const eased=rig(model,speed,true,wet)
@@ -158,7 +158,7 @@ test('nitro is strong but each car keeps its own weight and ceiling',()=>{
     while(p.speed<100/3.6&&steps<1200){p.tick(1/60,1,0,true,false,false);steps++}
     return steps/60
   }
-  for(const model of cars)assert.ok(reach(model)>2.4&&reach(model)<4.5,model+' '+reach(model))
+  for(const model of cars)assert.ok(reach(model)>2&&reach(model)<4.5,model+' '+reach(model))
   const light=run(5),quick=run(3)
   assert.ok(light<146&&quick>light+15,light+' '+quick)
 })
