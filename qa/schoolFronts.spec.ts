@@ -17,6 +17,24 @@ test('unnumbered classroom wings and school 65 use institutional detailing',asyn
   assert.equal(schools.get(379096451),65)
 })
 
+test('school 31 has two classroom blocks and just one numbered entrance',async()=>{
+  const {inside}=await import('../src/geography.ts')
+  const {buildingStyle}=await import('../src/buildingStyle.ts')
+  const apartments=city.buildings.filter(b=>b.type==='apartments')
+  const candidates=city.campuses!.filter(t=>t.type==='school').flatMap(t=>
+    apartments.filter(b=>b.p.every(([x,z])=>inside(x,z,t.p))).map(b=>[t.id,b.id]))
+  // No confirmed school use for the separate outline at lyceum 79 (quarter20-sw.md).
+  assert.deepEqual(candidates.sort(),[['w163553763',163553753],['w164362735',164356391]])
+  const wing=city.buildings.find(b=>b.id===163553753)!
+  assert.equal(wing.number,'4')
+  assert.ok(isSchool(wing))
+  assert.equal(schools.has(wing.id),false)
+  assert.equal(schools.get(163553702),31)
+  const style=buildingStyle(wing)
+  assert.ok(style.publicHall&&!style.domesticBalconies&&style.brick)
+  assert.equal(style.tint,buildingStyle(city.buildings.find(b=>b.id===163553702)!).tint)
+})
+
 test('a school number on the map must not stamp a green shop fascia on every long wall',async()=>{
   const source=`
     import {Face} from './src/masonry.ts'
@@ -49,7 +67,7 @@ test('a school number on the map must not stamp a green shop fascia on every lon
   const {sample}=await importSource(source)
   const blocks=city.buildings.filter(isSchool)
   // Keep later identifications separate so they cannot mask a missing original wing.
-  assert.equal(blocks.filter(b=>b.id!==378530127&&b.id!==354840752&&b.id!==164367211&&b.id!==311086256&&b.id!==82513303&&b.id!==154159415).length,120)
+  assert.equal(blocks.filter(b=>b.id!==378530127&&b.id!==354840752&&b.id!==164367211&&b.id!==311086256&&b.id!==82513303&&b.id!==154159415&&b.id!==163553753).length,120)
   assert.deepEqual(blocks.filter(b=>b.id===154159415).map(b=>schools.get(b.id)),[109])
   assert.deepEqual(blocks.filter(b=>b.id===164367211).map(b=>b.type),['yes'])
   assert.equal(schools.has(164367211),false)
