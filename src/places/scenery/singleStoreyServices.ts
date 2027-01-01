@@ -1,3 +1,4 @@
+import {deer,emus,zooShelter} from './childrenZooPlan.ts'
 import {molochnaHome} from './molochnaHomes.ts'
 import {court,foodRow,stalls,west as marketWest} from './zavodskaMarket.ts'
 import type {Building,City} from '../../types.ts'
@@ -52,6 +53,7 @@ export function withSingleStoreyServices(city:City):City{
   let ridingYard=-1,store=-1,hasTower=false
   let areas=city.areas
   const buildings=city.buildings.map((b,i)=>{
+    if(b.id===emus||b.id===deer)return zooShelter(b)
     if(b.id===ivanovaTower)hasTower=true
     if(b.id===supermarket&&b.type==='industrial'&&b.p.length===12&&b.p[0][0]===5660.1&&b.p[0][1]===2170.1)store=i
     if(b.id===384278920)fitHaus=true
