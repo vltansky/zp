@@ -41,6 +41,9 @@ export function withSingleStoreyServices(city:City):City{
     if(b.id===garages.id)row=true
     if(b.id===381107273)corner=true
     if(b.id===charivna.id)market=true
+    // Workshop facing the taxi depot lot. See docs/places/shkilna-depot.md.
+    if(b.id===1311378343&&b.type==='yes'&&b.levels==null&&b.height==null)
+      return {...b,type:'industrial',levels:1,height:5,roof:'gabled'}
     if(b.levels!==1||b.type!=='yes')return b
     const type=uses.get(b.id)
     return type?{...b,type}:b

@@ -94,6 +94,21 @@ function charivna54(station:Building){
     detail:{id:'fuel/'+station.id,kind:'fuel_canopy',p,fuel:roof}}
 }
 
+// Shkilna 4-Г. The first pair of points and the last pair enclose the
+// cashier. The four in between carry the canopy across service 1366547790.
+// Pump spacing and apron limits are estimates, see docs/places/shkilna-depot.md.
+function shkilnaStation(station:Building){
+  const p=station.p,[x,z]=p[2],[u,v]=p[3]
+  const angle=Math.atan2(v-z,u-x),width=Math.hypot(u-x,v-z),depth=Math.hypot(p[4][0]-u,p[4][1]-v)
+  const at=(a:number,d:number):Point=>[x+Math.cos(angle)*a-Math.sin(angle)*d,z+Math.sin(angle)*a+Math.cos(angle)*d]
+  const roof:FuelCanopy={p:p[2],angle,width,depth,
+    fixtures:[5,13,22].map(a=>({kind:'pump',p:at(a,depth/2),width:2.25,depth:1.16}))}
+  const paving:Area={type:'pedestrian',use:'forecourt',surface:'asphalt',
+    p:[at(-11,-14),at(30,-15),at(29,23),at(2,23),at(-11,10)]}
+  return {building:{...station,p:[p[0],p[1],p[6],p[7]],type:'commercial',height:3.65,levels:1,roof:'flat'},annex:undefined,paving,
+    detail:{id:'fuel/'+station.id,kind:'fuel_canopy',p:p.slice(2,6),fuel:roof}}
+}
+
 // Two additional composite outlines on the avenue. Keep the enclosed
 // footprints solid and use the intervening roof as overhead geometry.
 // Pump positions and apron margins are estimates, clear of the lane.
@@ -103,6 +118,10 @@ export function avenueForecourts(buildings:Building[]){
   if(first)plans.push({...first,annex:undefined})
   for(const b of buildings){
     if(b.amenity!=='fuel')continue
+    if(b.id===1366547789&&b.p.length===8&&b.p[0][0]===3466.92&&b.p[2][0]===3477.46&&b.p[6][0]===3482.5){
+      plans.push(shkilnaStation(b))
+      continue
+    }
     if(b.id===516995485&&b.p.length===4&&b.p[0][0]===8083.25&&b.p[2][1]===1344.09){
       plans.push(charivna54(b))
       continue
