@@ -14,7 +14,7 @@ import {flushPlayerStats} from './playerStats.ts'
 import {showCard} from './accountCard.ts'
 import {deletionSection,showDeletion} from './accountDeletion.ts'
 import {countPlay,referral} from './referral.ts'
-import {referralSection,showReferrals,type Referrals} from './referralCard.ts'
+import {vipIntro,referralSection,showReferrals,type Referrals} from './referralCard.ts'
 import {restoreSpawnChoice} from './spawnChoice.ts'
 import {restoreHome,takeOpeningSession} from './homeSave.ts'
 import {restoreVisit} from './lastVisit.ts'
@@ -365,11 +365,7 @@ function setup(){
       <h2 id="playerAccountTitle">${tr('Обліковий запис')}</h2>
       <button type="button" data-close aria-label="${tr('Закрити')}">${icon('close')}</button>
     </header>
-    <div data-vip-intro hidden>
-      <p>${tr('Керуйте BMW M5 та Audi RS6 з VIP-статусом.')}</p>
-      <p>${tr('Запросіть 10 друзів за своїм посиланням. Коли кожен із них зареєструється та зіграє 10 хвилин, ви отримаєте 4 години VIP.')}</p>
-      <p>${tr('За 25 друзів ви отримаєте ще 3 години VIP.')}</p>
-    </div>
+    ${vipIntro()}
     <p id="playerAccountNote" data-note role="status"></p>
     <div data-recovery hidden>
       <button type="button" data-account-retry>${tr('Спробувати ще раз')}</button>
@@ -498,8 +494,10 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
   dropThumbnails()
   const get=<T extends HTMLElement=HTMLElement>(s:string)=>panel.querySelector<T>(s)!
   const vip=entry==='vip'&&hostedAccounts
+  panel.toggleAttribute('data-vip',vip)
+  for(const details of panel.querySelectorAll<HTMLDetailsElement>('.vipRewards'))details.open=false
   get('#playerAccountTitle').textContent=vip?'VIP':tr('Обліковий запис')
-  get('[data-vip-intro]').hidden=!vip
+  get('[data-vip-intro]').hidden=true
   get('[data-sync-info]').hidden=vip
   const note=get('[data-note]')
   const guest=get('[data-guest]')
@@ -564,6 +562,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
         return
       }
       guest.hidden=false
+      get('[data-vip-intro]').hidden=!vip
       const loginError=initialMessage??(checkingSignIn?tr('Сеанс завершився. Увійдіть знову.'):'')
       status(loginError||(vip?tr('Увійдіть, щоб отримати посилання для друзів.'):entry==='delete'?tr('Увійдіть, щоб видалити обліковий запис.'):''),!!loginError)
       const remember=(provider?:string)=>{
@@ -633,7 +632,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     const account=session.member
     const askDeletion=()=>showDeletion(panel,!!session.deleting,()=>deleteAccount(account),status)
     if(session.deleting){
-      get('[data-vip-intro]').hidden=true
+      panel.removeAttribute('data-vip')
       get('#playerAccountTitle').textContent=tr('Обліковий запис')
       askDeletion()
       return
@@ -652,7 +651,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
         }
         if(vip)status('')
         telemetry?.used('referral',data.title??'card')
-        showReferrals(panel,data,status,()=>request('/referrals/week'))
+        showReferrals(panel,data,()=>request('/referrals/week'))
       },error=>{
         telemetry?.used('referral','error')
         if(vip)status(tr('Не вдалося завантажити нагороди VIP.'),true)

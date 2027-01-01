@@ -1,3 +1,4 @@
+import {icon} from './controlIcons.ts'
 import {rewards} from './referralRewards.ts'
 import {tr} from './i18n.ts'
 
@@ -12,20 +13,45 @@ const time=(seconds:number)=>seconds<3600?Math.round(seconds/60)+' '+tr('хв'):
 const badge=(title:Title)=>title==='legend'?tr('Легенда міста'):title==='diamond'?tr('Діамантовий VIP'):tr('VIP назавжди')
 const prize=(step:typeof rewards[number])=>'hours' in step?'+'+step.hours+' '+tr('год')+' VIP':badge(step.title)
 
+const benefits=()=>tr('VIP відкриває BMW M5 та Audi RS6 і додає значок біля ніка.')
+const rules=()=>tr('Кожен друг має зареєструватися за вашим посиланням і зіграти щонайменше 10 хвилин.')
+const promote=()=>tr('Додайте посилання до допису в Threads, Instagram, TikTok чи Telegram.')
+const milestones=()=>`
+  <details class="vipRewards"><summary>${tr('Усі нагороди')}</summary>
+    <dl>${rewards.map(step=>'<div><dt>'+step.goal+' '+tr('друзів')+'</dt><dd>'+prize(step)+'</dd></div>').join('')}</dl>
+  </details>`
+
+export const vipIntro=()=>`
+    <div data-vip-intro hidden>
+      <div class="vipProgress">
+        <strong>${tr('4 години VIP')}</strong>
+        <b>${tr('за 10 друзів')}</b>
+        <p>${benefits()}</p>
+        ${milestones()}
+      </div>
+      <p>${rules()}</p>
+      <p class="vipTime">${tr('Час VIP витрачається лише під час гри.')}</p>
+      <p class="vipPost">${promote()}</p>
+    </div>`
+
 export const referralSection=()=>`
       <section data-referrals hidden>
         <h3>${tr('Запросіть друзів')}</h3>
         <div class="vipProgress">
           <strong data-balance></strong>
-          <p>${tr('З VIP ви отримуєте BMW M5, Audi RS6 і значок біля ніка. Скоро — більше!')}</p>
           <p data-next></p>
           <progress aria-label="${tr('Зараховано друзів')}"></progress>
-          <p>${tr('Друг має створити обліковий запис за вашим посиланням і зіграти 10 хвилин після входу. Можна за кілька разів.')}</p>
-          <details><summary>${tr('Усі нагороди')}</summary>
-            <p>${tr('Години VIP додаються за кожну досягнуту ціль і витрачаються лише під час активної гри.')}</p>
-            <dl>${rewards.map(step=>'<div><dt>'+step.goal+'</dt><dd>'+prize(step)+'</dd></div>').join('')}</dl>
-          </details>
+          <p>${benefits()}</p>
+          <p class="vipTime">${tr('Час VIP витрачається лише під час гри.')}</p>
+          ${milestones()}
         </div>
+        <p>${rules()}</p>
+        <p class="vipPost">${promote()}</p>
+        <div class="vipActions">
+          <button type="button" data-share-post>${icon('share')}${tr('Поділитися')}</button>
+          <button type="button" data-copy-post>${tr('Скопіювати допис')}</button>
+        </div>
+        <p data-post-status role="status"></p>
         <form data-referral-form>
           <label for="referralLink">${tr('Ваше посилання')}</label>
           <input id="referralLink" readonly>
@@ -46,7 +72,7 @@ export const referralSection=()=>`
         </details>
       </section>`
 
-export function showReferrals(panel:HTMLElement,data:Referrals,status:(message:string,error?:boolean)=>void,load:()=>Promise<Leaders>){
+export function showReferrals(panel:HTMLElement,data:Referrals,load:()=>Promise<Leaders>){
   const section=panel.querySelector<HTMLElement>('[data-referrals]')!
   const form=section.querySelector('form')!,link=form.querySelector('input')!
   const get=(key:string)=>section.querySelector<HTMLElement>('[data-'+key+']')!
@@ -82,15 +108,30 @@ export function showReferrals(panel:HTMLElement,data:Referrals,status:(message:s
   link.onfocus=()=>link.select()
   section.querySelector('[data-joined]')!.textContent=String(data.joined)
   section.querySelector('[data-played]')!.textContent=String(data.played)
-  form.onsubmit=async event=>{
-    event.preventDefault()
+  const feedback=get('post-status'),share=get('share-post')
+  const text=tr('Хто зі мною на прогулянку Запоріжжям? 🚗 Реєструйтеся за моїм посиланням і пограймо разом хоча б 10 хвилин!')
+  feedback.textContent=''
+  const copy=async(post:boolean)=>{
     try{
-      await navigator.clipboard.writeText(link.value)
-      status(tr('Посилання скопійовано.'))
+      await navigator.clipboard.writeText(post?text+'\n'+link.value:link.value)
+      feedback.textContent=post?tr('Допис із посиланням скопійовано.'):tr('Посилання скопійовано.')
     }catch{
       link.focus()
-      status(tr('Не вдалося скопіювати. Виділіть посилання й скопіюйте вручну.'),true)
+      feedback.textContent=tr('Не вдалося скопіювати. Виділіть посилання й скопіюйте вручну.')
     }
+  }
+  share.hidden=typeof navigator.share!=='function'
+  share.onclick=async()=>{
+    feedback.textContent=''
+    try{await navigator.share({text,url:link.value})}
+    catch(error){
+      if((error as Error).name!=='AbortError')feedback.textContent=tr('Не вдалося поділитися. Скопіюйте допис.')
+    }
+  }
+  get('copy-post').onclick=()=>copy(true)
+  form.onsubmit=event=>{
+    event.preventDefault()
+    void copy(false)
   }
   const people=section.querySelector<HTMLElement>('[data-inviters]')!
   people.hidden=!data.report?.people.length
