@@ -21,6 +21,18 @@ test('every counted building is drawn with its counted storeys',()=>{
   }
 })
 
+test('the roof under the helicopter and the staggered block ahead on Istorychna are both nine storeys',()=>{
+  const {buildings}=read()
+  applyFloorGuesses(buildings)
+  const roof=buildings.find(b=>inside(3833,-4508,b.p))!
+  assert.equal(roof.id,311086484)
+  assert.equal(roof.number,'38-А')
+  const next=buildings.find(b=>b.id===311086238)!
+  assert.equal(next.number,'38')
+  assert.equal(roof.levels,9)
+  assert.equal(buildingStyle(next).levels,9)
+})
+
 test('counts leave the neighbours guesses alone',()=>{
   const city=read(),before=floorGuesses(read().buildings)
   applyFloorGuesses(city.buildings)
