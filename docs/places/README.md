@@ -144,6 +144,7 @@
 - [Малий ринок на Запорізькій](malyi-market.md)
 - [Спортивные площадки с видом спорта из OSM](mapped-pitches.md)
 - [McFoxy на Соборному, 39](mcfoxy.md)
+- [Ринок «Меркурій» на Чарівній](mercury-market.md)
 - [Запорізький професійний металургійний ліцей на Перспективній](metallurgy-lyceum.md)
 - [ТЦ «Афіна» на Металургів](metalurhiv-afina.md)
 - [АТБ на Металургів, 2-Г](metalurhiv-atb.md)

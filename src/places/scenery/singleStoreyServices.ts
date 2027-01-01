@@ -1,6 +1,7 @@
 import {withPiskyService} from './piskyService.ts'
 import {deer,emus,zooShelter} from './childrenZooPlan.ts'
 import {cafe,ekonom} from './ekonomPlus.ts'
+import {apron,inside,kiosk,mercury} from './mercuryMarket.ts'
 import {molochnaHome} from './molochnaHomes.ts'
 import {court,foodRow,stalls,west as marketWest} from './zavodskaMarket.ts'
 import type {Building,City} from '../../types.ts'
@@ -161,8 +162,8 @@ export function withSingleStoreyServices(city:City):City{
     return type?{...b,type}:b
   })
   if(zavodska&&!hasStalls){
-    buildings.push(...stalls)
-    areas=[...areas,court]
+    buildings.push(...stalls,...mercury,kiosk,...inside)
+    areas=[...areas,court,apron]
   }
   if(store>=0&&!hasTower)buildings[store]={...tower}
   if(ridingYard>=0)buildings.splice(ridingYard,1)
