@@ -240,7 +240,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
       speedView.frame(camera,p,dt,chase)
       const distance=(6+speedView.pull)*direction
       camera.position.set(p.x-distance*dx,p.y+(chase?2.6:3)-speedView.drop,p.z-distance*dz)
-      camera.lookAt(p.x+5*dx*direction-dz*speedView.aim,p.y+.8,p.z+5*dz*direction+dx*speedView.aim)
+      camera.lookAt(p.x+5*dx*direction,p.y+.8,p.z+5*dz*direction)
       shot.frame(camera,p,revealed?dt:0)
       // Keep leaf cards edge-on to the camera out of the overhead view.
       const overhead=camera.position.y-p.y>16
@@ -249,8 +249,7 @@ export async function firstDrive(city:Survey,early:ReturnType<typeof openingInpu
       // Sample a matching angular span of the panorama on narrow phones.
       const span=Math.atan(camera.aspect*Math.tan(camera.fov*Math.PI/360))/Math.PI
       textures.sky.repeat.set(span,.40)
-      const aim=Math.atan2(speedView.aim,5+distance)
-      textures.sky.offset.set(.58+(p.yaw+aim)/(2*Math.PI)-span/2,.268)
+      textures.sky.offset.set(.58+p.yaw/(2*Math.PI)-span/2,.268)
     }
     const [left,top,right,bottom]=world.city.bounds
     const edge=Math.min(p.x-left,right-p.x,p.z-top,bottom-p.z)
