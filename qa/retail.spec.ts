@@ -219,7 +219,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Pereval on Charivna 64 (#868).
   // Khortytsia restaurant facing the west path (#480).
   // Four shops on Charivna 56 and six along the Zavodska market entrance.
-  assert.equal(shops.length,1260)
+  // Four shopfronts on Charivna 145-Г.
+  assert.equal(shops.length,1264)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!

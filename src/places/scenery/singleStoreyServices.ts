@@ -62,7 +62,11 @@ export function withSingleStoreyServices(city:City):City{
     if(b.id===pidrizka.id)bar=true
     if(b.id===109442854)opposite=true
     if(b.id===garages.id)row=true
-    if(b.id===381107273)corner=true
+    if(b.id===381107273){
+      corner=true
+      if(b.type==='yes'&&b.p.length===13&&!b.height&&!b.levels)
+        return {...b,type:'retail',levels:1,height:4.25,roof:'flat'}
+    }
     if(b.id===charivna.id)market=true
     // Only standalone flower halls and rows seen in 2016 (docs/places/lakhtynska.md).
     if(b.shop==='florist'&&b.levels==null&&b.height==null&&(b.type==='yes'||b.type==='retail')){

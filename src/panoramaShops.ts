@@ -8,6 +8,11 @@ import type {PhotographedShop,ShopPin} from './eraShops.ts'
 // one to three metres. The order along a wall is reliable, the tones are
 // estimates. Method and list: docs/places/sobornyi-shopfronts.md.
 export const panoramaShops:PhotographedShop[]=[
+  // Charivna 145-Г. Distances from the south-west corner, 2016.
+  {building:381107273,from:12,to:11,at:15,name:'Взуття та сумки',retail:'shoes',fascia:{width:14,tone:0xc23829}},
+  {building:381107273,from:12,to:11,at:27,name:'Аптека Благодать',retail:'pharmacy',fascia:{width:8,tone:0x234987}},
+  {building:381107273,from:12,to:11,at:36,name:'Дрібниці життя',retail:'houseware',fascia:{width:8,tone:0xe9a627}},
+  {building:381107273,from:12,to:11,at:50,name:'Взуття',retail:'shoes',fascia:{width:11,tone:0xbc2925}},
   // Charivna, on either side of the market entrance at Zavodska, summer 2016.
   {building:foodRow,from:0,to:1,at:17,name:'Одяг',retail:'clothes',fascia:{width:12,tone:0x675045}},
   {building:foodRow,from:0,to:1,at:33,name:'М’ясо',retail:'butcher',fascia:{width:8.3,tone:0xb52821}},
