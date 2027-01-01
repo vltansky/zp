@@ -349,6 +349,7 @@ function setup(){
         <div><dt>${tr('Відстань')}</dt><dd data-distance></dd></div>
         <div><dt>${tr('Час у грі')}</dt><dd data-playtime></dd></div>
       </dl>
+      <div data-reward></div>
       <details data-achievements>
         <summary>${tr('Досягнення')}<b data-earned></b></summary>
         <div data-awards></div>

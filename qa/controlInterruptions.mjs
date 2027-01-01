@@ -4,6 +4,35 @@ import {mount} from './mount.mjs'
 
 // Mount the game controls without the renderer or a live relay.
 await withBrowser(async browser=>{
+  const plate=await mount(browser,`
+    import {platePicker,plateDigits} from './src/personalPlate.ts'
+    import {plate} from './src/carFinish.ts'
+    import {paintCar} from './src/carPaint.ts'
+    const refresh=platePicker(document.getElementById('ui'))
+    refresh(3599)
+    window.refresh=refresh
+    window.digits=plateDigits
+    window.ownPlate=()=>{
+      const car=plate('AP 1102 AT'),stock=car.material
+      paintCar(car,undefined,plateDigits())
+      const peer=car.clone()
+      paintCar(peer)
+      return car.material!==stock&&peer.material===stock
+    }
+  `)
+  const digits=plate.page.locator('.plateDigits input')
+  assert.equal(await digits.isHidden(),true)
+  await plate.page.evaluate(()=>refresh(3600))
+  await digits.fill('0123')
+  assert.equal(await plate.page.evaluate(()=>ownPlate()),true)
+  await digits.fill('123')
+  assert.equal(await plate.page.evaluate(()=>window.digits()),'0123')
+  await plate.page.evaluate(()=>refresh(3600))
+  assert.equal(await digits.inputValue(),'0123')
+  await digits.fill('')
+  assert.equal(await plate.page.evaluate(()=>window.digits()),'')
+  assert.deepEqual(plate.errors,[])
+  await plate.page.close()
   const source=`
     import {PerspectiveCamera} from 'three'
     import {hud} from './src/cityHud.ts'
@@ -136,6 +165,9 @@ await withBrowser(async browser=>{
   assert.match(await pc.locator('#roomNames li').nth(1).innerText(),/25 год\s+1\s250 км\s+41\s+17/)
   assert.match(await pc.locator('#roomNames .self').innerText(),/Ви\s+1 год 6 хв\s+52 км/)
   assert.equal(await pc.locator('#roomNames li').nth(3).locator('.time').innerText(),'')
+  assert.deepEqual(await pc.locator('#roomNames .veteran').allTextContents(),['Гість 5'])
+  assert.equal(await pc.locator('#roomReward progress').getAttribute('max'),'7200')
+  assert.equal(await pc.locator('#roomReward progress').getAttribute('value'),'4000')
   await pc.evaluate(()=>localStorage.removeItem('zp-stats'))
   await players(['Гість 8','Гість 2'])
   assert.equal(await pc.locator('#roomTitle').innerText(),'Онлайн · 2 гравці')

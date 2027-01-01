@@ -1,7 +1,7 @@
 import {icon} from './controlIcons.ts'
 import {locale,tr} from './i18n.ts'
 import {discoveryIds,type AccountProgress} from './accountProgress.ts'
-import {badges} from './playerBadges.ts'
+import {badges,timeAwards} from './playerBadges.ts'
 import {playerStore,titleKey} from './playerSave.ts'
 import {statsSummary} from './playerStats.ts'
 import {carLabel} from './transport.ts'
@@ -15,6 +15,23 @@ function duration(value:number){
   return [h&&hours.format(h),m&&minutes.format(m)].filter(Boolean).join(' ')
 }
 
+export function showReward(root:HTMLElement,seconds:number){
+  const next=timeAwards(seconds).find(b=>!b.earned)
+  root.replaceChildren()
+  if(!next){
+    root.textContent=tr('Усі нагороди за час у грі отримано')
+    return
+  }
+  const name=document.createElement('strong'),left=document.createElement('small'),bar=document.createElement('progress')
+  name.textContent=next.title+' · '+next.hint
+  const remaining=next.target-seconds
+  left.textContent=tr('Залишилось')+' '+duration(remaining<60?Math.ceil(remaining):Math.ceil(remaining/60)*60)
+  bar.max=next.target
+  bar.value=seconds
+  bar.setAttribute('aria-label',tr('Наступна нагорода')+' · '+name.textContent)
+  root.append(name,bar,left)
+}
+
 export function showMilestones(panel:HTMLElement,data:AccountProgress,status:(message:string,error?:boolean)=>void){
   const stats=statsSummary(data['zp-stats'])
   const text=(field:string,value:string)=>{panel.querySelector('[data-'+field+']')!.textContent=value}
@@ -22,6 +39,7 @@ export function showMilestones(panel:HTMLElement,data:AccountProgress,status:(me
   text('playtime',duration(stats.seconds))
   text('favourite',stats.car?carLabel(stats.car):'—')
   text('places',String(discoveryIds(data).size))
+  showReward(panel.querySelector('[data-reward]')!,stats.seconds)
   const all=badges(data)
   const earned=all.filter(b=>b.earned)
   const section=panel.querySelector<HTMLDetailsElement>('[data-achievements]')!

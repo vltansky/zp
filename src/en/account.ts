@@ -1,4 +1,12 @@
 export default {
+  'Наступна нагорода':'Next reward',
+  'Усі нагороди за час у грі отримано':'All playtime rewards earned',
+  'Цифри номера авто':'Plate digits',
+  'Залишилось':'Remaining',
+  'Введіть чотири цифри':'Enter four digits',
+  'Не вдалося зберегти номер':'Could not save plate',
+  'Номер збережено':'Plate saved',
+  'Заводський номер':'Factory plate',
   'Відкрито місць':'Places discovered',
   'Улюблене авто':'Favourite car',
   'Відстань':'Distance',

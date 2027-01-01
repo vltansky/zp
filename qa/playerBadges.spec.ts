@@ -2,7 +2,7 @@ import {deepEqual,equal,ok} from 'node:assert/strict'
 import {test} from 'node:test'
 import {mergeProgress,type AccountProgress} from '../src/accountProgress.ts'
 import {shape} from '../src/controlIcons.ts'
-import english from '../src/en/badges.ts'
+import english from '../src/en.ts'
 import {badges} from '../src/playerBadges.ts'
 
 const earned=(data:AccountProgress)=>badges(data).filter(b=>b.earned).map(b=>b.id)
@@ -50,4 +50,16 @@ test('a twentieth distinct discovery unlocks the guide title even across two dev
   ok(earned(record).includes('bridges'))
   ok(!earned(record).includes('guide'))
   ok(earned(mergeProgress(record,visits('station-two'))).includes('guide'))
+})
+
+test('time titles count merged device saves once, including exact thresholds',()=>{
+  const saved=(id:string,s:number)=>({'zp-stats':JSON.stringify([[id,s,0,[],1]])})
+  const targets=[300,900,1800,3600,7200,18000,36000]
+  const names=['guest','mint','purple','plate','gold','frame','pearl'].map(id=>'time-'+id)
+  for(const [i,target] of targets.entries()){
+    const before=saved('phone',target-1)
+    deepEqual(earned(before),names.slice(0,i))
+    const merged=mergeProgress(before,saved('desktop',1))
+    deepEqual(earned(mergeProgress(merged,before)),names.slice(0,i+1))
+  }
 })
