@@ -3,6 +3,7 @@
 export {place as academy226} from './academy226.ts'
 export {place as alefPrimary} from './alefPrimary.ts'
 export {place as andriivskyiCathedral} from './andriivskyiCathedral.ts'
+export {place as aviationCollege} from './aviationCollege.ts'
 export {place as borodynskyiMarket} from './borodynskyiMarket.ts'
 export {place as borodynskyiShops} from './borodynskyiShops.ts'
 export {place as clinic7} from './clinic7.ts'

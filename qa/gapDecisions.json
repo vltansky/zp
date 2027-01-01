@@ -26,6 +26,7 @@
   {"match": "amenity=(parcel_locker|charging_station|bicycle_rental|recycling)|advertising=(poster_box|billboard|totem)|amenity=post_box", "status": "later", "why": "Почтоматы и зарядки появились после 2016 года. Реклама ведётся по реестру 2016 года, docs/places/roadside-advertising.md"}
  ],
  "places": [
+  {"id": 363114078, "name": "Авіаційний коледж", "p": [7339, 1995], "status": "drawn", "why": "Фасад і сходи на Іванова, 97. #685, docs/places/aviation-college.md"},
   {"id": 476045795, "name": "Цех ЗАЗ", "p": [5554, 5826], "status": "drawn", "why": "Скління цеху, тротуар і ряд дерев. #835, docs/places/zaz.md"},
   {"id": 476045790, "name": "Корпус ЗАЗ на площі", "p": [5550, 5766], "status": "drawn", "why": "Три поверхи й світлий фасад з боку площі. #835, docs/places/zaz.md"},
   {"id": 161851495, "name": "Прохідна Мотор Січ", "p": [6589, 2458], "status": "drawn", "why": "Сині панелі, дві групи ялин і навіс трамвайної зупинки. #446, docs/places/motor-sich.md"},
