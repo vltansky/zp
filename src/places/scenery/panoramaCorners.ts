@@ -73,6 +73,13 @@ export function withPanoramaCorners(city:City):City{
         [661.5,1070,2.304,'green'],[660.97,1070.6,2.304,'green']]))
   }
   if(city.buildings.some(b=>b.id===49046997))city={...city,areas:[...city.areas,zelinskoho]}
+  // Public apron between the 2016 front and the near kerb of Hoholia.
+  const hall=city.buildings.find(b=>b.id===303929126)
+  if(hall?.p.length===12&&!city.areas.some(a=>a.id===-hall.id)){
+    const apron:Area={id:-hall.id,type:'pedestrian',use:'forecourt',surface:'asphalt',
+      p:[[4767.65,2838.58],hall.p[11],[4781.95,2871.78],[4758.90,2881.51],[4741.37,2860.33]]}
+    city={...city,areas:[...city.areas,apron]}
+  }
   const beside=city.buildings.some(b=>b.id===1328912591)
   return {...city,buildings:beside?[...city.buildings,pavilion()]:city.buildings,
     areas:beside?[...city.areas,{type:'pedestrian',use:'forecourt',surface:'asphalt',

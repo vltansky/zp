@@ -49,6 +49,7 @@ const avenueTones=new Map([
 // 24/41: four storeys with the tower.
 // A storey count alone keeps the usual rise and the surveyed wall below.
 const photographed=new Map<number,[number,number,number]|[number]>([
+  [303929126,[4]], // Пожежне депо, docs/places/fire-hall.md
   [311086772,[1]], // Один високий торговий зал (docs/places/maiborody-shop.md)
   [311086360,[5]], // Республіканська, 88 (docs/places/respublikanska-88.md)
   // Shkilna 6 and Ukrainska 37. Twelve storeys each, estimated rise
@@ -107,6 +108,7 @@ export const photographedWall=new Map<number,BlockWall>([
   // Painted panels on Peremohy 49 and 55, cream render on Honcharenka 27.
   [122371491,'panel'],[47497174,'panel'],[164356368,'render'],
   // Rekordna 26-А is a bare brick works, 26-Г offices in grey cladding cassettes.
+  [303929126,'brick'], // Високий корпус над депо
   [311086772,'brick'], // Крамниця біля Вроцлавської
   [311086781,'panel'],[311086518,'brick'],[311086646,'brick'],[311086705,'brick'], // Платона Майбороди
   [91234924,'brick'],[91234927,'panel'],
