@@ -1,0 +1,51 @@
+name: ZP packaging rehearsal
+on:
+  push:
+    branches: [vladta/zp-deploy-rehearsal]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zp-package-rehearsal
+  cancel-in-progress: false
+
+jobs:
+  package:
+    if: github.repository == 'vltansky/zp' && github.ref == 'refs/heads/vladta/zp-deploy-rehearsal' && github.actor == 'vltansky'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: zp-package-dry-run
+    env:
+      IMAGE: node:24.22.1-bookworm@sha256:d862bb5d082c5ae0210ac07e8c0344cb8cf7bef6d78e9b8c50c179da923108ea
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Build game without site access
+        run: bash scripts/packageRehearsal.sh game
+      - name: Fetch pinned site snapshot with a temporary read-only key
+        env:
+          SITE_KEY: ${{ secrets.SITE_SNAPSHOT_KEY }}
+          SITE_REV: ${{ vars.SITE_SNAPSHOT_REV }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$SITE_REV" =~ ^[a-f0-9]{40}$ && -n "$SITE_KEY" ]]
+          key=$(mktemp)
+          trap 'shred -u "$key"' EXIT
+          printf '%s\n' "$SITE_KEY" > "$key"
+          unset SITE_KEY
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$RUNNER_TEMP/hosts"
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/hosts"
+          cd "$RUNNER_TEMP"
+          git init -q snapshot
+          git -C snapshot fetch -q --depth=1 git@github.com:vltansky/vltansky.com.git "$SITE_REV" 2>/dev/null
+          test "$(git -C snapshot rev-parse FETCH_HEAD)" = "$SITE_REV"
+          mkdir site
+          git -C snapshot archive FETCH_HEAD | tar -x -C site
+      - name: Install locked site dependencies without lifecycle scripts
+        run: bash scripts/packageRehearsal.sh dependencies
+      - name: Build offline and verify synthetic credential isolation
+        run: bash scripts/packageRehearsal.sh package
