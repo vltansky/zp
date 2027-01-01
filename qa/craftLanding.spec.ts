@@ -147,8 +147,15 @@ test('the raised café sign and dish at Peremohy 49-А exclude roof landings',()
   assert.equal(deckOf(cafe),undefined)
 })
 
+test('the Charivna 115 dome clears the aircraft and excludes a flat landing',()=>{
+  const centre=w.city.buildings.find((b:Building)=>b.id===234448587)!
+  const roof=roofTop(w,centre)
+  assert.equal(deckOf(centre),undefined)
+  assert.ok(roof.top-roof.eaves>=3.119)
+})
+
 test('district roof plant, hips and stepped halls are not flat landing decks',()=>{
-  for(const id of [309261931,195056875,87141213,22206015,154159415,
+  for(const id of [420159663,402132689,420164323,309261931,195056875,87141213,22206015,154159415,
     154157904,99250334,91462310,725956111,385354803,300505633,195056869,195056695,195056699,
     195056858,195056859,195056866,195056867,195056868,195056870,195056698]){
     const block=w.city.buildings.find((b:Building)=>b.id===id)!

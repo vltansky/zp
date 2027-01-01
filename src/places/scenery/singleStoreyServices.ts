@@ -41,6 +41,9 @@ export function withSingleStoreyServices(city:City):City{
   const buildings=city.buildings.map((b,i)=>{
     if(b.id===384278920)fitHaus=true
     if(b.id===380134493)hasHall=true
+    // Keep the eaves in profiles.ts and reserve the dome above them for flight.
+    if(b.id===234448587&&b.p.length===30&&b.height==null)
+      return {...b,height:10.66}
     // Two low ranges flanked the open court in 2016 (khortytsia-stables.md).
     if(b.id===553319175)ridingYard=i
     if((b.id===553319173||b.id===553319177)&&!b.levels&&!b.height)
