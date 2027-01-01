@@ -8,6 +8,8 @@ const lassaliaHouses=new Set([311086489,311086634,311086462,311086515,311086260,
 const largerHouses=new Set([311086634,311086462,311086515])
 export const corner12=82500382
 export const barracks=[1451573400,1451573401,1451573402,1451573403,1451573404,1451573405]
+// Istorychna 43. The construction tag suppresses this standing shell in prepare.py.
+export const tower43=311086243
 export const school46=311086256
 // Origin at the recessed entrance on edge 11. South-east along the facade,
 // then out to the footway. Fence setbacks and service opening are estimates.
@@ -17,8 +19,11 @@ export function forecourt(s:number,d:number):Point{
 
 export function withPavlokichkaska(city:City):City{
   let buildings=city.buildings
+  let street43=false,hasTower=false
   let apron:Area|undefined
   for(const [i,b] of city.buildings.entries()){
+    if(b.id===311086689)street43=true
+    if(b.id===tower43)hasTower=true
     if(b.type==='yes'&&!b.shop&&!b.name&&lassaliaHouses.has(b.id)){
       if(buildings===city.buildings)buildings=buildings.slice()
       const estimate=largerHouses.has(b.id)&&b.levels==null&&b.height==null&&b.guess==null
@@ -41,6 +46,12 @@ export function withPavlokichkaska(city:City):City{
     if(buildings===city.buildings)buildings=buildings.slice()
     buildings[i]=b.id===corner12?{...b,material:'brick'}:{...b,material:'plaster',roof:'hipped',levels:2}
   }
+  if(street43&&!hasTower)buildings=[...buildings,{
+    id:tower43,number:'43',type:'construction',material:'brick',levels:16,height:48,roof:'flat',abandoned:true,
+    p:[[3644.91,-4616.91],[3638.76,-4614.6],[3637.17,-4618.84],[3629.35,-4615.92],
+      [3630.93,-4611.68],[3629.12,-4611],[3634.8,-4595.87],[3618.71,-4589.87],
+      [3622.71,-4579.2],[3624.76,-4579.97],[3626.54,-4575.23],[3656.38,-4586.38]]
+  }]
   if(buildings!==city.buildings)city={...city,buildings}
   if(apron&&!city.areas.some(a=>a.id===-corner12))city={...city,areas:[...city.areas,apron]}
   if(!city.buildings.some(b=>b.id===school46)||city.areas.some(a=>a.id===-school46))return city
