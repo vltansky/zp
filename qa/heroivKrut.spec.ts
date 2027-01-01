@@ -162,23 +162,24 @@ test('mapped doors visible in the common entrance renderer stay open at distance
   // only removed pane at all three distances (see quarter08.spec.ts).
   assert.ok(!hosts.some(b=>b.id===529064384))
   // Samsona 10-А replaced one generic pane with a VARUS shop door.
-  // Avramenka 14 uses stair bays nearby and five generic panes farther away.
-  const varus=house(195056679),avramenka=house(378139146)
+  // The two courtyard blocks use stair bays nearby and ordinary panes farther away.
+  const varus=house(195056679)
   const nearDoors=(b:Building):Doorway[]=>buildBuildings([b],height,0,world.doors).userData.doors
   assert.deepEqual(varus.entrances,[[8281.95,7276.5]])
   const shop=nearDoors(varus).filter(d=>d.kind==='shop'&&d.name==='Varus')
   assert.equal(shop.length,1)
   assert.ok(Math.hypot(shop[0].x-8281.95,shop[0].z-7276.5)<1.1)
-  const stairs=nearDoors(avramenka).filter(d=>d.kind==='stair')
-  assert.equal(stairs.length,5)
-  assert.equal(avramenka.entrances!.length,5)
-  for(const [x,z] of avramenka.entrances!)assert.ok(stairs.some(d=>Math.hypot(d.x-x,d.z-z)<.21))
-  for(const [lod,set] of panes.entries()){
-    assert.ok(![...set].some(d=>d.b===varus))
-    assert.deepEqual([...set].filter(d=>d.b===avramenka).map(d=>d.p),lod?avramenka.entrances:[])
+  for(const set of panes)assert.ok(![...set].some(d=>d.b===varus))
+  for(const [id,n] of [[378139146,5],[154159409,7]]){
+    const block=house(id),stairs=nearDoors(block).filter(d=>d.kind==='stair')
+    assert.equal(stairs.length,n)
+    assert.equal(block.entrances!.length,n)
+    for(const [x,z] of block.entrances!)assert.ok(stairs.some(d=>Math.hypot(d.x-x,d.z-z)<.21))
+    for(const [lod,set] of panes.entries())
+      assert.deepEqual([...set].filter(d=>d.b===block).map(d=>d.p),lod?block.entrances:[])
   }
-  assert.deepEqual(panes.map(set=>set.size),[114,261,261])
-  assert.equal(visible.size,261)
+  assert.deepEqual(panes.map(set=>set.size),[114,268,268])
+  assert.equal(visible.size,268)
   for(const set of panes)assert.deepEqual([...set].filter(d=>d.b.id===311086644).map(d=>d.p),
     [[3419.66,-5160.65],[3427.34,-5176.05]],'clinic 4 tram and Istorychna doors')
   for(const set of panes)assert.ok([...set].some(d=>d.b.id===311086256),'school 46 gated entrance')
