@@ -315,14 +315,18 @@ function setup(){
       <h2 id="playerAccountTitle">${tr('Обліковий запис')}</h2>
       <button type="button" data-close aria-label="${tr('Закрити')}">${icon('close')}</button>
     </header>
-    <p data-vip-intro hidden>${tr('З VIP ви можете керувати BMW M5 та Audi RS6. Запросіть 10 друзів і отримайте годину VIP, коли кожен зіграє 10 хвилин.')}</p>
+    <div data-vip-intro hidden>
+      <p>${tr('Керуйте BMW M5 та Audi RS6 з VIP-статусом.')}</p>
+      <p>${tr('Запросіть 10 друзів за своїм посиланням. Коли кожен із них зареєструється та зіграє 10 хвилин, ви отримаєте 4 години VIP.')}</p>
+      <p>${tr('За 25 друзів ви отримаєте ще 3 години VIP.')}</p>
+    </div>
     <p id="playerAccountNote" data-note role="status"></p>
     <div data-recovery hidden>
       <button type="button" data-account-retry>${tr('Спробувати ще раз')}</button>
       <button type="button" data-keep-playing>${tr('Продовжити гру')}</button>
     </div>
     <div data-guest hidden>
-      <p>${tr('Синхронізуйте нікнейм, вибране авто й прогрес. Зберігайте в хмарі лише вибрані фото.')}</p>
+      <p data-sync-info>${tr('Синхронізуйте нікнейм, вибране авто й прогрес. Зберігайте в хмарі лише вибрані фото.')}</p>
       ${hostedAccounts?`
       <div data-wix-social>
         <a data-social-login="google" href="${wixSocialUrl('google').replaceAll('&','&amp;')}">${tr('Увійти через Google')}</a>
@@ -446,6 +450,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
   const vip=entry==='vip'&&hostedAccounts
   get('#playerAccountTitle').textContent=vip?'VIP':tr('Обліковий запис')
   get('[data-vip-intro]').hidden=!vip
+  get('[data-sync-info]').hidden=vip
   const note=get('[data-note]')
   const guest=get('[data-guest]')
   const member=get('[data-member]')

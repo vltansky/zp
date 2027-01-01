@@ -66,7 +66,7 @@ are returned. The weekly reset never resets lifetime progress.
 
 The schedule lives in `src/referralRewards.ts`. The service remembers the best
 qualified count and spent seconds separately from player saves. At 10, 25, 50
-and 100 friends the grants add up to 1, 4, 14 and 44 hours. At 250 the pass
+and 100 friends the grants add up to 4, 7, 17 and 47 hours. At 250 the pass
 becomes permanent. Diamond (500) and City Legend (1000) appear on the card and
 weekly list. The city sees the usual signed VIP pass. Temporary passes renew
 during play and last at most three minutes. A manual VIP or admin takes precedence

@@ -201,6 +201,7 @@ body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
   border-radius: .6rem;
 }
 #playerAccount [data-close] svg { width: 20px; height: 20px; }
+#playerAccount [data-vip-intro] p { margin-top: .65rem; line-height: 1.45; }
 #playerAccount [data-note] { margin-top: .75rem; color: var(--muted); }
 #playerAccount [data-note]:empty { display: none; }
 #playerAccount [data-note][data-error] { color: #ffbdad; }
