@@ -283,14 +283,14 @@ test('August 2016 shop rows follow the Sobornyi walls without spanning a carriag
   }
 })
 
-test('September 2015 avenue signs keep their wall and their order between mapped doors',()=>{
+test('September 2015 and summer 2016 avenue signs keep their wall and their order between mapped doors',()=>{
   const walls:[number,number,string[]][]=[
     [214177913,0,['Економ Продукти']],
     [279454653,0,['Алло','Аптека','EVA']],
     [353774274,0,['otpbank']],
     [60905849,6,['Техносток','Ломбард 24']],
     [353755043,2,['Зірка','Мебельный салон','Кінотеатр']],
-    [1498754240,8,['Unex Bank']],
+    [1498754240,8,['Platinum Bank','Unex Bank']],
     [428986870,0,['Банк Хрещатик']],
     [164362728,2,['Аптека','JOOP!']],
     [430218954,2,['Алло','Page','Київстар']]
