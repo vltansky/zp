@@ -1,3 +1,4 @@
+import {withZvenyhorodskaMarket} from './zvenyhorodskaMarket.ts'
 import {kosmosAprons} from './kosmosPlan.ts'
 import {withRekordnyi} from './rekordnyi.ts'
 import {withPisky} from './piskyPlan.ts'
@@ -51,6 +52,7 @@ export function withMarketYard(city:City):City{
   city=withPisky(city)
   city=withBorodynskyiRetail(city)
   city=withNovhorodskyiMarket(city)
+  city=withZvenyhorodskaMarket(city)
   const buildings:Building[]=[],areas:Area[]=kosmosAprons(city),details:MapDetail[]=[]
   if(city.buildings.some(b=>b.id===marketHall))areas.push(cinemaPaving())
   if(city.buildings.some(b=>b.id===marketHall)&&!city.buildings.some(b=>b.id===shedId)){
