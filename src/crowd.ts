@@ -22,6 +22,7 @@ import {farCrowd,farWalker} from './crowdFar.ts'
 import {recolor,rematrix} from './instanceTint.ts'
 import {entryFrames,riseDuration,strides} from './stride.ts'
 import {realPeople} from './realPeople.ts'
+import {eyeCode,eyesAhead,faceSeen} from './scanFace.ts'
 import {scanKind} from './playerScan.ts'
 import {outfitOf} from './wardrobe.ts'
 import {manners} from './manners.ts'
@@ -41,7 +42,8 @@ const exitStart=vanStart+entryFrames+1
 const stairsStart=exitStart+entryFrames+1,pivotStart=stairsStart+stairRows,startRow=pivotStart+pivotRows
 const startFrames=frames/2+1,stumbleStart=startRow+strides.length*startFrames
 const holdStart=stumbleStart+stumbleRows
-const slumpStart=holdStart+holdRows,atlasRows=slumpStart+restFrames+1
+const slumpStart=holdStart+holdRows,easeStart=slumpStart+restFrames+1,asideStart=easeStart+restFrames+1,atlasRows=asideStart+restFrames+1
+const postures=[slumpStart,easeStart,asideStart]
 // One packed displacement per bind vertex, shared by all distance levels.
 // Values are signed half-millimetres to keep the standalone payload small.
 const models=new Map(Object.entries(shapes).map(([part,bytes])=>
@@ -110,11 +112,11 @@ function* bake(body:T.Group,skin:Skin,clips:T.AnimationClip[],height:Elevation){
     }
     mixer.stopAllAction()
   }
-  for(const [name,start] of [['Idle',restStart],['WaitLeft',leftStart],['WaitRight',rightStart],['Bench',benchStart],['Rise',riseStart],['BoardCoach',coachStart],['BoardVan',vanStart],['ExitVan',exitStart],['BenchSlump',slumpStart]] as const){
+  for(const [name,start] of [['Idle',restStart],['WaitLeft',leftStart],['WaitRight',rightStart],['Bench',benchStart],['Rise',riseStart],['BoardCoach',coachStart],['BoardVan',vanStart],['ExitVan',exitStart],['BenchSlump',slumpStart],['BenchEase',easeStart],['BenchAside',asideStart]] as const){
     yield
     const clip=T.AnimationClip.findByName(clips,name)!
     const action=mixer.clipAction(clip).play()
-    const loops=start<riseStart||start===slumpStart
+    const loops=start<riseStart||start>=slumpStart
     const count=loops?restFrames:name==='Rise'?riseFrames:entryFrames
     // Idle loops. The final sample of the rise must be upright, or the
     // actor snaps back onto the bench just before taking the first step.
@@ -467,7 +469,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
         if(w.settling)r=riseStart+Math.min(.99999,w.settling/riseDuration)*riseFrames
         else if(remaining>0){
           const loop=(1-remaining%7.8/7.8)*restFrames
-          t=slumpStart+loop;r=benchStart+loop;blend=habits.lean(w)
+          t=postures[habits.posture(w)]+loop;r=benchStart+loop;blend=habits.lean(w)
         }
         else r=riseStart+Math.min(.99999,-remaining/riseDuration)*riseFrames
       }else if(!w.reaction&&(w.waiting||w.ride?.phase==='approach')){
@@ -525,7 +527,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
         const crown=dressed?dressed.hair:real.hair(body,w.seed),legs=dressed?dressed.legs:real.legs(body,w.seed)
         const lead=w.lead??0,yaw=lead+(1-Math.min(1,Math.abs(lead)*3))*w.blend*glance(w.seed,flow.seconds)
         if(!mass)effects.fit(mat,w.seed,t,blend,r,distance,!inside&&!climbing,0,0,yaw,run,w.heading,undefined,support,pose)
-        if(distance<=farWalker)real.add(body,distance,mat,t,blend,r,swing,grade,yaw,wear,crown,legs)
+        if(distance<=farWalker)real.add(body,distance,mat,t,blend,r,swing,grade,yaw,distance<faceSeen?eyeCode(w.seed,flow.seconds):eyesAhead,wear,crown,legs)
         else{
           const own=real.look(body)
           background.add(mat,t,blend,r,grade,build,0,swing,wear??own.shirt,1,legs??own.legs,0,crown??own.hair)

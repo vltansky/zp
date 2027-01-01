@@ -1,8 +1,9 @@
 // Packs the scanned passers-by of assets/people*.glb.
 // Sources are not in the repository: put `<id>/<id>_LOD2.obj` and its PNG from the
 // `<id>-Scan-LOD2.zip` archives of huggingface.co/datasets/digitalrealitylab/HSRD-100 (CC BY 4.0)
-// into one folder and run
-//   node data/scan_people.mjs <folder> [python]
+// into one folder, take face_landmarker.task from
+// storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/ and run
+//   node data/scan_people.mjs <folder> <face_landmarker.task> [python]
 import {execFile} from 'node:child_process'
 import {mkdtemp,readFile,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
@@ -13,7 +14,7 @@ import {build} from 'esbuild'
 import sharp from 'sharp'
 import {MeshoptSimplifier} from 'three/addons/libs/meshopt_simplifier.module.js'
 
-const [folder,python='python3']=process.argv.slice(2)
+const [folder,faces,python='python3']=process.argv.slice(2)
 const run=promisify(execFile),here=name=>fileURLToPath(new URL(name,import.meta.url))
 // Women first. After the id: what the game may dye, who is slim enough for the
 // rucksack, and `rare` for a face that must not come round twice in one street.
@@ -28,6 +29,7 @@ const files={
     ['HSR0040-Body-012~HSR0040-Body-086~HSR0028-Body-016:grey:black','male','coat','short','trousers','gloves','boots'],['HSR0040-Body-012~HSR0023-Body-042~HSR0015-Body-009:black:green','male','coat','short','trousers','gloves'],
     ['HSR0040-Body-012~HSR0023-Body-017~HSR0028-Body-016:black:grey','male','coat','short','trousers','gloves','boots'],['HSR0042-Body-011','male','rare']]}
 const work=await mkdtemp(join(tmpdir(),'scan-people-'))
+console.log('fits in',work)
 
 // Sam standing at ease and at six moments of his walk, as the game poses him.
 const bundle=await build({bundle:true,write:false,format:'esm',platform:'node',stdin:{resolveDir:here('..'),loader:'ts',contents:`
@@ -57,6 +59,8 @@ await Promise.all([0,1,2,3].map(async()=>{
     process.stdout.write(stdout)
   }
 }))
+const everyone=[...new Set(Object.values(files).flat().map(([id])=>id))]
+process.stdout.write((await run(python,[here('scan_eyes.py'),work,faces,...everyone])).stdout)
 await MeshoptSimplifier.ready
 
 // Positions in 1/8 mm, enough for a face at arm's length.
@@ -72,7 +76,7 @@ async function pack(list){
     return accessors.length-1
   }
   for(const [id,sex,...looks] of list){
-    const p=JSON.parse(await readFile(join(work,id+'.json'),'utf8')),count=p.position.length/3
+    const p=JSON.parse(await readFile(join(work,id+'.json'),'utf8')),face=JSON.parse(await readFile(join(work,id+'.eyes.json'),'utf8')),count=p.position.length/3
     const f32=Float32Array.from(p.position),all=Uint32Array.from(p.index)
     // Colour seams weigh little: a smooth outline matters more at a distance.
     const cut=(triangles,options)=>MeshoptSimplifier.simplifyWithAttributes(all,f32,3,Float32Array.from(p.uv),2,[.6,.6],null,3*triangles,.05,options)[0]
@@ -96,7 +100,7 @@ async function pack(list){
     const atlas=await sharp(join(work,id+'.png')).webp({quality:80,alphaQuality:70}).toBuffer()
     add(atlas);images.push({bufferView:views.length-1,mimeType:'image/webp',name:id})
     textures.push({extensions:{EXT_texture_webp:{source:images.length-1}}})
-    materials.push({name:id,extras:{...p.looks,sex,tags:looks},pbrMetallicRoughness:{baseColorTexture:{index:textures.length-1},metallicFactor:0,roughnessFactor:.8}})
+    materials.push({name:id,extras:{...p.looks,sex,tags:looks,face},pbrMetallicRoughness:{baseColorTexture:{index:textures.length-1},metallicFactor:0,roughnessFactor:.8}})
     meshes.push({name:id,primitives:levels.map(indices=>({attributes,indices,material:materials.length-1}))})
     nodes.push({name:id,mesh:meshes.length-1,scale:[unit,unit,unit]})
     console.log(id,'triangles',near.length/3,far.length/3,'atlas KB',atlas.length>>10)

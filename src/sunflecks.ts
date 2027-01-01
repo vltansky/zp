@@ -16,8 +16,10 @@ export const fleckLight={sun:{value:new T.Vector3(0,1,0)},strength:{value:0},clo
 const shade=winter?winterShade(fleckLight.sun,fleckLight.strength,leaves[2].map):undefined
 const disc=new T.PlaneGeometry(2,2).rotateX(-Math.PI/2)
 // Add colour only. The frame's alpha carries the water and asphalt flags
-// that optics.ts reads, so the decal must leave it untouched.
-const material=new T.MeshLambertMaterial({transparent:true,blending:T.CustomBlending,
+// that optics.ts reads, so the decal must leave it untouched. It is drawn with
+// the solid things, after the ground and before the people: a flat spot drawn
+// over them lights their shoes as if they were paving.
+const material=new T.MeshLambertMaterial({transparent:false,blending:T.CustomBlending,
   blendSrc:T.OneFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})
 material.customProgramCacheKey=()=>'sunflecks'
 material.userData.fleck=fleckLight
@@ -140,7 +142,7 @@ export function sunflecks(bins:Map<T.Material,Map<T.BufferGeometry,Stamp[]>>,gro
   if(shade){mesh.name='winter-shade';return mesh}
   mesh.receiveShadow=true
   mesh.castShadow=false
-  mesh.renderOrder=1
+  mesh.renderOrder=.5
   mesh.name='sunflecks'
   // Cull distant pages (>128 m away) where dappled sidewalk spots collapse
   // below a pixel. Offset cancels out so modelMatrix stays identity.

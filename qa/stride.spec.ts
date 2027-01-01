@@ -477,7 +477,8 @@ test('standing passengers can rest either hand near a pocket without dragging th
       prev=hand
     }
     assert.ok(held>31&&held<91,'hand near pocket '+held)
-    assert.ok(Math.max(...shift)-Math.min(...shift)>.067)
+    // The people recorded waiting shift their hips by five to ten centimetres.
+    assert.ok(Math.max(...shift)-Math.min(...shift)>.05)
     assert.ok(start.distanceTo(prev)<.001)
     mixer.stopAllAction()
   }

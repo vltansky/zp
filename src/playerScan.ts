@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {lightBody} from './bounceLight.ts'
-import {scanCloth,type ClothMeans} from './scanCloth.ts'
+import {overFlecks,scanCloth,type ClothMeans} from './scanCloth.ts'
+import {eyesAt} from './scanFace.ts'
+import {blink} from './portrait.ts'
 import {ownSnow} from './snowCover.ts'
 import {outfitOf} from './wardrobe.ts'
 
@@ -47,16 +49,23 @@ function suit(scan:Scan,seed:number,skeleton:T.Skeleton){
   const m=ownSnow(new T.MeshStandardMaterial({map:material.map,roughness:material.roughness,side:T.DoubleSide}))
   m.name=label
   const dyes={shirtDye:dye(shirt),hairDye:dye(hair),legsDye:dye(legs)}
+  const living=new T.Vector3()
   const snowed=m.onBeforeCompile
   m.customProgramCacheKey=()=>'player-scan'
-  m.onBeforeCompile=(s,r)=>{snowed.call(m,s,r);scanCloth(s,material.userData as ClothMeans,dyes)}
+  m.onBeforeCompile=(s,r)=>{snowed.call(m,s,r);scanCloth(s,material.userData as ClothMeans,dyes,living)}
   lightBody(m)
   const mesh=new T.SkinnedMesh(geometry,m)
   mesh.name=label
   // Positions are stored as whole eighths of a millimetre.
   mesh.scale.setScalar(scanUnit)
   mesh.bind(skeleton,new T.Matrix4().makeScale(scanUnit,scanUnit,scanUnit))
+  // Whoever poses the body leaves the gladness of it there.
+  mesh.onBeforeRender=()=>{
+    const t=performance.now()/1000
+    living.set(blink(seed,t),eyesAt(seed,t),mesh.parent?.userData.glad??0)
+  }
   mesh.castShadow=mesh.receiveShadow=true
+  mesh.renderOrder=overFlecks
   // A dancer's legs leave the bounds of the standing body.
   mesh.boundingSphere=new T.Sphere(new T.Vector3(0,.95/scanUnit,0),1.7/scanUnit)
   return mesh
