@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {withBrowser,watchErrors,shot,visitor} from './harness.mjs'
+import {passLobby,withBrowser,watchErrors,shot,visitor} from './harness.mjs'
 import {serverFor} from './servers.mjs'
 import {defaultSeason} from '../src/season.ts'
 
@@ -72,15 +72,13 @@ try{
       assert.ok(city().some(path=>/city-.*bin$/.test(path)))
       assert.ok(!city().some(path=>/(april|opening)-.*bin$/.test(path)))
       console.log(name,'first map downloaded after',((Date.now()-start)/1000).toFixed(1),'s')
-      await page.locator('#lobby .open .go').click()
-      await page.locator('#lobby>.go').click()
+      await passLobby(page)
       await page.waitForFunction(()=>localStorage.getItem('zp-played')==='1')
       await shot(page,dir,name+'-flight')
       if(name==='desktop'){
         // The next visit starts loading without any input.
         await page.reload({waitUntil:'domcontentloaded'})
-        await page.locator('#lobby .open .go').click()
-        await page.locator('#lobby>.go').click()
+        await passLobby(page)
         // CacheStorage can satisfy the whole survey without a resource timing
         // entry. Wait for the city to replace the flight on either path.
         await page.locator('#loading').waitFor({state:'detached'})
