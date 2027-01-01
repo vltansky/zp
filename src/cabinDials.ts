@@ -7,22 +7,24 @@ import {device} from './deviceProfile.ts'
 const sheetSize=[1024,512] as const
 const faceHeight=384
 export type Dial={x:number;y:number;r:number;max:number;from:number;to:number}
+// A face with the lower strip of its own sheet: screen, keys, climate panel.
 export type Face={speed:Dial;rev?:Dial;draw(g:CanvasRenderingContext2D):void}
-type G=CanvasRenderingContext2D
+export type Sheet=Face&{strip(g:CanvasRenderingContext2D):void}
+export type G=CanvasRenderingContext2D
 const white='#ece8dc',turn=Math.PI/180
-const font=(g:G,px:number,weight=600)=>{g.font=`${weight} ${px}px Arial, "Liberation Sans", sans-serif`}
+export const font=(g:G,px:number,weight=600)=>{g.font=`${weight} ${px}px Arial, "Liberation Sans", sans-serif`}
 export const dialAngle=(d:Dial,value:number)=>d.from+(d.to-d.from)*Math.max(0,Math.min(1,value/d.max))
 
-function disc(g:G,x:number,y:number,r:number,fill:string,line?:string){
+export function disc(g:G,x:number,y:number,r:number,fill:string,line?:string){
   g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=fill;g.fill()
   if(line){g.strokeStyle=line;g.lineWidth=3;g.stroke()}
 }
-const block=(g:G,x:number,y:number,w:number,h:number,fill:string,r=4)=>{g.fillStyle=fill;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()}
-function arc(g:G,x:number,y:number,r:number,from:number,to:number,color:string,width:number){
+export const block=(g:G,x:number,y:number,w:number,h:number,fill:string,r=4)=>{g.fillStyle=fill;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()}
+export function arc(g:G,x:number,y:number,r:number,from:number,to:number,color:string,width:number){
   g.strokeStyle=color;g.lineWidth=width;g.beginPath();g.arc(x,y,r,from-Math.PI/2,to-Math.PI/2);g.stroke()
 }
 // Ticks and figures. `scale` prints 10 for a thousand turns.
-function marks(g:G,d:Dial,{step,minor=2,scale=1,figure=.2,inner=.80,text=.62,outer=.94}:{step:number;minor?:number;scale?:number;figure?:number;inner?:number;text?:number;outer?:number}){
+export function marks(g:G,d:Dial,{step,minor=2,scale=1,figure=.2,inner=.80,text=.62,outer=.94}:{step:number;minor?:number;scale?:number;figure?:number;inner?:number;text?:number;outer?:number}){
   g.strokeStyle=g.fillStyle=white;g.textAlign='center';g.textBaseline='middle'
   font(g,d.r*figure)
   const n=Math.round(d.max/step*minor)
@@ -33,7 +35,7 @@ function marks(g:G,d:Dial,{step,minor=2,scale=1,figure=.2,inner=.80,text=.62,out
     if(major)g.fillText(String(Math.round(v*scale)),d.x+s*d.r*text,d.y+c*d.r*text)
   }
 }
-const label=(g:G,text:string,x:number,y:number,px:number,color=white)=>{g.fillStyle=color;g.textAlign='center';g.textBaseline='middle';font(g,px,500);g.fillText(text,x,y)}
+export const label=(g:G,text:string,x:number,y:number,px:number,color=white)=>{g.fillStyle=color;g.textAlign='center';g.textBaseline='middle';font(g,px,500);g.fillText(text,x,y)}
 function mileage(g:G,x:number,y:number,digits:string,px:number,last='#b3402c'){
   const w=px*.72
   for(let i=0;i<digits.length;i++){
@@ -42,7 +44,7 @@ function mileage(g:G,x:number,y:number,digits:string,px:number,last='#b3402c'){
   }
 }
 // A small gauge with its needle at rest, printed: fuel, oil, charge, warmth.
-function small(g:G,x:number,y:number,r:number,mark:string,{from=-60,to=60,needle=.6,red=[.0,.15],green}:{from?:number;to?:number;needle?:number;red?:readonly number[];green?:readonly number[]}={}){
+export function small(g:G,x:number,y:number,r:number,mark:string,{from=-60,to=60,needle=.6,red=[.0,.15],green}:{from?:number;to?:number;needle?:number;red?:readonly number[];green?:readonly number[]}={}){
   const a=(v:number)=>(from+(to-from)*v)*turn
   arc(g,x,y,r*.74,a(0),a(1),white,r*.05)
   if(green)arc(g,x,y,r*.74,a(green[0]),a(green[1]),'#3f9a55',r*.14)
@@ -56,14 +58,14 @@ function small(g:G,x:number,y:number,r:number,mark:string,{from=-60,to=60,needle
   g.strokeStyle='#e8562a';g.lineWidth=r*.07;g.beginPath();g.moveTo(x-Math.sin(q)*r*.12,y+Math.cos(q)*r*.12);g.lineTo(x+Math.sin(q)*r*.7,y-Math.cos(q)*r*.7);g.stroke()
   disc(g,x,y,r*.12,'#17171a')
 }
-const lampRow=(g:G,x:number,y:number,w:number,colors:readonly string[],vertical=false)=>colors.forEach((c,i)=>{
+export const lampRow=(g:G,x:number,y:number,w:number,colors:readonly string[],vertical=false)=>colors.forEach((c,i)=>{
   const at=i*(w+8)
   block(g,x+(vertical?0:at),y+(vertical?at*.72:0),w,w*.56,'#08080a',2)
   g.globalAlpha=.34;block(g,x+(vertical?0:at)+4,y+(vertical?at*.72:0)+4,w-8,w*.56-8,c,2);g.globalAlpha=1
 })
 
 export type FaceStyle='classic'|'samara'|'tavria'|'nexia'|'zaz'|'metal'|'lanos'
-const wide=(x:number,y:number,r:number,max:number,from=-128,to=128):Dial=>({x,y,r,max,from:from*turn,to:to*turn})
+export const wide=(x:number,y:number,r:number,max:number,from=-128,to=128):Dial=>({x,y,r,max,from:from*turn,to:to*turn})
 export const faces:Record<FaceStyle,Face>={
   // 2107: rev counter left, speed right, lamps between, four small gauges.
   classic:{speed:wide(676,196,138,180),rev:wide(340,196,138,8),draw(g){
@@ -163,13 +165,21 @@ export const faces:Record<FaceStyle,Face>={
 
 // Regions of the sheet below the face, in pixels: x, y, width, height.
 export const printed={radio:[0,388,400,124],clock:[404,388,124,124],heater:[532,388,300,124],badge:[836,388,188,60],switches:[836,452,188,60]} as const
-export function dialSheet(style:FaceStyle){
+export function dialSheet(style:FaceStyle|Sheet){
   const canvas=document.createElement('canvas'),scale=device.mobile||device.textureSize<4096?Math.min(1,device.textureSize/sheetSize[0]*2):1.75
   canvas.width=sheetSize[0]*scale;canvas.height=sheetSize[1]*scale
   const g=canvas.getContext('2d')!
   g.scale(scale,scale)
   g.fillStyle='#101011';g.fillRect(0,0,...sheetSize)
-  g.save();faces[style].draw(g);g.restore()
+  const face=typeof style==='string'?faces[style]:style
+  g.save();face.draw(g);g.restore()
+  if(typeof style==='string')strip(g,style)
+  else{g.save();style.strip(g);g.restore()}
+  const map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(8,device.anisotropy)
+  return map
+}
+function strip(g:G,style:FaceStyle){
   // A cassette player of the nineties or a push-button set of the eighties.
   g.save();g.translate(0,388)
   const old=style==='zaz'||style==='metal'
@@ -215,9 +225,6 @@ export function dialSheet(style:FaceStyle){
     else g.rect(x+10,470,24,18)
     g.stroke();g.globalAlpha=1
   }
-  const map=new T.CanvasTexture(canvas)
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(8,device.anisotropy)
-  return map
 }
 // A flat card with one region of the sheet, facing +z.
 export function print(w:number,h:number,[x,y,rw,rh]:readonly number[]){

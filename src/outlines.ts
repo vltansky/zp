@@ -1,3 +1,4 @@
+import {marketId,marketSite} from './places/scenery/molodizhnaMarket.ts'
 import {alignGallery} from './galleryPlan.ts'
 import {coveredHallId,marketTerritoryId} from './bazaarGrounds.ts'
 import type {Building,Point} from './types.ts'
@@ -41,6 +42,9 @@ export function resolvedOutlines(buildings:Building[]){
   const territory=byId.get(marketTerritoryId),hall=byId.get(coveredHallId)
   if(territory&&hall&&territory.type==='market'&&hall.type==='market'&&territory.name==='Критий ринок'&&
     hall.p.every(([x,z])=>x>1190&&x<1460&&z>-36&&z<185))omit.add(territory)
+
+  const market=byId.get(marketId)
+  if(market&&marketSite(market))omit.add(market)
 
   const bare=byId.get(354665480),shop=byId.get(877446072)
   if(bare&&shop&&bare.type==='yes'&&!bare.number&&!bare.levels&&plain(bare)&&shop.type==='commercial'&&

@@ -97,8 +97,7 @@ if(!isMainThread){
   const {interiors}=await import('../src/retail.ts')
   const {chainFor,markCell}=await import('../src/chains.ts')
   const {cafeFor}=await import('../src/cafes.ts')
-  const {buildingTenant}=await import('../src/eraShops.ts')
-  const {panoramaShops}=await import('../src/panoramaShops.ts')
+  const {buildingTenant,photographed}=await import('../src/eraShops.ts')
   const {surveyWorld}=await import('./surveyWorld.ts')
   const {targets,mappedTargets,custom,periodTowers}=await import('./shopTargets.mjs')
 
@@ -142,11 +141,11 @@ if(!isMainThread){
   assert.ok(targets.some(t=>t.id===164372298&&t.name==='Продовольча крамниця'&&!t.mark))
   const silpo=targets.filter(t=>t.name==='Сільпо')
   assert.deepEqual(silpo.filter(t=>t.mark).map(t=>t.id).sort((a,b)=>a-b),[
-    92417267,113194755,119505544,119895677,162870687,195056824,200028071,224731164,296930077,353906841,432338037
+    92417267,113194755,119505544,119895677,162870687,195056824,224731164,296930077,353906841,432338037
   ])
-  // Ukraina and Kyiashka own their signs. A second generic mark would cover them.
+  // Ukraina, Charivna and Kyiashka own their signs. A second generic mark would cover them.
   assert.deepEqual(silpo.filter(t=>!t.mark).map(t=>[t.id,t.owned,t.surveyed]).sort((a,b)=>a[0]-b[0]),[
-    [60908531,true,false],[102131678,false,true]
+    [60908531,true,false],[102131678,false,true],[200028071,false,true]
   ])
   // Check the actual dated branches too, since the total includes off-avenue extensions.
   for(const [id,name] of [[162775568,'Народная аптека'],[162775560,'Аптека Жива Вода'],[163553678,'Копійка'],[49046997,'Апельмон'],[300567274,'Апельмон'],[163553701,'Мед-Сервіс'],[164367169,'Vodafone']])
@@ -156,10 +155,17 @@ if(!isMainThread){
   // All 127 marks at 2b6db814 survived the map extensions bacb4079 (+22)
   // and 96e05728 (+42). Summer tenant histories restored three Сільпо (46f656da).
   assert.ok(targets.some(t=>t.id===311769692&&t.node===10961954482&&t.name==='АТБ'&&t.mark))
-  assert.equal(mappedTargets.filter(t=>t.mark).length,196)
+  for(const id of [164033378,295806833,293584022])
+    assert.ok(targets.some(t=>t.id===id&&t.name==='АТБ-Маркет'&&t.mark),String(id))
+  assert.ok(targets.some(t=>t.id===112049990&&t.node===1277150132&&t.name==='АТБ'&&t.mark))
+  assert.ok(targets.some(t=>t.id===1159882933&&t.node===4612122591&&t.name==='АТБ-Маркет'&&t.mark))
+  assert.equal(mappedTargets.filter(t=>t.mark).length,200)
   const annex=targets.find(t=>t.id===154151525&&t.name==='Varus')
   assert.ok(annex?.surveyed&&!annex.mark)
-  assert.equal(report.brands,195)
+  assert.ok(mappedTargets.some(t=>t.id===200028071&&t.node===358040350&&t.mark))
+  assert.deepEqual(targets.filter(t=>t.id===200028071||t.id===300601884)
+    .map(t=>[t.name,t.surveyed,!!t.mark]).sort(),[['Soho',true,false],['Амстор',true,false],['Сільпо',true,false]])
+  assert.equal(report.brands,198)
   assert.deepEqual(targets.filter(t=>t.id===516781902).map(t=>interiors[t.cell]),
     ['general','bake','bank','bank','pharmacy'])
   // Verify each claimed atlas cell against its tenant before wall placement.
@@ -170,7 +176,7 @@ if(!isMainThread){
   for(const t of targets){
     if(!t.mark)continue
     const label=t.id+' '+t.name
-    const source=t.node!=null?shops.get(t.node):t.photo?panoramaShops.find(s=>s.building===t.id&&s.name===t.name):
+    const source=t.node!=null?shops.get(t.node):t.photo?photographed.find(s=>s.building===t.id&&s.name===t.name):
       buildings.find(b=>b.id===t.id)
     assert.ok(source&&!used.has(source),label)
     used.add(source)

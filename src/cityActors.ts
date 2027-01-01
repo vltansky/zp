@@ -12,6 +12,7 @@ import * as T from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {aboard,code,type Rider} from './sharedRide.ts'
 import type {PeerCraft} from './craft.ts'
+import {scanSample,seedOf,undress,wearScan} from './playerScan.ts'
 import {fillSeats} from './driverSeat.ts'
 import type {Surface} from './vehiclePose.ts'
 import {peerContact,peerLamps,peerWheels} from './peerCars.ts'
@@ -22,6 +23,7 @@ import {closest,enamelOf,fullPeers,guestWalker,poseCar,standInCar,standIns,walkG
 import {peerWarmup} from './peerWarmup.ts'
 import type {tyreTracks} from './tyreTracks.ts'
 import {playerFleet,tracks} from './vehiclePose.ts'
+import {enamels as factoryEnamels} from './trafficGlass.ts'
 import {blendGait,gaitFor,gaitSpeed} from './gaitBlend.ts'
 import {seatPose} from './seated.ts'
 import {cafeDrink} from './cafeDrink.ts'
@@ -32,11 +34,12 @@ import {seatAtPose,type CafeSeat} from './cafeSeats.ts'
 
 function guest(body:T.Object3D,clips:T.AnimationClip[]){
   const mesh=clone(body)
+  undress(mesh)
   const mixer=new T.AnimationMixer(mesh)
   const actions=(['Idle','Walk','Run'] as const).map(name=>({name,
     action:mixer.clipAction(T.AnimationClip.findByName(clips,name)!).setEffectiveWeight(Number(name==='Idle')).play()}))
   const chair=seatPose(mesh),water=swimPose(mesh),gesture=gesturePose(mesh)
-  return {mesh,chair,water,gesture,stroke:new Stroke(),update(dt:number,speed:number){
+  return {mesh,chair,water,gesture,stroke:new Stroke(),scan:undefined as ReturnType<typeof wearScan>,update(dt:number,speed:number){
     gesture.restore()
     water.restore()
     chair.restore()
@@ -114,6 +117,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
   }
   // Clones own their skeleton textures. Materials and geometry belong to the garage.
   function release(actor:Actor){
+    actor.person?.scan?.remove()
     actor.unfade?.()
     actor.spark?.wand.removeFromParent()
     actor.spark?.dispose()
@@ -154,17 +158,17 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
   // Players outside the full set are still placed, labelled, lit and counted.
   // Only their body comes from the batches of the street, which have no café glass,
   // sparkler, festive hat or fade of a stale car.
-  function standFor(a:Actor,dt:number,dx:number,dz:number,seat?:{x:number;y:number;z:number;yaw:number}){
+  function standFor(name:string,a:Actor,dt:number,dx:number,dz:number,seat?:{x:number;y:number;z:number;yaw:number}){
     const p=a.pose,spot=a.spot!
     if(p.model<0){
       if(seat){spot.position.set(seat.x,seat.y-cushion,seat.z);spot.rotation.y=Math.PI-seat.yaw}
-      a.walker??=guestWalker()
+      a.walker??=guestWalker(seedOf(a.held?.name??name))
       walkGuest(a.walker,spot,dt,seat?0:dx,seat?0:dz,!!seat)
       standIns.walkers.push(a.walker)
       return
     }
     let color=enamels.get(p.model)
-    if(!color)enamels.set(p.model,color=enamelOf(cars[p.model]))
+    if(!color)enamels.set(p.model,color=cars[p.model]?enamelOf(cars[p.model]):factoryEnamels[p.model])
     a.standIn??=standInCar(p.model,color)
     const hex=hexOf(p.coat??0)
     a.standIn.color=hex===undefined?color:(a.own??=new T.Color()).setHex(hex)
@@ -415,7 +419,8 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       if(!h)near++
       let model:T.Object3D
       const seat=p.model<0?seatAtPose(seats,p):undefined
-      const whole=nearest.has(a)&&(warmup?.ready(p.model<0?source:cars[p.model])??true)
+      // A VIP car has no garage body: the street fleet always draws it.
+      const whole=nearest.has(a)&&(p.model<0||!!cars[p.model])&&(warmup?.ready(p.model<0?scanSample(source)??source:cars[p.model])??true)
       if(whole){if(!h)full++;a.spot=undefined}
       // A stand-in shows from the next frame. The body stays for this one, so
       // the player never blinks out between the two.
@@ -423,6 +428,8 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       if(!whole&&!a.person&&!a.car)model=a.spot??=new T.Object3D()
       else if(p.model<0){
         a.person??=guest(source,clips)
+        // Scans that arrive later dress whoever is here already.
+        a.person.scan??=wearScan(a.person.mesh,h?.name??name)
         model=a.person.mesh
         const speed=seat||p.carousel?0:distance/Math.max(dt,.001)
         a.person.update(dt,speed)
@@ -465,7 +472,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       if(!whole){
         const spot=a.spot??=new T.Object3D()
         if(spot!==model){spot.position.copy(model.position);spot.rotation.copy(model.rotation)}
-        standFor(a,dt,a.position.x-oldX,a.position.z-oldZ,p.carousel??seat)
+        standFor(name,a,dt,a.position.x-oldX,a.position.z-oldZ,p.carousel??seat)
       }
       if(p.carousel&&a.person){
         const s=p.carousel

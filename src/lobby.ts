@@ -12,6 +12,8 @@ import {colours,coloursKey,factory,readColours} from './palette.ts'
 import {accountsEnabled,chosenCarKey,hostedAccounts,playerStore,saveScope} from './playerSave.ts'
 import {rides,type Ride} from './rides.ts'
 import {season} from './season.ts'
+import {vipCar} from './carChoice.ts'
+import {driveNote,locked,vipNote,watchVip} from './vipCars.ts'
 import {savedSpawnChoice,saveSpawnChoice,type SpawnChoice} from './spawnChoice.ts'
 import type {Hit} from './addressSearch.ts'
 import type {Place,Point} from './types.ts'
@@ -53,13 +55,14 @@ const vaz=english?'VAZ-':'ВАЗ-'
 const cars:readonly (readonly [kept:string,shown:string])[]=[
   ['VAZ-2107',vaz+'2107'],['ВАЗ-2109',vaz+'2109'],['ЗАЗ-1102 Таврія',tr('ЗАЗ-1102 Таврія')],['Daewoo Nexia','Daewoo Nexia'],
   ['ЗАЗ-968М Запорожець',tr('ЗАЗ-968М Запорожець')],['ЗАЗ-965 Запорожець',tr('ЗАЗ-965 Запорожець')],['Daewoo Lanos','Daewoo Lanos'],
-  ['VAZ-2104',vaz+'2104'],['VAZ-2101',vaz+'2101'],['Škoda Octavia','Škoda Octavia'],['Chevrolet Aveo','Chevrolet Aveo']
+  ['VAZ-2104',vaz+'2104'],['VAZ-2101',vaz+'2101'],['Škoda Octavia','Škoda Octavia'],['Chevrolet Aveo','Chevrolet Aveo'],
+  ['BMW M5','BMW M5'],['Audi RS6','Audi RS6']
 ]
-// Which of them push with the rear wheels, as in handling.ts.
-const rear=new Set([0,4,5,7,8])
 const flying:readonly Ride[]=['stork','heli','boat']
 // The groups of the strip. Cars are numbers in the order above.
 const groups:readonly {title:string;kinds:readonly (number|Ride)[]}[]=[
+  // The player's own car comes first here, see kindsOf.
+  {title:tr('Радимо'),kinds:['stork','heli']},
   {title:tr('Авто'),kinds:cars.map((_,i)=>i)},
   {title:tr('Небо й вода'),kinds:flying},
   {title:tr('Міський транспорт'),kinds:rides.map(r=>r.id).filter(id=>!flying.includes(id)&&id!=='foot')},
@@ -310,7 +313,8 @@ export function openLobby(tips:()=>void):Lobby{
     const paints=readColours(read(()=>localStorage.getItem(coloursKey)),read(()=>localStorage.getItem('zp-purse')))
     const colourOf=(i:number)=>colours.findIndex(c=>c.id===paints[factory[i][0]])+1
     const saved=cars.findIndex(([name])=>name===read(()=>playerStore.getItem(chosenCarKey)))
-    let car=saved<0?2:saved,colour=colourOf(car)
+    // A member's pass comes a moment later. Until then their VIP car waits here locked.
+    let car=saved<0||locked(saved)&&!saveScope?2:saved,colour=colourOf(car)
     // Without a ride the player drives the car. The car stays theirs either way.
     let ride:Ride|undefined=rides.find(r=>r.id===read(()=>localStorage.getItem(rideKey)))?.id
     element(root,'div','yard').style.backgroundImage=`url(${picture(panels[open].id+'-'+season)})`
@@ -353,24 +357,34 @@ export function openLobby(tips:()=>void):Lobby{
     strip.setAttribute('role','group');strip.setAttribute('aria-label',tr('Авто'))
     const tabs=element(root,'div','kinds')
     tabs.setAttribute('role','group');tabs.setAttribute('aria-label',tr('Транспорт'))
-    const kinds=groups.map(g=>button(tabs,'',g.title,()=>take(g.kinds.includes(car)?car:g.kinds[0])))
+    const kindsOf=(i:number)=>i?groups[i].kinds:[car,...groups[0].kinds]
+    const kinds=groups.map((g,i)=>button(tabs,'',g.title,()=>{
+      const list=kindsOf(i)
+      take([ride??car,car].find(k=>list.includes(k))??list[0],i)
+    }))
     const shot=(id:Ride)=>picture('cars/'+(id==='foot'?id+'-'+season:id))
-    let group=-1,thumbs:HTMLButtonElement[]=[]
-    function take(kind:number|Ride){
+    // One kind may stand in two groups, so the open group is kept apart from the choice.
+    let group=0,thumbs:HTMLButtonElement[]=[]
+    function take(kind:number|Ride,into=group){
       if(typeof kind==='number'){ride=undefined;car=kind;colour=colourOf(kind)}
       else ride=kind
+      if(into!==group){group=into;fill()}
       draw()
     }
     function fill(){
       strip.replaceChildren()
-      thumbs=groups[group].kinds.map(kind=>{
+      thumbs=kindsOf(group).map(kind=>{
         const b=button(strip,'','',()=>take(kind)),image=element(b,'img')
         image.alt='';image.src=typeof kind==='number'?garagePhotos[kind]:shot(kind)
+        b.toggleAttribute('data-vip',typeof kind==='number'&&vipCar(kind))
         b.append(typeof kind==='number'?cars[kind][1]:rides.find(r=>r.id===kind)!.name)
         return b
       })
     }
+    const shut=()=>!ride&&locked(car)
+    // It stays in reach of the keyboard, so the reason on it can be read.
     const go=button(root,'go',tr('Поїхали'),()=>{
+      if(shut())return
       const all={...paints}
       if(colour)all[factory[car][0]]=colours[colour-1].id
       else delete all[factory[car][0]]
@@ -379,6 +393,7 @@ export function openLobby(tips:()=>void):Lobby{
       const pick={car,colour,ride,nick:commitName(nick).nick}
       left=true
       meter.disconnect()
+      watching.abort()
       live?.stop()
       wait()
       settleReady(pick)
@@ -391,19 +406,26 @@ export function openLobby(tips:()=>void):Lobby{
     if(percent)meter.observe(percent,{childList:true,characterData:true,subtree:true})
     meter.observe(loading,{attributeFilter:['data-ready']})
     count()
+    const watching=new AbortController()
+    watchVip(lock,watching.signal)
+    function lock(){
+      go.ariaDisabled=String(shut())
+      go.firstChild!.textContent=shut()?vipNote():tr('Поїхали')
+      load.hidden=shut()
+    }
     function draw(){
+      lock()
       stage.classList.remove('live')
-      const kind=ride??car,other=rides.find(r=>r.id===ride),now=groups.findIndex(g=>g.kinds.includes(kind))
-      if(now!==group){group=now;fill()}
+      const kind=ride??car,other=rides.find(r=>r.id===ride)
       poster.src=ride?shot(ride):picture('cars/'+car+'-'+colour)
       live?.show(kind,hex())
       name.textContent=other?.name??cars[car][1]
-      about.textContent=other?.note??(rear.has(car)?tr('Задній привід'):tr('Передній привід'))
+      about.textContent=other?.note??driveNote(car)
       swatches.hidden=!!ride
       kinds.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===group)))
-      const at=groups[group].kinds.indexOf(kind),thumb=thumbs[at]
+      const at=kindsOf(group).indexOf(kind)
       thumbs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===at)))
-      strip.scrollLeft=thumb.offsetLeft-(strip.clientWidth-thumb.offsetWidth)/2
+      for(const [row,b] of [[strip,thumbs[at]],[tabs,kinds[group]]])row.scrollLeft=b.offsetLeft-(row.clientWidth-b.offsetWidth)/2
       if(ride)return
       paint[0].style.setProperty('--paint','#'+factory[car][1].toString(16).padStart(6,'0'))
       paint.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===colour)))
@@ -419,9 +441,13 @@ export function openLobby(tips:()=>void):Lobby{
       }
       if(!step)return
       e.preventDefault()
-      const all=groups.flatMap(g=>g.kinds)
-      take(all[(all.indexOf(ride??car)+step+all.length)%all.length])
+      const all=groups.flatMap((_,i)=>kindsOf(i).map(kind=>({kind,i})))
+      const at=all.findIndex(k=>k.i===group&&k.kind===(ride??car)),next=all[(at+step+all.length)%all.length]
+      take(next.kind,next.i)
     }
+    // A tram or a boat kept from the last visit opens its own group.
+    group=Math.max(0,groups.findIndex((_,i)=>kindsOf(i).includes(ride??car)))
+    fill()
     draw()
     go.focus({preventScroll:true})
   }

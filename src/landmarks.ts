@@ -1,3 +1,4 @@
+import {hasTitan,titan,titanStands} from './places/scenery/titan.ts'
 import {glow,backlit,globeLight} from './lampGlow.ts'
 import {loopMast,loopWire} from './places/scenery/kichkasLoop.ts'
 import {gate,wheel,hasGrove} from './places/scenery/dubovyiPlan.ts'
@@ -127,8 +128,9 @@ function mergeInstanced(a:T.InstancedMesh,b:T.InstancedMesh){
 // Each site has separate bounds for frustum culling. Decorative parts share
 // geometry, materials and one draw per combination even along the entire palisade.
 export class Site {
-  swing?:Swing
-  private moving?:Map<T.Matrix4,Swing>
+  // Whoever moves the parts put from now on: a swing or a caged bird.
+  swing?:Pick<Swing,'bind'>
+  private moving?:Map<T.Matrix4,Pick<Swing,'bind'>>
   bins=new Map<T.Material,Map<T.BufferGeometry,Stamp[]>>()
   coating:T.Material=mat
   // Thin railings and small props skip the shadow pass.
@@ -657,6 +659,7 @@ export function landmarks(w:World){
   })
   const loop=loopWire(w.city)
   stamp('kichkas-mast',loop,6,s=>loopMast(w,s,loop))
+  if(hasTitan(w.city))stamp('titan',[titan],70,s=>titanStands((x,z)=>w.height(x,z),s))
   if(hasGrove(w.city)){
     lazy([gate],26,async()=>{
       const {drawGate}=await import('./places/scenery/dubovyiGate.ts')

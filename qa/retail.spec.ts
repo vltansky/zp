@@ -1,4 +1,6 @@
 import {importSource} from './mount.mjs'
+import {withSingleStoreyServices} from '../src/places/scenery/singleStoreyServices.ts'
+import {buildingStyle} from '../src/buildingStyle.ts'
 import {Player} from '../src/motion.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -10,12 +12,39 @@ import {surveyWorld} from './surveyWorld.ts'
 const {city,world}=surveyWorld
 const shops=world.city.buildings.flatMap(b=>[...shopfronts.get(b)?.values()??[]].flat())
 
+test('Charivna 163 has one street-facing supermarket with a clear approach',()=>{
+  const block=world.city.buildings.find(b=>b.id===158438474)!
+  const shop=visibleFronts(block)?.get(block.p[11])?.find(f=>'node' in f.source&&f.source.node===795660170)
+  assert.ok(shop)
+  assert.equal(shop.name,'Торговий Центр')
+  assert.equal(shops.filter(f=>'node' in f.source&&f.source.node===795660170).length,1)
+  const [x,z]=block.p[11],[u,v]=block.p[10],length=Math.hypot(u-x,v-z),door=shopDoor(shop)
+  for(let d=.6;d<10;d+=.25)
+    assert.ok(!world.wall(x+((u-x)*door-(v-z)*d)/length,z+((v-z)*door+(u-x)*d)/length,.32))
+})
+
 test('Avramenka 5 has one salon facing the end approach, not the courtyard',()=>{
   const block=world.city.buildings.find(b=>b.id===378794710)!
   const end=visibleFronts(block)?.get(block.p[6])??[]
   const salon=end.find(f=>'node' in f.source&&f.source.node===4319752295)
   assert.equal(salon?.name,'Модна цирюльня')
   assert.equal(shops.filter(f=>'node' in f.source&&f.source.node===4319752295).length,1)
+})
+
+test('the Khortytsia restaurant occupies one hall with an entrance towards the west path',()=>{
+  const b=world.city.buildings.find(b=>b.id===553318911)!
+  const style=buildingStyle(b)
+  assert.ok(style.publicHall&&!style.domesticBalconies)
+  const fronts=visibleFronts(b)!
+  assert.deepEqual([...fronts.keys()],[b.p[0]])
+  const [shop]=fronts.get(b.p[0])!
+  assert.equal(shop.name,'Запорізька Січ')
+  assert.equal(shops.filter(f=>f.name===shop.name).length,1)
+  assert.equal(displayKind(shop.source),'cafe')
+  const [x,z]=b.p[0],[u,v]=b.p[11],length=Math.hypot(u-x,v-z),door=shopDoor(shop)
+  for(let d=.6;d<12;d+=.25)
+    assert.ok(!world.wall(x+((u-x)*door-(v-z)*d)/length,z+((v-z)*door+(u-x)*d)/length,.32))
+  assert.ok(!world.wall(-3479,-1013,.32))
 })
 
 test('Radystiv 54 has a single auto parts storefront on the recessed street wall',()=>{
@@ -31,18 +60,103 @@ test('Radystiv 54 has a single auto parts storefront on the recessed street wall
   }
 })
 
-test('Charivna 119-A has one ATB entrance on the projecting street bay',()=>{
-  const hall=world.city.buildings.find(b=>b.id===295806833)!
+for(const [building,from,to,chain] of [
+  [295806833,7,6,'atb'],[293586308,3,2,'eva'],[296930077,5,4,'silpo'], // Charivna
+  [112049990,1,0,'atb'], // Budivelnykiv, west side
+  [293584022,9,8,'atb'], // Charivna 145-Б
+  [1159882933,1,0,'atb'], // Motorobudivnykiv 62-А
+  [164033378,1,0,'atb'], // Zaporizka 4
+] as const)
+test(`Building ${building} has one ${chain} entrance on its surveyed street bay`,()=>{
+  const hall=world.city.buildings.find(b=>b.id===building)!
   const fronts=visibleFronts(hall)!
-  assert.deepEqual([...fronts.keys()],[hall.p[7]])
-  const shops=fronts.get(hall.p[7])!
+  assert.deepEqual([...fronts.keys()],[hall.p[from]])
+  const shops=fronts.get(hall.p[from])!
   assert.equal(shops.length,1)
-  assert.equal(chainFor(shops[0].source)?.id,'atb')
-  const [x,z]=hall.p[7],[u,v]=hall.p[6],length=Math.hypot(u-x,v-z)
+  assert.equal(chainFor(shops[0].source)?.id,chain)
+  const [x,z]=hall.p[from],[u,v]=hall.p[to],length=Math.hypot(u-x,v-z)
   const door=shopDoor(shops[0])
   for(let d=.6;d<10;d+=.25){
     assert.ok(!world.wall(x+((u-x)*door-(v-z)*d)/length,z+((v-z)*door+(u-x)*d)/length,.32))
   }
+})
+
+for(const [building,from,to,name] of [[840153305,3,2,'Кафе'],[516995484,4,3,'Гюлістан'],[476436605,1,0,'Перевал']] as const)
+test(`Charivna cafe ${building} has one shopfront facing the pavement`,()=>{
+  const cafe=world.city.buildings.find(b=>b.id===building)!
+  const fronts=visibleFronts(cafe)!
+  assert.deepEqual([...fronts.keys()],[cafe.p[from]])
+  assert.deepEqual(fronts.get(cafe.p[from])!.map(s=>s.name),[name])
+  const [x,z]=cafe.p[from],[u,v]=cafe.p[to],length=Math.hypot(u-x,v-z)
+  const door=shopDoor(fronts.get(cafe.p[from])![0])
+  for(let d=.6;d<6;d+=.25)assert.ok(!world.wall(x+((u-x)*door-(v-z)*d)/length,z+((v-z)*door+(u-x)*d)/length,.32))
+})
+
+test('the grocery at Chumachenka 124 keeps the pavement and the gap behind it clear',()=>{
+  const grocery=world.city.buildings.find(b=>b.id===-4407407394)!
+  const pin=shops.filter(s=>'node' in s.source&&s.source.node===4407407394)
+  assert.equal(pin.length,1)
+  assert.equal(pin[0].name,'Копійка')
+  assert.ok(!chainFor(pin[0].source))
+  assert.deepEqual([...visibleFronts(grocery)!.keys()],[grocery.p[0]])
+  assert.ok(world.wall(8978,7077,.32))
+  const [[x,z],[u,v]]=grocery.p,length=Math.hypot(u-x,v-z),door=shopDoor(pin[0])
+  for(let d=.6;d<6;d+=.25)assert.ok(!world.wall(x+((u-x)*door-(v-z)*d)/length,z+((v-z)*door+(u-x)*d)/length,.32))
+  const [[a,b],[c,e]]=world.city.roads.find(r=>r.id===890252960)!.p
+  for(let i=7069;i<=7085;i++){
+    assert.ok(!world.wall(a+(c-a)*(i-b)/(e-b),i,.9))
+    assert.ok(!world.wall(8984-.21*(i-7077),i,1.1))
+  }
+})
+
+test('Nova Poshta 28 reuses its 2016 pin on the street return of Zaporizka 2',()=>{
+  const block=world.city.buildings.find(b=>b.id===164033365)!
+  const branch=shops.filter(s=>'node' in s.source&&s.source.node===4550935208)
+  assert.equal(branch.length,1)
+  assert.equal(branch[0].name,'Нова Пошта №28')
+  assert.ok(visibleFronts(block)?.get(block.p[3])?.includes(branch[0]))
+  const [x,z]=block.p[3],[u,v]=block.p[2],length=Math.hypot(u-x,v-z)
+  const door=shopDoor(branch[0])
+  for(let d=.6;d<10;d+=.25)assert.ok(!world.wall(x+((u-x)*door-(v-z)*d)/length,z+((v-z)*door+(u-x)*d)/length,.32))
+})
+
+test('the west-side supermarket reuses the mapped ATB node and keeps the tower next door',()=>{
+  const hall=world.city.buildings.find(b=>b.id===112049990)!
+  assert.equal(hall.type,'retail')
+  assert.equal(hall.shop,'supermarket')
+  assert.equal(hall.levels,1)
+  const bay=visibleFronts(hall)!.get(hall.p[1])![0]
+  assert.ok('node' in bay.source&&bay.source.node===1277150132)
+  assert.deepEqual(world.city.items.filter(o=>o.node===1277150132),[bay.source])
+  const tower=world.city.buildings.find(b=>b.id===112067844)!
+  assert.equal(tower.type,'apartments')
+  assert.equal(tower.levels,16)
+})
+
+test('the 2015 ATB outline fills the gap at Charivna 145-Б without blocking its drive',()=>{
+  const buildings=world.city.buildings.filter(b=>b.id===293584022)
+  assert.equal(buildings.length,1)
+  assert.equal(buildings[0].levels,1)
+  assert.ok(world.wall(8355,1070,.32))
+  assert.equal(withSingleStoreyServices(world.city).buildings.filter(b=>b.id===293584022).length,1)
+  const road=world.city.roads.find(r=>r.id===293584418)!
+  for(let i=1;i<road.p.length;i++){
+    const [x,z]=road.p[i-1],[u,v]=road.p[i]
+    for(let n=0;n<=20;n++)assert.ok(!world.wall(x+(u-x)*n/20,z+(v-z)*n/20,1.1))
+  }
+})
+
+test('the Nasosna shop opens at the middle mapped door beside the tram',()=>{
+  const row=world.city.buildings.find(b=>b.id===311086789)!
+  assert.equal(row.levels,1)
+  assert.equal(row.type,'retail')
+  const shops=visibleFronts(row)?.get(row.p[0])??[]
+  assert.equal(shops.length,1)
+  assert.equal(shops[0].name,'Крамниця')
+  const [x,z]=row.p[0],[u,v]=row.p[12],length=Math.hypot(u-x,v-z)
+  const door=shopDoor(shops[0]),[a,b]=row.entrances![1]
+  assert.ok(Math.abs(door-Math.hypot(a-x,b-z))<.1)
+  for(let d=.6;d<4;d+=.25)assert.ok(!world.wall(a-(v-z)*d/length,b+(u-x)*d/length,.32))
 })
 
 test('Charivna 44 has its own Zolota Osin on the low street row ahead of the flats',()=>{
@@ -102,7 +216,26 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Ten shops on the corner of Sobornyi and Metalurhiv, panorama of 2016 (#395).
   // Золота Осінь on Чарівна, 44 (#625).
   // DETALI.ZP.UA opened its warehouse shop on Radystiv in April 2016 (#693).
-  assert.equal(shops.length,1235)
+  // ATB by the restaurant at Zaporizka 4 (#840).
+  // One-storey shop on the Nasosna corner (#790).
+  // ATB on Charivna 145-Б, missing building tag (#863).
+  // Nova Poshta 28 on Zaporizka 2 (#841).
+  // One bar on Persha Lyvarna, seen from three player positions.
+  // Cafe on Charivna 145-В (#865).
+  // Cafe on Charivna 52-А (#894).
+  // Grocery next to Chumachenka 124 (#836).
+  // Cashier at Charivna 54 (#895).
+  // Single-storey ATB west of 14 Zhovtnia (#493).
+  // ATB on Motorobudivnykiv 62-А (#606).
+  // Pereval on Charivna 64 (#868).
+  // Khortytsia restaurant facing the west path (#480).
+  // Four shops on Charivna 56 and six along the Zavodska market entrance.
+  // Four shopfronts on Charivna 145-Г.
+  // The recessed supermarket pin on Charivna 163 now faces the street.
+  // Coffeelab at Myru 14 reused the current pin but was already open in February 2016.
+  assert.equal(shops.filter(s=>s.name==='Coffeelab').length,1)
+  assert.ok(!shops.some(s=>'id' in s.source&&s.source.id===82487561))
+  assert.equal(shops.length,1265)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!
@@ -365,4 +498,18 @@ test('the September 2015 BILLA banner stays above the mapped door at every dista
     }
     assert.ok(Math.max(...b.plain.positions.filter((_:number,i:number)=>i%3===1))>top+3)
   }
+})
+
+test('the three reports on Persha Lyvarna lead to one bar with a free street approach',()=>{
+  const b=world.city.buildings.find(b=>b.id===-355344458)!
+  assert.equal(withSingleStoreyServices(world.city).buildings.filter(o=>o.id===b.id).length,1)
+  const fronts=visibleFronts(b)!
+  assert.deepEqual([...fronts.keys()],[b.p[0]])
+  const bar=fronts.get(b.p[0])![0]
+  assert.equal(bar.name,'Підрізка')
+  assert.equal(shops.filter(s=>s.name===bar.name).length,1)
+  assert.equal(interiors[retailStyle(bar.source,31).index],'cafe')
+  const [[x,z],,,[u,v]]=b.p,length=Math.hypot(u-x,v-z),door=shopDoor(bar)
+  for(let d=.6;d<8;d+=.25)
+    assert.ok(!world.wall(x+((u-x)*door-(v-z)*d)/length,z+((v-z)*door+(u-x)*d)/length,.32))
 })

@@ -5,18 +5,8 @@ import {winter} from './season.ts'
 import {EngineDamage} from './engineDamage.ts'
 import type {Bulk} from './bulk.ts'
 import {NitroTank,speedCap,thrust} from './nitro.ts'
+import {tuneOf} from './carTune.ts'
 
-// Arcade tuning in garage order. The shorter Tavria responds sooner.
-const cars=[
-  {wheelbase:2.42,power:.97,steering:1,rearDrive:true},
-  {wheelbase:2.56,power:1,steering:1,rearDrive:false},
-  {wheelbase:2.32,power:.9,steering:1.08,rearDrive:false},
-  {wheelbase:2.52,power:1.08,steering:.94,rearDrive:false},
-  {wheelbase:2.16,power:.75,steering:1.02,rearDrive:true},
-  {wheelbase:2.02,power:.66,steering:1.05,rearDrive:true},
-  {wheelbase:2.52,power:1.03,steering:.99,rearDrive:false}
-] as const
-export const rearDriven=(model:number)=>cars[model]?.rearDrive??false
 // Pressed snow holds a little over half of what dry asphalt does. Real ice is
 // far worse, and nobody would enjoy it on a keyboard.
 const slick=winter?.58:.78
@@ -42,7 +32,8 @@ export class Handling{
   get compression(){return this.sport?Math.max(0,this.dive)*.48:0}
   // Set while the player drives a minibus, a bus or a trolleybus.
   get bulk():Bulk|undefined{return undefined}
-  get wheelbase(){return this.bulk?.wheelbase??cars[this.model].wheelbase}
+  get wheelbase(){return this.bulk?.wheelbase??this.tune.wheelbase}
+  get tune(){return tuneOf(this.model)}
   private axles=new Axles()
   downshift=false
   gear=1
@@ -127,10 +118,10 @@ export class Handling{
   protected driveStep(dt:number,f:number,s:number,brake:boolean,wet:boolean,paved:boolean,grade:number,boost=false,shoulder?:ShoulderGrip){
     this.engineDamage.step(this.model,dt)
     this.grade=grade
-    const car=cars[this.model],bulk=this.bulk,wheelbase=this.wheelbase,speed=Math.abs(this.speed),stopping=f*this.speed<0
+    const car=this.tune,bulk=this.bulk,wheelbase=this.wheelbase,speed=Math.abs(this.speed),stopping=f*this.speed<0
     const weather=wet?slick:1
     const grip=weather*(shoulder ? .73+.27*shoulder.firm : paved?1:.73)
-    const powerGrip=shoulder?weather*(.73+.27*(car.rearDrive?shoulder.rear:shoulder.front)):grip
+    const powerGrip=shoulder?weather*(.73+.27*(car.drive==='all'?(shoulder.rear+shoulder.front)/2:shoulder[car.drive])):grip
     // Rough ground settles near 60 km/h, about half the paved top speed.
     const drag=shoulder?1.4-.78*shoulder.firm+speed**2*(.012-.0084*shoulder.firm):
       (paved?.62:1.4)+speed**2*(paved?.0036:.012)

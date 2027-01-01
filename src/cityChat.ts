@@ -50,10 +50,15 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   const view=window.visualViewport
   function place(){
     if(!view||form.hidden)return
+    // Keep the latest line in sight as the keyboard opens, unless reading older messages.
+    const atEnd=log.scrollHeight-log.scrollTop-log.clientHeight<=1
     const covered=Math.max(0,innerHeight-view.height-view.offsetTop)
+    // In a shallow landscape viewport leave room for the editor and at least one line.
+    quick.hidden=view.height<220
     panel.style.setProperty('--kb',covered+'px')
     panel.style.setProperty('--vvh',view.height+'px')
     panel.style.setProperty('--vvt',view.offsetTop+'px')
+    if(atEnd)log.scrollTop=log.scrollHeight
   }
   function watch(on:boolean){
     if(!view||!ui.touch)return

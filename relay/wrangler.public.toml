@@ -25,6 +25,17 @@ class_name = "ChatHistory"
 [[durable_objects.bindings]]
 name = "MEMORY"
 class_name = "CityMemory"
+# Play statistics from POST /t. The deploy creates the dataset; slots are in src/telemetryWire.ts.
+[[analytics_engine_datasets]]
+binding = "ZP_EVENTS"
+dataset = "zp_events"
+# Requests a minute from one address, counted separately in every Cloudflare location.
+[[ratelimits]]
+name = "ZP_EVENTS_RATE"
+namespace_id = "1001"
+[ratelimits.simple]
+limit = 600
+period = 60
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["City"]

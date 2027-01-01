@@ -69,11 +69,11 @@ export const dryPoolSize={width:16.5,depth:20.4,rim:1.3}
 
 // Separate pairs across Соборний. The right lawn is on the administration
 // side. Its crimson flag is folded in the 2015–16 views. See centre-gaps.md.
-type Pole={p:Point;height:number;flag:'state'|'city'|'crimson';lawn?:boolean}
+type Pole={p:Point;height:number;flag:'state'|'city'|'region';lawn?:boolean}
 export const flagpoles:readonly Pole[]=[
   {p:[2194,1272.8],height:27,flag:'state'},{p:[2192.2,1275.2],height:25,flag:'city'},
   {p:[2268.94,1226.70],height:18.7,flag:'state',lawn:true},
-  {p:[2273.61,1230.48],height:18.7,flag:'crimson',lawn:true},
+  {p:[2273.61,1230.48],height:18.7,flag:'region',lawn:true},
 ]
 
 // ---- Cross in the park on Центральний бульвар ----

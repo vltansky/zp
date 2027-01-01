@@ -37,10 +37,10 @@ test('surveyed shelters keep the recorded lighting, notice cases and asphalt',()
 
 test('street props respect the full stop pad, including registry wings and tile edges',()=>{
   const sites=[...world.cells.values()].flatMap(c=>c.details).filter(r=>r.kind==='bus_stop'||r.kind==='shelter')
-  assert.equal(sites.length,529)
+  assert.equal(sites.length,530)
   assert.equal(lampSite(world,1581.74084,662.35507),false,'pole through ts/1080')
   const registry=sites.filter(d=>d.kind==='shelter')
-  assert.equal(registry.length,29)
+  assert.equal(registry.length,30)
   assert.ok(new Set(registry.map(r=>shelterSize(r).length)).size>8)
   for(const s of sites){
     const at=frame(s),{width,depth}=apron(s)

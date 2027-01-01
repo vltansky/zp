@@ -138,6 +138,28 @@ test('the archetype never claims a bespoke landmark', () => {
     }else assert.ok(school?.front)
     assert.ok(literals.delete(id))
   }
+  // The sports hall has a surveyed gable and keeps the civic entrance on the short end.
+  const hall=byId.get(311086578)!
+  const hallPlan=institutions.get(hall)
+  assert.equal(hall.roof,'gabled')
+  assert.equal(hallPlan?.kind,'civic')
+  assert.deepEqual(hallPlan?.front?.a,hall.p[2])
+  assert.deepEqual(hallPlan?.front?.b,hall.p[1])
+  assert.ok(literals.delete(hall.id))
+  // The Krakivska nursery retains the institutional shell. Its door faces
+  // the paved eastern yard instead of the western service drive.
+  const nursery=byId.get(163207061)!
+  const main=institutions.get(nursery)!
+  assert.equal(main.kind,'kindergarten')
+  assert.deepEqual(main.front?.a,nursery.p[3])
+  assert.deepEqual(main.front?.b,nursery.p[2])
+  assert.ok(literals.delete(nursery.id))
+  // The sports school keeps its institutional entrance centred on the long south wall.
+  const sports=institutions.get(byId.get(163207055)!)
+  assert.equal(sports?.kind,'school')
+  assert.equal(sports?.campus?.id,'w476436546')
+  assert.deepEqual(sports?.front?.door,[7063.32,2125.31])
+  assert.ok(literals.delete(163207055))
   // School 85 keeps the campus and automatic entrance. Only the finish and storeys are measured.
   const school85=institutions.get(byId.get(1551796994)!)
   assert.equal(school85?.kind,'school')
@@ -194,11 +216,29 @@ test('typical storeys apply only without OSM levels or a use/depth rule', () => 
   assert.equal(buildingStyle(tagged).levels,tagged.levels)
 })
 
+test('kindergarten 244 has its own yard, an open eastern gate and a clear western approach',()=>{
+  const site=institutions.get(byId.get(450219198)!)!
+  assert.equal(site.number,244)
+  assert.equal(site.campus?.id,'lileia244')
+  assert.ok(site.main&&site.kind==='kindergarten')
+  assert.equal(world.city.campuses!.filter(c=>c.id===site.campus!.id).length,1)
+  for(const c of city.campuses!)assert.ok(world.city.campuses!.includes(c))
+  const yard=site.campus!.p
+  assert.ok(inside(7616,1510,yard)&&!inside(7520,1534,yard))
+  assert.ok(!world.wall(7507,1512,.32))
+  assert.ok(!world.wall(7546,1516,.32))
+  assert.ok(world.wall(7567,1509,.32))
+  const {door:[x,z],normal:[u,v]}=site.front!
+  assert.ok(u>.98)
+  for(let d=.5;d<=13;d+=.25)
+    for(const side of [-1,0,1])assert.ok(!world.wall(x+d*u-side*v,z+d*v+side*u,.32),String(d))
+})
+
 test('campus fences follow the boundary, avoid walls and roads, and leave a gate', () => {
   const {fences,walks}=world.campus
   assert.ok(fences.length>300)
   assert.equal(new Set(fences.map(f=>f.id)).size,fences.length)
-  const rings=new Map(city.campuses!.map(c=>[c.id,c.p]))
+  const rings=new Map(world.city.campuses!.map(c=>[c.id,c.p]))
   const drives=world.city.roads.filter(r=>!['footway','pedestrian','path','cycleway','steps','track','bridleway','tram','rail'].includes(r.type))
     // Bounds of everything nearer than the limit below, a metre wider.
     .map(r=>{

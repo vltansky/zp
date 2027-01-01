@@ -1,3 +1,4 @@
+import {hasTitan,titanBarriers} from './places/scenery/titan.ts'
 import {loopWire,mast as loopPole} from './places/scenery/kichkasLoop.ts'
 import {groveBarriers,hasGrove} from './places/scenery/dubovyiPlan.ts'
 import {quayBarriers} from './places/shore/plan.ts'
@@ -186,6 +187,7 @@ export function buildLandmarkObstacles(city:City){
   if(railGate.p[0]>west&&railGate.p[0]<east&&railGate.p[1]>north&&railGate.p[1]<south)railBarriers((a,b,radius)=>line(a,b,radius))
   if(loopWire(city).length)line(loopPole,loopPole,.3)
   if(hasGrove(city))groveBarriers(line)
+  if(hasTitan(city))titanBarriers(line)
   oakBarriers(city,(a,b,radius)=>line(a,b,radius))
   portalBarriers(city,(a,b,radius)=>line(a,b,radius))
   genericBarriers(line)

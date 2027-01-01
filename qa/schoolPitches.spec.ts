@@ -19,7 +19,14 @@ test('school pitches keep both goals and both boards solid while the court stays
     assert.ok(!inArea(...point,{type:'pitch',p:primary[0].p}))
     assert.ok(world.wall(...point,.25))
   }
-  const sites=[primary]
+  const school109=pitches.filter(r=>r.id.startsWith('school109/'))
+  assert.deepEqual(school109.map(r=>r.sport).sort(),['basketball','soccer'])
+  for(const court of school109){
+    assert.equal(court.surface,'asphalt')
+    assert.equal(world.city.areas.filter(a=>a.type==='pitch'&&inArea(...court.court!.point,a)).length,1)
+  }
+  assert.ok(world.wall(-2646.5,-5114,.32))
+  const sites=[primary,school109]
   for(const id of ['w164362735','w164367164']){
     const site=city.campuses!.find(c=>c.id===id)!
     const courts=pitches.filter(r=>r.p.every(p=>inArea(...p,{type:site.type,p:site.p})))

@@ -1,3 +1,4 @@
+import {withTitan} from './places/scenery/titan.ts'
 import {victoryBanks,withVictoryStream} from './places/terrain/victoryStream.ts'
 import {metalurhivCut,metalurhivWalk} from './places/terrain/metalurhivCut.ts'
 import {panelAt} from './damagePanels.ts'
@@ -22,7 +23,7 @@ import {withBiriuk} from './places/scenery/biriukPlan.ts'
 import {withPavlokichkaska} from './places/scenery/pavlokichkaskaPlan.ts'
 import {withSymchycha57} from './places/scenery/symchycha57.ts'
 import {withZaitsevaRow} from './places/scenery/zaitsevaRow.ts'
-import {avramenkaDoors} from './places/scenery/avramenka14.ts'
+import {courtyardDoors} from './places/scenery/courtyardDoors.ts'
 import {withAvanhardSquare} from './places/scenery/avanhard.ts'
 import {withIstorychnaClinic} from './places/scenery/istorychnaClinic.ts'
 import {withFortechnaKiosks} from './places/scenery/fortechnaKiosks.ts'
@@ -31,10 +32,13 @@ import {withSingleStoreyServices} from './places/scenery/singleStoreyServices.ts
 import {withZalkSquare} from './places/scenery/zalkSquare.ts'
 import {withTenisna} from './places/scenery/tenisnaPlan.ts'
 import {withUkrndiogaz} from './places/scenery/ukrndiogazPlan.ts'
+import {withMotorSich} from './places/scenery/motorSichPlan.ts'
+import {withZaz} from './places/scenery/zazPlan.ts'
 import {withHydroCollege} from './places/scenery/hydroCollegePlan.ts'
 import {withDiagonalCafe} from './places/scenery/diagonalPlan.ts'
 import {withSobornyiWorks} from './places/scenery/sobornyiWorksPlan.ts'
 import {withNorthernTram} from './places/scenery/northernTramPlan.ts'
+import {withServiceLyceum} from './places/scenery/serviceLyceumPlan.ts'
 import {withMetallurgyLyceum} from './places/scenery/metallurgyPlan.ts'
 import {withRefractoryWorks} from './places/scenery/refractoryPlan.ts'
 import {withGlassOffice} from './places/scenery/glassPlan.ts'
@@ -367,10 +371,13 @@ export class World {
     city=withSerednia(withIslandBanks(withLanes(city)))
     city=withVictoryStream(city)
     city=withUkrndiogaz(city)
+    city=withMotorSich(city)
+    city=withZaz(city)
     city=withHydroCollege(city)
     city=withDiagonalCafe(city)
     city=withSobornyiWorks(city)
     city=withNorthernTram(city)
+    city=withServiceLyceum(city)
     city=withMetallurgyLyceum(city)
     city=withRefractoryWorks(city)
     city=withGlassOffice(city)
@@ -381,6 +388,7 @@ export class World {
     city=withCityMallParking(city)
     city=withOakGlade(withCentre(withEmbankment(withArena(withMyru(withVinter(withPravdyYards(withCoast(withMarketYard(withPanoramaCorners(withSportsSchool(withKyiashkaPlaza(withInstituteSite(withSerikova(withAnholenko(city)))))))))))))))
     city=withBiriuk(city)
+    city=withTitan(city)
     city=withPavlokichkaska(city)
     city=withSingleStoreyServices(city)
     city=withZalkSquare(city)
@@ -391,7 +399,7 @@ export class World {
     city=withAvanhardSquare(city)
     city=withSymchycha57(city)
     city=withZaitsevaRow(city)
-    const buildings=resolvedOutlines(city.buildings).map(b=>avramenkaDoors(lobanovKindergarten(b)))
+    const buildings=resolvedOutlines(city.buildings).map(b=>courtyardDoors(lobanovKindergarten(b)))
     for(const forecourt of forecourts){
       const index=buildings.findIndex(b=>b.id===forecourt.building.id)
       buildings[index]=forecourt.building

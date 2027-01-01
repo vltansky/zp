@@ -1,0 +1,14 @@
+{
+ "batch": "istorychna-40",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "Панорама на Історичній 2016, архів Esri Wayback 11351, docs/places/istorychna-40.md",
+ "rights": "Only building facts recorded, no imagery stored.",
+ "captured": "2016",
+ "items": [
+  {"way":311086279,"fact":"levels","value":5,"note":"П’ять видимих рядів вікон на західному торці."},
+  {"way":311086279,"fact":"wall","value":"brick","note":"Відкрита цегла над цоколем."},
+  {"way":893126049,"fact":"levels","value":5,"sure":false,"note":"Спільна покрівля. За висотою західної частини."},
+  {"way":893126049,"fact":"wall","value":"brick","sure":false,"note":"Спільна стіна. Матеріал за відкритим торцем."}
+ ]
+}

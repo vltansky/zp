@@ -123,6 +123,36 @@ function watchVertices(){
   }
 }
 
+// WebGL2 promises 224 fragment vectors, and many Android phones give no more.
+// A shader over the limit is refused there and draws nothing: on 31 December 2026
+// such players drove on blank sky. Software Chrome allows 4096, so name the
+// smallest phone in two parts and count what every shader takes.
+const fewestUniforms=224
+const small=part=>part==='phone'||part==='winter'
+function fewUniforms(){
+  const proto=WebGL2RenderingContext.prototype,get=proto.getParameter
+  proto.getParameter=function(name){return name===this.MAX_FRAGMENT_UNIFORM_VECTORS?224:get.call(this,name)}
+}
+function crowdedShaders(limit){
+  const gl=sim.renderer.getContext(),out=[]
+  for(const p of sim.renderer.info.programs){
+    const source=gl.getShaderSource(p.fragmentShader)??''
+    let rows=0,loose=0
+    for(let i=gl.getProgramParameter(p.program,gl.ACTIVE_UNIFORMS)-1;i>=0;i--){
+      const {name,size,type}=gl.getActiveUniform(p.program,i)
+      // Declared and read: a uniform of the vertex shader alone costs nothing here.
+      if((source.match(new RegExp('\\b'+name.split(/[.[]/)[0]+'\\b','g'))??[]).length<2)continue
+      if(type===gl.FLOAT_MAT4)rows+=4*size
+      else if(type===gl.FLOAT_MAT3)rows+=3*size
+      else if(size>1||type===gl.FLOAT_VEC4||type===gl.FLOAT_VEC3)rows+=size
+      else loose+=type===gl.FLOAT_VEC2?2:1
+    }
+    const total=rows+Math.ceil(loose/4)
+    if(total>limit)out.push(`${p.name||p.type||'material'} ${p.cacheKey.slice(0,80)}: ${total} vectors`)
+  }
+  return out
+}
+
 const mean=a=>a.reduce((s,v)=>s+v,0)/a.length
 // The second heaviest frame keeps the breeze's shadow redraws, which come every
 // few frames, and leaves out a rare full redraw that may fall in either window.
@@ -153,7 +183,7 @@ async function settle(page,id){
 async function measure(part){
   const report={},frames=12
   await withBrowser(async browser=>{
-    const {page,errors}=await openGame(browser,{...devices[part],file:opt.html,init:[gpuMemory,heldClock],console:true,maxLength:400,timeout:300_000})
+    const {page,errors}=await openGame(browser,{...devices[part],file:opt.html,init:[gpuMemory,heldClock,...small(part)?[fewUniforms]:[]],console:true,maxLength:400,timeout:300_000})
     await page.evaluate(countDraws)
     await page.evaluate(watchVertices)
     let uneven=[]
@@ -251,6 +281,8 @@ async function measure(part){
         return (p.name||p.type||'material')+' '+p.cacheKey.slice(0,80)+': '+(gl.getShaderInfoLog(shader)||gl.getProgramInfoLog(p.program))
       })
     })
+    const crowded=small(part)?await page.evaluate(crowdedShaders,fewestUniforms):[]
+    if(crowded.length)throw Error(`${part}: phones with the fewest shader uniforms WebGL2 allows would not draw these at all, see docs/guard.md\n`+crowded.join('\n'))
     if(uneven.length)throw Error(`${part}: vertex data that changes while playing must take a multiple of 4 bytes, see docs/guard.md\n`+uneven.join('\n'))
     if(refused.length)throw Error(`${part}: the browser refused ${refused.length} shaders\n`+refused.slice(0,3).join('\n'))
     if(errors.length)throw Error(`${part}: errors in the page\n`+errors.slice(0,5).join('\n'))

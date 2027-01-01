@@ -1,0 +1,13 @@
+{
+ "batch": "krakivska",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "Панорама з Краківської, 35.205349, 47.830523, курс 210°, docs/places/krakivska.md",
+ "rights": "Observation only, no images stored.",
+ "captured": "2011",
+ "note": "Два поверхи й низька огорожа збереглися за свідченням гравця.",
+ "items": [
+  {"way":163207061,"fact":"levels","value":2,"note":"Два ряди вікон на північному торці."},
+  {"way":163207061,"fact":"wall","value":"brick","note":"На торці видно світлу цеглу."}
+ ]
+}

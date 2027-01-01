@@ -3,7 +3,7 @@ import type {Batch} from './street.ts'
 import type {Elevation} from './types.ts'
 
 const dark=0x323937
-const liveries={green:{body:0xe1e3db,stripe:0x639432,sign:0x639432},grey:{body:0xc9cccc,stripe:0xb23a37,sign:0x20376e}}
+const liveries={blue:{body:0xd8dad7,stripe:0x264579,sign:0x264579},green:{body:0xe1e3db,stripe:0x639432,sign:0x639432},grey:{body:0xc9cccc,stripe:0xb23a37,sign:0x20376e}}
 
 export function drawFuelForecourt(batch:Batch,roof:FuelCanopy,height:Elevation,lod:number){
   const {p:[x,z],angle,width,depth}=roof

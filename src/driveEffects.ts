@@ -6,7 +6,7 @@ import type {Player} from './motion.ts'
 import type {Traffic} from './traffic.ts'
 import {damp} from './wetness.ts'
 import {rainBlend} from './rain.ts'
-import {tailpipes} from './nitroFlame.ts'
+import {tailpipe} from './nitroFlame.ts'
 import {movingModel,playerFleet,tracks} from './vehiclePose.ts'
 
 // World-space centre and intensity of the small plume behind the player's pipe.
@@ -112,7 +112,7 @@ export function driveEffects(){
     if(dt<=0||!p.drive&&!mesh.visible&&damp.value<=.25)return
     const sin=Math.sin(p.yaw),cos=Math.cos(p.yaw)
     if(p.drive&&Math.abs(p.speed)<14){
-      const [side,y,rear]=tailpipes[p.model]??tailpipes[2]
+      const [side,y,rear]=tailpipe(p)
       exhaustHeat.set(p.x+side*cos-(rear+.38)*sin,p.y+y+.15,p.z+side*sin+(rear+.38)*cos,1-Math.abs(p.speed)/14)
     }
     const wetTyres=damp.value>.25&&!p.belowStreet&&!p.inClub&&!p.passage

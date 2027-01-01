@@ -1,4 +1,5 @@
 import type {Area,City,Point} from '../../types.ts'
+import {marketSite,molodizhna} from './molodizhnaMarket.ts'
 import {withAlmaznaMarket} from './almaznaPlan.ts'
 
 export const flats=[311086585,311086418]
@@ -14,6 +15,8 @@ export function withTenisna(city:City):City{
   let buildings=city.buildings
   const aprons:Area[]=[]
   for(const [i,b] of city.buildings.entries()){
+    if(marketSite(b)&&!city.areas.some(a=>a.id===-b.id))
+      aprons.push({id:-b.id,type:'pedestrian',use:'forecourt',surface:'asphalt',p:molodizhna.ground})
     if(b.id===palace&&b.p.length===12&&!b.levels){
       // Three photographed rows. Estimate the cornice from the 56.6 m frontage.
       if(buildings===city.buildings)buildings=buildings.slice()
@@ -28,6 +31,10 @@ export function withTenisna(city:City):City{
       buildings[i]={...b,levels:3,material:'brick',roof:b.roof??'hipped'}
     }
     if(!mixed&&!atb&&(b.id!==arcade||b.p.length!==6))continue
+    if(b.id===arcade&&!b.material){
+      if(buildings===city.buildings)buildings=buildings.slice()
+      buildings[i]={...b,material:'brick'}
+    }
     if(atb&&b.type==='yes'){
       if(buildings===city.buildings)buildings=buildings.slice()
       buildings[i]={...b,type:'retail'}

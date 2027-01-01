@@ -1,3 +1,5 @@
+import {renesansBlocks} from '../../borodynskyiPanels.ts'
+import type {MapDetail} from '../../mapDetail.ts'
 import type {City,Point} from '../../types.ts'
 
 // Eave heights include the standard 66 cm parapet. The aerial and landing
@@ -16,8 +18,35 @@ const fronts:readonly Front[]=[
   [890594707,1,4.1,0,[]]
 ]
 
+// School 109. The two paved courts run across the adjacent running oval.
+// The 2017 imagery gives their bounds, the player photo shows the goals.
+function school109(point:Point,length:number,width:number,sport:string):MapDetail{
+  const angle=Math.atan2(2,3),c=Math.cos(angle),s=Math.sin(angle)
+  const at=(u:number,v:number):Point=>[point[0]+c*u-s*v,point[1]+s*u+c*v]
+  const a=length/2+1,b=width/2+1
+  return {id:'school109/'+sport,kind:'pitch',sport,surface:'asphalt',
+    court:{point,angle,length,width},p:[at(-a,-b),at(a,-b),at(a,b),at(-a,b)]}
+}
+
+const renesans=new Set(renesansBlocks)
+
 export function withBorodynskyiStreets(city:City):City{
-  const areas=city.areas.slice(),buildings=city.buildings.slice()
+  if(city.buildings.some(b=>b.id===154159415)&&!city.details?.some(d=>d.id==='school109/soccer')){
+    const courts=[school109([-2632.6,-5088.1],31,17,'soccer'),school109([-2631.6,-5113.7],21,11,'basketball')]
+    // Terrain paints the detail, while ground vegetation reads the area.
+    city={...city,areas:[...city.areas,...courts.map(({p})=>({type:'pitch',p}))],details:[...city.details??[],...courts,
+      {id:'school109/boundary',kind:'fence',fenceType:'metal',height:1.8,estimated:true,
+        p:[[-2654,-5103],[-2639,-5125]]}]}
+  }
+  const areas=city.areas.slice()
+  // The four levels include the attic. Retain the window rows and the
+  // existing roof mesh, with a gable instead of hips on the narrow ends.
+  let restored=false
+  const buildings=city.buildings.map(b=>{
+    if(!renesans.has(b.id)||b.material&&b.colour&&b.roof)return b
+    restored=true
+    return {...b,material:b.material??'render',colour:b.colour??'#eee6d7',roof:b.roof??'gabled'}
+  })
   for(const [id,edge,depth,row,slots,corner] of fronts){
     const b=city.buildings.find(b=>b.id===id)
     if(!b?.p[edge]||areas.some(a=>a.id===-id))continue
@@ -42,5 +71,5 @@ export function withBorodynskyiStreets(city:City):City{
   const oval=areas.find(a=>a.type==='pitch'&&Math.hypot(a.p[0][0]+2982.73,a.p[0][1]+3920.16)<.5)
   const details=city.details??[],id='osm/w163568128'
   if(oval&&!details.some(d=>d.id===id))return {...city,buildings,areas,details:[...details,{id,kind:'pitch',p:oval.p,surface:'asphalt'}]}
-  return areas.length===city.areas.length?city:{...city,buildings,areas}
+  return !restored&&areas.length===city.areas.length?city:{...city,buildings,areas}
 }

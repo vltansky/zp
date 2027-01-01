@@ -1,3 +1,5 @@
+import {buildingStyle} from '../src/buildingStyle.ts'
+import {applyFloorGuesses} from '../src/floorGuess.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {importSource} from './mount.mjs'
@@ -28,6 +30,14 @@ test('Sobornyi 226 keeps the 2015 shops and a walkable forecourt up to the verge
   }
 })
 
+test('Aurora has five customer floors within the original parapet',()=>{
+  const mall=structuredClone(world.city.buildings.find(b=>b.id===300598215)!)
+  applyFloorGuesses([mall])
+  const {levels,rise}=buildingStyle(mall)
+  assert.equal(levels,5)
+  assert.equal(levels*rise+.66,23)
+})
+
 test('both avenue malls keep their ground-floor curtain walls through all LODs',()=>{
   // All other shop=mall outlines in the city extract. A new mall needs a review.
   const other=[60908531,118934176,199519495,235295090,312042813,378959351,768655275,
@@ -36,7 +46,7 @@ test('both avenue malls keep their ground-floor curtain walls through all LODs',
   assert.deepEqual(reviewed.map(b=>b.id),[163553759,300598215])
   for(const b of reviewed)for(const lod of [0,1,2]){
     const model=buildBuildings([b],()=>0,lod)
-    for(const edge of b===hall?[0]:[2,4]){
+    for(const edge of b===hall?[0]:[2,4,5]){
       const [x,z]=b.p[edge],[tx,tz]=b.p[(edge+b.p.length-1)%b.p.length]
       const w=Math.hypot(tx-x,tz-z),u=(tx-x)/w,v=(tz-z)/w
       const covered=new Set<number>()

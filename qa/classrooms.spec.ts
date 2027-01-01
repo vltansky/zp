@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {importSource} from './mount.mjs'
 import {surveyWorld} from './surveyWorld.ts'
+import {gymnasium11} from '../src/edu/oldTown.ts'
 
 // Sample actual pane widths at each LOD. Check ordinary schools and the
 // photographed block separately from the individually modelled neighbours.
@@ -58,7 +59,9 @@ test('numbered school signs sit above a rendered door and never repeat on blind 
           if(!schools.has(b.id)||b.id===164367166)continue
           for(const lod of [0,1]){
             const doors=[],signs=[],boards=[],windows=[],portals=[],plaques=[]
+            let porticoDoors=0
             Face.prototype.box=function(x,y,w,h,d,depth,color,...args){
+              if(color===0xead9b6&&w===2.76&&h===3.1)porticoDoors++
               if(color===0x71b7a1&&w===3.35&&h===3.76)portals.push([this,x])
               if(color===0x344a50&&w===.48&&h===.26)plaques.push([this,x])
               if(color===0x244838)boards.push([this,x,y,w,h])
@@ -85,7 +88,7 @@ test('numbered school signs sit above a rendered door and never repeat on blind 
                 plaques.some(([f,u])=>f===portals[0][0]&&Math.abs(u-portals[0][1]-side*1.23)<.001))
               if(!ok)throw Error('Lyceum portal or plaques missing at LOD '+lod)
             }
-            rows.push([b.id,lod,signs.length,signs.every(([wall,u])=>doors.some(([f,v])=>f===wall&&u===v)),clear])
+            rows.push([b.id,lod,signs.length,signs.every(([wall,u])=>doors.some(([f,v])=>f===wall&&u===v)),clear,porticoDoors])
             group.traverse(o=>o.geometry?.dispose())
           }
         }
@@ -100,14 +103,19 @@ test('numbered school signs sit above a rendered door and never repeat on blind 
     99145195,99256205,51014156,50884890,200241943,
     91462310,22206015,87141213,154159415,
     1586481,112579543,112678890,112565559,
-    195056875,195056876,195056747]
+    195056875,195056876,195056747,158438473]
   assert.equal(rows.filter(([id]:number[])=>!added.includes(id)).length,62)
-  for(const id of added)assert.deepEqual(rows.filter(([n]:number[])=>n===id).map((r:number[])=>r[1]),[0,1])
+  for(const id of [...added,gymnasium11])assert.deepEqual(rows.filter(([n]:number[])=>n===id).map((r:number[])=>r[1]),[0,1])
   // School 49 (98977339) now has its full doorway bay west of the old map edge.
-  for(const [id,lod,n,aligned,clear] of rows){
+  for(const [id,lod,n,aligned,clear,porticoDoors] of rows){
     // The photographed school porches and gymnasium have their
     // own entrance treatments. Never add a generic board to a second facade there.
-    if([379096451,103801287,273097791,901653413,164362734,91462310,99256205,112678890,1586481,112579543,195056875,87141213,22206015,154159415].includes(id))assert.equal(n,0,'custom porch '+id)
+    if(id===gymnasium11){
+      // The corner entrance has an ivory door frame. No dated sign was
+      // found for this portico (docs/places/gymnasium11.md).
+      assert.equal(porticoDoors,1,'Gymnasium 11 doorway at '+lod)
+      assert.equal(n,0,'unexpected generic board at Gymnasium 11, LOD '+lod)
+    }else if([163207055,379096451,103801287,273097791,901653413,164362734,91462310,99256205,112678890,1586481,112579543,195056875,87141213,22206015,154159415].includes(id))assert.equal(n,0,'custom porch '+id)
     else assert.equal(n,1,id+' sign count at '+lod)
     assert.ok(clear,id+' sign overlaps classroom at '+lod)
     assert.ok(aligned,id+' sign alignment at '+lod)

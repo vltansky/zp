@@ -30,6 +30,10 @@ test('the blocks looked up on the street keep the wall they have there',()=>{
   assert.equal(corner.block,'render')
   assert.equal(corner.tint,0xe2ada5)
   assert.equal(corner.levels,5)
+  const poshtova=buildingStyle(buildings.find(b=>b.id===734622855)!)
+  assert.equal(poshtova.block,'brick')
+  assert.equal(poshtova.tint,0xbb8263)
+  assert.equal(poshtova.levels,12)
   const pisky=buildingStyle(buildings.find(b=>b.id===112787644)!)
   assert.equal(pisky.block,'panel')
   assert.equal(pisky.tint,0xdbc392)
@@ -45,8 +49,11 @@ test('the center’s low blocks are brick even where the map only says building=
   const low=blocks.filter(({b,s})=>b.type==='yes'&&s.levels>=3&&s.levels<=5)
   assert.ok(low.length>60,`only ${low.length} blocks`)
   assert.ok(low.filter(({s})=>s.block==='brick').length/low.length>.85)
+  // The photographed upper block of the fire hall is the only named site.
+  assert.deepEqual(low.filter(({b})=>b.name).map(({b,s})=>[b.id,b.amenity,s.block,photographedWall.get(b.id)]),
+    [[303929126,'fire_station','brick','brick']])
   // Unnumbered buildings enter this group only if their wall was observed.
-  for(const {b} of low)assert.ok(!b.name&&(b.number||photographedWall.has(b.id)))
+  for(const {b} of low)assert.ok(b.number||photographedWall.has(b.id),String(b.id))
 })
 
 test('painted ground floors sit on street walls, never on the yard side',()=>{

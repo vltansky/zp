@@ -13,7 +13,7 @@ const raw:City=surveyCity
 const city={...raw,buildings:resolvedOutlines(raw.buildings)}
 const byId=(id:number)=>raw.buildings.find(b=>b.id===id)!
 const plans=planAll(city)
-const unsigned=new Set(['w98977350','w98944323','w99145206'])
+const unsigned=new Set(['w98977350','w98944323','w99145206','w82487561'])
 
 test('mapped marketplaces retain their registry coverage and known survey gaps',()=>{
   const ids=new Set(bazaars.map(b=>b.osm))
@@ -25,7 +25,7 @@ test('mapped marketplaces retain their registry coverage and known survey gaps',
   assert.deepEqual(mapped.filter(id=>!ids.has(id)).sort(),[
     'w112050329','w112605947','w117334640','w119505691','w199366025','w409852145',
     'w430635632','w430636075','w440123015','w440123016','w50884870',
-    'w697411071','w82487561','w831778506','w890627375'
+    'w697411071','w831778506','w890627375'
   ])
   assert.equal(ids.size,bazaars.length)
   // A copied ground must stay identical to the imported outline.
@@ -170,10 +170,24 @@ test('Malyi keeps trading rows at the Zaporizka end and across the eastern squar
   const {bazaar,stalls,gate,aisles}=plans.find(p=>p.bazaar.osm==='w179278321')!
   assert.equal(stalls.length,110)
   assert.equal(gate?.sign,'maly')
-  for(const [x,z] of [[3951,2893],[3990,2830],[4070,2830]]){
+  for(const [x,z] of [[3951,2893],[3990,2830],[4070,2830],[4102,2814]]){
     assert.ok(stalls.filter(s=>Math.hypot(s.x-x,s.z-z)<28).length>=6)
     assert.ok(aisles.some(l=>l.some(([u,v])=>Math.hypot(u-x,v-z)<31)))
   }
+  assert.ok(stalls.filter(s=>Math.hypot(s.x-4102,s.z-2814)<12).length>=10)
+  assert.ok(aisles.some(l=>l.some(([x,z])=>Math.hypot(x-4116,z-2791)<18)))
   assert.ok(!stalls.some(s=>s.trade==='pets'))
   assert.equal(bazaarAt(4070,2830),bazaar)
+})
+
+test('Zavodskyi market opens only the territory and keeps its southern neighbour',()=>{
+  const site=byId(82487561)
+  assert.equal(site.amenity,'marketplace')
+  assert.ok(!city.buildings.includes(site))
+  assert.ok(city.buildings.includes(byId(311086686)))
+  const surveyed={...site,levels:1}
+  assert.deepEqual(resolvedOutlines([surveyed]),[surveyed])
+  const {stalls}=plans.find(p=>p.bazaar.osm==='w82487561')!
+  assert.equal(stalls.length,110)
+  assert.ok(stalls.some(s=>s.style==='shed'))
 })

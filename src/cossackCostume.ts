@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {PaintedKit} from './paintedKit.ts'
+import {costumePiece} from './playerScan.ts'
 import {isCossack} from './cossackRite.ts'
 
 // What the player puts on after «Посвята в козаки». Pieces are modelled in the
@@ -13,6 +14,7 @@ export function cossackCostume(body:T.Group,look:typeof import('./khortytsia/cos
     const slot=rig.skeleton.bones.findIndex(b=>b.name===name),bone=rig.skeleton.bones[slot],k=new PaintedKit()
     build(k)
     const m=new T.Mesh(k.finish(),cloth)
+    m.name=costumePiece
     m.matrixAutoUpdate=false
     m.matrix.multiplyMatrices(rig.skeleton.boneInverses[slot],rig.bindMatrix)
     m.castShadow=m.receiveShadow=true;m.visible=false

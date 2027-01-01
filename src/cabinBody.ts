@@ -17,7 +17,7 @@ export type Tub={
   floor:number;tunnel:number;firewall:number;rear:number
   // Inner face of a door at the belt and near the floor.
   belt:number;doorTop:number;doorLow:number;outer:number
-  door:Finish;insert:Finish;sill:Finish;carpet:Finish;ceiling:Finish;pillar?:Finish;pillarSpan?:number;pillarIn?:number;rail?:Finish
+  door:Finish;insert:Finish;sill:Finish;carpet:Finish;ceiling:Finish;pillar?:Finish;pillarSpan?:number;pillarLines?:readonly [readonly P3[],readonly P3[]];pillarIn?:number;rail?:Finish
   roof:(x:number,z:number)=>number
   seat:{x:number;z:number;y:number;width:number;back:number;head:boolean;cloth:Finish;side:Finish;rear:number}
 }
@@ -64,7 +64,13 @@ export function tub(k:Kit,t:Tub,roofed=true){
   if(t.pillar){
     // Pillar covers: from the edge of the windscreen to the side glass.
     const [y0,z0,y1,z1]=o.screen,span=t.pillarSpan??.62,inset=t.pillarIn??.012
-    k.pair(t.pillar,sheetOf((u,v)=>{
+    // Curved glass: the cover follows the two edges that were measured.
+    const lines=t.pillarLines?.map(l=>new T.CatmullRomCurve3(l.map(p=>new T.Vector3(...p)),false,'centripetal'))
+    if(lines)k.pair(t.pillar,sheetOf((u,v)=>{
+      const a=lines[0].getPoint(v),b=lines[1].getPoint(v),bulge=Math.sin(u*Math.PI)*.012
+      return [mix(a.x,b.x,u)-inset-bulge,mix(a.y,b.y,u),mix(a.z,b.z,u)+inset*.5+bulge*.8]
+    },8,24))
+    else k.pair(t.pillar,sheetOf((u,v)=>{
       const y=mix(y0-.06,y1+(t.pillarSpan?.05:.02),v),q=(y-y0)/(y1-y0),a=[mix(o.screenHalf[0],o.screenHalf[1],q)-inset,mix(z0,z1,q)+inset] as const
       const s=(y-o.side[1])/(o.side[3]-o.side[1]),b=[mix(a[0],mix(o.side[0],o.side[2],s)-inset,span),mix(a[1],mix(o.sideZ[0],o.sideZ[1],s)+inset,span)] as const
       const bulge=Math.sin(u*Math.PI)*.022

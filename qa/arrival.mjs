@@ -253,7 +253,14 @@ try{
       slow.resolve()
       await light.page.close()
     }
-    for(const opts of [{query:'menu'},{query:'',hash:'april'},{query:'qa'},{query:'',reducedMotion:'reduce'}]){
+    // Less motion keeps the lobby and leaves out only the flight behind it.
+    const still=await openGame(browser,{...player,query:'',reducedMotion:'reduce',base:server.game,frames:false,waitUntil:'domcontentloaded'})
+    await still.page.locator('#lobby .open .go').waitFor()
+    assert.equal(await still.page.locator('#loading canvas').count(),0)
+    assert.deepEqual(still.errors,[])
+    await still.page.close()
+    // A reload after a failed load passes the lobby by and shows the plain loading label.
+    for(const opts of [{query:'menu'},{query:'',hash:'april'},{query:'qa'},{query:'',reducedMotion:'reduce',init:[...player.init,()=>sessionStorage.setItem('zp-retry','1')]}]){
       // Keep the loading label mounted until the fallback has been sampled.
       const pending=Promise.withResolvers()
       const {page}=await openGame(browser,{...player,...opts,base:server.game,frames:false,waitUntil:'domcontentloaded',

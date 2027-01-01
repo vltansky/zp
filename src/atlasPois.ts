@@ -72,6 +72,13 @@ export function atlasPois(world:World){
     }
   }
   for(const item of city.items){
+    // A signed basement has a stair on the pavement instead of a window bay.
+    if(item.type==='basement'&&item.node){
+      const id='n'+item.node
+      const service=evidence.services.find(([key,,name])=>key===id&&name===item.name)
+      if(service&&world.approaches.some(a=>a.buildingId===service[1]))add(id,'service',item.p,String(service[3]))
+      continue
+    }
     const cafe=cafeFor(item)
     if(item.node===dumkaVenue)add('cafe/dumka','service',item.p,'Думка')
     else if(cafe&&!pois.some(p=>p.id==='n'+item.node))add('cafe/'+cafe.id,'service',item.p,cafe.name)

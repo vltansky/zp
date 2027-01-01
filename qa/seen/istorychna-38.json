@@ -1,0 +1,12 @@
+{
+ "batch": "istorychna-38",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "МКП «Основаніє», акт від 27.05.2015, docs/places/istorychna-38.md",
+ "rights": "Building facts only, no photos or listing text stored.",
+ "captured": "2027-01",
+ "note": "Місяць перевірки записів, не дата знімка.",
+ "items": [
+  {"way":311086484,"fact":"levels","value":9,"source":"https://zkh.zp.ua/?topic=soderzhanie-doma","note":"Історична, 38-А, у другому під’їзді вказаний майданчик дев’ятого поверху. Збігається з повідомленням гравця."}
+ ]
+}

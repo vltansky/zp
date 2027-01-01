@@ -1,0 +1,13 @@
+{
+ "batch": "aviation-college",
+ "date": "2027-01-01",
+ "pick": "player",
+ "captured": "2016",
+ "source": "Панорами Yandex з Іванова, два ракурси у docs/places/aviation-college.md",
+ "rights": "Лише звірка без перенесення фото",
+ "items": [
+  {"way":363114078,"fact":"levels","value":4,"note":"Чотири ряди вікон."},
+  {"way":363114078,"fact":"wall","value":"brick","note":"Світла цегла, темні горизонтальні смуги між поверхами."},
+  {"way":363114078,"fact":"entrances","value":null,"note":"Вхід по центру з боку Іванова, двору не видно."}
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "batch": "elektrychna",
+ "date": "2027-01-01",
+ "source": "Esri World Imagery Wayback, випуск 11351, docs/places/elektrychna.md",
+ "pick": "player",
+ "captured": "2017",
+ "rights": "Reference only, no third-party images stored.",
+ "note": "Рік архівного випуску. Точний час зйомки невідомий. Вид згори дає межі садиб, не поверховість.",
+ "items": [
+  {"way":1551608612,"fact":"levels","value":null,"note":"Невеликий дах серед схожих сусідніх садиб. Поверхів згори не порахувати."}
+ ]
+}

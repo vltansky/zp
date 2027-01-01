@@ -1,0 +1,13 @@
+{
+ "batch": "aleks",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "https://zv.zp.ua/wp-content/uploads/2023/01/Screenshot_59-14.jpg",
+ "rights": "For reference only, no photograph stored in repository.",
+ "captured": "2023-01",
+ "note": "Місяць публікації, дата зйомки невідома. docs/places/aleks.md",
+ "items": [
+  {"way":1011546417,"fact":"levels","value":2,"note":"Два видимі ряди вікон, над серединою окремий парапет."},
+  {"way":1011546417,"fact":"entrances","value":null,"note":"Видно верх центрального входу, краї будівлі не потрапили в кадр."}
+ ]
+}

@@ -4,6 +4,7 @@ import {Color,Matrix4,Vector3} from 'three'
 import {drawSignal,lensMaterial} from '../src/signalHeads.ts'
 import type {Batch} from '../src/street.ts'
 import {phase,period} from '../src/signalPlan.ts'
+import {isDrive,nearest} from '../src/geography.ts'
 import {Traffic} from '../src/traffic.ts'
 import {surveyWith} from './surveyWith.ts'
 
@@ -86,5 +87,49 @@ test('the wet signal streak shares the lens phase and follows the graded approac
     const dx=x-e.center[0],dz=z-e.center[1]
     assert.ok(dx*e.lane.u+dz*e.lane.v<1e-6)
     assert.ok(Math.abs(dx*e.lane.v-dz*e.lane.u)<e.width*.5)
+  }
+})
+
+test('the seven displaced Sobornyi posts clear the widened carriageways and the adjoining roads',()=>{
+  const moved=new Set([325160045,325161162,325161163,325162203,429170923,432499692,711657008].map(n=>'osm/n'+n))
+  const posts=world.city.details!.filter(d=>d.kind==='signal')
+  for(const {id,p:[[x,z]]} of posts){
+    const shifted=moved.delete(id)
+    for(const {a,b,r} of world.near(x,z).edges){
+      if(!isDrive(r)||!shifted&&(r.name!=='Соборний проспект'||r.w!==12.4))continue
+      const [u,v]=nearest(x,z,a,b)
+      const gap=Math.hypot(x-u,z-v)-r.w/2
+      assert.ok(gap>=(shifted?.6:.18),id+' near '+r.id+' clearance '+gap)
+    }
+    if(shifted){
+      assert.ok(!world.wall(x,z,.4)&&!world.wet(x,z),id)
+      for(const d of posts)if(d.id!==id)assert.ok(Math.hypot(d.p[0][0]-x,d.p[0][1]-z)>1.5,id+' near '+d.id)
+    }
+  }
+  assert.equal(moved.size,0)
+})
+
+test('Sobornyi median signals keep their original lanes and phases and face oncoming traffic',()=>{
+  for(const id of [325161162,325161163])assert.ok(!network.heads.has('osm/n'+id))
+  for(const [id,node,road,sign,offset] of [
+    [429170923,432499692,25482515,1,43],[432499692,429170923,213848575,1,43],
+    [325160045,325160045,970897781,1,35],[325162203,325162197,57016218,1,35],
+    [711657008,7456889154,541980813,-1,13],
+  ]){
+    const e=network.heads.get('osm/n'+id)!
+    assert.deepEqual([e.node,e.lane.road.id,e.lane.sign,e.offset],[node,road,sign,offset])
+    let lenses=0
+    const batch={
+      block(){},rod(){},
+      stamp(...[,material,,,,,,,q,color]:Parameters<Batch['stamp']>){
+        if(material!==lensMaterial)return
+        assert.ok(color instanceof Color&&color.r===offset)
+        const f=new Vector3(0,0,1).applyQuaternion(q)
+        assert.ok(f.x*e.lane.u+f.z*e.lane.v<-.9999)
+        lenses++
+      }
+    } as unknown as Batch
+    drawSignal(batch,e.pole!,world.height,1,e)
+    assert.ok(lenses>=3)
   }
 })

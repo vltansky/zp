@@ -1,0 +1,18 @@
+{
+ "batch": "maiborody",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "Панорами 2016 року, вулиця Платона Майбороди. Точки та незалежні джерела у docs/places/maiborody.md",
+ "rights": "Only building facts recorded, no imagery stored.",
+ "captured": "2016",
+ "items": [
+  {"way":311086781,"fact":"levels","value":9,"source":"https://www.zdanija.ru/forum/topic-2654-1-480a.html","note":"№68, серія 1-480А-65УМ/1.2. На панорамі верхні поверхи за листям, кількість за каталогом і карткою на ЛУН."},
+  {"way":311086781,"fact":"wall","value":"panel","note":"№68, з вулиці видно стики сірих панелей."},
+  {"way":311086518,"fact":"levels","value":10,"note":"№25-А, десять ярусів ліворуч."},
+  {"way":311086518,"fact":"wall","value":"brick","note":"№25-А, світла цегла між лоджіями."},
+  {"way":311086646,"fact":"levels","value":10,"sure":false,"note":"№25-Б, вісім відкритих для огляду рядів і близько двох за прибудовою."},
+  {"way":311086646,"fact":"wall","value":"brick","note":"№25-Б, цегла над входом до РАЦСу."},
+  {"way":311086705,"fact":"levels","value":1,"note":"Прибудова під №25-Б, один ряд вікон та вхід до РАЦСу."},
+  {"way":311086705,"fact":"wall","value":"brick","note":"Світла цегла навколо таблички."}
+ ]
+}

@@ -25,10 +25,9 @@ const fold=`
   vColor.rgb*=1.-min(1.,uv.x*2.5)*(.13-.13*sin(flagWave)+.06*sin(flagFine));`
 const uniform='uniform float windTime,windGust;\n'
 
-export const flagCloth=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.86})
-flagCloth.name='flag'
-flagCloth.customProgramCacheKey=()=>'flag-cloth'
-flagCloth.onBeforeCompile=s=>{
+/** The cloth wave for a lit material with vertex colours. `uv` carries the
+ * wave as described above; a printed map reads another channel. */
+export function flagWave(s:T.WebGLProgramParametersWithUniforms){
   s.uniforms.windTime=windTime
   s.uniforms.windGust=windGust
   s.vertexShader=uniform+s.vertexShader
@@ -36,6 +35,10 @@ flagCloth.onBeforeCompile=s=>{
   objectNormal=normalize(objectNormal-cross(vec3(0.,1.,0.),normal)*flagSlope);`)
     .replace('#include <begin_vertex>','#include <begin_vertex>'+move+fold)
 }
+export const flagCloth=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.86})
+flagCloth.name='flag'
+flagCloth.customProgramCacheKey=()=>'flag-cloth'
+flagCloth.onBeforeCompile=flagWave
 export const flagDepth=new T.MeshDepthMaterial({side:T.DoubleSide})
 flagDepth.customProgramCacheKey=()=>'flag-depth'
 flagDepth.onBeforeCompile=s=>{
@@ -111,8 +114,41 @@ function cityCloth(sink:Sink,hoist:Hoist){
     }
   }
 }
-type Design=readonly number[]|'city'
+// Regional arms at street scale. A gold Cossack and musket inside the
+// shield, flanked by the regalia, with a blue ribbon underneath.
+function regionalCloth(sink:Sink,hoist:Hoist){
+  const ink={'.':0xa21e46,g:0xe6b948,b:0x245ca2}
+  const rows=[
+    '.............',
+    '.g....g....g.',
+    'g.g..ggg..g.g',
+    '.ggggggggggg.',
+    '..g...g...g..',
+    '..gg..g...g..',
+    '..g.gggg..g..',
+    '.gg..gggg.g.g',
+    'g.g..gg...gg.',
+    '..g.gggg..g..',
+    '.g.g.g.g.g.g.',
+    'ggg.g...g.ggg',
+    '.gg..ggg..gg.',
+    '.bb.......bb.',
+    '...bbbbbbb...',
+    '.............',
+  ] as const
+  for(const [j,row] of rows.entries()){
+    const top=j===0?0:.5+(j-8)*.04,bottom=j===rows.length-1?1:.5+(j-7)*.04
+    const strip='.'+row+'.'
+    const edge=(i:number)=>i===0?0:i===strip.length?1:.5+(i-strip.length/2)*.027
+    for(let i=0;i<strip.length;i++){
+      const from=edge(i),to=edge(i+1)
+      patch(sink,hoist,{from,to,top:top*hoist.h,bottom:bottom*hoist.h,color:ink[strip[i] as keyof typeof ink]})
+    }
+  }
+}
+type Design=readonly number[]|'city'|'region'
 function bands(sink:Sink,hoist:Hoist,colors:Design){
+  if(colors==='region')return regionalCloth(sink,hoist)
   if(colors==='city')return cityCloth(sink,hoist)
   const h=hoist.h/colors.length
   for(const [i,color] of colors.entries())patch(sink,hoist,{from:0,to:1,top:i*h,bottom:(i+1)*h,color})

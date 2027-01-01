@@ -1,10 +1,11 @@
+import type {Doorstep} from './doorsteps.ts'
 import type {Face} from './masonry.ts'
 
 // stair: a block of flats with a buzzer. home: a private house. shop: a
 // shopfront, with its name, row of hours and reach of
 // the frontage to both sides of the door. door: any other entrance.
 export type DoorKind='stair'|'home'|'shop'|'door'
-export type Doorway={kind:DoorKind;x:number;y:number;z:number;nx:number;nz:number;name?:string;row?:number;span?:readonly [left:number,right:number]}
+export type Doorway={kind:DoorKind;x:number;y:number;z:number;nx:number;nz:number;name?:string;row?:number;span?:readonly [left:number,right:number];steps?:Doorstep[]}
 // The drawing code marks each door it draws, so a door answers exactly where
 // it is seen. Parallel page generators must never share a current facade.
 export const doorways=new WeakMap<object,Doorway[]>()

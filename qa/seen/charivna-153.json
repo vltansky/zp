@@ -1,0 +1,14 @@
+{
+ "batch": "charivna-153",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "Esri Wayback 4756, z19, docs/places/charivna-153.md",
+ "rights": "Reference only, no archive imagery redistributed.",
+ "captured": "2017",
+ "note": "Рік архівного випуску, точна дата знімання невідома. Сходові секції оцінено з даху. Прямого огляду дверей під деревами немає.",
+ "items": [
+  {"way":840166621,"fact":"entrances","value":null,"note":"Три секції біля західного торця."},
+  {"way":840166620,"fact":"entrances","value":null,"note":"Чотири секції середньої частини."},
+  {"way":840166619,"fact":"entrances","value":null,"note":"Чотири секції після уступу."}
+ ]
+}

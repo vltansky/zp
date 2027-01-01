@@ -1,4 +1,68 @@
-# Игра и возвраты в PostHog
+# Статистика игры: Cloudflare и PostHog
+
+Игра переходит с PostHog на Cloudflare Workers Analytics Engine: в PostHog кончается месячный лимит событий. Куда сборка отправляет события, видно по `sinks` в `src/telemetryDelivery.ts`. PostHog можно включить обратно там же. Разделы с HogQL ниже годятся для данных, которые попали в PostHog.
+
+## Запросы к Cloudflare
+
+Нужны `CLOUDFLARE_ACCOUNT_ID` и `CLOUDFLARE_API_TOKEN` с правом Account › Account Analytics › Read. Скрипт читает их только из окружения.
+
+```bash
+node qa/telemetrySql.mjs                     # список готовых запросов
+node qa/telemetrySql.mjs opens --hours 48    # открытия и доля дошедших до города по часам, устройствам и сборкам
+node qa/telemetrySql.mjs slots zp_play       # в какой колонке какое поле
+node qa/telemetrySql.mjs sql "SELECT ..."    # свой запрос
+```
+
+Готовые запросы: `opens`, `faults`, `webgl`, `fps`, `loops`, `android`, `volume`. `--print` показывает SQL без отправки, `--json` отдаёт строки целиком. Данные хранятся три месяца.
+
+- База может хранить одну строку за несколько. Число событий — `SUM(_sample_interval)`, сумма поля — `SUM(_sample_interval*doubleN)`. `count()` занижает.
+- Игроков отбирает `blob7='player'`. Проверки — `probe`, автоматический браузер — `automation`.
+- Пустого значения у чисел нет: пропущенное поле равно 0. Для средних отбирайте `> 0`. Соседи (`near`, `near_full`, `online`) известны только при `city='shared'`.
+- JOIN и UNION нет. Несколько событий сводите через `sumIf(..., index1='...')`.
+- Текст, который игра не отправляет, сервер заменяет на `other`, неизвестные события отбрасывает (`src/telemetryWire.ts`).
+
+## Что изменилось в событиях
+
+С января 2027 года событий в несколько раз меньше. Вход, этапы загрузки, первое движение и ошибки по-прежнему приходят по одному.
+
+- `zp_play` — сводка раз в 5 минут и при уходе, отдельно для одиночного и общего города и для каждого качества картинки (`view`). `vehicle` — транспорт, в котором прошла большая часть отрезка, поэтому время по транспорту приблизительное. `near` — среднее за весь отрезок. Вкладка, закрытая системой без события ухода, теряет до 5 минут.
+- `zp_lag` — одна загрузка из десяти, сводка раз в 5 минут и при уходе. Умножайте на `weight`.
+- `zp_use` — один список использованного (`used`) и показанного (`shown`) при уходе. `zp_exposed` больше нет. Порядок «увидел, потом открыл» неизвестен, раздел 4 работает только для старых сборок.
+- `zp_open`: повторная загрузка в том же браузере в течение минуты не отправляется, если она не дошла до улицы или города и не прожила 10 секунд. Её число приходит в `repeats` следующего открытия. Все открытия — `SUM(_sample_interval*(1+repeats))`. Если браузер не вернулся, последние повторы потеряны. Вместе с открытием придерживаются его `zp_stage` и `zp_leave`, ошибки — никогда.
+
+## Колонки
+
+`index1` — имя события. Таблица повторяет `src/telemetryWire.ts`, которым пользуются игра, сервер и скрипт. Новое поле добавляйте в конец своего списка: перестановка смешает старые строки с новыми. Поэтому списки, общие для нескольких событий, не расширяйте.
+
+| Событие | blob | double |
+| --- | --- | --- |
+| все | 1 `run`, 2 `distinct_id`, 3 `build`, 4 `device`, 5 `os`, 6 `webview`, 7 `traffic` | 1 `run_ms`, 2 `dpr`, 3 `weight` |
+| `zp_open` | 8 `nav`, 9 `shown`, 10 `framed`, 11 `tab_seen`, 12 `browser`, 13 `id_storage`, 14 `photo_source`, 15 `referring_domain`, 16 `utm_source`, 17 `utm_medium`, 18 `utm_campaign`, 19 `utm_content`, 20 `utm_term` | 4 `repeats` |
+| `zp_stage` | 8 `stage` | — |
+| `zp_street` | 8 `graphics` | 4 `retry` |
+| `zp_ready` | 8 `stage`, 9 `graphics`, 10 `app` | 4 `percent`, 5 `starter`, 6 `retry`, 7 `shader_needed_ms`, 8 `shader_other_ms`, 9 `shader_draw_ms`, 10 `shader_left`, 11 `shader_redraws`, 12 `files_ms`, 13 `scene_ms`, 14 `shaders_ms`, 15 `arrivals_ms`, 16 `reveal_ms`, 17 `hidden_ms`, 18 `load_ms` |
+| `zp_leave` | 8 `stage`, 9 `graphics` | 4 `percent`, 5 `starter`, 6 `retry`, 7 `shader_needed_ms`, 8 `shader_other_ms`, 9 `shader_draw_ms`, 10 `shader_left`, 11 `shader_redraws`, 12 `files_ms`, 13 `scene_ms`, 14 `shaders_ms`, 15 `arrivals_ms`, 16 `reveal_ms`, 17 `hidden_ms`, 18 `waited_ms` |
+| `zp_started` | 8 `referring_domain`, 9 `utm_source`, 10 `utm_medium`, 11 `utm_campaign`, 12 `utm_content`, 13 `utm_term`, 14 `photo_source`, 15 `photo_visitor`, 16 `app` | — |
+| `zp_first_move` | 8 `stage`, 9 `mode`, 10 `photo_source`, 11 `photo_visitor` | — |
+| `zp_first_drive` | 8 `stage`, 9 `mode` | — |
+| `zp_play` | 8 `referring_domain`, 9 `utm_source`, 10 `utm_medium`, 11 `utm_campaign`, 12 `utm_content`, 13 `utm_term`, 14 `vehicle`, 15 `view`, 16 `city`, 17 `app` | 4 `seconds`, 5 `walk_m`, 6 `drive_m`, 7 `ride_m`, 8 `fps`, 9 `slow_s`, 10 `worst_ms`, 11 `script_ms`, 12 `pixel_step`, 13 `relief`, 14 `near`, 15 `near_full`, 16 `online` |
+| `zp_lag` | — | 4 `pongs`, 5 `gaps`, 6 `late`, 7 `expired`, 8 `browser_stalls`, 9 `stalled_pongs`, 10 `network_pongs`, 11 `browser_stall_max_ms`, 12 `stalled_rtt_max_ms`, 13 `network_rtt_avg_ms`, 14 `network_rtt_max_ms`, 15 `rtt_avg_ms`, 16 `rtt_max_ms`, 17 `gap_avg_ms`, 18 `gap_max_ms` |
+| `zp_use` | 8 `used`, 9 `shown` | — |
+| `zp_fault` | 8 `issue`, 9 `detail`, 10 `resource`, 11 `stage`, 12 `graphics`, 13 `place`, 14 `city`, 15 `app` | 4 `percent`, 5 `starter`, 6 `retry`, 7 `shader_needed_ms`, 8 `shader_other_ms`, 9 `shader_draw_ms`, 10 `shader_left`, 11 `shader_redraws`, 12 `near`, 13 `near_full`, 14 `online`, 15 `peers_10s`, 16 `programs_10s`, 17 `peer_age_s` |
+| `zp_killed` | 8 `stage`, 9 `graphics` | 4 `seconds`, 5 `sure` |
+| `zp_asset_error` | 8 `asset`, 9 `reason`, 10 `kind` | 4 `status` |
+| `zp_connected` | — | 4 `failed_attempts` |
+| `zp_reconnect` | 8 `reason` | 4 `code`, 5 `attempts`, 6 `duration_ms`, 7 `room_changed` |
+| `zp_join_failed` | 8 `reason` | 4 `code` |
+| `zp_disconnect` | 8 `reason` | 4 `code`, 5 `connected_ms` |
+| `zp_mission` | 8 `id`, 9 `outcome` | 4 `stars`, 5 `seconds` |
+| `zp_photo_share` | 8 `action`, 9 `format`, 10 `surface`, 11 `link` | — |
+| `zp_idle` | 8 `action` | — |
+| `zp_chat_confirmed` | — | 4 `sequence` |
+| `zp_app_download` | 8 `from` | — |
+| `zp_app_first_start` | — | — |
+
+# Запросы к PostHog
 
 [Доска ZP](https://us.posthog.com/project/829905/dashboard/2558267) · [SQL](https://us.posthog.com/project/829905/sql).
 Запросы для пяти рядов доски. Сверху фильтры по дате, устройству и сборке. Для возвратов фильтруйте только день и сборку первого события, иначе новая версия оборвёт когорту.

@@ -100,7 +100,14 @@ test('each surveyed outdoor venue has usable seating without blocking a path',()
 test('the industrial frontage across from Alef steps up towards the avenue',()=>{
   const floors=(id:number)=>buildingStyle(w.city.buildings.find(b=>b.id===id)!).levels
   assert.ok(floors(162939762)>floors(162939761))
-  assert.equal(floors(5390584),5)
+})
+
+test('Yuvileinyi at 111 rises nine storeys beside the two-storey registry',()=>{
+  const office=w.city.buildings.find(b=>b.id===5390584)!
+  assert.equal(office.number,'111')
+  assert.equal(buildingStyle(office).levels,9)
+  assert.equal(buildingStyle(w.city.buildings.find(b=>b.id===5390583)!).levels,2)
+  assert.ok(!w.wall(3654,2162,.32))
 })
 
 test('open-air sites never duplicate a mapped counter or occupy a path',()=>{

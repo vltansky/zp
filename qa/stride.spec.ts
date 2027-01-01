@@ -1,9 +1,12 @@
 import {entryPlacement,entryRoot} from '../src/boarding.ts'
+import {stand} from '../src/standing.ts'
+import {footfall} from '../src/footfall.ts'
+import {blendGait} from '../src/gaitBlend.ts'
 import {footContact} from '../src/footContact.ts'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {AnimationMixer,Vector3,Group,Matrix4,MeshBasicMaterial,type InstancedMesh,type SkinnedMesh} from 'three'
+import {AnimationMixer,Quaternion,Vector3,Group,Matrix4,MeshBasicMaterial,type InstancedMesh,type SkinnedMesh} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {personalEffects} from '../src/personalEffects.ts'
 import {seatedModels} from '../src/seated.ts'
@@ -540,11 +543,11 @@ test('scaled passengers keep their planted shoe on the vehicle step and floor th
           check('floor slide',p.z-(coach?.88:.72))
         }
         if(t>.87){
-          const end=new Vector3(.126*breadth,0,.054*scale).applyAxisAngle(new Vector3(0,1,0),-1.25)
+          const end=new Vector3(stand(1).x*breadth,0,stand(1).z*scale).applyAxisAngle(new Vector3(0,1,0),-1.25)
           end.add(new Vector3(0,coach?.692:.61,coach?1.42:1.26))
           check('turn to idle',sole('l').distanceTo(end))
           if(t>.978){
-            const offset=new Vector3(-.252*breadth,0,-.084*scale).applyAxisAngle(new Vector3(0,1,0),-1.25)
+            const offset=new Vector3(-2*stand(1).x*breadth,0,(stand(-1).z-stand(1).z)*scale).applyAxisAngle(new Vector3(0,1,0),-1.25)
             check('trailing foot',sole('r').distanceTo(end.add(offset)))
           }
         }
@@ -554,4 +557,33 @@ test('scaled passengers keep their planted shoe on the vehicle step and floor th
   }
   console.log('Maximum boarding errors in metres',Object.fromEntries(errors))
   for(const [key,d] of errors)assert.ok(d<.005,key+' drifted '+d+' m')
+})
+
+test('a stopping walker settles into the idle stance without a jump of the shoes',async()=>{
+  const {scene,animations}=await rigSource()
+  // The walker builds its step solver on the bind pose, before any clip plays.
+  const steps=footfall(scene)
+  const clips=naturalStride(scene,animations),mixer=new AnimationMixer(scene)
+  const actions=(['Idle','Walk','Run'] as const).map(name=>({name,action:mixer.clipAction(clips.find(c=>c.name===name)!).setEffectiveWeight(Number(name==='Walk')).play()}))
+  const walk=actions[1].action,feet=['foot_l','foot_r'].map(name=>scene.getObjectByName(name)!)
+  const dt=1/60,frame=(motion:'Walk'|'Idle',dz:number)=>{
+    steps.prepare(motion,walk,0,dz,true)
+    scene.position.z+=dz
+    blendGait(actions,motion,dt,()=>dz/dt/1.7)
+    mixer.update(dt)
+    steps.apply(dt,0,dz)
+    scene.updateMatrixWorld(true)
+    return feet.map(f=>({at:f.getWorldPosition(new Vector3()),turn:f.getWorldQuaternion(new Quaternion())}))
+  }
+  for(let i=0;i<50;i++)frame('Walk',1.7*dt)
+  let last=frame('Walk',1.7*dt)
+  for(let i=0;i<60;i++){
+    const now=frame('Idle',0)
+    // The step itself ends after .42 s. From then on only the last 1.5 % of the walk fades.
+    if(i*dt>.4)for(const [k,{at,turn}] of now.entries()){
+      assert.ok(at.distanceTo(last[k].at)<.006,`shoe ${k} jumps ${at.distanceTo(last[k].at)} m, frame ${i}`)
+      assert.ok(turn.angleTo(last[k].turn)<.02,`shoe ${k} twists ${turn.angleTo(last[k].turn)}, frame ${i}`)
+    }
+    last=now
+  }
 })

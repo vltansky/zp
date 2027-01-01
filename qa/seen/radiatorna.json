@@ -1,0 +1,13 @@
+{
+ "batch": "radiatorna",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "Картки адрес DIM.RIA, docs/places/radiatorna.md",
+ "rights": "Building facts only, no photos or listing text stored.",
+ "captured": "2027-01",
+ "note": "Місяць перевірки записів, не дата знімка.",
+ "items": [
+  {"way":311086234,"fact":"levels","value":9,"source":"https://dom.ria.com/ru/realty-prodaja-kvartira-zaporoje-radiatornaya-ulitsa-35228924.html","note":"Радіаторна, 50, п’ятий поверх із дев’яти."},
+  {"way":311086429,"fact":"levels","value":5,"source":"https://dom.ria.com/ru/realty-prodaja-kvartira-zaporoje-pavel-kichkas-radiatornaya-ulitsa-34180402.html","note":"Радіаторна, 48, п’ятий поверх із п’яти."}
+ ]
+}

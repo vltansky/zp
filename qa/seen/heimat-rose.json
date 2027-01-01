@@ -1,0 +1,13 @@
+{
+ "batch": "heimat-rose",
+ "date": "2027-01-01",
+ "pick": "player",
+ "captured": "2019-04",
+ "source": "Movses, Wikimedia Commons Giymat-Roza.jpg, вид з боку входу, docs/places/heimat-rose.md",
+ "rights": "Лише для звірки, фото не переносили",
+ "items": [
+  {"way":353918991,"fact":"wall","value":"render","note":"Світлий вапняк, гладкі площини та вставки з рельєфного каменю."},
+  {"way":353918991,"fact":"levels","value":null,"note":"За високими вікнами не видно поділу поверхів."},
+  {"way":353918991,"fact":"entrances","value":null,"note":"Головний вхід між арочними вікнами, засклений тамбур праворуч. Інших боків не видно."}
+ ]
+}

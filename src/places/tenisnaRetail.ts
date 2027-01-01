@@ -1,7 +1,9 @@
+import {markDoor} from '../doorways.ts'
 import {storefront} from '../facades.ts'
 import {Face} from '../masonry.ts'
 import {interiors} from '../retail.ts'
 import {displayGlass} from '../shopGlass.ts'
+import {schedule} from '../shopHours.ts'
 import {shopfronts} from '../storefronts.ts'
 import type {BuildingHooks,Place} from './place.ts'
 import {arcade,supermarket} from './scenery/tenisnaPlan.ts'
@@ -29,6 +31,56 @@ function aerials(f:Face,y:number){
   }
 }
 
+// Two 2016 views show the meat shop next to the market entrance,
+// a red grocery frontage, Pit Stop and a door to the furniture floor.
+// The middle tree hides the division of the grocery windows.
+function tradingRow(f:Face,top:number,grade:(s:number)=>number,lod:number){
+  const w=f.length,white=0xe6e5db,red=0xb12627
+  const bays=[1.45,5.22,11.6,18.4,w-4.5,w-.88]
+  const lintel=top-4.15
+  const left=bays[0],right=bays[4],pitch=(right-left)/8
+  ribbon(f,(left+right)/2,right-left,lintel+.05,3.26,lod)
+  f.box((left+right)/2,top-.72,right-left+1,.22,.89,.92,trim)
+  for(let j=0;j<=8;j++)f.box(left+j*pitch,lintel,.23,3.43,.34,.4,trim)
+  for(let j=0;j<5;j++){
+    const l=bays[j],r=bays[j+1],x=(l+r)/2,span=r-l
+    const y=grade(x),cafe=j===3,meat=j===0,furniture=j===4
+    const name=meat?'М’ясний':cafe?'Pit Stop':furniture?'Меблі':undefined
+    const fascia=cafe?0x979ca6:meat?white:red
+    const row=schedule(cafe?'cafe':furniture?'furniture':meat?'butcher':'deli',0,false)
+    const kind=cafe?'cafe':furniture?'showroom':meat?'deli':'market'
+    f.panel(x,y-.32,span,lintel-y+.32,.04,meat?white:0x972b29)
+    const n=cafe?7:span>5?5:3,section=span/n,h=lintel-y-.91
+    f.panel(x,y+.02,span-.21,h,.08,white)
+    for(let i=0;i<n;i++){
+      const door=i===(n-1)/2,u=l+(i+.5)*section
+      displayGlass(f,u,y+(door?.09:.34),section-.105,h-(door?.15:.4),interiors.indexOf(kind),
+        [i,n,span],false,.12,row)
+      if(!lod&&door)f.box(u+section*.27,y+.87,.045,.62,.21,.11,white)
+      if(furniture)f.panel(u,y+.25,section-.14,h-.32,.17,red)
+    }
+    if(!lod)markDoor(f,'shop',x,y,{name,row,span:[-span/2,span/2]})
+    f.box(x,lintel-.89,span,.89,.29,.32,fascia)
+    if(meat){
+      for(const side of [l+.08,r-.08]){
+        f.panel(side,y,.16,lintel-y,.31,white)
+        if(!lod)for(let k=0;k<16;k++)f.panel(side,y+.06+k*.19,.11,.11,.33,k%2?red:blue)
+      }
+      f.text('М’ЯСНИЙ',x,lintel-.54,.41,.32,red)
+      f.text('М’ЯСОКОМБІНАТ',x,lintel-.79,.19,.32,blue)
+    }else if(cafe){
+      f.text('PIT',x-.72,lintel-.73,.59,.32,red)
+      f.text('STOP',x+.51,lintel-.73,.59,.32,white)
+    }else if(furniture){
+      f.text('МЕБЛІ',x,lintel-.7,.52,.32,white)
+      if(!lod)f.text('2-Й ПОВЕРХ',x,y+1.67,.29,.21,white)
+    }else{
+      f.panel(x,lintel-1.53,span-.18,.59,.18,0xe2b643)
+      if(lod<2)f.text(j===1?'БАКАЛІЯ':'КУРКА   РИБА',x,lintel-1.39,.29,.21,0x912821)
+    }
+  }
+}
+
 const shops:BuildingHooks={facade({building,b,ring,bottom,top,y,elevation,lod}){
   const atb=building.id===supermarket,front=building.p[atb?0:2]
   if(building.p.length!==(atb?4:6))return false
@@ -37,13 +89,14 @@ const shops:BuildingHooks={facade({building,b,ring,bottom,top,y,elevation,lod}){
   for(const [i,a] of ring.entries()){
     const f=new Face(a,ring[(i+1)%ring.length],b),w=f.length,x=w/2
     const grade=(s:number)=>elevation(f.x+f.u*s,f.z+f.v*s)
-    f.panel(x,bottom,w,top-bottom,0,atb?0xdad7cd:0xcdbca3)
+    if(atb)f.panel(x,bottom,w,top-bottom,0,0xdad7cd)
+    else f.panel(x,bottom,w,top-bottom,0,0xd2c4a5,b.brick,2)
     f.panel(x,bottom,w,y+.49-bottom,.009,0x716f6b,b.basement)
     f.box(x,top-.26,w+.15,.35,.21,.26,steel)
-    if(lod<2)for(let j=1;j<Math.round(w/1.32);j++)
+    if(atb&&lod<2)for(let j=1;j<Math.round(w/1.32);j++)
       f.panel(j*w/Math.round(w/1.32),bottom,.018,top-bottom,.013,0x918f85)
     if(a!==front){
-      if(w>12)ribbon(f,x,w-2.3,top-2.68,1.63,lod)
+      if(w>12)ribbon(f,x,atb?w-2.3:2.87,top-2.68,1.63,lod)
       continue
     }
     if(atb&&entry){
@@ -61,14 +114,7 @@ const shops:BuildingHooks={facade({building,b,ring,bottom,top,y,elevation,lod}){
         }
         f.box((l+r)/2,h+.29,r-l,.1,.34,.35,steel)
       }
-    }else{
-      const span=(w-.6)/5
-      for(let j=0;j<5;j++){
-        const s=.3+span*(j+.5)
-        ribbon(f,s,span-.57,top-2.98,2.08,lod)
-        storefront(f,{center:s,width:span-.25,name:'',unsigned:true,source:building},grade(s),building.id+j,3.5,lod===0)
-      }
-    }
+    }else tradingRow(f,top,grade,lod)
   }
   return true
 }}

@@ -52,6 +52,14 @@ export function touchMode(search:string,coarse:boolean,points:number,hover:boole
   if(forced==='1'||forced==='0')return forced==='1'
   return coarse||points>0&&!hover
 }
+// Pulling the thumb down brakes and then reverses. A sideways turn sags
+// below the centre, so it takes a clear downward pull to enter. Once in
+// reverse the thumb may swing wide to steer before the gas returns.
+const pullBack={enter:.45,slope:1.2,leave:.25,swing:.5}
+function pulling(dx:number,dy:number,radius:number,held:boolean){
+  const {enter,slope,leave,swing}=pullBack
+  return radius>0&&(held?dy>radius*leave&&dy>Math.abs(dx)*swing:dy>radius*enter&&dy>Math.abs(dx)*slope)
+}
 // One finger owns the stick until it lifts or the browser cancels it.
 export class Thumb{
   id?:number
@@ -59,6 +67,8 @@ export class Thumb{
   offset:[number,number]=[0,0]
   value=rest
   private travel=0
+  // The thumb is pulled down: brake, then reverse.
+  back=false
   sensitivity:number
   splitPedals:boolean
   constructor(sensitivity=1,splitPedals=false){this.sensitivity=sensitivity;this.splitPedals=splitPedals}
@@ -74,7 +84,8 @@ export class Thumb{
     const wheel=x*(lock+(1-lock)*reach)
     // Hold the centre to accelerate straight. Precision missions still
     // scale throttle with travel so a light nudge can park the car.
-    const gas=this.splitPedals?Number(!!buttons?.has('Throttle')):sport?Number(this.id!==undefined):this.value.power
+    const push=sport?Number(this.id!==undefined):this.value.power
+    const gas=this.splitPedals?Number(!!buttons?.has('Throttle')):this.back?-push:push
     const result=steer(keys,{x:wheel,y:gas,power:0},pedal)
     // In split mode stop against the direction of travel. Only R can
     // start reversing. The default brake still doubles as reverse.
@@ -92,6 +103,7 @@ export class Thumb{
     if(id!==this.id)return false
     const dx=x-this.origin[0],dy=y-this.origin[1]
     this.travel=radius>0?dx/radius:0
+    this.back=pulling(dx,dy,radius,this.back)
     this.offset=knob(dx,dy,radius);this.value=stick(dx,dy,radius)
     return true
   }
@@ -100,5 +112,5 @@ export class Thumb{
     this.reset()
     return true
   }
-  reset(){this.id=undefined;this.offset=[0,0];this.value=rest;this.travel=0}
+  reset(){this.id=undefined;this.offset=[0,0];this.value=rest;this.travel=0;this.back=false}
 }

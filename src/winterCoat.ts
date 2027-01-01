@@ -14,8 +14,6 @@ const colours=[0x1d2b45,0x18191c,0x5c1a24,0x24402f,0x55585c,0x8a6a22,0x8e1f1f,0x
 const hats=[0x7d1c26,0x2b2f38,0x3e6b8f,0xb9b2a4,0x2f5a3c,0x96702a]
 const mix=(n:number)=>Math.imul(n^(n>>>15),0x2c1b3c6d)>>>0
 const shades=[...colours,...hats].map(c=>new T.Color(c))
-/** One jacket per person, the same at every distance. */
-export const jacket=(person:number)=>shades[mix(person)%colours.length]
 
 type Shader=Parameters<T.Material['onBeforeCompile']>[0]
 /** `at` is the vertex in bind-pose metres, `colour` a vec3 in the fragment stage. */

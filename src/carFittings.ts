@@ -34,7 +34,9 @@ const finishes={
   white:[0xd9dcd8,.1,.6,1.3,1],
   // A clear cover over several bowls, and a smoked turn signal.
   lens:[0xdcdfdc,.1,.84,1.3,0],
-  smoke:[0xaaa299,.14,.5,1.3,1]
+  smoke:[0xaaa299,.14,.5,1.3,1],
+  // The blackened bowl behind one clear cover.
+  bezel:[0x14171a,.1,.25,1.3,0]
 } as const satisfies Record<string,Finish>
 export type FinishName=keyof typeof finishes
 

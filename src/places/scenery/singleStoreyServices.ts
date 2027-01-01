@@ -1,4 +1,7 @@
-import type {City} from '../../types.ts'
+import {deer,emus,zooShelter} from './childrenZooPlan.ts'
+import {molochnaHome} from './molochnaHomes.ts'
+import {court,foodRow,stalls,west as marketWest} from './zavodskaMarket.ts'
+import type {Building,City} from '../../types.ts'
 
 // A shop node alone need not occupy an entire building. Supply the use
 // only for verified single-storey premises that massing treats as slabs.
@@ -9,10 +12,133 @@ const uses=new Map<number,string>([
   [390550163,'retail'], // Avtozavodska 4, pharmacy wing
   [200241838,'retail'] // Sorochynska 9, see docs/places/chain-shops.md
 ])
+
+// OSM 293584022 v2 (2015) was mapped as shop=supermarket without building=*.
+// The shop faces the parking aisle beside 145-Г. See docs/places/charivna-44.md.
+const charivna:Building={
+  id:293584022,type:'retail',name:'АТБ-Маркет',shop:'supermarket',number:'145-Б',levels:1,roof:'flat',
+  p:[[8329.32,1080.26],[8342.71,1068.67],[8338.51,1063.84],[8345.38,1057.90],
+    [8346.20,1058.84],[8362.24,1044.96],[8383.05,1068.87],[8355.90,1092.37],
+    [8357.02,1093.67],[8346.60,1102.69],[8342.77,1098.30],[8344.04,1097.20]]
+}
+
+// A low bar between the two gabled houses on Persha Lyvarna. The frontage
+// faces south-east. The depth is estimated (docs/places/pidrizka.md).
+const pidrizka:Building={
+  id:-355344458,type:'retail',levels:1,height:3.45,roof:'flat',
+  p:[[5012.9,3274.0],[5009.7,3270.16],[5015.1,3265.66],[5018.3,3269.5]]
+}
+
+// #769. Only the continuous line of roofs facing the drive at Yevropeiska 8.
+// See docs/places/yevropeiska-garages.md for the inferred gate side and depth.
+const garages:Building={id:-10944286301,type:'garages',levels:1,height:2.85,garageEdges:[0],
+  p:[[7964,7357],[7988,7361.6],[7989.13,7355.7],[7965.13,7351.1]]}
+
+// The surveyed supermarket wraps a surviving water tower. Only the latter
+// stood on the plot in 2016. See docs/places/ivanova-water-tower.md.
+export const ivanovaTower=1550175785
+const supermarket=93_000_027_547
+const tower:Building={
+  id:ivanovaTower,type:'water_tower',material:'brick',height:20,levels:3,roof:'pyramidal',
+  p:Array.from({length:8},(_,i)=>{
+    const angle=(1-2*i)*Math.PI/8
+    return [5674+5.35*Math.cos(angle),2194+5.35*Math.sin(angle)]
+  })
+}
+
 export function withSingleStoreyServices(city:City):City{
-  return {...city,buildings:city.buildings.map(b=>{
-    if(b.levels!==1||b.type!=='yes')return b
+  let corner=false,market=false,west=false,east=false,bar=false,opposite=false,row=false
+  let zavodska=false,hasStalls=false
+  let fitHaus=false,hasHall=false
+  let ridingYard=-1,store=-1,hasTower=false
+  let areas=city.areas
+  const buildings=city.buildings.map((b,i)=>{
+    if(b.id===emus||b.id===deer)return zooShelter(b)
+    if(b.id===ivanovaTower)hasTower=true
+    if(b.id===supermarket&&b.type==='industrial'&&b.p.length===12&&b.p[0][0]===5660.1&&b.p[0][1]===2170.1)store=i
+    if(b.id===384278920)fitHaus=true
+    if(b.id===380134493)hasHall=true
+    // Keep the eaves in profiles.ts and reserve the dome above them for flight.
+    if(b.id===234448587&&b.p.length===30&&b.height==null)
+      return {...b,height:10.66}
+    // Two low ranges flanked the open court in 2016 (khortytsia-stables.md).
+    if(b.id===553319175)ridingYard=i
+    if((b.id===553319173||b.id===553319177)&&!b.levels&&!b.height)
+      return {...b,type:'stable',levels:1,height:3,roof:'gabled'}
+    // Tall garage north of Maiborody 43-А. See docs/places/maiborody-shop.md.
+    if(b.id===311086785&&b.type==='yes'&&b.levels==null&&b.height==null&&b.p.length===8)
+      return {...b,type:'garages',levels:1,height:4.5,roof:'flat'}
+    // Elektrychna 8. Drop only the disputed six so compactDwelling estimates
+    // the storeys from the small house plan (docs/places/elektrychna.md).
+    if(b.id===1551608612&&b.type==='house'&&b.levels===6&&b.height==null)
+      return {...b,levels:undefined}
+    // Dniprovski Porohy 29-А. All three cooperative rows carry building=yes.
+    if((b.id===475887378||b.id===475887380||b.id===475887381)&&b.type==='yes'&&!b.levels&&!b.height)
+      return {...b,type:'garages',levels:1,height:2.85,roof:'flat'}
+    if(b.id===marketWest)hasStalls=true
+    if(b.id===foodRow&&b.p.length===20&&b.type==='retail'){
+      zavodska=true
+      if(!b.levels&&!b.height)return {...b,levels:1,height:3.75,roof:'flat'}
+    }
+    if(b.id===355344463)west=true
+    if(b.id===355344458)east=true
+    if(b.id===pidrizka.id)bar=true
+    if(b.id===109442854)opposite=true
+    if(b.id===garages.id)row=true
+    if(b.id===381107273){
+      corner=true
+      if(b.type==='yes'&&b.p.length===13&&!b.height&&!b.levels)
+        return {...b,type:'retail',levels:1,height:4.25,roof:'flat'}
+    }
+    if(b.id===charivna.id)market=true
+    // Only standalone flower halls and rows seen in 2016 (docs/places/lakhtynska.md).
+    if(b.shop==='florist'&&b.levels==null&&b.height==null&&(b.type==='yes'||b.type==='retail')){
+      if(b.id===402132689||b.id===420164323)return {...b,type:'retail',levels:1,height:4.4}
+      if(b.id===387320198||b.id===1162062571)return {...b,type:'retail',levels:1,roof:'flat'}
+    }
+    // Khortytsia restaurant, #480. Keep the unmeasured height with massing.
+    if(b.id===553318911&&b.type==='yes'&&b.p.length===12)
+      return {...b,type:'commercial',roof:b.roof??'flat'}
+    // Duplet shares the car-wash access. Only the main hall has two levels.
+    // See docs/places/duplet.md for the unmeasured side extension.
+    if(b.id===419708522&&b.type==='yes'&&b.levels==null&&b.height==null)
+      return {...b,type:'commercial',levels:2,roof:b.roof??'hipped',colour:b.colour??'#d2a68c'}
+    // Low ridge over the end bay precludes a flat landing on the yard.
+    if(b.id===93_000_024_949&&b.type==='industrial'&&b.p.length===4){
+      if(!areas.some(a=>a.id===-b.id))areas=[...areas,{id:-b.id,type:'pedestrian',use:'forecourt',surface:'asphalt',
+        p:[[5730.6,2120.5],b.p[0],[5737,2127.6],[5730.5,2127.5]]}]
+      return {...b,roof:'gabled'}
+    }
+    // Workshop facing the taxi depot lot. See docs/places/shkilna-depot.md.
+    if(b.id===1311378343&&b.type==='yes'&&b.levels==null&&b.height==null)
+      return {...b,type:'industrial',levels:1,height:5,roof:'gabled'}
+    // The 2011 supermarket polygon was retagged as an unclassified building
+    // when its shop moved to node 1277150132 (docs/places/budivelnykiv-atb.md).
+    if(b.id===112049990&&b.type==='yes'&&!b.levels&&b.p.length===10)
+      return {...b,type:'retail',shop:'supermarket',levels:1,roof:'flat'}
+    if(b.type!=='yes')return b
+    if(b.levels!==1)return molochnaHome(b)
     const type=uses.get(b.id)
     return type?{...b,type}:b
-  })}
+  })
+  if(zavodska&&!hasStalls){
+    buildings.push(...stalls)
+    areas=[...areas,court]
+  }
+  if(store>=0&&!hasTower)buildings[store]={...tower}
+  if(ridingYard>=0)buildings.splice(ridingYard,1)
+  // The 2015 mall outline beside FitHaus is missing from the building import.
+  if(fitHaus&&!hasHall)buildings.push({
+    id:380134493,type:'commercial',name:'Нова Лінія',number:'1Е',roof:'flat',levels:1,height:10.5,
+    p:[[-7815.87,1880.22],[-7729.38,1840.01],[-7734.13,1829.39],[-7722.1,1825.48],
+      [-7729.09,1809.83],[-7722.37,1807.89],[-7734.42,1773.81],[-7741.97,1776.32],
+      [-7787.6,1661.25],[-7881.94,1706.49],[-7866.82,1743.08],[-7874.94,1745.88],[-7820.35,1883.86]]
+  })
+  if(fitHaus&&!hasHall&&!areas.some(a=>a.id===-380134493))
+    areas=[...areas,{id:-380134493,type:'pedestrian',use:'forecourt',surface:'asphalt',
+      p:[[-7722.37,1807.89],[-7705.1,1802.3],[-7717.77,1766.91],[-7734.42,1773.81]]}]
+  if(corner&&!market)buildings.push({...charivna})
+  if(west&&east&&!bar)buildings.push({...pidrizka})
+  if(opposite&&!row&&city.roads.some(r=>r.id===109442863))buildings.push({...garages})
+  return {...city,buildings,areas}
 }

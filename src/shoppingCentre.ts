@@ -114,14 +114,43 @@ function cityMall(f:Face,y:number,top:number,lod:number,front:boolean){
   letters(f,'АШАН',84,top+.18,21,4,.4,red)
 }
 
+// The silver fascia wraps round the south corner. The service end has
+// four narrow window strips above the display glass (docs/places/aurora.md).
+function auroraCorner(f:Face,y:number,top:number,lod:number){
+  const w=f.length,wrap=w*.44,x=w-wrap/2
+  f.panel(w/2,y+4,w,top-y-4,.05,0xcccac3)
+  curtain(f,w/2,y+.06,w,3.9,.16,Math.ceil(w/2),lod,0x414b55)
+  for(let i=1;i<5;i++)f.panel(w*.25,y+4.28*i,w*.34,.68,.12,0x394650)
+  f.box(x,top-4.36,wrap,.42,1.53,1.57,steel)
+  f.panel(x,top-3.94,wrap,3.84,.36,silver)
+  const h=(top-y-11.6)*.5
+  f.panel(x,y+5.1,wrap*.78,2*h+.3,.38,steel)
+  // The paired frames are visible in the reference. The original artwork
+  // is unknown, so continue the same generic cinema and sports panels.
+  poster(f,x,y+5.2,wrap*.76,h,0x324351,white,'КІНО',lod)
+  poster(f,x,y+5.3+h,wrap*.76,h,0x803b35,white,'СПОРТ',lod)
+}
+
 function aurora(f:Face,y:number,top:number,lod:number,left:boolean){
   const w=f.length
   f.box(w/2,y+4,w,top-y-4,.19,.26,left?0xc4c4bf:dark)
   curtain(f,w/2,y+.06,w,3.89,.16,Math.ceil(w/2),lod,0x414b55)
   if(left){
-    f.box(w/2,top-3.95,w,.36,1.6,1.74,steel)
-    letters(f,'VARUS',w*.68,top-3.57,14,2.53,.36,white)
-    for(let i=0;i<3;i++)poster(f,(i+.5)*w/3,y+5.8,w/3-.68,8.4,[0x78332e,0xe5ded1,0x263b4c][i],i===1?red:white,['КІНО','SALE','SPORT'][i],lod)
+    f.box(w/2,top-4.36,w,.42,1.53,1.57,steel)
+    f.panel(w/2,top-3.94,w,3.84,.36,silver)
+    letters(f,'VARUS',w*.42,top-3.22,14,2.53,.42,white)
+    f.panel(w/2,top-5.86,w,1.5,.35,0x394650)
+    f.box(w/2,y+3.92,w,.28,.64,.68,steel)
+    f.panel(w*.32,y+5,w*.4,10.7,.4,steel)
+    for(let i=0;i<3;i++){
+      const m=w*.32,a=y+5.13+i*3.52
+      f.panel(m,a,w*.386,3.39,.43,[0x182531,0x263b4c,0x90312b][i])
+      if(!lod){
+        f.panel(m-w*.08,a+.56,w*.156,1.86,.45,[0x77776c,0x324358,0x913d36][i])
+        f.panel(m+w*.08,a+.56,w*.156,1.86,.45,[0x65605a,0x36495e,0x80403d][i])
+      }
+      letters(f,['КІНО','СПОРТ','ЗНИЖКИ'][i],w*.75,a+.65,w*.38,1.75,.36,[0x6c4055,0x614734,0x913630][i])
+    }
     return
   }
   curtain(f,w/2,y+12,w,top-y-12,.28,Math.round(w/1.8),lod,0x6793ba)
@@ -232,6 +261,7 @@ export function shoppingCentre(f:Face,b:Building,mean:number,top:number,bottom:n
   if(b.id===162939766&&main)amstor(f,y,top,lod)
   if(b.id===199519495&&(main||edge===2))cityMall(f,y,top,lod,!!main)
   if(b.id===785827982)pyramid(f,y,top,lod,!!main)
+  if(b.id===300598215&&edge===5)auroraCorner(f,y,top,lod)
   if(b.id===300598215&&(main||edge===4))aurora(f,y,top,lod,!main)
   if(b.id===112577418){
     if(main)supermarketGlass(f,y,top,lod)

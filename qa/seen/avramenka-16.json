@@ -1,0 +1,12 @@
+{
+ "batch": "avramenka-16",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "Esri Wayback 4756 and 20753, z18 and z19, docs/places/avramenka-16.md",
+ "rights": "Reference only, no archive imagery redistributed.",
+ "captured": "2017",
+ "note": "Рік першого архівного випуску, дата знімання невідома. Перевірено також за випуском 2020 року.",
+ "items": [
+  {"way":162285921,"fact":"entrances","value":null,"note":"На обох крилах видно сліди проходів з двору та секції на даху, але вхідні двері згори не читаються."}
+ ]
+}

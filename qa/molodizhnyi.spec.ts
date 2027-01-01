@@ -19,6 +19,7 @@ test('the Tenisna hall and the three photographed houses acquire three storeys',
   const houses=new Set([311086320,311086418,311086585])
   for(const [i,b] of city.buildings.entries()){
     if(houses.has(b.id))assert.deepEqual(patched.buildings[i],{...b,levels:3,material:'brick',roof:'hipped'})
+    else if(b.id===arcade)assert.deepEqual(patched.buildings[i],{...b,material:'brick'})
     else if(b.id!==palace&&b.id!==supermarket&&b.id!==market)assert.equal(patched.buildings[i],b)
   }
   assert.equal(building.number,'42/50')

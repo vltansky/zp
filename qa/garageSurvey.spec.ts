@@ -19,7 +19,8 @@ test('the complete garage layer has collision, usable gates and finite meshes at
   const rows=(world.city as City).buildings.filter(b=>b.type==='garage'||b.type==='garages')
   const survey=rows.filter(b=>b.garageEdges)
   // The footprint import took the summerhouse at Правди 3-А for a garage.
-  assert.equal(survey.length,1027) // includes both rows at Чумаченка 15-Г
+  assert.equal(survey.length,1028) // includes both rows at Чумаченка 15-Г and one at Європейська 8
+  assert.ok(survey.some(b=>b.id===-10944286301),'Yevropeiska 8')
   assert.equal(new Set(survey.map(b=>b.id)).size,survey.length)
   // Count source rings too: clipping can split a single OSM way.
   const source:City=surveyCity
@@ -71,5 +72,18 @@ test('stepped row keeps the same endpoints and uphill headroom on each shell',()
     if(i)assert.deepEqual(s.p[0],sections[i-1].p[1])
     const mid=(s.p[0][1]+s.p[1][1])/2
     assert.ok(garageTop(s,height,0)>=height(0,mid)+2.48)
+  }
+})
+
+test('the cooperative at Dniprovski Porohy 29-А keeps all mapped ground plans',()=>{
+  const {world}=packedWorld
+  const rows=world.city.buildings.filter(b=>b.name==='Гаражний кооператив')
+  assert.deepEqual(rows.map(b=>b.id).sort(),[475887378,475887380,475887381])
+  for(const row of rows){
+    assert.equal(row.type,'garages')
+    assert.equal(buildingStyle(row).levels,1)
+    assert.deepEqual(row.p,surveyCity.buildings.find(b=>b.id===row.id)!.p)
+    const x=row.p.reduce((s,p)=>s+p[0],0)/row.p.length,z=row.p.reduce((s,p)=>s+p[1],0)/row.p.length
+    assert.ok(world.wall(x,z,.5))
   }
 })

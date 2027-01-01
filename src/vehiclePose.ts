@@ -23,7 +23,8 @@ export function vehiclePose(out:Matrix4,w:World,car:Motorist){
 // the garage. The collision envelope stays common to all passenger cars.
 export const tracks=[[1.446,.966,.716],[1.285,1.28,.63],[1.17,1.15,.655],[1.25,1.12,.716],
   [1.409,.999,.70],[1.436,1.037,.66],[1.335,1.155,.72],[1.1625,.9975,.614],[1.155,.868,.576],
-  [1.28,1.24,.695],[1.32,1.16,.725],[1.33,1.37,.753],[1.56,1.44,.817],[.7,.7,0]] as const
+  [1.28,1.24,.695],[1.32,1.16,.725],[1.33,1.37,.753],[1.56,1.44,.817],[.7,.7,0],
+  [1.533,1.297,.76],[1.48,1.366,.812]] as const
 
 // Only bare terrain uses the streamed triangles. Keep the collision floor
 // on elevated decks and during page replacement. Never retain an evicted page.
@@ -40,8 +41,9 @@ export function tyreSurface({pages,world}:{pages:RoadPages;world:World}){
 }
 
 // The playable 968M follows the Nexia. Traffic has three extra models in
-// between. The 965 and the Lanos come last: only the player drives them.
-export const playerFleet=[0,1,2,3,7,8,9] as const
+// between. The 965 and the Lanos come next: only the player drives them.
+// The VIP BMW and Audi close the list, see sharedRide.ts.
+export const playerFleet=[0,1,2,3,7,8,9,14,15] as const
 // Upper end of each model's share of `shape`, paired with the stable traffic ID below.
 const bands=[.22,.47,.61,.74,.78,.87,.93,.975,1]
 const streetModels=[0,1,2,3,10,4,5,6,7]

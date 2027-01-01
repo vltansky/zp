@@ -1,0 +1,12 @@
+{
+ "batch": "poshtova-119",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "Reporter-UA, квітень 2016, перша секція на Поштовій біля Приходської, docs/places/poshtova-119.md",
+ "rights": "Observations only, no photos stored.",
+ "captured": "2016",
+ "items": [
+  {"way":734622855,"fact":"levels","value":12,"note":"У першій секції видно 12 поверхів. Сусідні секції ще будують."},
+  {"way":734622855,"fact":"wall","value":"brick","note":"Тепла руда цегла зі світлими рамами та темнішими поясами."}
+ ]
+}

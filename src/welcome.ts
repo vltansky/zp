@@ -1,3 +1,4 @@
+import {locked} from './vipCars.ts'
 import {savedHome} from './homeSave.ts'
 import {nameField,savedStart} from './playerProfile.ts'
 import {icon} from './controlIcons.ts'
@@ -73,7 +74,7 @@ export function welcome(models:string[],home:Place,april:Place,profile:Profile,s
       return b
     }
     for(const t of transports(models)){
-      if(t.model===undefined)continue
+      if(t.model===undefined||locked(t.model))continue
       const b=add(t.model,'<img alt=""><b></b>')
       b.querySelector('img')!.src=photos[t.model]
       b.querySelector('b')!.textContent=t.name

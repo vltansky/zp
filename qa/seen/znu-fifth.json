@@ -1,0 +1,12 @@
+{
+ "batch": "znu-fifth",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "Yandex, 2016, 35.176423 47.817086 на 52°, docs/places/znu-fifth.md",
+ "rights": "Лише для звірки, фото не переносили",
+ "captured": "2016",
+ "items": [
+  {"way":60905932,"fact":"entrances","value":null,"note":"Один вхід між чотирма колонами з проспекту. З двору не видно."},
+  {"way":60905932,"fact":"wall","value":null,"note":"Світла обробка за колонами, матеріал стіни невідомий."}
+ ]
+}

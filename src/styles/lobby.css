@@ -57,6 +57,9 @@
 #lobby .go{padding:0 clamp(34px,5vw,72px);background:var(--accent);color:#22170b}
 #lobby .plain{padding:0 20px;background:#10131899;color:#fff;font-size:16px}
 #lobby .go:hover{background:#ffd06e}
+#lobby .go[aria-disabled=true]{background:#ffffff2e;color:#ffffffd1;cursor:default}
+#lobby .strip [data-vip]{position:relative}
+#lobby .strip [data-vip]::after{content:'VIP';position:absolute;top:6px;right:4px;padding:2px 5px;border-radius:4px;background:var(--accent);color:#22170b;font:800 10px/1.2 system-ui}
 #lobby .plain:hover{background:#101318d9}
 #lobby :focus-visible{outline:3px solid #fff;outline-offset:2px}
 

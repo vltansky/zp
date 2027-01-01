@@ -1,0 +1,11 @@
+{
+ "batch": "profspilok",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "Yandex, 35.141908 47.841489, 304°, docs/places/profspilok.md",
+ "rights": "Тільки для звірки, без копіювання.",
+ "captured": "2016",
+ "items": [
+  {"way":164033452,"fact":"entrances","value":null,"note":"Спуск у підвал праворуч від Baffo. Кількості житлових входів з вулиці не видно."}
+ ]
+}

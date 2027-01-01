@@ -60,6 +60,55 @@ window.game={cityChat}`,{query:'qa'+(touch?'&touch=1':''),viewport:touch?{width:
     // Own words and a muted player never call.
     await page.evaluate(()=>chat.append('Гість 1','я @Влад',true,'Влад'))
     assert.equal(await page.evaluate(()=>toasts.length),1)
+    // The open history uses the available height without pushing the input or tags offscreen.
+    await page.evaluate(()=>{
+      for(let i=0;i<40;i++)chat.append('Гість 2','Повідомлення '+i,false,'Оля')
+    })
+    await open()
+    const log=page.locator('#cityLog')
+    const remaining=()=>log.evaluate(e=>e.scrollHeight-e.scrollTop-e.clientHeight)
+    assert.ok((await log.boundingBox()).height>(touch?500:300))
+    assert.ok(await remaining()<=1)
+    if(touch){
+      // Simulate the visual viewport resize independently of the game canvas.
+      const keyboard=height=>page.evaluate(height=>{
+        Object.defineProperty(visualViewport,'height',{value:height,configurable:true})
+        visualViewport.dispatchEvent(new Event('resize'))
+      },height)
+      await keyboard(420)
+      // A fullscreen phone can report the keyboard height without the
+      // accessory toolbar. Leave the entire field and Send above both.
+      const normal=await input.boundingBox()
+      await page.evaluate(()=>document.documentElement.requestFullscreen())
+      await input.fill('Зустрінемось на площі')
+      const send=page.locator('#cityChat form button:not([type=button])')
+      for(const control of [input,send]){
+        const box=await control.boundingBox()
+        assert.ok(box.y+box.height<=420-56,'keyboard toolbar covers the editor')
+      }
+      assert.ok((await log.boundingBox()).height>60)
+      await input.fill('')
+      await page.evaluate(()=>document.exitFullscreen())
+      assert.equal((await input.boundingBox()).y,normal.y)
+      assert.ok(await remaining()<=1)
+      await log.evaluate(e=>{e.scrollTop=50})
+      await keyboard(380)
+      assert.equal(await log.evaluate(e=>e.scrollTop),50)
+      await page.setViewportSize({width:844,height:390})
+      await log.evaluate(e=>{e.scrollTop=e.scrollHeight})
+      await keyboard(180)
+      await page.evaluate(()=>document.documentElement.requestFullscreen())
+      assert.ok(await remaining()<=1)
+      assert.ok((await log.boundingBox()).height>=30)
+    }
+    await input.fill('@')
+    const field=await input.boundingBox(),tags=await list.boundingBox()
+    assert.ok(tags.height>=40&&tags.y+tags.height<=field.y)
+    assert.ok(field.y+field.height<=(touch?180:600))
+    if(touch)await page.evaluate(()=>document.exitFullscreen())
+    await (touch?page.locator('#cancelChat').tap():page.keyboard.press('Escape'))
+    if(!touch)await page.keyboard.press('Escape')
+    assert.equal(await input.isVisible(),false)
     assert.deepEqual(errors,[])
     await page.close()
   }

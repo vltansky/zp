@@ -43,7 +43,10 @@ export const universityQuarter:EduWorkstream={
     [300805624,'Технічний ліцей'],[165373102,'ДК ім. Дробязка']
   ]),
   stairs:new Map(),
-  profiles:new Map(halls.map(([id,levels,rise,tint])=>[id,[levels,rise,tint]])),
+  profiles:new Map<number,[number,number,number]>([
+    ...halls.map(([id,levels,rise,tint]):[number,[number,number,number]]=>[id,[levels,rise,tint]]),
+    [60905881,[3,4.8,0xc9ae89]]
+  ]),
   facades:new Map(),
   excluded:[]
 }

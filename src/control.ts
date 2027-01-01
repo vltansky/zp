@@ -27,6 +27,7 @@ import {canRideTram,leaveTram,nearestTramStop,rideTram,takeTram} from './tramDri
 import {ring} from './tramBell.ts'
 import {boardable,boardPlayer,leaveService} from './passenger.ts'
 import {carIndex,selectCar} from './carChoice.ts'
+import {locked,watchVip,vipNote} from './vipCars.ts'
 import {setCoat} from './carPaint.ts'
 import {colourRow} from './colourRow.ts'
 import {activeTransport,shortcut,carLabel,chooserKey,speedReadout,transports} from './transport.ts'
@@ -634,7 +635,7 @@ export class Controls{
       signedIn:!!saveScope,
       setNick:this.setNick,
       selectCar(index){
-        if(player.ride)return
+        if(player.ride||locked(index))return
         selectCar(player,model.selectedIndex=index)
         rememberCar()
         telemetry?.used('model','car-'+index)
@@ -1157,12 +1158,15 @@ export class Controls{
     const model=el<HTMLSelectElement>('model')
     const colour=colourRow(document.querySelectorAll<HTMLElement>('#ui .colours'),player,name=>carLabel(models[carIndex(player)]??'')+' · '+name)
     for(const name of models)model.add(new Option(carLabel(name)))
+    // A saved VIP car waits for the pass. The profile keeps its name meanwhile.
+    let waiting=-1
     try{
       const preferred=models.findIndex(name=>name===playerStore.getItem(chosenCarKey))
-      if(preferred>=0)selectCar(player,preferred)
+      if(locked(preferred))waiting=preferred
+      else if(preferred>=0)selectCar(player,preferred)
     }catch{/* The game can still run when storage is unavailable. */}
     if(accountsEnabled){
-      configurePlayerAccount(()=>({nickname:this.nick,car:models[carIndex(player)]??''}),message=>this.toast(message,4000),this.setNick,root=>{
+      configurePlayerAccount(()=>({nickname:this.nick,car:models[waiting<0?carIndex(player):waiting]??''}),message=>this.toast(message,4000),this.setNick,root=>{
         departure.profile(root)
         // Account return can open directly over the city. Its nested map and
         // search pause play, so closing the last dialog must release that pause.
@@ -1174,19 +1178,30 @@ export class Controls{
       el('accountMenu').onclick=()=>openPlayerAccount('menu')
     }
     const rememberCar=()=>{
+      waiting=-1
       try{playerStore.setItem(chosenCarKey,models[carIndex(player)]??'')}catch{/* Keep the chosen car for the current trip. */}
     }
 
     // The car and colour picked in the start lobby.
     this.takeCar=(index:number,coat:number)=>{
+      if(locked(index))return
       selectCar(player,model.selectedIndex=index)
       setCoat(player,coat)
       rememberCar()
       colour.show()
     }
     model.selectedIndex=carIndex(player)
+    const unlock=()=>{
+      for(const [i,option] of [...model.options].entries())option.disabled=locked(i)
+      if(waiting<0||locked(waiting)||player.ride||player.borrowed)return
+      selectCar(player,model.selectedIndex=waiting)
+      waiting=-1
+      colour.show()
+    }
+    unlock()
+    watchVip(unlock)
     model.onchange=()=>{
-      if(player.ride)model.selectedIndex=carIndex(player)
+      if(player.ride||locked(model.selectedIndex))model.selectedIndex=carIndex(player)
       else {
         selectCar(player,model.selectedIndex)
         rememberCar()
@@ -1201,7 +1216,8 @@ export class Controls{
     // Colours follow the cards on one path of the arrow keys.
     const swatches=colour.buttons(chooser)
     const card=(i:number)=>(cards.children[i]??swatches[i-cards.children.length]) as HTMLButtonElement
-    const reach=()=>[...list,...colour.available()?swatches:[]].map(()=>true)
+    const shut=(i:number)=>list[i].model!==undefined&&locked(list[i].model)
+    const reach=()=>[...list.map((_,i)=>!shut(i)),...colour.available()?swatches.map(()=>true):[]]
     let focus=0,enabled:boolean[]=[]
     list.forEach((t,i)=>{
       const b=document.createElement('button')
@@ -1257,7 +1273,7 @@ export class Controls{
       const active=activeTransport(list,player)
       colour.show();chooser.classList.remove('painting')
       enabled=reach()
-      list.forEach((t,i)=>{card(i).disabled=!enabled[i];card(i).setAttribute('aria-current',String(i===active))})
+      list.forEach((t,i)=>{card(i).disabled=!enabled[i];card(i).querySelector('small')!.textContent=shut(i)?vipNote():t.note;card(i).setAttribute('aria-current',String(i===active))})
       chooser.hidden=false;card(active).focus()
       telemetry?.used('open','chooser')
     }

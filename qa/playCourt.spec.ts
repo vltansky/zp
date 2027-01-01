@@ -5,6 +5,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {distance,inArea,nearest} from '../src/geography.ts'
 import {tunnelTrees,tunnelShrubs} from '../src/labourGrove.ts'
+import {nearStem} from '../src/stemClearance.ts'
 import {playApproach} from '../src/playSoil.ts'
 import type {MapDetail} from '../src/mapDetail.ts'
 
@@ -24,6 +25,48 @@ test('the city retains both Shevchenko play points, suppressing the node inside 
   }
   assert.ok(!plots.some(r=>r.id==='osm/n13241304486'))
   assert.equal(new Set(plots.map(p=>p.id)).size,plots.length)
+})
+
+test('Sudtsia has one play plot beyond the drive and an open approach',()=>{
+  const plot=site('sudtsia/1')
+  assert.ok(plot.estimated)
+  assert.deepEqual(plot.play?.map(u=>u.kind),['swing','slide'])
+  assert.equal(plots.filter(p=>p.p.some(([x,z])=>Math.hypot(x+6361,z-2222)<20)).length,1)
+  const drive=w.city.roads.find(r=>r.id===1118638123)!
+  assert.ok(plot.p.every(([x])=>x>Math.max(...drive.p.map(p=>p[0]))+drive.w/2))
+  for(let x=-6379;x<=-6346;x++)assert.ok(!w.wall(x,2225,.4),String(x))
+})
+
+test('the Avramenka clearing has one playground, with a walk in from either side',()=>{
+  const plot=site('osm/w1598200014')
+  assert.ok(plot.estimated)
+  assert.deepEqual(plot.play?.map(u=>u.kind),['swing','slide'])
+  assert.equal(plots.filter(p=>p.p.some(([x,z])=>Math.hypot(x-9552,z-33)<20)).length,1)
+  for(let z=22;z<=48;z++)assert.ok(!w.wall(9552,z,.4),String(z))
+  for(let x=9541;x<=9566;x++)assert.ok(!w.wall(x,39,.4),String(x))
+})
+
+test('the drive to Avramenka 14 separates two reachable slides',()=>{
+  const drive=w.city.roads.find(r=>r.id===132637283)!
+  const [a,b]=drive.p.slice(2)
+  const pair=[site('avramenka/14-west'),site('osm/w1597702144')]
+  assert.equal(plots.filter(p=>p.p.some(([x,z])=>Math.hypot(x-9299,z+358)<40)).length,2)
+  for(const [i,plot] of pair.entries()){
+    assert.ok(plot.estimated)
+    assert.deepEqual(plot.play?.map(p=>p.kind),['slide'])
+    const {x,z}=plot.play![0]
+    const side=(b[0]-a[0])*(z-a[1])-(b[1]-a[1])*(x-a[0])
+    assert.equal(Math.sign(side),i?1:-1)
+    assert.ok(!nearStem(w,x,z,4))
+    assert.ok(w.wall(x,z,.32))
+    for(const p of plot.p){
+      const {d,edge}=w.street(...p)
+      assert.ok(edge&&d>edge.r.w/2+1,plot.id)
+    }
+    const [u,v]=nearest(x,z,a,b),end=1-2/distance([x,z],[u,v])
+    for(let t=0;t<end;t+=.01)
+      assert.ok(!w.wall(u+(x-u)*t,v+(z-v)*t,.4),plot.id)
+  }
 })
 
 test('mapped equipment replaces the generic tower and swing pair',()=>{
