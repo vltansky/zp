@@ -10,11 +10,15 @@ await mkdir(output,{recursive:true})
 const errors=[]
 await withBrowser(async browser=>{
   for(const mobile of [false,true]){
-    const {page,errors:pageErrors}=await openGame(browser,{noRaster:'runner',file:html,query:'qa',
+    const {page,errors:pageErrors}=await openGame(browser,{noRaster:'runner',file:html,query:'qa&reference&reel',
       viewport:mobile?{width:390,height:844}:{width:1280,height:800},
       deviceScaleFactor:1,hasTouch:mobile,isMobile:mobile,offline:true,
       setup:page=>page.on('request',r=>{if(r.url().startsWith('http'))errors.push(r.url())})
     })
+    // Hold the 3D city clock while exercising the 2D atlas overlay so slow runners
+    // do not burn CPU behind #places; `reference` keeps traffic frozen from frame 0
+    // so an avenue car cannot drive onto the parked player before #places opens.
+    await page.evaluate(()=>{if(sim.replay)sim.replay.hold=true})
     if(mobile)await page.locator('#radar').tap()
     else await page.keyboard.press('Shift+m')
     await page.locator('#places').waitFor()
@@ -98,7 +102,13 @@ await withBrowser(async browser=>{
       await page.keyboard.press('Escape')
       await page.locator('#places').waitFor({state:'hidden'})
     }
-    assert.ok(await page.evaluate(()=>sim.player.free(sim.player.x,sim.player.z)&&!sim.renderer.getContext().isContextLost()))
+    const check=await page.evaluate(()=>({
+      x:sim.player.x,z:sim.player.z,drive:sim.player.drive,
+      free:sim.player.free(sim.player.x,sim.player.z),
+      lost:sim.renderer.getContext().isContextLost(),
+    }))
+    assert.equal(check.lost,false,`WebGL context lost (${mobile?'mobile':'desktop'})`)
+    assert.ok(check.free,`player blocked at ${JSON.stringify({mobile,...check})}`)
     await page.close()
     errors.push(...pageErrors)
   }

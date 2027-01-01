@@ -30,15 +30,17 @@ async function diagnostics(page,key){
   const passes=['Clay','Wireframe','Lighting']
   for(const pass of passes){
     const data=await page.evaluate(pass=>{
-      const {renderer,cam}=sim,scene=window.reviewScene
-      if(!scene||renderer.getRenderTarget())throw Error('City render unavailable')
+      const {renderer,cam}=sim
+      let scene=window.reviewScene
+      if(!scene){let node=sim.car;while(node?.parent)node=node.parent;if(node?.isScene)scene=node}
+      if(!scene)throw Error('City render unavailable')
       const {MeshBasicMaterial,MeshLambertMaterial,MeshMatcapMaterial}=window.reviewMaterials
       const material=pass==='Clay'?new MeshMatcapMaterial({flatShading:true}):
         pass==='Wireframe'?new MeshBasicMaterial({wireframe:true,color:0x333333}):
           new MeshLambertMaterial({color:0xcccccc})
       // Only override the settled city for one synchronous draw. Restore before
       // the next animation frame so other cameras and reflection probes stay clean.
-      const old=scene.overrideMaterial,cutouts=new Set()
+      const old=scene.overrideMaterial,prevTarget=renderer.getRenderTarget(),cutouts=new Set()
       // Foliage and fences rely on alpha masks. An opaque override would turn
       // their cards into solid rectangles and hide the street behind them.
       scene.traverseVisible(object=>{
@@ -48,9 +50,11 @@ async function diagnostics(page,key){
       try{
         for(const m of cutouts)m.allowOverride=false
         scene.overrideMaterial=material
+        if(prevTarget)renderer.setRenderTarget(null)
         renderer.render(scene,cam)
         return renderer.domElement.toDataURL().split(',')[1]
       }finally{
+        if(prevTarget)renderer.setRenderTarget(prevTarget)
         for(const m of cutouts)m.allowOverride=true
         scene.overrideMaterial=old
         material.dispose()

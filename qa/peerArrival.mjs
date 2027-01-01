@@ -21,12 +21,31 @@ try{
     const {page,errors}=await openGame(browser,{noRaster:'runner',base:server.url,query:'noqa&multiplayer=local&mobile=1',
       viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1,userAgent:visitor.userAgent,
       init:[visitor.init,()=>localStorage.setItem('zp-played','1'),fakeRelay],frames:false,timeout:400_000})
-    await passLobby(page)
-    await page.waitForFunction(()=>window.sim?.stats.frames>2&&!document.querySelector('body>#loading'),undefined,{timeout:400_000})
+    // Vite dev server may reload once after cold dependency optimization right as
+    // the lobby closes; re-pass the lobby if that reload brings it back.
+    const bootDeadline=Date.now()+400_000
+    while(Date.now()<bootDeadline){
+      if(await page.locator('#lobby .open .go').isVisible().catch(()=>false)){
+        await passLobby(page).catch(()=>{})
+      }
+      const ready=await page.evaluate(()=>window.sim?.stats.frames>2&&!document.querySelector('body>#loading')).catch(()=>false)
+      if(ready)break
+      await page.waitForTimeout(500)
+    }
+    assert.ok(await page.evaluate(()=>window.sim?.stats.frames>2&&!document.querySelector('body>#loading')),'game did not leave loading screen after lobby')
     await settle(page,{timeout:400_000})
     await page.evaluate(()=>document.querySelector('#arrivalSetup[open]')?.close())
     await page.waitForFunction(()=>!document.querySelector('dialog[open]')&&!sim.ui?.paused)
-    await page.evaluate(()=>{
+    // On CPU-only Linux runners `lifeTurn()` postpones street traffic/pedestrian
+    // shader compilation (`buildInTurn`) past reveal; wait until `cityLife()` finishes
+    // (plus two frames for its `.finally(() => { othersDrawn = true })`) so those
+    // street shaders are not blamed on the first peer.
+    await page.waitForFunction(()=>!!sim.fleet&&!!sim.walker,undefined,{timeout:400_000})
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
+    await page.evaluate(software=>{
+      // On GPU-less runners ~5 fps drives FrameBudget to relief=3, which sets
+      // peerLimit=0 (`src/adaptiveLoad.ts`) and prevents any full peer body from ever spawning.
+      if(software&&sim.budget){sim.budget.reset();sim.budget.sample=()=>false}
       let root=sim.car
       while(root.parent)root=root.parent
       window.__peers=()=>root.getObjectByName('Other players').children.filter(o=>o.visible).length
@@ -36,7 +55,7 @@ try{
       wrap('linkProgram',()=>__c.links++)
       wrap('bufferData',a=>{__c.bytes+=size(a[1])})
       for(const n of ['texImage2D','texSubImage2D','texSubImage3D'])wrap(n,a=>{__c.bytes+=size(a.at(-1))})
-    })
+    },process.platform==='linux')
     const quietTarget=process.platform==='linux'?30:120
     const stepBudgetMs=process.platform==='linux'?120_000:60_000
     const step=(label,n,pose)=>page.evaluate(async([label,n,pose,module,quietTarget,stepBudgetMs])=>{

@@ -17,17 +17,17 @@ const root=resolve(dirname(fileURLToPath(import.meta.url)),'..')
 // Approximate seconds on 4-core Linux SwiftShader (updated from CI run 53205985562
 // with noRaster:'runner'). Only affects shard balancing, never which checks run.
 export const scriptWeights=new Map([
-  ['retailSurvey',2700],['roam',1350],['peerArrival',860],['people',700],
-  ['games',580],['browser',580],['atlasBrowser',550],['realism',530],
-  ['radioRender',500],['peerCrowd',405],['traffic',360],['changeRequestGame',250],
+  ['retailSurvey',2700],['roam',1350],['people',700],
+  ['games',580],['browser',580],['realism',580],['peerArrival',565],['radioRender',500],
+  ['peerCrowd',405],['roads',385],['traffic',360],['changeRequestGame',250],
   ['islandCourt',230],['publicDrive',220],['bond',200],['plinthSurvey',200],
-  ['gate',190],['subwayCrowd',170],['porchSurvey',150],['arrival',125],
-  ['housing',115],['lobby',110],['plates',110],['shopCoverage',100],
-  ['arrivalSetup',100],['shopMovement',90],['polyakRoute',90],['balconies',85],
-  ['polyakBoarding',80],['layerAudit',70],['mobileMenu',65],['mobile',60],
-  ['launchGate',55],['radio',50],['shopWalkAudit',50],['heldCity',45],
-  ['yardTrees',45],['roadsideTrees',45],['terraceSurvey',45],['canopyAudit',40],
-  ['benches',40],['lampSleeves',40],['archPassage',30],
+  ['gate',190],['arrival',190],['subwayCrowd',170],['porchSurvey',150],
+  ['launchGate',145],['atlasBrowser',120],['housing',115],['lobby',110],
+  ['plates',110],['shopCoverage',100],['arrivalSetup',100],['shopMovement',90],
+  ['polyakRoute',90],['balconies',85],['polyakBoarding',80],['layerAudit',70],
+  ['mobileMenu',65],['mobile',60],['radio',50],['shopWalkAudit',50],
+  ['heldCity',45],['yardTrees',45],['roadsideTrees',45],['terraceSurvey',45],
+  ['canopyAudit',40],['benches',40],['lampSleeves',40],['archPassage',30],
 ])
 
 export function packShards(names,maxShards=10,weights=scriptWeights,targetSeconds=360){
