@@ -31,7 +31,7 @@ test('Radystiv 54 has a single auto parts storefront on the recessed street wall
   }
 })
 
-for(const [building,from,to,chain] of [[295806833,7,6,'atb'],[293586308,3,2,'eva']] as const)
+for(const [building,from,to,chain] of [[295806833,7,6,'atb'],[293586308,3,2,'eva'],[296930077,5,4,'silpo']] as const)
 test(`Charivna ${building} has one ${chain} entrance on its surveyed street bay`,()=>{
   const hall=world.city.buildings.find(b=>b.id===building)!
   const fronts=visibleFronts(hall)!
