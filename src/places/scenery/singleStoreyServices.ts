@@ -1,4 +1,5 @@
 import {deer,emus,zooShelter} from './childrenZooPlan.ts'
+import {cafe,ekonom} from './ekonomPlus.ts'
 import {molochnaHome} from './molochnaHomes.ts'
 import {court,foodRow,stalls,west as marketWest} from './zavodskaMarket.ts'
 import type {Building,City} from '../../types.ts'
@@ -67,6 +68,7 @@ export function withSingleStoreyServices(city:City):City{
   let fitHaus=false,hasHall=false
   let stalevariv=false,hasLotos=false
   let kalnyshevskoho=false,hasTroya=false
+  let hasCafe=false,hasEkonom=false
   let ridingYard=-1,store=-1,hasTower=false
   let areas=city.areas
   const buildings=city.buildings.map((b,i)=>{
@@ -103,6 +105,11 @@ export function withSingleStoreyServices(city:City):City{
     }
     if(b.id===355344463)west=true
     if(b.id===355344458)east=true
+    if(b.id===ekonom.id)hasEkonom=true
+    if(b.id===cafe){
+      hasCafe=true
+      if(b.levels==null&&b.height==null)return {...b,type:'commercial',levels:1,height:3.55,roof:'flat'}
+    }
     if(b.id===pidrizka.id)bar=true
     if(b.id===109442854)opposite=true
     if(b.id===garages.id)row=true
@@ -172,5 +179,12 @@ export function withSingleStoreyServices(city:City):City{
   if(corner&&!market)buildings.push({...charivna})
   if(west&&east&&!bar)buildings.push({...pidrizka})
   if(opposite&&!row&&city.roads.some(r=>r.id===109442863))buildings.push({...garages})
+  // The green fascia stands behind the cafe, across the paved forecourt.
+  if(hasCafe&&!hasEkonom){
+    buildings.push({...ekonom})
+    areas=[...areas,{id:-ekonom.id,type:'pedestrian',use:'forecourt',surface:'asphalt',
+      p:[ekonom.p[3],ekonom.p[2],[7969.34,1289.48],[7935.62,1293.52],[7932.18,1272.76],
+        [7940.4,1267.31]]}]
+  }
   return {...city,buildings,areas}
 }

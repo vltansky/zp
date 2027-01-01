@@ -236,7 +236,7 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   assert.equal(shops.filter(s=>s.name==='Coffeelab').length,1)
   assert.ok(!shops.some(s=>'id' in s.source&&s.source.id===82487561))
   assert.equal(shops.filter(s=>s.name==='ТЦ «Рекордний»').length,1)
-  assert.equal(shops.length,1284)
+  assert.equal(shops.length,1285)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!
