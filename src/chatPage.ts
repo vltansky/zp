@@ -1,3 +1,4 @@
+import {admitAdmin} from '../src/adminGate.ts'
 import {addWords,english,locale,tr} from '../src/i18n.ts'
 import {blockedChat,sharesContact} from '../src/chatFilter.ts'
 import {markRole,players,shownName} from '../src/cityHud.ts'
@@ -162,11 +163,12 @@ function toast(text:string){
 }
 let toastTimer=0
 
-function append(name:string,text:string){
+function append(name:string,text:string,reportId?:string){
   if(muted.has(name))return
   const mine=name===self
   const row=document.createElement('div'),sender=document.createElement('button'),body=document.createElement('bdi')
   row.dataset.sender=name
+  if(reportId)row.dataset.reportId=reportId
   live.push({room,name,text,row})
   if(mine)row.classList.add('mine')
   sender.type='button'
@@ -183,10 +185,10 @@ function append(name:string,text:string){
     flag.type='button'
     flag.className='report'
     flag.textContent='⚑'
-    flag.title=flag.ariaLabel=tr('Поскаржитися')
+    flag.title=flag.ariaLabel=reportId?tr('Надіслати повідомлення на перевірку'):tr('Поскаржитися')
     flag.onclick=()=>{
       if(socket?.readyState===WebSocket.OPEN){
-        socket.send(JSON.stringify({type:'report',name}))
+        try{socket.send(JSON.stringify({type:'report',name,reportId}))}catch{return toast(tr('Немає зв’язку'))}
         mute(name,tr(' · скаргу надіслано, повідомлення вимкнено'))
       }else toast(tr('Немає зв’язку'))
     }
@@ -384,7 +386,7 @@ function receive(raw:string){
     const items:{name:string,text:string}[]=Array.isArray(event.items)?event.items:[]
     const names:string[]=Array.isArray(event.names)?event.names:[]
     const gone=(name:unknown,text:unknown)=>typeof name==='string'&&(names.includes(name)||items.some(i=>i?.name===name&&i?.text===text))
-    for(const l of [...live])if(gone(l.name,l.text)){l.row.remove();live.splice(live.indexOf(l),1)}
+    for(const l of [...live])if(event.reportId&&l.row.dataset.reportId===event.reportId||gone(l.name,l.text)){l.row.remove();live.splice(live.indexOf(l),1)}
     for(const row of [...document.querySelectorAll<HTMLElement>('[data-sender]')]){
       const body=row.querySelector('bdi')
       if(body&&gone(row.dataset.sender,body.textContent))row.remove()
@@ -401,7 +403,7 @@ function receive(raw:string){
       const seen=seenChat.get(event.name)??0
       if(id>seen){
         seenChat.set(event.name,id)
-        append(event.name,event.text)
+        append(event.name,event.text,typeof event.reportId==='string'?event.reportId:undefined)
       }
     }
   }
@@ -479,47 +481,5 @@ async function words(){
 }
 await words()
 
-const back='/zp-chat'
-function loginUrl(provider?:string){
-  const q=new URLSearchParams({returnToUrl:back})
-  if(provider)q.set('idp',provider)
-  return '/api/auth/login?'+q
-}
-
-function gate(kind:'wait'|'guest'|'member'|'error'){
-  const signed=kind==='member'
-  app.innerHTML=`<section id="gate">
-    <b>${tr('Чат міста')}</b>
-    <p>${kind==='wait'?tr('Перевіряємо вхід…'):signed?tr('Цей обліковий запис не має доступу до чату.'):kind==='error'?tr('Не вдалося перевірити вхід.'):tr('Чат міста лише для адміністраторів.')}</p>
-    ${kind==='guest'||kind==='error'?`<div class="gateActions">
-      <a href="${loginUrl('google')}">${tr('Увійти через Google')}</a>
-      <a href="${loginUrl('facebook')}">${tr('Увійти через Facebook')}</a>
-      <form action="/api/auth/login" method="post">
-        <input type="hidden" name="returnToUrl" value="${back}">
-        <input name="email" type="email" autocomplete="username" required placeholder="${tr('Електронна пошта')}" aria-label="${tr('Електронна пошта')}">
-        <input name="password" type="password" autocomplete="current-password" required placeholder="${tr('Пароль')}" aria-label="${tr('Пароль')}">
-        <button type="submit">${tr('Увійти')}</button>
-      </form>
-    </div>`:''}
-    ${signed?`<a class="gateOut" href="/api/auth/logout?returnToUrl=${encodeURIComponent(back)}">${tr('Вийти з облікового запису')}</a>`:''}
-    <a class="gatePlay" href="/zp/">${tr('Грати')}</a>
-  </section>`
-}
-
-async function admit(){
-  gate('wait')
-  try{
-    const reply=await fetch('/api/zp/account/session',{credentials:'same-origin',cache:'no-store'})
-    if(!reply.ok)throw new Error('session')
-    const session=await reply.json() as {member?:string|null,role?:string}
-    if(session.member&&session.role==='admin'){
-      allowed=true
-      startChat()
-      return
-    }
-    gate(session.member?'member':'guest')
-  }catch{
-    gate('error')
-  }
-}
-void admit()
+void admitAdmin(app,{title:tr('Чат міста'),back:'/zp-chat',guest:tr('Чат міста лише для адміністраторів.'),
+  denied:tr('Цей обліковий запис не має доступу до чату.')},()=>{allowed=true;startChat()})

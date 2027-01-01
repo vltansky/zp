@@ -3,6 +3,11 @@ import {mkdirSync, readdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {parseArgs} from 'node:util'
 
+// The host answers a folder link with a redirect to its index.html. Show the
+// short address with a closing slash: the service worker covers only /zp/.
+// index.html and public/security/index.html carry the same line.
+export const cleanAddress = String.raw`<script>if(/^http/.test(location.protocol)&&!/\/$/.test(location.pathname))history.replaceState(history.state,'',location.pathname.replace(/\/index\.html$/,'')+'/'+location.search+location.hash)</script>`
+
 const filename = /^(\d{4}-\d\d-\d\d)-([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\.(md|jpg)$/
 
 function summary(text) {
@@ -118,7 +123,7 @@ export function readChanges(dir = 'changes') {
 
 const photoFile = ({date,id}, dir = 'changes') => readFileSync(join(dir, date + '-' + id + '.jpg'))
 
-function render(entries) {
+export function render(entries) {
   const icon = 'data:image/svg+xml;base64,' + readFileSync(new URL('assets/zaporizhzhia-arms.svg', import.meta.url), 'base64')
   const dates = new Intl.DateTimeFormat('uk-UA', {dateStyle:'long',timeZone:'UTC'})
   const sections = Array.from(Map.groupBy(entries, item => item.date), ([date, items]) => {
@@ -131,7 +136,7 @@ function render(entries) {
   })
   return `<!doctype html><html lang="uk"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Що нового · Запоріжжя</title><link rel="icon" type="image/svg+xml" href="${icon}">
+${cleanAddress}<title>Що нового · Запоріжжя</title><link rel="icon" type="image/svg+xml" href="${icon}">
 <style>
 body{margin:0 auto;padding:clamp(20px,6vw,72px) 24px;max-width:720px;background:#f6f4ec;color:#192f35;font:18px/1.5 system-ui;overflow-wrap:anywhere}
 nav,section{border-bottom:1px solid #bdc9c5;padding-bottom:20px}

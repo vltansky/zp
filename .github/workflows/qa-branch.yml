@@ -14,6 +14,22 @@ on:
         description: Include city-wide sweep audits
         type: boolean
         default: false
+      scripts:
+        description: Optional comma-separated browser scripts (or "none") for agent-scoped T1 runs
+        type: string
+        default: ''
+      guard:
+        description: Guard mode override (auto, smoke, full; T2 locks full)
+        type: string
+        default: auto
+      mobile:
+        description: Mobile override (auto, on, off; T2 locks on)
+        type: string
+        default: auto
+      reason:
+        description: Audit reason when narrowing scope
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -30,7 +46,9 @@ jobs:
     outputs:
       tier: ${{ steps.plan.outputs.tier }}
       run_specs: ${{ steps.plan.outputs.run_specs }}
+      spec_shards: ${{ steps.plan.outputs.spec_shards }}
       run_guard: ${{ steps.plan.outputs.run_guard }}
+      guard_parts: ${{ steps.plan.outputs.guard_parts }}
       run_mobile: ${{ steps.plan.outputs.run_mobile }}
       needs_build: ${{ steps.plan.outputs.needs_build }}
       has_shards: ${{ steps.plan.outputs.has_shards }}
@@ -51,15 +69,23 @@ jobs:
         env:
           BASE_REF: ${{ inputs.base || 'origin/main' }}
           FORCE_SWEEPS: ${{ inputs.include_sweeps == true || endsWith(github.ref, '-sweeps') }}
+          SCOPE_SCRIPTS: ${{ inputs.scripts || '' }}
+          SCOPE_GUARD: ${{ inputs.guard || 'auto' }}
+          SCOPE_MOBILE: ${{ inputs.mobile || 'auto' }}
+          SCOPE_REASON: ${{ inputs.reason || '' }}
         run: |
           git fetch --no-tags origin main
-          flags=(--shards 10)
+          flags=(--shards 10 --guard "$SCOPE_GUARD" --mobile "$SCOPE_MOBILE")
           if [ "$FORCE_SWEEPS" = "true" ]; then flags+=(--sweeps); fi
+          if [ -n "$SCOPE_SCRIPTS" ]; then flags+=(--scripts "$SCOPE_SCRIPTS"); fi
+          if [ -n "$SCOPE_REASON" ]; then flags+=(--reason "$SCOPE_REASON"); fi
           plan=$(node qa/ciShard.mjs "$BASE_REF" "${flags[@]}")
           echo "$plan"
           echo "tier=$(jq -r .tier <<<"$plan")" >> "$GITHUB_OUTPUT"
           echo "run_specs=$(jq -r .runSpecs <<<"$plan")" >> "$GITHUB_OUTPUT"
+          echo "spec_shards=$(jq -c .specShards <<<"$plan")" >> "$GITHUB_OUTPUT"
           echo "run_guard=$(jq -r .runGuard <<<"$plan")" >> "$GITHUB_OUTPUT"
+          echo "guard_parts=$(jq -c .guardParts <<<"$plan")" >> "$GITHUB_OUTPUT"
           echo "run_mobile=$(jq -r .runMobile <<<"$plan")" >> "$GITHUB_OUTPUT"
           echo "needs_build=$(jq -r .needsBuild <<<"$plan")" >> "$GITHUB_OUTPUT"
           echo "has_shards=$(jq -r .hasShards <<<"$plan")" >> "$GITHUB_OUTPUT"
@@ -97,11 +123,15 @@ jobs:
           key: zp-dist-${{ github.sha }}
 
   specs:
-    name: Node specs (affected)
+    name: Node specs (${{ matrix.shard }})
     needs: plan
     if: needs.plan.outputs.run_specs == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.spec_shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -113,12 +143,12 @@ jobs:
           node-version: '24.22.1'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Run affected Node specs
+      - name: Run affected Node specs (${{ matrix.shard }})
         env:
           BASE_REF: ${{ inputs.base || 'origin/main' }}
         run: |
           git fetch --no-tags origin main
-          node qa/specs.mjs --affected "$BASE_REF" --fresh
+          node qa/specs.mjs --affected "$BASE_REF" --fresh --shard=${{ matrix.shard }}
 
   mobile:
     name: Mobile (${{ matrix.phases }})
@@ -163,12 +193,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part:
-          - files phone
-          - day:courtyard,avenue
-          - day:car
-          - dark
-          - winter
+        part: ${{ fromJSON(needs.plan.outputs.guard_parts) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

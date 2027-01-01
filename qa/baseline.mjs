@@ -1,18 +1,21 @@
 // Runs one QA script on a base commit and on the working copy, then diffs
 // what they printed and wrote, so a change in numbers or a new failure is
 // told apart from one that was already on main.
-//   pnpm qa:baseline roads                 base origin/main, manifest args
+//   pnpm qa:baseline roads                      base origin/main, manifest args (local)
+//   pnpm qa:baseline --ci games                 side-by-side on GitHub Actions (0% local CPU)
+//   pnpm qa:baseline --ci games,peerCrowd       multiple scripts in one 2-runner CI compare
 //   pnpm qa:baseline --base HEAD~1 perf -- run --out {out}
-//   pnpm qa:baseline --clean               remove the base checkout
+//   pnpm qa:baseline --clean                    remove the base checkout
 // The base checkout is kept in .qa-baseline and moved to the base
 // commit on each run, so only the first run pays for the checkout and build.
 import {signature} from './failure.mjs'
 import {acquire} from './schedule.mjs'
-import {execFileSync,spawn} from 'node:child_process'
+import {execFileSync,spawn,spawnSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {createWriteStream,existsSync} from 'node:fs'
-import {mkdir,readdir,readFile,symlink,writeFile} from 'node:fs/promises'
+import {mkdir,readdir,readFile,rm,symlink,writeFile} from 'node:fs/promises'
 import {dirname,join,relative,resolve} from 'node:path'
+import {setTimeout as sleep} from 'node:timers/promises'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..')
@@ -37,11 +40,108 @@ if(flag('clean')){
 }
 const ref=value('base')??'origin/main'
 const serial=flag('serial')
+const ci=flag('ci')
+const manifest=JSON.parse(await readFile(join(root,'qa/scripts.json'),'utf8'))
+
+if(ci){
+  if(extra?.length){console.error('qa:baseline --ci uses manifest args from qa/scripts.json; omit "-- args".');process.exit(2)}
+  const names=[...new Set(own.flatMap(a=>a.split(',')).map(s=>s.trim()).filter(Boolean))]
+  if(!names.length){console.error('Usage: pnpm qa:baseline --ci [--base ref] <script[,script2,...]>');process.exit(2)}
+  for(const n of names){
+    if(!manifest.scripts[n]){console.error(`Unknown script "${n}"; see pnpm qa for the list.`);process.exit(2)}
+    if(manifest.scripts[n].timing){console.error(`"${n}" is a timing script and cannot be meaningfully compared on Linux SwiftShader; run locally.`);process.exit(2)}
+  }
+  const dirty=git(['status','--porcelain'])
+  if(dirty){console.error('qa:baseline --ci: uncommitted changes would not be pushed. Commit first.');process.exit(2)}
+  const baseSha=git(['rev-parse','--verify',ref+'^{commit}'])
+  const headSha=git(['rev-parse','HEAD'])
+  const short=headSha.slice(0,8)
+  const branch=(git(['rev-parse','--abbrev-ref','HEAD'])||'head').replace(/^t3\//,'').replace(/[^a-zA-Z0-9-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,24)||'work'
+  const remoteBranch=`qa-baseline/${branch}-${short}`
+  let pushed=false
+  const cleanup=()=>{
+    if(!pushed)return
+    pushed=false
+    const res=spawnSync('git',['push','origin','--delete',remoteBranch],{cwd:root,stdio:'pipe',encoding:'utf8'})
+    if(res.status===0)console.log(`qa:baseline --ci: deleted remote branch ${remoteBranch}`)
+  }
+  process.on('SIGINT',()=>{cleanup();process.exit(130)})
+  process.on('SIGTERM',()=>{cleanup();process.exit(143)})
+  try{
+    console.log(`qa:baseline --ci: comparing ${names.join(', ')} on ${ref} (${baseSha.slice(0,9)}) vs HEAD (${short})`)
+    execFileSync('git',['push','--force','origin',`HEAD:refs/heads/${remoteBranch}`],{cwd:root,stdio:'inherit'})
+    pushed=true
+    execFileSync('gh',['workflow','run','qa-baseline.yml','--ref',remoteBranch,'-f',`base=${baseSha}`,'-f',`scripts=${names.join(' ')}`],{cwd:root,stdio:'inherit'})
+    let run
+    const deadline=Date.now()+60_000
+    while(Date.now()<deadline){
+      const raw=spawnSync('gh',['run','list','--workflow','qa-baseline.yml','--branch',remoteBranch,'--commit',headSha,'--json','databaseId,url,headBranch','--limit','5'],{cwd:root,encoding:'utf8'})
+      if(raw.status===0&&raw.stdout.trim()){
+        const list=JSON.parse(raw.stdout)
+        run=list.find(r=>r.headBranch===remoteBranch)??list[0]
+        if(run)break
+      }
+      await sleep(3000)
+    }
+    if(!run){console.error('qa:baseline --ci: workflow qa-baseline.yml did not appear within 60s.');process.exit(1)}
+    console.log(`qa:baseline --ci: watching run ${run.databaseId} (${run.url})`)
+    await new Promise((resolveExit,reject)=>{
+      // 30s polling keeps 10 parallel agents well under GitHub's 5,000/hr REST API limit.
+      const child=spawn('gh',['run','watch',String(run.databaseId),'--interval','30'],{cwd:root,stdio:'inherit'})
+      child.once('error',reject)
+      child.once('exit',()=>resolveExit())
+    })
+    const outDir=join(root,'dist/qa/baseline',`ci-${run.databaseId}`)
+    await rm(outDir,{recursive:true,force:true})
+    await mkdir(outDir,{recursive:true})
+    for(const side of ['base','head']){
+      const sideDir=join(outDir,side)
+      await mkdir(sideDir,{recursive:true})
+      execFileSync('gh',['run','download',String(run.databaseId),'-n',`baseline-${side}`,'-D',sideDir],{cwd:root,stdio:'inherit'})
+    }
+    const readSummary=async side=>{
+      const p=join(outDir,side,'summary.json')
+      return existsSync(p)?JSON.parse(await readFile(p,'utf8')):{results:[]}
+    }
+    const findResult=(sum,n)=>Array.isArray(sum.results)?sum.results.find(r=>r.name===n):undefined
+    const [baseSum,headSum]=await Promise.all([readSummary('base'),readSummary('head')])
+    let exitCode=0
+    for(const n of names){
+      const baseRes=findResult(baseSum,n)
+      const headRes=findResult(headSum,n)
+      const baseOk=baseRes?.status==='pass'
+      const headOk=headRes?.status==='pass'
+      const baseLogPath=join(outDir,'base',`${n}.log`),headLogPath=join(outDir,'head',`${n}.log`)
+      const baseLog=existsSync(baseLogPath)?await readFile(baseLogPath,'utf8'):''
+      const headLog=existsSync(headLogPath)?await readFile(headLogPath,'utf8'):''
+      console.log(`\n=== ${n} ===`)
+      console.log(`base  ${baseRes?.status??'missing'}  ${baseRes?.seconds??0}s  ${relative(root,baseLogPath)}`)
+      console.log(`head  ${headRes?.status??'missing'}  ${headRes?.seconds??0}s  ${relative(root,headLogPath)}`)
+      if(!baseOk&&!headOk){
+        const a=signature(baseLog,'/home/runner/work/zp/zp'),b=signature(headLog,'/home/runner/work/zp/zp')
+        if(a&&a===b)console.log(`Same failure on ${baseSha.slice(0,9)} and HEAD (pre-existing on ${ref}).`)
+        else{
+          console.error('Inconclusive: both failed with different errors; inspect the downloaded logs.')
+          exitCode=Math.max(exitCode,2)
+        }
+      }else if(baseOk&&!headOk){
+        console.error(`Regression: passes on ${ref} (${baseSha.slice(0,9)}), fails on HEAD.`)
+        exitCode=Math.max(exitCode,1)
+      }else if(!baseOk&&headOk){
+        console.log(`Fixed: fails on ${ref} (${baseSha.slice(0,9)}), passes on HEAD.`)
+      }else{
+        console.log('Both pass.')
+      }
+    }
+    process.exitCode=exitCode
+  }finally{cleanup()}
+  process.exit(process.exitCode??0)
+}
+
 const [name]=own
 if(own.length>1)throw Error('Pass script arguments after --')
-const manifest=JSON.parse(await readFile(join(root,'qa/scripts.json'),'utf8'))
 const entry=manifest.scripts[name]
-if(!entry){console.error(`Usage: node qa/baseline.mjs [--base ref] [--serial] <script> [-- args]\nUnknown script "${name??''}"; see pnpm qa for the list.`);process.exit(2)}
+if(!entry){console.error(`Usage: node qa/baseline.mjs [--ci] [--base ref] [--serial] <script> [-- args]\nUnknown script "${name??''}"; see pnpm qa for the list.`);process.exit(2)}
 
 // Non-timing baselines only need exclusive browser access and this tree's dist/,
 // leaving cpu/build/test slots open for other worktrees.

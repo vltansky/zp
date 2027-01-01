@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {withBrowser} from './harness.mjs'
-import {bundle,chatShell} from './mount.mjs'
+import {acceptTerms,bundle,chatShell} from './mount.mjs'
 
 // Emulate the public origin entirely in Chrome. No relay or statistics traffic leaves this test.
 const script=await bundle(`
@@ -15,6 +15,7 @@ const script=await bundle(`
 // limit. A stopped page clock is the harsher case: the ping must still go out.
 async function hiddenPing(browser){
   const page=await browser.newPage()
+  await page.addInitScript(acceptTerms)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:
@@ -47,6 +48,7 @@ async function hiddenPing(browser){
 // Without workers the page's own timer keeps the heartbeat, so its clock drives this run.
 async function outages(browser){
   const page=await browser.newPage()
+  await page.addInitScript(acceptTerms)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:
@@ -237,6 +239,7 @@ async function outages(browser){
 // when the recovery note closes the title nor keep one it already has.
 async function lostPicture(browser){
   const page=await browser.newPage()
+  await page.addInitScript(acceptTerms)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:
@@ -314,6 +317,7 @@ async function soloVisit(browser){
   }
   const open=async()=>{
     const page=await context.newPage()
+    await page.addInitScript(acceptTerms)
     page.on('pageerror',e=>errors.push(e.message))
     return page
   }

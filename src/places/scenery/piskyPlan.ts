@@ -40,11 +40,33 @@ export function approachPoint(b:Building,offset:number,depth:number):Point{
   return [x+u*(width*at+offset)-v*depth,z+v*(width*at+offset)+u*depth]
 }
 
+// The August 2016 outline includes the cantilever over the paved lane.
+// Its long edge runs along the wall from the east corner to the west.
+export const canopyId=113418389
+export const canopyPost=[-10.9,4.7,.3,.3] as const
+const canopyWall:Point[]=[[5231.14,8468.49],[5235.95,8466.49],[5248.79,8478.12],[5234.74,8483.32]]
+
 export function withPisky(city:City):City{
   const site=city.campuses?.find(c=>c.id==='w112605947'&&c.type==='marketplace')
   if(!site||Math.hypot(site.p[0][0]-5521.16,site.p[0][1]-7390.13)>1||city.areas.some(a=>a.id===-112605947))return city
   const aprons:City['areas']=[]
-  const buildings=city.buildings.map(b=>{
+  let yard=-1,hasHall=false
+  const buildings=city.buildings.map((b,i)=>{
+    if(b.id===canopyId&&b.p.length===11){
+      aprons.push({id:-b.id,type:'pedestrian',use:'forecourt',surface:'asphalt',
+        // Join both service lanes at the ends of the paved forecourt.
+        p:[canopyWall[1],[5234.3,8460.5],[5238.4,8458.8],[5245.3,8459.4],
+          [5252.4,8462.5],[5254.4,8464.1],[5259,8475],[5252,8481.32],canopyWall[2]]})
+      return {...b,p:canopyWall,levels:1,height:4.35,roof:'flat'}
+    }
+    // The larger outline includes open ground on all four sides of the
+    // blue roof beside school 103. August 2016 views in docs/places/pisky.md.
+    if(b.id===917203993&&b.type==='yes')yard=i
+    if(b.id===476610909&&b.p.length===8){
+      hasHall=true
+      return {...b,levels:4,height:15,roof:'gabled'}
+    }
+    if(b.id===112565560&&b.p.length===4)return {...b,levels:1,height:3.4,roof:'flat'}
     // Сахара, 16 August 2016. The corner entrance opens on the path
     // by the avenue. Leave the planting strip outside the long north wall.
     if(b.id===113199747&&b.p.length===18){
@@ -81,6 +103,7 @@ export function withPisky(city:City):City{
     if(b.id===112569895&&!b.colour)return {...b,colour:'#b96353'}
     return b
   })
+  if(hasHall&&yard>=0)buildings.splice(yard,1)
   for(const {id,west,east,north,south,height} of rows){
     const p=[marketPoint(west,north),marketPoint(east,north),marketPoint(east,south),marketPoint(west,south)]
     const row:Building={id,p,type:'kiosk',levels:1,roof:'flat',height}

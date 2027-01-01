@@ -304,8 +304,8 @@ export function blankError(e:{message?:string,filename?:string,lineno?:number,co
     text.match(/^(?:Uncaught )?((?:Type|Range|Reference|Syntax|Security)?Error)\b/)?.[1]??'other'
   let from='none'
   if(file)try{
-    const url=new URL(file),home=new URL(page)
-    from=url.origin!==home.origin?'foreign':url.pathname===home.pathname?'page':'own'
+    const url=new URL(file),home=new URL(page),folder=(path:string)=>path.replace(/index\.html$/,'')
+    from=url.origin!==home.origin?'foreign':folder(url.pathname)===folder(home.pathname)?'page':'own'
   }catch{from='foreign'}
   return `blank ${kind} ${from} ${Number(e.lineno)||0}:${Number(e.colno)||0}`
 }

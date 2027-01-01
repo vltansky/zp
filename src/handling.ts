@@ -32,6 +32,8 @@ export class Handling{
   natural=false
   // A timed route in free driving: its record was set with the older car.
   timed=false
+  // A drift contest in free driving: with the road tune the car never holds a slide.
+  contest=false
   private tail=0
   // Share of the tyres' grip the current bend takes, 0 to 1.
   private load=0
@@ -45,7 +47,7 @@ export class Handling{
   get bulk():Bulk|undefined{return undefined}
   get wheelbase(){return this.bulk?.wheelbase??this.tune.wheelbase}
   get tune(){return tuneOf(this.model)}
-  private get road(){return this.sport&&this.natural&&!this.timed&&!this.bulk?this.tune.road:undefined}
+  private get road(){return this.sport&&this.natural&&!this.timed&&!this.contest&&!this.bulk?this.tune.road:undefined}
   private axles=new Axles()
   downshift=false
   gear=1

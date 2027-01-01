@@ -3,6 +3,7 @@ import {saveVoiceMutes,voiceMutes} from './voiceMutes.ts'
 import {micKey,plainKey,voiceControls} from './voiceControls.ts'
 import {voiceStats} from './voiceStats.ts'
 import {telemetry} from './telemetry.ts'
+import {withTerms} from './termsGate.ts'
 import {Quaternion,Vector3,type Camera} from 'three'
 import {tr} from './i18n.ts'
 import {sound} from './radio.ts'
@@ -253,8 +254,11 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
     held=0
     if(long&&(waiting||stream))mute()
   })
-  controls.mic.onclick=async()=>{
+  controls.mic.onclick=()=>{
     if(waiting||stream)return mute()
+    withTerms('voice',()=>{void speak()},ui)
+  }
+  async function speak(){
     const context=start('talk')
     if(!context)return
     if(stats)stats.data.attempt=1

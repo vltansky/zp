@@ -5,6 +5,8 @@ import assert from 'node:assert/strict'
 import {resolvedOutlines} from '../src/outlines.ts'
 import {inside} from '../src/geography.ts'
 import type {City,Building,Point} from '../src/types.ts'
+import {footprint} from '../src/massing.ts'
+import {packedWorld} from './packedWorld.ts'
 import {surveyWorld} from './surveyWorld.ts'
 
 const data:City=surveyWorld.city
@@ -40,6 +42,24 @@ test('the sections of Volodymyra Ukraintsia 36-А stay inside its single shell',
       assert.deepEqual(resolvedOutlines([source,edited]),[source,edited])
     }
   }
+})
+
+test('Babury 10 and Yuvileinyi 81 keep both addresses without drawing the east section twice',()=>{
+  const whole=data.buildings.find(b=>b.id===6152833)!
+  const section=data.buildings.find(b=>b.id===12800385)!
+  for(const {world} of [surveyWorld,packedWorld]){
+    const west=world.city.buildings.find(b=>b.id===whole.id)!
+    const east=world.city.buildings.find(b=>b.id===section.id)!
+    assert.deepEqual([west.number,east.number],['10','81'])
+    assert.deepEqual(west.party,east.party)
+    assert.ok(Math.abs(footprint(whole).area-footprint(west).area-footprint(east).area)<.01)
+    assert.deepEqual(east.p,section.p)
+    for(const b of [east,west])assert.equal(buildingStyle(b).levels,9)
+    assert.ok(inside(-5814,3897,east.p)&&!inside(-5814,3897,west.p))
+    assert.ok(world.wall(-5814,3897,.32))
+  }
+  const moved:Building={...section,p:[[0,0],...section.p.slice(1)]}
+  assert.deepEqual(resolvedOutlines([whole,moved]),[whole,moved])
 })
 
 test('Sobornyi 156 and Dontsova 4 share just a party wall, with three lane approaches to 4',()=>{

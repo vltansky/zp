@@ -1,0 +1,12 @@
+{
+ "batch": "pisky-canopy",
+ "date": "2027-01-01",
+ "pick": "survey",
+ "source": "Панорами 16.08.2016 біля Амстору, номери кадрів у нотатці",
+ "rights": "reference only, not stored in repo",
+ "captured": "2016-08",
+ "note": "docs/places/pisky.md",
+ "items": [
+  {"way":113418389,"fact":"levels","value":1,"note":"Один поверх, високий навіс із темним кантом та нижча частина на заході."}
+ ]
+}

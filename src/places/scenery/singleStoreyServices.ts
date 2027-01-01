@@ -1,3 +1,4 @@
+import {arcade,height as arcadeHeight,paving} from '../entrances/istorychnaArcade.ts'
 import {withPeremohy24} from './peremohy24.ts'
 import {withMetaBank} from './metaBank.ts'
 import {withIstorychna22} from './istorychna22.ts'
@@ -18,11 +19,17 @@ import type {Building,City} from '../../types.ts'
 // only for verified single-storey premises that massing treats as slabs.
 export const pharmacy=163553742
 const uses=new Map<number,string>([
+  [310983661,'retail'],[99999769,'retail'], // Baburka, August 2016, docs/places/baburka.md
   [pharmacy,'retail'], // Metalurhiv 7, #333
   [901653412,'commercial'], // Verkhnia 7, #330
   [390550163,'retail'], // Avtozavodska 4, pharmacy wing
   [200241838,'retail'] // Sorochynska 9, see docs/places/chain-shops.md
 ])
+
+// Single rows on July 2016 plans and the low wing against 20-А.
+// Keep their use unknown. Use the generic hall rise from massing.ts,
+// not a stack of three or four flats inferred from footprint depth.
+const baburkaLow=new Set([430049873,200241956,434876752,200241860])
 
 // OSM 293584022 v2 (2015) was mapped as shop=supermarket without building=*.
 // The shop faces the parking aisle beside 145-Г. See docs/places/charivna-44.md.
@@ -175,6 +182,11 @@ export function withSingleStoreyServices(city:City):City{
       return {...b,type:'retail',shop:'supermarket',levels:1,roof:'flat'}
     if(b.type!=='yes')return b
     if(b.levels!==1)return molochnaHome(b)
+    if(b.height==null&&baburkaLow.has(b.id))return {...b,height:5.5}
+    if(b.id===arcade&&b.p.length===4&&!b.height){
+      areas=[...areas,...paving(b.p)]
+      return {...b,type:'retail',height:arcadeHeight,roof:'flat'}
+    }
     const type=uses.get(b.id)
     return type?{...b,type}:b
   })

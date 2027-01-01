@@ -26,3 +26,25 @@ test('the two 2016 pharmacy sites keep their one-storey wings and neighbouring n
     }
   }
 })
+
+test('Baburka keeps the six verified low roofs and their original approaches',()=>{
+  for(const [id,wall,approach] of [
+    [430049873,[-5889,2980],[-5895,2978]],
+    [200241956,[-5970,3130],[-5975,3127]],
+    [434876752,[-4183,4474],[-4187,4469]],
+    [200241860,[-5303,3517],[-5308,3514]],
+    [310983661,[-6306,2933],[-6312,2933]],
+    [99999769,[-5126,4488],[-5128,4482]]
+  ] as const){
+    const original=surveyWorld.city.buildings.find(b=>b.id===id)!
+    for(const {world} of [surveyWorld,packedWorld]){
+      const b=world.city.buildings.find(b=>b.id===id)!
+      assert.deepEqual(b.p,original.p)
+      const style=buildingStyle(b)
+      assert.equal(style.levels,1,String(id))
+      assert.ok(style.flat&&style.rise>=4.5&&style.rise<=6)
+      assert.ok(world.wall(...wall,.32))
+      assert.ok(!world.wall(...approach,1.05))
+    }
+  }
+})

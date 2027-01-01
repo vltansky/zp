@@ -1,7 +1,7 @@
-import {Face} from '../masonry.ts'
+import {Face,type Vertex} from '../masonry.ts'
 import type {BuildingHooks,Place} from './place.ts'
 import {halfDisc} from '../turnedForms.ts'
-import {fronts,rows,schoolDoor} from './scenery/piskyPlan.ts'
+import {canopyId,canopyPost,fronts,rows,schoolDoor} from './scenery/piskyPlan.ts'
 
 const white=0xece8db,zinc=0xa4a9a5,slate=0x465154,glass=0x35474e,brick=0xa35f48
 type Shell=Parameters<NonNullable<BuildingHooks['facade']>>[0]
@@ -270,7 +270,76 @@ const real:BuildingHooks={facade(c){
   return true
 }}
 
+// The east elevation faces the road. Three narrow lights above the
+// banded base are visible at the southern return of the blue roof.
+const blueRoof:BuildingHooks={shell(c){
+  const {building:{p},top,bottom,b}=c
+  if(p.length!==8)return false
+  const eave=top-2.5,cream=0xd6cdb3,blue=0x355998
+  for(let i=0;i<p.length;i++){
+    const f=wall(c,i),w=f.length,m=w/2
+    f.panel(m,bottom,w,eave-bottom,0,cream,b.paint)
+    for(const h of [1,2.3,3.6])f.panel(m,eave-13+h,w,.29,.02,0xb79578)
+    if(i===0||i===4){
+      f.poly([0,eave,0],[w,eave,0],[m,top,0],[m,top,0],cream)
+      if(i===4)for(const x of [m-.55,m+.55])f.pane(x,eave-1.76,.74,1.24,.04,5,glass)
+      continue
+    }
+    f.panel(m,eave-.33,w,.33,.03,blue)
+    // Split the ridge at the same stations as the side wall vertices.
+    const ridge=(j:number):Vertex=>{
+      const t=i<4?(p[j][1]-p[1][1])/(p[4][1]-p[1][1]):(p[j][1]-p[0][1])/(p[5][1]-p[0][1])
+      const x=((p[0][0]+p[1][0])*(1-t)+(p[4][0]+p[5][0])*t)/2-f.x
+      const z=((p[0][1]+p[1][1])*(1-t)+(p[4][1]+p[5][1])*t)/2-f.z
+      return [x*f.u+z*f.v,top,z*f.u-x*f.v]
+    }
+    f.poly([0,eave,0],[w,eave,0],ridge(i),ridge((i+1)%8),blue)
+    if(i===3)for(let k=0;k<3;k++)f.pane(1.1,eave-8.3+k*3.2,.48,1.14,.04,5,glass)
+    if(i<4){
+      const start=i===3?7:0,n=Math.round((w-start)/3)
+      for(let k=0;k<n;k++)for(let j=0;j<2;j++)
+        f.pane(start+(k+.5)*(w-start)/n,eave-5.8+j*3.25,1.43,1.5,.03,5,glass)
+    }
+  }
+  return true
+}}
+
+const schoolAnnex:BuildingHooks={facade(c){
+  const {building:{p},bottom,top,b}=c
+  if(p.length!==4)return false
+  for(let i=0;i<4;i++){
+    const f=wall(c,i),w=f.length,m=w/2
+    f.panel(m,bottom,w,top-bottom,0,0xdbd2bd,b.paint)
+    f.panel(m,top-.2,w,.2,.04,slate)
+    if(i!==2)continue
+    for(const x of [.13,.46])f.pane(x*w,top-2.72,1.83,1.68,.04,5,glass)
+    f.panel(.29*w,top-4.2,1.16,2.53,.04,0x544639)
+  }
+  return true
+}}
+
+// Plain pale walls and a dark blue fascia. No legible sign in either view.
+const forecourt:BuildingHooks={shell(c){
+  const {building:{p},bottom,top,b,ring,cap,y}=c
+  if(p.length!==4)return false
+  const low=y+3.25,blue=0x344e6a
+  cap(b,ring,low,slate)
+  for(let i=0;i<4;i++){
+    const f=wall(c,i),w=f.length,m=w/2
+    f.panel(m,bottom,w,low-bottom,0,0xc7ccca,b.paint)
+    f.panel(m,low-.19,w,.19,.03,slate)
+    if(i===0)for(const x of [m-1,m+1])f.pane(x,y+.98,1.38,1.52,.05,5,glass)
+    if(i!==1)continue
+    const [offset,d,width,depth]=canopyPost
+    f.box(m+offset,bottom,width,top-bottom-.34,d+depth/2,depth,blue,true)
+    f.box(m,low,w,top-low-.34,0,.48,0xb5bbc0,true)
+    f.box(m-2.2,top-.35,w+4.4,.35,5.84,6.36,blue,true)
+  }
+  return true
+}}
+
 export const place:Place={name:'pisky',buildings:[
+  [canopyId,forecourt],[476610909,blueRoof],[112565560,schoolAnnex],
   [1586481,classrooms],[112579543,classrooms],[372857613,real],
   [112619600,corner],[113385785,amstor],[112678890,gymnasium],[385354803,tower],
   ...rows.map(r=>[r.id,pavilion(r.roof)] as const)

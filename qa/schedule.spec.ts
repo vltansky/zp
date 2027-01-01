@@ -184,3 +184,38 @@ test('ZP_CPU_LIMIT=2 runs two cpu jobs concurrently across worktrees while drain
   buildA.p.kill()
   await buildA.done
 })
+
+test('a long-waiting exclusive job stops starving unrelated build and guard work after the drain barrier',{timeout:30000},async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'zp-starve-'))
+  t.after(()=>rmSync(dir,{force:true,recursive:true}))
+  const runner=resolve('qa/schedule.mjs')
+  const env={...process.env,TMPDIR:dir,TEMP:dir,TMP:dir,ZP_CPU_LIMIT:'2',ZP_EXCLUSIVE_BARRIER_MS:'250',ZP_SCHEDULE_SQLITE:'1'}
+  function start(name:string,kind:string,wait='60',code='console.error("ready");setTimeout(()=>{},30000)'){
+    const cwd=join(dir,name)
+    mkdirSync(cwd,{recursive:true})
+    const p=spawn(process.execPath,[runner,kind,'-e',code],{cwd,env:{...env,ZP_WAIT:wait}})
+    t.after(()=>{if(p.exitCode===null&&p.signalCode===null)p.kill()})
+    let output=''
+    p.stderr.on('data',s=>output+=s)
+    const done=once(p,'close').then(([code])=>code)
+    async function see(text:string){
+      while(!output.includes(text)){
+        assert.ok(p.exitCode===null&&p.signalCode===null,output)
+        await new Promise(r=>setTimeout(r,20))
+      }
+    }
+    return {p,done,see}
+  }
+  const holder=start('tree-a','cpu')
+  await holder.see('ready')
+  const excl=start('tree-b','exclusive','60','console.error("excl-ran");process.exit(0)')
+  await excl.see('waiting')
+  // Wait past the 250ms drain barrier: a build in another worktree must NOT starve behind waiting exclusive.
+  await new Promise(r=>setTimeout(r,350))
+  assert.equal(await start('tree-c','build','2','process.exit(0)').done,0)
+  assert.equal(await start('tree-d','guard','2','process.exit(0)').done,0)
+  holder.p.kill()
+  await holder.done
+  await excl.see('excl-ran')
+  assert.equal(await excl.done,0)
+})

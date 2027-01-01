@@ -15,6 +15,7 @@ import {chatHistory,chatLocation,historyPath,record} from './history.js'
 import {modPaths,moderate} from './mod.js'
 import {recall} from './memory.js'
 import {defaultWatch,watched} from './watch.js'
+import {Rally} from './rally.js'
 export {Requests} from './requests.js'
 export {ChatHistory} from './history.js'
 export {CityMemory} from './memory.js'
@@ -95,13 +96,13 @@ const poseTick=25
 // approaching from across the city already has a pose. Followers keep a host
 // out to 220 m, so traffic snapshots reach a little farther.
 const near=300,farTicks=2000/poseTick,crowdReach=260
-const midTicks=200/poseTick,choiceTicks=500/poseTick,scoreTicks=10000/poseTick
+const midTicks=200/poseTick,choiceTicks=500/poseTick,scoreTicks=10000/poseTick,rallyTicks=100/poseTick
 // A name outlives its connection this long, so a dropped player returns as themselves.
 const nameTime=600000,nameLimit=2000,recentChat=1800000
 const close=(a,b,reach)=>!!a&&!!b&&Math.hypot(a.x-b.x,a.z-b.z)<reach
 
 // One in-memory roster. After a restart everyone reconnects, and CityMemory
-// gives back names, mutes and bans. Damage, reports and the fireworks are lost.
+// gives back names, mutes and bans. Damage, reports, the fireworks and a rally are lost.
 const legacy=new Set(['lamp','tree','sign','bench','board','hedge','bin','fence'])
 const supports=(p,hit)=>p.damage===2||p.damage===1&&legacy.has(hit.kind)
 export class City {
@@ -111,6 +112,7 @@ export class City {
   launchers=new Map()
   damage=new Map()
   show=undefined
+  rally=new Rally(this)
   damageEvent(event){
     const raw=JSON.stringify(event)
     for(const [socket,p] of this.peers)if(event.type==='repair'?p.damage:supports(p,event))this.send(socket,raw)
@@ -230,13 +232,13 @@ export class City {
       this.joins.set(source,entry)
       const city=this.city=Number(number)
       const {name,key}=this.identify(held,socket,now,prefixOf(city))
-      const peer={name,key,source,address,since:now,voiceV2:this.chat&&params.get('voice')==='2',managed:params.get('host')==='1',leaps:[],fakes:[],reported:new Set(),stream:params.get('stream')==='1',fireworks:params.get('fireworks')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
+      const peer={name,key,source,address,since:now,voiceV2:this.chat&&params.get('voice')==='2',managed:params.get('host')==='1',leaps:[],fakes:[],reported:new Set(),stream:params.get('stream')==='1',fireworks:params.get('fireworks')==='1',rally:params.get('rally')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
       for(const [key,until] of this.mutes)if(until<=now)this.mutes.delete(key)
       peer.quiet=this.mutes.get(source)
       peer.nonick=this.nonicks?.get(source)
       const roster=this.roster(now)
       // Only clients that opt in may send paired frames. Keep older clients at 100 ms.
-      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,voice:this.chat,...peer.voiceV2&&{voiceV2:true},rate:100,resume:key,reports:true,scores:true,styles:true,...this.proven&&{badges:true,moderation:true},cities:true,...city>1&&{city},...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
+      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,voice:this.chat,...peer.voiceV2&&{voiceV2:true},rate:100,resume:key,reports:true,scores:true,styles:true,...this.proven&&{badges:true,moderation:true},cities:true,...city>1&&{city},...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.rally&&{rally:true,rallyNow:now,rallyState:this.rally.hello(now,name)},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
       this.broadcast({type:'join',name})
       this.peers.set(socket,peer)
       // Stop the timer with the last socket so an empty room can be evicted.
@@ -282,6 +284,7 @@ export class City {
   flush(){
     const now=Date.now(),wide=++this.ticks%farTicks===0
     if(this.ticks%scoreTicks===0)this.tally()
+    if(this.ticks%rallyTicks===0)this.rally.tick(now)
     for(const [s,p] of this.peers)if(now-p.last>30000)this.drop(s,dropReason.idle_timeout)
     if(wide&&this.damage.size){
       const players=[...this.peers.values()].map(p=>p.pose).filter(Boolean)
@@ -388,6 +391,7 @@ export class City {
       p.pose={...event,jump}
       p.raw=JSON.stringify({...p.pose,name:p.name})
       p.fresh=p.stale=p.warm=true
+      this.rally.pose(p,now)
       if(traffic)this.traffic(socket,p,traffic,allow)
     }else if(event.type==='fireworks-request'){
       if(galaWindow(now)||overlapsGala(now+countdown)||!p.fireworks||p.pose?.model!==-1||!close(p.pose,{x:launchStand[0],z:launchStand[1]},launchReach+1))return
@@ -408,6 +412,9 @@ export class City {
       this.launchers.set(ip,this.show.starts+showDuration+launcherCooldown)
       const raw=JSON.stringify(this.show)
       for(const [target,peer] of [...this.peers])if(peer.fireworks)this.send(target,raw)
+    }else if(event.type==='rally-request'){
+      // A few taps in a row are a person. Anything more is dropped without an answer.
+      if(allow(p.calls??=[],6,10000))this.rally.request(socket,p,event,now)
     }else if(event.type==='fireworks'){
       // The relay chooses the show time. Clients can only request one.
       return

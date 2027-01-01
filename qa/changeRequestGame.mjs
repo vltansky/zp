@@ -2,6 +2,7 @@ import {useTestMicrophone} from './testMicrophone.mjs'
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {withBrowser,openGame} from './harness.mjs'
+import {acceptTerms} from './mount.mjs'
 
 // The built game in Chrome: I and gamepad R3 copy the 3D view, open text by default or record from a fake microphone and send
 // to a stubbed relay; A sends, B cancels. Usage: node qa/changeRequestGame.mjs [screenshot folder]
@@ -15,7 +16,7 @@ await withBrowser(async browser=>{
       await route.fulfill({status:201,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'{"ok":true,"id":'+posts.length+'}'})
     }),
     // A standard pad whose buttons the test holds and releases.
-    init:[useTestMicrophone,()=>{
+    init:[useTestMicrophone,acceptTerms,()=>{
       const held=new Set()
       window.pad={press(i){held.add(i)},release(i){held.delete(i)}}
       navigator.getGamepads=()=>[{id:'QA pad',index:0,mapping:'standard',connected:true,timestamp:performance.now(),axes:[0,0,0,0],

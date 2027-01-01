@@ -74,13 +74,16 @@ async function serve(event){
 }
 
 // Keep navigations network-first. Never cache the HTML across game releases.
+// The host sends the short address through two redirects, so ask for the file.
 async function launch(request){
+  const url=new URL(request.url)
+  const address=scope+'index.html'+url.search
   let busy=false
   // A busy host's own error page has no way back, so ask again, then offer one.
   for(const delay of [600,1800,0]){
     let response
     // Ask the network past a page the browser kept from an earlier visit.
-    try{response=await fetch(request,{cache:'reload'})}
+    try{response=await fetch(address,{cache:'reload',redirect:'manual'})}
     catch{busy=false;break}
     if(response.status!==429&&response.status<500)return response
     busy=true
@@ -108,7 +111,7 @@ async function launch(request){
 self.addEventListener('fetch',event=>{
   const {request}=event
   if(request.mode==='navigate'){
-    const path=request.url.split('?')[0]
+    const path=request.url.split(/[?#]/)[0]
     if(request.method==='GET'&&(path===scope||path===scope+'index.html'))event.respondWith(launch(request))
     return
   }
