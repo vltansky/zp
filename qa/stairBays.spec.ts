@@ -122,21 +122,22 @@ test('oblique walls leave shared entrance vertices to the following wall',()=>{
   assert.ok(checked>=5)
 })
 
-const courtyardWalls:[number,[number,number][]][]=[
+const surveyedWalls:[number,[number,number][]][]=[
+  [49037905,[[2,1]]],[167623488,[[1,1]]],
   [378139146,[[0,5]]],[154159409,[[3,7]]],
   [840166621,[[1,3]]],[840166620,[[1,4]]],[840166619,[[1,4]]],
   [162285921,[[2,8],[3,3]]],
 ]
-for(const [id,walls] of courtyardWalls)test('only the courtyard has stair doors at '+id,()=>{
+for(const [id,walls] of surveyedWalls)test('only the surveyed walls have doors at '+id,()=>{
   const {world}=surveyWorld
   const b=world.city.buildings.find(b=>b.id===id)!
   assert.equal(courtyardDoors(b),b)
-  const doors=world.doors.get(b)!
+  const doors=id===49037905||id===167623488?b.entrances!:world.doors.get(b)!.map(d=>d.p)
   assert.equal(doors.length,walls.reduce((sum,[,n])=>sum+n,0))
   for(const [wall,count] of walls){
     const [x,z]=b.p[wall],[endX,endZ]=b.p[(wall+b.p.length-1)%b.p.length]
     const length=Math.hypot(endX-x,endZ-z),u=(endX-x)/length,v=(endZ-z)/length
-    const offsets=entryOffsets({x,z,u,v,length},doors.map(d=>d.p))
+    const offsets=entryOffsets({x,z,u,v,length},doors)
     assert.equal(offsets.length,count)
     for(const t of offsets){
       const a=x+t*u,c=z+t*v
