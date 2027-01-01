@@ -29,7 +29,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest]
-        order: ['early1 late1', 'late1 early1', 'early2']
+        order: ['earlysoft1', 'latesoft1', 'earlysoft2', 'latesoft2', 'earlysoft3', 'latesoft3', 'late1', 'late2', 'late3']
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     defaults: {run: {shell: bash}}

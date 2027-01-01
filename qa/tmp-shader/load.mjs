@@ -13,6 +13,7 @@ for(const name of process.argv.slice(2)){
     page.setDefaultTimeout(150000)
     page.on('pageerror',e=>console.log('PAGEERROR',String(e).slice(0,200)))
     await page.route(u=>u.hostname!=='127.0.0.1',r=>r.abort())
+    if(/soft/.test(name))await page.addInitScript(()=>{for(const K of [HTMLCanvasElement,OffscreenCanvas]){const g=K.prototype.getContext;K.prototype.getContext=function(k,o){return k==='2d'?g.call(this,k,{...o,willReadFrequently:true}):g.call(this,k,o)}}})
     await page.addInitScript(()=>{
       Object.defineProperty(Navigator.prototype,'webdriver',{get:()=>false});try{localStorage.setItem('zp-lang','uk')}catch{}
       window.E=[];window.n={};window.L=0;const P=WebGL2RenderingContext.prototype,now=()=>Math.round(performance.now()),pct=()=>document.querySelector('.loadTrack span')?.textContent
@@ -27,10 +28,10 @@ for(const name of process.argv.slice(2)){
       window.LT=[];new PerformanceObserver(l=>{for(const e of l.getEntries())if(e.duration>1000)LT.push([Math.round(e.startTime),Math.round(e.duration)])}).observe({entryTypes:['longtask']})
       let last;setInterval(()=>{const q=pct();if(q&&q!==last){last=q;E.push([now(),q])}},20)
     })
-    await page.goto(`http://127.0.0.1:${s.address().port}/zp/?shaders=${name.replace(/\d$/,'')}`,{waitUntil:'domcontentloaded'})
+    await page.goto(`http://127.0.0.1:${s.address().port}/zp/?shaders=${name.replace(/(soft)?\d$/,'')}`,{waitUntil:'domcontentloaded'})
     await page.locator('#lobby .open .go').waitFor();await page.mouse.move(300,200);await page.mouse.move(320,210);await page.waitForTimeout(500)
     for(const q of ['#lobby .open .go','.skyFoot .go']){await page.locator(q).waitFor();await page.evaluate(q=>document.querySelector(q).click(),q);console.log('clicked',q,await page.evaluate(()=>Math.round(performance.now())))}
-    await page.waitForFunction(()=>'ready' in document.getElementById('loading').dataset,null,{timeout:240000})
+    await page.waitForFunction(()=>'ready' in document.getElementById('loading').dataset,null,{timeout:420000})
     console.log('SYNC',name,JSON.stringify(await page.evaluate(()=>[T,LT,C,CS,Object.fromEntries(Object.entries(SP).map(([k,v])=>[k,v.sort((a,b)=>a-b)[v.length>>1]+'/'+v.at(-1)+' n'+v.length]))])))
     console.log('RESULT',name,JSON.stringify(await page.evaluate(()=>[Math.round(performance.now()),E,n])))
   }catch(e){console.log('ERR',name,String(e).slice(0,300),JSON.stringify(await page?.evaluate(()=>[Math.round(performance.now()),E,n,T,LT,S.slice(0,60)]).catch(String)))}
