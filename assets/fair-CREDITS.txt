@@ -1,0 +1,9 @@
+fair-goods.glb: scanned goods of the City Day fair from Poly Haven,
+https://polyhaven.com. License: CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+Models: wicker_basket_02, antique_ceramic_vase_01, jug_01,
+food_apple_01, food_pears_asian_01, food_pomegranate_01, lemon,
+yellow_onion, sweet_potato, croissant, hamburger_buns, wooden_bowl_02,
+wooden_cutting_board, ceramic_vase_01, ceramic_vase_02, carrot_cake.
+Reduced to two levels of detail and packed into one atlas by data/fair_goods.mjs.
+fair-thatch.webp, fair-thatch-n.webp: thatch_roof_angled from Poly Haven, CC0 1.0,
+turned grey and brightened; the game tints it.

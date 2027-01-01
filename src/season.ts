@@ -3,7 +3,7 @@
 // lights, so summer keeps its own programs and pays nothing for the snow. The
 // menu switches by opening the same spot again.
 import {asked as cityDayAsked,cityDay} from './cityDay/mode.ts'
-import {spot as fairSpot} from './cityDay/plan.ts'
+import {length as fairLength,spot as fairSpot} from './cityDay/plan.ts'
 
 export type Season='summer'|'winter'
 /** What a player sees who has never chosen. The one line to flip for a holiday. */
@@ -34,7 +34,7 @@ export function keepSpot(spot:Spot){
 }
 /** Open the other season on the same spot. */
 export function switchSeason(next:Season,spot?:Spot){
-  if(next===season&&!cityDay)return
+  if(next===season)return
   try{
     localStorage.setItem(key,next)
   }catch{/* Private mode: the address below still carries the choice. */}
@@ -45,15 +45,31 @@ export function switchSeason(next:Season,spot?:Spot){
   url.hash=''
   location.replace(url)
 }
-/** Open the City Day fair, on foot just inside its barriers. The season chosen before
+/** Open the City Day fair, on foot, just inside its barriers. The season chosen before
  * stays saved for the ordinary city. */
-export function openFair(){
+export function openFair(from?:Spot){
   if(cityDay)return
-  const {x,z,u,v}=fairSpot('park',27,-1)
+  // Whoever is at the embankment already stays near that spot.
+  let s=27
+  if(from)for(let k=27,best=90;k<fairLength.park-30;k+=4){
+    const p=fairSpot('park',k,-1),d=Math.hypot(p.x-from.x,p.z-from.z)
+    if(d<best){best=d;s=k}
+  }
+  const {x,z,u,v}=fairSpot('park',s,-1)
   keepSpot({x,z,yaw:Math.atan2(u,-v),foot:true})
   const url=new URL(location.href)
   url.searchParams.delete('season')
   url.searchParams.set('fair','1')
+  url.hash=''
+  location.replace(url)
+}
+/** Back to the ordinary city in the season chosen before. */
+export function leaveFair(spot:Spot){
+  keepSpot(spot)
+  const url=new URL(location.href),saved=read()
+  url.searchParams.delete('fair')
+  // A named season also keeps the October fair from opening again at once.
+  url.searchParams.set('season',known(saved)?saved:defaultSeason)
   url.hash=''
   location.replace(url)
 }

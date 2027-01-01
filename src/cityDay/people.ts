@@ -3,7 +3,7 @@ import type {World} from '../geography.ts'
 import {random} from '../geography.ts'
 import {pedestrianLimit,type FootTraffic,type Person} from '../footTraffic.ts'
 import {castSeed,customer} from '../games/customers.ts'
-import {cafes,counter,grills,lanes,length,spot,stalls,stands,type Side} from './plan.ts'
+import {cafeBench,cafes,cafeTables,counter,grills,lanes,length,spot,stalls,stands,taken,type Side} from './plan.ts'
 import {throngRoom} from './mode.ts'
 
 // The visitors. The nearest are drawn with faces like any passer-by, the rest
@@ -11,6 +11,8 @@ import {throngRoom} from './mode.ts'
 // players: everyone sees a crowd of their own.
 type Stroller={person:Person;side:Side;s:number;out:number;dir:1|-1}
 const pace=.85,from=14
+/** A seated body is placed by its feet, this far in front of the seat. */
+const sitting=.3
 
 export function visitors(w:World,foot:FootTraffic){
   const r=random(1770),all:Person[]=[],strollers:Stroller[]=[]
@@ -41,9 +43,24 @@ export function visitors(w:World,foot:FootTraffic){
       }
       continue
     }
+    // A seller in each window.
+    if(it.kind==='hut')for(const u of [-1,1])stand('river',it.s+u*it.half/2+.15,it.out-it.depth+.85,(r()-.5)*.3,castSeed(8100+i*59+u*23,{woman:true}))
     for(let k=0;k<4;k++)stand('river',it.s-it.half*.6+k*it.half*.4+r()*.3,it.out-it.depth*1.6-1.1-r()*.5,Math.PI+(r()-.5)*.6,8300+i*211+k*47)
   }
   for(const [i,c] of cafes.entries())if(i%2)for(let k=0;k<3;k++)stand('river',c.s-1+k,c.out-c.size/2-.9-r()*.3,r()*6.28,9400+i*73+k*41)
+  // Two of three places at the tables are taken.
+  for(const [i,c] of cafes.entries())for(const [j,t] of cafeTables.entries())for(const u of [-.55,.55])for(const v of [-1,1]){
+    if(!taken(c.s,t.x,t.z,u,v)||share<1&&(i+j)%2)continue
+    const p=spot('river',c.s,c.out),x=t.x+u,z=t.z+v*(cafeBench-sitting),cos=Math.cos(p.yaw),sin=Math.sin(p.yaw)
+    const w=person(p.x+cos*x+sin*z,p.z-sin*x+cos*z,p.yaw+(v>0?Math.PI:0),12400+i*311+j*53+(u>0?17:0)+(v>0?7:0))
+    w.seated=true;w.waiting=9000
+  }
+  // Singers on the stage.
+  const stage=stands.find(s=>s.kind==='stage')!
+  for(let k=0;k<3;k++){
+    const w=stand('river',stage.s+(k-1)*1.3,stage.out+.2,(k-1)*-.15,castSeed(15100+k*77,{woman:k!==1}),true)
+    w.y+=.49
+  }
   for(const [i,g] of grills.entries())stand(g.side,g.s,g.out+.75,(r()-.5)*.4,castSeed(9900+i*59,{cap:i%2>0}))
   const walking=Math.max(0,room-all.length)
   for(let i=0;i<walking;i++){

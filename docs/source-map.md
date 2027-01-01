@@ -44,7 +44,7 @@
 | Дождь, лужи, гроза | `src/rain.ts`, `src/wetness.ts`, `src/storm.ts` |
 | Флаги, направление ветра | `src/flagCloth.ts`, `src/breeze.ts` |
 | Зима, снег, новогодние украшения | `src/season.ts`, `src/snowCover.ts`, `src/newYear/plan.ts` |
-| Ярмарка на День города, `?fair` | `src/cityDay/plan.ts`, `src/cityDay/index.ts`, `src/cityDay/people.ts` |
+| Ярмарка на День города, `?fair` | `src/cityDay/plan.ts`, `src/cityDay/index.ts`, `src/cityDay/play.ts`, `src/cityDay/hint.ts`, `src/cityDay/people.ts` |
 | Подсказка о новой версии во время игры | `src/newRelease.ts`, `src/districtPacks.ts` |
 | Английский текст и выбор языка | `src/i18n.ts`, `src/en.ts`, `src/en/`, `src/enStart.ts`, `speak()` в `src/previewClient.js` |
 | Звук и радио | `src/citySound.ts`, `src/soundField.ts`, `src/soundScene.ts`, `src/radio.ts` |

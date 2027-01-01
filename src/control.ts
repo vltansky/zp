@@ -75,7 +75,7 @@ import {telemetry} from './telemetry.ts'
 import {drivingPrompt,hintMode,keyHints} from './keyHints.ts'
 import {bindings,escapeAction,forecasts,gestures,links,lookScale,presets,savedLook,saveLook,seasons,sensitivity,tabs,winterNames,winterPresets,type Tab} from './pauseMenu.ts'
 import {cityDay} from './cityDay/mode.ts'
-import {keepSpot,openFair,season,switchSeason,winter,type Season} from './season.ts'
+import {keepSpot,leaveFair,openFair,season,switchSeason,winter,type Season} from './season.ts'
 import {clamp,distance} from './geography.ts'
 import type {Operator} from './games/types.ts'
 import {fullscreenLabel,fullscreenSupported,platform,shortcutHint,showFullscreenButton,toggleFullscreen} from './fullscreen.ts'
@@ -406,13 +406,13 @@ export class Controls{
     <div class="panes">
     <section role="tabpanel" id="pane-world" aria-labelledby="tab-world"><h3>${tr('Сезон, погода й час')}</h3>
     <div class="worldTop"><div class="clockPick"><output id="weatherClock"></output><input id="hour" type="time" aria-label="${tr('Точний час')}"></div>
-    <div class="chips" id="seasons">${seasons.map(([id,pic,name])=>'<button data-season="'+id+'" aria-pressed="'+(id===(cityDay?'fair':season))+'">'+icon(pic)+name+'</button>').join('')}</div></div>
+    <div class="chips" id="seasons">${seasons.map(([id,pic,name])=>'<button data-season="'+id+'" aria-pressed="'+(id===season)+'">'+icon(pic)+name+'</button>').join('')}</div></div>
     <input id="time" type="range" aria-label="${tr('Час доби')}" min="0" max="23.983333333333334" step="any" value="${sky.hour}">
     <div class="chips" id="presets">${(winter?winterPresets:presets).map(([name,h])=>'<button data-hour="'+h+'">'+name+' <small>'+clock(h)+'</small></button>').join('')}</div>
     <div class="chips" id="forecasts" role="group" aria-label="${tr('Погода й атмосфера')}">${forecasts.map(([id,pic,name])=>[id,...(winter&&winterNames[id]||[pic,name])]).map(([id,pic,name])=>'<button data-weather="'+id+'" aria-pressed="false">'+icon(pic)+name+'</button>').join('')}</div>
     <select id="weather" hidden aria-label="${tr('Погода')}">${forecasts.map(([id,,name])=>'<option value="'+id+'">'+name+'</option>').join('')}</select></section>
     <section role="tabpanel" id="pane-places" aria-labelledby="tab-places"><h3>${tr('Місця')}</h3>
-    <div class="actions"><button id="openMap">${icon('map')}${tr('Мапа міста')}<kbd>Shift+M</kbd></button><button id="openSearch">${icon('search')}${tr('Пошук адреси')}<kbd>/</kbd></button><button id="openFinds">${icon('eye')}${tr('Цікаві місця')}</button><button id="goHome">${icon('walk')}${tr('Додому')}</button><button id="firstTrip">${icon('star')}${tr('Мій маршрут')}</button><button id="tour">${icon('play')}${tr('Автопроліт містом')}</button></div>
+    <div class="actions"><button id="openMap">${icon('map')}${tr('Мапа міста')}<kbd>Shift+M</kbd></button><button id="openSearch">${icon('search')}${tr('Пошук адреси')}<kbd>/</kbd></button><button id="openFair">${icon('tent')}${cityDay?tr('Піти з ярмарку'):tr('Ярмарок на День міста')}</button><button id="openFinds">${icon('eye')}${tr('Цікаві місця')}</button><button id="goHome">${icon('walk')}${tr('Додому')}</button><button id="firstTrip">${icon('star')}${tr('Мій маршрут')}</button><button id="tour">${icon('play')}${tr('Автопроліт містом')}</button></div>
     <h4>${tr('Перейти до місця')}</h4><div class="grid" id="travel"></div>
     <h4>${tr('Швидкі ракурси')}</h4><div class="grid" id="views"></div></section>
     <section role="tabpanel" id="pane-transport" aria-labelledby="tab-transport"><h3>${tr('Транспорт і камера')}</h3>
@@ -1373,10 +1373,10 @@ export class Controls{
       paint();resize()
     }
     for(const b of el('presets').querySelectorAll<HTMLButtonElement>('button'))b.onclick=()=>{time.valueAsNumber=Number(b.dataset.hour);lighting();telemetry?.used('hour',b.dataset.hour)}
+    el('openFair').onclick=()=>{telemetry?.used('fair',cityDay?'leave':'open');if(cityDay)leaveFair({x:player.x,z:player.z,yaw:player.yaw});else openFair()}
     for(const b of el('seasons').querySelectorAll<HTMLButtonElement>('button'))b.onclick=()=>{
       telemetry?.used('season',b.dataset.season)
-      if(b.dataset.season==='fair')openFair()
-      else switchSeason(b.dataset.season as Season,{x:player.x,z:player.z,yaw:player.yaw})
+      switchSeason(b.dataset.season as Season,{x:player.x,z:player.z,yaw:player.yaw})
     }
     for(const b of el('forecasts').querySelectorAll<HTMLButtonElement>('button'))b.onclick=()=>{el<HTMLSelectElement>('weather').value=b.dataset.weather!;lighting();telemetry?.used('weather',b.dataset.weather)}
     el<HTMLSelectElement>('language').onchange=e=>{

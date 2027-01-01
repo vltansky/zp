@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {asked} from '../src/cityDay/mode.ts'
 import {cafes,fairBarriers,gates,grills,lanes,length,openRoads,spot,stalls,stands,type Side} from '../src/cityDay/plan.ts'
+import {fairAway} from '../src/cityDay/hint.ts'
+import {offers,slideAt,slideTime} from '../src/cityDay/offers.ts'
 import {distance,nearest} from '../src/geography.ts'
 import {pickSeason} from '../src/season.ts'
 import {lanesFor} from '../src/trafficLanes.ts'
@@ -72,4 +74,29 @@ test('the middle of both carriageways stays walkable past the barriers',()=>{
   }
   assert.equal(gates.length,12)
   for(const g of grills)for(const [out] of lanes)assert.ok(Math.abs(g.out-out)>.45,'visitors walk through the grill at '+g.s)
+})
+
+test('most stalls offer something, and a visitor can stand where they do',()=>{
+  const all=offers()
+  assert.ok(all.length>(stalls.length+grills.length)*.8,String(all.length))
+  for(const o of all){
+    assert.ok(!world.wall(o.x,o.z,.32)&&!world.wet(o.x,o.z))
+  }
+  assert.ok(all.some(o=>o.balloons))
+})
+
+test('the bouncy slide goes up, over and down to the ground without a jump',()=>{
+  let before=slideAt(0),top=0
+  for(let t=0;t<=slideTime;t+=1/60){
+    const at=slideAt(t)
+    assert.ok(Math.hypot(at.x-before.x,at.y-before.y,at.z-before.z)<.14,'jump at '+t.toFixed(2))
+    top=Math.max(top,at.y);before=at
+  }
+  assert.ok(top>2.8&&slideAt(slideTime).y===0)
+})
+
+test('the hint knows who has come to the embankment',()=>{
+  const {x,z}=spot('park',120,2)
+  assert.ok(fairAway(x,z)<15)
+  assert.ok(fairAway(0,0)>260)
 })

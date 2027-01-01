@@ -78,6 +78,7 @@ import {optics} from './optics.ts'
 import {local} from './localExposure.ts'
 import {parseView} from './photoView.ts'
 import {cityDay} from './cityDay/mode.ts'
+import {fairHint} from './cityDay/hint.ts'
 import {seasonSpot,winter} from './season.ts'
 import {askSpawn,facing,playsSolo} from './spawnStreets.ts'
 import {watchReleases} from './newRelease.ts'
@@ -733,9 +734,12 @@ async function start(){
   const portals=townPortals(ui,calm,()=>games.running)
   let finds:ReturnType<typeof import('./discover/index.ts').discover>|undefined
   const pin=goalBeacon(scene,world,calm,group=>optic.compileAsync(group,sky.quality))
-  const pastimes=new Pastimes(ui,{foot,carAt:(x,z,y)=>traffic.carAt(x,z,.03,undefined,y),still:{world,obstacle:scenery},compile:g=>optic.compileAsync(g,sky.quality),cars:()=>fleet&&garageFleet.choices,
+  const fairThings=new T.Group(),fairPlay=cityDay?new (await import('./cityDay/play.ts')).FairPlay(ui,fairThings,foot,g=>optic.compileAsync(g,sky.quality)):undefined
+  const pastimes=new Pastimes(ui,{foot,fair:fairPlay,carAt:(x,z,y)=>traffic.carAt(x,z,.03,undefined,y),still:{world,obstacle:scenery},compile:g=>optic.compileAsync(g,sky.quality),cars:()=>fleet&&garageFleet.choices,
     party,fireworks:p=>fireworks?.deed(p)??party?.deed(p),traffic:(x,y,z)=>y-world.ground(x,z,y)<2.4&&(traffic.obstacle(x,z,.03,undefined,y)||trams.obstacle(x,z,.03))})
+  pastimes.group.add(fairThings)
   scene.add(pastimes.group)
+  const hintFair=fairHint(ui,()=>ui.paused||ui.photo.active||games.running||ui.overlook.active||document.body.classList.contains('clean')||!!document.getElementById('loading'))
   // Everything else in the scene is static between streaming updates.
   // Boats follow the wall clock, so everyone sees the same river. Fixed
   // captures freeze them and other QA runs start from zero.
@@ -1183,6 +1187,8 @@ async function start(){
       gestures??=gesturePose(pedestrian.body)
       gestures.apply(ui.gesture.move,ui.paused?0:dt)
     }
+    fairPlay?.frame(ui.paused?0:dt,now)
+    hintFair(dt)
     party?.frame(pedestrian?.body)
     const crashFx=!calm&&!sky.reduced&&sky.quality>0&&!photo.active&&!overlook
     tracks.update(p,ui.paused?0:dt,slippery(sky.weather))

@@ -51,6 +51,11 @@ export const stalls:readonly Stall[]=[
 
 /** Big beer-garden tents with peaked roofs, tables on the road in front. */
 export const cafes=Array.from({length:9},(_,i)=>({s:22+i*8.4,out:4.4,size:6.6,tints:i%3===2?[green,green]:i%3?[yellow,yellow]:[yellow,0x2f7fc0]}))
+/** Tables under a cafe roof, in its own frame, and how far its benches stand. */
+export const cafeTables=[-1.8,1.8].flatMap(x=>[-1.3,1.3].map(z=>({x,z}))),cafeBench=.64
+export const fairVenue='Ярмарок'
+/** Places at the tables where visitors already sit: about two of three. */
+export const taken=(s:number,x:number,z:number,u:number,v:number)=>Math.abs(Math.sin(s*12.9+x*7.1+z*3.7+u*5.3+v*2.1)*43758.5)%1<.64
 export const grills=[...cafes.filter((_,i)=>i%2===0).map(c=>({side:'river' as Side,s:c.s+4.2,out:.85})),
   {side:'park' as Side,s:209,out:2.6},{side:'river' as Side,s:293,out:2.4},{side:'river' as Side,s:320,out:2.4}]
 
