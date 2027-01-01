@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {test} from 'node:test'
-import {listSweeps,needsGuardCheck,needsMobileCheck,packShards} from './ciShard.mjs'
+import {listSweeps,needsGuardCheck,needsMobileCheck,packShards,planSpecShards,resolveGuardMode,resolveScriptsOverride} from './ciShard.mjs'
 
 test('packShards balances heaviest scripts across bounded buckets deterministically',()=>{
   assert.deepEqual(packShards([],6),[])
@@ -59,6 +59,37 @@ test('needsGuardCheck skips T0 and pure relay/CI-plumbing edits, runs on game/bu
   assert.equal(needsGuardCheck('T1',['src/multiplayer.ts']),true)
   assert.equal(needsGuardCheck('T2',['qa/guard.mjs']),true)
   assert.equal(needsGuardCheck('T2',['build.mjs']),true)
+})
+
+test('resolveGuardMode uses smoke for non-3D T1, full for 3D/unknown T1, and locks full on T2',()=>{
+  assert.equal(resolveGuardMode('T0',['src/places/mayak.ts']),'none')
+  assert.equal(resolveGuardMode('T1',['relay/server.ts']),'none')
+  assert.equal(resolveGuardMode('T1',['src/multiplayer.ts','src/chatDelivery.ts','src/main.ts']),'smoke')
+  assert.equal(resolveGuardMode('T1',['src/radio.ts','src/lobby.ts','src/styles/lobby.css']),'smoke')
+  assert.equal(resolveGuardMode('T1',['src/places/mayak.ts','src/places/ukraina.ts']),'full')
+  assert.equal(resolveGuardMode('T1',['src/ukraina.ts']),'full')
+  assert.equal(resolveGuardMode('T1',['src/multiplayer.ts'],'full'),'full')
+  assert.equal(resolveGuardMode('T1',['src/ukraina.ts'],'smoke'),'smoke')
+  // T2 cannot be downgraded to smoke.
+  assert.equal(resolveGuardMode('T2',['src/renderer.ts'],'smoke'),'full')
+  assert.equal(resolveGuardMode('T2',['src/multiplayer.ts','src/foliage.ts'],'auto'),'full')
+  assert.throws(()=>resolveGuardMode('T1',['src/main.ts'],'bogus'),/Unknown --guard mode/)
+})
+
+test('planSpecShards scales 1..3 shards by spec count',()=>{
+  assert.deepEqual(planSpecShards(0,false),[])
+  assert.deepEqual(planSpecShards(25,true),['1/1'])
+  assert.deepEqual(planSpecShards(150,true),['1/2','2/2'])
+  assert.deepEqual(planSpecShards(890,true),['1/3','2/3','3/3'])
+})
+
+test('resolveScriptsOverride validates names and supports none',()=>{
+  const scripts=new Map([['chatDelivery',{}],['peerCrowd',{}],['manualOnly',{manual:true}]])
+  assert.equal(resolveScriptsOverride('',scripts),null)
+  assert.deepEqual(resolveScriptsOverride('none',scripts),[])
+  assert.deepEqual(resolveScriptsOverride('chatDelivery,peerCrowd,chatDelivery',scripts),['chatDelivery','peerCrowd'])
+  assert.throws(()=>resolveScriptsOverride('chatDelivery,nonexistent',scripts),/Unknown or manual/)
+  assert.throws(()=>resolveScriptsOverride('manualOnly',scripts),/Unknown or manual/)
 })
 
 test('ciShard CLI prints valid JSON for --all-sweeps',()=>{

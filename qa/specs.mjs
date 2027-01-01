@@ -97,11 +97,14 @@ async function execute(selected,verbose,first,finished,seed){
 }
 
 if(import.meta.main){
-  const flags=new Set(process.argv.slice(2).filter(arg=>/^--(?:audit|dry|fresh|near|verbose|shuffle=\d+)$/.test(arg)))
+  const flags=new Set(process.argv.slice(2).filter(arg=>/^--(?:audit|dry|fresh|near|verbose|shuffle=\d+|shard=\d+\/\d+)$/.test(arg)))
   const order=[...flags].find(arg=>arg.startsWith('--shuffle='))
+  const shardFlag=[...flags].find(arg=>arg.startsWith('--shard='))
+  const shard=shardFlag?shardFlag.slice('--shard='.length).split('/').map(Number):null
+  if(shard&&(shard[0]<1||shard[1]<1||shard[0]>shard[1]))throw Error(`Invalid --shard=${shard.join('/')} (expected 1..N/N)`)
   const args=process.argv.slice(2).filter(arg=>!flags.has(arg))
   const [option,base='origin/main']=args
-  if(args.length&&(option!=='--affected'||args.length>2||base.startsWith('-')))throw Error('Usage: pnpm test [--affected [base]] [--fresh] [--near] [--verbose] [--audit] [--shuffle=<seed>] [--dry]')
+  if(args.length&&(option!=='--affected'||args.length>2||base.startsWith('-')))throw Error('Usage: pnpm test [--affected [base]] [--fresh] [--near] [--verbose] [--audit] [--shuffle=<seed>] [--shard=i/n] [--dry]')
   // Checks after every file that it left the shared worlds as they were.
   if(flags.has('--audit'))process.env.ZP_TEST_AUDIT='1'
   const specs=all(),graph=importGraph(),tree=treeId(),changed=option?changedFiles(base):[]
@@ -113,8 +116,11 @@ if(import.meta.main){
   const close=option&&todo.length?(await nearest(specs,since??changed,graph)).filter(f=>todo.includes(f)):[]
   // A quick look while editing. The rest still has to pass before a push.
   const near=flags.has('--near')&&todo.length>nearby
-  const files=near?[...new Set([...close,...todo])].slice(0,nearby):todo,timed=plan.bench&&!good.has(bench)&&!near
+  const baseFiles=near?[...new Set([...close,...todo])].slice(0,nearby):todo
+  const files=shard?baseFiles.filter((_,idx)=>idx%shard[1]===shard[0]-1):baseFiles
+  const timed=plan.bench&&!good.has(bench)&&!near&&(!shard||shard[0]===1)
   console.log(`Selected ${plan.files.length}/${specs.length} specs${plan.bench?' + gapAudit':''}${plan.reason?' (full suite: '+plan.reason+')':''}`
+    +(shard?` [shard ${shard[0]}/${shard[1]}: ${files.length} files]`:'')
     +(good.size?`, ${good.size} already passed with these inputs, running ${files.length}${timed?' + gapAudit':''}`:'')
     +(near?`. Only the ${files.length} closest run now, ${todo.length-files.length} are left for a run without --near`:''))
   if(flags.has('--dry')){
