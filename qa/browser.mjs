@@ -6,7 +6,7 @@ const file=await freshStandalone()
 const sha256=createHash('sha256').update(await readFile(file)).digest('hex')
 const dir='dist/'+(process.argv[2]||'review')
 await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{file,query:'qa',viewport:{width:1280,height:800},console:true,log:true,timeout:30000})
+  const {page,errors}=await openGame(browser,{noRaster:'runner',file,query:'qa',viewport:{width:1280,height:800},console:true,log:true,timeout:30000})
   await mkdir(dir,{recursive:true})
   const ids=process.argv.length>3?process.argv.slice(3):await page.evaluate(()=>sim.city.places.map(p=>p.id))
   const results=[]

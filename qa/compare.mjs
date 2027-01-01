@@ -23,7 +23,7 @@ const review = [
 // The temporary profile belongs to this run, including failed captures.
 await withBrowser(async browser => {
   await mkdir(dir, { recursive: true })
-  const { page, errors } = await openGame(browser, { file: game, deviceScaleFactor: 1, console: true, waitUntil: 'load' })
+  const { page, errors } = await openGame(browser, { file: game, noRaster: 'runner', deviceScaleFactor: 1, console: true, waitUntil: 'load' })
   const destinations = await page.evaluate(() => sim.city.places.map(p => p.id))
   assert.deepEqual(cameras.map(c => c.id).sort(), destinations.sort(), 'Every destination needs a camera')
   for (const c of cameras) {

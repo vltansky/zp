@@ -189,7 +189,7 @@ async function finish(page,name,stars=1){
   return c
 }
 async function open(browser,options){
-  const {page,errors}=await openGame(browser,{file,query:'qa&traffic=off'+(options.hasTouch?'&touch=1':''),console:true,maxLength:500,timeout:600000,setup:p=>p.setDefaultTimeout(600000),...options})
+  const {page,errors}=await openGame(browser,{noRaster:'runner',file,query:'qa&traffic=off'+(options.hasTouch?'&touch=1':''),console:true,maxLength:500,timeout:600000,setup:p=>p.setDefaultTimeout(600000),...options})
   await page.addScriptTag({content:pilots});await page.evaluate(install)
   return {page,errors}
 }

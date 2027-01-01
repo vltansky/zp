@@ -11,7 +11,7 @@ await withBrowser(async browser=>{
   page.setDefaultTimeout(patience)
   const errors=watchErrors(page,{console:true})
   for(const [index,hash] of ['walk','walk-back'].entries()){
-    await loadGame(page,{file:game,query:'qa&traffic=off&run='+index,hash,frames:4})
+    await loadGame(page,{noRaster:'runner',file:game,query:'qa&traffic=off&run='+index,hash,frames:4})
     await settle(page,{frames:0,glazing:false})
     const points=index?polyakWalk.toReversed():polyakWalk
     const inspect=()=>page.evaluate(()=>{

@@ -18,7 +18,7 @@ try{
   await withBrowser(async browser=>{
     // `?qa` skips the loading of a phone, which compiles the street's shaders. The
     // plain entry keeps that, and `noqa` still exposes `sim`.
-    const {page,errors}=await openGame(browser,{base:server.url,query:'noqa&multiplayer=local&mobile=1',
+    const {page,errors}=await openGame(browser,{noRaster:'runner',base:server.url,query:'noqa&multiplayer=local&mobile=1',
       viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1,userAgent:visitor.userAgent,
       init:[visitor.init,()=>localStorage.setItem('zp-played','1'),fakeRelay],frames:false,timeout:400_000})
     await passLobby(page)

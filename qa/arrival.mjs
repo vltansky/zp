@@ -9,7 +9,7 @@ try{
   await withBrowser(async browser=>{
     // Slow or stuck downloads must never expose a temporary street.
     const city=Promise.withResolvers(),requests=[]
-    const {page,errors}=await openGame(browser,{...player,base:server.game,query:'inspect=qa',frames:false,waitUntil:'domcontentloaded',
+    const {page,errors}=await openGame(browser,{noRaster:'runner',...player,base:server.game,query:'inspect=qa',frames:false,waitUntil:'domcontentloaded',
       // Keep the desktop aspect ratio while reducing work for software WebGL.
       viewport:{width:600,height:360},setup:async p=>{
         p.on('request',r=>requests.push(r.url()))
@@ -185,7 +185,7 @@ try{
       await page.close()
     }
     const holdCity=Promise.withResolvers(),downloads=[]
-    const waiting=await openGame(browser,{...player,base:server.game,query:'inspect=qa&mobile=1',frames:false,waitUntil:'domcontentloaded',
+    const waiting=await openGame(browser,{noRaster:'runner',...player,base:server.game,query:'inspect=qa&mobile=1',frames:false,waitUntil:'domcontentloaded',
       viewport:{width:390,height:844},hasTouch:true,setup:async p=>{
         // A phone must not zoom in, or show a starter street, before the
         // city has downloaded and drawn its first frames.
@@ -242,7 +242,7 @@ try{
     }
     // A constrained phone uses the same sheets without separate crops.
     const slow=Promise.withResolvers()
-    const light=await openGame(browser,{...player,base:server.game,query:'inspect=qa&mobile=1',frames:false,
+    const light=await openGame(browser,{noRaster:'runner',...player,base:server.game,query:'inspect=qa&mobile=1',frames:false,
       waitUntil:'domcontentloaded',viewport:{width:390,height:844},setup:async p=>{
         await p.addInitScript(()=>Object.defineProperty(Navigator.prototype,'hardwareConcurrency',{get:()=>2}))
         await p.route('**/city-*.bin',()=>slow.promise)
@@ -255,7 +255,7 @@ try{
       await light.page.close()
     }
     // Less motion keeps the lobby and leaves out only the flight behind it.
-    const still=await openGame(browser,{...player,query:'',reducedMotion:'reduce',base:server.game,frames:false,waitUntil:'domcontentloaded'})
+    const still=await openGame(browser,{noRaster:'runner',...player,query:'',reducedMotion:'reduce',base:server.game,frames:false,waitUntil:'domcontentloaded'})
     await still.page.locator('#lobby .open .go').waitFor()
     assert.equal(await still.page.locator('#loading canvas').count(),0)
     assert.deepEqual(still.errors,[])
@@ -264,7 +264,7 @@ try{
     for(const opts of [{query:'menu'},{query:'',hash:'april'},{query:'qa'},{query:'',reducedMotion:'reduce',init:[...player.init,()=>sessionStorage.setItem('zp-retry','1')]}]){
       // Keep the loading label mounted until the fallback has been sampled.
       const pending=Promise.withResolvers()
-      const {page}=await openGame(browser,{...player,...opts,base:server.game,frames:false,waitUntil:'domcontentloaded',
+      const {page}=await openGame(browser,{noRaster:'runner',...player,...opts,base:server.game,frames:false,waitUntil:'domcontentloaded',
         setup:async p=>{if(opts.reducedMotion)await p.route('**/city-*.bin',()=>pending.promise)}})
       if(opts.reducedMotion){
         assert.equal(await page.locator('#loading .loadTrack strong').innerText(),'Завантаження…')

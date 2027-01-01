@@ -13,7 +13,7 @@ const seat=cafeSeats(world).find(s=>s.venue==='Думка')
 const from=[seat.x-Math.sin(seat.yaw)*.68+Math.cos(seat.yaw)*.75,seat.z+Math.cos(seat.yaw)*.68+Math.sin(seat.yaw)*.75]
 
 await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{viewport:{width:960,height:640},console:true})
+  const {page,errors}=await openGame(browser,{noRaster:'runner',viewport:{width:960,height:640},console:true})
   await jumpTo(page,{id:'dumka-terrace',name:'Думка',current:'',p:from,target:[seat.x,seat.z],note:''},undefined,{glazing:false,timeout:180_000})
   await page.evaluate(()=>document.body.focus())
   await page.waitForFunction(()=>!document.getElementById('sit').hidden)

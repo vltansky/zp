@@ -252,6 +252,27 @@ function bePatient(page){
   }
 }
 
+// Without a graphics card almost all of a frame is fragment shading: 14 s of it against
+// 1 s without, at 1120x680. This skips it from the first frame, so the start is quick too.
+// Pictures would be blank, so none are saved.
+const unshaded=new WeakSet()
+async function skipShading(page){
+  if(unshaded.has(page))return
+  unshaded.add(page)
+  await page.addInitScript(()=>{
+    const {getContext}=HTMLCanvasElement.prototype
+    HTMLCanvasElement.prototype.getContext=function(kind,...rest){
+      const gl=getContext.call(this,kind,...rest)
+      if(gl&&kind==='webgl2')gl.enable(gl.RASTERIZER_DISCARD)
+      return gl
+    }
+  })
+  page.screenshot=async({path}={})=>{
+    if(!path)throw Error('This check reads a picture, so it cannot use noRaster')
+    console.log('No graphics card, picture skipped:',path)
+  }
+}
+
 // Navigates an existing page to the game and waits for its first frames.
 // Pass `file` to test a prepared copy (for example a control build); it is
 // then never rebuilt. Without `timeout` the start wait uses the page's
@@ -259,6 +280,8 @@ function bePatient(page){
 // of a failed or partial start. idle:true also waits for the first district
 // pages to stream in, as settle() does. noRaster:true enables gl.RASTERIZER_DISCARD
 // after initialization so non-visual Chrome checks skip SwiftShader fragment shading.
+// noRaster:'runner' does so only without a graphics card, and saves no pictures there: for
+// checks that take pictures for people but never judge them.
 // Use it to reload one page several times. paced:false leaves streaming to drawn
 // frames alone on a runner too, for checks that count its slices. The page also gets
 // window.streamTo(x,z): await it before reading roads or collisions away from the player.
@@ -266,6 +289,7 @@ export async function loadGame(page,{file,base,query,hash,init,frames=2,idle=fal
   timeout=atLeast(timeout)
   if(software&&keepPace&&!paced.has(page)){paced.add(page);await page.addInitScript(pace)}
   bePatient(page)
+  if(noRaster&&software)await skipShading(page)
   if(!streams.has(page)){streams.add(page);await page.addInitScript(streaming)}
   if(process.env.CI&&!traced.has(page)){
     traced.add(page);await page.addInitScript(trace)
@@ -288,7 +312,7 @@ export async function loadGame(page,{file,base,query,hash,init,frames=2,idle=fal
   if(frames===false)return page
   await page.waitForFunction(frames=>window.sim?.stats.frames>frames||/Could not start/.test(document.body.innerText),frames,timeout===undefined?undefined:{timeout})
   if(!await page.evaluate(()=>!!window.sim))throw Error('Game did not start: '+(await page.evaluate(()=>document.body.innerText)).slice(0,500))
-  if(noRaster)await page.evaluate(()=>{const gl=sim.renderer.getContext();gl.enable(gl.RASTERIZER_DISCARD)})
+  if(noRaster===true)await page.evaluate(()=>{const gl=sim.renderer.getContext();gl.enable(gl.RASTERIZER_DISCARD)})
   if(idle)await settle(page,{frames:0,glazing:false,drain,timeout:timeout??patience})
   return page
 }

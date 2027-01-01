@@ -9,7 +9,7 @@ assert.ok(folder)
 await mkdir(folder,{recursive:true})
 const report=[]
 await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{file,viewport:{width:1120,height:680},frames:4,console:true})
+  const {page,errors}=await openGame(browser,{noRaster:'runner',file,viewport:{width:1120,height:680},frames:4,console:true})
   const stops=queue?JSON.parse(await readFile(queue,'utf8')):
     ['fair','rifles','park','works','office','station','square','belfort','c10814902879'].map(id=>views.find(v=>v.id===id))
   assert.ok(Array.isArray(stops)&&stops.length)

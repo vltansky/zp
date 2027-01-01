@@ -30,7 +30,7 @@ await browserTurns('retailSurvey',rows,batch=>withBrowser(async browser=>{
   const part=[],allErrors=[]
   let nextIndex=0
   await Promise.all(Array.from({length:concurrency},async()=>{
-    const {page,errors}=await openGame(browser,{file:game,viewport:{width:800,height:480},frames:3,console:true})
+    const {page,errors}=await openGame(browser,{noRaster:'runner',file:game,viewport:{width:800,height:480},frames:3,console:true})
     try{
       for(;;){
         const item=items.next()
