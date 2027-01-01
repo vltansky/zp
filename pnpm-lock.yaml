@@ -27,6 +27,9 @@ importers:
       '@types/three':
         specifier: 0.187.0
         version: 0.187.0
+      draco3dgltf:
+        specifier: 1.5.7
+        version: 1.5.7
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
@@ -883,6 +886,9 @@ packages:
   detect-libc@2.1.2:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
     engines: {node: '>=8'}
+
+  draco3dgltf@1.5.7:
+    resolution: {integrity: sha512-LeqcpmoHIyYUi0z70/H3tMkGj8QhqVxq6FJGPjlzR24BNkQ6jyMheMvFKJBI0dzGZrEOUyQEmZ8axM1xRrbRiw==}
 
   esbuild@0.28.2:
     resolution: {integrity: sha512-HKVLS8dvII+xoKW9kmqxbRKrnWEXfJJr/FZhhJmiqIB0e053QNYFqOBouTMO/k5sID4MvCiUCvv8b9M4h32wIA==}
@@ -1744,6 +1750,8 @@ snapshots:
       graphql: 17.1.0
 
   detect-libc@2.1.2: {}
+
+  draco3dgltf@1.5.7: {}
 
   esbuild@0.28.2:
     optionalDependencies:

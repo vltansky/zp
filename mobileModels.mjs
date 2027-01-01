@@ -5,7 +5,7 @@ import {fitSize} from './src/mobileModelUrl.ts'
 
 const align=n=>Math.ceil(n/4)*4
 
-function writeModel(bytes,gltf,parts){
+export function writeModel(bytes,gltf,parts){
   let length=0
   for(const [index,part] of parts.entries()){
     Object.assign(gltf.bufferViews[index],{byteOffset:length,byteLength:part.length})

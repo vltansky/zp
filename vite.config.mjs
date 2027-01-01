@@ -2,6 +2,7 @@ import {browserTarget} from './browserTarget.mjs'
 import {wixAccount} from './account/viteAccount.mjs'
 import {districtPayload} from './districtPayload.mjs'
 import {compactModel,mobileModel} from './mobileModels.mjs'
+import {dracoModel,numbered} from './dracoModels.mjs'
 import {previewScript} from './aerialPreview.mjs'
 import {createHash} from 'node:crypto'
 import {openingCity,sharedDistricts} from './openingCity.mjs'
@@ -134,6 +135,19 @@ const workerTextures={
   resolveFileUrl({fileName}){return JSON.stringify('/zp/'+fileName)}
 }
 
+// Three names four decoders and the build would publish all of them, 1 MB. Keep the small one for glTF.
+const gltfDecoder={
+  name:'gltf-decoder',
+  apply:'build',
+  enforce:'pre',
+  transform(code,id){
+    if(!/DRACOLoader\.js$/.test(id))return
+    const kept=code.replace(/new URL\( '\.\.\/libs\/draco\/draco_[^']+', import\.meta\.url \)\.toString\(\)/g,"''")
+    if(kept===code)this.error('Three has changed how DRACOLoader names its decoders')
+    return {code:kept,map:null}
+  }
+}
+
 // The lobby's worker loads the same packed cars as the page.
 const packedModels={
   // Binary models may be served without HTTP compression. Keep the gzip
@@ -144,11 +158,15 @@ const packedModels={
   async load(id) {
     if (!id.endsWith('.glb')) return
     const raw = readFileSync(id)
-    const source = await cachedBuffer('glb-gz-v2', raw, async () => gzipSync(await compactModel(raw)))
+    const shrink = async bytes => {
+      const compact = await compactModel(bytes)
+      return gzipSync(numbered.has(basename(id)) ? compact : await dracoModel(compact))
+    }
+    const source = await cachedBuffer('glb-draco-gz-v1', raw, () => shrink(raw))
     const ref = this.emitFile({type:'asset', name:basename(id)+'.bin', source})
-    const packed = await cachedBuffer('glb-mobile-gz-v2', raw, async () => {
+    const packed = await cachedBuffer('glb-mobile-draco-gz-v1', raw, async () => {
       const variant = await mobileModel(id)
-      return variant ? gzipSync(await compactModel(variant)) : Buffer.alloc(0)
+      return variant ? shrink(variant) : Buffer.alloc(0)
     })
     if(!packed.length||packed.length>=source.length)return 'export default import.meta.ROLLUP_FILE_URL_' + ref
     const mobile=this.emitFile({type:'asset',name:basename(id,'.glb')+'.mobile.glb.bin',source:packed})
@@ -181,8 +199,8 @@ export default {
   // Keep the web and worker chunks on the same Safari floor as the standalone build.
   build: { target: browserTarget, reportCompressedSize: false, sourcemap: 'hidden' },
   assetsInclude: ['**/*.glb','**/*.hdr'],
-  worker: { plugins: () => [packedModels, workerTextures, shaderComments] },
-  plugins: [faultMap(), gameCode, wixAccount(), changelog, accountPage(), assetCache, retainRelease, shaderComments, streetTextures, packedModels, {
+  worker: { plugins: () => [packedModels, gltfDecoder, workerTextures, shaderComments] },
+  plugins: [faultMap(), gameCode, wixAccount(), changelog, accountPage(), assetCache, retainRelease, shaderComments, streetTextures, packedModels, gltfDecoder, {
     name: 'city-survey',
     async buildStart() {
       if (this.meta.watchMode) return
