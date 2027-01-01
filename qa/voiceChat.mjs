@@ -7,8 +7,8 @@ import {previewServer,relayServer,relayInit} from './servers.mjs'
 const browser=await launch()
 const errors=[]
 let dev,relay
-async function player(activated){
-  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+async function player(activated,desktop=false){
+  const page=await browser.newPage(desktop?{viewport:{width:1366,height:800}}:{viewport:{width:390,height:844},isMobile:true,hasTouch:true})
   page.on('pageerror',error=>errors.push(error.message))
   const {script,arg}=relayInit(relay.port)
   await page.addInitScript(script,arg)
@@ -24,7 +24,7 @@ async function player(activated){
     const gl=WebGL2RenderingContext.prototype
     for(const key of Object.getOwnPropertyNames(gl))if(/^(draw(Arrays|Elements|RangeElements)|multiDraw)/.test(key))gl[key]=()=>{}
   })
-  await page.goto(dev.game+'?qa&multiplayer=local&traffic=off')
+  await page.goto(dev.game+'?qa&multiplayer=local&traffic=off'+(desktop?'&lang=en':''))
   await page.waitForFunction(()=>window.sim?.stats.frames>2&&window.citySocket?.readyState===1,null,{timeout:180000})
   await page.evaluate(()=>{
     navigator.mediaDevices.getUserMedia=async()=>{
@@ -104,8 +104,36 @@ try{
   await mic.tap()
   await a.waitForFunction(()=>window.track.readyState==='ended')
   assert.equal(await a.evaluate(()=>window.played),0)
+  await a.close()
+  await b.close()
+
+  const desktop=await player(true,true)
+  const key='Backquote',button=desktop.locator('#voiceMic')
+  await desktop.waitForFunction(()=>document.querySelector('#voiceListen').checked)
+  if(process.env.VOICE_SHOTS)await desktop.screenshot({path:process.env.VOICE_SHOTS+'-desktop.png'})
+  await desktop.keyboard.press('KeyT')
+  await desktop.locator('#message').waitFor()
+  await desktop.keyboard.press(key)
+  await desktop.keyboard.press('Escape')
+  await desktop.keyboard.press('Control+Backquote')
+  assert.equal(await desktop.evaluate(()=>!!window.track),false)
+  // A tap stays live after release. A second tap stops capture.
+  await desktop.keyboard.press(key)
+  await desktop.locator('#voiceMic[aria-pressed=true]').waitFor()
+  await desktop.keyboard.press(key)
+  await desktop.waitForFunction(()=>window.track.readyState==='ended')
+  // Key repeat must not toggle a held mic. Release ends capture after 450 ms.
+  await desktop.keyboard.down(key)
+  await desktop.locator('#voiceMic[aria-pressed=true]').waitFor()
+  await desktop.waitForTimeout(550)
+  await desktop.keyboard.down(key)
+  assert.equal(await button.getAttribute('aria-pressed'),'true')
+  await desktop.keyboard.up(key)
+  await desktop.waitForFunction(()=>window.track.readyState==='ended')
+  assert.equal(await button.getAttribute('aria-pressed'),'false')
+  assert.equal(await desktop.locator('#voiceListen').isChecked(),true)
   assert.deepEqual(errors,[])
-  console.log('Nearby speech played in the built mobile game and the microphone stopped')
+  console.log('Nearby playback, saved listening, mobile mic, desktop toggle and push-to-talk passed')
 }finally{
   await browser.close()
   await relay?.stop()
