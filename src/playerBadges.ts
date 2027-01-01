@@ -51,9 +51,10 @@ export function badges(data:AccountProgress){
   ]
 }
 
-export function trackPlayRewards(toast:(text:string,ms:number)=>void,position:Parameters<typeof trackPlayerStats>[0]){
+export function trackPlayRewards(position:Parameters<typeof trackPlayerStats>[0]){
   trackPlayerStats(position,(before,after)=>{
+    if(position()?.car)window.dispatchEvent(new Event('zp-reward-drive'))
     const award=timeAwards(after).find(b=>b.earned&&before<b.target)
-    if(award)toast(award.title+' · '+award.hint,5000)
+    if(award)window.dispatchEvent(new CustomEvent('zp-reward',{detail:award}))
   })
 }

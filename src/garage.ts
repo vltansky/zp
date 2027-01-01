@@ -1,3 +1,4 @@
+import {district} from './districtBadge.ts'
 import {launchHeight} from './games/launch.ts'
 import {resumeLater} from './startupWork.ts'
 import {WheelSupport,playerFleet,type Surface} from './vehiclePose.ts'
@@ -190,7 +191,7 @@ function createGarageController(
       }
       car.visible=visible&&p.drive
       if(!car.visible)return
-      paintCar(choices[active],hexOf(coatOf(player)),plateDigits())
+      paintCar(choices[active],hexOf(coatOf(player)),plateDigits(),district())
       if(driven!==player.drive){driven=player.drive;show(driven)}
       // Blurred rims cover the capped spin at speed (wheelBlur.ts).
       const spin=spinSpeed(p.speed)

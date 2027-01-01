@@ -31,6 +31,12 @@ async function player(seconds){
   const {script,arg}=relayInit(servers.relay.port)
   await page.addInitScript(script,arg)
   await page.addInitScript(s=>localStorage.setItem('zp-stats',JSON.stringify([['qa',s,1000,[],1]])),seconds)
+  if(seconds===7260)await page.addInitScript(()=>{
+    localStorage.setItem('zp-title','time-gold')
+    localStorage.setItem('zp-district','kosmos')
+    localStorage.setItem('zp-plate-digits','0123')
+    localStorage.setItem('zp-public-plate','1')
+  })
   await page.goto(new URL('/zp/?qa&multiplayer=local&traffic=off',base).href)
   await page.waitForFunction(()=>window.sim?.stats.frames>2)
   console.log('loaded',await page.locator('#cityStatus').innerText())
@@ -45,6 +51,8 @@ try{
       window.sim.ui.showRoom()
       return [...document.querySelectorAll('#roomNames li:not(.head) .time')].map(e=>e.textContent).join()==='2 год 1 хв,1 год'
     },null,{timeout:90000})
+    assert.match(await page.locator('#roomNames .publicStyle').first().innerText(),/Космос/)
+    assert.match(await page.locator('#roomNames .publicStyle').first().innerText(),/Корінний запоріжець/)
     await page.evaluate(()=>{document.getElementById('roomList').hidden=true})
   }
   console.log('scores shared')
@@ -56,7 +64,8 @@ try{
   })
   await b.waitForSelector('.cityTag:visible')
   const models=await a.locator('#model option').allTextContents()
-  assert.equal(models.length,11)
+  assert.equal(models.length,13)
+  assert.deepEqual(models.slice(-2),['BMW M5','Audi RS6'])
   // Remote drivers use the seven cabin and handling profiles.
   const profiles=models.slice(0,7)
   const start=await a.evaluate(()=>sim.player.model)

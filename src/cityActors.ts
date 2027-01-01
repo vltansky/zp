@@ -1,3 +1,5 @@
+import type {Score} from './playerScore.ts'
+import {releasePlates} from './plateMaterial.ts'
 import type {Role} from './roleBadge.ts'
 import {markRole} from './cityHud.ts'
 import {staleCar} from './driveGhost.ts'
@@ -119,6 +121,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
   function release(actor:Actor){
     actor.person?.scan?.remove()
     actor.unfade?.()
+    if(actor.car)releasePlates(actor.car)
     actor.spark?.wand.removeFromParent()
     actor.spark?.dispose()
     actor.hat?.removeFromParent()
@@ -327,7 +330,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
   // `me` is the local player and `driver` the one whose vehicle they ride in.
   // That vehicle is drawn as the local one, so it is left out here.
   // Returns how many other players are drawn within sight.
-  function frame(dt:number,frameAt:number,ownLag:number,lines:Map<string,string>,self:string,bodies:ReadonlyMap<string,Rider>,me:T.Vector3,height:number,shown:boolean,driver?:string,showName?:(name:string)=>string,roles?:ReadonlyMap<string,Role>){
+  function frame(dt:number,frameAt:number,ownLag:number,lines:Map<string,string>,self:string,bodies:ReadonlyMap<string,Rider>,me:T.Vector3,height:number,shown:boolean,driver?:string,showName?:(name:string)=>string,roles?:ReadonlyMap<string,Role>,scores?:ReadonlyMap<string,Score>){
     if(showName)display=showName
     if(roles)badges=roles
     cam.updateMatrixWorld()
@@ -442,7 +445,10 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
         }
         model=a.car
         // A clone starts in this player's own colour and wheels.
-        if(!a.unfade)paintCar(model,hexOf(p.coat??0))
+        if(!a.unfade&&!h){
+          const style=scores?.get(name)?.[4]
+          paintCar(model,hexOf(p.coat??0),style?.plate,style?.district)
+        }
         // Silence says nothing about a held driver: leave the car as it was.
         if(h){/* As it was. */}
         else if(p.ghost||staleCar(now,a.motion.at)){if(a.unfade||fadeReady(p.model))a.unfade??=fadeCar(model)}
