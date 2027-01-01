@@ -1,4 +1,5 @@
 import {readFileSync} from 'node:fs'
+import {cleanAddress} from './changelog.mjs'
 
 // Google Play needs a public page where a player can delete the account without the app, and
 // both stores need the privacy policy at a public address. The two values are shown to
@@ -12,7 +13,7 @@ export function render({developer, email}) {
   const name = safe(developer), mail = `<a href="mailto:${safe(email)}">${safe(email)}</a>`
   return `<!doctype html><html lang="uk"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Видалення облікового запису · Запоріжжя</title>
+${cleanAddress}<title>Видалення облікового запису · Запоріжжя</title>
 <style>
 body{margin:0 auto;padding:clamp(20px,6vw,72px) 24px;max-width:720px;background:#f6f4ec;color:#192f35;font:18px/1.5 system-ui;overflow-wrap:anywhere}
 a{color:#12655c}
@@ -73,7 +74,7 @@ export function policy({developer, email}, text = readFileSync(draft, 'utf8')) {
   }).join('\n')
   return {open, page: `<!doctype html><html lang="uk"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Політика конфіденційності · Запоріжжя</title>
+${cleanAddress}<title>Політика конфіденційності · Запоріжжя</title>
 <style>
 body{margin:0 auto;padding:clamp(20px,6vw,72px) 24px;max-width:760px;background:#f6f4ec;color:#192f35;font:18px/1.5 system-ui;overflow-wrap:anywhere}
 a{color:#12655c}
