@@ -10,7 +10,7 @@ function check(name,value){
   if(!value)failures.push(name)
 }
 await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{file,hash:'walk-back',offline:true,viewport:{width:1280,height:800},frames:4,timeout:120000,
+  const {page,errors}=await openGame(browser,{file,hash:'walk-back',noRaster:'runner',offline:true,viewport:{width:1280,height:800},frames:4,timeout:120000,
     setup:page=>page.setDefaultTimeout(120000)})
   const key=k=>page.keyboard.press(k)
   const frames=n=>page.evaluate(n=>new Promise(done=>{
