@@ -1,3 +1,4 @@
+import {renesansBlocks} from '../../borodynskyiPanels.ts'
 import type {MapDetail} from '../../mapDetail.ts'
 import type {City,Point} from '../../types.ts'
 
@@ -27,6 +28,8 @@ function school109(point:Point,length:number,width:number,sport:string):MapDetai
     court:{point,angle,length,width},p:[at(-a,-b),at(a,-b),at(a,b),at(-a,b)]}
 }
 
+const renesans=new Set(renesansBlocks)
+
 export function withBorodynskyiStreets(city:City):City{
   if(city.buildings.some(b=>b.id===154159415)&&!city.details?.some(d=>d.id==='school109/soccer')){
     const courts=[school109([-2632.6,-5088.1],31,17,'soccer'),school109([-2631.6,-5113.7],21,11,'basketball')]
@@ -35,7 +38,15 @@ export function withBorodynskyiStreets(city:City):City{
       {id:'school109/boundary',kind:'fence',fenceType:'metal',height:1.8,estimated:true,
         p:[[-2654,-5103],[-2639,-5125]]}]}
   }
-  const areas=city.areas.slice(),buildings=city.buildings.slice()
+  const areas=city.areas.slice()
+  // The four levels include the attic. Retain the window rows and the
+  // existing roof mesh, with a gable instead of hips on the narrow ends.
+  let restored=false
+  const buildings=city.buildings.map(b=>{
+    if(!renesans.has(b.id)||b.material&&b.colour&&b.roof)return b
+    restored=true
+    return {...b,material:b.material??'render',colour:b.colour??'#eee6d7',roof:b.roof??'gabled'}
+  })
   for(const [id,edge,depth,row,slots,corner] of fronts){
     const b=city.buildings.find(b=>b.id===id)
     if(!b?.p[edge]||areas.some(a=>a.id===-id))continue
@@ -60,5 +71,5 @@ export function withBorodynskyiStreets(city:City):City{
   const oval=areas.find(a=>a.type==='pitch'&&Math.hypot(a.p[0][0]+2982.73,a.p[0][1]+3920.16)<.5)
   const details=city.details??[],id='osm/w163568128'
   if(oval&&!details.some(d=>d.id===id))return {...city,buildings,areas,details:[...details,{id,kind:'pitch',p:oval.p,surface:'asphalt'}]}
-  return areas.length===city.areas.length?city:{...city,buildings,areas}
+  return !restored&&areas.length===city.areas.length?city:{...city,buildings,areas}
 }
