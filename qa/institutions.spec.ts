@@ -138,6 +138,14 @@ test('the archetype never claims a bespoke landmark', () => {
     }else assert.ok(school?.front)
     assert.ok(literals.delete(id))
   }
+  // The sports hall has a surveyed gable and keeps the civic entrance on the short end.
+  const hall=byId.get(311086578)!
+  const hallPlan=institutions.get(hall)
+  assert.equal(hall.roof,'gabled')
+  assert.equal(hallPlan?.kind,'civic')
+  assert.deepEqual(hallPlan?.front?.a,hall.p[2])
+  assert.deepEqual(hallPlan?.front?.b,hall.p[1])
+  assert.ok(literals.delete(hall.id))
   // The sports school keeps its institutional entrance centred on the long south wall.
   const sports=institutions.get(byId.get(163207055)!)
   assert.equal(sports?.kind,'school')
