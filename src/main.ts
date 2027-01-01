@@ -84,7 +84,6 @@ import {shopDisplays} from './shopAtlas.ts'
 import {windowProbes} from './reflections.ts'
 import {localColor,localNormal} from './surfaceLayers.ts'
 import {optics} from './optics.ts'
-import {earlyShaders} from './earlyShaders.ts'
 import {local} from './localExposure.ts'
 import {parseView} from './photoView.ts'
 import {cityDay} from './cityDay/mode.ts'
@@ -134,7 +133,7 @@ import {filmCurve} from './filmCurve.ts'
 import {raining,slippery,wetRoads} from './wetness.ts'
 import {clock} from './bustle.ts'
 import {polyakWalk} from './polyakWalk.ts'
-import {device,pixelRatio,recovering,softwareGraphics} from './deviceProfile.ts'
+import {device,pixelRatio,recovering} from './deviceProfile.ts'
 import {cacheArrayUniforms} from './uniformCache.ts'
 import {craftScene} from './craftScene.ts'
 import {standing,type Stand} from './craft.ts'
@@ -262,11 +261,14 @@ async function start(){
   const budget=new FrameBudget(failedGraphics?1:device.sharpRatio/device.ratios[1],device.mobile)
   const retina=new RetinaBudget()
   const pacer=new ProMotionPacer()
-  if((drive?.player.drive||flying)&&softwareGraphics(renderer.getContext())){
-    budget.startReduced()
-    sky.quality=0
-    sky.reduce(true)
-    scene.environment=null
+  if(drive?.player.drive||flying){
+    const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info')
+    if(info&&/SwiftShader|llvmpipe|softpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))){
+      budget.startReduced()
+      sky.quality=0
+      sky.reduce(true)
+      scene.environment=null
+    }
   }
   // A hidden tab may receive no animation callbacks until it resumes.
   document.addEventListener('visibilitychange',()=>{budget.pause();pacer.pause()})
@@ -325,7 +327,6 @@ async function start(){
   const street=preferred?undefined:await spawnTask
   const assigned=street&&facing(street)
   const destination=flying&&(preferred??assigned??city.places.find(p=>p.id===openingId))
-  const early=device.mobile?undefined:earlyShaders(renderer,scene,cam,world,telemetry?.trial);if(destination)early?.ground(destination.p)
   if(destination)district.prime(...destination.p,heading(destination),sky.quality)
   const referenceCapture=params.has('qa')&&params.has('reference')
   const landmarkObstacle=buildLandmarkObstacles(world.city)
@@ -646,8 +647,8 @@ async function start(){
     if(walk||view||!opening)return
     if(personal?.drive===false||seasonSpot?.foot||player.toggle('opening'))player.protection.spawn()
     if(directStart){
-      progress(90);early?.street(player)
-      await district.warmStart(player,sky.quality);early?.street(player)
+      progress(90)
+      await district.warmStart(player,sky.quality)
     }
   }
   function elsewhere(){return !!lobby?.picked&&!!picked&&!sameStart(lobby.picked,picked)}

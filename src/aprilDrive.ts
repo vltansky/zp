@@ -4,7 +4,7 @@ import * as T from 'three'
 import {urgent} from './streamPolicy.ts'
 import {District} from './stream.ts'
 import type {GroundQueue} from './groundQueue.ts'
-import {device,softwareGraphics} from './deviceProfile.ts'
+import {device} from './deviceProfile.ts'
 import {cacheArrayUniforms} from './uniformCache.ts'
 import {filmCurve} from './filmCurve.ts'
 import {Atmosphere,skyReady} from './light.ts'
@@ -39,7 +39,8 @@ export async function prepare(scene:T.Scene,camera:T.PerspectiveCamera,p:Player,
   renderer.shadowMap.type=T.PCFShadowMap
   filmCurve(renderer)
   const sky=new Atmosphere(scene,Math.min(renderer.capabilities.maxTextureSize,device.shadowMapSize))
-  const gl=renderer.getContext() as WebGL2RenderingContext,software=softwareGraphics(gl)
+  const gl=renderer.getContext() as WebGL2RenderingContext,info=gl.getExtension('WEBGL_debug_renderer_info')
+  const software=!!info&&/SwiftShader|llvmpipe|softpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
   if(software&&p.drive){
     sky.quality=0
     sky.reduce(true)

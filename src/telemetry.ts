@@ -562,9 +562,7 @@ function connect(){
       send('zp_stage',{stage:'lobby-press-'+(slowest<300?'fast':slowest<1000?'300':slowest<3000?'1000':'3000')})
     },1000)
   }
-  // Which half of players got a change that is being compared, e.g. shaders-early.
-  const trial=(name:string)=>send('zp_stage',{stage:name})
-  return {...play,lobby:lobbyStep,trial,choosing:loading.choosing,fault,clues:(report:typeof clues)=>{clues=report},asset,move:movementMeter(send),expose:controls.expose,
+  return {...play,lobby:lobbyStep,choosing:loading.choosing,fault,clues:(report:typeof clues)=>{clues=report},asset,move:movementMeter(send),expose:controls.expose,
     photoShare:(action:'attempt'|'handoff'|'cancel'|'failed'|'copy_link'|'copy_caption'|'copy_image'|'download'|'publish',
       format:'original'|'post'|'story'|'reel',surface:'gallery'|'card'|'telegram'|'instagram',link:'photo'|'published'|'none'='none')=>
       send('zp_photo_share',{action,format,surface,link}),

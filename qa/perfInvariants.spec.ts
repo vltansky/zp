@@ -161,7 +161,7 @@ test('no new src/ file disables frustum culling with frustumCulled = false',()=>
 
 // Legitimate one-time init/capability checks (never add per-frame sync GL stalls).
 const allowedSyncGl=new Set([
-  'src/deviceProfile.ts',
+  'src/aprilDrive.ts',
   'src/hiddenDraws.ts',
   'src/main.ts',
 ])
