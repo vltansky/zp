@@ -28,6 +28,10 @@ export function withTenisna(city:City):City{
       buildings[i]={...b,levels:3,material:'brick',roof:b.roof??'hipped'}
     }
     if(!mixed&&!atb&&(b.id!==arcade||b.p.length!==6))continue
+    if(b.id===arcade&&!b.material){
+      if(buildings===city.buildings)buildings=buildings.slice()
+      buildings[i]={...b,material:'brick'}
+    }
     if(atb&&b.type==='yes'){
       if(buildings===city.buildings)buildings=buildings.slice()
       buildings[i]={...b,type:'retail'}
