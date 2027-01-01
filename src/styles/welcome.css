@@ -201,6 +201,7 @@ body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
   border-radius: .6rem;
 }
 #playerAccount [data-close] svg { width: 20px; height: 20px; }
+#playerAccount [data-vip-intro] p { margin-top: .65rem; line-height: 1.45; }
 #playerAccount [data-note] { margin-top: .75rem; color: var(--muted); }
 #playerAccount [data-note]:empty { display: none; }
 #playerAccount [data-note][data-error] { color: #ffbdad; }
@@ -439,10 +440,40 @@ body:has(#arrivalSetup[open]) #ui>:not(dialog){visibility:hidden}
 #playerAccount [data-award]:disabled { opacity: 1; cursor: default; color: var(--muted); }
 #playerAccount [data-award]:disabled svg { background: #ffffff0d; color: var(--muted); }
 
-#playerAccount .vipProgress { margin: .65rem 0; padding: .85rem 1rem 0; background: #281f30; border: 1px solid #664461; border-radius: .85rem; }
-#playerAccount .vipProgress strong { color: #ffaceb; }
-#playerAccount .vipProgress progress { display: block; width: 100%; height: .75rem; accent-color: #ff8ae2; }
+#playerAccount[data-vip] { width: min(29rem, calc(100vw - 1.5rem)); padding: 1rem; }
+#playerAccount[data-vip] h2 { display: flex; align-items: center; gap: .55rem; letter-spacing: .05em; }
+#playerAccount[data-vip] h2::before {
+  content: ""; width: 1.55rem; height: 1.3rem; background: #ffc650;
+  clip-path: polygon(0 15%,28% 43%,50% 0,72% 43%,100% 15%,86% 79%,14% 79%,14% 89%,86% 89%,86% 100%,14% 100%);
+}
+#playerAccount[data-vip] [data-referrals] h3 { display: none; }
+#playerAccount[data-vip] [data-referrals] { margin-top: 0; }
+#playerAccount .vipProgress {
+  margin: .85rem 0; padding: 1rem 1rem 0;
+  background: repeating-linear-gradient(115deg, transparent 0 8px, #ffcd5908 8px 12px) right top / 32% 100% no-repeat,
+    linear-gradient(110deg, #3b3220, #222920);
+  border: 1px solid #796337; border-radius: .9rem;
+}
+#playerAccount .vipProgress strong { display: block; color: #ffce69; font-size: 1.25rem; line-height: 1.15; }
+#playerAccount [data-vip-intro] strong { font-size: clamp(1.6rem,7vw,2rem); letter-spacing: -.035em; }
+#playerAccount .vipProgress b { display: block; margin-top: .15rem; font-size: 1.05rem; }
+#playerAccount .vipProgress progress { display: block; width: 100%; height: .6rem; accent-color: #ffc650; }
 #playerAccount .vipProgress p { margin: .5rem 0; }
-#playerAccount .vipProgress dl { padding-bottom: .7rem; }
+#playerAccount .vipRewards { border-top: 1px solid #ffce6938; margin-top: .75rem; }
+#playerAccount .vipRewards summary { line-height: 44px; cursor: pointer; color: #ffda89; font-size: .9rem; font-weight: 650; }
+#playerAccount .vipRewards dl { margin: 0; padding: 0 0 .75rem; }
+#playerAccount .vipRewards dl div { display: flex; justify-content: space-between; gap: .5rem; padding: .25rem 0; font-size: .9rem; }
+#playerAccount .vipRewards dd { font-weight: 650; text-align: right; }
+#playerAccount [data-vip-intro] p { font-size: .92rem; }
+#playerAccount [data-vip-intro] .vipTime { margin-top: .25rem; color: var(--muted); }
+#playerAccount :is([data-vip-intro],[data-referrals]) .vipPost { margin-top: .85rem; color: var(--ink); font-weight: 600; }
+#playerAccount .vipActions { display: flex; gap: .5rem; flex-wrap: wrap; margin: .65rem 0; }
+#playerAccount .vipActions button { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; gap: .35rem; font-size: .9rem; font-weight: 700; border: 1px solid #ffc650; border-radius: .65rem; padding: .5rem; }
+#playerAccount .vipActions svg { width: 1.15rem; height: 1.15rem; }
+#playerAccount .vipActions button:first-child, #playerAccount .vipActions [hidden] + button { background: #ffc650; color: #1d180f; }
+#playerAccount [data-referrals] [data-post-status]:not(:empty) { color: #ffda89; margin: .5rem 0; }
 #playerAccount [data-top] dt { overflow-wrap: anywhere; }
 #playerAccount [data-top] div:last-child { padding-top: .6rem; border-top: 1px solid var(--line); }
+#playerAccount [data-recovery]:not([hidden]) { display: grid; gap: .5rem; margin-top: 1rem; }
+#playerAccount [data-recovery] button { min-height: 44px; border: 1px solid var(--line); border-radius: .65rem; }
+#playerAccount [data-account-retry] { background: var(--accent); color: #22170b; font-weight: 700; }

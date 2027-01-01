@@ -34,6 +34,9 @@ test('home is scoped, survives offline edits and clears, and reuses the startup 
   deepEqual(await takeOpeningSession(),body)
   equal(takeOpeningSession(),undefined)
   equal(calls,1)
+  body={member}
+  deepEqual(await initialSpawn(),{home:cloud,choice:place}, "identity alone cannot clear a local save")
+  takeOpeningSession()
   throws(()=>saveHome({p:[0,0],target:[0,0]}))
   saveHome({p:[25,15],target:[26,16]})
   restoreHome(member,cloud)

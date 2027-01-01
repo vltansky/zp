@@ -1,5 +1,23 @@
+import {insideDesktopApp,insideIosApp} from './appShell.ts'
 import {clockPeriod,lagMeter,meter,usageMeter,type Send} from './telemetrySummaries.ts'
 import {delivery} from './telemetryDelivery.ts'
+
+// A stable pseudonymous key for a signed-in account, so play time and returns can be
+// summed per account across devices. It is a salted hash of the member ID: neither the
+// ID, the email nor the nickname leaves the browser. The owner maps a key back to a
+// nickname by hashing the member IDs in the account store the same way.
+// The member is read the way playerSave.ts binds a tab: the tab's account, else the last one.
+let account=''
+async function accountKeyOf(member:string){
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('zp-account:'+member.toLowerCase()))
+  return [...new Uint8Array(digest).slice(0,8)].map(b=>b.toString(16).padStart(2,'0')).join('')
+}
+function watchAccount(){
+  if(!globalThis.crypto?.subtle)return
+  let member:string|null=null
+  try{member=sessionStorage.getItem('zp-wix-player')??localStorage.getItem('zp-wix-last-player')}catch{/* Storage blocked. */}
+  if(member)accountKeyOf(member).then(value=>{account=value},()=>{})
+}
 
 type Outcome='start'|'done'|'failed'|'restart'|'quit'|'interrupted'
 
@@ -88,6 +106,9 @@ export function loadingMeter(send:Send){
     boot(low:boolean,reloaded:boolean){graphics=low?'low':'normal';retry=Number(reloaded)},
     street(){starter=1;send('zp_street',{graphics,retry})},
     ready(){done=true;stage='ready'},
+    // The game itself reloads the page for another season or language. The new page
+    // is the same visit going on, so this one is not an abandoned load.
+    navigating(){done=true},
     leave(now:number){
       const times=steps(now)
       away=true
@@ -395,6 +416,7 @@ function connect(){
     ||('globalPrivacyControl' in navigator&&navigator.globalPrivacyControl))return
   const params=new URLSearchParams(location.search)
   if(params.has('qa'))return
+  watchAccount()
   const mode=params.get('telemetry')
   // Existing dashboards exclude probes. Automated browsers also need a separate
   // label even when testing the plain production URL without query parameters.
@@ -421,7 +443,7 @@ function connect(){
   const webview=/Instagram|Telegram|FBAN|FBAV|FB_IAB|TikTok|BytedanceWebview|musical_ly|Viber|\bLine\/|; wv\)|\bwv\b/i.test(agent)
     ||/iPhone|iPad|iPod/.test(agent)&&/AppleWebKit/.test(agent)&&!/Safari\/|CriOS|FxiOS|EdgiOS|OPiOS/.test(agent)?'yes':'no'
   // Any copy opened from its own icon, the app too if a phone hides the referrer.
-  const app=insideAndroidApp()?'android':globalThis.matchMedia?.('(display-mode: standalone)').matches?'standalone':'none'
+  const app=insideIosApp()?'ios':insideDesktopApp()?'desktop':insideAndroidApp()?'android':globalThis.matchMedia?.('(display-mode: standalone)').matches?'standalone':'none'
   const rawDpr=window.devicePixelRatio
   const dpr=Math.min(3,Math.max(1,Math.round(Number.isFinite(rawDpr)&&rawDpr>0?rawDpr:1)))
   const deliver=delivery({distinct_id,run,build,device,os,webview,app,dpr,probe,automation},probe==='no')
@@ -429,7 +451,7 @@ function connect(){
     ...photoSource&&(event==='zp_open'||event==='zp_started'||event==='zp_first_move')&&{
       photo_source:photoSource,photo_visitor:id_storage==='created'?'new':
         id_storage==='reused'||id_storage==='rotated'?'returning':'unknown'},
-    ...(event==='zp_open'||event==='zp_started'||event==='zp_play'?referral:{}),...event==='zp_play'&&{gpu:gpu()},...data})
+    ...(event==='zp_open'||event==='zp_started'||event==='zp_play'?referral:{}),...event==='zp_play'&&{gpu:gpu()},...account&&(event==='zp_play'||event==='zp_ready')&&{account},...data})
   // One load in ten describes the network well enough. The weight restores the total.
   const weight=probe==='yes'?1:10,measured=weight===1||parseInt(run.slice(0,4),16)%10===0
   const play=meter(send),lag=lagMeter((event,data)=>{if(measured)send(event,{...data,weight})})
@@ -546,8 +568,15 @@ function connect(){
       send('zp_photo_share',{action,format,surface,link}),
     idle:(action:'ask'|'away'|'back'|'leave'|'return')=>send('zp_idle',{action}),
     voice:(data:Record<string,string|number>)=>send('zp_voice',data),
-    confirmed:()=>send('zp_chat_confirmed',{sequence:++message}),lag,ping:check,pong,connection,
-    loading:stage,street:loading.street,boot:loading.boot,holding:loading.holding,used:usage.used,mission:missionMeter(send),
+    confirmed:()=>send('zp_chat_confirmed',{sequence:++message}),
+    // Sign-up and sign-in, one point per step. A failure also goes out as zp_fault, which
+    // the relay already stores, so it shows even before the relay learns zp_account.
+    account(step:'start'|'ok'|'fail',way:string,reason=''){
+      send('zp_account',{step,way,reason})
+      if(step==='fail')fault('account',undefined,'',(way+' '+reason).trim())
+    },
+    match:(data:Record<string,string|number>)=>send('zp_match',data),lag,ping:check,pong,connection,
+    loading:stage,street:loading.street,boot:loading.boot,holding:loading.holding,navigating:loading.navigating,used:usage.used,mission:missionMeter(send),
     killed:(stage:string,seconds:number,sure:boolean,low:boolean)=>send('zp_killed',{stage,seconds,sure:Number(sure),graphics:low?'low':'normal'}),
     ready(began=0){
       const now=performance.now(),times=loading.steps(now)

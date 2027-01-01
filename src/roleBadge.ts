@@ -9,4 +9,4 @@ export const badgeClaim=(role:string,until:number)=>'zp-'+role+':'+until
 export const readBadge=(v:unknown)=>typeof v==='string'&&/^(?:admin|vip)\.\d{13}\.[\w-]{86}$/.test(v)?v:undefined
 
 // This player's own pass. Empty for guests and ordinary members.
-export const own={badge:''}
+export const own={badge:'',remaining:0}

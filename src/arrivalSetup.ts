@@ -131,7 +131,7 @@ export function arrivalSetup(models:string[],profile:ArrivalSetupProfile,done:()
     for(const link of dialog.querySelectorAll<HTMLAnchorElement>('[data-social-login]')){
       link.onclick=()=>{
         commitNick()
-        prepareHostedSignIn('connect')
+        prepareHostedSignIn('connect',link.dataset.socialLogin??'')
         rememberProvider(link.dataset.socialLogin)
       }
     }

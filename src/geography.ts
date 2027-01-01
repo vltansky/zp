@@ -26,6 +26,7 @@ import {withZaitsevaRow} from './places/scenery/zaitsevaRow.ts'
 import {courtyardDoors} from './places/scenery/courtyardDoors.ts'
 import {withAvanhardSquare} from './places/scenery/avanhard.ts'
 import {withIstorychnaClinic} from './places/scenery/istorychnaClinic.ts'
+import {withSilpoHalls} from './places/scenery/silpoHalls.ts'
 import {withFortechnaKiosks} from './places/scenery/fortechnaKiosks.ts'
 import {withKichkasStop} from './places/scenery/kichkasStop.ts'
 import {withSingleStoreyServices} from './places/scenery/singleStoreyServices.ts'
@@ -36,6 +37,8 @@ import {withMotorSich} from './places/scenery/motorSichPlan.ts'
 import {withZaz} from './places/scenery/zazPlan.ts'
 import {withHydroCollege} from './places/scenery/hydroCollegePlan.ts'
 import {withDiagonalCafe} from './places/scenery/diagonalPlan.ts'
+import {withShkilnaRow} from './places/scenery/shkilnaRowPlan.ts'
+import {withShkilna} from './places/scenery/shkilnaPlan.ts'
 import {withSobornyiWorks} from './places/scenery/sobornyiWorksPlan.ts'
 import {withNorthernTram} from './places/scenery/northernTramPlan.ts'
 import {withServiceLyceum} from './places/scenery/serviceLyceumPlan.ts'
@@ -314,6 +317,7 @@ export class World {
     city=withZaz(city)
     city=withHydroCollege(city)
     city=withDiagonalCafe(city)
+    city=withShkilnaRow(withShkilna(city))
     city=withSobornyiWorks(city)
     city=withNorthernTram(city)
     city=withServiceLyceum(city)
@@ -332,6 +336,7 @@ export class World {
     city=withSingleStoreyServices(city)
     city=withZalkSquare(city)
     city=withTenisna(city)
+    city=withSilpoHalls(city)
     city=withFortechnaKiosks(city)
     city=withKichkasStop(city)
     city=withIstorychnaClinic(city)

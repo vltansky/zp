@@ -168,6 +168,11 @@ def period_landmarks(marks, addresses):
     for mark in marks:
         if mark[5] in cultural_names:
             mark[4] = list(dict.fromkeys([*mark[4], *cultural_names[mark[5]]]))
+        elif mark[5] == "w113199747":
+            # Shark took over in 2017. See docs/places/sahara.md.
+            mark[0] = "Сахара"
+            mark[2:4] = [4879, 7419]  # The centroid sends visitors to the back wall.
+            mark[4] = list(dict.fromkeys([*mark[4], "Shark", "Sahara"]))
         elif mark[5] == "w117093248":
             mark[0] = "Палац спорту «Юність»"
             mark[4] = list(dict.fromkeys([*mark[4], "ПС Юність", "Yunist Sports Palace"]))

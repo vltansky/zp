@@ -1,0 +1,108 @@
+import {app,BrowserWindow,Menu,screen,session,shell,systemPreferences} from 'electron'
+import {readFileSync,writeFileSync} from 'node:fs'
+import {join} from 'node:path'
+
+// Shows the live game in a window of its own. The game itself is not inside the app, so
+// players get site updates without installing anything again.
+const site='https://www.vltansky.com'
+const game=site+'/zp/'
+const allowed=new Set(['media','fullscreen','pointerLock','keyboardLock','clipboard-sanitized-write','screen-wake-lock'])
+
+// The release check opens the city itself, waits until it draws, saves a picture and leaves.
+// `?qa` keeps it out of the shared city and the statistics.
+const check=process.argv.find(a=>a.startsWith('--check='))?.slice(8)
+const start=check?game+'?qa&telemetry=automation#festival':game
+
+// A laptop with two graphics chips would otherwise give the city to the weak one.
+app.commandLine.appendSwitch('force_high_performance_gpu')
+if(check)app.commandLine.appendSwitch('enable-unsafe-swiftshader')
+
+const ours=url=>{try{return new URL(url).origin===site}catch{return false}}
+const inGame=url=>ours(url)&&new URL(url).pathname.startsWith('/zp/')
+const outside=url=>{if(/^(https|mailto):/.test(url))void shell.openExternal(url)}
+
+const boundsFile=()=>join(app.getPath('userData'),'window.json')
+function savedWindow(){
+  try{
+    const {bounds,maximized}=JSON.parse(readFileSync(boundsFile(),'utf8'))
+    // The second screen it stood on may be gone.
+    const on=screen.getAllDisplays().some(({workArea:a})=>bounds.x<a.x+a.width-80&&bounds.x+bounds.width>a.x+80&&bounds.y>=a.y-20&&bounds.y<a.y+a.height-80)
+    return {bounds:on?bounds:{width:bounds.width,height:bounds.height},maximized}
+  }catch{return {bounds:{width:1280,height:800},maximized:true}}
+}
+
+let window
+function open(){
+  const {bounds,maximized}=check?{bounds:{width:960,height:540}}:savedWindow()
+  window=new BrowserWindow({...bounds,minWidth:640,minHeight:400,show:false,backgroundColor:'#101418',title:'Запоріжжя',
+    webPreferences:{contextIsolation:true,sandbox:true,nodeIntegration:false,spellcheck:false}})
+  const page=window.webContents
+  // src/appShell.ts reads this name: no sign-in and no install offer inside the app.
+  page.setUserAgent(page.getUserAgent()+' ZaporizhzhiaDesktop/'+app.getVersion())
+  if(maximized)window.maximize()
+  window.show()
+  if(!check)window.on('close',()=>{
+    try{writeFileSync(boundsFile(),JSON.stringify({bounds:window.getNormalBounds(),maximized:window.isMaximized()}))}catch{/* The next start uses the usual size. */}
+  })
+  window.on('closed',()=>{window=undefined})
+
+  page.setWindowOpenHandler(({url})=>{outside(url);return {action:'deny'}})
+  page.on('will-navigate',event=>{
+    if(inGame(event.url))return
+    event.preventDefault()
+    outside(event.url)
+  })
+  page.on('did-fail-load',(_event,code,_text,_url,main)=>{
+    // -3 is a load the page itself replaced with another.
+    if(main&&code!==-3)void window?.loadFile('offline.html',{query:{game}})
+  })
+  page.on('before-input-event',(event,input)=>{
+    if(input.type!=='keyDown'||input.key!=='F11')return
+    event.preventDefault()
+    window.setFullScreen(!window.isFullScreen())
+  })
+  void window.loadURL(start).catch(()=>{/* did-fail-load shows the offline page. */})
+  if(check)void prove(page)
+}
+
+async function prove(page){
+  const until=Date.now()+240_000
+  let state
+  while(Date.now()<until){
+    await new Promise(r=>setTimeout(r,2000))
+    state=await page.executeJavaScript(`({offline:location.protocol==='file:',address:location.href,frames:window.sim?.stats?.frames??0,lost:!!document.getElementById('lost'),agent:navigator.userAgent})`).catch(e=>({error:String(e)}))
+    console.log(JSON.stringify(state))
+    if(state.frames>5||state.lost||state.offline)break
+  }
+  writeFileSync(check+'.png',(await page.capturePage()).toPNG())
+  writeFileSync(check+'.json',JSON.stringify({...state,graphics:app.getGPUFeatureStatus()},null,1))
+  app.exit(state?.frames>5&&!state.lost?0:1)
+}
+
+if(!app.requestSingleInstanceLock())app.quit()
+else{
+  app.on('second-instance',()=>{
+    if(!window)return
+    if(window.isMinimized())window.restore()
+    window.focus()
+  })
+  app.on('window-all-closed',()=>app.quit())
+  // No `await` here: Electron is ready only after this file has finished.
+  void app.whenReady().then(ready)
+}
+
+function ready(){
+  const {defaultSession}=session
+  defaultSession.setPermissionCheckHandler((_page,permission,origin)=>ours(origin)&&allowed.has(permission))
+  defaultSession.setPermissionRequestHandler(async(_page,permission,answer,details)=>{
+    if(!ours(details.requestingUrl)||!allowed.has(permission))return answer(false)
+    if(permission!=='media')return answer(true)
+    // The game uses the microphone only.
+    if(details.mediaTypes?.includes('video'))return answer(false)
+    answer(process.platform!=='darwin'||await systemPreferences.askForMediaAccess('microphone'))
+  })
+  // Windows needs no menu, and without it Ctrl+W cannot close the game while the player walks.
+  Menu.setApplicationMenu(process.platform==='darwin'?Menu.buildFromTemplate([
+    {role:'appMenu'},{role:'editMenu'},{label:'Вигляд',submenu:[{role:'reload'},{role:'togglefullscreen'}]},{role:'windowMenu'}]):null)
+  open()
+}

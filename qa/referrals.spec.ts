@@ -126,11 +126,11 @@ test('VIP milestones stack once, usage is capped, depletion and later upgrades p
   const now=100000
   const earned=(n:number)=>balance(store,inviter,n,now)
   equal((await earned(9)).remaining,0)
-  equal((await earned(10)).remaining,3600)
-  equal(await spend(store,inviter,99999,now+10000),3590)
-  equal(await spend(store,inviter,99999,now+10000),3590)
-  equal((await earned(10)).remaining,3590)
-  for(let n=1;n<=12;n++)await spend(store,inviter,300,now+10000+300000*n)
+  equal((await earned(10)).remaining,4*3600)
+  equal(await spend(store,inviter,99999,now+10000),4*3600-10)
+  equal(await spend(store,inviter,99999,now+10000),4*3600-10)
+  equal((await earned(10)).remaining,4*3600-10)
+  for(let n=1;n<=48;n++)await spend(store,inviter,300,now+10000+300000*n)
   equal((await earned(10)).remaining,0)
   equal((await earned(25)).remaining,3*3600)
   equal((await earned(50)).remaining,13*3600)
@@ -150,14 +150,14 @@ test('earned VIP signs a short pass for a non-referred inviter, never grants adm
   const session=await read(friend,'/session')
   equal(session.role,'vip')
   equal(session.timed,true)
-  equal(session.remaining,3600)
+  equal(session.remaining,4*3600)
   equal(session.badge.split('.')[1],String(now+180000))
   equal((await hit(friend,'/roles')).status,403)
   now+=120000
-  equal((await read(friend,'/play',{seconds:120})).remaining,3480)
+  equal((await read(friend,'/play',{seconds:120})).remaining,4*3600-120)
   await read(friend,'/save',{profile:{remaining:9999,role:'admin'}})
-  equal((await read(friend,'/referrals')).remaining,3480)
-  for(let i=0;i<12;i++){
+  equal((await read(friend,'/referrals')).remaining,4*3600-120)
+  for(let i=0;i<48;i++){
     now+=300000
     await read(friend,'/play',{seconds:300})
   }

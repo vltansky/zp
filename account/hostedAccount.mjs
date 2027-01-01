@@ -187,6 +187,9 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
       const google = method === 'GET' && route === '/session' && request.headers.get('x-zp-google') === '1'
       const identity = await currentMember(google)
       const owner = typeof identity === 'string' ? identity : identity?._id
+      // A failed profile read must not force another OAuth round trip. Never issue
+      // a role or return a partial profile from this storage-independent check.
+      if (method === 'GET' && route === '/identity') return json({member: owner && memberId.test(owner) ? owner : null})
       if (method === 'GET' && route === '/session') {
         if (!owner || !memberId.test(owner)) return json({member: null})
         const [state, rights, timed] = await Promise.all([store.get(owner), access(owner), store.referrals

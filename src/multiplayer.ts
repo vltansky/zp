@@ -49,6 +49,7 @@ type Event=
   |{type:'fireworks-wait',until:number}
   |{type:'welcome',voiceV2?:boolean,voice?:boolean,city?:number,cities?:true,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,badges?:true,scores?:true,moderation?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks}
   |{type:'chat',name:string,text:string,id:number}
+  |{type:'chat-erase',items:{name:string,text:string}[],names?:string[]}
   |{type:'join'|'leave',name:string}
   |{type:'role',name:string,role:Role}
   |{type:'scores',list:[string,Score][]}
@@ -649,6 +650,11 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       hosts.set(event.name,now)
       if(socket&&!document.hidden&&crowd.host===event.name)telemetry?.lag.sample(event.name,now)
       crowd.receive(event.name,event,now)
+    }
+    else if(event.type==='chat-erase'){
+      const items=Array.isArray(event.items)?event.items.filter((i:{name?:unknown,text?:unknown})=>typeof i?.name==='string'&&typeof i?.text==='string'):[]
+      const names=Array.isArray(event.names)?event.names.filter((n:unknown)=>typeof n==='string'):[]
+      chat.erase(items,names)
     }
     else if(event.type==='chat'||event.type==='reject'){
       if(event.type==='chat'&&(blockedChat(event.text)||sharesContact(event.text)))return

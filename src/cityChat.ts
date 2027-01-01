@@ -182,6 +182,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     if(!ui.touch||silent)return
     const row=document.createElement('div')
     row.dataset.sender=name
+    row.dataset.text=text
     const who=document.createElement('b'),what=document.createElement('span')
     who.textContent=label
     if(writeTags(what,text,known))row.classList.add('tagged')
@@ -224,6 +225,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     if(silent||muted.has(name))return
     const row=document.createElement('div'),sender=document.createElement('button')
     row.dataset.sender=name
+    row.dataset.text=text
     sender.textContent=label
     markRole(sender,role)
     sender.disabled=self
@@ -395,6 +397,15 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
 
   return {admin(on:boolean){for(const b of adminButtons)b.hidden=!on},
     set onMute(fn:(name:string)=>void){onMute=fn},muted,lines,append,finish,clearLine,system,allows:(name:string)=>!silent&&!muted.has(name),get writing(){return !form.hidden},
+    // The owner deleted messages: by sender and text, or everything from a sender.
+    erase(items:{name:string,text:string}[],names:string[]=[]){
+      const gone=(el:Element)=>{
+        const d=(el as HTMLElement).dataset
+        return !!d.sender&&(names.includes(d.sender)||items.some(i=>i.name===d.sender&&i.text===d.text))
+      }
+      for(const item of [...log.children,...feed.children])if(gone(item))item.remove()
+      for(const [name,text] of lines)if(names.includes(name)||items.some(i=>i.name===name&&i.text===text))clearLine(name)
+    },
     resetHistory(){
       log.replaceChildren()
       feed.replaceChildren()
