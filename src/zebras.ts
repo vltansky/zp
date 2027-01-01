@@ -1,6 +1,6 @@
 import {clearFootway,footPaths,sample,type FootEdge,type Step} from './footPaths.ts'
 import {clamp,distance,isRail,key,nearest,size,type World} from './geography.ts'
-import {phase,period,readyAt,type Approach,elapsedAt} from './signalPlan.ts'
+import {phase,period,readyAt,type Approach} from './signalPlan.ts'
 import type {Crossing} from './crossings.ts'
 import type {Motorist} from './traffic.ts'
 import type {Point,Road} from './types.ts'
@@ -248,7 +248,7 @@ function stoppable(c:Crossing,m:Mover){
 export function mayCross(world:World,gate:Gate,cars:readonly Motorist[],others:readonly Mover[]){
   const time=world.signals?.time??0
   for(const {offset} of gate.lights){
-    if(phase(time,offset)!=='red'||readyAt-elapsedAt(time,offset)<gate.seconds)return false
+    if(phase(time,offset)!=='red'||readyAt-(time+offset)%period<gate.seconds)return false
   }
   for(const c of cars)if(!c.lane.road.bridge&&!stoppable(gate.crossing,{x:c.x,z:c.z,u:c.u,v:c.v,speed:c.speed,reach:c.service?.coach||c.service?.trolleybus?5.6:c.service?3:2.3}))return false
   for(const m of others)if(!stoppable(gate.crossing,m))return false

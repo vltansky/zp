@@ -328,10 +328,9 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
    «Перегони» stays in the menu. */
 #phoneChat{display:none}
 #quickChat{display:none}
-.touchUi #phoneChat:not([hidden]){display:flex;flex-direction:column;align-items:flex-start;gap:5px;position:absolute;z-index:1;
-  top:calc(var(--top) + 142px);left:calc(var(--pad) + var(--safeL));max-width:min(300px,calc(100vw - 2*var(--pad) - var(--safeL) - var(--safeR) - 8px));pointer-events:none}
+.touchUi #phoneChat:not([hidden]){display:flex;flex-direction:column;align-items:flex-start;gap:5px;max-width:min(300px,calc(100vw - 2*var(--pad) - var(--safeL) - var(--safeR) - 8px));pointer-events:none}
 .noScreenChat.touchUi #phoneChat{display:none!important}
-.touchUi:has(#cityChat.writing) #phoneChat,.touchUi #ui:has(#chooser:not([hidden])) #phoneChat{visibility:hidden}
+.touchUi:has(#cityChat.writing) #news{visibility:hidden}
 .photograph #phoneChat,.touchUi.gaming #phoneChat,.touchUi.passenger #phoneChat{display:none!important}
 .phoneChatRow{display:flex;gap:6px;pointer-events:auto}
 .touchUi #phoneChat button{display:inline-flex;align-items:center;gap:6px;height:36px;min-height:36px;padding:0 12px;border-radius:18px;
@@ -343,8 +342,6 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
 #phoneFeed span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 #phoneFeed>div.fading{opacity:0}
 @media(prefers-reduced-motion:reduce){#phoneFeed>div{transition:none}}
-/* The goal chip sits under the dock's messages in portrait. */
-.touchUi #ui:has(#phoneChat:not([hidden]) #phoneFeed:not(:empty)) :is(#goal,#found){top:calc(var(--top) + 198px)}
 
 /* Open chat on a phone: a sheet on the bottom edge of the visible area, above the keyboard. */
 .touchUi #ui #cityChat.writing{position:fixed;z-index:6;left:calc(8px + var(--safeL));right:calc(8px + var(--safeR));width:auto;
@@ -380,9 +377,8 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
 
 /* Phone on its side: the dock stays under the minimap, one message only, and the sheet is compact. */
 @media(orientation:landscape) and (max-height:560px){
-  .touchUi #phoneChat:not([hidden]){top:calc(var(--top) + 90px);max-width:min(340px,46vw)}
+  .touchUi #phoneChat:not([hidden]){max-width:min(340px,46vw)}
   #phoneFeed>div:not(:last-child){display:none}
-  .touchUi #ui:has(#phoneChat:not([hidden]) #phoneFeed:not(:empty)) #goal{top:var(--top)}
   .touchUi #cityChat.writing{left:max(8px,calc(var(--safeL) + 8px));right:max(8px,calc(var(--safeR) + 8px));bottom:calc(var(--kb,0px) + 6px);padding:6px 8px}
   .touchUi #cityChat.writing #quickChat:not([hidden]){padding-bottom:4px}
   .touchUi #quickChat button{min-height:34px}
@@ -408,7 +404,6 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
 #phoneFeed>div.chatNotice{white-space:normal}
 #ui #phoneFeed,#ui #phoneFeed *{pointer-events:none!important}
 @media(orientation:portrait){
-  .touchUi #ui:has(#phoneChat:not([hidden]) #phoneFeed .chatNotice) #goal{top:calc(var(--top) + 238px)}
   .touchUi #phoneChat:has(.chatSystem){max-width:min(344px,calc(100vw - 2*var(--pad) - var(--safeL) - var(--safeR) - 8px))}
 }
 
@@ -452,7 +447,6 @@ body:not(.touchUi) .cityBar{width:max-content;max-width:calc(100vw - 2 * var(--p
 #servers li em{text-align:center;font-style:normal;font-size:13px;color:var(--muted)}
 #servers li[aria-current] :is(b,em){color:var(--accent);font-weight:700}
 #servers li button{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:9px;font-size:13px}
-.cityVoice{white-space:nowrap}
-:is(#cityChat,#phoneChat) button.cityVoice[aria-pressed=true]{background:#126044;color:white}
-:is(#cityChat,#phoneChat) button.cityVoice:last-child[aria-pressed=true]{background:#a32239;color:white}
-.phoneChatRow:has(.cityVoice:not([hidden])){flex-wrap:wrap}
+.cityTag.speaking{background:#14171ce6;border-radius:7px;padding:3px 6px}
+.cityTag.speaking:before{content:"▮▏▮";letter-spacing:-1px;color:var(--accent);margin-right:6px}
+#voiceStop{position:fixed;z-index:30;bottom:calc(var(--pad) + var(--safeB,0px));left:50%;transform:translateX(-50%);border-radius:22px;min-height:44px;padding:0 16px;background:#a32239;color:white;pointer-events:auto}

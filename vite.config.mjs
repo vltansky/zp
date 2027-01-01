@@ -18,6 +18,7 @@ import {indexedPayload} from './indexedPayload.mjs'
 import {storePayload} from './payloadCache.mjs'
 import {assetCache} from './assetCache.mjs'
 import {retainRelease} from './retainRelease.mjs'
+import {faultMap} from './faultMap.mjs'
 import {shaderComments} from './shaderComments.mjs'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
@@ -156,14 +157,32 @@ const packedModels={
   }
 }
 
+// The game's own code, which the page imports only after a gesture. A phone may
+// download it earlier without running it, see preloadCity in src/launch.ts.
+const gameCode={
+  name:'game-code',
+  apply:'build',
+  transformIndexHtml:{order:'post',handler(html,{bundle}){
+    const main=Object.values(bundle??{}).find(c=>c.type==='chunk'&&c.facadeModuleId?.endsWith('/src/main.ts'))
+    if(!main)return html
+    const files=new Set(),add=file=>{
+      if(files.has(file)||bundle[file]?.isEntry)return
+      files.add(file)
+      for(const next of bundle[file]?.imports??[])add(next)
+    }
+    add(main.fileName)
+    return html.replace('id="data" ','id="data" data-code="'+[...files].map(f=>'/zp/'+f).join(' ')+'" ')
+  }}
+}
+
 let maps
 export default {
   base: '/zp/',
   // Keep the web and worker chunks on the same Safari floor as the standalone build.
-  build: { target: browserTarget, reportCompressedSize: false },
+  build: { target: browserTarget, reportCompressedSize: false, sourcemap: 'hidden' },
   assetsInclude: ['**/*.glb','**/*.hdr'],
   worker: { plugins: () => [packedModels, workerTextures, shaderComments] },
-  plugins: [wixAccount(), changelog, accountPage(), assetCache, retainRelease, shaderComments, streetTextures, packedModels, {
+  plugins: [faultMap(), gameCode, wixAccount(), changelog, accountPage(), assetCache, retainRelease, shaderComments, streetTextures, packedModels, {
     name: 'city-survey',
     async buildStart() {
       if (this.meta.watchMode) return

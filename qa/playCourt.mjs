@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 const dir=process.argv[2]??'dist/playgrounds'
 const {plans}=JSON.parse(await readFile('data/playgrounds.json','utf8'))
 await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{file:process.argv[3],viewport:{width:650,height:400},frames:5,console:true})
+  const {page,errors}=await openGame(browser,{file:process.argv[3],viewport:{width:650,height:400},frames:5,console:true,noRaster:true})
   const report=await page.evaluate(plans=>{
     const {world,district,renderer,player}=sim
     const failures=[],counts=[0,0],owners=new Set(),rows=[]

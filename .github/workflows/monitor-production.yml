@@ -50,6 +50,8 @@ jobs:
     name: Guest play and local photo capture
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      blocked: ${{ steps.visit.outputs.blocked }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -63,4 +65,50 @@ jobs:
       # One visit asks for about 200 files. The host refused second visits that
       # followed at once with 429, which hid the first failure.
       - name: Check the live game in a clean browser, retrying once after two minutes
-        run: node qa/liveGuestPhoto.mjs || { sleep 120; node qa/liveGuestPhoto.mjs; }
+        id: visit
+        run: |
+          visit(){ ZP_LIVE_EVIDENCE="$RUNNER_TEMP/live-evidence/$1" node qa/liveGuestPhoto.mjs; }
+          if visit first; then exit 0; fi
+          sleep 120
+          code=0; visit second || code=$?
+          # Exit 3 is a Cloudflare challenge. Players do not get it, so it is a
+          # warning here. qa/monitorIssue.mjs raises it after three in a row.
+          if [ "$code" = 3 ]; then
+            echo '::warning::Cloudflare challenged the runner, the live game was not checked'
+            echo blocked=true >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          exit "$code"
+      # Kept after a passed retry too: the first visit failed for some reason.
+      - name: Keep the screenshot and trace
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ steps.visit.outputs.blocked == 'true' && 'live-blocked' || 'live-evidence' }}
+          path: ${{ runner.temp }}/live-evidence
+          if-no-files-found: ignore
+          retention-days: 7
+
+  report:
+    name: Open, update or close the monitor issue
+    needs: [wix-login, guest-photo]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.22.1'
+      - run: node qa/monitorIssue.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LOGIN: ${{ needs.wix-login.result }}
+          PHOTO: ${{ needs.guest-photo.result }}
+          BLOCKED: ${{ needs.guest-photo.outputs.blocked }}

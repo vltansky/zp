@@ -27,7 +27,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   dock.id='phoneChat'
   dock.hidden=true
   dock.innerHTML=`<div class="phoneChatRow"><button type="button" id="phoneModerate" hidden>${tr('Гравці')}</button></div><div id="phoneFeed" aria-hidden="true"></div>`
-  if(ui.touch)document.getElementById('ui')!.append(dock)
+  if(ui.touch)document.getElementById('news')!.append(dock)
   const barChat=document.createElement('button'),barRoom=document.createElement('button')
   barChat.id='barChat';barChat.hidden=true;barChat.title=tr('Чат');barChat.setAttribute('aria-label',tr('Чат'))
   barChat.innerHTML=icon('chat')+'<kbd>T</kbd>'
@@ -42,6 +42,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   const tags=tagPicker(input,button('tagPlayer'),()=>people().filter(p=>!muted.has(p.name)))
   form.after(tags.list)
   const log=panel.querySelector<HTMLElement>('#cityLog')!
+  let onMute:(name:string)=>void=()=>{}
   const muted=new Set<string>(),lines=new Map<string,string>(),expires=new Map<string,number>()
   let pending=false,uncertain=false,available=false,silent=false,relock=false,online=false
   if(ui.touch)button('cancelChat').textContent=tr('Закрити')
@@ -114,7 +115,8 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     menu.hidden=false
     telemetry?.expose(menu,'chat')
   }
-  telemetry?.expose(button('speak'),'chat')
+  // The corner button is the one players see; the old panel button stays transparent until used.
+  telemetry?.expose(barChat,'chat')
   chatToggle.onclick=()=>{
     const expanded=chatToggle.getAttribute('aria-expanded')!=='true'
     chatToggle.setAttribute('aria-expanded',String(expanded))
@@ -228,6 +230,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     sender.title=self?tr('Ви'):tr('Вимкнути повідомлення')
     const mute=(note:string)=>{
       muted.add(name)
+      onMute(name)
       clearLine(name)
       for(const item of log.querySelectorAll('div'))if(item.dataset.sender===name)item.remove()
       for(const item of [...feed.children])if((item as HTMLElement).dataset.sender===name)item.remove()
@@ -391,7 +394,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   })
 
   return {admin(on:boolean){for(const b of adminButtons)b.hidden=!on},
-    lines,append,finish,clearLine,system,allows:(name:string)=>!silent&&!muted.has(name),get writing(){return !form.hidden},
+    set onMute(fn:(name:string)=>void){onMute=fn},muted,lines,append,finish,clearLine,system,allows:(name:string)=>!silent&&!muted.has(name),get writing(){return !form.hidden},
     resetHistory(){
       log.replaceChildren()
       feed.replaceChildren()

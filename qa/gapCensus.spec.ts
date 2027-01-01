@@ -2,8 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {decide,families,inventory,kinds,named,tilePath,unmade} from './gapCensus.mjs'
+import {loadDecisions} from './gapDecisions.mjs'
 
-const decisions=JSON.parse(readFileSync(new URL('./gapDecisions.json',import.meta.url),'utf8'))
+const decisions=loadDecisions()
 const {bounds}=JSON.parse(readFileSync(new URL('../data/city.json',import.meta.url),'utf8'))
 
 test('a kind nobody listed in advance is reported until someone decides',()=>{

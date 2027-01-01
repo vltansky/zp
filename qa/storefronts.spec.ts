@@ -139,6 +139,7 @@ test('summer storefronts use the occupants before the retail conversions',()=>{
     [113194755,'Сільпо'],
     [119505544,'Сільпо'],
     [119895677,'Сільпо'],
+    [354412744,'Сільпо'],
     [426201673,'Вина мира'],
     [426202981,'Оптика'],
     [112565554,'Чайка'],
@@ -233,6 +234,12 @@ test('Panorama connects the rounded entrance to the paved square over a walkable
 
 test('2016 shop pins on walls survive the unnamed import exactly once',()=>{
   const expected=new Map<number,[number,string]>([
+    [3764168704,[353774236,'Райффайзен Банк Аваль']],
+    [4281136550,[428987215,'Райффайзен Банк Аваль']],
+    [4319211450,[99860880,'Райффайзен Банк Аваль']],
+    [1321410809,[119505724,'Сільпо']],
+    [1673193998,[112579548,'Сільпо']],
+    [3047120436,[195056712,'Благодія']],
     [4045571651,[167771403,'Ломбард']],
     [4233401991,[164033423,'Торгівельний']],
     [4239175363,[112577419,'Перукарня']]
@@ -250,6 +257,7 @@ test('2016 shop pins on walls survive the unnamed import exactly once',()=>{
 
 test('August 2016 shop rows follow the Sobornyi walls without spanning a carriage arch',()=>{
   const rows:[number,number,string[]][]=[
+    [47497960,0,['Unex Bank','Adidas','ALIBI','Тамада']],
     [60908477,4,['IdeaBank','Аптека низьких цін','FLEX','Люксоптика','Аптека Знижки','Art Service','ARISTA','Штори Розпродаж']],
     [60908481,2,['Ювелирный Луидор','Лексика','Золотий Вік','UkrSibbank','Лотерея Золотий кубок','ПриватБанк']],
     [184431117,0,["Colin's",'Престиж','Дешевая обувь','Одежда Скидки','Салон штор']],

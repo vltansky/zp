@@ -43,6 +43,9 @@ function restore(object,before){
 const env={...process.env},cwd=process.cwd()
 
 sourceHooks()
+// Evaluate src/season.ts once before any spec stubs globalThis.document so
+// pooled workers stay on the measured summer baseline (src/season.ts).
+await import('../src/season.ts')
 const scope=snapshot(globalThis)
 for(let file;file=next();){
   selectWorld(fixture(readFileSync(file,'utf8')))

@@ -211,27 +211,28 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
     status.textContent=isOn()?tr('Вимкнути радіо'):tr('Увімкнути радіо')
     if(!enabled||menu.open||intro||!near){silence();return}
     if(!id.startsWith('live-')){tuned=id;own.play(id,dial);return}
-    if(!navigator.onLine){fallBack();return}
+    if(!navigator.onLine){fallBack('offline '+id);return}
     own.stop()
     const at=stations.findIndex(s=>s[0]===id)
     tuned=id;now.textContent=title(id)
     const audio=stream=new Audio(stations[at][2])
     audio.muted=sound.muted||!volume
     audio.volume=volume
-    const failed=()=>{
+    const failed=(why='error')=>{
       // Ignore late failures from a station the player already left.
       if(stream!==audio)return
       if(attempt+1<liveTries){
         tune(attempt+1,false,stations[(at+1)%stations.length][0])
-      }else fallBack()
+      }else fallBack(why+' '+id)
     }
-    audio.onerror=audio.onended=failed
-    audio.onwaiting=()=>{clearTimeout(timer);timer=window.setTimeout(failed,12000)}
+    audio.onerror=()=>failed('error '+(audio.error?.code??0))
+    audio.onended=()=>failed('ended')
+    audio.onwaiting=()=>{clearTimeout(timer);timer=window.setTimeout(()=>failed('waiting'),12000)}
     audio.onplaying=()=>{
       clearTimeout(timer)
       notify(title(id))
     }
-    timer=window.setTimeout(failed,12000)
+    timer=window.setTimeout(()=>failed('waiting'),12000)
     void audio.play().catch(error=>{
       if(stream!==audio)return
       if(error.name!=='NotAllowedError'){failed();return}
@@ -243,8 +244,9 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
     })
   }
   // A dead stream or no network leaves the car with the game's own station.
-  const fallBack=()=>{
-    telemetry?.fault('radio')
+  // Why the live stream gave up, and which station: offline, error 1-4, ended or waiting.
+  const fallBack=(why:string)=>{
+    telemetry?.fault('radio',undefined,'',why)
     stop()
     spare=ownStations[0].id
     notify(tr('Прямий ефір недоступний · грає ')+ownStations[0].name,3600)

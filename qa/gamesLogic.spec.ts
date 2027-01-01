@@ -10,7 +10,6 @@ import {Progress,parse,payOf,starsOf,storageKey} from '../src/games/progress.ts'
 import {gameHost} from '../src/games/host.ts'
 import {createDesk} from '../src/games/index.ts'
 import {pursuits} from '../src/games/chase.ts'
-import {courses as duels} from '../src/games/duel.ts'
 import {Drive,shifts as runs} from '../src/games/shift.ts'
 import {yards} from '../src/games/valet.ts'
 import type {Game,Kind,Result} from '../src/games/types.ts'
@@ -247,8 +246,8 @@ test('a shift counts the passengers and ends served, late or with an empty saloo
 test('every step of the campaign points at a playable level with its own text',async()=>{
   const games:{[k in Kind]:{game:Game}}={race:await import('../src/games/raceRun.ts'),delivery:await import('../src/games/deliveryRun.ts'),valet:await import('../src/games/valetRun.ts'),
     crane:await import('../src/games/craneRun.ts'),kiosk:await import('../src/games/kioskRun.ts'),
-    chase:await import('../src/games/chaseRun.ts'),shift:await import('../src/games/shiftRun.ts'),search:await import('../src/games/searchRun.ts'),duel:await import('../src/games/duelRun.ts')}
-  const levels={race:courses,delivery:rounds,valet:yards,crane:shifts,kiosk:days,chase:pursuits,shift:runs,search:grounds,duel:duels}
+    chase:await import('../src/games/chaseRun.ts'),shift:await import('../src/games/shiftRun.ts'),search:await import('../src/games/searchRun.ts')}
+  const levels={race:courses,delivery:rounds,valet:yards,crane:shifts,kiosk:days,chase:pursuits,shift:runs,search:grounds}
   assert.equal(new Set(missions.map(m=>m.id)).size,missions.length)
   assert.equal(missions.length+races.length,Object.values(levels).reduce((s,l)=>s+l.length,0))
   assert.equal(new Set(missions.map(m=>m.kind+m.level)).size,missions.length)

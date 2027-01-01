@@ -128,8 +128,8 @@ test('the shared start of every timed route runs a frame',t=>{
   t.mock.timers.enable({apis:['Date']})
   for(let i=0;i<challenges.length;i++){
     t.mock.timers.setTime(i*every+every/2)
-    const g=gathering({player,atlas:{},toast:nothing} as never,{} as never,nothing,()=>false,nothing,nothing)
-    g.frame(1,false)
+    const g=gathering({player,atlas:{},toast:nothing} as never,{} as never,nothing,()=>false,nothing)
+    g.frame(1)
     assert.ok(g.title)
   }
 })

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {withBrowser,openGame} from './harness.mjs'
 
 await withBrowser(async browser=>{
-  const {page}=await openGame(browser,{file:process.argv[2],hash:'home',viewport:{width:1280,height:800}})
+  const {page}=await openGame(browser,{file:process.argv[2],hash:'home',viewport:{width:1280,height:800},noRaster:true})
   const result=await page.evaluate(()=>{
     const {district,city}=sim
     let cases=0,turns=0,previews=0

@@ -1,8 +1,16 @@
+// Plays the live game as a new guest on a phone and saves one photo.
+// Exit 1: the game is broken. Exit 3: Cloudflare challenged this machine, so
+// the run says nothing about the game. ZP_LIVE_EVIDENCE=<dir> keeps a
+// screenshot and a Playwright trace of a run that did not pass.
 import assert from 'node:assert/strict'
+import {mkdirSync} from 'node:fs'
+import {join} from 'node:path'
 import {withBrowser,visitor,passLobby} from './harness.mjs'
 
 const origin=new URL(process.env.ZP_LIVE_ORIGIN??'https://www.vltansky.com').origin
 const timeout=45_000
+const evidence=process.env.ZP_LIVE_EVIDENCE
+let blocked=false
 
 await withBrowser(async browser=>{
   const page=await browser.newPage({
@@ -12,6 +20,8 @@ await withBrowser(async browser=>{
     userAgent:visitor.userAgent,
     reducedMotion:'reduce',
   })
+  // No frames: recording them starves the software WebGL runner.
+  if(evidence)await page.context().tracing.start({snapshots:true,screenshots:false})
   await page.addInitScript(visitor.init)
   // Refused files, with the headers that say who refused them and for how long.
   const failures=[]
@@ -103,6 +113,15 @@ await withBrowser(async browser=>{
       photoMode:document.querySelector('#photoPanel')?.checkVisibility(),
     })).catch(()=>undefined)
     console.error(JSON.stringify({stage,requests,timings,failures,details}))
-    throw error
+    if(evidence){
+      mkdirSync(evidence,{recursive:true})
+      // Losing the evidence must not replace the failure it explains.
+      await page.screenshot({path:join(evidence,'screen.png'),timeout}).catch(e=>console.error('No screenshot:',e.message))
+      await page.context().tracing.stop({path:join(evidence,'trace.zip')}).catch(e=>console.error('No trace:',e.message))
+    }
+    blocked=failures.some(f=>f.headers?.['cf-mitigated']==='challenge')
+    if(!blocked)throw error
+    console.error('Cloudflare challenged this machine:',error.message)
   }
 })
+if(blocked)process.exitCode=3

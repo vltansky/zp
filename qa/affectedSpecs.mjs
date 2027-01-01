@@ -139,6 +139,8 @@ export async function selectSpecs(specs,changed,graph=imports){
     }else if(/^src\/.*\.ts$/.test(path)&&!path.endsWith('.d.ts')&&existsSync(path))source.push(path)
     else if(/^src\/(?:game\.css|styles\/[\w.-]+\.css)$/.test(path)&&existsSync(path))styles.push(path)
     else if(/^relay\/[\w.-]+\.(?:js|mjs)$/.test(path)&&existsSync(path))relays.push(path)
+    // One loader reads the whole folder, so a changed, new or deleted batch affects its readers.
+    else if(/^qa\/gapDecisions\/[\w-]+\.json$/.test(path))helpers.push('qa/gapDecisions.mjs')
     else if(/^qa\/[\w-]+\.(?:ts|mjs|json)$/.test(path)&&!runner.test(path)&&existsSync(path))helpers.push(path)
     else return full(path)
   }

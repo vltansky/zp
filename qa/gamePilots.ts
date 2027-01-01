@@ -4,8 +4,6 @@
 import type {World} from '../src/geography.ts'
 import type {Player} from '../src/motion.ts'
 import type {Point} from '../src/types.ts'
-import type {Motorist} from '../src/traffic.ts'
-import {calm,pace,weave,type Neighbour} from '../src/boldVans.ts'
 import {barge,crane,heap,type Crane} from '../src/games/crane.ts'
 import type {Input} from '../src/games/types.ts'
 import {menu,type Food,type Kiosk} from '../src/games/kiosk.ts'
@@ -209,12 +207,12 @@ export function roadPilot(world:World,line:Point[],side=5.5,top=24){
       pts[i]=[x/m,z/m]
     }
   }
-  const paces=pts.map((p,i)=>{
+  const pace=pts.map((p,i)=>{
     const a=pts[Math.max(0,i-4)],b=pts[Math.min(pts.length-1,i+4)]
     const turn=Math.abs(wrap(Math.atan2(b[0]-p[0],b[1]-p[1])-Math.atan2(p[0]-a[0],p[1]-a[1])))
     return i===pts.length-1?0:Math.min(top,Math.sqrt(side/Math.max(.001,turn/4)))
   })
-  for(let i=paces.length-2;i>=0;i--)paces[i]=Math.min(paces[i],Math.sqrt(paces[i+1]**2+2*5))
+  for(let i=pace.length-2;i>=0;i--)pace[i]=Math.min(pace[i],Math.sqrt(pace[i+1]**2+2*5))
   let at=0,stuck=0,back=0
   return (p:Pose&{speed:number},dt:number):{f:number;s:number}=>{
     let best=Infinity
@@ -230,38 +228,7 @@ export function roadPilot(world:World,line:Point[],side=5.5,top=24){
     const tx=aim[0]-p.x,tz=aim[1]-p.z,off=tx*Math.cos(p.yaw)+tz*Math.sin(p.yaw),d=Math.max(1,Math.hypot(tx,tz))
     const full=lock/(1+.009*p.speed**2),s=Math.max(-1,Math.min(1,Math.atan(2*off/d**2*base)/full))
     if(last)return {f:Math.abs(p.speed)>.3?-Math.sign(p.speed):0,s}
-    const gap=Math.max(2,paces[at])-p.speed
+    const gap=Math.max(2,pace[at])-p.speed
     return {f:gap<-1.2?-1:gap<0?0:Math.min(1,gap*.6),s}
-  }
-}
-
-// Drives a straight avenue through live traffic with the real car: takes the
-// quickest free line, as the rival does, and brakes for whoever is on it.
-export function avenuePilot(world:World,traffic:{cars:readonly Motorist[]},way:Point,top=27){
-  const w=calm(),across=top/pace,[u,v]=way,yaw=Math.atan2(u,-v)
-  let now=0,stuck=0,back=0
-  const off=(x:number,z:number,[a,b]:Point)=>(z-b)*u-(x-a)*v
-  return (p:Pose&{speed:number},dt:number):{f:number;s:number;nitro:boolean}=>{
-    now+=dt
-    const axis=world.street(p.x,p.z,false,true).q,own=off(p.x,p.z,axis),near:Neighbour[]=[]
-    let gap=Infinity,lead=0
-    for(const c of traffic.cars){
-      const dx=c.x-p.x,dz=c.z-p.z,along=dx*u+dz*v,side=off(c.x,c.z,axis),long=c.service?5:2.2
-      if(Math.abs(along)>75||Math.abs(side-own)>13||c.u*u+c.v*v<.5)continue
-      near.push({along,side,speed:c.speed,long,wide:1})
-      const room=along-long-2.2
-      if(along>0&&Math.abs(side-own)<2.1&&room<gap){gap=room;lead=c.speed}
-    }
-    if(now>=w.next){
-      weave(w,{own,speed:p.speed,long:2.2,wide:1,limit:across},near,[-3.35,0,3.35],false,now)
-      w.keep=Math.min(w.keep,now+.7)
-    }
-    if(back>0){back-=dt;return {f:-.7,s:0,nitro:false}}
-    stuck=Math.abs(p.speed)<.4?stuck+dt*(gap>1?1:.4):0
-    if(stuck>2){stuck=0;back=1.2}
-    const reach=7+p.speed*.75,turn=wrap(yaw+Math.atan2((w.way??own)-own,reach)-p.yaw)
-    const s=Math.max(-1,Math.min(1,turn*(p.speed>10?2.2:3.5)))
-    const want=Math.min(top,Math.sqrt(lead**2+2*6*Math.max(0,gap-2)))
-    return {f:Math.max(-1,Math.min(1,(want-p.speed)*.6)),s,nitro:gap>45&&Math.abs(turn)<.05}
   }
 }

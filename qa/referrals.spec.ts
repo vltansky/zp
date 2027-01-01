@@ -1,7 +1,7 @@
 import {deepEqual,equal,notEqual} from 'node:assert/strict'
 import {test} from 'node:test'
 import {createHostedAccount} from '../account/hostedAccount.mjs'
-import {codeOf,play,report} from '../account/referrals.mjs'
+import {codeOf,play,report,leaders,spend,balance} from '../account/referrals.mjs'
 import {playClock,referral,rememberReferral} from '../src/referral.ts'
 
 const id=(letter:string)=>[8,4,4,4,12].map(n=>letter.repeat(n)).join('-')
@@ -29,7 +29,7 @@ function game(owners:string[]=[],on=true){
   return {data,store,hit,read}
 }
 
-test('a link counts new accounts once and an hour of real time',async()=>{
+test('a link counts new accounts once and ten minutes of real time',async()=>{
   const {data,store,read,hit}=game(['a@example.com'])
   await read(inviter,'/initialize',{nickname:'Форріс'})
   const {code}=await read(inviter,'/referrals')
@@ -40,7 +40,7 @@ test('a link counts new accounts once and an hour of real time',async()=>{
   await read(friend,'/initialize',{nickname:'Друг',ref:code})
   await read(friend,'/initialize',{nickname:'Друг',ref:code})
   equal((await read(friend,'/session')).timed,true)
-  deepEqual(await read(inviter,'/referrals'),{code,joined:1,played:0,report:{total:{opened:0,joined:1,active:0,played:0,seconds:0},
+  deepEqual(await read(inviter,'/referrals'),{code,joined:1,played:0,opened:0,remaining:0,report:{total:{opened:0,joined:1,active:0,played:0,seconds:0},
     people:[{nickname:'Форріс',opened:0,joined:1,active:0,played:0,seconds:0}]}})
   equal('report' in await read(friend,'/referrals'),false,'only an owner sees other inviters')
 
@@ -48,11 +48,11 @@ test('a link counts new accounts once and an hour of real time',async()=>{
   equal((await read(friend,'/play',{seconds:99999})).done,false)
   equal(data.get(friend+'-ref')!.profile!.seconds<5,true)
   let at=data.get(friend+'-ref')!.profile!.at
-  for(let n=0;n<29;n++)await play(store,friend,120,at+=120000)
+  for(let n=0;n<4;n++)await play(store,friend,120,at+=120000)
   equal(data.get(friend+'-ref')!.ready,false)
-  for(let n=0;n<16;n++)await play(store,friend,120,at+=120000)
+  for(let n=0;n<41;n++)await play(store,friend,120,at+=120000)
   equal((await read(inviter,'/referrals')).played,1)
-  equal((await read(friend,'/session')).timed,true,'time keeps counting after the hour')
+  equal((await read(friend,'/session')).timed,true,'time keeps counting after qualification')
 
   // Guests open links, unknown codes are ignored, and a link without sign-ups is listed too.
   const second=await codeOf(store,other)
@@ -105,4 +105,65 @@ test('the browser keeps the first link for 30 days and counts only active time',
   clock.tick(5,121000,false)
   equal(clock.due(),false)
   equal(clock.take(),55)
+})
+
+test('the first crossing counts in one UTC week, legacy seconds count only for lifetime progress',async()=>{
+  const {store,data}=game()
+  const monday=Date.UTC(2027,0,4)
+  const row=(seconds:number)=>({kind:'referral',memberId:inviter,profile:{seconds,at:monday-5000}})
+  data.set(friend+'-ref',row(599))
+  data.set(other+'-ref',row(800))
+  await play(store,friend,1,monday)
+  await play(store,friend,60,monday+60000)
+  await play(store,other,60,monday+60000)
+  deepEqual(await leaders(store,inviter,monday+60000),{rank:1,score:1,top:[{nickname:'',score:1,title:undefined}]})
+  deepEqual(await leaders(store,other,monday+7*86400000),{rank:0,score:0,top:[]})
+  equal((await report(store)).total.played,2)
+})
+
+test('VIP milestones stack once, usage is capped, depletion and later upgrades persist',async()=>{
+  const {store}=game()
+  const now=100000
+  const earned=(n:number)=>balance(store,inviter,n,now)
+  equal((await earned(9)).remaining,0)
+  equal((await earned(10)).remaining,3600)
+  equal(await spend(store,inviter,99999,now+10000),3590)
+  equal(await spend(store,inviter,99999,now+10000),3590)
+  equal((await earned(10)).remaining,3590)
+  for(let n=1;n<=12;n++)await spend(store,inviter,300,now+10000+300000*n)
+  equal((await earned(10)).remaining,0)
+  equal((await earned(25)).remaining,3*3600)
+  equal((await earned(50)).remaining,13*3600)
+  equal((await earned(100)).remaining,43*3600)
+  equal((await earned(250)).title,'permanent')
+  equal((await earned(249)).title,'permanent')
+  equal((await earned(500)).title,'diamond')
+  equal((await earned(1000)).title,'legend')
+})
+
+test('earned VIP signs a short pass for a non-referred inviter, never grants admin and survives profile saves',async t=>{
+  let now=Date.now()
+  t.mock.method(Date,'now',()=>now)
+  const {data,read,hit}=game(['a@example.com'])
+  await read(friend,'/initialize',{})
+  for(let i=0;i<10;i++)data.set('ref'+i,{kind:'referral',memberId:friend,profile:{seconds:600,at:now}})
+  const session=await read(friend,'/session')
+  equal(session.role,'vip')
+  equal(session.timed,true)
+  equal(session.remaining,3600)
+  equal(session.badge.split('.')[1],String(now+180000))
+  equal((await hit(friend,'/roles')).status,403)
+  now+=120000
+  equal((await read(friend,'/play',{seconds:120})).remaining,3480)
+  await read(friend,'/save',{profile:{remaining:9999,role:'admin'}})
+  equal((await read(friend,'/referrals')).remaining,3480)
+  for(let i=0;i<12;i++){
+    now+=300000
+    await read(friend,'/play',{seconds:300})
+  }
+  equal((await read(friend,'/session')).badge,undefined)
+  await read(inviter,'/roles',{email:'b@example.com',role:'vip'})
+  const manual=await read(friend,'/session')
+  equal(manual.role,'vip')
+  equal(manual.timed,undefined)
 })

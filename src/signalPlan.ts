@@ -16,16 +16,8 @@ export interface Approach {
 interface Candidate {lane:Lane;at:number;node:SignalNode}
 export const period=60
 export const greenEnd=25,amberEnd=28,readyAt=58
-// The green wave on Соборний while a street race runs there. Offsets of the
-// junctions on the avenue carry one whole period along it and two across it,
-// which changes nothing in the ordinary cycle.
-const waveStreet='Соборний проспект'
-export const greenWave={value:0}
-export const waveGreen=10,waveRed=40
-export const elapsedAt=(t:number,offset:number)=>
-  greenWave.value&&offset>=period?offset<2*period?waveGreen:waveRed:(t+offset)%period
 export function phase(t:number,offset:number){
-  const elapsed=elapsedAt(t,offset)
+  const elapsed=(t+offset)%period
   if(elapsed<greenEnd)return 'green'
   if(elapsed<amberEnd)return 'amber'
   return elapsed<readyAt?'red':'ready'
@@ -99,7 +91,6 @@ export class SignalNetwork {
     for(const g of candidates(w.city.signals??[],this.lanes)){
       const axis=g.reduce((a,b)=>a.lane.limit>=b.lane.limit?a:b)
       const base=Math.min(...g.map(k=>k.node.id))%period
-      const main=g.find(k=>k.lane.road.name===waveStreet)?.lane
       for(const a of g){
         const {lane:l,node}=a
         // Select the first controlled point along a given approach.
@@ -126,8 +117,7 @@ export class SignalNetwork {
         }
         const center=locate(l,at,l.road.oneway?0:width/2)
         if(this.entries.some(e=>dot(l,e.lane)>.86&&range(center,e.center)<22))continue
-        const along=main&&(l.road.name===waveStreet||Math.abs(dot(main,l))>=.7)
-        const offset=(base+(Math.abs(dot(axis.lane,l))<.7?period/2:0))%period+(!main?0:along?period:2*period)
+        const offset=(base+(Math.abs(dot(axis.lane,l))<.7?period/2:0))%period
         const e:Approach={lane:l,at,node:node.id,offset,width,center}
         const pole=poles.filter(d=>!this.heads.has(d.id)&&range(d.p[0],center)<17&&
           Math.abs(Math.cos(d.angle!-Math.atan2(l.v,l.u)))>.84)

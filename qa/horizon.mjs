@@ -3,7 +3,7 @@ import {withBrowser,openGame,settle,jumpTo} from './harness.mjs'
 import views from './shoreViews.json' with {type:'json'}
 
 await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{file:process.argv[2],hash:'river-waterfront',viewport:{width:1120,height:680},console:true,frames:6})
+  const {page,errors}=await openGame(browser,{file:process.argv[2],hash:'river-waterfront',viewport:{width:1120,height:680},console:true,frames:6,noRaster:true})
   await settle(page,{frames:0,glazing:false})
   const view=views.find(v=>v.id==='waterfront')
   const position=await page.evaluate(()=>[sim.player.x,sim.player.z])

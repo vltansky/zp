@@ -117,14 +117,13 @@ test('Sobornyi median signals keep their original lanes and phases and face onco
     [711657008,7456889154,541980813,-1,13],
   ]){
     const e=network.heads.get('osm/n'+id)!
-    // A whole period on top marks the avenue for the green wave.
-    assert.deepEqual([e.node,e.lane.road.id,e.lane.sign,e.offset%period],[node,road,sign,offset])
+    assert.deepEqual([e.node,e.lane.road.id,e.lane.sign,e.offset],[node,road,sign,offset])
     let lenses=0
     const batch={
       block(){},rod(){},
       stamp(...[,material,,,,,,,q,color]:Parameters<Batch['stamp']>){
         if(material!==lensMaterial)return
-        assert.ok(color instanceof Color&&color.r===e.offset)
+        assert.ok(color instanceof Color&&color.r===offset)
         const f=new Vector3(0,0,1).applyQuaternion(q)
         assert.ok(f.x*e.lane.u+f.z*e.lane.v<-.9999)
         lenses++

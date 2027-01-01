@@ -13,13 +13,38 @@ node qa/telemetrySql.mjs slots zp_play       # в какой колонке ка
 node qa/telemetrySql.mjs sql "SELECT ..."    # свой запрос
 ```
 
-Готовые запросы: `opens`, `faults`, `webgl`, `fps`, `lobby`, `loops`, `android`, `restarts`, `voice`, `volume`. `--print` показывает SQL без отправки, `--json` отдаёт строки целиком. Данные хранятся три месяца.
+Готовые запросы: `opens`, `faults`, `webgl`, `fps`, `lobby`, `loops`, `android`, `restarts`, `voice`, `funnel`, `builds`, `details`, `ioswebgl`, `androidfps`, `volume`. `--print` показывает SQL без отправки, `--json` отдаёт строки целиком. Данные хранятся три месяца.
 
 - База может хранить одну строку за несколько. Число событий — `SUM(_sample_interval)`, сумма поля — `SUM(_sample_interval*doubleN)`. `count()` занижает.
 - Игроков отбирает `blob7='player'`. Проверки — `probe`, автоматический браузер — `automation`.
 - Пустого значения у чисел нет: пропущенное поле равно 0. Для средних отбирайте `> 0`. Соседи (`near`, `near_full`, `online`) известны только при `city='shared'`.
 - JOIN и UNION нет. Несколько событий сводите через `sumIf(..., index1='...')`.
 - Текст, который игра не отправляет, сервер заменяет на `other`, неизвестные события отбрасывает (`src/telemetryWire.ts`).
+
+## Разбор ошибок
+
+С января 2027 года `opens` и `loops` считали дошедших до города как `zp_ready` со `stage='city'`. Но `zp_ready` уходит уже после того, как загрузка отметила этап `ready`, поэтому доля всегда была 0. Теперь считается каждое `zp_ready`.
+
+Что добавлено к ошибкам `zp_fault`, чтобы по ним можно было искать причину:
+
+- `detail` у ошибок JavaScript: класс ошибки и файл исходников, например `TypeError src.radio.ts`. Позиция в сжатом файле меняется с каждой сборкой, а файл исходников остаётся. Путь записан через точки, потому что сервер хранит только буквы, цифры, пробел, точку, двоеточие и дефис. Если указатель ещё не загрузился или у строки нет соответствия, остаётся имя части сборки, например `main`. У ошибки без объекта остаётся прежний текст `blank ...`, а имя файла добавляется в конец.
+- Указатель `assets/faults-<хеш>.txt` собирает `faultMap.mjs` из скрытых source map, сами карты не публикуются. Страница получает его адрес в `meta[name=zp-faults]` и загружает указатель только после первой ошибки с позицией, около 30 КБ в сжатом виде. Ошибка ждёт указатель не дольше 1,5 с и уходит при закрытии страницы.
+- `resource`: у ошибки загрузки файла там по-прежнему тег. В `detail` теперь вид файла ссылки и имя нашего файла без хеша сборки, например `modulepreload main.js`. Чужой адрес записывается словом `foreign`.
+- `radio`: почему прямой эфир не заиграл и какая станция, например `error 4 live-2`, `waiting live-0`, `ended live-1`, `offline live-3`.
+- `webgl`: `canvas` или `other`, смотря где пропала картинка, и `shown`: `visible` или `hidden`.
+- `wix_sign_in_return` без ошибки: `no member`, если после входа сервер не вернул участника.
+- `gpu` у `zp_fault` и `zp_play`: семейство видеочипа, `apple`, `adreno`, `mali`, `powervr`, `nvidia`, `amd`, `intel`, `software`, `other`, `none` или `unknown`. Полная строка видеочипа не отправляется.
+- Сборка, устройство, система, этап и время с открытия (`run_ms`) уже были в каждой ошибке.
+
+Новые поля `gpu` и `shown` сервер запишет только после обновления relay: `npx wrangler deploy --config relay/wrangler.public.toml`. До этого сервер их отбрасывает, остальные поля пишутся как раньше. Изменения `detail` работают и со старым сервером.
+
+Запросы для разбора:
+
+- `funnel` — открытия, город, первое движение и активная минута по сборке и устройству.
+- `builds` — ошибки по сборке и виду, последние сверху. Число открытий сборки смотрите в `funnel`.
+- `details` — ошибки по виду, подробности, файлу, этапу, системе и видеочипу, с медианой времени с открытия.
+- `ioswebgl` — потери картинки на iOS по устройству, видеочипу, этапу и тому, была ли страница скрыта.
+- `androidfps` — частота кадров на Android по видеочипу и качеству картинки.
 
 ## Что изменилось в событиях
 
@@ -45,10 +70,10 @@ node qa/telemetrySql.mjs sql "SELECT ..."    # свой запрос
 | `zp_started` | 8 `referring_domain`, 9 `utm_source`, 10 `utm_medium`, 11 `utm_campaign`, 12 `utm_content`, 13 `utm_term`, 14 `photo_source`, 15 `photo_visitor`, 16 `app` | — |
 | `zp_first_move` | 8 `stage`, 9 `mode`, 10 `photo_source`, 11 `photo_visitor` | — |
 | `zp_first_drive` | 8 `stage`, 9 `mode` | — |
-| `zp_play` | 8 `referring_domain`, 9 `utm_source`, 10 `utm_medium`, 11 `utm_campaign`, 12 `utm_content`, 13 `utm_term`, 14 `vehicle`, 15 `view`, 16 `city`, 17 `app` | 4 `seconds`, 5 `walk_m`, 6 `drive_m`, 7 `ride_m`, 8 `fps`, 9 `slow_s`, 10 `worst_ms`, 11 `script_ms`, 12 `pixel_step`, 13 `relief`, 14 `near`, 15 `near_full`, 16 `online` |
+| `zp_play` | 8 `referring_domain`, 9 `utm_source`, 10 `utm_medium`, 11 `utm_campaign`, 12 `utm_content`, 13 `utm_term`, 14 `vehicle`, 15 `view`, 16 `city`, 17 `app`, 18 `gpu` | 4 `seconds`, 5 `walk_m`, 6 `drive_m`, 7 `ride_m`, 8 `fps`, 9 `slow_s`, 10 `worst_ms`, 11 `script_ms`, 12 `pixel_step`, 13 `relief`, 14 `near`, 15 `near_full`, 16 `online` |
 | `zp_lag` | — | 4 `pongs`, 5 `gaps`, 6 `late`, 7 `expired`, 8 `browser_stalls`, 9 `stalled_pongs`, 10 `network_pongs`, 11 `browser_stall_max_ms`, 12 `stalled_rtt_max_ms`, 13 `network_rtt_avg_ms`, 14 `network_rtt_max_ms`, 15 `rtt_avg_ms`, 16 `rtt_max_ms`, 17 `gap_avg_ms`, 18 `gap_max_ms` |
 | `zp_use` | 8 `used`, 9 `shown` | — |
-| `zp_fault` | 8 `issue`, 9 `detail`, 10 `resource`, 11 `stage`, 12 `graphics`, 13 `place`, 14 `city`, 15 `app` | 4 `percent`, 5 `starter`, 6 `retry`, 7 `shader_needed_ms`, 8 `shader_other_ms`, 9 `shader_draw_ms`, 10 `shader_left`, 11 `shader_redraws`, 12 `near`, 13 `near_full`, 14 `online`, 15 `peers_10s`, 16 `programs_10s`, 17 `peer_age_s` |
+| `zp_fault` | 8 `issue`, 9 `detail`, 10 `resource`, 11 `stage`, 12 `graphics`, 13 `place`, 14 `city`, 15 `app`, 16 `gpu`, 17 `shown` | 4 `percent`, 5 `starter`, 6 `retry`, 7 `shader_needed_ms`, 8 `shader_other_ms`, 9 `shader_draw_ms`, 10 `shader_left`, 11 `shader_redraws`, 12 `near`, 13 `near_full`, 14 `online`, 15 `peers_10s`, 16 `programs_10s`, 17 `peer_age_s` |
 | `zp_killed` | 8 `stage`, 9 `graphics` | 4 `seconds`, 5 `sure` |
 | `zp_asset_error` | 8 `asset`, 9 `reason`, 10 `kind` | 4 `status` |
 | `zp_connected` | — | 4 `failed_attempts` |
@@ -149,7 +174,7 @@ FROM events WHERE event='zp_stage' AND properties.coverage=1
 GROUP BY properties.device,properties.stage
 ```
 
-Стартовый экран отправляет `zp_stage` с именами `lobby-open`, `lobby-place` (место выбрано), `lobby-weather`, `lobby-ready` (город готов раньше игрока) и `lobby-go` (последняя кнопка). `lobby-press-fast`, `-300`, `-1000`, `-3000` — самый долгий ответ на нажатие в миллисекундах, где браузер умеет его мерить. Сводка: `node qa/telemetrySql.mjs lobby`. Ожидание после кнопки — `run_ms` у `zp_ready` минус `run_ms` у `lobby-go`. Время, пока игрок выбирает, с 1 января 2027 года не входит в поля `*_ms` ниже.
+Стартовый экран отправляет `zp_stage` с именами `lobby-open`, `lobby-early` (телефон начал загрузку до касания), `lobby-place` (место выбрано), `lobby-weather`, `lobby-ready` (город готов раньше игрока) и `lobby-go` (последняя кнопка). `lobby-press-fast`, `-300`, `-1000`, `-3000` — самый долгий ответ на нажатие в миллисекундах, где браузер умеет его мерить. Сводка: `node qa/telemetrySql.mjs lobby`. Ожидание после кнопки — `run_ms` у `zp_ready` минус `run_ms` у `lobby-go`. Время, пока игрок выбирает, с 1 января 2027 года не входит в поля `*_ms` ниже.
 
 Поля `files_ms` (до 72 %), `scene_ms` (72–91 %), `shaders_ms` (92–94 %), `arrivals_ms` (95–97 %) и `reveal_ms` (от 98 %) в `zp_ready` и `zp_leave` показывают, на что ушло время загрузки города. Считается только открытая страница, фон отдельно в `hidden_ms`. `load_ms` и `waited_ms` включают фон. Поля нет, если шаг не начался. В `zp_leave` последний шаг не закончен: его время — сколько игрок ждал, а не сколько шаг длится.
 

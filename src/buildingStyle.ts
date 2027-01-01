@@ -98,6 +98,7 @@ const wallTones=new Map([[122371491,0xaebfc0],[47497174,0xa9bcc2],[164356368,0xb
   [734622855,0xbb8263],[112787644,0xdbc392]])
 const borodynskyiSeries=new Set(borodynskyiPanels)
 export const photographedWall=new Map<number,BlockWall>([
+  [129559733,'render'], // Поштова, 43/15 (docs/places/poshtova-43.md)
   ...kosmosWalls,
   [161851491,'render'], // Моторобудівників, 64 (docs/places/motorobudivnykiv-64.md)
   [98942005,'brick'], // Запорізького Козацтва, 17-А (docs/places/baburka.md)

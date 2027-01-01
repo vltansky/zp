@@ -26,13 +26,15 @@ const genericStems=new Set([
   'state','stage','panel','label','cache','queue','input','event','layer','items','roads',
   'trees','shops','walls','doors','views','index','types','traffic','game',
 ])
+const isEnglishDict=file=>file==='src/enStart.ts'||file==='src/en.ts'||file.startsWith('src/en/')
+
 export function mentionsSource(file,name,text){
   if(styleTargets.has(file))return styleTargets.get(file).has(name)||text.includes(file)
   if(file==='src/game.css'||file.startsWith('src/styles/'))return ui.has(name)||layout.test(text)
   if(text.includes(file))return true
   if(coverage.has(file))return false
   const code=text.replace(/^\s*\/\/.*$/gm,'')
-  if(file.startsWith('src/en/')||file==='src/en.ts'||file==='src/enStart.ts'){
+  if(isEnglishDict(file)){
     return name==='welcome'||/\b(?:zp-lang|english|i18n)\b|lang['"]?\s*[:=]\s*['"]en['"]/.test(code)
   }
   const parts=file.split('/')
@@ -142,7 +144,11 @@ export function browserPlan(scripts,changed,inputs,sources,{includeSweeps=false,
       if(changed.some(f=>gameInputs.test(f)||f.startsWith('qa/')))normal='incomplete import graph'
     }else{
       for(const file of dependencies(entry,inputs)){
-        if(files.has(file)){normal='imports '+file;break}
+        if(!files.has(file))continue
+        // English dictionaries are reachable via src/i18n.ts from every tr() caller;
+        // only direct imports match here and mentionsSource handles English-testing scripts.
+        if(isEnglishDict(file)&&!inputs[entry].imports?.some(d=>!d.external&&d.path===file))continue
+        normal='imports '+file;break
       }
       if(!normal){
         for(const file of changed){

@@ -1,0 +1,93 @@
+/* One place for what comes and goes: an event, an invitation, a new place. On a
+   computer it is a column at the top in the middle. On a phone the column stands
+   under the map and also holds the voices and the last messages, so nothing
+   there has to know how tall its neighbour is. */
+#news{position:absolute;z-index:3;top:max(var(--pad),var(--matchday-below,0px));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;width:max-content;max-width:min(440px,50vw);pointer-events:none}
+#news>*{order:2}
+#news>#voiceArea{order:3}
+#news>#phoneChat{order:4}
+#news>:is(#event,#eventTimer,#events){order:0}
+#news>#voiceHint{order:1}
+body:not(.touchUi) #ui:has(#goal:not([hidden]),#fireworkStatus:not([hidden])) #news{top:max(calc(var(--pad) + 54px),var(--matchday-below,0px))}
+body:not(.touchUi) #ui:has(#release) #news{top:calc(var(--pad) + 140px)}
+@media(max-width:1180px){body:not(.touchUi) #news{top:max(calc(var(--pad) + 56px),var(--matchday-below,0px))}}
+body:is(.photograph,.gaming) #news,body:has(dialog[open]) #news,#ui:has(#chooser:not([hidden])) #news{visibility:hidden}
+.learning #news>:not(#phoneChat,#voiceArea){visibility:hidden}
+
+.newsCard{display:flex;align-items:center;gap:12px;max-width:100%;padding:8px 8px 8px 14px;border:1px solid var(--line);border-radius:16px;background:var(--panel);box-shadow:0 2px 12px #0005;line-height:1.25;pointer-events:auto}
+:is(.newsCard,#voiceArea,#events) [hidden],:is(.newsCard,.newsChip,#events)[hidden]{display:none!important}
+.newsCard small{display:block;color:var(--muted);font-size:.8rem;font-variant-numeric:tabular-nums}
+.newsCard b{display:block;font-size:1rem;font-weight:660}
+.newsCard>span{flex:1;min-width:0}
+.newsCard svg{flex:none;width:21px;height:21px;color:var(--accent)}
+.newsCard .what{flex:1;min-width:0;min-height:44px;padding:0;gap:12px;justify-content:flex-start;text-align:left;background:none}
+.newsCard .what i{display:contents}
+.newsCard .go{min-height:44px;padding:0 14px;gap:8px;border-radius:12px;background:var(--accent);color:#1d1608;font-weight:700;white-space:nowrap}
+.newsCard .go:hover{background:#ffd37e}
+.newsCard .x{min-width:36px;min-height:44px;margin-left:-8px;padding:0;color:var(--muted);font-size:1.25rem}
+#news kbd,#voiceMic kbd{min-width:20px;height:20px;padding:0 5px;display:inline-grid;place-items:center;border:0;border-radius:5px;background:#fffffff0;color:#16191e;font-size:12px;line-height:1;font-weight:700}
+#news .go kbd,#voiceMic[aria-pressed=true] kbd{background:#1d1608;color:var(--accent)}
+
+#ui .newsChip{display:flex;align-items:center;gap:7px;min-height:34px;max-width:100%;padding:0 12px 0 10px;border:1px solid var(--line);border-radius:17px;background:var(--panel);color:var(--ink);font-size:.88rem;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
+.newsChip i{display:contents}
+.newsChip span{overflow:hidden;text-overflow:ellipsis;max-width:180px}
+.newsChip small{color:var(--muted);font-size:.82rem;font-weight:550}
+.newsChip svg{flex:none;width:17px;height:17px;color:var(--accent)}
+
+#events{width:min(390px,100%);min-width:min(340px,100%);padding:5px;border:1px solid var(--line);border-radius:16px;background:var(--panel);box-shadow:0 2px 12px #0005;pointer-events:auto}
+#events button{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:7px 10px;border-radius:11px;text-align:left;line-height:1.25}
+#events button+button{border-top:1px solid var(--line);border-radius:0 0 11px 11px}
+#events button:hover{background:oklch(1 0 0/.1)}
+#events svg{flex:none;width:21px;height:21px;color:var(--accent)}
+#events button>span{flex:1;min-width:0}
+#events b{display:block;font-weight:650}
+#events small{display:block;color:var(--muted);font-size:.8rem;font-weight:500}
+#events em{font-style:normal;font-size:.88rem;font-weight:650;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:no-preference){.newsCard,#events{animation:hintIn .3s ease-out}}
+
+/* The voices: one button, and whoever is heard right now. */
+:is(#voiceMic,#voiceArea) svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#voiceMic[hidden]{display:none!important}
+#ui :is(#bar,#voiceBar) #voiceMic[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#1d1608}
+#ui :is(#bar,#voiceBar) #voiceMic.waiting{color:var(--accent)}
+#voiceArea{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:5px;max-width:100%;pointer-events:none}
+#voiceArea:not(:has(>:not([hidden]))){display:none}
+#voiceArea .newsChip:not(.talking) svg{display:none}
+#voicePeople{position:absolute;left:0;bottom:calc(100% + 6px);z-index:3;min-width:270px;max-height:38dvh;padding:5px 5px 5px 12px;overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel);touch-action:pan-y;pointer-events:auto}
+#voicePeople>div{display:flex;align-items:center;gap:4px;font-size:.88rem}
+#voicePeople b{flex:1;min-width:0;max-width:180px;overflow:hidden;text-overflow:ellipsis;font-weight:650}
+#voicePeople button{min-height:44px;padding:0 10px;font-size:.84rem;white-space:nowrap}
+#voicePeople>button{padding-left:0;color:var(--muted)}
+#voiceBar{position:absolute;z-index:2;left:var(--pad);bottom:calc(var(--pad) + var(--map,176px) + 12px);display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none}
+#voiceBar>#voiceMic{display:flex;align-items:center;gap:7px;min-height:34px;padding:0 9px 0 10px;border:1px solid var(--line);border-radius:17px;background:var(--panel);font-size:.88rem;font-weight:650;white-space:nowrap}
+#voiceBar svg{width:17px;height:17px}
+#voiceBar>#voiceMic[aria-pressed=false] svg{color:var(--accent)}
+.photograph #voiceBar,body:has(dialog[open]) #voiceBar,#ui:has(#chooser:not([hidden])) #voiceBar{visibility:hidden}
+.compactHud{--map:156px}
+@media(max-width:850px){body:not(.touchUi){--map:128px}}
+@media(max-width:650px){.compactHud{--map:108px}}
+
+.touchUi #news{--under:142px;left:calc(var(--pad) + var(--safeL));right:calc(var(--pad) + var(--safeR));top:max(calc(var(--top) + var(--under)),var(--matchday-below,0px));transform:none;align-items:flex-start;width:auto;max-width:none;z-index:1}
+.touchUi #news>:is(.newsCard,#events,#found){width:100%;max-width:400px}
+.touchUi #ui:has(#fireworkStatus:not([hidden])) #news{--under:172px}
+.touchUi #ui:has(#release) #news{--under:210px}
+/* A chip is low, the finger gets a full size. */
+.touchUi .newsChip{position:relative}
+.touchUi .newsChip::after{content:"";position:absolute;inset:-5px 0}
+.touchUi #voicePeople{bottom:auto;top:calc(100% + 6px);background:#14171cf2}
+.touchUi.passenger #news>#phoneChat{display:none!important}
+.touchUi #bar #voiceMic{position:absolute;right:calc(var(--ask,160px) + 8px);top:calc(100% + 7px);width:44px;min-width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--glass)}
+.touchUi #bar #voiceMic span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* A task hides the corner buttons. A live microphone keeps its switch. */
+.touchUi.gaming #bar #voiceMic[aria-pressed=true]{display:inline-flex;right:0;top:calc(100% + 58px)}
+@media(orientation:portrait){.touchUi.sailing #news{--under:226px}}
+@media (orientation:portrait) and (min-width:375px) and (max-width:480px){
+  /* On the move the street stands beside the map and leaves this room free. */
+  .touchUi.moving #ui:not(:has(:is(#goal,#fireworkStatus,#release):not([hidden]))) #news{--under:100px}
+}
+@media(orientation:portrait) and (max-width:350px){.touchUi #news{--under:158px}.touchUi #bar #voiceMic{right:0;top:calc(100% + 58px)}}
+@media(orientation:landscape) and (max-height:560px){
+  .touchUi #news{--under:90px;right:auto;width:min(360px,46vw)}
+  /* One voice leaves the thumb its room. */
+  .touchUi #voiceArea #voiceSpeaker~.newsChip{display:none}
+}

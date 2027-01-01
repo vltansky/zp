@@ -438,3 +438,11 @@ body:has(#arrivalSetup[open]) #ui>:not(dialog){visibility:hidden}
 #playerAccount [data-award][aria-pressed=true] { border-color: var(--accent); background: #ffbd4410; }
 #playerAccount [data-award]:disabled { opacity: 1; cursor: default; color: var(--muted); }
 #playerAccount [data-award]:disabled svg { background: #ffffff0d; color: var(--muted); }
+
+#playerAccount .vipProgress { margin: .65rem 0; padding: .85rem 1rem 0; background: #281f30; border: 1px solid #664461; border-radius: .85rem; }
+#playerAccount .vipProgress strong { color: #ffaceb; }
+#playerAccount .vipProgress progress { display: block; width: 100%; height: .75rem; accent-color: #ff8ae2; }
+#playerAccount .vipProgress p { margin: .5rem 0; }
+#playerAccount .vipProgress dl { padding-bottom: .7rem; }
+#playerAccount [data-top] dt { overflow-wrap: anywhere; }
+#playerAccount [data-top] div:last-child { padding-top: .6rem; border-top: 1px solid var(--line); }

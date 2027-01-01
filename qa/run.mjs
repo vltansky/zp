@@ -20,7 +20,7 @@ import {changedFiles,importGraph} from './affectedSpecs.mjs'
 import {browserPlan,runtimeFiles} from './browserSelection.mjs'
 import {acquire,browserLimit,domLimit} from './schedule.mjs'
 import {chromeArgs,freshStandalone,hashStandalone,standalone,staleBuild} from './harness.mjs'
-import {checkpointPath,inputKeys,readProgress,recordBrowserPass,remainingWork,reusable,saveProgress,sharedPassDir} from './browserProgress.mjs'
+import {checkpointPath,inputKeys,readProgress,recordBrowserPass,recordTreePass,remainingWork,reusable,saveProgress,sharedPassDir,stillPassingBrowser,treeId} from './browserProgress.mjs'
 import {chromium} from 'playwright'
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..')
@@ -65,11 +65,17 @@ async function scanInputs(){
   return inputs
 }
 
+let scriptSources
+async function browserSources(){
+  return scriptSources??=Promise.all(
+    [...scripts].filter(([,e])=>!e.manual).map(async([n])=>[n,await readFile(join(root,'qa',n+'.mjs'),'utf8')])
+  ).then(entries=>new Map(entries))
+}
+
 async function affected(base,includeSweeps){
   const changed=changedFiles(base)
-  const runnable=[...scripts].filter(([,e])=>!e.manual).map(([n])=>n)
   const inputs=await browserInputs()
-  const sources=new Map(await Promise.all(runnable.map(async n=>[n,await readFile(join(root,'qa',n+'.mjs'),'utf8')])))
+  const sources=await browserSources()
   console.log(`${changed.length} changed files since ${base}`)
   const skipped=new Map()
   const plan=browserPlan(scripts,changed,inputs,sources,{includeSweeps,skipped})
@@ -284,8 +290,28 @@ try{
     fingerprints=inputKeys(root,build,await browserInputs(),names,scripts,n=>serve&&usesHttp(n))
   }
   const {key,keys}=fingerprints
+  const readTree=()=>{try{return treeId()}catch{return null}}
+  const tree=!custom&&(!dry||allowReuse)?readTree():null
   const passes=allowReuse?reusable(resume?last:undefined,keys,names,scripts,{sharedDir:sharedPasses,allowShared:!fresh}):[]
   const done=new Set(passes.map(r=>r.name))
+  if(allowReuse&&tree&&key){
+    const remaining=names.filter(n=>{
+      if(done.has(n))return false
+      const entry=scripts.get(n)
+      return entry&&!entry.timing&&!entry.manual&&!entry.smoke
+    })
+    if(remaining.length){
+      const treePasses=stillPassingBrowser({
+        names:remaining,scripts,tree,envKey:key,
+        inputs:await browserInputs(),sources:await browserSources(),
+        sharedDir:sharedPasses,cwd:root,
+      })
+      for(const pass of treePasses){
+        passes.push(pass)
+        done.add(pass.name)
+      }
+    }
+  }
   if(resume||passes.length)console.log(`${resume?'Resume':'Cache'}: ${done.size} reusable, ${names.length-done.size} to run`+(!key?' (build unavailable)':!Object.keys(keys).length?' (missing dependency graph)':''))
   for(const n of names)console.log(`  ${n.padEnd(22)} ${done.has(n)?'reused pass':plan.get(n)}${scripts.get(n).manual?'  [manual: '+scripts.get(n).manual+']':''}`)
   const durations={...last?.durations}
@@ -312,6 +338,7 @@ try{
         durations[result.name]=result.seconds
         if(!custom&&!result.reused&&keys?.[result.name]&&!scripts.get(result.name).timing&&!scripts.get(result.name).manual){
           recordBrowserPass(sharedPasses,result.name,keys[result.name],result.seconds)
+          if(tree&&key&&readTree()===tree)recordTreePass(sharedPasses,key,tree,result.name,result.seconds)
         }
       }
     }

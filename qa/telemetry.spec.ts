@@ -466,20 +466,21 @@ test('the active minute spans checkpoints but excludes pause and idle',()=>{
   assert.equal(records.filter(e=>e==='zp_active60').length,1)
 })
 
-test('chat exposure observes the composer button on desktop and the phone menu entry',async()=>{
+test('chat exposure observes the corner button players see, and the phone menu entry',async()=>{
   const {runInNewContext}=await import('node:vm')
   const source=stripTypeScriptTypes(readFileSync('src/cityChat.ts','utf8')).replace(/^import .*$/gm,'').replace('export ','')
   for(const touch of [false,true]){
     const observed:string[]=[]
     const elements=new Map<string,object>()
-    const item=(id:string)=>{
-      if(!elements.has(id))elements.set(id,{id,append(){},after(){},querySelector:item,querySelectorAll:()=>[],addEventListener(){}})
+    const blank=(id:string)=>({id,append(){},prepend(){},setAttribute(){},after(){},querySelector:item,querySelectorAll:()=>[],addEventListener(){}})
+    const item=(id:string):object|undefined=>{
+      if(!elements.has(id))elements.set(id,blank(id))
       return elements.get(id)
     }
-    const create=runInNewContext(source+'\ncityChat',{document:Object.assign(new EventTarget(),{createElement:item,getElementById:item}),
-      window:new EventTarget(),tr:(text:string)=>text,tagPicker:()=>({}),telemetry:{expose:(target:Element)=>observed.push(target.id)}})
+    const create=runInNewContext(source+'\ncityChat',{document:Object.assign(new EventTarget(),{createElement:blank,getElementById:item}),
+      window:new EventTarget(),tr:(text:string)=>text,icon:()=>"",tagPicker:()=>({}),telemetry:{expose:(target:Element)=>observed.push(target.id)}})
     create({touch},()=>{},()=>{})
-    assert.ok(observed.includes(touch?'chatMenu':'#speak'),observed.join(','))
+    assert.deepEqual(observed,touch?['chatMenu','barChat']:['barChat'])
   }
 })
 

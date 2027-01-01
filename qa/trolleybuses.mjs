@@ -6,7 +6,7 @@ import {withBrowser,openGame,settle,shot} from './harness.mjs'
 
 const [out]=process.argv.slice(2)
 await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{hash:'plane',query:'qa',viewport:{width:640,height:400},console:true,deviceScaleFactor:1})
+  const {page,errors}=await openGame(browser,{hash:'plane',query:'qa',viewport:{width:640,height:400},console:true,deviceScaleFactor:1,noRaster:!out})
   await settle(page,{timeout:600_000,glazing:false})
   await page.waitForFunction(()=>sim.traffic.cars.some(c=>c.service?.trolleybus),undefined,{timeout:300_000})
   const lines=await page.evaluate(()=>sim.traffic.cars.filter(c=>c.service?.trolleybus).map(c=>c.service.line.ref))

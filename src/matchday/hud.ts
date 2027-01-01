@@ -18,7 +18,6 @@ const style=`
 @keyframes matchdayGoal{from{opacity:0;transform:translateY(-6px)}}
 @media(max-width:790px){#matchdayHud{top:calc(var(--top) + env(safe-area-inset-top,0px) + 104px)}#matchdayHud .line{font-size:.72rem;padding:4px 9px}
   #matchdayHud .line{white-space:normal;text-align:center}#matchdayHud .cup{display:block}#matchdayHud .goal{font-size:.82rem;max-width:86vw}}
-.touchUi #ui #found{top:max(calc(var(--top) + 142px),var(--matchday-below,0px))}
 .photograph #matchdayHud{display:none}
 `
 

@@ -5,7 +5,7 @@ import {metres} from './navigation.ts'
 import type {Point} from './types.ts'
 
 // Another online player, or the local one, where a map should show them.
-export type MapPerson={peer?:string;name:string;x:number;y:number;z:number;yaw:number;drive:boolean}
+export type MapPerson={peer?:string;name:string;x:number;y:number;z:number;yaw:number;drive:boolean;away?:boolean}
 type Track={to:MapPerson;from:MapPerson;at:number;span:number}
 type Rect=[left:number,top:number,right:number,bottom:number]
 // How a map draws the ground: where a person falls on it, how far the map is

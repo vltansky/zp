@@ -1,6 +1,6 @@
 // Plays the mini-games in the built game: the campaign on desktop by keys
 // and mouse, the crane and the kiosk by touch, and a gamepad through the menu.
-//   node qa/games.mjs [out] [game.html] [campaign,round,port,rain,saved,cones,chase,duel,touch,pad]
+//   node qa/games.mjs [out] [game.html] [campaign,round,port,rain,saved,cones,chase,touch,pad]
 // Software WebGL draws about one frame a second, so the script advances the
 // game between drawn frames through the same ui.frame and games.frame calls
 // as the render loop. Every input is a DOM event or a real touch. Traffic is
@@ -10,7 +10,7 @@ import {mkdir} from 'node:fs/promises'
 import {openGame,withBrowser} from './harness.mjs'
 import {bundle} from './mount.mjs'
 
-const [out,file,parts='campaign,round,port,rain,saved,cones,chase,duel,touch,pad']=process.argv.slice(2)
+const [out,file,parts='campaign,round,port,rain,saved,cones,chase,touch,pad']=process.argv.slice(2)
 if(out)await mkdir(out,{recursive:true})
 const pilots=await bundle(`
   export {cranePilot,kioskPilot,parkPilot,planPark,roadPilot,yardFree} from './qa/gamePilots.ts'
@@ -276,7 +276,7 @@ await withBrowser(async browser=>{
     assert.equal(await page.evaluate(()=>sim.games.desk.progress.money),money)
     // The saved campaign opens all eight steps and the first task of each side job.
     const available=await page.locator('#gameDesk li button:not([aria-disabled])').evaluateAll(rows=>rows.map(row=>row.dataset.id))
-    assert.deepEqual(available.sort(),[...steps,'chase-1','shift-1','phone-1','duel-1'].sort())
+    assert.deepEqual(available.sort(),[...steps,'chase-1','shift-1','phone-1'].sort())
     const lap=page.locator('#gameDesk').getByRole('button',{name:/^Коло на час/})
     assert.ok(await lap.evaluate(e=>e.matches(':focus')),'time trial has focus after reload')
     assert.equal(await page.locator('#gameDesk .next').getAttribute('data-id'),'round-3')
@@ -334,36 +334,6 @@ await withBrowser(async browser=>{
     assert.deepEqual(left,[false,false,false])
     assert.deepEqual(errors,[]);await page.close()
     console.log('chase ok')
-  }
-  if(parts.includes('duel')){
-    const {page,errors}=await begin(browser,8,'duel-1')
-    // Towed down the avenue past the traffic. qa/gamesDuel.spec.ts drives it.
-    const ride=seconds=>page.evaluate(async seconds=>{
-      const p=sim.player,dt=1/30,run=()=>sim.games.desk.play?.play.probe()
-      for(let n=0;n<60&&!run()?.rival;n++){await new Promise(requestAnimationFrame);sim.games.frame(dt)}
-      if(!run()?.rival)throw Error('no rival')
-      const first=run().duel.elapsed
-      for(let i=0;i<seconds*30&&sim.games.running;i++){
-        const {duel}=run(),[u,v]=duel.way
-        if(duel.elapsed>=0){p.x+=u*32*dt;p.z+=v*32*dt;p.speed=32;p.y=sim.world.ground(p.x,p.z,undefined,true)}
-        sim.traffic.frame(p,dt);sim.games.frame(dt)
-      }
-      const {duel,rival}=run()??{}
-      return {first,running:sim.games.running,own:duel?.own,his:duel?.his,solid:!!rival&&sim.traffic.cars.includes(rival),signal:document.querySelector('#raceSignal')?.textContent}
-    },seconds)
-    const grid=await ride(1)
-    assert.ok(grid.running&&grid.first<0&&grid.own===0&&grid.his===0&&/[123]/.test(grid.signal),JSON.stringify(grid))
-    await snap(page,'duel-1-grid')
-    const half=await ride(14)
-    assert.ok(half.running&&half.solid&&half.his>100&&half.own>200,JSON.stringify(half))
-    await snap(page,'duel-1')
-    assert.equal((await ride(90)).running,false)
-    const c=await card(page)
-    assert.ok(c.open&&c.stars>=2,JSON.stringify(c))
-    const left=await page.evaluate(()=>[sim.car.parent.children.some(o=>o.name==='Street duel'),sim.ui.traffic,sim.traffic.cars.some(c=>c.dash),!!document.querySelector('#raceSignal'),sim.player.tank.limited])
-    assert.deepEqual(left,[false,false,false,false,false])
-    assert.deepEqual(errors,[]);await page.close()
-    console.log('duel ok')
   }
   if(parts.includes('touch')){
     const {page,errors}=await open(browser,{viewport:{width:780,height:360},hasTouch:true,init:seed(4)})
