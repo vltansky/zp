@@ -22,7 +22,7 @@ export class Socket{
   get welcome(){return this.got[0]}
   get name(){return this.welcome.name!}
 }
-export const epoch=Date.UTC(2027,5,1)
+const epoch=Date.UTC(2027,5,1)
 export function setup(t:TestContext){
   let now=epoch,ips=0
   t.mock.method(Date,'now',()=>now)
@@ -31,6 +31,8 @@ export function setup(t:TestContext){
   return {
     city,
     get now(){return now},
+    // No flush when the last player has disconnected and the timer has stopped.
+    idle(ms:number){now+=ms},
     join(extra='&rally=1',ip=`10.0.0.${++ips}`){
       const real=globalThis.Response
       let socket!:Socket
