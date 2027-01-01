@@ -16,6 +16,7 @@ export const quarterColors = new Map<number,number>([
 export const HOME=138150860
 export const profiles = new Map<number, [number,number,number]>([
   ...baburkaPavilionProfiles,
+  [283632961,[1,23.4,0xfff1db]], // Sanctuary: include the crosses in flight clearance.
   // The archive locates the old shell but not its door or balconies.
   [dobrolubova19,[2,3.38,0xc5b6a1]],
   // The A-5 record covers 152. The attached street wing follows the

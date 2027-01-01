@@ -72,6 +72,12 @@ export function withPanoramaCorners(city:City):City{
       ...streetFridges('peremohy/127',[[663.1,1068.2,2.304,'white'],[662.57,1068.8,2.304,'white'],[662.04,1069.4,2.304,'pepsi'],
         [661.5,1070,2.304,'green'],[660.97,1070.6,2.304,'green']]))
   }
+  // Western portal, only the short paved approach visible in the photographs.
+  if(city.buildings.some(b=>b.id===283632961)&&!city.areas.some(a=>a.id===-283632961)){
+    const walk:Area={id:-283632961,type:'pedestrian',use:'forecourt',surface:'paving_stones',
+      p:[[2105,542.71],[2107.34,535.89],[2095.23,531.79],[2092.89,538.61]]}
+    city={...city,areas:[...city.areas,walk]}
+  }
   if(city.buildings.some(b=>b.id===49046997))city={...city,areas:[...city.areas,zelinskoho]}
   // Public apron between the 2016 front and the near kerb of Hoholia.
   const hall=city.buildings.find(b=>b.id===303929126)
