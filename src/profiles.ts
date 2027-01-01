@@ -17,6 +17,7 @@ export const HOME=138150860
 export const yuvileinyiFloors=9 // Соборний, 111, docs/places/sobornyi-111.md
 export const profiles = new Map<number, [number,number,number]>([
   ...baburkaPavilionProfiles,
+  [353918991,[2,6.85,0xeadbc2]], // Шкільна, 27. Raised portal over the prayer hall.
   [234448587,[2,3.44,0xf0e7d7]], // Charivna 115. The drum rises above these two floors.
   [300601890,[1,4.65,0xd9d0b7]], // Banana terrace railing (docs/places/banana.md)
   [300601884,[1,4.8,0xc4a982]], // Soho, including the shallow roof (docs/places/soho.md)
