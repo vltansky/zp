@@ -130,6 +130,29 @@ function slideRoll(){
   }
 }
 
+const wrap=(angle:number)=>Math.atan2(Math.sin(angle),Math.cos(angle))
+// Keeps the view still while the car turns under it. Past about 15 degrees it
+// starts to go along, and at 35 it turns with the car, so the street after a
+// corner stays in the picture. Once the car runs straight it swings back behind.
+const loose=.26,limit=.61
+function turnHold(){
+  let last=0,straight=1,pace=0
+  return (yaw:number,dt:number,reset:boolean,heading=yaw)=>{
+    const turned=wrap(yaw-last)
+    last=yaw
+    if(reset){straight=1;pace=0;return yaw}
+    if(dt<=0)return heading
+    // Nearly straight for a moment, so a lane change or a slalom never starts it.
+    const calm=1-clamp(Math.abs(turned/dt)/.2,0,1)
+    straight+=(calm-straight)*(1-Math.exp(-dt*(calm<straight?12:2.5)))
+    const away=wrap(yaw-heading),t=clamp((away*Math.sign(turned)-loose)/(limit-loose),0,1)
+    const want=turned/dt*t*t*(3-2*t)+away*1.9*straight*straight
+    // The view has weight: it neither starts nor stops in one frame.
+    pace+=(want-pace)*(1-Math.exp(-dt*9))
+    return heading+pace*dt
+  }
+}
+
 export function followCamera(camera:T.PerspectiveCamera,still=false){
   const railPose=new T.Matrix4()
   const speedView=new SpeedView(),bank=slideRoll()
@@ -137,24 +160,26 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
   let struck={x:0,z:0}
   let strolling=false,sitting=0
   const anchor=new T.Vector3(),offset=new T.Vector3(),sample=new T.Vector3(),target=new T.Vector3()
+  const hold=turnHold()
   let heading=0,following=false,lastX=0,lastZ=0
   let reach=1,lastRear=false,time=0,lastReset=-1
   // A minibus is a metre taller than a car and longer behind the wheel.
   return (p:Player,fixed:boolean,dt=1/60,minibus=false,dynamic=false,phone=false)=>{
     const framed=firstPerson(p,fixed)
     const rail=p.trip?.tram,chase=dynamic&&!still&&!framed&&!minibus&&!rail&&!p.rear
-    // Smooth the chassis heading only. The view turns with the car and keeps it
-    // in the middle: looking further into the bend slid the car across the
-    // picture, and players saw the camera moving, not the road. Mouse look, rear view, and
-    // teleports stay immediate and the wall test runs on the final ray.
+    // On a computer the view holds its direction while the car turns. Phones
+    // keep a narrow picture, so there it turns with the car. Mouse look, rear
+    // view and teleports stay immediate and the wall test runs on the final ray.
+    const held=!phone&&!still&&!framed&&!rail&&p.drive&&!p.rear
     const reset=lastReset!==p.poseVersion||!following||framed||Math.hypot(p.x-lastX,p.z-lastZ)>6
     lastReset=p.poseVersion
+    if(reset||!held)hold(p.yaw,0,true)
     if(reset)heading=p.yaw
+    else if(held)heading=hold(p.yaw,dt,false,heading)
     else{
       // Fade out slip as the car slows so a slide cannot snap the view near a stop.
       const drift=Math.atan2(p.side,Math.max(3,p.speed))*.18*clamp((p.speed-3)/5,0,1)
-      const angle=p.yaw+drift-heading
-      heading+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*(chase?10:7.5)))
+      heading+=wrap(p.yaw+drift-heading)*(1-Math.exp(-dt*7.5))
     }
     const roll=bank(p,dt,chase&&!reset)
     speedView.frame(camera,p,dt,chase,reset,phone)

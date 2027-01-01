@@ -147,7 +147,7 @@ test('rear-view edges, a teleport, walking and framed cameras discard a shortene
   }
 })
 
-test('open-road heading and distance retain the chase response through turns, reverse and mouse look',()=>{
+test('on a phone open-road heading and distance retain the chase response through turns, reverse and mouse look',()=>{
   for(const steps of rates)for(const speed of [-5,2,10]){
     const {p,cam,follow}=rig()
     p.speed=speed
@@ -159,7 +159,7 @@ test('open-road heading and distance retain the chase response through turns, re
       p.yaw=speed===10?.45*Math.sin(4*t):speed<0?-.7*t:.5*t
       p.view=t>.7&&t<1.2?1.35:0
       heading+=(p.yaw-heading)*(1-Math.exp(-7.5*dt))
-      follow(p,false,dt)
+      follow(p,false,dt,false,false,true)
       assert.ok(Math.abs(Math.atan2(-cam.position.x,cam.position.z)-heading-p.view)<1e-7)
       assert.ok(Math.abs(boom(cam,p)-6.85)<1e-7)
     }
@@ -431,5 +431,38 @@ test('only dynamic chase banks on handbrake slip and settles on grip recovery',(
     if(dynamic)assert.ok(entry*step()<0)
     for(let i=0;i<45;i++)step()
     assert.ok(Math.abs(step())<1e-6)
+  }
+})
+
+// Degrees of the car and of the view at the end of each tenth of a second.
+function turning(kmh:number,keys:(t:number,yaw:number)=>string[],hz=60){
+  const cam=new PerspectiveCamera(),follow=followCamera(cam),timing=new KeyboardDrive()
+  const p=new Player({ground:()=>0,height:()=>0,wall:()=>false,wet:()=>false,crossingAt:()=>undefined,pierStep:()=>false,
+    street:()=>({edge:{r:{w:400,name:''},a:[0,1e4],b:[0,-1e4],len:2e4},d:0,q:[0,0]})} as unknown as World)
+  Object.assign(p,{drive:true,pitch:-.035,speed:kmh/3.6,sport:true,natural:true})
+  const car:number[]=[],view:number[]=[]
+  for(let i=0;i<7*hz;i++){
+    timing.frame(p,new Set(keys(i/hz,p.yaw)),i*1000/hz,1/hz,(step,f,s,fast,brake)=>{p.tick(step,f,s,fast,brake,false)})
+    follow(p,false,1/hz,false,true)
+    const d=cam.getWorldDirection(cam.position.clone())
+    car.push(p.yaw*180/Math.PI);view.push(Math.atan2(d.x,-d.z)*180/Math.PI)
+  }
+  return {car,view}
+}
+test('on a computer a lane change or a slalom does not turn the view',()=>{
+  for(const kmh of [40,60,90]){
+    const lane=turning(kmh,t=>t>.5&&t<.8?['KeyW','KeyD']:t>1&&t<1.3?['KeyW','KeyA']:['KeyW'])
+    assert.ok(Math.max(...lane.car)>3&&Math.max(...lane.view.map(Math.abs))<4,`${kmh} ${Math.max(...lane.view)}`)
+  }
+})
+test('in a street corner the view holds, goes along late and settles behind the car without overshoot',()=>{
+  for(const hz of [30,60,144])for(const kmh of [30,50,70]){
+    let done=false
+    const {car,view}=turning(kmh,(t,yaw)=>{if(yaw>1.45)done=true;return t>.5&&!done?['KeyW','KeyD']:['KeyW']},hz)
+    const label=`${kmh} km/h at ${hz} Hz`,at=car.findIndex(a=>a>15)
+    assert.ok(view[at]<1,`${label}: held, ${view[at]}`)
+    assert.ok(Math.max(...car.map((a,i)=>a-view[i]))<48,`${label}: the new street stays in the picture`)
+    assert.ok(Math.abs(car.at(-1)!-view.at(-1)!)<1,`${label}: behind the car again`)
+    for(let i=1;i<view.length;i++)assert.ok(view[i]>view[i-1]-.02&&view[i]<car.at(-1)!+2,`${label}: one sweep`)
   }
 })
