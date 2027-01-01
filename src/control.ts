@@ -1179,7 +1179,7 @@ export class Controls{
           this.paused=!!document.querySelector('dialog[open]')
           this.last=0
         },{once:true})
-      },()=>!this.paused&&!document.getElementById('loading')&&!document.querySelector('dialog[open]'))
+      },()=>!this.paused&&!document.getElementById('loading')&&!document.querySelector('dialog[open]'),()=>[player.x,player.z])
       el('accountMenu').onclick=()=>openPlayerAccount('menu')
     }
     const rememberCar=()=>{

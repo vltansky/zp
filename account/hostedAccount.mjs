@@ -8,6 +8,7 @@ import {deleteAccount,deletePhoto,isClosed} from './deleteAccount.mjs'
 import {badge,cleanEmail,listRoles,publicKey,setRole} from './playerRoles.mjs'
 import {isRole} from '../src/roleBadge.ts'
 import {balance,codeOf,counting,invited,join,leaders,open,opened,play,report,spend} from './referrals.mjs'
+import {guestBrowser,guestProgress,browserCookie,movementKey} from './guestReferral.mjs'
 import {mergeProgress} from '../src/accountProgress.ts'
 
 const path = '/api/zp/account'
@@ -188,6 +189,14 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
       const google = method === 'GET' && route === '/session' && request.headers.get('x-zp-google') === '1'
       const identity = await currentMember(google)
       const owner = typeof identity === 'string' ? identity : identity?._id
+      if (method === 'POST' && route === '/guest' && store.referrals) {
+        if (owner) return json({status:'member'})
+        const body = await readJson(request)
+        const result = await guestProgress(store,request,body)
+        const response = json(result)
+        if (result.status === 'progress' && !body.ticket) response.headers.set('Set-Cookie',browserCookie(request,body))
+        return response
+      }
       // A failed profile read must not force another OAuth round trip. Never issue
       // a role or return a partial profile from this storage-independent check.
       if (method === 'GET' && route === '/identity') return json({member: owner && memberId.test(owner) ? owner : null})
@@ -211,6 +220,11 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
       if (!owner || !memberId.test(owner)) return fail(401, 'Sign in to Wix first')
       if (request.headers.get('x-zp-member') !== owner) return fail(409, 'The account changed in another tab')
 
+      if (method === 'POST' && route === '/invite-motion' && store.referrals) {
+        await refuseClosed(owner)
+        await store.save(movementKey(owner),{kind:'invite-motion',date:Date.now()})
+        return json({})
+      }
       if (method === 'POST' && route === '/initialize') {
         const body = await readJson(request)
         const created = await store.insertIfAbsent(owner, {kind: 'profile', memberId: owner, profile: profile(body)})
@@ -219,7 +233,7 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
         if (!body.ref) return json({})
         if (!created) return json({referral: 'existing'})
         if (!store.referrals) return json({referral: 'disabled'})
-        const referral = await join(store, owner, body.ref).catch(error => {
+        const referral = await join(store, owner, body.ref, Date.now(), guestBrowser(request,body.guest)).catch(error => {
           console.error('Referral failed', error?.name)
           return 'failed'
         })

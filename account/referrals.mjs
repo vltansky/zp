@@ -3,6 +3,7 @@
 // sign-up time, ready becomes true after ten active minutes.
 // profile holds all play seconds and the time of the last report.
 import {entitlement, qualifyingSeconds} from '../src/referralRewards.ts'
+import {reserveBrowser} from './guestReferral.mjs'
 import {blockedChat, sharesContact} from '../src/chatFilter.ts'
 const week = 7 * 86400000
 const referralCode = /^[a-f0-9]{10}$/
@@ -26,11 +27,12 @@ export async function codeOf(store, member) {
 }
 
 /** Called only when the account row has just been created, so old players never count. */
-export async function join(store, member, code, now = Date.now()) {
+export async function join(store, member, code, now = Date.now(), guest) {
   if (typeof code !== 'string' || !referralCode.test(code)) return 'invalid'
   const inviter = (await store.get('zp-ref-' + code))?.memberId
   if (!inviter) return 'unknown'
   if (inviter === member) return 'self'
+  if (!await reserveBrowser(store,guest)) return 'duplicate'
   const inserted = await store.insertIfAbsent(rowOf(member), {kind: 'referral', memberId: inviter, date: now, ready: false,
     profile: {seconds: 0, at: now}})
   return inserted ? 'credited' : 'duplicate'

@@ -62,6 +62,43 @@ await withBrowser(async browser=>{
     assert.ok(!JSON.stringify(events).includes(code))
     await page.close()
   }
+  // Accelerate the real client's five-second samples. Server time and receipt
+  // validation run separately in guestReferral.spec.ts.
+  for(const returning of [true,false]){
+    const reports=[]
+    const {page,errors}=await mount(browser,source.replace('()=>!window.paused)','()=>!window.paused,()=>[window.x,0])'),{
+      html:chatShell,css:false,query:'ref='+code,
+      init:`window.__ZP_WIX_ACCOUNT__=window.__ZP_WIX_HOSTED__=true
+        Object.defineProperty(navigator,'webdriver',{value:false})
+        if(${returning})localStorage.setItem('zp-played','1')
+        window.x=0
+        const interval=window.setInterval
+        window.setInterval=(fn,ms,...rest)=>ms===5000?(window.sample=fn,0):interval(fn,ms,...rest)`,
+      route:request=>{
+        if(request.url().endsWith('/guest')){
+          reports.push(request.postDataJSON())
+          return {json:{status:'progress',seconds:reports.length===1?0:60,ticket:'test'}}
+        }
+        return {json:{}}
+      }})
+    if(returning)assert.equal(await page.evaluate(()=>localStorage.getItem('zp-invite-browser')),null)
+    else{
+      await page.waitForFunction(()=>localStorage.getItem('zp-guest-receipt')==='test')
+      await page.evaluate(()=>{
+        window.dispatchEvent(new Event('keydown'))
+        for(let i=0;i<15;i++)window.sample()
+        window.paused=true
+        for(let i=0;i<15;i++){window.x++;window.sample()}
+        window.paused=false
+        for(let i=0;i<13;i++){window.x++;window.sample()}
+      })
+      for(let i=0;i<30&&reports.length<2;i++)await page.waitForTimeout(50)
+      assert.deepEqual(reports.map(r=>r.seconds),[0,60])
+      assert.equal(reports[1].ticket,'test')
+    }
+    assert.deepEqual(errors,[])
+    await page.close()
+  }
   const open=async(data,viewport,query='x',scope=member,profile={nickname:'Форріс',car:'Таврія'})=>{
     const sent=[]
     const {page,errors}=await mount(browser,source,{html:chatShell,viewport,query,deviceScaleFactor:2,

@@ -55,6 +55,12 @@ code for 30 days. When a **new** account is created, `referrals.mjs` stores a ro
 inviter. Existing accounts never count. The game then reports active play time (visible page, input within
 the last minute) every two minutes. The server never adds more than the time that
 really passed. A friend qualifies at 600 cumulative seconds. Existing seconds count too.
+First-time guests can instead qualify with 900 active moving seconds. POST /guest returns
+signed progress until qualification. Signup and guest credit compete for the same browser
+claim. The first three guest credits per inviter and IP each UTC day are eligible.
+POST /invite-motion records the inviter's last moving report for review only.
+Guest totals include only qualified guests and freeze at 900 seconds. See [ADR 0009](../adr/0009-guest-referrals.md).
+
 The card shows link opens, joins and qualifications. Only the owner sees private totals
 per inviter, including time played and activity over the last seven days.
 `POST /open` counts first visits per browser approximately.

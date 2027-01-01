@@ -14,7 +14,7 @@ import {signInTerms} from './playerTerms.ts'
 import {flushPlayerStats} from './playerStats.ts'
 import {showCard} from './accountCard.ts'
 import {deletionSection,showDeletion} from './accountDeletion.ts'
-import {countPlay,referral} from './referral.ts'
+import {countPlay,guestId,referral} from './referral.ts'
 import {vipIntro,referralSection,showReferrals,type Referrals} from './referralCard.ts'
 import {restoreSpawnChoice} from './spawnChoice.ts'
 import {restoreHome,takeOpeningSession} from './homeSave.ts'
@@ -625,7 +625,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     if(ref)referralStep('profile',session.deleting?'deleting':fresh?'new':'existing',checkingSignIn?signInWay():'window')
     if(fresh){
       phase='initialize'
-      const body=JSON.stringify({...JSON.parse(sessionStorage.getItem(pendingProfile)??'null')??read(),ref})
+      const body=JSON.stringify({...JSON.parse(sessionStorage.getItem(pendingProfile)??'null')??read(),ref,guest:guestId()})
       const way=checkingSignIn?signInWay():'window'
       if(ref)referralStep('initialize','sent',way)
       const result=await recover(signal=>request<{referral?:string}>('/initialize',{signal,method:'POST',headers:{'Content-Type':'application/json','X-ZP-Member':session.member},body}),currentView,retrying)
