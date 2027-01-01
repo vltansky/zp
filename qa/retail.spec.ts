@@ -12,6 +12,17 @@ import {surveyWorld} from './surveyWorld.ts'
 const {city,world}=surveyWorld
 const shops=world.city.buildings.flatMap(b=>[...shopfronts.get(b)?.values()??[]].flat())
 
+test('Charivna 163 has one street-facing supermarket with a clear approach',()=>{
+  const block=world.city.buildings.find(b=>b.id===158438474)!
+  const shop=visibleFronts(block)?.get(block.p[11])?.find(f=>'node' in f.source&&f.source.node===795660170)
+  assert.ok(shop)
+  assert.equal(shop.name,'Торговий Центр')
+  assert.equal(shops.filter(f=>'node' in f.source&&f.source.node===795660170).length,1)
+  const [x,z]=block.p[11],[u,v]=block.p[10],length=Math.hypot(u-x,v-z),door=shopDoor(shop)
+  for(let d=.6;d<10;d+=.25)
+    assert.ok(!world.wall(x+((u-x)*door-(v-z)*d)/length,z+((v-z)*door+(u-x)*d)/length,.32))
+})
+
 test('Avramenka 5 has one salon facing the end approach, not the courtyard',()=>{
   const block=world.city.buildings.find(b=>b.id===378794710)!
   const end=visibleFronts(block)?.get(block.p[6])??[]
@@ -220,7 +231,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Khortytsia restaurant facing the west path (#480).
   // Four shops on Charivna 56 and six along the Zavodska market entrance.
   // Four shopfronts on Charivna 145-Г.
-  assert.equal(shops.length,1264)
+  // The recessed supermarket pin on Charivna 163 now faces the street.
+  assert.equal(shops.length,1265)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!

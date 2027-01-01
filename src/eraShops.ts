@@ -139,6 +139,8 @@ type ShopWall=Pick<PhotographedShop,'building'|'from'|'to'|'at'>
 export type ShopPin=[name:string,width:number,tone:number,wall?:ShopWall,retail?:string]
 const datedPins=new Map<number,ShopPin>([
   ...panoramaPins,
+  // Чарівна, 163. The 2016 entrance beneath the balconies faces the street.
+  [795660170,['Торговий Центр',12,0x275ba4,{building:158438474,from:11,to:10,at:15}]],
   // Varus 10-А: move the deep indoor pin to the main entrance, keeping ALLO
   // on the adjoining bay. The sign span is estimated (docs/places/varus-samsona.md).
   [10242932793,['Varus',17.6,0xfffcf4,{building:195056679,from:2,to:1,at:9},'supermarket']],
