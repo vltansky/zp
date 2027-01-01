@@ -6,7 +6,7 @@ run=(docker run --rm --cap-drop ALL --security-opt no-new-privileges --user "$(i
 case "$1" in
   game)
     mkdir "$RUNNER_TEMP"/{tools,game}
-    git archive HEAD | tar -x -C "$RUNNER_TEMP/game"
+    git -C "$GAME_ROOT" archive HEAD | tar -x -C "$RUNNER_TEMP/game"
     docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$RUNNER_TEMP/tools:/tools" "$IMAGE" \
       npm install --prefix /tools --ignore-scripts --no-audit --no-fund pnpm@9.15.3
     # Expand PATH inside the container, independent of the runner.
@@ -29,10 +29,15 @@ case "$1" in
       pnpm --ignore-workspace install --frozen-lockfile --ignore-scripts' >/dev/null 2>&1
     ;;
   package)
+    # A production build must never silently fall back to the rehearsal marker.
+    if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+      test -s "$STORE_FILE"
+      run+=(-v "$STORE_FILE:/run/store-token:ro" -e RELEASE_BUILD=1)
+    fi
     # Only the static bundle and the backend imports cross the game build boundary.
     "${run[@]}" --network none -v "$RUNNER_TEMP/site:/site" -w /site \
-      -v "$RUNNER_TEMP/game/dist:/bundle:ro" -v "$PWD/src:/game/src:ro" \
-      -v "$PWD/account:/game/account:ro" -v "$PWD/scripts/offlinePackage.sh:/package.sh:ro" \
+      -v "$RUNNER_TEMP/game/dist:/bundle:ro" -v "$GAME_ROOT/src:/game/src:ro" \
+      -v "$GAME_ROOT/account:/game/account:ro" -v "$PWD/scripts/offlinePackage.sh:/package.sh:ro" \
       "$IMAGE" bash /package.sh
     ;;
   *) exit 2 ;;

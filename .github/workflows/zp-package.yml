@@ -1,5 +1,6 @@
-name: ZP packaging rehearsal
+name: ZP protected package
 on:
+  workflow_dispatch:
   push:
     branches: [vladta/zp-deploy-rehearsal]
 
@@ -7,15 +8,19 @@ permissions:
   contents: read
 
 concurrency:
-  group: zp-package-rehearsal
+  group: zp-package-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   package:
-    if: github.repository == 'vltansky/zp' && github.ref == 'refs/heads/vladta/zp-deploy-rehearsal' && github.actor == 'vltansky'
+    if: >-
+      github.repository == 'vltansky/zp' &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/vladta/zp-deploy-rehearsal' && github.actor == 'vltansky') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/vladta/zp-production' &&
+      github.actor == 'github-actions[bot]' && vars.ZP_PUBLIC_RELEASE == 'enabled'))
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    environment: zp-package-dry-run
+    environment: ${{ github.event_name == 'workflow_dispatch' && 'zp-production' || 'zp-package-dry-run' }}
     env:
       IMAGE: node:24.22.1-bookworm@sha256:d862bb5d082c5ae0210ac07e8c0344cb8cf7bef6d78e9b8c50c179da923108ea
     steps:
@@ -23,6 +28,19 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
+      - name: Resolve current game main for production
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: main
+          path: candidate
+      - name: Resolve the game revision
+        run: |
+          game="$GITHUB_WORKSPACE"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then game="$game/candidate"; fi
+          echo "GAME_ROOT=$game" >> "$GITHUB_ENV"
+          echo "GAME_SHA=$(git -C "$game" rev-parse HEAD)" >> "$GITHUB_ENV"
       - name: Build game without site access
         run: bash scripts/packageRehearsal.sh game
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
@@ -35,6 +53,10 @@ jobs:
           path: ${{ runner.temp }}/published-zp
           key: zp-public-v1-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: zp-public-v1-
+      - name: Check the container output before reading it on the host
+        run: |
+          test -d "$RUNNER_TEMP/game/dist/assets"
+          test -z "$(find "$RUNNER_TEMP/game/dist" ! -type d ! -type f -print -quit)"
       - name: Validate published assets against the live manifest
         env:
           CACHE_AUTH: ${{ secrets.PUBLISHED_ASSET_CACHE_AUTH }}
@@ -61,6 +83,8 @@ jobs:
           export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/hosts"
           cd "$RUNNER_TEMP"
           git init -q snapshot
+          live=$(git ls-remote git@github.com:vltansky/vltansky.com.git refs/heads/main 2>/dev/null | cut -f1)
+          test "$live" = "$SITE_REV" || { echo 'Refresh the site pin before deploying'; exit 1; }
           git -C snapshot fetch -q --depth=1 git@github.com:vltansky/vltansky.com.git "$SITE_REV" 2>/dev/null
           test "$(git -C snapshot rev-parse FETCH_HEAD)" = "$SITE_REV"
           mkdir site
@@ -68,4 +92,64 @@ jobs:
       - name: Install locked site dependencies without lifecycle scripts
         run: bash scripts/packageRehearsal.sh dependencies
       - name: Build offline and verify synthetic credential isolation
+        if: github.event_name == 'push'
         run: bash scripts/packageRehearsal.sh package
+
+      - name: Compile production backend offline
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          STORE_TOKEN: ${{ secrets.ZP_ACCOUNT_STORE_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$STORE_TOKEN"
+          token=$(mktemp)
+          trap 'shred -u "$token"' EXIT
+          printf '%s' "$STORE_TOKEN" > "$token"
+          unset STORE_TOKEN
+          STORE_FILE="$token" bash scripts/packageRehearsal.sh package
+      - name: Prepare pinned Wix CLI
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/wix" --no-audit --no-fund @wix/cli@1.2.23 >/dev/null 2>&1
+          test -x "$RUNNER_TEMP/wix/node_modules/.bin/wix"
+      - name: Authenticate and release the checked package
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          RELEASE_KEY: ${{ secrets.ZP_WIX_RELEASE_KEY }}
+          SITE_REV: ${{ vars.SITE_SNAPSHOT_REV }}
+        run: |
+          set -euo pipefail
+          test -n "$RELEASE_KEY"
+          cd "$RUNNER_TEMP/site"
+          env -u RELEASE_KEY node scripts/zp-telegram.mjs snapshot >/dev/null 2>&1
+          cd hosting/wix-accounts
+          wix="$RUNNER_TEMP/wix/node_modules/.bin/wix"
+          "$wix" login --api-key "$RELEASE_KEY" >/dev/null 2>&1
+          unset RELEASE_KEY
+          "$wix" release --comment "GitHub $SITE_REV zp $GAME_SHA" >/dev/null 2>&1
+      - name: Verify live routes and deployed revision
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 4 --max-time 20 https://vltansky.com/ -o /dev/null
+          curl -fsSL --retry 4 --max-time 20 https://www.vltansky.com/reichman-rush/ -o /dev/null
+          for path in zp zp/; do
+            curl -fsSL --retry 4 --max-time 20 "https://vltansky.com/$path" -o "$RUNNER_TEMP/game.html"
+            grep -Fq '/zp/assets/' "$RUNNER_TEMP/game.html"
+          done
+          test "$(curl -fsS --retry 4 --max-time 20 https://www.vltansky.com/api/zp/account/session)" = '{"member":null}'
+          for n in {1..12}; do
+            curl -fsSL --max-time 15 "https://www.vltansky.com/zp/release-assets.json?verify=$GITHUB_RUN_ID-$n" -o "$RUNNER_TEMP/live.json"
+            if cmp -s "$RUNNER_TEMP/live.json" "$RUNNER_TEMP/game/dist/release-assets.json"; then exit 0; fi
+            sleep 5
+          done
+          exit 1
+      - name: Notify after live verification
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          ZP_TELEGRAM_BOT_TOKEN: ${{ secrets.ZP_TELEGRAM_BOT_TOKEN }}
+          ZP_TELEGRAM_CHAT_ID: ${{ secrets.ZP_TELEGRAM_CHAT_ID }}
+        run: |
+          cd "$RUNNER_TEMP/site"
+          node scripts/zp-telegram.mjs send >/dev/null 2>&1
