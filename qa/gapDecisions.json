@@ -26,6 +26,7 @@
   {"match": "amenity=(parcel_locker|charging_station|bicycle_rental|recycling)|advertising=(poster_box|billboard|totem)|amenity=post_box", "status": "later", "why": "Почтоматы и зарядки появились после 2016 года. Реклама ведётся по реестру 2016 года, docs/places/roadside-advertising.md"}
  ],
  "places": [
+  {"id": 353746709, "name": "McFoxy", "p": [5385, 4260], "status": "drawn", "why": "Два поверхи й майданчик, #837, docs/places/mcfoxy.md"},
   {"id": 82509789, "name": "Павлокічкаська, 15", "p": [4118, -4081], "status": "drawn", "why": "Лоджії східного фасаду вежі. #651, docs/places/pavlokichkaska-eva.md"},
   {"id": 363114078, "name": "Авіаційний коледж", "p": [7339, 1995], "status": "drawn", "why": "Фасад і сходи на Іванова, 97. #685, docs/places/aviation-college.md"},
   {"id": 476045795, "name": "Цех ЗАЗ", "p": [5554, 5826], "status": "drawn", "why": "Скління цеху, тротуар і ряд дерев. #835, docs/places/zaz.md"},

@@ -87,6 +87,18 @@ export function rememberedYards(city:City){
     {kind:'swing',x:9548,z:31,angle:.25,length:3.6,width:2},
     {kind:'slide',x:9555,z:34,angle:.25,length:3.1,width:.65}
   ]))
+  // #837. The slide is on the short end, facing the hotel across the street.
+  const restaurant=city.buildings.findIndex(b=>b.id===353746709&&b.p.length===4)
+  if(restaurant>=0&&!city.areas.some(a=>a.id===-353746709)){
+    const buildings=city.buildings.slice(),b=buildings[restaurant]
+    buildings[restaurant]={...b,levels:b.levels??2,height:b.height??7.8}
+    city={...city,buildings,areas:[...city.areas,{type:'pedestrian',surface:'paving_stones',id:-353746709,
+      p:[[5346.57,4232.9],[5364.85,4217.38],[5391,4250],[5386.27,4251.86],[5371.93,4234.98],[5362.2,4243.22],[5358.21,4246.63]]}]}
+    additions.push(ground('sobornyi/39',5356,4232,6,5,[
+      {kind:'tower',x:5355,z:4232,angle:-.69,length:4.4,width:2.3},
+      {kind:'slide',x:5359,z:4234,angle:-.69,length:3.1,width:.65}
+    ]))
+  }
   // #332. Open ground between 15-Г and the drive. Equipment is estimated.
   if(city.buildings.some(b=>b.id===195056759))additions.push(ground('chumachenka/15g',9439,7699,5,4,[
     {kind:'swing',x:9441,z:7697.5,angle:-.63,length:3.6,width:2},
