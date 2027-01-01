@@ -447,13 +447,13 @@ export class District{
   }
   // Fill the route while stopped too. Otherwise pulling away immediately
   // after entering the car exposes the edges of the walking view.
-  loadDrive(speed:number,dt:number,opening=false){
+  loadDrive(speed:number,dt:number,opening=false,cap=16){
     const first=this.queue[0]
     const urgentRoad=!!first&&first.priority<=urgent
     // A resumed page sorts first even across the district. Check the actual
     // gap before spending catch-up time on that unfinished page.
     const budget=first?drivingBudget(speed,dt,urgentRoad,this.pages.has(key(first.i,first.j)),
-      rectDistance(this.here[0],this.here[1],first.i,first.j)):1.2
+      rectDistance(this.here[0],this.here[1],first.i,first.j),cap):1.2
     this.load(opening?Math.max(2,budget):budget,false,opening)
   }
   // Start steps for up to budget ms. A frame keeps it small to leave room

@@ -54,6 +54,8 @@ import {showroomCamera} from './showroomCamera.ts'
 import {lessonDue} from './lesson.ts'
 import {directStart,firstVisit,openingId,menu,menuReady} from './menu.ts'
 import {FrameBudget,presentationRatio,ProMotionPacer,RetinaBudget} from './frameBudget.ts'
+import {applyGpuTier} from './gpuTier.ts'
+import {applyAdaptiveLoad} from './adaptiveLoad.ts'
 import {lawns} from './lawns.ts'
 import {litter} from './litter.ts'
 import {prepareAerial,preloadAerial} from './aerial.ts'
@@ -261,15 +263,9 @@ async function start(){
   const budget=new FrameBudget(failedGraphics?1:device.sharpRatio/device.ratios[1],device.mobile)
   const retina=new RetinaBudget()
   const pacer=new ProMotionPacer()
-  if(drive?.player.drive||flying){
-    const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info')
-    if(info&&/SwiftShader|llvmpipe|softpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))){
-      budget.startReduced()
-      sky.quality=0
-      sky.reduce(true)
-      scene.environment=null
-    }
-  }
+  const glInfo=glContext.getExtension('WEBGL_debug_renderer_info')
+  const rendererName=glInfo?String(glContext.getParameter(glInfo.UNMASKED_RENDERER_WEBGL)??''):''
+  applyGpuTier(rendererName,device.mobile,!params.has('qa')&&!params.has('graphics'),!!drive?.player.drive||flying,{sky,budget,scene})
   // A hidden tab may receive no animation callbacks until it resumes.
   document.addEventListener('visibilitychange',()=>{budget.pause();pacer.pause()})
   // Three downsamples larger images on upload, e.g. the 4096 sky on a phone.
@@ -1097,8 +1093,9 @@ async function start(){
     }
     // Keep new uploads out of the controller swap. follow() already
     // guaranteed the collision cells at the final pose.
+    const load=applyAdaptiveLoad(params.has('qa')?0:budget.reliefLevel,traffic,foot,session)
     if(!handoff||frames>0){
-      if(driving)district.loadDrive(p.speed,dt)
+      if(driving)district.loadDrive(p.speed,dt,false,load.driveCap)
       else district.load(overlook?5:1.2)
     }
     const sight=overlook?.view??cam,origin=overlook||photo.active?sight.position:p
@@ -1143,14 +1140,14 @@ async function start(){
         }
         if(ready){foot.reset(p);trams.reset(p);seeded=railed=true;preroll=undefined}
       }else if(!ui.paused&&!referenceCapture){
-        const n=Math.ceil(dt/.04)
+        const n=Math.min(load.substeps,Math.ceil(dt/.04))
         for(let i=0;i<n;i++)traffic.frame(seen,dt/n,slippery(sky.weather))
         foot.frame(seen,dt,slippery(sky.weather))
         trams.frame(seen,dt)
       }
     }else if(seeded||railed||preroll){crowd.takeReleased();preroll=undefined;traffic.cars=[];foot.people=[];trams.trams=[];seeded=railed=false}
     if(!ui.paused&&!referenceCapture&&!crowd.following){
-      const n=Math.ceil(dt/.04)
+      const n=Math.min(load.substeps,Math.ceil(dt/.04))
       for(let i=0;i<n;i++)loose.frame(seen,dt/n,slippery(sky.weather))
     }
     skills?.(p,traffic,dt,driving&&!games.running&&!traffic.worn&&!p.trip&&!referenceCapture&&!reference,
