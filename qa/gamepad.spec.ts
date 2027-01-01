@@ -277,3 +277,18 @@ test('B closes a dialog through its own cancel handler',()=>{
   dismiss(own)
   assert.ok(restored,'the handler that restores pause runs');assert.equal(own.closed,1,'and closes it once')
 })
+
+test('a generic pad with an uncentred trigger axis cannot continuously orbit the car',()=>{
+  const input=new GamepadInput()
+  const frame=(x:number,y=0)=>input.poll(pad({axes:[0,-1,x,y],mapping:''}),.05,'play',true)
+  for(let i=0;i<120;i++){
+    const {drive,look}=frame(-1)
+    assert.deepEqual(look,[0,0])
+    assert.equal(drive.f,1)
+  }
+  assert.deepEqual(frame(0,-1).look,[0,0])
+  assert.deepEqual(frame(.02).look,[0,0])
+  assert.ok(frame(.8).look[0]>0)
+  input.reset()
+  assert.deepEqual(frame(-1).look,[0,0])
+})

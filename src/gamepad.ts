@@ -77,9 +77,11 @@ export class GamepadInput{
   // B that closed a dialog is not a handbrake and A that pressed Play no jump.
   private latched=new Set<number>()
   private run=false
+  private centred=false
   private held?:Direction
   private wait=0
   reset(){
+    this.centred=false
     this.prev=[];this.latched.clear();this.run=false;this.held=undefined;this.wait=0
   }
   poll(pad:PadState|undefined,dt:number,mode:PadMode,drive:boolean):PadFrame{
@@ -95,6 +97,11 @@ export class GamepadInput{
     const analog=(i:number)=>this.latched.has(i)?0:trigger(pad.buttons[i]?.value??0)
     const axis=(i:number)=>{const v=pad.axes[i];return Number.isFinite(v)?v:0}
     const [lx,ly]=radial(axis(0),axis(1)),[rx,ry]=radial(axis(2),axis(3))
+    // On unmapped pads axes 2/3 can be triggers resting at -1. Only
+    // accept them as a stick once both axes have been seen at rest.
+    if(pad.mapping==='standard')this.centred=false
+    else if(pad.axes.length>=4&&!rx&&!ry)this.centred=true
+    const canLook=pad.mapping==='standard'||this.centred
     let out=idle
     if(mode==='menu'){
       const nav:PadNav[]=[]
@@ -147,7 +154,7 @@ export class GamepadInput{
         // The triggers climb and descend in the helicopter.
         lift=analog(RT)-analog(LT)
       }
-      const look:[number,number]=rx||ry?[response(rx,lookCurve)*yawRate*dt,-response(ry,lookCurve)*pitchRate*dt]:[0,0]
+      const look:[number,number]=canLook&&(rx||ry)?[response(rx,lookCurve)*yawRate*dt,-response(ry,lookCurve)*pitchRate*dt]:[0,0]
       if(f||s||fast||brake||rear||lift||look[0]||look[1]||actions.length)
         out={drive:f||s||fast?{f,s,fast}:still,lift,brake,rear,look,actions,nav:[]}
     }
