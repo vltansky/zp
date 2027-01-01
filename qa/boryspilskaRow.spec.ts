@@ -58,18 +58,31 @@ test('doors stay on the pavement side and all six roofs match the street model',
   for(const id of ids)for(const lod of [0,1,2] as const){
     const b=w.city.buildings.find(b=>b.id===id)!
     const mesh=buildBuildings([b],w.height,lod)
+    const glass:{x:number,z:number}[]=[]
     let peak=-Infinity
     mesh.traverse(o=>{
       if(!('geometry' in o))return
       const p=o.geometry.getAttribute('position')
       for(let k=0;k<p.count;k++)peak=Math.max(peak,p.getY(k))
+      const uv=o.geometry.getAttribute('uv')
+      // The regular window atlas spans .245 UV units in each dimension.
+      for(let k=0;uv&&k+3<p.count;k+=4){
+        if(Math.abs(uv.getX(k+1)-uv.getX(k)-.245)>.001||Math.abs(uv.getY(k+2)-uv.getY(k)-.245)>.001)continue
+        glass.push({x:(p.getX(k)+p.getX(k+2))/2,z:(p.getZ(k)+p.getZ(k+2))/2})
+      }
       o.geometry.dispose()
     })
     assert.ok(Math.abs(peak-roofTop(w,b).eaves)<.02,String(id))
+    if(id===prostor||id===counter)assert.equal(glass.length,id===prostor?6:4,id+' at LOD '+lod)
     const doors=mesh.userData.doors??[]
     assert.equal(doors.length,!lod&&[counter,prostor].includes(id)?1:0)
     for(const {x,z,nx,nz} of doors){
       assert.ok(nx<-.55&&nz>.8)
+      // Both halves straddle the active entrance.
+      const nearby=glass.filter(p=>Math.hypot(x-p.x,z-p.z)<.55)
+      assert.equal(nearby.length,2)
+      const offsets=nearby.map(p=>(p.x-x)*nz-(p.z-z)*nx)
+      assert.ok(Math.min(...offsets)<-.3&&Math.max(...offsets)>.3)
       if(id===prostor)assert.ok(x>-4588)
       assert.ok(w.wall(x-nx,z-nz,.32))
       for(let d=.5;d<6;d+=.25)assert.ok(!w.wall(x+nx*d,z+nz*d,.32))
