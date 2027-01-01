@@ -1,7 +1,7 @@
 import type {Area,Building,City,Point} from '../../types.ts'
 
-export const block=1116646805,wing=-block,tenant=3048642021
-export const start=5,end=60,entry=32,disc=15.7
+const block=1116646805,tenant=3048642021,end=60
+export const wing=-block,start=5,entry=32,disc=15.7
 
 // Facing Chumachenka. The next green fascia starts beyond the eastern
 // end of this continuous white canopy. See docs/places/summer-retail.md.
