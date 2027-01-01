@@ -242,3 +242,14 @@ test('photo entrances remain aligned with the doors used by pavement planning',(
   assert.equal(fronts.get(622289926)?.front.name,'Кафе')
   assert.equal(fronts.get(4045566297)?.front.name,'Presto')
 })
+
+test('Coffeelab signs the Myru return of Sobornyi 196 without the later terrace',()=>{
+  const node=14182662055
+  const {b,a,front}=fronts.get(node)!
+  assert.equal(b,47497952)
+  const building=world.city.buildings.find(d=>d.id===b)!
+  assert.equal(a,building.p[5])
+  assert.equal(walls(building).find(w=>w.a===a)!.end,building.p[4])
+  assert.equal(front.name,'Coffeelab')
+  assert.ok(![...avenueLayout(world).values()].flat().some(f=>f.outdoor===node))
+})

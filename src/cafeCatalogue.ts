@@ -60,7 +60,8 @@ export const cafeCatalogue:Cafe[]=[
   {id:"francua",name:"Франс.уа",kind:"bakery",width:4.2,terrace:true,address:"Соборний (Леніна), 190, пл. Маяковського",corridor:"mayakovsky",p:[1345.43,471.38],building:112577440,source:"https://zabor.zp.ua/cafe/Podrobno/franc.htm",date:"2016-08",confidence:"medium",era:"2015-2016",note:"Справочник относит филиал на площади Маяковского к 2016 году. На панораме августа 2016 на торце №190 справа от Кредобанка тёмная дверь и меловая доска с круассанами и хот-догами, рядом летние стулья. Название на снимке не прочитано, вход выбран по товару. Цвета оценочные."},
   {id:"retro",name:"Арт-кафе «Ретро»",kind:"cafe",address:"Соборний (Леніна), 189",corridor:"sobornyi",node:2231898884,fascia:0xefe1c5,ink:0x512e23,source:"https://milonga.zp.ua/milonga-v-kafe-retro.html",date:"2015-11-27",confidence:"high",era:'2015-2016',note:"Entrance left of Diana. The basement stairs are photographed in 2009, the exterior side is uncertain."},
   {id:"surprise",name:"Сюрприз",kind:"cafe",address:"Вʼячеслава Зайцева (Лермонтова), 10",corridor:"mayakovsky",node:2022799240,fascia:0xbf2824,ink:0xfff9e6,source:"https://revizor.novy.tv/ru/videos/episode/chastina-2-za-shho-kafe-syurpriz-otrimalo-chornu-mitku-revizor-u-zaporizhzhi/",date:"2015-09-28",confidence:"high",era:'2015-2016',note:"Basement canteen opposite Ukraina. Red framing from ZPRZ.City, April 2025."},
-  {id:"presto",name:"Presto",kind:"restaurant",address:"Соборний (Леніна), 158",corridor:"sobornyi",node:4045566297,width:5.02,source:"https://tomato.ua/zaporizhia/restaurants/resto",date:"2016-12",confidence:"medium",era:'2015-2016',note:"Photo of the entrance uploaded in December 2016. OSM names Presto in March 2017, Mavra only in 2023."}
+  {id:"presto",name:"Presto",kind:"restaurant",address:"Соборний (Леніна), 158",corridor:"sobornyi",node:4045566297,width:5.02,source:"https://tomato.ua/zaporizhia/restaurants/resto",date:"2016-12",confidence:"medium",era:'2015-2016',note:"Photo of the entrance uploaded in December 2016. OSM names Presto in March 2017, Mavra only in 2023."},
+  {id:"coffeelab",name:"Coffeelab",kind:"coffee",address:"вул. Миру, 14",corridor:"sobornyi",node:14182662055,p:[922.17,127.59],building:47497952,source:"https://forum.zabor.zp.ua/viewtopic.php?p=716547",date:"2016-02-08",confidence:"high",era:'2015-2016',note:"February 12 event at this address. The later pin locates the approximate bay on Myru."},
 ]
 
 // Food points in the slice that did not exist in 2015–2016: venues dated
@@ -78,7 +79,6 @@ export const lateFood=new Set<number>([
   13472915779,  // GINZA: node created 2025
   13472915792,  // Dolce Vita: node created 2025
   14169721100,  // Булка: Foursquare 2021
-  14182662055,  // Coffeelab Roasters: node created 2025
   14202160074   // Хінкальня: Foursquare 2019
 ])
 
