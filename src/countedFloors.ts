@@ -31,6 +31,7 @@ export const countedFloors=new Map<number,number>([
   [279454653,5],  // Соборний, 42/24
   [445049845,1],  // Підкова, Павло-Кічкас (docs/places/kichkas-stop.md)
   [191695960,12], // Тбіліська, 25 (docs/places/tbiliska-25.md)
+  [311086621,9], // Павлокічкаська, 31 (docs/places/pavlokichkaska.md)
   [311086234,9],[311086429,5], // Радіаторна, 50 і 48 (docs/places/radiatorna.md)
   // Квартал біля Перспективної (docs/places/perspektyvna-houses.md).
   [311086312,2],[311086478,2],[311086590,2],[311086507,2],[311086344,2],

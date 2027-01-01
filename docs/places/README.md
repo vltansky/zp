@@ -120,7 +120,7 @@
 - [Парковки и аллея фонтанов](parking-fountain-alley.md)
 - [Тротуары и подходы к витринам](pavements-shopfronts.md)
 - [EVA на Павлокічкаській, 15](pavlokichkaska-eva.md)
-- [Павлокічкаська, 25 и 29, химчистка и гимназия](pavlokichkaska.md)
+- [Павлокічкаська, 25, 29 и 31, химчистка и гимназия](pavlokichkaska.md)
 - [Перемоги и соседние кварталы · крыши](peremohy-roofs.md)
 - [Перспективна, двоповерхові будинки](perspektyvna-houses.md)
 - [Перспективна, указатели улиц у рельсов](perspektyvna-rails.md)

@@ -1,0 +1,12 @@
+{
+ "batch": "pavlokichkaska-31",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "Картка адреси DIM.RIA, docs/places/pavlokichkaska.md",
+ "rights": "Building facts only, no photos or listing text stored.",
+ "captured": "2027-01",
+ "note": "Місяць перевірки записів, не дата знімка.",
+ "items": [
+  {"way":311086621,"fact":"levels","value":9,"source":"https://dom.ria.com/uk/realty-dolgosrochnaya-arenda-kvartira-zaporoje-pavel-kichkas-pavlokichkaska-ulitsa-35017441.html","note":"Павлокічкаська, 31, другий поверх із дев’яти."}
+ ]
+}

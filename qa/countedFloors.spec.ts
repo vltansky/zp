@@ -56,3 +56,12 @@ test('the two flights over Radiatorna identify different roofs and counts',()=>{
     assert.equal(buildingStyle(roofs[0]).levels,floors)
   }
 })
+
+test('the flight over Pavlokichkaska 31 identifies the nine-storey slab',()=>{
+  const {buildings}=read()
+  applyFloorGuesses(buildings)
+  const roofs=buildings.filter(b=>inside(3982,-4487,b.p))
+  assert.deepEqual(roofs.map(b=>b.id),[311086621])
+  assert.equal(roofs[0].number,'31')
+  assert.equal(buildingStyle(roofs[0]).levels,9)
+})
