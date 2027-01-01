@@ -13,6 +13,8 @@ export const panoramaShops:PhotographedShop[]=[
   {building:60908595,from:0,to:3,at:21,name:'Вина мира',retail:'alcohol',fascia:{width:5.3,tone:0x9a392e}},
   {building:1116646805,from:0,to:3,at:71.2,name:'Брусничка',retail:'supermarket',fascia:{width:12,tone:0x437936}},
   {building:1116646805,from:0,to:3,at:113.1,name:'Продукти',retail:'convenience',fascia:{width:5.5,tone:0xe2b137,ink:0x213245}},
+  // The glass stops before the two dark openings to its right.
+  {building:1116646805,from:0,to:3,at:157.9,name:'Лотос',retail:'chemist',fascia:{width:4.9,tone:0x237940}},
   // Charivna 145-Г. Distances from the south-west corner, 2016.
   {building:381107273,from:12,to:11,at:15,name:'Взуття та сумки',retail:'shoes',fascia:{width:14,tone:0xc23829}},
   {building:381107273,from:12,to:11,at:27,name:'Аптека Благодать',retail:'pharmacy',fascia:{width:8,tone:0x234987}},
@@ -104,6 +106,10 @@ export const panoramaShops:PhotographedShop[]=[
 // Mapped points that the same panoramas confirm, or whose bay another tenant
 // held in 2016. A new trade is given only where it changed. A wall is given where the point sits on the wrong bay.
 export const panoramaPins=new Map<number,ShopPin>([
+  // The pharmacy is between Лотос and the bank. See docs/places/pharmacy-fronts.md.
+  [3048642024,['Аптека низьких цін',8.3,0xebaf19,{building:1116646805,from:0,to:3,at:171.6},'pharmacy',0x194cbd]],
+  [3048642023,['Ощадбанк',9,0x174638,{building:1116646805,from:0,to:3,at:180.85},'bank']],
+  [4110420989,['Аптека низьких цін',11.8,0xebaf19,{building:1290863501,from:1,to:0,at:6.2},'pharmacy',0x194cbd]],
   [3423852351,['Лотос',5.6,0x287749,{building:-3423852351,from:0,to:3,at:10.98},'cosmetics']],
   // Keep current pin identities for the approaches, with the 2016 tenants and street walls.
   [617815966,['Сільпо',8,0x25428f,{building:51014118,from:1,to:0,at:136},'supermarket']],

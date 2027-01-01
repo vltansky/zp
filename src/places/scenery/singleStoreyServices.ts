@@ -73,6 +73,16 @@ export function withSingleStoreyServices(city:City):City{
   let ridingYard=-1,store=-1,hasTower=false
   let areas=city.areas
   const buildings=city.buildings.map((b,i)=>{
+    // August 2016, docs/places/pharmacy-fronts.md. The small Motorobudivnykiv
+    // outline covers only the north end of the row beside the crossing.
+    if(b.id===1290863501&&b.p.length===4&&b.p[0][0]===6638.14&&b.p[1][1]===2437.96){
+      const p:Building['p']=[[6637.14,2450.24],b.p[1],b.p[2],[6641.46,2450.84]]
+      areas=[...areas,{id:-b.id,type:'pedestrian',use:'forecourt',surface:'asphalt',
+        p:[p[1],p[0],p[3],[6640.85,2455.1],[6626.8,2452.3],[6629.94,2435.9]]}]
+      return {...b,p,type:'retail',levels:1,height:3.45,roof:'flat',material:'render',colour:'#d6d1c5'}
+    }
+    if((b.id===338852440||b.id===300628703)&&b.amenity==='pharmacy'&&!b.levels&&!b.height)
+      return {...b,type:'retail',levels:1,height:3.55,roof:'flat',material:'render',colour:b.id===300628703?'#699659':'#dfdacb'}
     if(b.id===emus||b.id===deer)return zooShelter(b)
     if(b.id===ivanovaTower)hasTower=true
     if(b.id===supermarket&&b.type==='industrial'&&b.p.length===12&&b.p[0][0]===5660.1&&b.p[0][1]===2170.1)store=i

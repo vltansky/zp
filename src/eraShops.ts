@@ -56,6 +56,9 @@ renamed.set('w420487094','ССС')
 // These two outlines changed trade as well as name. Keep the summer
 // stock, door signs and opening hours together on the frontage copy.
 const summerShops=new Map([
+  // August 2016 lettering on the two low pharmacy buildings.
+  [338852440,{name:'Аптека низьких цін',shop:'pharmacy',fascia:{width:4,tone:0xebaf19,ink:0x194cbd}}],
+  [300628703,{name:'Аптека',shop:'pharmacy',fascia:{width:4.4,tone:0xebaf19,ink:0x176e46}}],
   [426201673,{name:'Вина мира',shop:'wine'}],
   [426202981,{name:'Оптика',shop:'optician'}]
 ])
