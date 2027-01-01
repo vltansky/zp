@@ -51,3 +51,31 @@ test('a long load warns about its real problem, and only a player who is looking
   t.mock.timers.tick(200000)
   assert.equal(warning(),undefined,'a lost picture already has its own note')
 })
+
+test('the lobby keeps the warning back until the last button, but reports the stuck load at once',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const settled=()=>new Promise(done=>setImmediate(done))
+  let go!:()=>void
+  const open=()=>{startup.lobby={ready:new Promise<void>(done=>go=done)} as unknown as typeof startup.lobby}
+  t.after(()=>{startup.lobby=undefined})
+  body.find('lost')?.remove()
+  // A new stage starts the count from zero.
+  startup.stage='street';progress(1)
+  startup.stage='city'
+  open();progress(50)
+  t.mock.timers.tick(60000)
+  await settled()
+  assert.equal(warning(),undefined,'still choosing')
+  go();await settled()
+  assert.ok(warning(),'stuck for a minute, and now the player waits')
+
+  open();progress(60)
+  t.mock.timers.tick(60000)
+  progress(70)
+  go();await settled()
+  assert.equal(warning(),undefined,'it moved on before the button')
+  t.mock.timers.tick(60000)
+  await settled()
+  assert.ok(warning(),'stuck after the button')
+  progress(100)
+})

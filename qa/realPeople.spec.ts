@@ -1,6 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {eyeCode,eyesAt,eyesOf,type ScanFace} from '../src/scanFace.ts'
+import {blink} from '../src/portrait.ts'
 
 function open(path:string){
   const b=readFileSync(path),n=b.readUInt32LE(12)
@@ -65,4 +67,42 @@ test('either season has ordinary and rare people of both kinds to draw from',()=
 test('the licence travels with the game',()=>{
   assert.match(readFileSync('assets/people-CREDITS.txt','utf8'),/HSRD-100[^]*Digital Reality Lab[^]*creativecommons\.org\/licenses\/by\/4\.0/)
   for(const file of ['build.mjs','vite.config.mjs'])assert.ok(readFileSync(file,'utf8').includes('assets/people-CREDITS.txt'),file)
+})
+
+test('every scan knows where its eyes, lids and mouth are',()=>{
+  for(const file of ['people','people-winter'])for(const [i,{face}] of (shape(file).scene.materials.map((m:any)=>m.extras) as {face:ScanFace}[]).entries()){
+    const who=file+' '+i
+    assert.equal(face.eyes.length,2,who)
+    const [right,left]=face.eyes
+    // The person's left is +x; eyes are 5 to 8 cm apart and level.
+    const gap=left.at[0]-right.at[0]
+    assert.ok(gap>.05&&gap<.08&&Math.abs(left.at[1]-right.at[1])<.02,who+' '+gap)
+    for(const {at,half,tilt,lid} of face.eyes){
+      assert.ok(at[1]>1.5&&at[1]<1.8,who+' '+at)
+      assert.ok(half[0]>.008&&half[0]<.022&&half[1]>.002&&half[1]<.012&&Math.abs(tilt)<.5,who+' '+half)
+      assert.equal(lid.length,3,who)
+      assert.ok(lid.every(c=>c.length===3)&&lid[0].every(c=>c>.005&&c<1),who+' '+lid)
+    }
+    assert.ok(face.mouth[0][0]<0&&face.mouth[1][0]>0&&face.mouth.every(c=>c[1]<right.at[1]-.03),who)
+  }
+})
+
+// The code travels as a 32-bit length. An open eye that sat on the end of a step
+// rounded into the one below it, and both eyes shut for a single frame.
+test('the crowd reads the lids it was sent',()=>{
+  let shut=0
+  for(let seed=1;seed<4e4;seed+=97)for(let t=0;t<12;t+=.31){
+    const code=eyeCode(seed,t),turn=seed*.7
+    const x=Math.fround(Math.sin(turn)*code),y=Math.fround(Math.cos(turn)*code)
+    const {lids,look}=eyesOf(Math.fround(Math.hypot(x,y)))
+    assert.ok(Math.abs(lids-blink(seed,t))<.001,seed+' '+t+' '+lids)
+    assert.ok(Math.abs(look-eyesAt(seed,t))<=1/32+1e-6,seed+' '+t+' '+look)
+    if(lids>.5)shut++
+  }
+  assert.ok(shut>0)
+})
+
+test('people are drawn after the sunflecks, which would light their shoes',()=>{
+  assert.match(readFileSync('src/sunflecks.ts','utf8'),/transparent:false[\s\S]*mesh\.renderOrder=\.5\n/)
+  for(const file of ['realPeople','crowdFar','playerScan'])assert.match(readFileSync(`src/${file}.ts`,'utf8'),/renderOrder=overFlecks/,file)
 })

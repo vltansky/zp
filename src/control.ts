@@ -23,24 +23,23 @@ import type {PerspectiveCamera} from 'three'
 import {Photo} from './photo.ts'
 import {tramStopState,type Tram,type Trams} from './trams.ts'
 import {boardRef,type Service} from './busNetwork.ts'
-import {driveRoute,routeChoices} from './routeChoice.ts'
-import {tours,type Ride} from './rides.ts'
-import {canRideTram,leaveTram,nearestTramStop,rideTram,takeTram} from './tramDrive.ts'
+import type {Ride} from './rides.ts'
+import {canRideTram,leaveTram,rideTram,takeTram} from './tramDrive.ts'
 import {ring} from './tramBell.ts'
 import {boardable,boardPlayer,leaveService} from './passenger.ts'
 import {carIndex,selectCar} from './carChoice.ts'
-import {locked,watchVip,vipNote} from './vipCars.ts'
+import {locked,watchVip} from './vipCars.ts'
 import {setCoat} from './carCoat.ts'
 import {colourRow} from './colourRow.ts'
-import {activeTransport,shortcut,carLabel,chooserKey,speedReadout,transports} from './transport.ts'
+import {soundSwitches} from './soundSwitches.ts'
+import {startRide,transportChooser} from './transportChooser.ts'
+import {shortcut,carLabel,speedReadout} from './transport.ts'
 import {honk} from './roadside.ts'
 import {bestTime,finishLine} from './bestTime.ts'
 import {atFinish,descent,descentFrom,duration} from './itinerary.ts'
-import {audioGestures} from './audioGestures.ts'
 import type {citySound} from './citySound.ts'
 import type {Vehicle} from './soundScene.ts'
 import {gameClock} from './gameClock.ts'
-import {clusters} from './canopyClusters.ts'
 import type {Motorist,Traffic} from './traffic.ts'
 import {radio,sound} from './radio.ts'
 import {radioWheel} from './radioWheel.ts'
@@ -614,7 +613,7 @@ export class Controls{
         intro.dialog.close()
         this.paused=false
         this.mode()
-        if(mode==='stork')wing()
+        if(mode==='stork')chooser.wing()
         else this.toast((this.nick?this.nick+', ':'')+(drive&&!spot.drive?tr('Поруч немає дороги. Почнемо пішки'):tr('Їдьте за стрілкою · натисніть на неї, щоб завершити маршрут')),4200)
         this.trip.start(plan(locations,home.target))
         capture()
@@ -1221,160 +1220,15 @@ export class Controls{
       }
       colour.show()
     }
-    // V chooser. The world keeps running behind it; held keys are
-    // released so the car coasts, and the cards take the pointer.
-    const list=transports(models),chooser=el('chooser'),cards=chooser.querySelector('.cards')!
-    const shortcuts=list.map(shortcut)
-    // Colours follow the cards on one path of the arrow keys.
-    const swatches=colour.buttons(chooser)
-    const card=(i:number)=>(cards.children[i]??swatches[i-cards.children.length]) as HTMLButtonElement
-    const shut=(i:number)=>list[i].model!==undefined&&locked(list[i].model)
-    const reach=()=>[...list.map((_,i)=>!shut(i)),...colour.available()?swatches.map(()=>true):[]]
-    let focus=0,enabled:boolean[]=[]
-    list.forEach((t,i)=>{
-      const b=document.createElement('button')
-      b.innerHTML='<kbd>'+shortcuts[i]+'</kbd>'+icon(t.icon)+'<b></b><small></small>'
-      b.querySelector('b')!.textContent=t.name;b.querySelector('small')!.textContent=t.note
-      b.onfocus=()=>{focus=i}
-      b.onpointerenter=()=>{if(!b.disabled)b.focus()}
-      b.onclick=()=>pick(i)
-      cards.append(b)
-    })
-    const garage=Array.from(cards.children)
-    swatches.forEach((b,i)=>{
-      b.addEventListener('focus',()=>{focus=list.length+i})
-      b.addEventListener('click',()=>chooser.classList.add('painting'))
-    })
-    this.startRide=async ride=>{
-      const there=(x:number,z:number,u=0,v=-1)=>jump({...arrival,id:'transit',p:[x,z],target:[x+u,z+v]})
-      if(ride==='foot'){
-        if(player.drive&&!player.toggle())return false
-        this.mode()
-        return true
-      }
-      if(ride==='stork'||ride==='heli'||ride==='boat'){
-        if(!this.vessels)await this.prepareFlight()
-        return this.vessels!.begin(ride,there)
-      }
-      const fleet=this.routeFleet?.()
-      if(!fleet)return false
-      const away=({vehicle}:{vehicle:{x:number;z:number}})=>Math.hypot(vehicle.x-player.x,vehicle.z-player.z)
-      const route=routeChoices(flow,fleet,player)[tours.indexOf(ride)].sort((a,b)=>away(a)-away(b))[0]
-      if(!route)return false
-      const {x,z,u,v}=route.vehicle
-      there(x,z,u,v)
-      driveRoute(player,fleet,route)
-      this.mode();this.release();atlas.goal=undefined
-      return true
-    }
-    let submenu=false
-    const restore=()=>{
-      if(!submenu)return
-      cards.classList.remove('routes')
-      cards.replaceChildren(...garage);submenu=false
-      enabled=reach()
-      card(list.findIndex(t=>t.kind==='bus')).focus()
-    }
-    const hide=()=>{chooser.hidden=true;restore();this.last=0;if(!this.paused)capture()}
-    const choose=()=>{
-      if(this.paused||this.photo.active)return
-      if(player.clubAction){this.toast(player.room?tr('Спершу вийдіть надвір'):player.inClub?tr('Спершу вийдіть з ігротеки'):tr('Спустіться сходами до алеї'));return}
-      if(player.trip||player.ride||player.craft?.active){this.toast(tr('Спершу вийдіть: F'));return}
-      if(document.pointerLockElement)document.exitPointerLock()
-      this.release();document.body.classList.remove('clean')
-      const active=activeTransport(list,player)
-      colour.show();chooser.classList.remove('painting')
-      enabled=reach()
-      list.forEach((t,i)=>{card(i).disabled=!enabled[i];card(i).querySelector('small')!.textContent=shut(i)?vipNote():t.note;card(i).setAttribute('aria-current',String(i===active))})
-      chooser.hidden=false;card(active).focus()
-      telemetry?.used('open','chooser')
-    }
-    // The river and the air are built after the first streets.
-    const wing=()=>{if(this.vessels)this.vessels.wing();else this.toast(tr('Ще мить: місто завантажується'))}
-    const nearest=()=>{
-      hide()
-      if(this.traffic&&boardable(player,flow.cars)||player.nearbyTram?.()){el('ride').click();return}
-      // From anywhere else: the closest tram stop, where a tram will come.
-      const stop=nearestTramStop(player)
-      if(!stop)return
-      if(stop.away>12)atlas.goal=stop.p
-      if(this.traffic)this.orderTram?.(...stop.p)
-      this.toast(tr('Трамвайна зупинка «')+placeName(stop.name)+(this.traffic?tr('». Трамвай уже їде туди'):'»'),4200)
-    }
-    type Option={name:string;note?:string;action:()=>void}
-    const routeMenu=(options:Option[],back:()=>void)=>{
-      submenu=true
-      cards.classList.add('routes')
-      cards.replaceChildren()
-      options.push({name:tr('Повернутися'),action:back})
-      enabled=options.map(()=>true)
-      options.forEach(({name,note,action},i)=>{
-        const b=document.createElement('button')
-        b.innerHTML=(i<10?'<kbd>'+((i+1)%10)+'</kbd>':'')+'<b></b><small></small>'
-        b.querySelector('b')!.textContent=name
-        b.querySelector('small')!.textContent=note??''
-        b.onfocus=()=>{focus=i}
-        b.onclick=action
-        cards.append(b)
-      })
-      cards.scrollTop=0;card(0).focus()
-    }
-    const routes=()=>{
-      const fleet=this.traffic&&this.routeFleet?.()
-      if(!fleet){nearest();return}
-      const groups=routeChoices(flow,fleet,player)
-      const names=[tr('Трамваї'),tr('Тролейбуси'),tr('Автобуси'),tr('Маршрутки')]
-      const categories=()=>{
-        const options:Option[]=groups.flatMap((group,i)=>group.length?[{name:names[i],note:tr('За кермо'),action:()=>{
-          routeMenu(group.map(route=>({name:'№ '+route.ref,note:route.model,action:()=>{
-            hide()
-            const {x,z,u,v}=route.vehicle
-            jump({...arrival,id:'transit',p:[x,z],target:[x+u,z+v]})
-            driveRoute(player,fleet,route)
-            this.mode();this.release();atlas.goal=undefined
-          }})),categories)
-        }}]:[])
-        options.push({name:tr('Поруч'),note:tr('Посадка або виклик трамвая'),action:nearest})
-        routeMenu(options,restore)
-      }
-      categories()
-    }
-    const pick=(i:number)=>{
-      const t=list[i]
-      if(t.kind==='bus'){telemetry?.used('chooser','bus');routes();return}
-      hide()
-      if(i===activeTransport(list,player))return
-      if(player.swim&&t.model!==undefined){this.toast(tr('Спершу вийдіть на берег'));return}
-      // Garage slots are shared with the model select. Localized labels fail the telemetry allowlist.
-      if(t.model===undefined)telemetry?.used('chooser',t.kind)
-      if(t.kind==='foot'){el('mode').click();return}
-      if(t.kind==='stork'){wing();return}
-      if(t.kind==='boat'||t.kind==='heli'){if(this.vessels)this.vessels[t.kind==='heli'?'summon':'guide']();else this.toast(tr('Ще мить: місто завантажується'));return}
-      // Every model shares one collision footprint, so a swap on the road
-      // keeps position, heading and speed. From foot, F finds a free lane.
-      if(!player.drive)changeMode(true)
-      if(player.drive){
-        selectCar(player,t.model!)
-        model.selectedIndex=t.model!
-        rememberCar()
-        telemetry?.used('chooser','car-'+model.selectedIndex)
-        this.toast(t.name)
-      }
-    }
-    const chooserInput=(code:string)=>{
-      if(code==='KeyC'&&!submenu){colour.next();chooser.classList.add('painting');return}
-      const c=chooserKey(code,focus,enabled,submenu?undefined:shortcuts)
-      if(c?.focus!==undefined){
-        if(c.focus<cards.children.length)chooser.classList.remove('painting')
-        card(c.focus).focus()
-      }
-      if(c?.pick!==undefined)card(c.pick).click()
-      else if(c?.close)hide()
-    }
-    chooser.onclick=e=>{if(e.target===chooser)hide()}
-    el('transport').onclick=choose
-    el('quickTransport').onclick=()=>{telemetry?.used('shortcut','transport');resume(false);choose()}
-    el('chooseMenu').onclick=()=>{resume(false);choose()}
+    const city={player,flow,atlas,arrival,jump}
+    this.startRide=startRide(this,city)
+    const chooser=transportChooser(this,city,{models,colour,capture,toCar:()=>changeMode(true),takeCar:index=>{
+      selectCar(player,model.selectedIndex=index)
+      rememberCar()
+    }})
+    el('transport').onclick=chooser.open
+    el('quickTransport').onclick=()=>{telemetry?.used('shortcut','transport');resume(false);chooser.open()}
+    el('chooseMenu').onclick=()=>{resume(false);chooser.open()}
     const music=this.radio=radio(menu,(message,ms)=>this.toast(message,ms),ownStations)
     el('music').onclick=music.toggle
     if(this.touch)radioWheel(music,active=>{
@@ -1470,68 +1324,7 @@ export class Controls{
       this.traffic=traffic.checked
       if(!traffic.checked)telemetry?.used('off','traffic')
     }
-    const city=el<HTMLInputElement>('citySound')
-    // Each start gets a token. A start that resolves after the player
-    // switched off again, or after a newer start, closes its own context.
-    let starting=0
-    const start=async()=>{
-      const token=++starting
-      // Create and resume the AudioContext synchronously inside the gesture
-      // before importing the audio chunk, so WebKit keeps user activation.
-      let audio:AudioContext|undefined
-      try{
-        audio=new AudioContext()
-        audio.resume().catch(()=>{})
-        const {citySound}=await import('./citySound.ts')
-        if(token!==starting||!city.checked){void audio.close();return}
-        const ambience=await citySound(player.world,clusters,audio)
-        audio=undefined
-        if(token!==starting||!city.checked){ambience.close();return}
-        this.ambience=ambience
-        await ambience.audio.resume()
-      }catch(error){
-        void audio?.close()
-        console.error('city sound',error)
-        telemetry?.fault('sound',error)
-        if(token!==starting)return
-        city.checked=false
-        this.ambience?.close()
-        this.ambience=undefined
-        this.toast(tr('Звуки міста недоступні'))
-      }
-    }
-    city.onchange=()=>{
-      gesture.abort()
-      this.ambience?.close()
-      this.ambience=undefined
-      if(!city.checked)telemetry?.used('off','city-sound')
-      starting++
-      if(city.checked)void start()
-    }
-    // City sound is on by default. Browsers only let audio start from a
-    // user gesture, so the first release or key press anywhere starts it
-    // once; start() creates and resumes the context before its first await.
-    const gesture=new AbortController()
-    const engineBox=el<HTMLInputElement>('sound')
-    // The engine is on by default too and starts from the same first gesture.
-    let engineLoading=false
-    const engine=()=>{
-      if(!this.audio){
-        try{this.audio=new AudioContext()}
-        catch{engineBox.checked=false;return}// No WebAudio: a silent car, not a broken frame.
-        if(!engineLoading){
-          engineLoading=true
-          const audio=this.audio
-          void import('./engineSound.ts').then(({engineSound})=>{
-            if(this.audio===audio)this.engine=engineSound(audio,player.world)
-          }).catch(error=>{console.error('engine sound',error);telemetry?.fault('sound',error);engineLoading=false})
-        }
-      }
-      if(engineBox.checked)void this.audio.resume();else void this.audio.suspend()
-    }
-    const first=()=>{gesture.abort();if(city.checked&&!this.ambience)void start();if(engineBox.checked)engine()}
-    for(const type of audioGestures)window.addEventListener(type,first,{capture:true,signal:gesture.signal})
-    engineBox.onchange=()=>{engine();if(!engineBox.checked)telemetry?.used('off','engine-sound')}
+    soundSwitches(this,player.world)
     el('horn').onclick=()=>{
       const tram=!!player.trip?.tram?.driver
       if(!player.drive&&!tram||player.ride||this.paused)return
@@ -1788,7 +1581,7 @@ export class Controls{
       if(!chooser.hidden){
         if(e.code==='Tab')return
         e.preventDefault()
-        if(!e.repeat||e.code.startsWith('Arrow'))chooserInput(e.code)
+        if(!e.repeat||e.code.startsWith('Arrow'))chooser.press(e.code)
         return
       }
       if(this.photo.active){
@@ -1888,9 +1681,9 @@ export class Controls{
           }
           return
         }
-        if(e.code==='KeyL'){wing();return}
+        if(e.code==='KeyL'){chooser.wing();return}
         if(e.code==='KeyX'&&player.drive){el('recover').click();return}
-        if(e.code==='KeyV'){choose();return}
+        if(e.code==='KeyV'){chooser.open();return}
         if(e.code==='KeyZ'&&(player.drive||player.trip?.tram?.driver)){el('cabinSeat').click();return}
         if(e.code==='KeyH')document.body.classList.toggle('clean')
       }
@@ -1991,7 +1784,7 @@ export class Controls{
         if(chat){
           if(nav==='back'||nav==='pause')chat.click()
         }else if(!chooser.hidden){
-          chooserInput(nav==='confirm'?'Enter':nav==='back'||nav==='chooser'||nav==='pause'?'Escape':nav==='up'||nav==='left'?'ArrowLeft':nav==='right'||nav==='down'?'ArrowRight':'')
+          chooser.press(nav==='confirm'?'Enter':nav==='back'||nav==='chooser'||nav==='pause'?'Escape':nav==='up'||nav==='left'?'ArrowLeft':nav==='right'||nav==='down'?'ArrowRight':'')
         }else if(top?.id==='photoGallery'||top?.id==='playerAccount'){
           if(nav==='back'||nav==='pause')top.close()
           else if(nav!=='map'&&nav!=='chooser'&&nav!=='request')padMenu(top,nav)
@@ -2017,7 +1810,7 @@ export class Controls{
         if(this.paused||!chooser.hidden)break
         if(this.operator&&action!=='pause')continue
         if(action==='mode')el('mode').click()
-        else if(action==='chooser'){if(this.deed?.alternate)el('alternate').click();else if(this.player.cafe)el('cheer').click();else choose()}
+        else if(action==='chooser'){if(this.deed?.alternate)el('alternate').click();else if(this.player.cafe)el('cheer').click();else chooser.open()}
         else if(action==='ride')this.act(true)
         else if(action==='horn')el('horn').click()
         else if(action==='smoke')el('puff').click()
@@ -2225,7 +2018,7 @@ export class Controls{
     }
     // Inside a car or bus the street stays audible through the cabin.
     const audible=!this.paused&&!sound.muted
-    const startX=p.x,startZ=p.z
+    const startX=p.x,startZ=p.z;p.timed=!!atlas.timed?.drive
     if(this.operator&&!this.paused){
       this.operator({f,s,lift:dt>0?clamp(pad.look[1]/(1.6*dt),-1,1):0,act:!!has('Space')||pad.brake,keys:this.keys})
     }else if(!this.paused&&!this.photo.active){

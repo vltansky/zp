@@ -48,7 +48,8 @@
     "qa:ci": "node qa/ci.mjs",
     "qa:live": "node qa/live.mjs",
     "qa:status": "node qa/schedule.mjs status",
-    "land": "node qa/land.mjs"
+    "land": "node qa/land.mjs",
+    "worktrees": "node qa/worktrees.mjs"
   },
   "dependencies": {
     "@wix/sdk": "1.21.20",

@@ -740,3 +740,26 @@ test('the Android app is told apart, its first start counts once and downloads n
   assert.deepEqual(open('',store(),store(),'',link(false)).at(-1),['zp_app_download','none','menu'])
   assert.equal(open('',store(),store(),'',{closest:()=>null}).length,1)
 })
+
+test('GPU family is probed once even if WebGL is unavailable or fails',async()=>{
+  const {runInNewContext}=await import('node:vm')
+  for(const tier of ['nvidia','software','unknown','none']){
+    let contexts=0,queries=0,released=0
+    const gl={
+      RENDERER:1,
+      getExtension:(name:string)=>name==='WEBGL_lose_context'?{loseContext:()=>released++}:
+        tier==='nvidia'?{UNMASKED_RENDERER_WEBGL:2}:null,
+      getParameter:(key:number)=>{
+        queries++
+        if(tier==='unknown')throw new Error('renderer unavailable')
+        return key===2?'GeForce GTX 1080':'ANGLE SwiftShader'
+      },
+    }
+    const document={createElement:()=>({getContext:()=>{contexts++;return tier==='none'?null:gl}})}
+    const values=runInNewContext(source+'\n;[gpu(),gpu(),gpu()]',{document})
+    assert.deepEqual([...values],[tier,tier,tier])
+    assert.equal(contexts,1)
+    assert.equal(queries,tier==='none'?0:1)
+    if(tier==='nvidia'||tier==='software')assert.equal(released,1)
+  }
+})

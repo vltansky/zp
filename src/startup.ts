@@ -64,7 +64,17 @@ function showStalledLoading(){
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)watchWait()},{signal:returning.signal})
     return
   }
+  // Statistics hear about every stuck load. A player still choosing in the lobby waits
+  // for nothing yet and sees the warning at the last button, if nothing has moved by then.
   telemetry?.fault('stalled',previous)
+  const lobby=startup.lobby
+  if(!lobby){warnStalled(meter);return}
+  const wait=returning=new AbortController()
+  void lobby.ready.then(()=>{if(!wait.signal.aborted)warnStalled(meter)})
+}
+
+function warnStalled(meter:HTMLElement){
+  if(document.getElementById('lost'))return
   const warning=document.createElement('div')
   warning.id='loadingWarning'
   document.getElementById('loadingHint')?.remove()

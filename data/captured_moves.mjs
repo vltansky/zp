@@ -5,46 +5,11 @@
 import {readFileSync,writeFileSync} from 'node:fs'
 import {Matrix4,Quaternion as Q,Vector3 as V} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {bvh} from './bvh.mjs'
 
 const folder=process.argv[2],fps=30
 if(!folder)throw new Error('Give the folder with the BVH recordings')
 const round=(v,n=4)=>+v.toFixed(n)
-
-function bvh(name){
-  const lines=readFileSync(`${folder}/${name}.bvh`,'utf8').split('\n').map(l=>l.trim().split(/\s+/))
-  const joints=[],stack=[]
-  let i=0
-  for(;lines[i][0]!=='Frames:';i++){
-    const [word,...rest]=lines[i]
-    if(word==='ROOT'||word==='JOINT'||word==='End'){
-      const parent=stack.at(-1),joint={name:word==='End'?parent.name+'End':rest[0],parent,channels:[]}
-      joints.push(joint);stack.push(joint)
-    }else if(word==='OFFSET')stack.at(-1).offset=new V(...rest.map(Number))
-    else if(word==='CHANNELS')stack.at(-1).channels=rest.slice(1)
-    else if(word==='}')stack.pop()
-  }
-  const frames=lines.slice(i+2).filter(l=>l.length>6).map(l=>l.map(Number)),rate=1/+lines[i+1][2]
-  // Rotations at rest are identity, so a global rotation is the turn from the T-pose.
-  const at=row=>{
-    const pose=new Map()
-    let k=0
-    for(const {name,parent,offset,channels} of joints){
-      const p=offset.clone(),q=new Q()
-      for(const c of channels){
-        const v=row[k++],axis=c[0].toLowerCase()
-        if(c.endsWith('position')){if(!parent)p[axis]=v}
-        else q.multiply(new Q().setFromAxisAngle(new V(+(axis==='x'),+(axis==='y'),+(axis==='z')),v*Math.PI/180))
-      }
-      const up=parent&&pose.get(parent.name)
-      if(up){p.applyQuaternion(up.q).add(up.p);q.premultiply(up.q)}
-      pose.set(name,{p,q})
-    }
-    return pose
-  }
-  const rest=new Map(joints.map(j=>[j.name,j]))
-  const first=at(frames[1]),floor=Math.min(first.get('LeftToeBase').p.y,first.get('RightToeBase').p.y)
-  return {rest,floor,at:t=>at(frames[Math.min(frames.length-1,Math.max(1,Math.round(t*rate)))])}
-}
 
 // Sam's rest pose, straight from the skin.
 const file=readFileSync(new URL('../assets/sam-pedestrian.glb',import.meta.url)),end=20+file.readUInt32LE(12)
@@ -134,7 +99,7 @@ function pack(bones,frames){
 
 // Hello: the recording is right-handed, mirrored to the left arm. The trunk is
 // relative to the hips, because the legs keep standing or walking.
-const wave=smooth(retarget(bvh('141_16'),{from:.02,to:1.62,flip:true,stretch:1.35,still:true}))
+const wave=smooth(retarget(bvh(`${folder}/141_16.bvh`),{from:.02,to:1.62,flip:true,stretch:1.35,still:true}))
 const turnArm=(global,bones,axis,angle)=>{for(const b of bones)global.get(b).premultiply(new Q().setFromAxisAngle(axis,angle))}
 const {sin,min,max,PI}=Math
 const clamp=v=>min(1,max(0,v)),ease=v=>{v=clamp(v);return v*v*(3-2*v)},mix=(a,b,t)=>a+(b-a)*t
@@ -180,9 +145,12 @@ wave.forEach(({global},i)=>{
   // Half of the turn of the palm happens along the forearm.
   global.get(l).slerp(open(l,h,along(global,l,h).normalize()),.6*up)
   global.get(h).slerp(open(h,'middle_01_l',fingers),.92*up)
-  // The body gives way under the raised arm instead of standing like a post.
+  // The body gives way under the raised arm instead of standing like a post,
+  // swings against every sweep and turns its chest after the hand.
+  const against=sweep(i,1)-.16
   for(const [b,k] of [['spine_01',.02],['spine_02',.045],['spine_03',.06],['neck_01',.03],['head',.05]])
-    global.get(b).premultiply(new Q().setFromAxisAngle(new V(0,0,1),k*up))
+    global.get(b).premultiply(new Q().setFromAxisAngle(new V(0,0,1),k*up*(1+3*against)))
+      .premultiply(new Q().setFromAxisAngle(new V(0,1,0),-2.2*k*up*against))
 })
 
 // Squat kicks. The trunk, the arms, the rhythm and the height of the hips are
@@ -231,7 +199,7 @@ function legs(f,standing){
   pelvis.x+=.045*(thrown[1]-thrown[0]);pelvis.z+=-.03*deep;pelvis.y-=.02*(1-deep)
   // Both legs push off together at every swap: the hips spring up, and the trunk
   // leans away from the leg that flies.
-  pelvis.y+=.075*ride*(1-ease(max(...thrown)*1.6))
+  pelvis.y+=.11*ride*(1-ease(max(...thrown)*1.6))
   const level=bind.get('pelvis').q.clone(),lean=ride*.13*(thrown[0]-thrown[1]),back=ride*(.09*deep-.06*max(...thrown))
   for(const [b,k] of [['spine_01',.35],['spine_02',.7],...['spine_03','clavicle_l','clavicle_r','upperarm_l','upperarm_r','lowerarm_l','lowerarm_r','hand_l','hand_r'].map(b=>[b,1]),['neck_01',.6],['head',.25]])
     global.get(b).premultiply(new Q().setFromAxisAngle(new V(0,0,1),lean*k)).premultiply(new Q().setFromAxisAngle(new V(1,0,0),back*k))
@@ -272,7 +240,7 @@ function legs(f,standing){
   })
   f.pelvis=pelvis
 }
-const bones=map.map(m=>m.bone),take=retarget(bvh('90_31'),{from:1.75,to:7.6})
+const bones=map.map(m=>m.bone),take=retarget(bvh(`${folder}/90_31.bvh`),{from:1.75,to:7.6})
 const dance=smooth(take)
 settle(dance,.4)
 for(const f of dance)legs(f,dance[0].hip)

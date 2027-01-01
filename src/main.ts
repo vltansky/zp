@@ -16,7 +16,6 @@ import VehicleWorker from './vehicleWorker.ts?worker&inline'
 import {buildFleet,fleetReady} from './vehicleLod.ts'
 import {peerWarmup} from './peerWarmup.ts'
 import {buildInTurn,lifeTurn} from './lifeShaders.ts'
-import {tours,type Ride} from './rides.ts'
 import {inSlices,finish,resumeLater,runFor} from './startupWork.ts'
 import {completeWarmup,uniforms} from './warmScene.ts'
 import {startup,chosen,progress,failed,land} from './startup.ts'
@@ -49,7 +48,7 @@ import {initialSpawn} from './homeSave.ts'
 import {lastPlace,spawnDestination} from './spawnDestination.ts'
 import type {Lobby,Start} from './lobby.ts'
 import {sameStart} from './sameStart.ts'
-import {arrivalSpot,clear} from './arrivalSpot.ts'
+import {clear} from './arrivalSpot.ts'
 import {arrivalCamera} from './arrivalCamera.ts'
 import {showroomCamera} from './showroomCamera.ts'
 import {lessonDue} from './lesson.ts'
@@ -126,7 +125,8 @@ import {beginGlass} from './trafficGlass.ts'
 import {streetSpill} from './streetSpill.ts'
 import {BounceLight} from './bounceLight.ts'
 import {District} from './stream.ts'
-import {landingTolerance,mapApproach} from './districtTravel.ts'
+import {mapLanding} from './mapLanding.ts'
+import {LobbyRide} from './lobbyRide.ts'
 import {Atmosphere,skyReady} from './light.ts'
 import {mapReach,mapShadow} from './sunCascade.ts'
 import {filmCurve} from './filmCurve.ts'
@@ -669,30 +669,8 @@ async function start(){
     await stand(place)
     return true
   }
-  // Preview against resident geometry. Only a committed click streams new
-  // collision pages, then repeats the clearance check before moving the player.
-  const probe=new Player(world)
-  probe.obstacle=(px,pz,r)=>district.obstacle(px,pz,r)||landmarkObstacle(px,pz,r,probe.y)||loose.obstacle(px,pz,r)
-  function landing(x:number,z:number,place?:Place,prepare=false){
-    const [left,top,right,bottom]=city.bounds
-    if(!(x>=left&&x<=right&&z>=top&&z<=bottom)||world.wet(x,z))return
-    const driving=player.drive
-    const yaw=place?heading(place):player.yaw
-    // Large venues can be wider than the collision radius of a single
-    // landing. Centre the streamed area on the nearest usable approach.
-    const clearTarget=clear(world,x,z,driving,yaw)
-    const first=!driving&&clearTarget?{x,z,yaw}:
-      arrivalSpot(world,[x,z],driving,(px,pz,d,a)=>
-        Math.hypot(px-x,pz-z)<=(clearTarget?landingTolerance:mapApproach)&&clear(world,px,pz,d,a))
-    if(!first)return
-    if(prepare&&!district.prepareLanding(first.x,first.z,first.yaw,sky.quality))return
-    const free=(px:number,pz:number,drive:boolean,angle:number)=>{
-      if(Math.hypot(px-first.x,pz-first.z)>landingTolerance||px<left||px>right||pz<top||pz>bottom)return false
-      probe.y=world.ground(px,pz)
-      return clear(world,px,pz,drive,angle)&&probe.free(px,pz,drive,angle)
-    }
-    return free(first.x,first.z,driving,first.yaw)?first:arrivalSpot(world,[x,z],driving,free)
-  }
+  const {landing,probe}=mapLanding(player,{bounds:city.bounds,district,heading,quality:()=>sky.quality,
+    solid:(x,z,r,y)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,y)||loose.obstacle(x,z,r)})
   function teleport(x:number,z:number,street:T.PerspectiveCamera,place?:Place){
     const driving=player.drive
     const spot=landing(x,z,place,true)
@@ -899,35 +877,13 @@ async function start(){
   const shouldPromptArrival=!lobby&&directStart&&opening&&!atHome&&!seasonSpot&&player.drive&&!params.has('trial')&&
     accountReturn!=='connected'&&accountReturn!=='ready'&&accountReturn!=='error'
   let revealed=false,arrivalPrompted=false
-  let entered=!lobby,ride:Ride|undefined,riding=false
+  let entered=!lobby
   // While the player is still choosing, nobody sees the pauses. Once they have
   // pressed the button, the work must not hold the opening of the city.
   let choosing=!!lobby,tried:Lobby['wish']={}
   void lobby?.ready.then(()=>{choosing=false})
   function warmInLobby(){if(!device.mobile&&choosing)void session?.warmAhead(()=>choosing)}
-  async function rideOff(){
-    if(!ride||riding)return
-    try{riding=await ui.startRide(ride)}catch(error){console.error('start ride',error)}
-  }
-  const rideNotes:Partial<Record<Ride,string>>={
-    stork:ui.touch?tr('Джойстик — поворот. Кнопки праворуч — вище й піке'):tr('A D — поворот, Пробіл — вище, Q — піке'),
-    heli:tr('Гвинт розкручується. Зачекайте кілька секунд'),
-    tram:ui.touch?tr('Ви водій трамвая. Джойстик уперед — хід, назад — гальмо'):tr('Ви водій трамвая. W — хід, S — гальмо, E — двері, G — дзвінок')
-  }
-  // After the opening: what to press, or the wait for a tram that is not here yet.
-  async function introduceRide(){
-    const from=[player.x,player.z]
-    for(let i=0;ride&&!riding&&tours.includes(ride)&&i<180;i++){
-      if(i%12===0)ui.toast(tr('Подаємо ваш транспорт…'),6200)
-      await new Promise(resolve=>setTimeout(resolve,500))
-      // A player who has driven off meanwhile is not pulled back.
-      if(!player.drive||Math.hypot(player.x-from[0],player.z-from[1])>12)return
-      if(!ui.paused&&ui.routeFleet?.()){await rideOff();break}
-    }
-    if(!ride)return
-    const note=riding?rideNotes[ride]:tr('Тут цей транспорт недоступний. Його можна вибрати в меню «Транспорт»')
-    if(note)ui.toast(note,5200)
-  }
+  const lobbyRide=new LobbyRide(ui,player)
   function openArrivalSetup(){
     if(arrivalPrompted||!shouldPromptArrival)return
     arrivalPrompted=true
@@ -949,7 +905,7 @@ async function start(){
     const startDiscover=()=>void import('./discover/index.ts').then(m=>{finds=m.discover(ui,scene,cam,calm,()=>games.running)}).catch(error=>{telemetry?.fault('discover',error)})
     if(mobileFast)setTimeout(startDiscover,1500)
     else startDiscover()
-    if(ride)void introduceRide()
+    if(lobbyRide.picked)void lobbyRide.introduce()
     if(dueLesson){
       // Standalone skips launch.ts, including its returning-player flag.
       try{localStorage.setItem('zp-played','1')}catch{/* session only */}
@@ -961,7 +917,7 @@ async function start(){
       // The interface has no size until the loading screen is gone, and the map would open empty.
       const openMap=()=>{document.querySelector('body>#loading')?requestAnimationFrame(openMap):document.getElementById('openMap')!.click()}
       openMap()
-    }else if(dueLesson&&(!ride||riding))ui.firstRide()
+    }else if(dueLesson&&(!lobbyRide.picked||lobbyRide.riding))ui.firstRide()
     if(picked?.own&&!personal)ui.toast(tr('Немає вільного місця поруч. Оберіть інший старт.'))
     groundQueue.activate()
     if(!lifeModels&&mobileFast)setTimeout(startLeafNormals,1500)
@@ -1482,10 +1438,10 @@ async function start(){
         ui.takeCar(pick.car,pick.colour)
         ui.setNick(pick.nick)
         ui.setWeather(pick.weather,pick.hour)
-        ride=pick.ride
+        lobbyRide.picked=pick.ride
         // City transport arrives with the traffic. On phones that is after the opening.
-        if(ride)await rideOff()
-        again(ride?4:2,10_000)
+        if(pick.ride)await lobbyRide.start()
+        again(pick.ride?4:2,10_000)
       }).catch(failStartup)
       return
     }
@@ -1504,7 +1460,7 @@ async function start(){
         void ready.then(()=>{
           progress(100)
           // The flight ends over the avenue. Other places open straight from their picture.
-          if(lobby&&!lobby.leave(!!ride))window.zpArrival?.skip()
+          if(lobby&&!lobby.leave(!!lobbyRide.picked))window.zpArrival?.skip()
           return land()
         }).then(()=>{
           menuReady();telemetry?.ready(startup.began)
