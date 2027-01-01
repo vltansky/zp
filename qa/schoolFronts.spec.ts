@@ -52,7 +52,7 @@ test('a school number on the map must not stamp a green shop fascia on every lon
           }
           let count=0
           Face.prototype.text=function(label){
-            if(block.id===82513303)signs.push([block.id,lod,label])
+            if(block.id===82513303||block.id===163207055)signs.push([block.id,lod,label])
             if(!String(label).startsWith('ШКОЛА №'))return
             if(block.id===311086256||block.id===1195063276)signs.push([block.id,lod,label])
             const number=schools.get(block.id)
@@ -77,8 +77,17 @@ test('a school number on the map must not stamp a green shop fascia on every lon
   const {violations,height,signs}=sample(blocks)
   const labels=civicLabels(city)
   assert.equal(labels.filter(([,label])=>label==='Музична школа №4').length,1)
-  // The music school gets its short title and entrance from the town plan.
+  // The two specialist schools get their entrances from the town plan.
   // Use the prepared building here, retaining the raw city check above.
+  const {packedWorld}=await import('./packedWorld.ts')
+  const sports=packedWorld.world.city.buildings.filter(b=>b.id===163207055)
+  const {buildingStyle}=await import('../src/buildingStyle.ts')
+  const sport=buildingStyle(sports[0])
+  assert.equal(sport.levels,2)
+  assert.ok(sport.brick&&sport.publicHall)
+  assert.deepEqual(sample(sports).signs,[
+    [163207055,0,'ШКОЛА ФІЗИЧНОЇ КУЛЬТУРИ №18'],[163207055,1,'ШКОЛА ФІЗИЧНОЇ КУЛЬТУРИ №18']
+  ])
   const music=surveyWorld.city.buildings.filter(b=>b.id===82513303)
   assert.deepEqual(sample(music).signs,[
     [82513303,0,'МУЗИЧНА ШКОЛА №4'],[82513303,1,'МУЗИЧНА ШКОЛА №4']

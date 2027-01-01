@@ -138,6 +138,12 @@ test('the archetype never claims a bespoke landmark', () => {
     }else assert.ok(school?.front)
     assert.ok(literals.delete(id))
   }
+  // The sports school keeps its institutional entrance centred on the long south wall.
+  const sports=institutions.get(byId.get(163207055)!)
+  assert.equal(sports?.kind,'school')
+  assert.equal(sports?.campus?.id,'w476436546')
+  assert.deepEqual(sports?.front?.door,[7063.32,2125.31])
+  assert.ok(literals.delete(163207055))
   // School 85 keeps the campus and automatic entrance. Only the finish and storeys are measured.
   const school85=institutions.get(byId.get(1551796994)!)
   assert.equal(school85?.kind,'school')

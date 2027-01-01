@@ -116,6 +116,7 @@ export const photographedWall=new Map<number,BlockWall>([
   // Honcharenka 10 and 10-А, Zhabotynskoho 13 and the block behind the
   // two-storey shops on Sobornyi. See docs/places/sobornyi-depth.md.
   [112577408,'brick'],[112577456,'render'],[118587483,'brick'],[60908593,'panel'],
+  [163207055,'brick'], // Школа фізичної культури №18
   [311086360,'panel'], // Республіканська, 88
   [112787644,'panel'], // Новокузнецька, 21 (docs/places/pisky.md)
   // Kosmichna 98 over the cellar cafe of issue #246, and its neighbour 100.

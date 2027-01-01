@@ -33,7 +33,8 @@ export function isSchool(b:Building){
 
 // Finishes from the exterior references in docs/schools.md. Colours are
 // estimates under daylight. Preserve explicit material and survey overrides.
-export const schoolFinishes=new Map<number,{wall:number,base:number,brick:boolean}>([
+export const schoolFinishes=new Map<number,{wall:number,base:number,brick:boolean,entry?:{frame:number;title:string}}>([
+  [163207055,{wall:0xc0beb7,base:0x8a837e,brick:true,entry:{frame:0xb099dd,title:'ШКОЛА ФІЗИЧНОЇ КУЛЬТУРИ №18'}}],
   [sonechkoBuilding,{wall:0xc9b79a,base:0x8d7b65,brick:true}],
   [gorobchikBuilding,{wall:0xc8b593,base:0x42745d,brick:true}],
   [1551796994,{wall:0xb2d5e2,base:0x778b99,brick:true}],
