@@ -9,6 +9,7 @@ import {shadowHull,shadowProxy,type HullPart} from './shadowProxy.ts'
 import {bogieBase,type Pivot,type Tram} from './trams.ts'
 
 import {inTram} from './cabinMode.ts'
+import {doorOpenings,tramLeaves} from './tramLeaves.ts'
 import {tramInterior} from './tramInterior.ts'
 import type {cabin} from './cabin.ts'
 import {tramDetails,tramGlass,tramPanes} from './tramDetails.ts'
@@ -30,6 +31,17 @@ type Part={pane:boolean;tiers:T.InstancedMesh[];node:'body'|'front'|'rear'}
 export function tramFleet(source:T.Group,pool:Pool,stage:Stage,drawCabin:ReturnType<typeof cabin>){
   let interior:ReturnType<typeof tramInterior>|undefined
   const details=tramDetails(pool,stage)
+  let leaves:ReturnType<typeof tramLeaves>|undefined
+  const shells=new Map<T.InstancedMesh,T.InstancedMesh>()
+  function saloon(batch:T.InstancedMesh,t6:boolean){
+    let shell=shells.get(batch)
+    if(!shell){
+      const g=doorOpenings(batch.geometry,t6)
+      shell=g===batch.geometry?batch:pool(g,batch.material as T.Material,1,false,true)
+      shells.set(batch,shell)
+    }
+    return shell
+  }
   let glazing:T.MeshStandardMaterial|undefined
   const root=source.getObjectByName('T3')
   if(!root)throw new Error('Missing tram T3')
@@ -79,12 +91,15 @@ export function tramFleet(source:T.Group,pool:Pool,stage:Stage,drawCabin:ReturnT
     const inside=inTram(t),t6=isT6(t)
     if(t6){
       alternate??=t6Pools()
-      stage((t.line?.ref==='16'?alternate.blue:alternate.red)[tier],pose,white)
+      const body=t.line?.ref==='16'?alternate.blue:alternate.red
+      stage(inside?saloon(body[0],true):body[tier],pose,white)
       if(!inside)stage(alternate.glass,pose,white)
     }
     if(inside){
       interior??=tramInterior(pool,stage)
       interior(pose,night)
+      leaves??=tramLeaves(pool,stage)
+      leaves(pose,t.door,t6,t6&&t.line?.ref==='16')
       drawCabin(pose,'tram',t.seed,0,view,t.passenger,0,night)
     }
     // The exterior model simulates a dark stairwell behind the open doors.
@@ -93,7 +108,7 @@ export function tramFleet(source:T.Group,pool:Pool,stage:Stage,drawCabin:ReturnT
     stage(proxy,pose,white)
     for(const {tiers,node,pane} of parts){
       if((inside&&pane)||(t6&&node==='body'))continue
-      if(node==='body')stage(tiers[tier],local.multiplyMatrices(pose,align),white)
+      if(node==='body')stage(inside?saloon(tiers[0],false):tiers[tier],local.multiplyMatrices(pose,align),white)
       else{
         const p=node==='front'?t.front:t.rear
         bogie(pivotPose,p,node==='front'?front:rear,pitch)
