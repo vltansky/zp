@@ -1,3 +1,4 @@
+import {keyCap} from './cardKeys.ts'
 import {mapChanges} from './mapChanges.ts'
 import {Gesture,type Move} from './gesture.ts'
 import {afoot} from './pastimes/solid.ts'
@@ -1107,8 +1108,7 @@ export class Controls{
       else el('note').textContent=tr('Не вдалося надіслати точку. Спробуйте ще раз.')
     }
     el('takePin').onclick=()=>{
-      const pin=this.crew?.offered(true)
-      if(pin)mark(pin.point)
+      const pin=this.crew?.offered(true);if(pin)mark(pin.point)
     }
     el('goal').onclick=()=>{atlas.goal=undefined}
     el('layer').onclick=()=>{atlas.satellite=!atlas.satellite;el('layer').textContent=atlas.satellite?tr('Вулиці'):tr('Супутник');atlas.render()}
@@ -2315,7 +2315,7 @@ export class Controls{
       }
       this.shown.html('goal',(mission?'<strong>'+mission+'</strong>':'')+icon(sign)+(way?.ahead===undefined?left:'<b>'+metres(way.ahead)+'</b><small>'+tr('ще')+' '+left+'</small>')+
         (following&&p.craft?.flying?this.convoy.altitude(p.y):'')+
-        (atlas.timed?' · '+duration(atlas.timed.elapsed):''))
+        (atlas.timed?' · '+duration(atlas.timed.elapsed):'')+(gaming?'':' '+keyCap('Backspace',this.touch)))
       el('goal').querySelector('svg')!.style.transform=pose
     }
     if(!document.body.classList.contains('clean'))atlas.render(true)

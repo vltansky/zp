@@ -1,4 +1,5 @@
 import {arenaCentre} from '../arenaPlan.ts'
+import {closeMark,keyCap} from '../cardKeys.ts'
 import {icon} from '../controlIcons.ts'
 import {tr} from '../i18n.ts'
 import type {Player} from '../motion.ts'
@@ -56,6 +57,7 @@ export function matchGuide(ui:MatchHost){
     renderArrival()
   }
   const chip=button(tr('Про матч'),'newsChip',showArrival)
+  chip.insertAdjacentHTML('beforeend',keyCap('KeyB',ui.touch))
   chip.id='matchGuideChip';chip.hidden=true
   const places=document.getElementById('places') as HTMLDialogElement|null
   const finds=document.getElementById('finds') as HTMLDialogElement|null
@@ -90,7 +92,8 @@ export function matchGuide(ui:MatchHost){
     // A failed or cancelled trip leaves the player where they were.
     window.setTimeout(()=>{pending=false},4000)
   }
-  const dismiss=button('×','dismiss',()=>{left=0;collapsed=true;hide(arrival.e,true);hide(chip,false)})
+  const dismiss=button('','dismiss',()=>{left=0;collapsed=true;hide(arrival.e,true);hide(chip,false)})
+  dismiss.innerHTML=closeMark(ui.touch)
   dismiss.setAttribute('aria-label',tr('Закрити'))
   arrival.e.querySelector('header')!.append(dismiss)
 
@@ -121,6 +124,8 @@ export function matchGuide(ui:MatchHost){
 
   const toStand=button(tr('На трибуну'),'primary',()=>go('stand','arrival'))
   const toBall=button(tr('До м’яча'),'',()=>go('pitch','arrival'))
+  toStand.insertAdjacentHTML('beforeend',keyCap('KeyY',ui.touch))
+  toBall.insertAdjacentHTML('beforeend',keyCap('KeyB',ui.touch))
   arrival.actions.append(toStand,toBall)
 
   function renderArrival(){

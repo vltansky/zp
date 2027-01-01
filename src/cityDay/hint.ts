@@ -1,4 +1,5 @@
 import type {Controls} from '../control.ts'
+import {closeMark} from '../cardKeys.ts'
 import {tr} from '../i18n.ts'
 import {leaveFair,openFair} from '../season.ts'
 import {cityDay} from './mode.ts'
@@ -35,7 +36,7 @@ export function fairHint(ui:Controls,quiet:()=>boolean){
     yes.className='go';no.className='x'
     text.innerHTML=cityDay?`<small>${tr('Повернутися до звичайного міста?')}</small><b>${tr('Ярмарок позаду')}</b>`:`<small>${tr('Намети, шашлик, сцена й гірка')}</small><b>${tr('Тут буває ярмарок на День міста')}</b>`
     yes.innerHTML=(cityDay?tr('До міста'):tr('На ярмарок'))+(ui.touch?'':' <kbd>Y</kbd>')
-    no.textContent='×';no.setAttribute('aria-label',tr('Закрити'))
+    no.innerHTML=closeMark(ui.touch);no.setAttribute('aria-label',tr('Закрити'))
     yes.onclick=go;no.onclick=hide
     card.append(text,yes,no)
     document.getElementById('news')!.append(card)

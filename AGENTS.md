@@ -43,6 +43,7 @@
 - Точки перехода меняйте согласованно в `data/prepare.py`, `data/city.json`, `qa/cameras.json` и проверках списка.
 - Границы карты и список мест читайте из `data/city.json`, не копируйте числом. Скрипты с прежней границей потеряли в поиске 134 улицы.
 - Текст интерфейса пишите по-украински через `tr()` и добавляйте перевод в `src/en/<тема>.ts` (новая тема — одна отсортированная строка в `src/en/index.ts`, [docs/english.md](docs/english.md)). Вывески в городе не переводите.
+- На компьютере в игре нет указателя мыши: мышь поворачивает камеру. Каждой кнопке, карточке и крестику поверх идущей игры дайте клавишу и напишите её на самой кнопке. Карточки закрывает Backspace (`closeMark` и `keyCap` в `src/cardKeys.ts`), Esc занят захватом мыши и паузой. Клик без клавиши допустим только на телефоне и в окнах, где курсор отпущен ([клавиши](docs/controls.md#одна-клавиша-действия), `qa/cardKeys.spec.ts`).
 - Не редактируйте сгенерированные `dist/` и `.wix/`.
 - Производительность (`qa/perfInvariants.spec.ts`, [zp-perf](skills/zp-perf/SKILL.md)): ограничивайте `anisotropy` через `Math.min(N, device.anisotropy)`, масштабируйте процедурные `CanvasTexture` > 512 px под `device.textureSize`, грузите общие сканы через `src/textureCache.ts`, задавайте `customProgramCacheKey` для каждого `onBeforeCompile`, не отключайте `frustumCulled` у статичных мешей и не делайте DOM-reflow / `getObjectByName` / синхронных вызовов `gl.getParameter` в кадре.
 

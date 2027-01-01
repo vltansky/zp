@@ -23,9 +23,9 @@ body:is(.photograph,.gaming) #news,body:has(dialog[open]) #news,#ui:has(#chooser
 .newsCard .what i{display:contents}
 .newsCard .go{min-height:44px;padding:0 14px;gap:8px;border-radius:12px;background:var(--accent);color:#1d1608;font-weight:700;white-space:nowrap}
 .newsCard .go:hover{background:#ffd37e}
-.newsCard .x{min-width:36px;min-height:44px;margin-left:-8px;padding:0;color:var(--muted);font-size:1.25rem}
-#news kbd,#voiceMic kbd{min-width:20px;height:20px;padding:0 5px;display:inline-grid;place-items:center;border:0;border-radius:5px;background:#fffffff0;color:#16191e;font-size:12px;line-height:1;font-weight:700}
-#news .go kbd,#voiceMic[aria-pressed=true] kbd{background:#1d1608;color:var(--accent)}
+.newsCard .x{gap:4px;min-width:36px;min-height:44px;margin-left:-8px;padding:0;color:var(--muted);font-size:1.25rem}
+:is(#news,#voiceMic,#voiceArea,#goal,#release) kbd{min-width:20px;height:20px;padding:0 5px;display:inline-grid;place-items:center;border:0;border-radius:5px;background:#fffffff0;color:#16191e;font-size:12px;line-height:1;font-weight:700}
+#news :is(.go,.primary) kbd,#voiceMic[aria-pressed=true] kbd{background:#1d1608;color:var(--accent)}
 
 #ui .newsChip{display:flex;align-items:center;gap:7px;min-height:34px;max-width:100%;padding:0 12px 0 10px;border:1px solid var(--line);border-radius:17px;background:var(--panel);color:var(--ink);font-size:.88rem;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
 .newsChip i{display:contents}
@@ -101,7 +101,8 @@ body:is(.photograph,.gaming) #news,body:has(dialog[open]) #news,#ui:has(#chooser
 .matchGuide .actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .matchGuide .actions button{flex:1 1 auto;min-height:40px;margin:0;padding:5px 10px;border-radius:10px;background:#ffffff12;color:var(--ink);font-size:.84rem;font-weight:600;white-space:normal;cursor:pointer}
 .matchGuide .actions .primary{background:var(--accent);color:#1d1608}
-.matchGuide .dismiss{flex:none;width:34px;min-width:34px;height:34px;min-height:34px;padding:0;background:none;color:var(--muted);font-size:1.2rem}
+.matchGuide .actions button{gap:8px}
+.matchGuide .dismiss{flex:none;gap:4px;min-width:34px;height:34px;min-height:34px;padding:0;background:none;color:var(--muted);font-size:1.2rem}
 .matchGuide svg{width:20px;height:20px;color:var(--accent);flex:none}
 #places .matchGuide{margin:0 12px 8px;width:auto;max-width:none;flex:none;box-shadow:none;border-color:#ffc24d80}
 #places .matchGuide.selected{border-color:var(--accent);background:oklch(.3 .04 81)}

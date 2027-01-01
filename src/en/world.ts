@@ -105,7 +105,6 @@ export default {
   'Мапа місць':'Map of places',
   'Меню · закрити вікно':'Menu · close a window',
   'На весь екран · назад':'Full screen · back',
-  'Коло з початку':'Restart the lap',
   'Запросити зміни на карті':'Request a change to the map',
   'Гравці й рахунок (утримуйте)':'Players and scores (hold)',
   'Наступна станція · утримуйте, щоб вибрати за логотипом':'Next station · hold to pick by logo',

@@ -1,3 +1,4 @@
+import {closeMark,keyCap} from './cardKeys.ts'
 import {icon} from './controlIcons.ts'
 import {platform} from './fullscreen.ts'
 import {tr} from './i18n.ts'
@@ -181,7 +182,7 @@ export function releaseDialog(spot:()=>Spot,ui?:ReleaseUi){
       const nowBtn=document.createElement('button')
       nowBtn.type='button'
       nowBtn.className='releaseNow'
-      nowBtn.textContent=tr('Оновити')
+      nowBtn.innerHTML=tr('Оновити')+keyCap('KeyB',touch)
       nowBtn.onclick=()=>reload()
       for(const type of ['pointerdown','mousedown','touchstart'])
         nowBtn.addEventListener(type,e=>e.stopPropagation())
@@ -193,7 +194,7 @@ export function releaseDialog(spot:()=>Spot,ui?:ReleaseUi){
       x.type='button'
       x.className='releaseClose'
       x.setAttribute('aria-label',tr('Закрити'))
-      x.textContent='×'
+      x.innerHTML=closeMark(touch)
       x.onclick=()=>{telemetry?.used('release','dismiss');clearHot()}
       for(const type of ['pointerdown','mousedown','touchstart'])
         x.addEventListener(type,e=>e.stopPropagation())

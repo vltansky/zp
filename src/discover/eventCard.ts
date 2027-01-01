@@ -1,12 +1,12 @@
 import {matchWay} from '../matchday/attendance.ts'
 import {atArena} from '../matchday/guide.ts'
 import {matchClock} from './matchGuide.ts'
+import {closeMark,keyCap,plainKey} from '../cardKeys.ts'
 import {icon} from '../controlIcons.ts'
 import {tr} from '../i18n.ts'
 import {metres} from '../navigation.ts'
 import {telemetry} from '../telemetry.ts'
 import type {Point} from '../types.ts'
-import {plainKey} from '../voiceControls.ts'
 import {called} from './joint.ts'
 import {countdown,due,teller,type Happening} from './happening.ts'
 
@@ -39,12 +39,12 @@ export function eventCard(host:Host){
   what.className='what';go.className='go';no.className='x'
   what.innerHTML='<i></i><span><small></small><b></b></span>'
   go.innerHTML=key+tr('Дорога')
-  no.textContent='×';no.setAttribute('aria-label',tr('Закрити'))
+  no.innerHTML=closeMark(host.touch);no.setAttribute('aria-label',tr('Закрити'))
   timer.innerHTML='<i></i><span></span><small></small>'+key
   const how=document.createElement('div'),route=document.createElement('button'),routeText=document.createElement('span')
   how.className='matchHow';how.hidden=true;route.type='button'
   routeText.textContent=host.touch?tr('Славутич-Арена є й на мапі — торкніться мінімапи'):tr('Славутич-Арена є й на мапі місць: Shift+M')
-  route.textContent=tr('Показати дорогу')
+  route.innerHTML=tr('Показати дорогу')+keyCap('KeyB',host.touch)
   how.append(routeText,route)
   box.append(what,go,no,how)
   const direct=(h:Happening)=>h.id==='match'&&!!host.join

@@ -1,5 +1,6 @@
 import {matchWay} from '../matchday/attendance.ts'
 import {english,tr} from '../i18n.ts'
+import {keyCap} from '../cardKeys.ts'
 import {icon} from '../controlIcons.ts'
 import {telemetry} from '../telemetry.ts'
 import type {Player} from '../motion.ts'
@@ -305,7 +306,7 @@ export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:bool
     ask=book.entry(d.id)?.read?offered:Infinity
     if(!first)return
     chip.dataset.id=d.id
-    chip.innerHTML=icon(mark(d))+'<span><small>'+tr('Нове місце')+' · '+count()+tr(' з ')+total+'</small><b>'+esc(d.title)+'</b></span>'
+    chip.innerHTML=icon(mark(d))+'<span><small>'+tr('Нове місце')+' · '+count()+tr(' з ')+total+'</small><b>'+esc(d.title)+'</b></span>'+keyCap('KeyY',ui.touch)
     said.textContent=tr('Нове місце')+': '+d.title
     card=shown
   }
