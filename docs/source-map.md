@@ -80,6 +80,7 @@
 | --- | --- |
 | `public/` | Манифест веб-приложения для запуска с домашнего экрана |
 | `vite.config.mjs` | Веб-версия, `pnpm dev` |
+| `faultMap.mjs` | Индекс файлов и строк для ошибок опубликованной сборки |
 | `build.mjs` | Автономный `dist/Zaporizhzhia.html` |
 | `cityPayload.mjs` | Упаковка карты |
 | `districtPayload.mjs`, `districtBuildings.mjs`, `districtGeometry.mjs` | Карта по районам: что грузить сразу, а что рядом с игроком |
