@@ -15,6 +15,7 @@ import {rides,type Ride} from './rides.ts'
 import {telemetry} from './telemetry.ts'
 import {season,switchSeason,type Season} from './season.ts'
 import {icon} from './controlIcons.ts'
+import {own as pass} from './roleBadge.ts'
 import {vipCar} from './carChoice.ts'
 import {poweredBy} from './poweredBy.ts'
 import {driveNote,locked,vipNote,watchVip} from './vipCars.ts'
@@ -144,7 +145,9 @@ export function openLobby(tips:()=>void):Lobby{
     b.type='button';b.onclick=click
     return b
   }
+  const placeEvents=new AbortController()
   function phase(name:'place'|'sky'|'garage'|'wait'){
+    if(name!=='place')placeEvents.abort()
     stopCounting()
     root.replaceChildren()
     loading.dataset.lobby=name
@@ -152,6 +155,16 @@ export function openLobby(tips:()=>void):Lobby{
 
   function account(parent:Element){
     if(!accountsEnabled)return
+    if(hostedAccounts){
+      const vip=button(parent,'vip','♛ VIP',()=>openPlayerAccount('vip'))
+      const balance=element(vip,'span')
+      const refresh=()=>{
+        const minutes=Math.ceil(pass.remaining/60)
+        balance.textContent=minutes?(minutes>=60?Math.floor(minutes/60)+tr('год')+' ':'')+minutes%60+tr('хв'):''
+      }
+      refresh()
+      watchVip(refresh,placeEvents.signal)
+    }
     const name=()=>saveScope?savedNick()||tr('Обліковий запис'):tr('Увійти')
     const b=button(parent,'account',name(),()=>{
       if(saveScope||!hostedAccounts)openPlayerAccount('connect')
@@ -530,7 +543,10 @@ export function openLobby(tips:()=>void):Lobby{
     const shut=()=>!ride&&locked(car)
     // It stays in reach of the keyboard, so the reason on it can be read.
     const go=button(root,'go',tr('Поїхали'),()=>{
-      if(shut())return
+      if(shut()){
+        if(hostedAccounts)openPlayerAccount('vip')
+        return
+      }
       const all={...paints}
       if(colour)all[factory[car][0]]=colours[colour-1].id
       else delete all[factory[car][0]]
@@ -557,9 +573,11 @@ export function openLobby(tips:()=>void):Lobby{
     const watching=new AbortController()
     watchVip(lock,watching.signal)
     function lock(){
-      go.ariaDisabled=String(shut())
-      go.firstChild!.textContent=shut()?vipNote():tr('Поїхали')
-      load.hidden=shut()
+      const blocked=shut()
+      go.ariaDisabled=String(blocked&&!hostedAccounts)
+      go.classList.toggle('unlock',blocked&&hostedAccounts)
+      go.firstChild!.textContent=blocked?(hostedAccounts?tr('Відкрити VIP'):vipNote()):tr('Поїхали')
+      load.hidden=blocked
     }
     // A car looked at for a moment is not worth a picture of the city.
     let resting:number|undefined

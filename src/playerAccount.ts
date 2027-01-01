@@ -48,8 +48,9 @@ const post=<T>(endpoint:string,body:unknown)=>request<T>(endpoint,{
 })
 
 // The garage opens its VIP cars when the pass arrives, see vipCars.ts.
-function setBadge(badge:string){
-  if(own.badge===badge)return
+function setBadge(badge:string,seconds=0){
+  if(own.badge===badge&&own.remaining===seconds)return
+  own.remaining=seconds
   own.badge=badge
   window.dispatchEvent(new Event('zp-badge'))
 }
@@ -62,7 +63,7 @@ function applyPass(session:Session){
   remaining=member?.remaining??0
   clearTimeout(renewal)
   clearTimeout(expiry)
-  setBadge(member?.badge??'')
+  setBadge(member?.badge??'',remaining)
   if(!member?.timed){
     clock?.stop()
     clock=undefined
@@ -74,6 +75,7 @@ function applyPass(session:Session){
     })
     if(metered&&result.remaining!==undefined){
       remaining=result.remaining
+      if(remaining)setBadge(own.badge,remaining)
       if(!remaining){
         ++passVersion
         clearTimeout(renewal)
@@ -191,7 +193,7 @@ export async function resume(read:()=>AccountProfile,state:string|null,onReady?:
   }
   history.replaceState(history.state,'',accountURL())
   const storedEntry=sessionStorage.getItem(entryKey)
-  const entry:AccountEntry=storedEntry==='album'?'album':storedEntry==='connect'?'connect':storedEntry==='delete'?'delete':'menu'
+  const entry:AccountEntry=storedEntry==='vip'&&hostedAccounts?'vip':storedEntry==='album'?'album':storedEntry==='connect'?'connect':storedEntry==='delete'?'delete':'menu'
   if(hostedAccounts&&state==='error')telemetry?.fault('wix_sign_in_return',undefined,'','no member')
   // Returning from arrival sign-in with no guest progress to import drops straight into the car.
   if(state==='ready'&&entry==='connect'&&saveScope){
@@ -313,6 +315,7 @@ function setup(){
       <h2 id="playerAccountTitle">${tr('Обліковий запис')}</h2>
       <button type="button" data-close aria-label="${tr('Закрити')}">${icon('close')}</button>
     </header>
+    <p data-vip-intro hidden>${tr('З VIP ви можете керувати BMW M5 та Audi RS6. Запросіть 10 друзів і отримайте годину VIP, коли кожен зіграє 10 хвилин.')}</p>
     <p id="playerAccountNote" data-note role="status"></p>
     <div data-recovery hidden>
       <button type="button" data-account-retry>${tr('Спробувати ще раз')}</button>
@@ -440,6 +443,9 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
   const currentView=()=>panel.open&&view===shown
   dropThumbnails()
   const get=<T extends HTMLElement=HTMLElement>(s:string)=>panel.querySelector<T>(s)!
+  const vip=entry==='vip'&&hostedAccounts
+  get('#playerAccountTitle').textContent=vip?'VIP':tr('Обліковий запис')
+  get('[data-vip-intro]').hidden=!vip
   const note=get('[data-note]')
   const guest=get('[data-guest]')
   const member=get('[data-member]')
@@ -496,14 +502,14 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
       if(checkingSignIn)telemetry?.fault('wix_sign_in_return',undefined,'','no member')
       if(hostedAccounts)rememberProvider()
       if(saveScope){
-        if(entry==='delete')sessionStorage.setItem(entryKey,entry)
+        if(entry==='delete'||vip)sessionStorage.setItem(entryKey,entry)
         nextSaveScope(null)
         location.replace(accountURL('ready'))
         return
       }
       guest.hidden=false
       const loginError=initialMessage??(checkingSignIn?tr('Сеанс завершився. Увійдіть знову.'):'')
-      status(loginError||(entry==='delete'?tr('Увійдіть, щоб видалити обліковий запис.'):''),!!loginError)
+      status(loginError||(vip?tr('Увійдіть, щоб отримати посилання для друзів.'):entry==='delete'?tr('Увійдіть, щоб видалити обліковий запис.'):''),!!loginError)
       const remember=(provider?:string)=>{
         rememberProvider(provider)
         sessionStorage.setItem(entryKey,entry)
@@ -566,8 +572,32 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     const account=session.member
     const askDeletion=()=>showDeletion(panel,!!session.deleting,()=>deleteAccount(account),status)
     if(session.deleting){
+      get('[data-vip-intro]').hidden=true
+      get('#playerAccountTitle').textContent=tr('Обліковий запис')
       askDeletion()
       return
+    }
+    if(hostedAccounts){
+      const section=get('[data-referrals]')
+      // The VIP shortcut shows just the rewards. Restore their usual place on account visits.
+      if(vip)member.before(section)
+      else get('[data-roles]').before(section)
+      request<Referrals>('/referrals').then(data=>{
+        if(!currentView())return
+        if(!data?.code||!Number.isSafeInteger(data.played)||!Number.isSafeInteger(data.joined)){
+          telemetry?.used('referral','invalid')
+          if(vip)status(tr('Не вдалося завантажити нагороди VIP.'),true)
+          return
+        }
+        if(vip)status('')
+        telemetry?.used('referral',data.title??'card')
+        showReferrals(panel,data,status,()=>request('/referrals/week'))
+      },error=>{
+        telemetry?.used('referral','error')
+        if(vip)status(tr('Не вдалося завантажити нагороди VIP.'),true)
+        console.warn('Referrals:',error)
+      })
+      if(vip)return
     }
     status(initialMessage??'')
     member.hidden=false
@@ -578,16 +608,6 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     mountProfileSpawn?.(get('[data-profile-spawn]'))
     get('[data-car]').textContent=displayed.car
     markRole(get('[data-nickname]'),session.role)
-    // An extra: without it the account window still works.
-    if(hostedAccounts)request<Referrals>('/referrals').then(data=>{
-      if(!currentView())return
-      if(!data?.code||!Number.isSafeInteger(data.played)||!Number.isSafeInteger(data.joined)){
-        telemetry?.used('referral','invalid')
-        return
-      }
-      telemetry?.used('referral',data.title??'card')
-      showReferrals(panel,data,status,()=>request('/referrals/week'))
-    },error=>{telemetry?.used('referral','error');console.warn('Referrals:',error)})
     if(session.owner)roleList(panel,currentView,failure)
     logout.onclick=async()=>{
       logout.disabled=true
