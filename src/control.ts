@@ -2013,7 +2013,7 @@ export class Controls{
     }
     // Inside a car or bus the street stays audible through the cabin.
     const audible=!this.paused&&!sound.muted
-    const startX=p.x,startZ=p.z
+    const startX=p.x,startZ=p.z;p.timed=!!atlas.timed?.drive
     if(this.operator&&!this.paused){
       this.operator({f,s,lift:dt>0?clamp(pad.look[1]/(1.6*dt),-1,1):0,act:!!has('Space')||pad.brake,keys:this.keys})
     }else if(!this.paused&&!this.photo.active){
