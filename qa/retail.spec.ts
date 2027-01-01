@@ -31,8 +31,11 @@ test('Radystiv 54 has a single auto parts storefront on the recessed street wall
   }
 })
 
-for(const [building,from,to,chain] of [[295806833,7,6,'atb'],[293586308,3,2,'eva'],[296930077,5,4,'silpo']] as const)
-test(`Charivna ${building} has one ${chain} entrance on its surveyed street bay`,()=>{
+for(const [building,from,to,chain] of [
+  [295806833,7,6,'atb'],[293586308,3,2,'eva'],[296930077,5,4,'silpo'], // Charivna
+  [164033378,1,0,'atb'], // Zaporizka 4
+] as const)
+test(`Building ${building} has one ${chain} entrance on its surveyed street bay`,()=>{
   const hall=world.city.buildings.find(b=>b.id===building)!
   const fronts=visibleFronts(hall)!
   assert.deepEqual([...fronts.keys()],[hall.p[from]])
@@ -103,7 +106,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Ten shops on the corner of Sobornyi and Metalurhiv, panorama of 2016 (#395).
   // Золота Осінь on Чарівна, 44 (#625).
   // DETALI.ZP.UA opened its warehouse shop on Radystiv in April 2016 (#693).
-  assert.equal(shops.length,1235)
+  // ATB by the restaurant at Zaporizka 4 (#840).
+  assert.equal(shops.length,1236)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!
