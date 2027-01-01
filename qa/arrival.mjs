@@ -197,6 +197,15 @@ try{
             return fetch(url,...options)
           }
         })
+        if(process.platform==='linux'){
+          // On a 4-core CPU runner without a GPU, traffic/pedestrian GLB decode can
+          // exceed main.ts's 10 s lifePatience fallback; extend only that patience cap
+          // so this test still verifies cars and people arrive before frame 4.
+          await p.addInitScript(()=>{
+            const set=window.setTimeout
+            window.setTimeout=(fn,ms,...args)=>set(fn,ms===10_000?60_000:ms,...args)
+          })
+        }
         await p.route('**/city-*.bin',async route=>{await holdCity.promise;await route.continue()})
         await p.addInitScript(()=>new MutationObserver(()=>{
           if(document.querySelector('#driveStart'))window.sawStarter=true

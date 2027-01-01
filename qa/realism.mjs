@@ -102,7 +102,7 @@ async function capture(page,c,[hour,weather,quality]){
     cam.fov=fov
     resize()
   },{...c,hour,weather,quality})
-  await settle(page)
+  await settle(page,{drain:true})
   const live=await page.evaluate(()=>{
     const {player:p,cam,renderer}=sim
     if(!p.free(p.x,p.z)||renderer.getContext().isContextLost())throw Error('Blocked camera or lost context')

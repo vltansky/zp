@@ -10,7 +10,7 @@ await mkdir(output,{recursive:true})
 const errors=[]
 await withBrowser(async browser=>{
   for(const mobile of [false,true]){
-    const {page,errors:pageErrors}=await openGame(browser,{file:html,query:'qa',
+    const {page,errors:pageErrors}=await openGame(browser,{noRaster:'runner',file:html,query:'qa',
       viewport:mobile?{width:390,height:844}:{width:1280,height:800},
       deviceScaleFactor:1,hasTouch:mobile,isMobile:mobile,offline:true,
       setup:page=>page.on('request',r=>{if(r.url().startsWith('http'))errors.push(r.url())})

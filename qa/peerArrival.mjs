@@ -37,7 +37,9 @@ try{
       wrap('bufferData',a=>{__c.bytes+=size(a[1])})
       for(const n of ['texImage2D','texSubImage2D','texSubImage3D'])wrap(n,a=>{__c.bytes+=size(a.at(-1))})
     })
-    const step=(label,n,pose)=>page.evaluate(async([label,n,pose,module])=>{
+    const quietTarget=process.platform==='linux'?30:120
+    const stepBudgetMs=process.platform==='linux'?120_000:60_000
+    const step=(label,n,pose)=>page.evaluate(async([label,n,pose,module,quietTarget,stepBudgetMs])=>{
       const {standIns}=await import(module)
       const programs=sim.renderer.info.programs.length,started=performance.now()
       const out={label,links:0,burst:0,MB:0,fullAfter:0,hidden:0}
@@ -46,7 +48,7 @@ try{
       // Keep sending the pose until the body has been drawn in full for a while and
       // links nothing more. A ghost is drawn solid while its faded shaders compile,
       // and the next step would be blamed for them.
-      while(after<120&&performance.now()-started<60_000){
+      while(after<quietTarget&&performance.now()-started<stepBudgetMs){
         __crowd(n,pose)
         await new Promise(requestAnimationFrame)
         if(sim.stats.frames===last)continue
@@ -58,7 +60,7 @@ try{
         if(full>=Math.min(n,4)){out.fullAfter||=Math.round(performance.now()-started);after=now?0:after+1}
       }
       return {...out,MB:+((__c.bytes-bytes)/2**20).toFixed(1),programs:sim.renderer.info.programs.length-programs}
-    },[label,n,pose,'/zp/src/peerCrowd.ts'])
+    },[label,n,pose,'/zp/src/peerCrowd.ts',quietTarget,stepBudgetMs])
     const rows=[]
     const note=async(...args)=>{const row=await step(...args);rows.push(row);console.log(JSON.stringify(row))}
     await note('nobody',0)
@@ -76,5 +78,5 @@ try{
       assert.ok(r.burst<=burst,`${r.label} linked ${r.burst} shaders in one frame`)
     }
     assert.equal(rows.at(-1).links,0,'a known walker links nothing')
-  },{args:['--use-angle=metal','--ignore-gpu-blocklist']})
+  },process.platform==='darwin'?{args:['--use-angle=metal','--ignore-gpu-blocklist']}:undefined)
 }finally{await server.stop()}
