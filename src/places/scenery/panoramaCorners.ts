@@ -70,7 +70,7 @@ export function withPanoramaCorners(city:City):City{
   if(hospital?.p.length===8&&hospital.number==='70'){
     const [x,z]=hospital.p[0],[u,v]=hospital.p[7]
     const length=Math.hypot(u-x,v-z),dx=(u-x)/length,dz=(v-z)/length
-    const rail=(s:number):Point=>[x+dx*s-dz*5.6,z+dz*s+dx*5.6]
+    const rail=(s:number):Point=>[x+dx*s-dz*3.45,z+dz*s+dx*3.45]
     details.push({id:'hospital/sobornyi-70',kind:'fence',fenceType:'metal_bars',
       height:1.14,plinth:.85,estimated:true,p:[rail(-.8),rail(length+.4)]})
   }
