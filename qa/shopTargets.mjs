@@ -23,7 +23,9 @@ const periodTowers=new Map([[8258266417,312042971],[13472915775,92417267],[43166
 // periodDetails.spec.ts checks its sign and payphone at both distances.
 // At Космічна 98 the café yard itself is the map pin. The terrace and
 // arched sign replace the entire shell (ecc35abb, culturePalaces.spec.ts).
-const custom=new Map([[442087027,60908531],[4296399400,1383635459],[retroId,retroId]])
+// The terrace and the cash desk each supply their own glazing. The
+// generic pane would be in the wrong bay (ztr and pumpIslands specs).
+const custom=new Map([[360828828,360828828],[355160902,355160902],[442087027,60908531],[4296399400,1383635459],[retroId,retroId]])
 // Photographed fronts draw their own panes at surveyed bays and crop their
 // wordmarks, so the generic centre pane and chain mark do not apply. Their
 // own specs cover them: Pliatsky a9731dd (avenueEven.spec), Sobornyi 220

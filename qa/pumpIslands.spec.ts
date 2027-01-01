@@ -1,3 +1,4 @@
+import {buildBuildings} from './passageGeometry.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Player} from '../src/motion.ts'
@@ -74,3 +75,20 @@ for(const [id,road] of [[355160902,355160880],[113418402,763042125],[113418405,1
     }
   })
 }
+
+test('the riverfront cashier has a four-pane window facing the canopy',()=>{
+  const w=packedWorld.world,b=w.city.buildings.find(b=>b.id===355160902)!
+  const [x,z]=b.p[2],[a,c]=b.p[1],len=Math.hypot(a-x,c-z)
+  for(const lod of [0,1,2] as const){
+    const mesh=buildBuildings([b],w.height,lod)
+    let panes=0
+    mesh.traverse(o=>{
+      if(!('geometry' in o)||o.material.name!=='glass')return
+      const p=o.geometry.getAttribute('position')
+      panes+=p.count/4
+      for(let i=0;i<p.count;i++)
+        assert.ok(Math.abs((p.getX(i)-x)*(c-z)-(p.getZ(i)-z)*(a-x))<.11*len)
+    })
+    assert.equal(panes,lod===2?0:4)
+  }
+})
