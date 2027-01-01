@@ -202,7 +202,7 @@ try{
           if(document.querySelector('#driveStart'))window.sawStarter=true
           if(!window.landing&&document.querySelector('.aprilView.landing'))window.landing=[window.sim?.stats.frames,
             document.querySelector('.loadTrack span').textContent,document.querySelectorAll('.aprilView .built').length,
-            sim.traffic.cars.length>0&&sim.foot.people.length>0]
+            sim.traffic.cars.length>0&&sim.foot.people.length>0,sim.traffic.cars.length,sim.foot.people.length]
         }).observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['class']}))
       }})
     try{
@@ -228,7 +228,8 @@ try{
       assert.equal(await p.evaluate(()=>window.landing),undefined)
       holdCity.resolve()
       await p.locator('#loading').waitFor({state:'detached',timeout:240000})
-      assert.deepEqual(await p.evaluate(()=>window.landing),[4,'100%',4,true])
+      const landed=await p.evaluate(()=>window.landing)
+      assert.deepEqual(landed.slice(0,4),[4,'100%',4,true],'landed with '+landed[4]+' cars and '+landed[5]+' people')
       assert.equal(await p.evaluate(()=>window.sawStarter),undefined)
       assert.ok(!downloads.some(url=>/opening-.*bin$|firstDrive-.*js$/.test(url)))
       assert.ok(await p.evaluate(()=>window.cityUnderPoster))

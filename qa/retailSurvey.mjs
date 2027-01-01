@@ -41,14 +41,7 @@ await browserTurns('retailSurvey',rows,batch=>withBrowser(async browser=>{
           const {city,world,player,jump,stats,district}=sim
           // Web builds stream collision data. Until it arrives player.free
           // rejects every candidate in the district, even on an open pavement.
-          // A runner can spend the download's 15 s limit inside one slow frame.
-          // The game asks again 2 s after a miss, so do the same here.
-          for(let left=4;;left--){
-            try{await district.prefetch(t.x,t.z);break}catch(error){
-              if(!left)throw error
-              await new Promise(r=>setTimeout(r,2500))
-            }
-          }
+          await streamTo(t.x,t.z)
           document.body.classList.add('clean')
           const close=Math.max(3.4,t.width*.81)
           const wide=t.width>9

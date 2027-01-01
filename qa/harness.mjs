@@ -217,6 +217,41 @@ function trace(){
 }
 const traced=new WeakSet()
 
+// Loads the streets and collision data around a point, as the game does on the way there.
+// One slow frame on a runner can outlast the 15 s download limit. The game drops a
+// failed file after 2 s and asks again, so a check has to do the same.
+function streaming(){
+  window.streamTo=async(x,z)=>{
+    for(let left=4;;left--){
+      try{return await window.sim.district.prefetch(x,z)}catch(error){
+        if(!left)throw error
+        await new Promise(r=>setTimeout(r,2500))
+      }
+    }
+  }
+}
+const streams=new WeakSet()
+
+// Limits of 10 s and more in the scripts allow for a slow machine, and were measured on a
+// graphics card. Raise them here, or every script needs its own number for a runner.
+// Shorter ones often check that something happens promptly, so they stay.
+const patientPages=new WeakSet()
+function bePatient(page){
+  if(!software||patientPages.has(page))return
+  patientPages.add(page)
+  const raise=ms=>ms>=10_000?atLeast(ms):ms
+  const options=o=>o?.timeout===undefined?o:{...o,timeout:raise(o.timeout)}
+  const {setDefaultTimeout,waitForFunction,waitForSelector,locator}=page
+  page.setDefaultTimeout=ms=>setDefaultTimeout.call(page,raise(ms))
+  page.waitForFunction=(f,arg,o)=>waitForFunction.call(page,f,arg,options(o))
+  page.waitForSelector=(s,o)=>waitForSelector.call(page,s,options(o))
+  page.locator=(...args)=>{
+    const found=locator.apply(page,args),{waitFor}=found
+    found.waitFor=o=>waitFor.call(found,options(o))
+    return found
+  }
+}
+
 // Navigates an existing page to the game and waits for its first frames.
 // Pass `file` to test a prepared copy (for example a control build); it is
 // then never rebuilt. Without `timeout` the start wait uses the page's
@@ -225,10 +260,13 @@ const traced=new WeakSet()
 // pages to stream in, as settle() does. noRaster:true enables gl.RASTERIZER_DISCARD
 // after initialization so non-visual Chrome checks skip SwiftShader fragment shading.
 // Use it to reload one page several times. paced:false leaves streaming to drawn
-// frames alone on a runner too, for checks that count its slices.
+// frames alone on a runner too, for checks that count its slices. The page also gets
+// window.streamTo(x,z): await it before reading roads or collisions away from the player.
 export async function loadGame(page,{file,base,query,hash,init,frames=2,idle=false,drain=false,noRaster=false,paced:keepPace=true,timeout,waitUntil}={}){
   timeout=atLeast(timeout)
   if(software&&keepPace&&!paced.has(page)){paced.add(page);await page.addInitScript(pace)}
+  bePatient(page)
+  if(!streams.has(page)){streams.add(page);await page.addInitScript(streaming)}
   if(process.env.CI&&!traced.has(page)){
     traced.add(page);await page.addInitScript(trace)
     page.on('console',m=>{if(m.text().startsWith('QA trace'))console.log(m.text())})
@@ -274,6 +312,7 @@ export async function openGame(browser,{file,base,query,hash,init,frames,idle,dr
   // The start wait uses the page default, so a longer setDefaultTimeout in setup applies to it.
   page.setDefaultTimeout(patience)
   const errors=watchErrors(page,{console:consoleErrors,log,maxLength})
+  bePatient(page)
   if(setup)await setup(page)
   // Offline contexts cannot navigate to the local dist server. Keep file:// coverage.
   const target=file??(context.offline&&!base?await freshStandalone():undefined)

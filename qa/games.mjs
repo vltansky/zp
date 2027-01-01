@@ -109,7 +109,9 @@ function install(){
           press('f','KeyW','KeyS',f);press('s','KeyD','KeyA',s)
         }
       }
-      now+=dt*1000
+      // Key events carry real time, and the game keeps an event stamped later than the
+      // frame for the next one. Behind real time the car would never see a key.
+      now=Math.max(now+dt*1000,performance.now())
       ui.frame(dt,now,[],[]);sim.games.frame(dt)
       if(when?.(g,p)){t+=dt;break}
     }
