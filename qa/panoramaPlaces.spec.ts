@@ -1,3 +1,4 @@
+import {Player} from '../src/motion.ts'
 import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
@@ -65,6 +66,26 @@ test('ЗНП has a canopy on posts, a low shop and a free lane between the pumps
   assert.equal(world.city.buildings.find(b=>b.id===354865183)!.levels,1)
   const {p:[x,z],angle,depth,width}=canopy.fuel,c=Math.cos(angle),s=Math.sin(angle)
   for(let v=1;v<depth-1;v+=.5)assert.ok(!world.wall(x+c*width/2-s*v,z+s*width/2+c*v,1),'the lane under the canopy is blocked at '+v)
+})
+
+test('ЗНП leaves the mapped turn and exit clear in both directions',()=>{
+  const driver=new Player(world)
+  for(const id of [119569156,763046214,763046215]){
+    const [a,b]=world.city.roads.find(r=>r.id===id)!.p
+    for(const [[x,z],[u,v]] of [[a,b],[b,a]]){
+      const length=Math.hypot(u-x,v-z),c=(u-x)/length,s=(v-z)/length,yaw=Math.atan2(c,-s)
+      for(let t=0;t<=length;t+=.2){
+        assert.ok(driver.free(x+t*c,z+t*s,true,yaw),'driveway '+id+' at '+t)
+      }
+      if(id!==763046215)continue
+      const car=new Player(world)
+      car.board(0)
+      car.x=x;car.z=z;car.yaw=yaw;car.y=world.ground(x,z)
+      const progress=()=>(car.x-x)*c+(car.z-z)*s
+      for(let t=0;t<300&&progress()<length;t++)car.tick(1/60,1,0,false,false,false)
+      assert.ok(progress()>=length,'exit blocked at '+[car.x,car.z])
+    }
+  }
 })
 
 test('the round pavilion on Сталеварів leaves the walk round it free (#154)',()=>{
