@@ -45,6 +45,7 @@
     "gapAudit": "node qa/gapAudit.mjs",
     "qa": "node qa/run.mjs",
     "qa:baseline": "node qa/baseline.mjs",
+    "qa:ci": "node qa/ci.mjs",
     "qa:live": "node qa/live.mjs",
     "qa:status": "node qa/schedule.mjs status",
     "land": "node qa/land.mjs"

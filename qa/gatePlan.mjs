@@ -83,7 +83,8 @@ export function classifyRisk(changed){
         'pnpm perf:retina -- --check',
       ],
       notes:[
-        'Run perf:retina only on a quiet host or after landing if engine FPS is at stake.',
+        'Prefer `pnpm qa:ci` to offload build/specs/qa/mobile/guard to GitHub Actions (0% local CPU).',
+        'Run perf:retina locally only on a quiet host or after landing if engine FPS is at stake.',
       ],
     }
   }
@@ -104,6 +105,7 @@ export function classifyRisk(changed){
         'pnpm guard',
       ],
       notes:[
+        'Prefer `pnpm qa:ci` to offload build/specs/qa/mobile/guard to GitHub Actions (0% local CPU).',
         'City-wide sweeps are excluded by default unless an owner file changed (pass --sweeps to force).',
         'Guard is deterministic and load-immune; perf:retina is not needed for T1.',
       ],

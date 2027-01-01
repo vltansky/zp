@@ -56,11 +56,11 @@ body:has(dialog[open]) #bar,.photograph #bar{visibility:hidden}
 #ride .go{flex:none;display:flex;align-items:center;gap:8px;height:44px;padding:0 15px;border-radius:12px;background:var(--accent);color:#1d1608;font-weight:700}
 #action #ride .go kbd{margin:0;background:#1d1608;color:var(--accent)}
 #transport{display:flex;align-items:center;gap:7px;border-right:1px solid var(--line)}
-#speed{position:absolute;right:var(--pad);bottom:calc(var(--pad) - 6px);width:172px;height:166px;display:flex;flex-direction:column;align-items:center;padding-top:44px;font-variant-numeric:tabular-nums;line-height:1;text-shadow:0 1px 4px #000,0 0 10px #0008;pointer-events:none}
+#speed{position:absolute;right:var(--pad);bottom:calc(var(--pad) - 6px);width:172px;height:166px;display:flex;flex-direction:column;align-items:center;padding-top:48px;font-variant-numeric:tabular-nums;line-height:1;text-shadow:0 1px 4px #000,0 0 10px #0008;pointer-events:none}
 #speed>svg{position:absolute;inset:0 0 auto;width:172px;height:137.6px;fill:none;stroke-width:7;stroke-linecap:round;filter:drop-shadow(0 1px 3px #0009)}
 #speed path{stroke:oklch(1 0 0/.24);transition:stroke-dasharray .12s linear}
 #speed #dial{stroke:#fff;stroke-dasharray:0 200}
-#kmh{font-size:3.5rem;font-weight:760;letter-spacing:-.03em}
+#kmh{font-size:3rem;font-weight:760;letter-spacing:-.03em}
 #speed small{color:var(--ink);font-size:.86rem;font-weight:600;line-height:1;margin-top:3px}
 #speed>div{display:flex;align-items:center;gap:10px;margin-top:auto;font-size:.82rem;font-weight:600}
 #boost kbd{margin-right:3px}
