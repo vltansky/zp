@@ -62,6 +62,23 @@ test(`Charivna cafe ${building} has one shopfront facing the pavement`,()=>{
   for(let d=.6;d<6;d+=.25)assert.ok(!world.wall(x+((u-x)*door-(v-z)*d)/length,z+((v-z)*door+(u-x)*d)/length,.32))
 })
 
+test('the grocery at Chumachenka 124 keeps the pavement and the gap behind it clear',()=>{
+  const grocery=world.city.buildings.find(b=>b.id===-4407407394)!
+  const pin=shops.filter(s=>'node' in s.source&&s.source.node===4407407394)
+  assert.equal(pin.length,1)
+  assert.equal(pin[0].name,'Копійка')
+  assert.ok(!chainFor(pin[0].source))
+  assert.deepEqual([...visibleFronts(grocery)!.keys()],[grocery.p[0]])
+  assert.ok(world.wall(8978,7077,.32))
+  const [[x,z],[u,v]]=grocery.p,length=Math.hypot(u-x,v-z),door=shopDoor(pin[0])
+  for(let d=.6;d<6;d+=.25)assert.ok(!world.wall(x+((u-x)*door-(v-z)*d)/length,z+((v-z)*door+(u-x)*d)/length,.32))
+  const [[a,b],[c,e]]=world.city.roads.find(r=>r.id===890252960)!.p
+  for(let i=7069;i<=7085;i++){
+    assert.ok(!world.wall(a+(c-a)*(i-b)/(e-b),i,.9))
+    assert.ok(!world.wall(8984-.21*(i-7077),i,1.1))
+  }
+})
+
 test('Nova Poshta 28 reuses its 2016 pin on the street return of Zaporizka 2',()=>{
   const block=world.city.buildings.find(b=>b.id===164033365)!
   const branch=shops.filter(s=>'node' in s.source&&s.source.node===4550935208)
@@ -163,7 +180,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // One bar on Persha Lyvarna, seen from three player positions.
   // Cafe on Charivna 145-В (#865).
   // Cafe on Charivna 52-А (#894).
-  assert.equal(shops.length,1243)
+  // Grocery next to Chumachenka 124 (#836).
+  assert.equal(shops.length,1244)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!
