@@ -200,7 +200,7 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Single-storey ATB west of 14 Zhovtnia (#493).
   // ATB on Motorobudivnykiv 62-А (#606).
   // Pereval on Charivna 64 (#868).
-  assert.equal(shops.length,1248)
+  assert.equal(shops.length,1249)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!

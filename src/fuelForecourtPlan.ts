@@ -63,6 +63,21 @@ export function fuelFixtureBlocked(canopy:FuelCanopy,x:number,z:number,radius:nu
   })
 }
 
+// Startova 56. Keep the service lane across the canopy between the
+// islands. The shop occupies the southern end (docs/places/startova.md).
+function startovaStation(station:Building){
+  const [p,q,r,t]=station.p
+  const angle=Math.atan2(q[1]-p[1],q[0]-p[0]),width=Math.hypot(q[0]-p[0],q[1]-p[1])
+  const c=Math.cos(angle),s=Math.sin(angle),depth=17
+  const at=(x:number,z:number):Point=>[p[0]+c*x-s*z,p[1]+s*x+c*z]
+  const roof:FuelCanopy={p,angle,width,depth,
+    fixtures:[3,11.6].map(z=>({kind:'pump',p:at(width/2,z),width:2.25,depth:1.16}))}
+  const paving:Area={type:'pedestrian',use:'forecourt',surface:'asphalt',
+    p:[at(-14,0),at(18,-5),at(19,25),at(-12,26)]}
+  return {building:{...station,p:[at(0,depth),at(width,depth),r,t],type:'retail',height:3.65,levels:1,roof:'flat'},annex:undefined,paving,
+    detail:{id:'fuel/'+station.id,kind:'fuel_canopy',p:[p,q,at(width,depth),at(0,depth)],fuel:roof}}
+}
+
 // Charivna 64-А. A narrow roof joins the pump canopy to the enclosed shop.
 // Keep road 763156085 open between the first two islands. The pump spacing
 // and the extent of the hardstanding are estimates, docs/places/charivna-44.md.
@@ -124,6 +139,10 @@ export function avenueForecourts(buildings:Building[]){
     }
     if(b.id===516995485&&b.p.length===4&&b.p[0][0]===8083.25&&b.p[2][1]===1344.09){
       plans.push(charivna54(b))
+      continue
+    }
+    if(b.id===450211578&&b.p.length===4&&b.p[0][0]===10105.49&&b.p[2][1]===171.88){
+      plans.push(startovaStation(b))
       continue
     }
     if(b.id===450210520&&b.p.length===14&&b.p[0][0]===8860.2&&b.p[5][0]===8885.16){

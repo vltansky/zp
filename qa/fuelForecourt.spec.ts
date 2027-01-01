@@ -31,13 +31,14 @@ test('canopy belongs to one cell and only the shop and fixtures block movement',
   // The fifth stands by the dealer on Рекордна, from src/centre/worksPlan.ts.
   // The two on Charivna are at 54 and 64-А.
   // Eighth beside the taxi depot on Shkilna.
-  assert.equal(details.length,8)
+  // Ninth on Startova, by Virazhna.
+  assert.equal(details.length,9)
   const roof=details.find(d=>d.id==='fuel/'+stationId)!.fuel!
   assert.equal(roof.fixtures.filter(f=>f.kind==='pump').length,3)
   for(const f of roof.fixtures)assert.ok(world.wall(...f.p,.32))
   assert.ok(world.wall(5508,5037,.32),'the attendant shop remains solid')
   assert.equal(world.city.buildings.filter(b=>b.id===stationId).length,1)
-  for(const b of city.buildings.filter(b=>![stationId,162950535,354362946,450210520,516995485,1366547789].includes(b.id)&&['fuel','car_wash'].includes(b.amenity??''))){
+  for(const b of city.buildings.filter(b=>![stationId,162950535,354362946,450210520,516995485,1366547789,450211578].includes(b.id)&&['fuel','car_wash'].includes(b.amenity??''))){
     assert.deepEqual(world.city.buildings.find(a=>a.id===b.id)?.p,b.p,`unexpected change to ${b.id}`)
   }
 })
@@ -116,4 +117,28 @@ test('Shkilna 4 keeps the taxi lot and workshop clear of the adjoining pump lane
   const lot=world.city.areas.find(a=>a.parking?.id===355080649)!
   assert.deepEqual(lot,city.areas.find(a=>a.parking?.id===355080649))
   assert.ok(lot.parking!.cars.some(([x,z])=>world.near(x,z).parked.some(c=>c.x===x&&c.z===z)))
+})
+
+test('Startova WOG keeps the access lane open under its roof and the cashier accessible',()=>{
+  const id=450211578,store=world.city.buildings.find(b=>b.id===id)!
+  const fronts=visibleFronts(store)!
+  const [shop]=fronts.get(store.p[1])!
+  assert.equal(shop.name,'WOG')
+  const [x,z]=store.p[1],[u,v]=store.p[0],length=Math.hypot(u-x,v-z)
+  const door=shopDoor(shop)
+  for(let d=.6;d<9;d+=.25)assert.ok(!world.wall(x+((u-x)*door-(v-z)*d)/length,z+((v-z)*door+(u-x)*d)/length,.32))
+  const roofs=[...world.cells.values()].flatMap(c=>c.details).filter(d=>d.id==='fuel/'+id)
+  assert.equal(roofs.length,1)
+  assert.equal(roofs[0].fuel!.fixtures.length,2)
+  for(const f of roofs[0].fuel!.fixtures)assert.ok(world.wall(...f.p,.32))
+  assert.ok(world.wall(10121,169,.32))
+  const player=new Player(world)
+  const p=world.city.roads.find(r=>r.id===450211579)!.p
+  for(let i=1;i<p.length;i++){
+    const [a,b]=p[i-1],[c,d]=p[i],yaw=Math.atan2(c-a,b-d)
+    for(let j=0;j<=100;j++){
+      const x=a+(c-a)*j/100,z=b+(d-b)*j/100
+      if(Math.hypot(x-10114,z-158)<14)assert.ok(player.free(x,z,true,yaw),'service lane at '+x+','+z)
+    }
+  }
 })

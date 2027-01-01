@@ -198,6 +198,8 @@ export const photographed:readonly PhotographedShop[]=[
   {building:840153305,from:3,to:2,at:3.92,name:'Кафе',retail:'cafe',fascia:{width:4.5,tone:0x254981}},
   // Чарівна, 145-Б. Blue storefront facing the parking aisle in 2016.
   {building:293584022,from:9,to:8,at:6.9,name:'АТБ-Маркет',retail:'supermarket',fascia:{width:12.9,tone:0x204981}},
+  // Стартова, 56. North side of the cashier facing the lane.
+  {building:450211578,from:1,to:0,at:5.65,name:'WOG',retail:'convenience',fascia:{width:7.4,tone:0x167553}},
   // Чарівна, 54. The cashier looks across the pump islands.
   {building:516995485,from:1,to:0,at:5,name:'Укрнафта',retail:'convenience',fascia:{width:6,tone:0x264579}},
   // Чарівна, 64-А. After the forecourt split edge 0–3 faces the fuel pumps.

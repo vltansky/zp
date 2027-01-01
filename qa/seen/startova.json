@@ -1,0 +1,13 @@
+{
+ "batch": "startova",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "Yandex, 47.848536 35.244628, напрямок 77°, docs/places/startova.md",
+ "rights": "Лише візуальна звірка, без копіювання фото",
+ "captured": "2011",
+ "items": [
+  {"way":450211578,"fact":"levels","value":1,"note":"Каса за навісом має один рівень."},
+  {"way":450211578,"fact":"wall","value":null,"note":"Матеріал за вітриною не видно."},
+  {"way":450211578,"fact":"entrances","value":null,"note":"Колонки затуляють двері."}
+ ]
+}
