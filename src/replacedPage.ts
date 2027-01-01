@@ -4,6 +4,8 @@
 // loads, compare this page with the published one and open the published one.
 // Kept apart from newRelease.ts, whose notice and fullscreen hint are not
 // needed before the city loads.
+import {mayReload,reopen} from './autoReload.ts'
+
 const script=/assets\/index-[\w-]+\.js/
 
 /** Whether the page on the site starts another script than this one. */
@@ -21,15 +23,12 @@ export async function leaveReplacedPage(){
     url.searchParams.set('fresh',String(Date.now()))
     const page=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(4000)})
     if(!page.ok||!replaced(await page.text(),running))return false
-    // Reload once in ten minutes, shared with the reload after a missing entry.
-    if(Date.now()-Number(sessionStorage.getItem('zp-reload'))<600000)return false
-    sessionStorage.setItem('zp-reload',String(Date.now()))
   }catch{return false}
+  // Reload once in ten minutes, shared with the reload after a missing entry.
+  if(!mayReload())return false
   try{sessionStorage.setItem('zp-retry','1')}catch{/* The new page asks for a gesture. */}
   // A plain reload can reuse the kept page. A new address asks the site again.
-  const url=new URL(location.href)
-  url.searchParams.set('fresh',String(Date.now()))
-  location.replace(url.href)
+  reopen()
   // The old page must not start loading its own files meanwhile.
   await new Promise(()=>{})
   return true

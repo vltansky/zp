@@ -192,7 +192,11 @@ test('ready queries weigh samples and read existing columns of player traffic',(
     if(name!=='volume')assert.match(text,/blob7='player'/,name)
     assert.doesNotMatch(text,/undefined|NaN|;/,name)
     assert.doesNotMatch(text,/\b(JOIN|UNION)\b/,name)
+    // Both branches of if() must have one type: Double columns pair with 0.0, Integer weights with 0.
+    assert.doesNotMatch(text,/,double\d+,0\)/,name)
+    assert.doesNotMatch(text,/,(w|_sample_interval),0\.0\)/,name)
   }
+  assert.match(queries.funnel.sql(24),new RegExp(slot('zp_open','shown')+"='visible'"))
   assert.match(queries.opens.sql(24),new RegExp('1\\+'+slot('zp_open','repeats')))
 })
 

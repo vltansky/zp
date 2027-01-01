@@ -1,3 +1,4 @@
+import {matchWay} from '../matchday/attendance.ts'
 import {icon} from '../controlIcons.ts'
 import {tr} from '../i18n.ts'
 import {metres} from '../navigation.ts'
@@ -50,6 +51,7 @@ export function eventCard(host:Host){
   const far=(h:Happening)=>gap(h)<h.near?tr('ви на місці'):metres(gap(h))
   function lead(h:Happening){
     telemetry?.used('event','way-'+h.id)
+    if(h.id==='match')matchWay('notice')
     host.lead(h)
   }
   function shut(){left=0;hide(panel,true)}

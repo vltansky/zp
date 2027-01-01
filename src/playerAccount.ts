@@ -18,6 +18,7 @@ import {referralSection,showReferrals,type Referrals} from './referralCard.ts'
 import {restoreSpawnChoice} from './spawnChoice.ts'
 import {restoreHome,takeOpeningSession} from './homeSave.ts'
 import {restoreVisit} from './lastVisit.ts'
+import {mayReload,reopen} from './autoReload.ts'
 import {accountPath,titleKey,hostedAccounts,chosenCarKey,forgetMember,nextSaveScope,readSave,rememberMember,saveScope,writeSave} from './playerSave.ts'
 import {playing,mountProfileSpawn,googleLoginKey,rememberProvider,accountEntryKey as entryKey,pendingProfileKey as pendingProfile,wixReturnTo,wixSocialUrl,type AccountEntry,type AccountProfile} from './accountEntry.ts'
 
@@ -42,6 +43,19 @@ export async function request<T>(endpoint:string,options?:RequestInit):Promise<T
   if(!res.ok)throw new RefusedSave(res.status,body?.error??'HTTP '+res.status)
   return body as T
 }
+
+// Sign-in leaves the page, so the chosen way waits in the tab until the return.
+const wayKey='zp-account-way'
+function signInWay(way?:string){
+  try{
+    if(way)sessionStorage.setItem(wayKey,way)
+    const saved=way??sessionStorage.getItem(wayKey)??''
+    return /^(google|facebook|email|wix)$/.test(saved)?saved:'wix'
+  }catch{return 'wix'}
+}
+// Why an account request failed: the HTTP status, or the kind of error, never its text.
+const failReason=(error:unknown)=>error instanceof RefusedSave?String(error.status):
+  error instanceof Error?(error.name==='TimeoutError'?'timeout':error.name.match(/^[a-zA-Z]{1,32}$/)?.[0]??'Error'):'unknown'
 
 const post=<T>(endpoint:string,body:unknown)=>request<T>(endpoint,{
   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
@@ -135,7 +149,7 @@ function accountURL(state?:string){
   return url
 }
 
-function switchAccount(member:string,state:SessionProfile,restore=false){
+function switchAccount(member:string,state:SessionProfile,restore=false,manual=false){
   const merged=mergeProgress(readProgress(member),state.progress)
   storeProgress(member,merged)
   if(state.profile){
@@ -148,7 +162,10 @@ function switchAccount(member:string,state:SessionProfile,restore=false){
     if(state.profile&&!pending.has(key)&&(!restore||!readSave(key,member)))writeSave(key,value??'',member)
   }
   nextSaveScope(member)
-  location.replace(accountURL(restore?undefined:'ready'))
+  // A restore opens the page by itself, so it is marked and counted as such.
+  if(manual)location.replace(accountURL().href)
+  else if(restore)reopen(accountURL().href)
+  else location.replace(accountURL('ready'))
 }
 
 export async function resume(read:()=>AccountProfile,state:string|null,onReady?:(message:string)=>void){
@@ -180,21 +197,48 @@ export async function resume(read:()=>AccountProfile,state:string|null,onReady?:
         await open('delete',read)
         return
       }
-      if(session.member===saveScope)return
+      // A reply without a member is a guest, like null. Comparing it with null reloaded forever.
+      const member=session.member||null
+      if(member===saveScope)return
       // Wix cookies survive a new tab, but the game's save scope is tab-local.
       // Reload only when that scope changes so progress loads under the right member.
-      if(session.member)switchAccount(session.member,session,true)
+      // A tab whose storage forgets the scope would reload forever: it stays as it is,
+      // and the player's own reload opens the account.
+      if(!mayReload(2)){
+        // The account needs another page. Only the player can open it now.
+        document.getElementById('accountReload')?.remove()
+        const note=document.createElement('div'),button=document.createElement('button')
+        note.id='accountReload';note.setAttribute('role','alert')
+        note.style.cssText='position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:2147483647;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;padding:12px 16px;border-radius:9px;background:#11191e;color:#fff;font:500 15px/1.4 system-ui'
+        button.textContent=tr('Повторити')
+        button.style.cssText='min-height:36px;padding:0 14px;border-radius:8px;cursor:pointer'
+        button.onclick=()=>{
+          telemetry?.navigating()
+          if(member)switchAccount(member,session as SessionProfile,true,true)
+          else{nextSaveScope(null);location.replace(accountURL().href)}
+        }
+        note.append(tr('Не вдалося відкрити обліковий запис. Натисніть, щоб перезавантажити сторінку. '),button)
+        document.body.append(note)
+        return
+      }
+      if(member)switchAccount(member,session as SessionProfile,true)
       else{
         nextSaveScope(null)
-        location.replace(accountURL())
+        reopen(accountURL().href)
       }
-    }catch(error){console.warn('Wix account restore:',error)}
+    }catch(error){
+      console.warn('Wix account restore:',error)
+      if(saveScope)telemetry?.account('fail','window','restore '+failReason(error))
+    }
     return
   }
   history.replaceState(history.state,'',accountURL())
   const storedEntry=sessionStorage.getItem(entryKey)
   const entry:AccountEntry=storedEntry==='vip'&&hostedAccounts?'vip':storedEntry==='album'?'album':storedEntry==='connect'?'connect':storedEntry==='delete'?'delete':'menu'
-  if(hostedAccounts&&state==='error')telemetry?.fault('wix_sign_in_return',undefined,'','no member')
+  if(hostedAccounts&&state==='error'){
+    telemetry?.fault('wix_sign_in_return',undefined,'','no member')
+    telemetry?.account('fail',signInWay(),'error')
+  }
   // Returning from arrival sign-in with no guest progress to import drops straight into the car.
   if(state==='ready'&&entry==='connect'&&saveScope){
     const current=readProgress(saveScope)
@@ -234,6 +278,8 @@ function bindWixEmail(
       submit.disabled=true
       let leaving=false
       status(tr('Входимо…'))
+      signInWay('email')
+      telemetry?.account('start','email')
       try{
         remember()
         // Wix Astro exchanges the credentials and writes the member cookie through its own callback.
@@ -261,16 +307,20 @@ function bindWixEmail(
           verification.querySelector('input')?.focus()
           status('')
         }else if(result?.loginState==='OWNER_APPROVAL_REQUIRED'){
+          telemetry?.account('fail','email','approval')
           form.reset()
           status(tr('Обліковий запис очікує на підтвердження.'))
         }else if(result?.loginState?.includes('CAPTCHA')||result?.errorCode==='resetPassword'){
+          telemetry?.account('fail','email','captcha')
           status(tr('Скористайтеся іншим способом входу Wix.'),true)
         }else if(response.status>=500||!result){
           throw new Error('Wix sign-in service failed')
         }else{
+          telemetry?.account('fail','email',response.ok?'refused':String(response.status))
           status(tr(form===verification?'Перевірте код з електронної пошти.':'Перевірте електронну пошту й пароль.'),true)
         }
       }catch(error){
+        telemetry?.account('fail','email',failReason(error))
         telemetry?.fault('wix_sign_in_start',error)
         if(currentView())status(loginMessage(error,false),true)
       }finally{
@@ -315,14 +365,18 @@ function setup(){
       <h2 id="playerAccountTitle">${tr('Обліковий запис')}</h2>
       <button type="button" data-close aria-label="${tr('Закрити')}">${icon('close')}</button>
     </header>
-    <p data-vip-intro hidden>${tr('З VIP ви можете керувати BMW M5 та Audi RS6. Запросіть 10 друзів і отримайте годину VIP, коли кожен зіграє 10 хвилин.')}</p>
+    <div data-vip-intro hidden>
+      <p>${tr('Керуйте BMW M5 та Audi RS6 з VIP-статусом.')}</p>
+      <p>${tr('Запросіть 10 друзів за своїм посиланням. Коли кожен із них зареєструється та зіграє 10 хвилин, ви отримаєте 4 години VIP.')}</p>
+      <p>${tr('За 25 друзів ви отримаєте ще 3 години VIP.')}</p>
+    </div>
     <p id="playerAccountNote" data-note role="status"></p>
     <div data-recovery hidden>
       <button type="button" data-account-retry>${tr('Спробувати ще раз')}</button>
       <button type="button" data-keep-playing>${tr('Продовжити гру')}</button>
     </div>
     <div data-guest hidden>
-      <p>${tr('Синхронізуйте нікнейм, вибране авто й прогрес. Зберігайте в хмарі лише вибрані фото.')}</p>
+      <p data-sync-info>${tr('Синхронізуйте нікнейм, вибране авто й прогрес. Зберігайте в хмарі лише вибрані фото.')}</p>
       ${hostedAccounts?`
       <div data-wix-social>
         <a data-social-login="google" href="${wixSocialUrl('google').replaceAll('&','&amp;')}">${tr('Увійти через Google')}</a>
@@ -446,6 +500,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
   const vip=entry==='vip'&&hostedAccounts
   get('#playerAccountTitle').textContent=vip?'VIP':tr('Обліковий запис')
   get('[data-vip-intro]').hidden=!vip
+  get('[data-sync-info]').hidden=vip
   const note=get('[data-note]')
   const guest=get('[data-guest]')
   const member=get('[data-member]')
@@ -500,6 +555,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     if(session.member&&session.deleting)entry='delete'
     if(!session.member){
       if(checkingSignIn)telemetry?.fault('wix_sign_in_return',undefined,'','no member')
+      if(checkingSignIn)telemetry?.account('fail',signInWay(),'no member')
       if(hostedAccounts)rememberProvider()
       if(saveScope){
         if(entry==='delete'||vip)sessionStorage.setItem(entryKey,entry)
@@ -512,6 +568,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
       status(loginError||(vip?tr('Увійдіть, щоб отримати посилання для друзів.'):entry==='delete'?tr('Увійдіть, щоб видалити обліковий запис.'):''),!!loginError)
       const remember=(provider?:string)=>{
         rememberProvider(provider)
+        signInWay(provider??'wix')
         sessionStorage.setItem(entryKey,entry)
         const current=read()
         if(hostedAccounts)sessionStorage.setItem(pendingProfile,JSON.stringify(current))
@@ -520,7 +577,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
       if(hostedAccounts){
         get<HTMLDetailsElement>('[data-email-options]').open=false
         for(const link of panel.querySelectorAll<HTMLAnchorElement>('[data-social-login]')){
-          link.onclick=()=>{remember(link.dataset.socialLogin)}
+          link.onclick=()=>{remember(link.dataset.socialLogin);telemetry?.account('start',signInWay())}
         }
         bindWixEmail(panel,remember,currentView,status)
       }
@@ -529,8 +586,10 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
         status(tr('Відкриваємо Wix…'))
         try{
           const {url}=await post<{url:string}>('/login',remember())
+          telemetry?.account('start','wix')
           if(currentView())location.assign(url)
         }catch(error){
+          telemetry?.account('fail','wix',failReason(error))
           if(hostedAccounts)telemetry?.fault('wix_sign_in_start',error)
           if(currentView()){
             login.disabled=false
@@ -542,7 +601,8 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     }
     signedIn=true
     if(checkingSignIn)telemetry?.used('login','authenticated')
-    if(hostedAccounts&&!session.profile&&!session.deleting){
+    const fresh=hostedAccounts&&!session.profile&&!session.deleting
+    if(fresh){
       phase='initialize'
       const body=JSON.stringify({...JSON.parse(sessionStorage.getItem(pendingProfile)??'null')??read(),ref:referral()})
       await recover(signal=>request('/initialize',{signal,method:'POST',headers:{'Content-Type':'application/json','X-ZP-Member':session.member},body}),currentView,retrying)
@@ -555,6 +615,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     }
     if(hostedAccounts)rememberProvider()
     if(checkingSignIn&&!session.deleting)telemetry?.used('login','ready')
+    if(checkingSignIn&&!session.deleting)telemetry?.account('ok',signInWay(),fresh?'new':'member')
     if(retried)telemetry?.used('login','recovered')
     phase='profile'
     if(hostedAccounts&&returningFromWix&&session.member!==saveScope&&!session.deleting){
@@ -744,6 +805,8 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
   }catch(error){
     if(!currentView())return
     const code=error instanceof RefusedSave?error.status:error
+    // Count the failure even if the player closes the window afterwards.
+    if(phase!='photos')telemetry?.account('fail',checkingSignIn?signInWay():'window',(checkingSignIn?'return ':'load ')+failReason(error))
     const seconds=Math.round((performance.now()-started)/1000)
     if(phase==='photos'){
       if(hostedAccounts)telemetry?.fault('wix_photos',code)

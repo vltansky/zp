@@ -24,6 +24,7 @@ await withBrowser(async browser=>{
       init:`window.__ZP_WIX_ACCOUNT__=window.__ZP_WIX_HOSTED__=true;${scope?`sessionStorage.setItem('zp-wix-player','${scope}')`:''}`,
       route:request=>{
         const route=new URL(request.url()).pathname.split('/api/zp/account')[1]
+        if(route==='/session'&&data===null)return {json:{}}
         if(route==='/session')return {json:{member,profile,timed:true,...(data?.remaining&&{
           remaining:data.remaining,role:'vip',badge:'vip.'+(Date.now()+180000)+'.'+'a'.repeat(86)})}}
         if(route==='/photos')return {json:{photos:[]}}
@@ -36,6 +37,20 @@ await withBrowser(async browser=>{
   const show=async page=>{
     await page.evaluate(()=>window.account())
     await page.waitForSelector('#playerAccount [data-member]:not([hidden])')
+  }
+  {
+    const {page,errors}=await open(null,{width:390,height:780},'x','')
+    await page.evaluate(()=>window.account('vip'))
+    await page.waitForSelector('[data-guest]')
+    assert.match(await page.innerText('[data-vip-intro]'),/4 години VIP.*25 друзів.*3 години VIP/s)
+    assert.equal(await page.isVisible('[data-sync-info]'),false)
+    if(out)await page.screenshot({path:join(out,'vip-guest.png')})
+    await page.click('#playerAccount [data-close]')
+    await page.evaluate(()=>window.account())
+    await page.waitForSelector('[data-sync-info]')
+    assert.equal(await page.isVisible('[data-vip-intro]'),false)
+    assert.deepEqual(errors,[])
+    await page.close()
   }
   const report={total:{opened:75,joined:25,active:14,played:9,seconds:98000},
     people:[{nickname:'Форріс',opened:61,joined:23,active:13,played:9,seconds:97000},{nickname:'<b>x</b>',opened:14,joined:2,active:1,played:0,seconds:1000}]}
@@ -53,7 +68,7 @@ await withBrowser(async browser=>{
     assert.match(await page.inputValue('#referralLink'),new RegExp('/zp/\\?ref='+code+'$'))
     assert.equal(await page.textContent('[data-joined]'),'23')
     assert.equal(await page.textContent('[data-played]'),'9')
-    assert.match(await page.textContent('[data-next]'),/9 \/ 10 → \+1 год VIP/)
+    assert.match(await page.textContent('[data-next]'),/9 \/ 10 → \+4 год VIP/)
     assert.equal(await page.textContent('[data-opened]'),'61')
     await page.click('[data-week] summary')
     await page.waitForSelector('[data-top] dt')

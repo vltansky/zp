@@ -38,9 +38,12 @@
     dead||=e.target.tagName==='SCRIPT'
     if(asking){if(over)show();return}
     asking=true
+    // The same count as src/autoReload.ts. A fresh mark without the count means the storage forgets between pages.
     try{
-      if(Date.now()-sessionStorage.getItem('zp-reload')<600000){show();return}
-      sessionStorage.setItem('zp-reload',Date.now())
+      const now=Date.now(),marked=new URL(location.href).searchParams.get('fresh')
+      if(String(sessionStorage.getItem('zp-reload')||'').split(',').some(t=>now-t<600000)||marked&&now-marked<600000){show();return}
+      sessionStorage.setItem('zp-reload',now)
+      if(sessionStorage.getItem('zp-reload')!=now){show();return}
     }catch{show();return}
     void ask()
   }

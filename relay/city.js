@@ -452,6 +452,9 @@ export class City {
         p.id=event.id
         p.lastText=event.text
         ;(p.said??=[]).push(now)
+        this.recent??=[]
+        this.recent.push({at:now,name:p.name,nick:p.pose?.nick,text:event.text})
+        if(this.recent.length>500)this.recent.shift()
         const {view,...message}=event
         this.broadcast({...message,name:p.name})
         void record(this.env,{at:now,city:this.city,room:this.roomId,name:p.name,nick:p.pose?.nick,text:event.text,...chatLocation(view,p.pose)})
@@ -476,6 +479,15 @@ export class City {
   // The owner's moderation (relay/mod.js). Addresses stay inside the relay.
   ownerMod(op){
     const now=Date.now(),players=[...this.peers]
+    if(op.op==='erase'){
+      // Recent messages live here only so a purge by nick finds the guest name behind it.
+      const gone=m=>op.items.some(i=>i.name===m.name&&i.text===m.text)||op.names.some(n=>n.toLowerCase()===m.name.toLowerCase()||typeof m.nick==='string'&&n.toLowerCase()===m.nick.toLowerCase())
+      const erased=(this.recent??[]).filter(gone)
+      this.recent=(this.recent??[]).filter(m=>!gone(m))
+      const names=[...new Set([...op.names,...op.names.length?erased.map(m=>m.name):[]])]
+      this.broadcast({type:'chat-erase',items:op.items,...names.length&&{names}})
+      return {city:this.city,erased:erased.length}
+    }
     if(op.op==='online')return {city:this.city,players:players.map(([,p])=>({name:p.name,...p.pose?.nick&&{nick:p.pose.nick},
       ...p.role&&{role:p.role},...p.quiet>now&&{muted:true},chats:(p.said??[]).filter(t=>t>now-recentChat).length}))}
     const same=(a,b)=>typeof a==='string'&&a.trim().toLowerCase()===b.toLowerCase()

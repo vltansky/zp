@@ -1,9 +1,12 @@
 import {cities} from '../src/cityWire.ts'
-import {ownerAllowed} from './history.js'
+import {forget,ownerAllowed} from './history.js'
 
 // Moderation by the owner from outside the game, with the /chat-history token.
 //   GET  /mod/online                      who is in each city, with a recent chat count
 //   POST /mod {act,name,minutes?,city?}   ban | mute | kick | rename
+//   POST /mod {act:'delete',id}           forget one stored message
+//   POST /mod {act:'purge',name,minutes?} forget a player's messages, all or the last minutes
+// Deleted messages also leave every connected chat, through a chat-erase event.
 // Bans and mutes go by the player's address to every city, as an in-game admin's do,
 // and last as long as asked (a day by default, 30 days at most).
 export const modPaths=['/mod','/mod/online']
@@ -30,6 +33,20 @@ export async function moderate(request,env){
     if(request.method!=='POST')return json({ok:false,error:'Method not allowed'},405)
     const body=await request.json().catch(()=>null)
     const act=body?.act,name=typeof body?.name==='string'?body.name.trim():''
+    if(act==='delete'||act==='purge'){
+      const id=Number(body.id)
+      if(act==='delete'&&(!Number.isSafeInteger(id)||id<=0))return json({ok:false,error:'Need a message id'},400)
+      if(act==='purge'&&!name)return json({ok:false,error:'Need a name'},400)
+      const span=body.minutes===undefined?undefined:Number(body.minutes)
+      if(span!==undefined&&(!Number.isFinite(span)||span<=0))return json({ok:false,error:'minutes must be positive'},400)
+      const rows=await forget(env,act==='delete'?{op:'delete',id}:{op:'purge',name,...span!==undefined&&{since:Date.now()-span*60000}})
+      if(!rows)return json({ok:false,error:'Chat history did not answer'},502)
+      // Purge also clears what the player wrote under another guest number in the last while.
+      const names=[...new Set([...rows.map(r=>r.name),...act==='purge'?[name]:[]])]
+      const items=rows.map(r=>({name:r.name,text:r.text}))
+      const citiesErased=await Promise.all(numbers.map(n=>ask(env,n,{op:'erase',items,names:act==='purge'&&span===undefined?names:[]}).catch(e=>({error:String(e?.message)}))))
+      return json({ok:true,act,deleted:rows.length,ids:rows.map(r=>r.id),cities:citiesErased.filter(c=>c.error).length?'some cities did not answer':'all'})
+    }
     if(!['ban','mute','kick','rename'].includes(act))return json({ok:false,error:'Unknown act'},400)
     if(!name)return json({ok:false,error:'Need a name'},400)
     const only=body.city===undefined?undefined:Number(body.city)
