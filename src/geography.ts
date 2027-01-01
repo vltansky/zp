@@ -28,6 +28,7 @@ import {withZaitsevaRow} from './places/scenery/zaitsevaRow.ts'
 import {courtyardDoors} from './places/scenery/courtyardDoors.ts'
 import {withAvanhardSquare} from './places/scenery/avanhard.ts'
 import {withIstorychnaClinic} from './places/scenery/istorychnaClinic.ts'
+import {withBaburkaHospital} from './places/scenery/baburkaHospital.ts'
 import {withSilpoHalls} from './places/scenery/silpoHalls.ts'
 import {withFortechnaKiosks} from './places/scenery/fortechnaKiosks.ts'
 import {withKichkasStop} from './places/scenery/kichkasStop.ts'
@@ -354,6 +355,7 @@ export class World {
     city=withFortechnaKiosks(city)
     city=withKichkasStop(city)
     city=withIstorychnaClinic(city)
+    city=withBaburkaHospital(city)
     city=withAvanhardSquare(city)
     city=withSymchycha57(city)
     city=withZaitsevaAtb(city)

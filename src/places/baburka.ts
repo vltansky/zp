@@ -1,5 +1,6 @@
 import {shopMark} from '../chains.ts'
 import {amstor,entry} from './scenery/baburkaAmstor.ts'
+import {hospital5,southAnnex,westWing} from './scenery/baburkaHospital.ts'
 import {steps} from '../facades.ts'
 import {stairs} from '../entrances.ts'
 import {baburkaPavilions} from '../baburkaMarkets.ts'
@@ -241,7 +242,33 @@ const libraryTower:BuildingHooks={
   }
 }
 
+// The south elevation has low window bands and a narrow attic strip.
+// Finish the unseen sides in the same rhythm. Leave both diagonal cuts
+// through the courtyard wing bare, including at the parapet.
+const hospital:BuildingHooks={shell({building:{id,p,levels},ring,b,bottom,y,top,cap,lod}){
+  const wing=Math.abs(id)===westWing,ward=id===hospital5
+  if(!levels||p.length!==(wing?6:ward?33:4))return false
+  cap(b,ring,top,0x858078)
+  const rise=(top-y-.66)/levels
+  for(const [i,a] of p.entries()){
+    if(wing&&(i===2||i===5||id<0&&i===0)||id===southAnnex&&i===3)continue
+    const f=new Face(p[(i+1)%p.length],a,b),w=f.length,m=w/2
+    f.panel(m,bottom,w,y+.58-bottom,0,plinth,b.basement)
+    f.panel(m,y+.58,w,top-y-.58,0,pale,b.stucco)
+    f.panel(m,top-.18,w,.18,.04,frame)
+    if(w<4)continue
+    const span=w-1.25,cols=Math.max(2,Math.round(span/1.55))
+    for(let j=0;j<levels;j++){
+      if(ward&&(i===32&&j<3||i===30&&!j))continue
+      ribbon(f,m,y+(j+.31)*rise,span,wing?2:1.46,cols,1,lod)
+    }
+    if(ward&&i===29)for(let j=0;j<4;j++)f.panel(m+span*(j-1.5)/4,top-.9,span/4-.55,.37,.04,glass)
+  }
+  return true
+}}
+
 export const place:Place={name:'baburka',buildings:[
+  [hospital5,hospital],[southAnnex,hospital],[westWing,hospital],[-westWing,hospital],
   // Rubana receives the single shop door. Only glass on the highway side.
   [357563055,atbHall(4,3,0,false)],
   [98942006,library],[98942005,libraryTower],
