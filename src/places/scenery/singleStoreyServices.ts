@@ -34,6 +34,9 @@ const garages:Building={id:-10944286301,type:'garages',levels:1,height:2.85,gara
 export function withSingleStoreyServices(city:City):City{
   let corner=false,market=false,west=false,east=false,bar=false,opposite=false,row=false
   const buildings=city.buildings.map(b=>{
+    // Tall garage north of Maiborody 43-А. See docs/places/maiborody-shop.md.
+    if(b.id===311086785&&b.type==='yes'&&b.levels==null&&b.height==null&&b.p.length===8)
+      return {...b,type:'garages',levels:1,height:4.5,roof:'flat'}
     // Elektrychna 8. Drop only the disputed six so compactDwelling estimates
     // the storeys from the small house plan (docs/places/elektrychna.md).
     if(b.id===1551608612&&b.type==='house'&&b.levels===6&&b.height==null)
