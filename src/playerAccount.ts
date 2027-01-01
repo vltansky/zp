@@ -18,11 +18,11 @@ import {restoreSpawnChoice} from './spawnChoice.ts'
 import {restoreHome,takeOpeningSession} from './homeSave.ts'
 import {restoreVisit} from './lastVisit.ts'
 import {accountPath,titleKey,hostedAccounts,chosenCarKey,forgetMember,nextSaveScope,readSave,rememberMember,saveScope,writeSave} from './playerSave.ts'
-import {mountProfileSpawn,googleLoginKey,rememberProvider,accountEntryKey as entryKey,pendingProfileKey as pendingProfile,wixReturnTo,wixSocialUrl,type AccountEntry,type AccountProfile} from './accountEntry.ts'
+import {playing,mountProfileSpawn,googleLoginKey,rememberProvider,accountEntryKey as entryKey,pendingProfileKey as pendingProfile,wixReturnTo,wixSocialUrl,type AccountEntry,type AccountProfile} from './accountEntry.ts'
 
 type Backup={id:string;date:number}
 type WixCredentialReply={loginState?:string;redirectUrl?:string;error?:string;errorCode?:string}
-export type Session={member:null}|{member:string;defaults?:Defaults;profile?:AccountProfile;progress?:AccountProgress;role?:Role;owner?:true;timed?:true;badge?:string;deletable?:true;deleting?:true}
+export type Session={member:null}|{member:string;defaults?:Defaults;profile?:AccountProfile;progress?:AccountProgress;role?:Role;owner?:true;timed?:true;remaining?:number;badge?:string;deletable?:true;deleting?:true}
 type SessionProfile=Pick<Extract<Session,{member:string}>,'profile'|'progress'>
 
 const dateFormat=new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short'})
@@ -53,20 +53,57 @@ function setBadge(badge:string){
   window.dispatchEvent(new Event('zp-badge'))
 }
 
-let renewal=0
-function renewBadge(){
+let renewal=0,expiry=0,remaining=0,passVersion=0
+let clock:ReturnType<typeof countPlay>|undefined
+function applyPass(session:Session){
+  const version=++passVersion
+  const member=session.member&&session.member===saveScope?session:undefined
+  remaining=member?.remaining??0
   clearTimeout(renewal)
+  clearTimeout(expiry)
+  setBadge(member?.badge??'')
+  if(!member?.timed){
+    clock?.stop()
+    clock=undefined
+  }else clock??=countPlay(async seconds=>{
+    const metered=remaining>0
+    const result=await request<{done:boolean;remaining?:number}>('/play',{
+      method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({seconds}),signal:AbortSignal.timeout(10000),
+    })
+    if(metered&&result.remaining!==undefined){
+      remaining=result.remaining
+      if(!remaining){
+        ++passVersion
+        clearTimeout(renewal)
+        clearTimeout(expiry)
+        setBadge('')
+        telemetry?.used('referral','spent')
+      }
+    }
+    if(result.done){clock?.stop();clock=undefined}
+  },()=>playing()&&(!remaining||!!own.badge),()=>remaining||120)
   if(!own.badge)return
-  renewal=window.setTimeout(async()=>{
+  const refresh=async()=>{
     try{
-      const session=await request<Session>('/session')
-      setBadge(session.member===saveScope&&session.member?session.badge??'':'')
-    }catch(error){console.warn('Wix account role:',error)}
-    renewBadge()
-  },badgeRenew)
+      await clock?.flush()
+      if(version!==passVersion)return
+      const next=await request<Session>('/session',{signal:AbortSignal.timeout(10000)})
+      if(version===passVersion)applyPass(next)
+    }catch(error){
+      console.warn('Wix account role:',error)
+      if(version===passVersion)renewal=window.setTimeout(refresh,15000)
+    }
+  }
+  if(remaining){
+    telemetry?.used('referral','timed')
+    expiry=window.setTimeout(()=>{if(version===passVersion)setBadge('')},Math.min(remaining,180)*1000)
+  }
+  renewal=window.setTimeout(refresh,remaining?Math.min(120000,Math.max(5000,remaining*800)):badgeRenew)
 }
 
 async function loadSession(options?:RequestInit){
+  await clock?.flush()
   const opening=takeOpeningSession()
   const session=(options?.headers?undefined:await opening)??await request<Session>('/session',options)
   // A second device may have discovered places since this tab last signed in.
@@ -84,12 +121,7 @@ async function loadSession(options?:RequestInit){
     }
     if(!pendingKeys(session.member).has(titleKey))writeSave(titleKey,session.profile?.title??'',session.member)
   }
-  setBadge(session.member?session.badge??'':'')
-  renewBadge()
-  // Before the reload into the member's save the request would carry the wrong account.
-  if(session.member&&session.timed&&session.member===saveScope)countPlay(seconds=>request('/play',{
-    method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({seconds}),
-  }))
+  applyPass(session)
   return session
 }
 
@@ -514,8 +546,15 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     get('[data-car]').textContent=displayed.car
     markRole(get('[data-nickname]'),session.role)
     // An extra: without it the account window still works.
-    if(hostedAccounts)request<Referrals>('/referrals').then(data=>{if(currentView())showReferrals(panel,data,status)},
-      error=>console.warn('Referrals:',error))
+    if(hostedAccounts)request<Referrals>('/referrals').then(data=>{
+      if(!currentView())return
+      if(!data?.code||!Number.isSafeInteger(data.played)||!Number.isSafeInteger(data.joined)){
+        telemetry?.used('referral','invalid')
+        return
+      }
+      telemetry?.used('referral',data.title??'card')
+      showReferrals(panel,data,status,()=>request('/referrals/week'))
+    },error=>{telemetry?.used('referral','error');console.warn('Referrals:',error)})
     if(session.owner)roleList(panel,currentView,failure)
     logout.onclick=async()=>{
       logout.disabled=true

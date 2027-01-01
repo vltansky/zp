@@ -28,10 +28,13 @@ export function prepareHostedSignIn(entry:AccountEntry){
 
 export let applyNickname:(name:string,refused?:boolean)=>void=()=>{}
 export let mountProfileSpawn:((root:HTMLElement)=>void)|undefined
+// The lobby has no active play. Controls install the live pause check.
+export let playing=()=>false
 let resumed=false
 let ready:((message:string)=>void)|undefined
 // The start lobby calls this first, then the game takes the same account over.
-export function configurePlayerAccount(read:()=>AccountProfile,onReady?:(message:string)=>void,setNick?:(name:string,refused?:boolean)=>void,spawn?:typeof mountProfileSpawn){
+export function configurePlayerAccount(read:()=>AccountProfile,onReady?:(message:string)=>void,setNick?:(name:string,refused?:boolean)=>void,spawn?:typeof mountProfileSpawn,active?:()=>boolean){
+  if(active)playing=active
   mountProfileSpawn=spawn
   if(setNick)applyNickname=setNick
   if(!accountsEnabled)return

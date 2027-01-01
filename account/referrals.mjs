@@ -1,8 +1,9 @@
 // A link belongs to a member through a code that does not reveal the member ID.
 // One row per invited member, `<member>-ref`: memberId is the inviter, date the
-// sign-up time, ready becomes true after an hour of play.
+// sign-up time, ready becomes true after ten active minutes.
 // profile holds all play seconds and the time of the last report.
-const hour = 3600
+import {entitlement, qualifyingSeconds} from '../src/referralRewards.ts'
+import {blockedChat, sharesContact} from '../src/chatFilter.ts'
 const week = 7 * 86400000
 const referralCode = /^[a-f0-9]{10}$/
 const reportGap = 300
@@ -43,9 +44,10 @@ export async function play(store, member, seconds, now = Date.now()) {
   const row = await store.get(rowOf(member))
   if (!row) return true
   const passed = Math.max(0, (now - row.profile.at) / 1000)
-  const total = Math.round(row.profile.seconds + Math.min(seconds, reportGap, passed))
-  await store.save(rowOf(member), {kind: 'referral', memberId: row.memberId, date: row.date, ready: total >= hour,
-    profile: {seconds: total, at: now}})
+  const total = row.profile.seconds + Math.min(seconds, reportGap, passed)
+  const qualifiedAt = row.profile.qualifiedAt ?? (row.profile.seconds < qualifyingSeconds && total >= qualifyingSeconds ? now : undefined)
+  await store.save(rowOf(member), {kind: 'referral', memberId: row.memberId, date: row.date, ready: total >= qualifyingSeconds,
+    profile: {seconds: total, at: now, ...(qualifiedAt && {qualifiedAt})}})
   return false
 }
 
@@ -60,7 +62,12 @@ export async function open(store, code, shard = Math.floor(Math.random() * 8)) {
   await store.save(key, {kind: 'referral-opens', memberId: inviter, date: (row?.date ?? 0) + 1})
 }
 
-const count = rows => ({joined: rows.length, played: rows.filter(row => row.ready).length})
+export async function opened(store, code) {
+  const shards = await Promise.all(Array.from({length: 8}, (_,i) => store.get('zp-ref-opens-' + code + '-' + i)))
+  return shards.reduce((sum, row) => sum + (row?.date ?? 0), 0)
+}
+
+const count = rows => ({joined: rows.length, played: rows.filter(row => row.profile.seconds >= qualifyingSeconds).length})
 
 export async function invited(store, member) {
   return count(await store.referrals(member))
@@ -82,4 +89,53 @@ export async function report(store, now = Date.now(), limit = 30) {
   const people = await Promise.all(list.map(async ({member, ...counts}) =>
     ({nickname: (await store.get(member))?.profile?.nickname ?? '', ...counts})))
   return {total: summary(joined, opens), people}
+}
+
+// Preserve earned rewards if a friend later deletes their account. Keep the
+// balance outside the editable profile and derive grants instead of adding
+// hours on every visit. Only a play report can change the amount spent.
+const rewardKey = member => member + '-vip'
+export async function balance(store, member, played, now = Date.now()) {
+  const key = rewardKey(member)
+  const row = await store.get(key)
+  const best = Math.max(played, row?.profile.best ?? 0)
+  const {seconds, title} = entitlement(best)
+  if (!seconds) return {remaining: 0}
+  const spent = (await store.get(key + '-usage'))?.profile.spent ?? 0
+  if (best !== row?.profile.best) {
+    await store.save(key, {kind: 'referral-vip', memberId: member, profile: {best, at: row?.profile.at ?? now}})
+  }
+  return {remaining: title ? 0 : seconds - spent, title}
+}
+
+export async function spend(store, member, seconds, now = Date.now(), manual) {
+  const key = rewardKey(member)
+  const row = await store.get(key)
+  if (!row) return
+  const {best} = row.profile
+  const {spent, at} = (await store.get(key + '-usage'))?.profile ?? {spent: 0, at: row.profile.at}
+  const grant = entitlement(best)
+  if (grant.title || await manual?.()) return
+  if (spent >= grant.seconds) return 0
+  const used = Math.min(seconds, reportGap, Math.max(0, (now - at) / 1000), grant.seconds - spent)
+  if (used) await store.save(key + '-usage', {kind: 'referral-usage', memberId: member, profile: {spent: spent + used, at: now}})
+  return Math.max(0, grant.seconds - (spent + used))
+}
+
+// Only the first crossing counts. Older rows have no reliable crossing date.
+export async function leaders(store, member, now = Date.now()) {
+  const monday = Math.floor((now + 3 * 86400000) / week) * week - 3 * 86400000
+  const totals = new Map()
+  for (const {memberId, profile} of await store.referrals()) {
+    const row = totals.get(memberId) ?? {memberId, score: 0, played: 0}
+    if (profile.seconds >= qualifyingSeconds) row.played++
+    if (profile.qualifiedAt >= monday && profile.qualifiedAt <= now) row.score++
+    totals.set(memberId, row)
+  }
+  const ranked = [...totals.values()].filter(row => row.score).sort((a,b) => b.score - a.score || a.memberId.localeCompare(b.memberId))
+  const top = await Promise.all(ranked.slice(0,10).map(async ({memberId, score, played}) => {
+    const nickname = (await store.get(memberId))?.profile?.nickname || ''
+    return {nickname: nickname.includes('@') || blockedChat(nickname) || sharesContact(nickname) ? '' : nickname, score, title: entitlement(played).title}
+  }))
+  return {top, rank: ranked.findIndex(row => row.memberId === member) + 1, score: totals.get(member)?.score ?? 0}
 }

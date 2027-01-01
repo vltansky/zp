@@ -49,8 +49,8 @@ async function keys(store) {
 export const publicKey = async store => JSON.parse((await keys(store)).open)
 
 /** A signed pass that the relay checks before it shows the badge to others. */
-export async function badge(store, role, now = Date.now()) {
-  const until = now + badgeFor
+export async function badge(store, role, now = Date.now(), duration = badgeFor) {
+  const until = now + Math.min(badgeFor, Math.ceil(duration))
   const secret = await crypto.subtle.importKey('jwk', JSON.parse((await keys(store)).secret), curve, false, ['sign'])
   const sign = await crypto.subtle.sign({name: 'ECDSA', hash: 'SHA-256'}, secret, new TextEncoder().encode(badgeClaim(role, until)))
   return role + '.' + until + '.' + base64url(new Uint8Array(sign))

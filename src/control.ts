@@ -1166,7 +1166,7 @@ export class Controls{
           this.paused=!!document.querySelector('dialog[open]')
           this.last=0
         },{once:true})
-      })
+      },()=>!this.paused&&!document.getElementById('loading')&&!document.querySelector('dialog[open]'))
       el('accountMenu').onclick=()=>openPlayerAccount('menu')
     }
     const rememberCar=()=>{
@@ -1191,7 +1191,13 @@ export class Controls{
       colour.show()
     }
     unlock()
-    watchVip(unlock)
+    watchVip(()=>{
+      if(!player.ride&&locked(carIndex(player))){
+        selectCar(player,model.selectedIndex=0)
+        colour.show()
+      }
+      unlock()
+    })
     model.onchange=()=>{
       if(player.ride||locked(model.selectedIndex))model.selectedIndex=carIndex(player)
       else {

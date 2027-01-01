@@ -762,6 +762,14 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     if(link==='reconnecting')scheduleRetry(50+Math.random()*200)
   }
   document.addEventListener('visibilitychange',availability)
+  // The relay binds a verified badge to the connection. Rejoin without
+  // it when the last paid second is spent, keeping the current city.
+  window.addEventListener('zp-badge',()=>{
+    if(!own.badge&&passed&&socket){
+      stop('reconnecting',true)
+      availability()
+    }
+  })
   window.addEventListener('online',availability)
   window.addEventListener('offline',availability)
   // Clock runs independently of rendering, including when the menu covers the city
