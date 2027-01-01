@@ -92,6 +92,7 @@ export class Boats{
       const shape=boatShape(kind,far),make=(g:T.BufferGeometry,m=finish)=>{
         const mesh=new T.InstancedMesh(g,m,count(kind))
         mesh.frustumCulled=false;mesh.count=0;mesh.receiveShadow=!far
+        mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false
         mesh.name='boat-'+kind+(far?'-far':'')
         this.group.add(mesh)
         return mesh
@@ -106,8 +107,14 @@ export class Boats{
     }
     this.wakes=boatWakes(this.boats.length)
     this.lamps=navLamps(this.boats.length*4)
+    this.wakes.mesh.matrixAutoUpdate=this.wakes.mesh.matrixWorldAutoUpdate=false
+    this.lamps.matrixAutoUpdate=this.lamps.matrixWorldAutoUpdate=false
     this.group.add(this.wakes.mesh,this.lamps)
     this.group.name='river-traffic'
+    this.group.matrixAutoUpdate=this.group.matrixWorldAutoUpdate=false
+    this.group.updateMatrixWorld=function(force?:boolean){
+      if(force)T.Object3D.prototype.updateMatrixWorld.call(this,true)
+    }
   }
   // Boats stay deterministic in position. Only appearing and leaving waits
   // until the viewer is far away, so nothing vanishes in plain sight.

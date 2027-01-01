@@ -27,7 +27,9 @@ test('way 539949004 uses the visible road at each tyre and releases the old page
       assert.equal(support.bank,0)
       assert.equal(support.twist,0)
     }else assert.ok(support.twist>.014&&support.twist<=.04)
-    if(model===12)assert.ok(Math.abs(support.height-y-.07176)<.001)
+    // The long BMW and Audi sit between the passenger cars and the Boxer.
+    const long=new Map([[12,.07176],[14,.06758],[15,.06956]]).get(model)
+    if(long)assert.ok(Math.abs(support.height-y-long)<.001)
     else assert.ok(support.height>y+.05&&support.height<y+.066)
   }
   const floor=world.ground

@@ -207,6 +207,14 @@ export async function loadGame(page,{file,base,query,hash,init,frames=2,idle=fal
   return page
 }
 
+// A visitor without ?qa or inspect chooses a place and a car before the city
+// loads. Accepts what the lobby offers. Open the page with frames:false first:
+// the game draws nothing until the place is chosen.
+export async function passLobby(page){
+  await page.locator('#lobby .open .go').click()
+  await page.locator('#lobby>.go').click()
+}
+
 // Opens a new page on the game. `setup(page)` runs before navigation, for
 // routes, CDP sessions or handlers that must see the first request. Remaining
 // options go to browser.newPage (viewport, hasTouch, deviceScaleFactor...).

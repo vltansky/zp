@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {ClothStyle,Finish} from './cabinFinish.ts'
-import {faces,print,printed,type FaceStyle} from './cabinDials.ts'
+import {faces,print,printed,type Face,type FaceStyle,type Sheet} from './cabinDials.ts'
 import {box,frame,Kit,knob,pad,pipe,plate,pull,ring,sheetOf,star,type P3,type Placed,type Point} from './cabinKit.ts'
 import {black,chrome,column,dark,doorFittings,levers,pedals,rimOf,rubber,satin,seats,steel,tub,type Tub} from './cabinBody.ts'
 import type {Openings} from './cabinLight.ts'
@@ -9,15 +9,22 @@ import type {Openings} from './cabinLight.ts'
 // follow each body, measured by rays from the driver's seat. What is measured,
 // taken by eye or invented is listed in docs/car-cabins.md.
 const mix=T.MathUtils.lerp
+// Wing mirror as x, y, z, width, height and turn; `glow` lights the dials.
+type Own={sheet:Sheet;wing:readonly [number,number,number,number,number,number];glow:number;needle:number}
+const faceOf=(c:Cabin):Face=>c.own?.sheet??faces[c.style!]
 export type Cabin={
-  style:FaceStyle;cloth:ClothStyle;tub:Tub
+  // A garage car names its dials; a car with a module of its own brings them.
+  style?:FaceStyle;own?:Own;cloth:ClothStyle;tub:Tub
   // Centre of the steering wheel and its lean, and the instrument face:
   // centre, size and tilt.
   wheel:{at:P3;tilt:number;rim:number;tube:number};face:{at:P3;w:number;h:number;tilt:number}
   trim(k:Kit,prints:T.BufferGeometry[]):void
   spokes(k:Kit):void
+  // Two corners of the space that holds every rider's eyes. A cabin that gives
+  // them is built without the faces nobody can see.
+  eyes?:readonly [P3,P3]
 }
-const put=(prints:T.BufferGeometry[],w:number,h:number,region:readonly number[],[x,y,z,tilt=0,turn=0]:Placed)=>
+export const put=(prints:T.BufferGeometry[],w:number,h:number,region:readonly number[],[x,y,z,tilt=0,turn=0]:Placed)=>
   prints.push(print(w,h,region).applyMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(tilt,turn,0,'YXZ'))).translate(x,y,z))
 
 // The box that shades the dials: a hood, two cheeks and a lower lip around an
@@ -37,18 +44,18 @@ function around(k:Kit,finish:Finish,line:readonly Point[],[a,b,c,d]:readonly [nu
   k.add(finish,box(c-b,.05,back+.05-z).translate((b+c)/2,top-.032,(back+.05+z)/2))
 }
 // The mean slope of an opening, for whatever is set into it.
-const slope=([zt,yt]:Point,[zl,yl]:Point)=>-Math.atan2(zl-zt,yt-yl)
+export const slope=([zt,yt]:Point,[zl,yl]:Point)=>-Math.atan2(zl-zt,yt-yl)
 const button=(k:Kit,w:number,h:number,at:Placed)=>{k.add(satin,frame(w+.006,h+.006,.004,.005,.003),at);k.add(black,pad(w-.002,h-.002,.012,.003,.02),at)}
-const roofline=(crown:number,o:Openings,drop=.05,rise=.62)=>(x:number,z:number)=>{
+export const roofline=(crown:number,o:Openings,drop=.05,rise=.62)=>(x:number,z:number)=>{
   const front=o.screen[2]+.006+(z-o.screen[3])*rise,back=o.rear[2]+.01+(o.rear[3]-z)*.42
   return Math.min(crown,front,back)-drop*Math.pow(Math.abs(x)/o.side[2],2.6)
 }
 // The lining rolls over the frame of the windscreen down to its rubber.
-const header=(k:Kit,t:Tub,half:number,low:number,front:number)=>k.add(t.ceiling,sheetOf((u,v)=>{
+export const header=(k:Kit,t:Tub,half:number,low:number,front:number)=>k.add(t.ceiling,sheetOf((u,v)=>{
   const q=u*2-1,x=q*half,end=Math.max(t.openings.screen[3]+.05,front+.045),z=mix(front+.03*q*q,end,v),edge=low-.014*q*q
   return [x,mix(edge,t.roof(x,end)-.003,Math.sin(v*Math.PI/2)),z]
 },20,6))
-const visors=(k:Kit,t:Tub,finish:Finish,drop=.012)=>{
+export const visors=(k:Kit,t:Tub,finish:Finish,drop=.012)=>{
   const z=t.openings.screen[3]+.075
   for(const s of [-1,1]){
     k.add(finish,pad(.36,.13,.017,.008,.04),[s*.31,t.roof(.31,z)-drop-.006,z,-Math.PI/2+.34])
@@ -424,7 +431,7 @@ const moulded:Finish=[0x3d3f43,.66,0,.45],panelGrey:Finish=[0x34363a,.6,0,.6],so
 // The dashboard of the Lanos is one sculpted sheet. Its edge towards the
 // driver is a single line: a hood over the dials that sweeps down past the
 // vents into the ledge before the passenger.
-const flow=(points:readonly Point[])=>{
+export const flow=(points:readonly Point[])=>{
   const c=new T.CatmullRomCurve3(points.map(([x,y])=>new T.Vector3(x,y,0)),false,'centripetal').getPoints(120)
   return (x:number)=>{
     let i=1
@@ -577,12 +584,13 @@ export function furnish(c:Cabin,lining?:T.BufferGeometry){
   const {at,w,h,tilt}=c.face
   put(prints,w,h,[0,0,1024,384],[...at,tilt])
   // Raised rims of the round dials.
-  if(c.style==='classic'||c.style==='tavria'||c.style==='nexia')for(const d of [faces[c.style].speed,faces[c.style].rev,...(c.style==='tavria'?[{x:762,y:196,r:164}]:[])]){
+  if(c.style==='classic'||c.style==='tavria'||c.style==='nexia')for(const d of [faceOf(c).speed,faceOf(c).rev,...(c.style==='tavria'?[{x:762,y:196,r:164}]:[])]){
     if(!d)continue
     const dy=(.5-d.y/384)*h
     kit.add(satin,ring((d.r+9)*w/1024,.0022,8,48),[at[0]+(d.x/1024-.5)*w,at[1]+dy*Math.cos(tilt),at[2]+dy*Math.sin(tilt)+.001,tilt])
   }
+  if(c.eyes)kit.faced(...c.eyes)
   const wheel=new Kit()
   c.spokes(wheel)
-  return {solid:kit.build(),wheel:wheel.build(c.wheel.at[1]),prints,face:faces[c.style]}
+  return {solid:kit.build(),wheel:wheel.build(c.wheel.at[1]),prints,face:faceOf(c)}
 }

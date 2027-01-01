@@ -230,3 +230,23 @@ test('the new school gates reach a single courtyard door and the Elint posts are
     }
   }
 })
+
+test('the sixteen Renesans buildings share four levels and light walls, excluding the club house',()=>{
+  for(const w of [world,packedWorld.world]){
+    const houses=w.city.buildings.filter(b=>b.name?.startsWith('ЖК Ренесанс (буд '))
+    assert.equal(houses.length,16)
+    for(const b of houses){
+      const s=buildingStyle(b)
+      assert.equal(b.number,'27')
+      assert.equal(s.levels,4)
+      assert.equal(s.brick,false)
+      assert.equal(s.tiled,false)
+      assert.equal(s.tint,0xeee6d7)
+      assert.equal(b.roof,'gabled')
+      assert.deepEqual(b.p,city.buildings.find(q=>q.id===b.id)?.p)
+    }
+    const club=w.city.buildings.find(b=>b.id===1222461781)!
+    assert.equal(club.levels,6)
+    assert.notEqual(club.colour,'#eee6d7')
+  }
+})

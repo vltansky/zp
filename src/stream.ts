@@ -62,7 +62,7 @@ const pagesBelow=135,pagesReach=190
 // blocks together all the way up would make the opening the slowest part.
 const handover=70
 export class District{
-  readonly damage=new DamageScene(()=>{this.shadowRevision++;this.refreshLights()})
+  readonly damage=new DamageScene(()=>{this.shadowRevision++;this.nearShadowRevision++;this.refreshLights()})
   readonly crownArrivals=new CrownArrivals()
   lamps:T.Vector3[]=[]
   // Every lit head in the loaded pages, as lampGrid.ts reads them.
@@ -70,6 +70,9 @@ export class District{
   crowns:readonly FineTree[]=[]
   porches:PorchLamp[]=[]
   shadowRevision=0
+  // Tracks only shadow-casting changes inside near-sun reach so distant lod=2
+  // streaming does not rebuild the static near ShadowCache every frame.
+  nearShadowRevision=0
   pages=new Map<number,Page>()
   queue:Request[]=[]
   last=''
@@ -149,6 +152,14 @@ export class District{
   get mapPending(){return this.map?.pending??0}
   // Moves with every change of shadow casters, pages and map blocks alike.
   get casters(){return this.shadowRevision+(this.map?.revision??0)}
+  // Moves only when casters inside near-sun range change.
+  get nearCasters(){return this.nearShadowRevision+(this.map?.revision??0)}
+  private affectsNearShadow(i:number,j:number,lod:Lod,architecture:Lod){
+    if(this.overlookStreet)return true
+    if(lod>=2&&architecture>=2)return false
+    // Max near shadow frustum is 88 m + 16 m snap margin; 130 m is strictly conservative.
+    return rectDistance(this.here[0],this.here[1],i,j)<=130
+  }
   private rest(on:boolean){
     if(this.resting===on)return
     this.resting=on
@@ -156,6 +167,7 @@ export class District{
     this.skyline?.show(!on)
     if(!on)for(const page of this.pages.values())page.group.visible=true
     this.shadowRevision++
+    this.nearShadowRevision++
   }
   private updateMap(map:MapLayer,camera:T.PerspectiveCamera,focus:T.Vector3,quality:number,flying:boolean,landing:boolean){
     const height=camera.position.y-focus.y
@@ -167,7 +179,7 @@ export class District{
     this.filling=true
     if(this.lifted)for(const [k,page] of this.pages){
       const i=Math.round(k/65536),visible=close&&page.lod<2&&rectDistance(focus.x,focus.z,i,k-i*65536)<pagesReach
-      if(page.group.visible!==visible){page.group.visible=visible;this.shadowRevision++}
+      if(page.group.visible!==visible){page.group.visible=visible;this.shadowRevision++;this.nearShadowRevision++}
     }
     const shown=(k:number)=>!!this.pages.get(k)?.group.visible
     map.streets=this.lifted?[]:this.pages.keys()
@@ -299,7 +311,7 @@ export class District{
         if(this.overlookTarget?.has(k))continue
         const page=this.pages.get(k)
         if(!page)continue
-        release(page);this.pages.delete(k);this.shadowRevision++
+        release(page);this.pages.delete(k);this.shadowRevision++;this.nearShadowRevision++
       }
       this.overlookShown=this.overlookTarget
       this.refreshLights()
@@ -309,7 +321,12 @@ export class District{
   private schedule({keep,queue,ahead}:ReturnType<typeof select>){
     this.queue=queue
     this.ahead=ahead
-    for(const [k,page] of this.pages)if(!keep.has(k)){release(page,this.retired);this.pages.delete(k);this.shadowRevision++}
+    for(const [k,page] of this.pages)if(!keep.has(k)){
+      const i=Math.round(k/65536),j=k-i*65536
+      const near=this.affectsNearShadow(i,j,page.lod,page.architecture)
+      release(page,this.retired);this.pages.delete(k);this.shadowRevision++
+      if(near)this.nearShadowRevision++
+    }
     this.refreshLights()
     // Preserve partially assembled street furniture across camera turns, but
     // never publish an obsolete LOD or a tile from the previous destination.
@@ -424,6 +441,8 @@ export class District{
     this.pages.set(k,page)
     this.scene.add(page.group)
     this.shadowRevision++
+    if(this.affectsNearShadow(request.i,request.j,page.lod,page.architecture)||
+      old&&this.affectsNearShadow(request.i,request.j,old.lod,old.architecture))this.nearShadowRevision++
     this.queue.splice(this.queue.indexOf(request),1)
   }
   // Fill the route while stopped too. Otherwise pulling away immediately

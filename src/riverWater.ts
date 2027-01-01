@@ -24,6 +24,8 @@ export const riverLight={value:new Float32Array(4)}
 export const riverSun={value:new Float32Array([0,1,0,0])}
 // rgb: linear sun colour; a: low-sun elevation factor peaking at sunrise/sunset.
 export const riverSunColor={value:new Float32Array([1,1,1,0])}
+// Four angles to a vector: GLSL gives every element of a float array a whole
+// one, and the ground has only 224 on many phones.
 export const bankAngles={value:new Float32Array(128)}
 // Beyond this radius only the horizon is guaranteed to render water.
 // Its depth carries no reflection tag, so local reflections must end here.
@@ -83,7 +85,8 @@ export function evaluateSunGlitter(
 }
 
 export const riverWater=`
-uniform float bankAngles[${bankAngles.value.length}];
+uniform vec4 bankAngles[${bankAngles.value.length/4}];
+float bankAngle(int i){return bankAngles[i>>2][i&3];}
 uniform vec4 riverSun;
 ${shellReflection}
 uniform vec4 riverSunColor;
@@ -115,7 +118,7 @@ float bankReflection(vec2 direction,float rise){
   float bins=float(${bankAngles.value.length});
   float index=fract(atan(direction.y,direction.x)*.159154943+1.)*bins;
   int i=int(index);
-  float ridge=mix(bankAngles[i],bankAngles[(i+1)%${bankAngles.value.length}],fract(index));
+  float ridge=mix(bankAngle(i),bankAngle((i+1)%${bankAngles.value.length}),fract(index));
   return smoothstep(0.,.016,ridge)*(1.-smoothstep(ridge-.018,ridge+.018,rise));
 }
 

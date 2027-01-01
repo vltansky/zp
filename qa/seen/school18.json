@@ -1,0 +1,13 @@
+{
+ "batch": "school18",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "https://18zppochshkola.blogspot.com/p/blog-page_75.html",
+ "rights": "Observation only, no images stored.",
+ "captured": "2027-01",
+ "note": "Місяць перевірки архіву школи, дата знімка невідома. docs/places/school18.md",
+ "items": [
+  {"way":163207055,"fact":"levels","value":2,"note":"Два ряди вікон під карнизом, над входом фронтон."},
+  {"way":163207055,"fact":"wall","value":"brick","note":"Світло-сіра цегла, бузкове обрамлення головних дверей."}
+ ]
+}

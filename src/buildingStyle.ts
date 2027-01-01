@@ -47,7 +47,13 @@ const avenueTones=new Map([
 // these keep the generated doors and the residential window grid.
 // 149, 151, 186-А: buff ceramic ashlar of the Vegman ensemble (2013–2015 photos).
 // 24/41: four storeys with the tower.
-const photographed=new Map<number,[number,number,number]>([
+// A storey count alone keeps the usual rise and the surveyed wall below.
+const photographed=new Map<number,[number,number,number]|[number]>([
+  [476436605,[1,3.16,0x805d48]], // Кафе на Чарівній, 64. docs/places/charivna-44.md
+  [303929126,[4]], // Пожежне депо, docs/places/fire-hall.md
+  [311086578,[2,3.44,0xd4d1c5]], // Історична, 49-А. See docs/places/istorychna-fok.md.
+  [311086772,[1]], // Один високий торговий зал (docs/places/maiborody-shop.md)
+  [311086360,[5]], // Республіканська, 88 (docs/places/respublikanska-88.md)
   // Shkilna 6 and Ukrainska 37. Twelve storeys each, estimated rise
   // and pale finish from the 2016 corner view. docs/places/shkilna-towers.md
   [154244035,[12,3.05,0xc9c2b2]],[154244046,[12,3.05,0xc9c2b2]],
@@ -86,13 +92,17 @@ const blockTones:Record<BlockWall,number[]>={
 }
 const wallTones=new Map([[122371491,0xaebfc0],[47497174,0xa9bcc2],[164356368,0xb9ae94],[91234927,0xbcc3cb],[91234924,0xb28d70],[60908532,0xb8a88f],[60908551,0xc6b491],[163559971,0xb4b1af],[60905928,0xc0ae92],
   [112577408,0xd2c5a9],[112577456,0xb2b2ae],[118587483,0xd2c6ac],[161851491,0xe2ada5],
-  [112787644,0xdbc392]])
+  [163207061,0xc3c0b7],
+  [311086279,0xb6a18a],[893126049,0xb6a18a],
+  [311086518,0xc6b499],[311086646,0xc6b499],[311086705,0xc9bba1],
+  [734622855,0xbb8263],[112787644,0xdbc392]])
 const borodynskyiSeries=new Set(borodynskyiPanels)
 export const photographedWall=new Map<number,BlockWall>([
   ...kosmosWalls,
   [161851491,'render'], // Моторобудівників, 64 (docs/places/motorobudivnykiv-64.md)
   [98942005,'brick'], // Запорізького Козацтва, 17-А (docs/places/baburka.md)
   [115330947,'brick'], // Центральний, 22-А (docs/places/centralnyi-towers.md)
+  [163207061,'brick'], // Дитсадок на Краківській
   [163207059,'brick'], // Академіка Муравченка, 7, building record in docs/places/muravchenka.md
   [60908532,'brick'],[60908551,'brick'],[164033423,'brick'],[353755043,'brick'],[164372298,'brick'],
   [168892931,'brick'],[60905928,'brick'],[195056896,'brick'],[163559971,'render'],[335257865,'panel'],[154151739,'panel'],
@@ -103,14 +113,25 @@ export const photographedWall=new Map<number,BlockWall>([
   // Painted panels on Peremohy 49 and 55, cream render on Honcharenka 27.
   [122371491,'panel'],[47497174,'panel'],[164356368,'render'],
   // Rekordna 26-А is a bare brick works, 26-Г offices in grey cladding cassettes.
+  [303929126,'brick'], // Високий корпус над депо
+  [112049990,'render'], // АТБ біля бульвару Будівельників
+  [311086772,'brick'], // Крамниця біля Вроцлавської
+  [311086279,'brick'],[893126049,'brick'], // Історична, 40 (docs/places/istorychna-40.md)
+  [311086781,'panel'],[311086518,'brick'],[311086646,'brick'],[311086705,'brick'], // Платона Майбороди
   [91234924,'brick'],[91234927,'panel'],
   // Blocks from countedFloors.ts, bare brick on the same panoramas.
+  [117092392,'brick'], // Патріотична, 82
   [1453778289,'brick'],[91234453,'brick'],[112577420,'brick'],[143232562,'brick'],[143232568,'brick'],
   [60905870,'brick'],[164033455,'brick'],[196972946,'brick'],[165613417,'brick'],[60905824,'brick'],[60905900,'brick'],
   [60905914,'brick'],[164425767,'brick'],[353766678,'brick'],[279454653,'brick'],[60905942,'render'],
   // Honcharenka 10 and 10-А, Zhabotynskoho 13 and the block behind the
   // two-storey shops on Sobornyi. See docs/places/sobornyi-depth.md.
   [112577408,'brick'],[112577456,'render'],[118587483,'brick'],[60908593,'panel'],
+  [283632961,'render'], // Санктуарій на Заводській
+  [163207055,'brick'], // Школа фізичної культури №18
+  [311086360,'panel'], // Республіканська, 88
+  [734622855,'brick'], // Поштова, 119 (docs/places/poshtova-119.md)
+  [143232593,'panel'],[529210791,'panel'], // Козача, 47 і 49 (docs/places/kozacha.md)
   [112787644,'panel'], // Новокузнецька, 21 (docs/places/pisky.md)
   // Kosmichna 98 over the cellar cafe of issue #246, and its neighbour 100.
   [195056869,'brick'],[195056695,'brick']
@@ -209,7 +230,7 @@ export function buildingStyle(building:Building){
   // Fitted paint keeps its own wall unless a photograph names it: a corner in places/ may add only a tone.
   // Everything else follows the 2016 count.
   const block=levels===9&&borodynskyiSeries.has(id)&&!building.material&&!building.colour?'panel':
-    profile||heritage||survey||seen||building.material||building.colour&&!photographedWall.has(id)||street||academy||school||finish||
+    profile||heritage||survey||seen?.length===3||building.material||building.colour&&!photographedWall.has(id)||street||academy||school||finish||
     avenueTones.has(id)||id===52500958||id===steelId||type!=='apartments'&&!central&&!photographedWall.has(id)||renderZone(building)&&!photographedWall.has(id)?undefined:blockWall(building,levels,central,central&&type==='yes')
   const brick=made?.[1]??finish?.brick??(building.material?undefined:street?.brick)??(heritage&&!building.material?heritage[4]==='brick':id===164367202||id===164367169||id===164367174||academy||!!survey||id===60908530||id===475603812||id===118587485||id===118587612||id===118587605||id===47497166||!profile&&(building.material==='brick'||!building.material&&(block?block==='brick':hash(id+56)>.77)))
   const steel=id===steelId

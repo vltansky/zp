@@ -1,21 +1,21 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {InstancedMesh,Matrix4} from 'three'
-import {flashing,indicator,lampFits,lampSlots,trafficLamps} from '../src/trafficLamps.ts'
+import {flashing,indicator,lampFits,lampSlots,reversing,trafficLamps} from '../src/trafficLamps.ts'
 import {rainfall,snowfall} from '../src/wetness.ts'
 import type {Motorist} from '../src/traffic.ts'
 
 // Half body widths without mirrors and body lengths from the fitted models.
-const half=[.85,.88,.82,.95,.88,.89,.945,.75,.7,.84,.855,.87,.965,.41],length=[4.19,4.02,3.72,4.25,4.13,4.09,4.5,3.77,3.33,4.24,4.31,4.46,4.92,2.022]
+const half=[.85,.88,.82,.95,.88,.89,.945,.75,.7,.84,.855,.87,.965,.41,.9,.945],length=[4.19,4.02,3.72,4.25,4.13,4.09,4.5,3.77,3.33,4.24,4.31,4.46,4.92,2.022,4.784,4.928]
 
-test('every traffic model and the ZAZ-965 and the Lanos have lenses on its own bumpers and wings', ()=>{
-  assert.equal(lampFits.length,14)
-  lampFits.forEach(({head,front,tail,back,stop},k)=>{
-    for(const [x,y,z,w,h,round] of [head,front,...tail,back,...stop?[stop]:[]]){
+test('every traffic model and the ZAZ-965 and the Lanos and the VIP saloons have lenses on its own bumpers and wings', ()=>{
+  assert.equal(lampFits.length,16)
+  lampFits.forEach(({head,front,tail,back,stop,reverse},k)=>{
+    for(const [x,y,z,w,h,round] of [head,front,...tail,back,...stop?[stop]:[],...reverse?[reverse]:[]]){
       assert.ok(Math.abs(x)<=length[k]/2+.02,`model ${k} lens ahead of the body at ${x}`)
-      // Wrapped corner lenses sit back. High stop lamps sit under the rear
+      // Wrapped corner lenses sit back, 39 cm on the Aveo, 43 cm on the Audi. High stop lamps sit under the rear
       // glass or in the roof lip.
-      assert.ok(Math.abs(x)>length[k]/2-(y>.95?1.2:.35),`model ${k} lens sunk into the body at ${x}`)
+      assert.ok(Math.abs(x)>length[k]/2-(y>.95?1.2:.43),`model ${k} lens sunk into the body at ${x}`)
       assert.ok(z+w/2<=half[k]+.01,`model ${k} lens beyond the wing at ${z}`)
       assert.ok(y-h/2>.3&&y+h/2<1.4&&round>=2,`model ${k} lens at ${y}`)
     }
@@ -43,11 +43,12 @@ test('raked lamps lean back with the wing on both sides', ()=>{
 })
 
 test('unlit glass and every halo fit the per-car lamp slots', ()=>{
-  for(const {tail,stop} of lampFits){
+  for(const {tail,stop,reverse} of lampFits){
     // Every lens is staged unlit too; halos: heads, tails, one indicator
     // side front and back, and the high stop lamp.
     const lenses=2*(3+tail.length)+(stop?1:0),halos=2+2*tail.length+2+(stop?1:0)
-    assert.ok(lenses+halos<=lampSlots,`${lenses}+${halos} lamps for ${lampSlots} slots`)
+    const backing=reverse?4:0
+    assert.ok(lenses+halos+backing<=lampSlots,`${lenses}+${halos} lamps for ${lampSlots} slots`)
   }
 })
 
@@ -88,6 +89,26 @@ test('the lamp shader has per-instance colour before the first vehicle is staged
   assert.equal(batches.length,1)
   assert.equal(batches[0].count,0)
   assert.equal(batches[0].instanceColor?.count,lampSlots)
+})
+
+test('a car rolling back lights a white lamp on each side, and only then',()=>{
+  const staged:{kind:number;halo:number;x:number;side:number;color:number[]}[]=[]
+  const draw=trafficLamps((g,m,n)=>new InstancedMesh(g,m,n),(_,{elements:e},c)=>{
+    if(e[11]===0&&e[12]<0)staged.push({kind:e[11],halo:e[7],x:e[12],side:Math.sign(e[14]),color:c.toArray()})
+  })
+  lampFits.forEach((fit,k)=>{
+    for(const speed of [0,-.1,8]){
+      draw(pose,k,0,false,0,false,false,reversing(speed))
+      assert.equal(staged.length,0,`model ${k} at ${speed} m/s`)
+    }
+    draw(pose,k,0,false,0,false,false,reversing(-2))
+    // By day too: a lens and a halo per side, bright and close to neutral.
+    assert.equal(staged.length,fit.reverse?4:0,`model ${k}`)
+    for(const side of fit.reverse?[-1,1]:[])assert.equal(staged.filter(l=>l.side===side).length,2)
+    for(const {color:[r,,b]} of staged)assert.ok(r>1.5&&b>.8*r,`model ${k} colour`)
+    staged.length=0
+  })
+  for(const k of [0,1,2,3,7,9,14,15])assert.ok(lampFits[k].reverse,`player model ${k}`)
 })
 
 test('precipitation lights the daytime headlights without adding brake or indicator halos',()=>{

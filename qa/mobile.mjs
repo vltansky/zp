@@ -116,6 +116,15 @@ try{
         await fingers(page,session,[[1,await centre(page),[-50,0]],[2,pedal,[0,0]]],3,8)
         assert.ok((await state(page)).speed>drove.speed,'nitro accelerates while steering sideways')
         assert.equal(await page.evaluate(()=>sim.ui.keys.has('Nitro')),false)
+        await page.evaluate(()=>{sim.player.speed=0})
+        // Read the speed under the thumb: the car coasts to a stop after release.
+        const [px,py]=await centre(page),pull=dy=>[{id:1,x:px,y:py+dy}]
+        await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:pull(0)})
+        await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:pull(50)})
+        await frames(page,30)
+        report.reverse=(await state(page)).speed
+        await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+        assert.ok(report.reverse<-1,'pulling the stick down reverses')
         await page.evaluate(()=>{delete sim.replay.step})
         await home(page)
         await page.waitForFunction(()=>!sim.player.drive)

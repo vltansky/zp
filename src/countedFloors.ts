@@ -6,9 +6,16 @@ import {borodynskyiCounts} from './borodynskyiPanels.ts'
 // hidden and what stays open are in docs/floor-guess.md.
 export const countedFloors=new Map<number,number>([
   ...borodynskyiCounts.map(id=>[id,9] as const),
+  [300598215,5], // ТРЦ Аврора, public floors excluding the plant level (docs/places/aurora.md)
+  [117092392,13], // Патріотична, 82 (docs/places/patriotychna-82.md)
   [1453778289,4], // Жаботинського, 20
+  [311086279,5],[893126049,5], // Історична, 40, one roof (docs/places/istorychna-40.md)
+  [311086484,9], // Історична, 38-А (docs/places/istorychna-38.md)
+  [311086781,9],[311086518,10],[311086646,10],[311086705,1], // Платона Майбороди (docs/places/maiborody.md)
   [515730679,4],  // 19, in the yard behind Жаботинського, 17 and 21
   [87141813,4],   // Незалежної України, 60-Б
+  [163207061,2], // Дитсадок на Краківській, docs/places/krakivska.md
+  [163207055,2], // Школа фізичної культури №18 (docs/places/school18.md)
   [91234453,5],   // бульвар Шевченка, 42
   [475603812,4],  // Південне шосе, 72, on the 2011 panorama
   [60908530,5],   // the main post office
@@ -29,9 +36,20 @@ export const countedFloors=new Map<number,number>([
   [353766678,3],  // Дніпровська, 45
   [353774286,2],  // 73, the hall with the domed turret
   [279454653,5],  // Соборний, 42/24
+  [445049845,1],  // Підкова, Павло-Кічкас (docs/places/kichkas-stop.md)
   [191695960,12], // Тбіліська, 25 (docs/places/tbiliska-25.md)
+  [214149935,9], // Привокзальна, 7 (docs/places/pryvokzalna-7.md)
+  [143232593,9],[529210791,9], // Козача, 47 і 49 (docs/places/kozacha.md)
+  [311086621,9], // Павлокічкаська, 31 (docs/places/pavlokichkaska.md)
+  [311086234,9],[311086429,5], // Радіаторна, 50 і 48 (docs/places/radiatorna.md)
+  // Квартал біля Перспективної (docs/places/perspektyvna-houses.md).
+  [311086312,2],[311086478,2],[311086590,2],[311086507,2],[311086344,2],
+  [530772047,9],[311086423,9],[1384451691,9], // Аматорська, 52, 50 та Компресорна, 28-А (docs/places/amatorska.md)
   // One shop row and three residential wings behind it, docs/places/charivna-44.md.
   [476437850,1],[476437853,9],[476437854,9],[476437852,9],
+  [840153305,1], // Чарівна, 145-В (docs/places/charivna-44.md)
+  [293586308,1], // Чарівна, 129 (docs/places/charivna-44.md)
+  [516995484,2], // Чарівна, 52-А (docs/places/charivna-44.md)
   [476437856,14], // Чарівна, 52 (docs/places/charivna-52.md)
   [355061496,3],  // Червона, 22 (docs/places/chervona-22.md)
   [163207059,4],  // Академіка Муравченка, 7 (docs/places/muravchenka.md)

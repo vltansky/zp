@@ -20,6 +20,7 @@ import {completeWarmup,uniforms} from './warmScene.ts'
 import {startup,chosen,progress,failed,land} from './startup.ts'
 import {clubMemory} from './clubMemory.ts'
 import {doorPlay} from './doorPlay.ts'
+import {drawnDoors} from './doorsteps.ts'
 import {basinReflections} from './poolMirror.ts'
 import {advanceWind,leafArraysReady,startLeafNormals} from './foliage.ts'
 import {telemetry} from './telemetry.ts'
@@ -77,6 +78,8 @@ import {localColor,localNormal} from './surfaceLayers.ts'
 import {optics} from './optics.ts'
 import {local} from './localExposure.ts'
 import {parseView} from './photoView.ts'
+import {cityDay} from './cityDay/mode.ts'
+import {fairHint} from './cityDay/hint.ts'
 import {seasonSpot,winter} from './season.ts'
 import {askSpawn,facing,playsSolo} from './spawnStreets.ts'
 import {watchReleases} from './newRelease.ts'
@@ -91,6 +94,7 @@ import {Pastimes} from './pastimes/index.ts'
 import {goalBeacon} from './goalBeacon.ts'
 import {arrivalPlace,townPortals} from './portal/index.ts'
 import {cabinView,inCabin} from './cabinView.ts'
+import {rushAt} from './speedView.ts'
 import {walker,preloadWalker} from './walker.ts'
 import {cafeDrink} from './cafeDrink.ts'
 import {smokeBreak} from './smokeBreak.ts'
@@ -237,6 +241,7 @@ async function start(){
   const shaders=programReady(renderer,scene,undefined,mobileFast?200:0)
   if(gentle)await resumeLater()
   const sky=new Atmosphere(scene,Math.min(renderer.capabilities.maxTextureSize,device.shadowMapSize)),district=new District(world,scene,groundQueue,renderer.extensions.has('WEBGL_multi_draw')),player=new Player(world)
+  drawnDoors.lists=()=>district.doors()
   player.sport=true
   district.overview(renderer,mesh=>optic.compileAsync(mesh,sky.quality))
   const bounce=new BounceLight(groundQueue)
@@ -355,7 +360,7 @@ async function start(){
   const farSlots=farBudget(device,2,recovering).cars
   if(fullGarage&&pedestrian){
     if(gentle)await resumeLater()
-    const assembly=fleetSteps(world,traffic,fullGarage.classic,pedestrian.riders,fullGarage.models,fullGarage.buses,road,trams,fullGarage.tram,vehicleGlass)
+    const assembly=fleetSteps(world,traffic,fullGarage.classic,pedestrian.riders,fullGarage.models,fullGarage.aveo,fullGarage.buses,road,trams,fullGarage.tram,vehicleGlass)
     fleet=gentle?await buildFleet(VehicleWorker,async()=>handoff?inSlices(assembly):finish(assembly)):finish(assembly)
     if(farSlots)farCars=finish(farTraffic(world,traffic.lanes,farSlots))
     fleetGroup.add(fleet.group)
@@ -624,7 +629,7 @@ async function start(){
   }else{
     jump(boot,view)
     if(!walk&&!view&&opening){
-      if(personal?.drive===false||player.toggle('opening'))player.protection.spawn()
+      if(personal?.drive===false||seasonSpot?.foot||player.toggle('opening'))player.protection.spawn()
       if(directStart){
         progress(90)
         await district.warmStart(player,sky.quality)
@@ -711,6 +716,7 @@ async function start(){
     pedestrian?.resetHeading(yaw)
   },o=>optic.compileAsync(o,sky.quality))
   const celebrate=newYear?.spectators(world,foot.cast,scene)
+  const visitors=cityDay?(await import('./cityDay/people.ts')).visitors(world,foot):undefined
   ui.onCityJoin=()=>fireworks?.welcome()
   ui.pictureLost=lost
   ui.onFireworksClock=now=>fireworks?.sync(now)
@@ -731,9 +737,12 @@ async function start(){
   const portals=townPortals(ui,calm,()=>games.running)
   let finds:ReturnType<typeof import('./discover/index.ts').discover>|undefined
   const pin=goalBeacon(scene,world,calm,group=>optic.compileAsync(group,sky.quality))
-  const pastimes=new Pastimes(ui,{foot,carAt:(x,z,y)=>traffic.carAt(x,z,.03,undefined,y),still:{world,obstacle:scenery},compile:g=>optic.compileAsync(g,sky.quality),cars:()=>fleet&&garageFleet.choices,
+  const fairThings=new T.Group(),fairPlay=cityDay?new (await import('./cityDay/play.ts')).FairPlay(ui,fairThings,foot,g=>optic.compileAsync(g,sky.quality)):undefined
+  const pastimes=new Pastimes(ui,{foot,fair:fairPlay,carAt:(x,z,y)=>traffic.carAt(x,z,.03,undefined,y),still:{world,obstacle:scenery},compile:g=>optic.compileAsync(g,sky.quality),cars:()=>fleet&&garageFleet.choices,
     party,fireworks:p=>fireworks?.deed(p)??party?.deed(p),traffic:(x,y,z)=>y-world.ground(x,z,y)<2.4&&(traffic.obstacle(x,z,.03,undefined,y)||trams.obstacle(x,z,.03))})
+  pastimes.group.add(fairThings)
   scene.add(pastimes.group)
+  const hintFair=fairHint(ui,()=>ui.paused||ui.photo.active||games.running||ui.overlook.active||document.body.classList.contains('clean')||!!document.getElementById('loading'))
   // Everything else in the scene is static between streaming updates.
   // Boats follow the wall clock, so everyone sees the same river. Fixed
   // captures freeze them and other QA runs start from zero.
@@ -745,6 +754,8 @@ async function start(){
     complete:(x,z,r)=>district.paged(x,z,r)&&landmarkStream.settled(x,z,r)})
   let gestures:ReturnType<typeof gesturePose>|undefined
   let throwing:ReturnType<typeof stoneArm>|undefined
+  // ?matchday: the full-stadium prototype, loaded once the walker exists.
+  let matchday:import('./matchday/index.ts').Matchday|undefined,matchdayWanted=params.has('matchday')
   const swimmers=swimScene(vessels.group,ui,g=>optic.compileAsync(g,sky.quality))
   const sessionGroup=new T.Group()
   scene.add(sessionGroup)
@@ -770,7 +781,7 @@ async function start(){
     await resumeLater()
     fitDriver(garageFleet.choices,ped.riders)
     if(mobileFast)await resumeLater()
-    const assembly=fleetSteps(world,traffic,rest.classic,ped.riders,rest.models,rest.buses,road,trams,rest.tram,vehicleGlass)
+    const assembly=fleetSteps(world,traffic,rest.classic,ped.riders,rest.models,rest.aveo,rest.buses,road,trams,rest.tram,vehicleGlass)
     const built=await buildFleet(VehicleWorker,()=>inSlices(assembly))
     if(mobileFast)await resumeLater()
     const far=farSlots?await inSlices(farTraffic(world,traffic.lanes,farSlots)):undefined
@@ -931,7 +942,7 @@ async function start(){
   // The frame that opens the city. While life is pending only two are drawn.
   let opens=life?Infinity:2
   if(!params.has('qa')&&!reference)trackPlayerStats(()=>{
-    if(frames<opens||menu.open||ui.paused||ui.overlook.active||ui.photo.active||lost())return
+    if(frames<opens||menu.open||ui.paused||ui.overlook.active||ui.photo.active||ui.away?.()||lost())return
     const driving=player.drive&&!player.trip&&!player.borrowed?.bus&&!vessels.active&&!ui.rides?.seat
     return {x:player.x,z:player.z,cut:cameraCut,car:driving?garageNames[carIndex(player)]??'':''}
   })
@@ -1017,7 +1028,7 @@ async function start(){
     // the neighbourhood: play then starts on a complete view.
     if(menu.open&&!ui.overlook.active&&frames>=2){
       whole=true
-      telemetry?.flush();district.load(12)
+      district.load(12)
       landmarkStream.load(p.x,p.z,landmarkReach(Math.max(71,cam.fov)),4,250)
       freezeLandmarks()
       requestAnimationFrame(render);return
@@ -1140,11 +1151,12 @@ async function start(){
       if(!ui.traffic&&!ui.paused&&!referenceCapture)world.signals.time=(world.signals.time+dt)%period
       signalTime.value=world.signals.time
     }
-    const dynamicChase=!ui.touch&&!ui.steady&&!still&&!inCabin(p,false)
+    const speedChase=!ui.steady&&!still&&!inCabin(p,false),dynamicChase=speedChase&&!ui.touch
     if(!ui.paused)ui.gesture.frame(p,now,!!ui.smoke?.lit||!!pastimes.inHand)
     const tilt=p.drive?clamp((world.ground(p.x+Math.sin(p.yaw)*2,p.z-Math.cos(p.yaw)*2,p.y,true)-p.y)/2,-.21,.21):0
     if(!overlook&&!photo.active)streetObscured=vessels.craft?.view(cam,p,ui.paused?0:dt)||games.look(dt,
-      swimCamera(cam,p,ui.paused?0:dt,frameCamera(p,referenceCapture||reference,ui.paused?0:dt,!!traffic.worn,dynamicChase)))
+      swimCamera(cam,p,ui.paused?0:dt,frameCamera(p,referenceCapture||reference,ui.paused?0:dt,!!traffic.worn,speedChase,ui.touch)))
+    if(matchday&&!overlook&&!photo.active&&matchday.chase(cam,p))streetObscured=false
     showroom.setActive(ui.arrivalOpen()&&p.drive&&!overlook&&!photo.active&&!games.running)
     const showingCar=!overlook&&!photo.active&&showroom.frame(cam,p,dt)
     const obscured=showingCar?false:overlook?overlook.nearStreet&&streetObscured:photo.active?!!p.trip||!!vessels.active||!p.drive&&photo.inside(p):streetObscured
@@ -1167,8 +1179,17 @@ async function start(){
     gestures?.restore()
     throwing?.restore()
     smokes.restore()
+    matchday?.restore()
     pedestrian?.frame(p,!obscured&&!p.trip,photo.active?0:dt,p.x-x,p.z-z,drink)
     smokes.frame(pedestrian??gestureModel,ui.paused||photo.active?0:dt,!!overlook,p.x-x,p.z-z)
+    if(matchdayWanted&&pedestrian){
+      matchdayWanted=false
+      const walker=pedestrian
+      void import('./matchday/index.ts').then(m=>{matchday=m.matchday({scene,renderer,walker,parent:armsGroup,pastimes,calm,stats})})
+        .catch(error=>console.warn('Matchday did not load',error))
+    }
+    matchday?.frame(ui.paused?0:dt,cam,p)
+    if(!overlook&&!photo.active)matchday?.hold(cam,p)
     const stone=ui.pebble
     if(!ui.paused)stone.tick(dt)
     if(!ui.paused)pastimes.frame(dt,now,cam)
@@ -1181,6 +1202,8 @@ async function start(){
       gestures??=gesturePose(pedestrian.body)
       gestures.apply(ui.gesture.move,ui.paused?0:dt)
     }
+    fairPlay?.frame(ui.paused?0:dt,now)
+    hintFair(dt)
     party?.frame(pedestrian?.body)
     const crashFx=!calm&&!sky.reduced&&sky.quality>0&&!photo.active&&!overlook
     tracks.update(p,ui.paused?0:dt,slippery(sky.weather))
@@ -1188,6 +1211,7 @@ async function start(){
     newYear?.frame(now*.001,cam.position,district.heads)
     fireworks?.frame(ui.paused,cam.position,dt)
     if(fireworks)celebrate?.(cam.position,ui.paused?0:dt,fireworks.gathering,fireworks.looking,winter||holiday)
+    visitors?.(cam,p,ui.paused?0:dt)
     drifts?.frame(cam.position)
     fluff?.frame(cam.position,p,traffic.cars,breeze&&!calm?dt:0,ui.poplarFluff,sky.light,sky.dir,canvas.height,breeze?dt:0)
     frost?.frame(p,ui.paused||photo.active?0:dt,Math.hypot(p.x-x,p.z-z),pedestrian?.heading??p.yaw,sky.light,!!pedestrian?.body.visible,foot.people,traffic.cars)
@@ -1208,14 +1232,14 @@ async function start(){
     updateLampGrid(district.heads,cam.position.x,cam.position.z)
     showFineCrowns(referenceCapture?1:dt)
     sky.frame(cam.position,now*.001,p,tilt,newYear?.lamps(district.lamps,cam.position)??district.lamps,district.casters+landmarkStream.casters,
-      !!vessels.active||!!pedestrian?.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0||trams.trams.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length,breeze,cam.fov,mapFocus)
+      !!vessels.active||!!pedestrian?.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0||trams.trams.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length,breeze,cam.fov,mapFocus,district.nearCasters+landmarkStream.casters)
     // The close sun fades out 80 m from the eye. Redraw its map for the street.
     if(mapHeight>90)sky.sun.shadow.needsUpdate=false
     else if(wasHigh)sky.sun.shadow.needsUpdate=sky.sun.castShadow
     wasHigh=mapHeight>90
     partLimit.value=photo.active||overlook?0:budget.relief.parts
     optic.motion.start()
-    const motion=!device.mobile&&sky.quality>1&&!sky.reduced&&!wasHigh?optic.motion:undefined
+    const motion=!device.mobile&&(sky.quality>1||sky.quality===1&&p.drive&&speedChase)&&!sky.reduced&&!wasHigh?optic.motion:undefined
     if(motion&&p.drive&&garageFleet.car.visible){
       const body=garageFleet.choices[p.model]
       if(body?.parent===garageFleet.car){
@@ -1283,6 +1307,8 @@ async function start(){
     temporalFrame.seated=seated
     temporalFrame.blur=!sky.calm&&!photo.active&&!seated&&!ui.paused&&!reference&&!referenceCapture
     temporalFrame.high=wasHigh
+    // The steady camera option also keeps the street sharp.
+    temporalFrame.rush=p.drive&&speedChase&&!seated&&!photo.active&&!overlook?rushAt(p.speed):undefined
     temporalFrame.cut=cameraCut
     const restoreLight=warmLight(sky.lights[3])
     const pulse=fireworks?.light,ambient=sky.ambient,power=ambient.intensity

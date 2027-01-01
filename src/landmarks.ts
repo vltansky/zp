@@ -1,3 +1,4 @@
+import {hasTitan,titan,titanStands} from './places/scenery/titan.ts'
 import {glow,backlit,globeLight} from './lampGlow.ts'
 import {loopMast,loopWire} from './places/scenery/kichkasLoop.ts'
 import {gate,wheel,hasGrove} from './places/scenery/dubovyiPlan.ts'
@@ -47,6 +48,8 @@ import {riverMastSites} from './riverMastPlan.ts'
 import {hasPoliakSpan,spanEast,spanPoint,spanWest} from './poliakSpan.ts'
 import {bay,bridgePoint,parkFountain,terrace} from './parkPlan.ts'
 import {centreRegions} from './centre/plan.ts'
+import {cityDay} from './cityDay/mode.ts'
+import {regions as fairRegions} from './cityDay/plan.ts'
 import {railRegions} from './childRail/plan.ts'
 import {oakPlace,oakRegions} from './oakGlade/plan.ts'
 import {portalPoints} from './portal/plan.ts'
@@ -125,8 +128,9 @@ function mergeInstanced(a:T.InstancedMesh,b:T.InstancedMesh){
 // Each site has separate bounds for frustum culling. Decorative parts share
 // geometry, materials and one draw per combination even along the entire palisade.
 export class Site {
-  swing?:Swing
-  private moving?:Map<T.Matrix4,Swing>
+  // Whoever moves the parts put from now on: a swing or a caged bird.
+  swing?:Pick<Swing,'bind'>
+  private moving?:Map<T.Matrix4,Pick<Swing,'bind'>>
   bins=new Map<T.Material,Map<T.BufferGeometry,Stamp[]>>()
   coating:T.Material=mat
   // Thin railings and small props skip the shadow pass.
@@ -639,6 +643,10 @@ export function landmarks(w:World){
     const {centreSites}=await (centreChunk??=import('./centre/index.ts'))
     return [stampWork(id,[...points],margin,(s,out)=>{s.range=700;centreSites[id](w,s,out)})]
   })
+  if(cityDay)for(const {id,side,points,margin} of fairRegions)lazy(points,margin,async()=>{
+    const {fair}=await import('./cityDay/index.ts')
+    return [stampWork(id,points,margin,(s,out)=>{s.range=420;fair(w,s,out,side)})]
+  })
   let railChunk:Promise<typeof import('./childRail/index.ts')>|undefined
   for(const {id,points,margin} of railRegions)lazy([...points],margin,async()=>{
     const {railSites}=await (railChunk??=import('./childRail/index.ts'))
@@ -651,6 +659,7 @@ export function landmarks(w:World){
   })
   const loop=loopWire(w.city)
   stamp('kichkas-mast',loop,6,s=>loopMast(w,s,loop))
+  if(hasTitan(w.city))stamp('titan',[titan],70,s=>titanStands((x,z)=>w.height(x,z),s))
   if(hasGrove(w.city)){
     lazy([gate],26,async()=>{
       const {drawGate}=await import('./places/scenery/dubovyiGate.ts')

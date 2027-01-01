@@ -6,7 +6,7 @@ export const eastSouth:EduWorkstream={
   bespoke:[],
   schoolNumbers:new Map([[195056875,80],[195056876,7],[195056747,90]]),
   wings:[],
-  finishes:new Map(),
+  finishes:new Map([[363114078,{wall:0xcda786,base:0x90796c,brick:true}]]),
   labels:new Map(),
   stairs:new Map(),
   profiles:new Map(),

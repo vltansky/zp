@@ -1,3 +1,4 @@
+import {orikhivStele} from './places/scenery/orikhivStele.ts'
 import {metalurhivSquare} from './places/scenery/metalurhivSquare.ts'
 import {khmelnytsky,unityHill} from './unityHill.ts'
 import {champion,trio} from './labourGlory.ts'
@@ -211,6 +212,7 @@ function nativity(s:Site){
 }
 
 function sculpture(s:Site,{form,width:w,depth:d}:typeof monuments[number]|typeof secondarySites[number]){
+  if(form==='orikhiv')return orikhivStele(s,sphere)
   if(form==='khmelnytsky')return khmelnytsky(s)
   if(form==='trio')return trio(s,head)
   if(form==='champion')return champion(s,head)

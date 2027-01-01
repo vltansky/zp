@@ -22,7 +22,7 @@ export function markRole(name:HTMLElement,role?:Role){
   else delete name.dataset.badge
 }
 
-export type Link='connecting'|'reconnecting'|'online'|'tabs'|'solo'|'outdated'|'full'|'banned'|'noTabs'
+export type Link='connecting'|'reconnecting'|'online'|'tabs'|'solo'|'away'|'outdated'|'full'|'banned'|'noTabs'
 export type Hud={status:string,action:string,tone:'online'|'pending'|'offline',online:boolean,name:string}
 
 // The status names the session, the button names what pressing it does.
@@ -37,6 +37,7 @@ export function hud(link:Link,count=0,name=''):Hud{
   case 'full':return off(tr('Місто зайняте'),tr('Повторити'))
   case 'banned':return off(tr('Вхід призупинено'),tr('Повторити'))
   case 'noTabs':return off(tr('Вкладки недоступні'),tr('Повторити'))
+  case 'away':return off(tr('Ви відійшли'),tr('Повернутися'))
   case 'solo':return off(tr('Соло'))
   }
 }

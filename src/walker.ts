@@ -19,6 +19,7 @@ import {hairCards} from './hairCards.ts'
 import {crowd} from './crowd.ts'
 import {winter} from './season.ts'
 import {dressForWinter} from './winterCoat.ts'
+import {ownName,scansReady,wearScan} from './playerScan.ts'
 import {lightBody} from './bounceLight.ts'
 import * as T from 'three'
 import {loadModel} from './models.ts'
@@ -90,6 +91,16 @@ export async function walker(height:Elevation,background=false,preloaded?:Return
     void Promise.all([import('./cossackCostume.ts'),import('./khortytsia/cossackLook.ts')])
       .then(([{cossackCostume},parts])=>{costume=cossackCostume(body,parts)}).catch(()=>{sewing=false})
   }
+  // From outside the player is the same scanned person the others see. The
+  // costume is sewn for Sam.
+  let scan:ReturnType<typeof wearScan>,named=''
+  const wear=()=>{
+    const name=isCossack()?'':ownName()
+    if(name===named||!scansReady())return
+    scan?.remove()
+    scan=name?wearScan(body,name):undefined
+    named=name
+  }
   const arms=seatedArms(body)
   const shade=footContact(1,contact())
   body.add(shade.shadows)
@@ -109,6 +120,11 @@ export async function walker(height:Elevation,background=false,preloaded?:Return
   let tilted=false
   let motion:Gait='Idle',heading=0,continuous=false
   body.visible=false
+  // Three traverses invisible subtrees in updateMatrixWorld; skip the 79-node
+  // character rig while hidden (driving/first-person) unless force-updated.
+  body.updateMatrixWorld=function(force?:boolean){
+    if(this.visible||force)T.Object3D.prototype.updateMatrixWorld.call(this,force)
+  }
   return {
     body,arms,passers,riders,animations,
     get motion(){return motion},
@@ -126,7 +142,7 @@ export async function walker(height:Elevation,background=false,preloaded?:Return
       // Restore upright heading before walking, remounting or posing again.
       if(tilted){body.rotation.set(0,Math.PI-heading,0);tilted=false}
       body.visible=visible&&!p.drive
-      if(body.visible){look(dt);dress()}
+      if(body.visible){look(dt);wear();dress()}
       arms.visible=!!p.seat&&!visible&&!!drink?.seat
       if(p.seat){
         // The seat controls the hips and heading while the camera can turn

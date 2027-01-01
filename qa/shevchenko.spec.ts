@@ -75,11 +75,14 @@ test('shop points on the boulevard and square are limited to the 2015–2016 era
   // The adjacent doorways of Symchycha 57 reuse both existing pins (#272).
   // VARUS on Samsona 10-А uses its mapped shop node (#644).
   assert.deepEqual(signed.flatMap(i=>i.node&&!panoramaPins.has(i.node)?[i.node]:[]).sort(),
-    [705716127,1013328535,2088778494,3166315683,4319752295,4965892942,6328486889,6328503186,10108749104,10242932793,10961954482,11169830108,11435610418,13313040969].sort())
+    [705716127,795660170,1013328535,1277150132,2088778494,3166315683,4319752295,4407407394,4550935208,4612122591,4965892942,6328486889,6328503186,10108749104,10242932793,10961954482,11169830108,11435610418,13313040969].sort())
   const extra=signed.filter(i=>i.node===undefined)
   assert.deepEqual(extra.map(i=>i.name).filter(n=>n==='PROSTOR'||!panorama.has(n!)).sort(),['Престиж','Дешевая обувь','Одежда Скидки','Салон штор','Пижама всем','PROSTOR','PROSTOR','PROSTOR',
-    'Аптека','otpbank','Ломбард 24','Зірка','Мебельный салон','Кінотеатр','Unex Bank','Банк Хрещатик','БігДент','АТБ-Маркет','Золота Осінь'].sort())
-  assert.equal(elsewhere(items),elsewhere(city.items)+1+extra.length)
+    'Аптека','otpbank','Ломбард 24','Зірка','Мебельный салон','Кінотеатр','Unex Bank','Банк Хрещатик','БігДент','DETALI.ZP.UA','АТБ-Маркет','Eva','Сільпо','АТБ-Маркет','Крамниця','Перевал','Гюлістан','Кафе','WOG','WOG','Укрнафта','Золота Осінь'].sort())
+  // The island restaurant (#480) adds a dated name with the default cafe sign.
+  const club=items.filter(i=>i.type==='shop'&&i.name==='Запорізька Січ'&&i.retail==='restaurant')
+  assert.equal(elsewhere(club),1)
+  assert.equal(elsewhere(items),elsewhere(city.items)+1+extra.length+club.length)
 })
 
 test('the tower of Shevchenka 24 sits on the boulevard front of its footprint',()=>{

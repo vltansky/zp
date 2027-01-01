@@ -15,7 +15,7 @@ const added=withMappedPitches({...city,details}).details!.filter(d=>d.kind==='pi
 const world=surveyWith('details').world
 
 test('every mapped ground with a known sport gets its equipment once',()=>{
-  assert.equal(added.length,17)
+  assert.equal(added.length,18)
   const pitches=world.city.details!.filter(d=>d.kind==='pitch'&&d.sport)
   for(const d of added){
     const x=d.p.reduce((s,p)=>s+p[0],0)/d.p.length,z=d.p.reduce((s,p)=>s+p[1],0)/d.p.length
@@ -34,4 +34,12 @@ test('the lyceum football field has a net with an open gate',()=>{
   assert.ok(world.wall(63,-74.9,.2),'net on the long side')
   assert.ok(!world.wall(75.2,-81.7,.35),'gate')
   assert.ok(!world.wall(68.4,-87.4,.5))
+})
+
+test('Avramenka 16 uses the existing asphalt court west of the player',()=>{
+  const pitch=added.find(d=>d.id==='osm/w429936390')!
+  assert.equal(pitch.sport,'soccer;basketball')
+  assert.equal(pitch.surface,'asphalt')
+  assert.ok(inArea(9211,-413,{type:'pitch',p:pitch.p}))
+  assert.ok(!world.wall(9242,-414,.5))
 })

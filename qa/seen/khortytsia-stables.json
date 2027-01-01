@@ -1,0 +1,16 @@
+{
+ "batch": "khortytsia-stables",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "Esri World Imagery, архів 2016, 6678/17/45666/78329. docs/places/khortytsia-stables.md",
+ "rights": "Лише для звірки. Права у постачальників Esri.",
+ "captured": "2016",
+ "items": [
+  {"way":553319177,"fact":"levels","value":null,"note":"Довга світла покрівля. Висоту знімок згори не визначає."},
+  {"way":553319177,"fact":"wall","value":null,"note":"Стіни не видно."},
+  {"way":553319177,"fact":"entrances","value":null,"note":"Торці не видно."},
+  {"way":553319173,"fact":"levels","value":null,"note":"Довга світла покрівля. Висоту знімок згори не визначає."},
+  {"way":553319173,"fact":"wall","value":null,"note":"Стіни не видно."},
+  {"way":553319173,"fact":"entrances","value":null,"note":"Торці не видно."}
+ ]
+}

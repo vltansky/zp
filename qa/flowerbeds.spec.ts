@@ -1,3 +1,4 @@
+import {school18Flowers} from '../src/edu/school18Flowers.ts'
 import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
@@ -50,5 +51,18 @@ test('single middle-distance patches keep their broad side along the planted bor
         return Math.abs(Math.cos(along-angle))>.95
       }),String(a.id))
     }
+  }
+})
+
+test('school 18 flowers line the inside of the fence, clear of the gate and the walk',()=>{
+  const yard=w.city.campuses!.find(c=>c.id==='w476436546')!
+  const fence=w.campus.fences.find(f=>f.id==='campus/'+yard.id+'/3')!
+  assert.equal(school18Flowers.length,6)
+  for(const [x,z,s] of school18Flowers){
+    const margin=distance([x,z],nearest(x,z,fence.p[0],fence.p.at(-1)!))
+    assert.ok(margin>.57*s&&margin<1.3)
+    assert.ok(inArea(x,z,{type:'grass',p:yard.p}))
+    assert.ok(!w.wall(x,z,.57*s)&&!blocksTufts(w.near(x,z).areas,x,z))
+    assert.ok(w.campus.walks.every(({a,b,width})=>distance([x,z],nearest(x,z,a,b))>width/2+.89*s))
   }
 })

@@ -1,0 +1,12 @@
+{
+ "batch": "zavodska-market",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "Панорама Yandex 2016, 35.219209 47.838527, 85°, docs/places/zavodska-market.md",
+ "captured": "2016",
+ "rights": "Лише для звірки, знімки не поширюємо.",
+ "items": [
+  {"way":840760375,"fact":"levels","value":1,"note":"Один поверх крамниць з боку зупинки."},
+  {"way":840760375,"fact":"wall","value":null,"note":"Матеріал за облицюванням не видно."}
+ ]
+}

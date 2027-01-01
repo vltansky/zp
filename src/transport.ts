@@ -1,17 +1,17 @@
 import {english,tr} from './i18n.ts'
-import {carIndex,profileFor} from './carChoice.ts'
-import {rearDriven} from './handling.ts'
+import {carIndex,vipCar} from './carChoice.ts'
+import {driveNote} from './vipCars.ts'
 
 // Entries for the V chooser. Walking comes first, then the garage in
 // model order, so card n + 2 always drives model n. City transport boards the
 // bus or the tram beside the player, or sends a tram to the closest stop. A boat
 // out of reach marks the closest one on the map, a helicopter comes over.
-export type Transport={kind:'foot'|'car'|'bus'|'boat'|'heli'|'stork';name:string;note:string;icon:string;model?:number}
+export type Transport={kind:'foot'|'car'|'bus'|'boat'|'heli'|'stork';name:string;note:string;icon:string;model?:number;vip?:boolean}
 export const carLabel=(name:string)=>english?tr(name):name.replace(/^VAZ-/,'ВАЗ-')
 export function transports(models:string[]):Transport[]{
   return [
     {kind:'foot',name:tr('Пішки'),note:tr('Біг — Shift'),icon:'walk'},
-    ...models.map((name,model):Transport=>({kind:'car',name:carLabel(name),note:rearDriven(profileFor(model))?tr('Задній привід'):tr('Передній привід'),icon:'car',model})),
+    ...models.map((name,model):Transport=>({kind:'car',name:carLabel(name),note:driveNote(model),icon:'car',model,vip:vipCar(model)})),
     {kind:'bus',name:tr('Міський транспорт'),note:tr('Маршрут і модель або посадка поруч'),icon:'bus'},
     {kind:'boat',name:tr('Моторний човен'),note:tr('Біля причалів Дніпра'),icon:'boat'},
     {kind:'heli',name:tr('Гелікоптер'),note:tr('Стане поруч із вами'),icon:'heli'},
@@ -27,7 +27,7 @@ export function activeTransport(list:Transport[],p:Parameters<typeof carIndex>[0
 type Choice={focus?:number;pick?:number;close?:true}
 // Keep 8, 9 and 0 for public transport, boat and helicopter.
 export function shortcut(t:Transport,i:number){
-  if(t.kind==='car'||t.kind==='foot')return '1234567QASDF'[i]
+  if(t.kind==='car'||t.kind==='foot')return '1234567QASDFGH'[i]
   return {bus:'8',boat:'9',heli:'0',stork:'L'}[t.kind]
 }
 export function chooserKey(code:string,focus:number,enabled:boolean[],keys?:string[]):Choice|undefined{

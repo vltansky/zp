@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
-import {code,fenced,filedIds,issueBody,issueTitle,label,marker,needsRepair,parseArgs,repairOne,sync,syncOne,toMp3,uploadMedia}
+import {author,code,fenced,filedIds,issueBody,issueTitle,label,marker,needsRepair,parseArgs,repairOne,sync,syncOne,toMp3,uploadMedia}
   from '../skills/zp-change-requests/sync.mjs'
 import {sensitive} from '../skills/zp-change-requests/sensitive.mjs'
 
@@ -31,7 +31,7 @@ test('the issue title takes the first text line and the street, voice-only notes
   assert.equal(issueTitle({text:'x'.repeat(100)}).length,70)
 })
 
-test('the issue body publishes place and media but never the player name or user agent',()=>{
+test('the issue body publishes place, media and the nickname but never the user agent',()=>{
   const body=issueBody(request,{audioUrl:'https://static.wixstatic.com/mp3/v.webm',screenshotUrl:'https://static.wixstatic.com/media/s.jpg'})
   assert.ok(body.includes('Тут бракує кіоску\nбіля зупинки'))
   assert.ok(body.includes('`Соборний проспект · Олександрівський` · x 120, z -34'))
@@ -39,13 +39,15 @@ test('the issue body publishes place and media but never the player name or user
   assert.ok(body.includes('[Voice note, 12 s](https://static.wixstatic.com/mp3/v.webm)'))
   assert.ok(body.includes('![View when the request was sent](https://static.wixstatic.com/media/s.jpg)'))
   assert.ok(body.endsWith(marker('a1b2')))
-  assert.ok(!body.includes('Petro')&&!body.includes('Mozilla'))
+  assert.ok(body.includes('\n\n**Player:** `Petro`\n\n**Place:** '))
+  assert.ok(!body.includes('Mozilla'))
+  assert.ok(!issueBody({...request,playerName:undefined}).includes('Player:'))
   assert.ok(issueBody({...request,text:''},{audioError:'UNSUPPORTED_FILE_FORMAT'}).includes('Voice note not uploaded (UNSUPPORTED_FILE_FORMAT)'))
 })
 
 test('visitor-written fields cannot render markdown, mentions or images',()=>{
   const evil='@vltansky ![x](https://evil/p.png) ```\n#1'
-  const body=issueBody({...request,text:evil,placeLabel:'`@vltansky` ![x](https://evil)',clientVersion:'@a\n![b](c)',lang:'`x`'},{})
+  const body=issueBody({...request,text:evil,placeLabel:'`@vltansky` ![x](https://evil)',clientVersion:'@a\n![b](c)',lang:'`x`',playerName:'`@vltansky` ![x](https://evil)'},{})
   // The text sits in a fence longer than any backtick run inside it.
   assert.ok(body.startsWith('````text\n'+evil+'\n````'))
   assert.equal(fenced('a ````` b').split('\n')[0],'``````text')
@@ -53,6 +55,13 @@ test('visitor-written fields cannot render markdown, mentions or images',()=>{
   assert.equal(code('`@a`\n![b](c)'),'`@a  ![b](c)`')
   for(const line of body.split('\n').slice(3))
     for(const m of line.matchAll(/@\w+|!\[/g))assert.ok((line.slice(0,m.index).match(/`/g)??[]).length%2===1,'outside a code span: '+line)
+})
+
+test('a nickname follows the game rules even when written past the game',()=>{
+  assert.equal(author({playerName:'  Ґанна  О’Ніл_1 '}),'Ґанна О’Ніл_1')
+  assert.equal(author({playerName:'`@vltansky`\n#1 <b>\u202e'}),'vltansky1 b')
+  assert.equal(author({playerName:'я'.repeat(60)}).length,20)
+  for(const playerName of [undefined,'','@#','Шахед'])assert.equal(author({playerName}),'')
 })
 
 test('media goes to the Wix Media Manager and the public URL comes back',async()=>{

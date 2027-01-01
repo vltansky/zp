@@ -5,6 +5,8 @@ import {deckTables} from './places/entrances/tribuna.ts'
 import {coasterTop,pair,type TablePlan} from './cafeTable.ts'
 import {avenueLayout} from './avenueLayout.ts'
 import {dumkaVenue} from './dumkaTerraces.ts'
+import {cityDay} from './cityDay/mode.ts'
+import {cafeBench,cafes,cafeTables,fairVenue,spot,taken} from './cityDay/plan.ts'
 import type {World} from './geography.ts'
 import type {Point} from './types.ts'
 
@@ -63,6 +65,14 @@ export function cafeSeats(world:World){
   for(const t of deckTables(world))add({...t,plan:pair})
   for(const t of tentTables(world))add({...t,plan:pair})
   for(const t of jobsTables(world))add({...t,plan:pair})
+  // Beer tents of the fair, last for the same reason.
+  if(cityDay)for(const c of cafes)for(const t of cafeTables)for(const u of [-.55,.55])for(const v of [-1,1]){
+    if(taken(c.s,t.x,t.z,u,v))continue
+    const p=spot('river',c.s,c.out),cos=Math.cos(p.yaw),sin=Math.sin(p.yaw)
+    const at=(x:number,z:number):Point=>[p.x+cos*x+sin*z,p.z-sin*x+cos*z]
+    const [x,z]=at(t.x+u,t.z+v*cafeBench),table=at(t.x+u,t.z),cup=at(t.x+u-v*.16,t.z+v*.17),y=world.ground(...table)
+    list.push({x,z,y:y+.475,yaw:Math.atan2(-v*sin,v*cos),cup:[cup[0],y+.767,cup[1]],table,outward:[sin*v,cos*v],ring:1,drink:'beer',venue:fairVenue})
+  }
   seats.set(world,list)
   return list
 }

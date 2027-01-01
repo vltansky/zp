@@ -31,6 +31,8 @@ export function stoneArm(body:T.Group,arms:T.Group,parent:T.Group){
       rock=tool?thing:thing?snow:stone
       active=true
       for(const {node,q,p} of saved){q.copy(node.quaternion);p.copy(node.position)}
+      // Food comes up to the mouth, below the middle of the view.
+      const raise=tool?Number(thing.userData.raise??0):0
       const holding=game.holding!==undefined,t=holding?0:game.gesture
       const power=holding?game.charge(now):game.power
       const sweep=smooth(t/.2),lower=smooth((t-.2)/.28)
@@ -40,7 +42,7 @@ export function stoneArm(body:T.Group,arms:T.Group,parent:T.Group){
       if(arm.visible){
         const depth=.41-.08*power+.2*sweep
         const reach=Math.min(.13+.08*power,depth*cam.aspect*Math.tan(cam.fov*Math.PI/360)*.72)
-        const wrist=cam.position.clone().add(dir(reach-.23*sweep,-.15+.035*power-.45*lower,-depth))
+        const wrist=cam.position.clone().add(dir(reach-.23*sweep,-.15+.035*power-.45*lower,-depth)).add(dir(-.15*raise,.02*raise,.1*raise))
         const joint=wrist.clone().add(dir(.17,-.2,.23))
         elbow.position.copy(upper.worldToLocal(joint.clone()))
         aim(elbow,pos(hand).sub(joint),wrist.clone().sub(joint))

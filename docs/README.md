@@ -30,7 +30,7 @@
 - [Флаги на ветру](flags.md)
 - [Зимняя версия: снег, ёлки, переключение сезона](winter.md)
 - [Машины: модели, номера и колёса](vehicles.md)
-- [Игра и возвраты в PostHog](play-metrics.md)
+- [Статистика игры: Cloudflare и PostHog](play-metrics.md)
 
 ## Планы и обзоры
 
@@ -224,6 +224,9 @@
 - [Цвет машины игрока](car-paint.md)
 - [Отделка машин](car-finish.md)
 - [Фонари машин](car-lamps.md)
+- [Audi RS6, машина VIP](car-audirs6.md)
+- [BMW M5, машина VIP](car-bmwm5.md)
+- [Chevrolet Aveo](car-aveo.md)
 - [Daewoo Lanos](car-lanos.md)
 - [Припаркованные машины](car-parked.md)
 - [ЗАЗ-1102 «Таврия»](car-tavria.md)

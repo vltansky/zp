@@ -24,6 +24,7 @@ const rows:readonly Row[]=[
   [1072390441,2067,-5175,'basketball','asphalt'],
   [387912058,-4585,-1907,'soccer'],
   [554575743,-4404,1623,'volleyball'],
+  [429936390,9210.7,-413.1,'soccer;basketball','asphalt'], // Avramenka 16, #680
   [1254676015,-4484,4784,'basketball'],
 ]
 

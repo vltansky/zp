@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {distance,inArea} from '../src/geography.ts'
+import {distance,inArea,nearest} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {allowsKerbParking} from '../src/parking.ts'
+import {withPanoramaCorners} from '../src/places/scenery/panoramaCorners.ts'
 import {busRoads} from '../src/busNetwork.ts'
 import {surveyWith} from './surveyWith.ts'
 
@@ -74,10 +75,14 @@ test('Ukraina parking leaves the mapped side door and approach clear',()=>{
 // One clear run outside the road ribbon for each public hard-surface polygon
 // touching a drivable street in the OSM coverage audit or period imagery.
 const lots:[id:number,x:number,z:number,degrees:number][]=[
+  [-60905925,4186.02,2632.4,143],
+  [-1350643077,4787.35,3493.48,141],
+  [-92370563,9232.36,575.79,56],
   [-162870687,-2639.91,-3852.4,125],[-154151544,-2817.25,-4489.39,125],
   [-474971661,911.02,1044.3,308],[-1643627351,785.14,434.66,129],
   [-475839945,-3142,-2365,270],[-475839948,-3203,-2362,240],
   [87409263,-3181,-1071,90],[155940805,6265,4214,120],[156580015,5734,6140,-16],
+  [702722007,-1388,-949.68,150],
   [743421159,-876,-1834,90],[768657792,2625,1634,270],[1232751807,-291,-1229,180],
   [1301404577,5558,5141,30],[1301404599,-210,1614,300],[1367383864,-673,-846,210],
   [1367387253,4659,3976,120],[1367660596,7069,7223,0]
@@ -207,5 +212,28 @@ test('MIDA entrance meets the pavement and keeps cars off the four risers',()=>{
   for(let d=.6;d<3;d+=.08){
     assert.ok(!world.wall(...point(d),.32))
     assert.ok(Math.abs(world.ground(...point(d))-world.ground(...point(d+.08)))<.17)
+  }
+})
+
+test('the library lawn stays open and the three parked cars clear the service road and paths',()=>{
+  const revised=withPanoramaCorners(city)
+  assert.equal(revised.roads,city.roads)
+  assert.equal(revised.places,city.places)
+  const later=city.buildings.find(b=>b.id===1191309635)!
+  assert.ok(!world.city.buildings.some(b=>b.id===later.id))
+  assert.ok(inArea(4156,2610,{type:'grass',p:later.p}))
+  assert.ok(!world.wall(4156,2610,1.5))
+  const lots=world.city.areas.filter(a=>a.parking?.id===-60905925)
+  assert.equal(lots.length,1)
+  const cars=lots[0].parking!.cars
+  assert.equal(cars.length,3)
+  for(const [x,z,yaw] of cars){
+    const cell=world.near(x,z)
+    assert.equal(cell.parked.filter(c=>c.x===x&&c.z===z).length,1)
+    for(const t of [-1.5,0,1.5]){
+      const p:[number,number]=[x+t*Math.cos(yaw),z-t*Math.sin(yaw)]
+      assert.ok(inArea(...p,lots[0]))
+      for(const {a,b,r} of cell.edges)assert.ok(distance(p,nearest(...p,a,b))>r.w/2+1,String(r.id))
+    }
   }
 })

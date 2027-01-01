@@ -1,0 +1,12 @@
+{
+ "batch": "istorychna-fok",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "Esri Wayback 4756, z19, docs/places/istorychna-fok.md",
+ "rights": "Reference only. No archive imagery redistributed.",
+ "captured": "2017",
+ "note": "Рік архівного випуску. Дата експозиції невідома.",
+ "items": [
+  {"way":311086578,"fact":"wall","value":null,"note":"Згори видно два світлі схили з гребенем уздовж довгої осі. Матеріал стін не видно."}
+ ]
+}

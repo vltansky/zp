@@ -1,6 +1,8 @@
 // Town Portals link format, version 1: https://github.com/wzs/town-portals
 // Ported from src/protocol.js there, © 2026 Paweł Wrzosek, MIT (LICENSE.txt).
 
+import {outbound} from '../gameUrl.ts'
+
 export interface Town {name:string;url:string;image?:string}
 interface Arrival {from:string}
 
@@ -21,7 +23,7 @@ export function travelUrl(destination:string,self:Town){
   url.searchParams.set('portal','1')
   url.searchParams.set('from',self.url)
   url.searchParams.set('name',self.name)
-  return url.href
+  return outbound(url.href)
 }
 
 export const throughPortal=(search:string)=>new URLSearchParams(search).get('portal')==='1'

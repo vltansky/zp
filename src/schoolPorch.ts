@@ -1,3 +1,4 @@
+import {schoolFinishes} from './schoolSites.ts'
 import {markDoor} from './doorways.ts'
 import type {Elevation} from './types.ts'
 import {lyceum79} from './quarter20.ts'
@@ -35,7 +36,7 @@ export function schoolPorch(f:Face,id:number,edge:number,y:number,lod:Lod,grade:
     const {a,b,at}=civic.front
     const front=Math.hypot(f.x-a[0],f.z-a[1])<.01&&Math.hypot(f.x+f.u*f.length-b[0],f.z+f.v*f.length-b[1])<.01
     const x=entrances?entrances[0]:front?at:undefined
-    if(x!==undefined)return schoolHall(f,x,grade(f.x+f.u*x,f.z+f.v*x),top,levels,civic,number,lod)
+    if(x!==undefined)return schoolHall(f,x,grade(f.x+f.u*x,f.z+f.v*x),top,levels,civic,number,lod,id)
   }
   if(entrances)return
   const s=stairs.get(id)
@@ -87,18 +88,19 @@ export function schoolPorch(f:Face,id:number,edge:number,y:number,lod:Lod,grade:
 
 // The surveyed paths and campus apron already meet the wall. Keep a flush
 // threshold and cantilever the slab so the walk needs no new collision hull.
-function schoolHall(f:Face,x:number,ground:number,top:number,levels:number,i:Institution,n:number|undefined,lod:Lod){
-  const title=n?'ШКОЛА №'+n:fascia(i)
+function schoolHall(f:Face,x:number,ground:number,top:number,levels:number,i:Institution,n:number|undefined,lod:Lod,id:number){
+  const entry=schoolFinishes.get(id)?.entry
+  const title=entry?.title??(n?'ШКОЛА №'+n:fascia(i))
   const half=Math.min(2.54,x-.13,f.length-x-.13)
   const music=title.includes('МУЗИЧНА'),logos=title==='ЛОГОС'
   const paint=music?0x814837:logos?0x285781:0x38615e
   const cap=ground+3.39
-  f.box(x,ground,half*2,3.15,.08,.1,paint)
+  f.box(x,ground,half*2,3.15,.08,.1,entry?.frame??paint)
   schoolDoor(f,x,ground,1.8,0xeae8dc,2)
   for(const side of [-1,1]){
     const w=half-1.26,u=x+side*(1.08+w/2)
     f.pane(u,ground+.32,w,2.1,.11,7,0xb2c9c8)
-    f.box(x+side*(half-.09),ground,.18,3.12,.21,.23,0xeee5ce)
+    f.box(x+side*(half-.09),ground,.18,3.12,.21,.23,entry?.frame??0xeee5ce)
     if(!lod){
       f.box(u,ground+1.92,w,.06,.15,.07,0xebe9db)
       f.box(u,ground+.25,w+.04,.08,.22,.24,0xb6aea1)
@@ -108,9 +110,9 @@ function schoolHall(f:Face,x:number,ground:number,top:number,levels:number,i:Ins
   f.box(x,ground+3.12,half*2+.5,.22,2.05,2.1,0xdfd7c7,true)
   f.box(x,ground+3.32,half*2+.56,.08,2.08,2.14,paint,true)
   if(lod<2){
-    f.box(x,ground+2.52,half*2-.35,.57,.18,.12,0x244838)
+    f.box(x,ground+2.52,half*2-.35,.57,.18,.12,entry?.frame??0x244838)
     const size=Math.min(.39,(half*2-.54)/(.56*title.length))
-    f.text(title,x,ground+2.805-size/2,size,.19,0xffebc4)
+    f.text(title,x,ground+2.805-size/2,size,.19,entry?0x332941:0xffebc4)
   }
   if(!lod)for(const t of [-.55,.55]){
     f.box(x+half*t,ground+3.065,.68,.055,1.42,.27,0xb8b6a6)

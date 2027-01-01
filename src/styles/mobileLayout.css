@@ -40,7 +40,7 @@
 .touchUi #settings :is(button,select,input:not([type=checkbox]),.links a,.aboutLinks a){min-height:44px}
 .touchUi #settings :is(select,#hour){font-size:16px}
 .touchUi #settings button:active{color:var(--accent)}
-.touchUi #settings #closeMenu{display:inline-flex!important;position:absolute;top:8px;right:max(10px,env(safe-area-inset-right,0px));z-index:2;width:44px;height:44px}
+.touchUi #settings #closeMenu{display:inline-flex!important;position:absolute;top:8px;right:max(10px,env(safe-area-inset-right,0px));z-index:2;width:44px;height:44px;border-radius:50%;background:oklch(.27 .008 265)}
 .touchUi .panes{touch-action:pan-y}
 .touchUi [role=tabpanel] label{min-height:52px;padding:4px 0}
 .touchUi #settings select{max-width:62%}
@@ -112,9 +112,8 @@
   .touchUi #settings[open]{display:flex;flex-direction:column;overflow:hidden auto}
   .touchUi #settings>*{flex:none}
   .touchUi .rail{display:contents}
-  .touchUi #settings:not(.inside) #closeMenu{display:none!important}
   .touchUi .rail>*{margin-inline:var(--edge)}
-  .touchUi .rail h2{margin-block:max(28px,env(safe-area-inset-top,0px) + 14px) auto}
+  .touchUi .rail h2{margin-block:max(28px,env(safe-area-inset-top,0px) + 14px) auto;padding-right:44px}
   #menuClock{display:block}
   .touchUi .rail #resume{font-size:clamp(1.5rem,3.9dvh,2.05rem);margin-top:14px}
   .touchUi .quickActions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
@@ -134,7 +133,8 @@
   .touchUi #settings.inside .rail{display:none}
   .touchUi #settings.inside .panes{flex:1 1 0;min-height:0;margin:0;overflow:hidden auto;padding:0 var(--edge) max(24px,env(safe-area-inset-bottom,0px))}
   .touchUi #settings.inside #menuBack{display:inline-flex;align-self:flex-start;gap:4px;margin:max(10px,env(safe-area-inset-top,0px)) 0 0 calc(var(--edge) - 6px);font-weight:600;color:var(--accent)}
-  .touchUi #settings.inside #closeMenu{top:max(10px,env(safe-area-inset-top,0px));right:12px}
+  /* The list scrolls on small phones, and the way out stays on the screen. */
+  .touchUi #settings #closeMenu{position:fixed;top:max(16px,env(safe-area-inset-top,0px) + 2px);right:12px}
   .touchUi .grid,.touchUi .actions{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @keyframes sheetUp{from{transform:translateY(60px);opacity:.3}}

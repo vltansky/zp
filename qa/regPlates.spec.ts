@@ -85,6 +85,7 @@ test('baked plates in third-party car textures are the repainted Zaporizhzhia on
   imported.delete('assets/sam-pedestrian.glb')
   imported.delete('assets/people.glb')
   imported.delete('assets/people-winter.glb')
+  imported.delete('assets/fair-goods.glb')
   assert.ok(imported.size>=8)
   for(const asset of imported){
     const listed=baked.plates.some((p:{asset:string})=>p.asset===asset)

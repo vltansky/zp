@@ -7,6 +7,7 @@ import {footContact} from './footContact.ts'
 import {lightBody} from './bounceLight.ts'
 import type {Run} from './stairPose.ts'
 import {crowdRoom} from './peerCrowd.ts'
+import {strapPath} from './packStraps.ts'
 
 type Piece=[T.BufferGeometry,number]
 function batch(parts:Piece[]){
@@ -79,7 +80,11 @@ function spectacles(){
   mesh.name='Spectacles'
   return mesh
 }
-function rucksack(){
+// Sam's broad chest, traced by hand.
+const samStraps:[number,number,number][]=[[.13,1.421,-.156],[.128,1.478,-.079],[.124,1.503,.004],[.125,1.468,.068],
+  [.128,1.402,.108],[.134,1.305,.135],[.14,1.21,.131],[.155,1.14,.101],
+  [.185,1.097,.005],[.162,1.102,-.098],[.139,1.132,-.158]]
+function rucksack(path=samStraps,slim=false){
   const shell=new RoundedBoxGeometry(.339,.452,.183,2,.078)
   const vertices=shell.attributes.position
   for(let i=0;i<vertices.count;i++){
@@ -96,6 +101,7 @@ function rucksack(){
     [new RoundedBoxGeometry(.239,.012,.012,1,.004).translate(0,1.251,-.299),0x393c40],
     [new RoundedBoxGeometry(.076,.049,.009,1,.004).translate(0,1.368,-.263),0xbfb4a6]
   ]
+  const belts:Piece[]=[]
   for(const sign of [-1,1]){
     pieces.push(cord([[0,1.505,-.179],[sign*.092,1.493,-.179],[sign*.142,1.44,-.179],
       [sign*.166,1.35,-.179],[sign*.17,1.214,-.179]],.004,0x46464a))
@@ -103,11 +109,6 @@ function rucksack(){
     pieces.push([new RoundedBoxGeometry(.049,.016,.138,1,.007).translate(sign*.155,1.231,-.182),0x45454c])
     // Trace the bind-pose sweater. The straps widen over the shoulders,
     // then turn under the arms before reaching the pack's lower corners.
-    const path=[
-      [.13,1.421,-.156],[.128,1.478,-.079],[.124,1.503,.004],[.125,1.468,.068],
-      [.128,1.402,.108],[.134,1.305,.135],[.14,1.21,.131],[.155,1.14,.101],
-      [.185,1.097,.005],[.162,1.102,-.098],[.139,1.132,-.158]
-    ]
     const curve=new T.CatmullRomCurve3(path.map(([x,y,z])=>new T.Vector3(sign*x,y,z)))
     const ribbon=new T.TubeGeometry(curve,28,.022,8,false)
     const a=ribbon.attributes.position
@@ -118,11 +119,14 @@ function rucksack(){
       }
     }
     ribbon.computeVertexNormals()
-    pieces.push([ribbon,0x727579])
+    belts.push([ribbon,0x727579])
     const buckle=new RoundedBoxGeometry(.05,.024,.017,1,.005)
-    pieces.push([buckle.translate(sign*.139,1.239,.143),0x383b3c])
+    const [x,y,z]=path[6]
+    belts.push([slim?buckle.translate(sign*x,y,z+.006):buckle.translate(sign*.139,1.239,.143),0x383b3c])
   }
-  return batch(pieces)
+  // A smaller bag that rests against the back instead of sinking into it.
+  if(slim)for(const [g] of pieces)g.scale(.84,.97,.8).translate(0,0,-.047)
+  return batch([...pieces,...belts])
 }
 
 // A soft shopper or handbag in the right hand, in world axes below the grip.
@@ -140,7 +144,7 @@ function carrier(){
   return batch(pieces)
 }
 
-type Posture={frame:number;stoop:number;right:number;bag:number;real?:boolean;pack?:boolean}
+type Posture={frame:number;stoop:number;right:number;bag:number;real?:boolean;pack?:T.BufferGeometry;seated?:boolean}
 const plain:Posture={frame:1,stoop:0,right:1,bag:0}
 
 // Accessories use the same interpolated pose as the clothes. Attaching
@@ -148,6 +152,15 @@ const plain:Posture={frame:1,stoop:0,right:1,bag:0}
 export function personalEffects(group:T.Group,rig:T.Skeleton,data:Float32Array,material:T.MeshBasicMaterial){
   const poses=rig.bones.length*16
   const capMesh=cap(),packMesh=rucksack(),frames=spectacles(),bagMesh=carrier()
+  // One pack for each scanned body that carries one, made when it first appears.
+  const fitted=new Map<T.BufferGeometry,T.InstancedMesh>()
+  // Four moments of the first walk in the pose atlas.
+  const steps=[0,8,16,24].map(row=>data.subarray(row*poses,(row+1)*poses))
+  function packFor(body:T.BufferGeometry){
+    let mesh=fitted.get(body)
+    if(!mesh){fitted.set(body,mesh=rucksack(strapPath(body,steps,back/16),true));mesh.count=0;group.add(mesh)}
+    return mesh
+  }
   const head=rig.bones.indexOf(rig.getBoneByName('head')!)*16
   const grip=rig.bones.indexOf(rig.getBoneByName('middle_01_r')!)*16
   // Plastic carriers, canvas shoppers and leather handbags.
@@ -159,7 +172,6 @@ export function personalEffects(group:T.Group,rig:T.Skeleton,data:Float32Array,m
   const pose=new T.Matrix4(),shade=footContact(crowdRoom,material)
   const left=rig.bones.indexOf(rig.getBoneByName('foot_l')!)*16
   const right=rig.bones.indexOf(rig.getBoneByName('foot_r')!)*16
-  const slim=new T.Matrix4().makeScale(.84,.97,.7)
   const sizing=new T.Matrix4(),axes=new T.Vector3()
   group.add(capMesh,packMesh,shade.shadows,frames,bagMesh)
   function fit(root:T.Matrix4,seed:number,t:number,blend:number,restRow:number,distance:number,grounded=true,width=0,jaw=0,yaw=0,run?:Run,heading=0,hair?:T.Matrix4,support=root,posture=plain){
@@ -204,14 +216,8 @@ export function personalEffects(group:T.Group,rig:T.Skeleton,data:Float32Array,m
     if(distance>=38)return
     if(!posture.real&&distance<11&&(seed>>>13)%5===0)attach(frames,head,seed>>>17)
     if(!posture.real&&haircut(seed)==='cap')attach(capMesh,head,seed>>>8)
-    if((seed>>>6)%6===0&&(!posture.real||posture.pack)){
-      attach(packMesh,back,seed>>>12)
-      // The straps were traced over Sam's broad chest.
-      if(posture.real){
-        packMesh.getMatrixAt(packMesh.count-1,pose)
-        packMesh.setMatrixAt(packMesh.count-1,pose.multiply(slim))
-      }
-    }
+    // The back of a bench leaves no room for a pack.
+    if(!posture.seated&&(seed>>>6)%6===0&&(!posture.real||posture.pack))attach(posture.pack?packFor(posture.pack):packMesh,back,seed>>>12)
     if(posture.bag){
       // The grip in bind space sits inside the curled fingers. The bag hangs
       // straight down from there, whatever the wrist does.
@@ -226,11 +232,11 @@ export function personalEffects(group:T.Group,rig:T.Skeleton,data:Float32Array,m
   }
   function finish(){
     shade.finish()
-    for(const mesh of [capMesh,packMesh,frames,bagMesh]){
+    for(const mesh of [capMesh,packMesh,...fitted.values(),frames,bagMesh]){
       mesh.visible=mesh.count>0
       mesh.instanceMatrix.needsUpdate=true
       if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
     }
   }
-  return {start(){shade.start();capMesh.count=packMesh.count=frames.count=bagMesh.count=0},fit,finish}
+  return {start(){shade.start();for(const mesh of fitted.values())mesh.count=0;capMesh.count=packMesh.count=frames.count=bagMesh.count=0},fit,finish}
 }

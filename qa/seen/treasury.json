@@ -1,0 +1,13 @@
+{
+ "batch": "treasury",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "https://incentre.zp.ua/app/uploads/2022/12/hartron_rf_1-1024x542.jpg",
+ "rights": "For reference only, not distributed.",
+ "captured": "2022-12",
+ "note": "Місяць публікації фото, дата зйомки невідома. docs/places/treasury.md",
+ "items": [
+  {"way":112577422,"fact":"levels","value":null,"note":"Кут угорі обрізано. На довгому крилі видно стрічки вікон, верх сусіднього крила поза кадром."},
+  {"way":112577422,"fact":"entrances","value":null,"note":"Дерева закривають частину першого поверху."}
+ ]
+}

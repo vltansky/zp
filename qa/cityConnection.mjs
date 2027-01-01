@@ -2,9 +2,11 @@ import assert from 'node:assert/strict'
 import {withBrowser} from './harness.mjs'
 import {bundle,chatShell} from './mount.mjs'
 
-// Emulate the public origin entirely in Chrome. No relay or PostHog traffic leaves this test.
+// Emulate the public origin entirely in Chrome. No relay or statistics traffic leaves this test.
 const script=await bundle(`
   import {multiplayer} from './src/multiplayer.ts'
+  import {telemetry} from './src/telemetry.ts'
+  window.reportLag=()=>telemetry.lag.flush()
   window.ui={player:{drive:false},release(){},toast(){},pictureLost:()=>!!window.pictureLost}
   multiplayer(window.ui,{follow(){},guests(){},forget(){}},{add(){}})
 `)
@@ -57,11 +59,16 @@ async function outages(browser){
     window.events=[]
     window.confirmations=[]
     window.fetch=async(_,options)=>{
-      const {event,properties:{code,reason,duration_ms,attempts,automation,probe}}=JSON.parse(options.body)
-      if(event==='zp_chat_confirmed')confirmations.push(JSON.parse(options.body).properties)
-      events.push({event,code,reason,duration_ms,attempts,automation,probe})
-      if(event==='zp_reconnect')window.recovery=JSON.parse(options.body).properties
-      if(event==='zp_lag')window.lag=JSON.parse(options.body).properties
+      // The relay takes events in batches: what they share once, then each one's own values.
+      const {common,events:batch}=JSON.parse(options.body)
+      for(const {event,run_ms,data} of batch){
+        const properties={...common,run_ms,...data}
+        const {code,reason,duration_ms,attempts,automation,probe}=properties
+        if(event==='zp_chat_confirmed')confirmations.push(properties)
+        events.push({event,code,reason,duration_ms,attempts,automation,probe})
+        if(event==='zp_reconnect')window.recovery=properties
+        if(event==='zp_lag')window.lag=properties
+      }
       throw Error('offline')
     }
     window.sockets=[]
@@ -167,7 +174,7 @@ async function outages(browser){
   assert.deepEqual(await page.evaluate(()=>[recovery.room_changed,recovery.duration_ms]),[1,150])
   assert.ok(!JSON.stringify(await page.evaluate(()=>recovery)).includes('after'))
   // Route an actual heartbeat through the browser's socket handlers and
-  // inspect the outgoing PostHog payload before the client times out.
+  // inspect the outgoing statistics payload before the client times out.
   await page.evaluate(()=>{sockets[4].reply=true})
   await page.clock.runFor(10150)
   await page.clock.runFor(41000)
@@ -176,6 +183,8 @@ async function outages(browser){
   assert.equal(await page.evaluate(()=>sockets.length),6)
   await page.evaluate(()=>sockets[4].onclose({code:1006,reason:''}))
   assert.equal(await page.evaluate(()=>events.filter(e=>e.event==='zp_disconnect').at(-1).reason),'client_timeout')
+  // The summary normally waits five minutes or for the page to hide.
+  await page.evaluate(()=>reportLag())
   assert.deepEqual(await page.evaluate(()=>[lag.pongs,lag.rtt_avg_ms,lag.gaps,lag.probe]),[1,150,0,'yes'])
   assert.deepEqual(await page.evaluate(()=>[lag.network_pongs,lag.network_rtt_max_ms,lag.stalled_pongs,lag.browser_stalls]),[1,150,0,0])
   await page.clock.runFor(1000)

@@ -53,6 +53,12 @@ test('named retail footprints keep one entrance even without a shop tag',()=>{
   for(const b of named){
     const fronts=shopfronts.get(b)
     const signs=[...fronts?.values()??[]].flat()
+    if(b.id===82487561){
+      assert.equal(b.amenity,'marketplace')
+      assert.equal(b.name,'Заводський ринок')
+      assert.equal(signs.length,0)
+      continue
+    }
     assert.equal(signs.length,1,String(b.name))
     const source=signs[0].source
     if(tenants.has(b.id))assert.equal('node' in source&&source.node,tenants.get(b.id))

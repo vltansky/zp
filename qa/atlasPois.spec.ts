@@ -23,6 +23,13 @@ test('the expanded map can find period landmarks, waiting areas and signed shops
 })
 
 
+test('the basement shop remains on the atlas at the Profspilok stair',()=>{
+  const [label]=pois.filter(p=>p.id==='n4384886151')
+  assert.equal(label.label,'Палітра смаку')
+  assert.equal(label.kind,'service')
+  assert.ok(Math.hypot(label.p[0]-2379.35,label.p[1]-934.29)<.1)
+})
+
 test('all reviewed services and registry kiosks resolve once to loaded geometry',()=>{
   const ids=new Set(pois.map(p=>p.id))
   for(const [id,host,name] of evidence.services)
@@ -90,7 +97,7 @@ test('period bazaars each have one market anchor across the loaded source layers
   const expected=new Map([
     ['w98944323','Козацький'],['w99145206','Хортицький'],
     ['w98977350','Ювілейний'],['w89948267','Критий ринок'],['w162824582','Вознесенівський ринок'],
-    ['w697411070','Торгові ряди на Тенісній'],
+    ['w697411070','Торгові ряди на Тенісній'],['w82487561','Заводський ринок'],
     ['w179278321','Малий ринок'],['w890726461','Ринок Соцміста'],
     ['w179276459','Центральний ринок'],['w418518344','Речовий ринок «Анголенка»'],
     ['w355078170','Великий базар'],['w198796034','Привокзальний ринок'],['w513552272','Авторинок «Слов’янський»']
@@ -168,5 +175,27 @@ test('the Lakhtynska burial mound is labelled near the reported approach',()=>{
   for(const drive of [true,false]){
     const spot=arrivalSpot(world,pin.p,drive)
     assert.ok(spot&&Math.hypot(spot.x-pin.p[0],spot.z-pin.p[1])<50)
+  }
+})
+
+test('Young Reader is marked once on the street side of Lobanovskoho 14',()=>{
+  const hits=pois.filter(p=>p.label==='Бібліотека «Юний читач»')
+  assert.deepEqual(hits.map(p=>p.id),['n1533128848'])
+  const pin=hits[0],report:Point=[-1093,-1075]
+  assert.ok(labels(766,720,report,3,[report]).some(m=>m.poi===pin))
+  assert.ok(!world.wall(...pin.p,.32))
+  assert.ok(world.wall(pin.p[0],pin.p[1]-5,.32))
+})
+
+test('the Zavodskyi registry has one map pin at the low extension beside 25-Б',()=>{
+  const pins=pois.filter(p=>p.label==='Заводський РАЦС')
+  assert.deepEqual(pins.map(p=>p.id),['w311086705'])
+  const [pin]=pins
+  for(const [w,h] of [[390,465],[766,720]]){
+    assert.ok(labels(w,h,[2883,-4256],.85).some(m=>m.poi===pin))
+  }
+  for(const drive of [true,false]){
+    const spot=arrivalSpot(world,pin.p,drive)
+    assert.ok(spot&&Math.hypot(spot.x-pin.p[0],spot.z-pin.p[1])<40)
   }
 })

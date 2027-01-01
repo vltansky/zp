@@ -15,7 +15,7 @@ export const rides:Ride[]=[
   {name:tr('Павло'),woman:false,from:[1129.05,386.03],waiting:[1127.8,387.6],to:[999.7,259.9],destination:tr('Електротехнічний коледж'),request:tr('До коледжу! Знаєте коротку дорогу?')},
   {name:tr('Ніна'),woman:true,from:[947.9,215.6],waiting:[950.1,212.9],to:[402.7,-48.5],destination:tr('ДК «Дніпроспецсталь»'),request:tr('До палацу культури! Я сьогодні на сцені!')},
   {name:tr('Єгор'),woman:false,from:calls[1].to,waiting:[356.6,2.7],to:[-150.1,-141.7],destination:tr('Стадіон «Металург»'),request:tr('На стадіон! Там уже другий тайм!')},
-  {name:tr('Катя'),woman:true,from:[-109.3,-197],waiting:[-111.7,-198.8],to:[123.2,-433.2],destination:tr('Площа Маяковського'),request:tr('На площу! Покажіть, як ви їздите!')}
+  {name:tr('Катя'),woman:true,from:[-109.3,-197],waiting:[-111.7,-198.8],to:[123.2,-433.2],destination:tr('Площа ім. О.В. Поляка'),request:tr('На площу! Покажіть, як ви їздите!')}
 ]
 const ranks=[tr('Стажер'),tr('Водій'),tr('Профі'),tr('Ас'),tr('Легенда міста')]
 export const radius=11,dwell=.22

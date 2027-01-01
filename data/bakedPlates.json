@@ -1,8 +1,13 @@
 {
  "clean":{
+  "assets/patrol.glb":"Patrol atlases reviewed 2026-12-31: Zaporizhzhia blue police series 08 0641",
+  "assets/ambulance.glb":"Ambulance atlases reviewed 2026-12-31: Zaporizhzhia AP 2316 EH",
   "assets/nexia.glb":"Body, glass and wheel atlases reviewed 2026-12-18: no registration plate",
   "assets/samara.glb":"No embedded images",
   "assets/tavria.glb":"No embedded images; built by data/tavria.py",
+  "assets/aveo.glb": "No embedded images; built by data/aveo.py",
+  "assets/bmwm5.glb":"No embedded images; built by data/bmwm5.py",
+  "assets/audirs6.glb":"No embedded images; built by data/audirs6.py",
   "assets/lanos.glb":"No embedded images; built by data/lanos.py",
   "assets/zaz965.glb":"No embedded images; built by data/zaz965.py",
   "assets/vaz2101.glb":"No embedded images",

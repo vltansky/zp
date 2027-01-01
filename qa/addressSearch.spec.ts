@@ -38,6 +38,7 @@ test('Ukrainian, Russian and Latin spellings fold to one key',()=>{
 
 test('Zavodskyi schools use separate buildings for period names and modern aliases',()=>{
   for(const [id,name,queries] of [
+    [311086247,'Запорізьке ВІПУ',['23 ПТУ','ПТУ №23','ВПУ 23','ЗПЦПТО','Запорізьке вище індустріально-політехнічне училище']],
     [82513303,'Запорізька дитяча музична школа №4',['Музична школа №4','ДМШ 4','Music School 4']],
     [311086256,'Запорізька гімназія №46',['Школа №46','Гімназія 46','Ліцей №46','Zaporizhzhia Academic Lyceum No. 46']],
     [1195063276,'Запорізька загальноосвітня школа №36',['Школа 36','ЗОШ №36','Запорізька гімназія №36']],
@@ -409,5 +410,26 @@ test('the Lakhtynska mound query distinguishes it from the mounds on Khortytsia'
     const hit=top(q,[-5022,4012])
     assert.equal(hit.label,'Лахтинський курган',q)
     assert.deepEqual(hit.target,[-5051.47,4022.83])
+  }
+})
+
+test('Hudymenka 16-A resolves to the same exact house as the renamed street',()=>{
+  const from:[number,number]=[-5230,2846]
+  const current=top('Героїв 93-ї Бригади 16-А',from)
+  assert.equal(current.category,'address')
+  assert.match(current.label,/16-?[АA]$/)
+  for(const q of ['вулиця Гудименка 16-а','Гудыменко 16А','Гудименка 16А']){
+    const hit=top(q,from)
+    assert.equal(hit.approximate,false,q)
+    assert.deepEqual(hit.target,current.target,q)
+  }
+})
+
+test('the district registry resolves to Maiborody 25-Б',()=>{
+  for(const q of ['Заводський РАЦС','Заводський ДРАЦС','Заводской ЗАГС','Zavodskyi Registry Office']){
+    const hit=top(q,[2883,-4256])
+    assert.equal(hit.label,'Заводський РАЦС',q)
+    assert.equal(hit.detail,'вулиця Платона Майбороди, 25-Б')
+    assert.deepEqual(hit.target,[2898,-4257])
   }
 })

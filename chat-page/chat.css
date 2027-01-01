@@ -18,7 +18,7 @@ body{background:#10141c;color:#f4f6f8;font:15px/1.45 -apple-system,BlinkMacSyste
 #people ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
 #people li{display:flex;gap:6px;align-items:center;padding:4px 10px;border-radius:12px;background:#ffffff10}
 #people small{color:#aeb6c2}
-#feed{grid-row:3;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:6px;overscroll-behavior:contain}
+#feed{grid-row:3;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:6px;overscroll-behavior:contain;overflow-anchor:none}
 .bottom{grid-row:4;padding:8px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #ffffff1f;background:#10141cf2}
 #quick{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
 #quick button{flex:none;min-height:36px;padding:0 13px;border-radius:18px;border:1px solid #ffffff3d;background:#ffffff12;color:inherit;font:600 14px system-ui;cursor:pointer}
@@ -41,6 +41,8 @@ body{background:#10141c;color:#f4f6f8;font:15px/1.45 -apple-system,BlinkMacSyste
 #feed .who{display:inline;border:0;background:none;padding:0;color:#ffc24d;font:700 14px/1.4 inherit;cursor:pointer}
 #feed .who:disabled{cursor:default}
 #feed .report{border:0;background:none;color:#aeb6c2;cursor:pointer;padding:0 4px}
+#feed time,#feed small{margin-right:8px;color:#aeb6c2;font-size:12px}
+#feed .chatEdge{align-self:center;background:none;color:#aeb6c2;font-size:13px}
 #feed .chatSystem{color:#d8f1f5;background:#0d2b35;border-left:3px solid #65c9dc}
 #feed .chatSystem a{color:#8ee0f0}
 [data-role=admin]::after,[data-role=vip]::before{content:attr(data-badge);display:inline-block;padding:1px 6px;border-radius:5px;font:700 11px/1.4 system-ui;vertical-align:1px}

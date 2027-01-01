@@ -1,3 +1,4 @@
+import {hasTitan,titanBarriers} from './places/scenery/titan.ts'
 import {loopWire,mast as loopPole} from './places/scenery/kichkasLoop.ts'
 import {groveBarriers,hasGrove} from './places/scenery/dubovyiPlan.ts'
 import {quayBarriers} from './places/shore/plan.ts'
@@ -5,6 +6,8 @@ import {oakBarriers} from './oakGlade/plan.ts'
 import {railBarriers,gate as railGate} from './childRail/plan.ts'
 import {chimneyIds,workBarriers} from './works/plan.ts'
 import {centreBarriers} from './centre/plan.ts'
+import {cityDay} from './cityDay/mode.ts'
+import {fairBarriers} from './cityDay/plan.ts'
 import {portalBarriers} from './portal/plan.ts'
 import {islandBarriers} from './khortytsia/plans.ts'
 import {boardFeet,trailBoards} from './khortytsiaTrailPlan.ts'
@@ -176,6 +179,7 @@ export function buildLandmarkObstacles(city:City){
   }
   islandBarriers(city,(a,b,radius,fence)=>line(a,b,radius,false,fence))
   quayBarriers(line)
+  if(cityDay)fairBarriers((a,b,radius,fence)=>line(a,b,radius,false,fence))
   centreBarriers(city,(a,b,radius,fence)=>line(a,b,radius,false,fence))
   if(city.buildings.some(b=>b.id===chimneyIds[0]))for(const {a,b,radius} of workBarriers)line(a,b,radius)
   // Test cities are cut-outs. Only a map that holds the station gets its fixtures.
@@ -183,6 +187,7 @@ export function buildLandmarkObstacles(city:City){
   if(railGate.p[0]>west&&railGate.p[0]<east&&railGate.p[1]>north&&railGate.p[1]<south)railBarriers((a,b,radius)=>line(a,b,radius))
   if(loopWire(city).length)line(loopPole,loopPole,.3)
   if(hasGrove(city))groveBarriers(line)
+  if(hasTitan(city))titanBarriers(line)
   oakBarriers(city,(a,b,radius)=>line(a,b,radius))
   portalBarriers(city,(a,b,radius)=>line(a,b,radius))
   genericBarriers(line)

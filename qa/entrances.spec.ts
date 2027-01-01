@@ -35,13 +35,13 @@ test('Alef boulevard has a continuous railing, a level lawn and a clear public w
 })
 
 test('Pillars stop pedestrians at the college, institute and station',()=>{
-  for(const [id,edge,x,d] of [[5674898,9,2.32,2.33],[475839945,4,3.14,1.83],[156580012,19,0,2.14],[156580012,23,0,2.14]]){
+  for(const [id,edge,x,d] of [[5674898,9,2.32,2.33],[475839945,4,3.14,1.83],[156580012,19,0,2.14],[156580012,23,0,2.14],[363114078,4,5.32,1.895],[363114078,4,-5.32,1.895]]){
     const p=approach(id,edge)
     assert.equal(world.wall(...p(x,d),.32),true,'missing pillar '+id)
   }
 })
 
-for(const [id,edge,ratio] of [[5674898,9,.5],[475839945,4,.5],[156580012,21,.5]]){
+for(const [id,edge,ratio] of [[5674898,9,.5],[475839945,4,.5],[156580012,21,.5],[363114078,4,.5]]){
   test('Walk up to the door and back down without passing through the wall at '+id,()=>{
     const player=new Player(world),p=approach(id,edge,ratio)
     const start=p(0,13),end=p(0,0)

@@ -1,6 +1,13 @@
+import {withCharivnaStop} from './charivnaStop.ts'
+import {gymnasium11,gymnasium11Walk} from '../../edu/oldTown.ts'
+import {withCharivnaParking} from './charivnaParking.ts'
+import {withNurseryYard} from './krakivskaNursery.ts'
+import {withIntradeParking} from './intradeParking.ts'
 import type {City,Item,Point,Road} from '../../types.ts'
 import type {MapDetail,PlayUnit} from '../../mapDetail.ts'
 import {panelCentre} from '../../labourRecreationPlan.ts'
+import {practiceCourse} from './practiceCourse.ts'
+import {withSkelnaParking} from './skelnaParking.ts'
 import {streetFridges} from '../../fridgePlan.ts'
 
 function ground(id:string,x:number,z:number,w:number,d:number,play:PlayUnit[]):MapDetail{
@@ -36,7 +43,25 @@ const doorWalks:Road[]=[
   {id:-11858761202,type:'footway',surface:'asphalt',w:1.6,p:[[29.13,-209.68],[34.3,-216.6]]},
 ]
 
+// The walk at No. 16 leaves Avramenka on the left of the service lane.
+// The strip with the lighting columns stays between the two paved bands.
+const avramenkaWalk:Road={id:-132637283,type:'footway',surface:'asphalt',w:1.6,
+  p:[[9199.7,-284.85],[9207.08,-292.36],[9277.7,-345.94],[9283.2,-347.3]]}
+
 export function rememberedYards(city:City){
+  city=withNurseryYard(city)
+  city=withCharivnaStop(city)
+  city=withIntradeParking(withCharivnaParking(withSkelnaParking(practiceCourse(city))))
+  if(city.buildings.some(b=>b.id===gymnasium11)&&!city.roads.some(r=>r.id===gymnasium11Walk.id))
+    city={...city,roads:[...city.roads,gymnasium11Walk]}
+  if(city.roads.some(r=>r.id===132637283)&&!city.roads.some(r=>r.id===avramenkaWalk.id))
+    city={...city,roads:[...city.roads,avramenkaWalk]}
+  // #892. Yard edges estimated from the 2017 archive, not the building
+  // polygon itself. Leave the walk west of the yard and the east drive clear.
+  const lily=city.buildings.find(b=>b.id===450219198&&b.type==='kindergarten')
+  if(lily&&!city.campuses?.some(c=>c.id==='lileia244'||c.type==='kindergarten'&&lily.name&&c.name===lily.name))
+    city={...city,campuses:[...city.campuses??[],{id:'lileia244',type:'kindergarten',name:lily.name,
+      p:[[7555,1470],[7650,1457],[7660,1525],[7641,1553],[7573,1563],[7567,1509]]}]}
   const additions:MapDetail[]=[]
   // The August 2016 panoramas on 12 Квітня replace the recalled railing by
   // 173 with low concrete walls on both sides of the yard drive, issue #192.
@@ -46,6 +71,34 @@ export function rememberedYards(city:City){
     {id:'krut/kiosk-wall',kind:'wall',estimated:true,height:.62,p:[[20.2,-345.4],[17.9,-341.2]]},
     ...streetFridges('krut/kiosk',[[11.9,-341.9,.916,'green'],[11.4,-341.2,.916,'cola'],[10.9,-340.5,.916,'cola'],
       [8.6,-337.4,.916,'dark'],[8.1,-336.7,.916,'cola']]))
+  // #860. Clearing east of the end of the drive, facing НВК «Молодь».
+  // The equipment and spacing are estimates. See docs/places/baburka.md.
+  if(city.roads.some(r=>r.id===1118638123))additions.push(ground('sudtsia/1',-6361,2222,7,5,[
+    {kind:'swing',x:-6365,z:2222,angle:0,length:3.6,width:2},
+    {kind:'slide',x:-6358,z:2222,angle:.2,length:3.1,width:.65}
+  ]))
+  // #786. One slide in each clearing by the drive to Avramenka 14.
+  // Positions estimated from the aerial views, docs/places/avramenka-play.md.
+  if(city.roads.some(r=>r.id===132637283))additions.push(
+    ground('avramenka/14-west',9304,-379,4,4,[{kind:'slide',x:9304,z:-379,angle:-.69,length:3.4,width:.65}]),
+    ground('osm/w1597702144',9326,-344,4,4,[{kind:'slide',x:9326,z:-344,angle:2.45,length:3.4,width:.65}]))
+  // #880. The worn clearing north of the Avramenka walk. Equipment is estimated.
+  if(city.roads.some(r=>r.id===1161329502))additions.push(ground('osm/w1598200014',9552,33,7,5,[
+    {kind:'swing',x:9548,z:31,angle:.25,length:3.6,width:2},
+    {kind:'slide',x:9555,z:34,angle:.25,length:3.1,width:.65}
+  ]))
+  // #837. The slide is on the short end, facing the hotel across the street.
+  const restaurant=city.buildings.findIndex(b=>b.id===353746709&&b.p.length===4)
+  if(restaurant>=0&&!city.areas.some(a=>a.id===-353746709)){
+    const buildings=city.buildings.slice(),b=buildings[restaurant]
+    buildings[restaurant]={...b,levels:b.levels??2,height:b.height??7.8}
+    city={...city,buildings,areas:[...city.areas,{type:'pedestrian',surface:'paving_stones',id:-353746709,
+      p:[[5346.57,4232.9],[5364.85,4217.38],[5391,4250],[5386.27,4251.86],[5371.93,4234.98],[5362.2,4243.22],[5358.21,4246.63]]}]}
+    additions.push(ground('sobornyi/39',5356,4232,6,5,[
+      {kind:'tower',x:5355,z:4232,angle:-.69,length:4.4,width:2.3},
+      {kind:'slide',x:5359,z:4234,angle:-.69,length:3.1,width:.65}
+    ]))
+  }
   // #332. Open ground between 15-Г and the drive. Equipment is estimated.
   if(city.buildings.some(b=>b.id===195056759))additions.push(ground('chumachenka/15g',9439,7699,5,4,[
     {kind:'swing',x:9441,z:7697.5,angle:-.63,length:3.6,width:2},

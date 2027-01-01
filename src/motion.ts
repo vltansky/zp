@@ -19,6 +19,7 @@ import {RoadContact} from './roadContact.ts'
 import type {Tremor} from './deckTremor.ts'
 import type {createCraft} from './craft.ts'
 import {Handling} from './handling.ts'
+import {tuneOf} from './carTune.ts'
 import type {Tram} from './trams.ts'
 import {bulkOf} from './bulk.ts'
 import {mouthAt,stairPace,Walkway} from './underpass.ts'
@@ -63,6 +64,7 @@ export class Player extends Handling {
   // The colour of a car another player drives or left behind, see carPaint.ts.
   coat?:number
   override get bulk(){return this.borrowed?.bus&&bulkOf(this.borrowed.bus.service!)}
+  override get tune(){return tuneOf(this.model,this.borrowed?.model)}
   // The vehicle as a row of discs along its axis.
   get discs(){return this.bulk?.discs??carProbes}
   // Traffic keeps its walls 5 cm closer than its neighbours, so must whoever

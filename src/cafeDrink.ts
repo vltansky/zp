@@ -38,6 +38,9 @@ export function cafeDrink(){
   const group=new T.Group()
   group.name='Cafe drink'
   group.visible=false
+  group.updateMatrixWorld=function(force?:boolean){
+    if(this.visible||force)T.Object3D.prototype.updateMatrixWorld.call(this,force)
+  }
   const kinds={beer:vessel('beer'),coffee:vessel('coffee')}
   group.add(kinds.beer.group,kinds.coffee.group)
   // The plate stays on the table while the cup moves, so it hangs beside the group.

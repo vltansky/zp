@@ -23,6 +23,8 @@ import tavria from '../assets/tavria.glb'
 import hunchback from '../assets/zaz965.glb'
 import lanos from '../assets/lanos.glb'
 import {lanosCar} from './lanos.ts'
+import aveo from '../assets/aveo.glb'
+import {aveoCar} from './aveo.ts'
 import {zaz965Car} from './zaz965.ts'
 import nexia from '../assets/nexia.glb'
 import {lada2107} from './lada2107.ts'
@@ -138,7 +140,7 @@ export function dropLampBacking(car:T.Group){
 }
 
 type LoadedCar={car:T.Group;radius:number}
-type GarageRest={classic:T.Group;models:T.Group[];buses:T.Group;tram:T.Group}
+type GarageRest={classic:T.Group;models:T.Group[];aveo:T.Group;buses:T.Group;tram:T.Group}
 
 function createGarageController(
   choices:T.Group[],
@@ -247,15 +249,15 @@ export async function starterGarage(background=false){
   let rest:Promise<GarageRest>|undefined
   function loadRest(gentle=true){
     return rest??=(async()=>{
-      const [c,n,d,old,gold,street,transit,tramcar]=await Promise.all([
+      const [c,n,d,old,gold,street,sedan,transit,tramcar]=await Promise.all([
         lada2107(),importCar('ВАЗ-2109',samara,4.01,true),
-        importCar('Daewoo Nexia',nexia,4.24,true),zaz965Car(hunchback),lanosCar(lanos),streetFleet(),loadModel(buses),loadModel(tram)
+        importCar('Daewoo Nexia',nexia,4.24,true),zaz965Car(hunchback),lanosCar(lanos),streetFleet(),aveoCar(aveo),loadModel(buses),loadModel(tram)
       ])
       c.car.traverse(o=>{
         if(o instanceof T.Mesh&&o.material.name==='Windows')coat(o.material,'glass')
       })
       if(gentle)await resumeLater()
-      const loaded=[c.car,n.car,d.car,...street,old.car,gold.car]
+      const loaded=[c.car,n.car,d.car,...street,old.car,gold.car,sedan]
       for(const model of loaded){
         coachwork(model);dropLampBacking(model);fitFinish(model)
         if(gentle)await resumeLater()
@@ -264,7 +266,7 @@ export async function starterGarage(background=false){
       classic=c;nine=n
       choices[0]=c.car;choices[1]=n.car;choices[3]=d.car;choices[5]=old.car;choices[6]=gold.car
       slots[0]=n;slots[2]=d;slots[4]=old;slots[5]=gold
-      return {classic:c.car,models:[n.car,zaz.car,d.car,...street,compact.car],buses:transit.scene,tram:tramcar.scene}
+      return {classic:c.car,models:[n.car,zaz.car,d.car,...street,compact.car],aveo:sedan,buses:transit.scene,tram:tramcar.scene}
     })()
   }
   return {...ctrl,choices,loadRest}
@@ -272,10 +274,10 @@ export async function starterGarage(background=false){
 
 export async function garage(background=false,onAsset?:()=>void){
   const done=<T>(task:Promise<T>)=>task.then(v=>{onAsset?.();return v})
-  const [classic,nine,zaz,daewoo,old,gold,street,transit,tramcar]=await Promise.all([
+  const [classic,nine,zaz,daewoo,old,gold,street,sedan,transit,tramcar]=await Promise.all([
     done(lada2107()),done(importCar('ВАЗ-2109',samara,4.01,true)),
     done(tavriaCar(tavria)),
-    done(importCar('Daewoo Nexia',nexia,4.24,true)),done(zaz965Car(hunchback)),done(lanosCar(lanos)),streetFleet(onAsset),done(loadModel(buses)),done(loadModel(tram))
+    done(importCar('Daewoo Nexia',nexia,4.24,true)),done(zaz965Car(hunchback)),done(lanosCar(lanos)),streetFleet(onAsset),done(aveoCar(aveo)),done(loadModel(buses)),done(loadModel(tram))
   ])
   classic.car.traverse(o=>{
     if(o instanceof T.Mesh&&o.material.name==='Windows')coat(o.material,'glass')
@@ -284,9 +286,9 @@ export async function garage(background=false,onAsset?:()=>void){
   const compact=zaporozhets()
   const models=[nine,zaz,daewoo,compact,old,gold]
   const choices=[classic.car,...models.map(model=>model.car)]
-  for(const model of [...choices,...street]){coachwork(model);dropLampBacking(model);fitFinish(model)}
+  for(const model of [...choices,...street,sedan]){coachwork(model);dropLampBacking(model);fitFinish(model)}
   if(background)await resumeLater()
-  occludeCars([...choices,...street])
+  occludeCars([...choices,...street,sedan])
   const ctrl=createGarageController(choices,models,0,()=>classic,()=>nine)
-  return {...ctrl,buses:transit.scene,tram:tramcar.scene,classic:classic.car,models:[nine.car,zaz.car,daewoo.car,...street,compact.car],choices}
+  return {...ctrl,buses:transit.scene,tram:tramcar.scene,classic:classic.car,models:[nine.car,zaz.car,daewoo.car,...street,compact.car],aveo:sedan,choices}
 }

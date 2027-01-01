@@ -91,6 +91,8 @@ test('pedal steering ignores vertical thumb travel and small lateral drift',()=>
     t.move(1,160,200+dy,60)
     assert.equal(t.drive(still,true,0).s,1)
   }
+  assert.equal(t.drive(still,false,0,true).f,-1,'without nitro a thumb far down reverses')
+  t.move(1,160,200,60)
   assert.equal(t.drive(still,false,0,true).f,1)
   t.up(1)
   assert.equal(t.drive(still,true,0).s,0)
@@ -264,4 +266,53 @@ test('split brake stops in either direction and never starts reverse on its own'
     for(let i=0;i<140;i++)step()
     assert.equal(p.speed,0)
   }
+})
+
+test('pulling the stick down brakes, reverses and steers, pushing up drives off again',()=>{
+  const p=new Player(flat),t=new Thumb()
+  p.drive=p.sport=true;p.speed=12
+  t.down(1,0,0)
+  const step=(n:number)=>{
+    for(let i=0;i<n;i++){
+      const {f,s}=t.drive(still,false,p.speed,true,p.side)
+      p.tick(.01,f,s,false,false,false)
+    }
+  }
+  t.move(1,0,60,60);step(400)
+  assert.ok(p.speed<-1,`reverses, speed ${p.speed}`)
+  t.move(1,50,35,60)
+  const turning=t.drive(still,false,p.speed,true)
+  assert.ok(turning.f===-1&&turning.s>0,'a wide swing keeps reverse')
+  t.move(1,0,-60,60);step(400)
+  assert.ok(p.speed>1,`drives off, speed ${p.speed}`)
+  t.move(1,0,60,60);t.up(1)
+  assert.deepEqual(t.drive(still,false,0,true),still,'lifting coasts')
+  t.down(2,0,0)
+  assert.equal(t.drive(still,false,0,true).f,1,'the next touch is gas again')
+})
+test('a steering thumb that sags below the centre keeps the gas',()=>{
+  for(const [dx,dy] of [[0,20],[40,40],[-60,60],[60,30]])
+    assert.equal(thumb(dx,dy).drive(still,false,15,true).f,1,`${dx},${dy}`)
+  assert.equal(thumb(0,60).drive(still,true,15,true).f,1,'held nitro wins')
+  const slow=thumb(0,35).drive(still,false,0).f
+  assert.ok(slow<0&&slow>-1,'parking reverses gently')
+})
+
+test('the same joystick touch can back the car away from a tree after impact',()=>{
+  const p=new Player(flat),t=new Thumb()
+  p.drive=true
+  p.obstacle=(x,z,r)=>Math.hypot(x,z+7)<r+.25
+  t.down(1,0,0)
+  const hold=(y:number)=>{
+    t.move(1,0,y,60)
+    for(let i=0;i<200;i++){
+      const {f,s}=t.drive(still,false,p.speed,p.sport,p.side)
+      p.tick(.01,f,s,false,false,false)
+    }
+  }
+  hold(-60)
+  assert.ok(p.z<0&&p.z>-7&&p.speed===0,'the trunk stops the car')
+  const stopped=p.z
+  hold(60)
+  assert.ok(p.speed<-1&&p.z>stopped+2,'reverses clear without lifting')
 })

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {withBrowser,visitor} from './harness.mjs'
+import {withBrowser,visitor,passLobby} from './harness.mjs'
 
 const origin=new URL(process.env.ZP_LIVE_ORIGIN??'https://www.vltansky.com').origin
 const timeout=45_000
@@ -49,15 +49,13 @@ await withBrowser(async browser=>{
     console.log('Game page HTTP status:',response?.status())
     assert.ok(response?.ok(),'The game page answered with HTTP '+response?.status())
     stage='start as a guest'
-    // A cold guest gets an invitation after the launch module installs its gesture listener.
-    await page.locator('#invite, #shutter').first().waitFor({state:'attached',timeout})
-    if(await page.locator('#invite').isVisible())await page.touchscreen.tap(30,30)
+    await page.locator('#lobby .open .go').waitFor({timeout})
+    await passLobby(page)
     await page.locator('#loading').waitFor({state:'detached',timeout:180_000})
     if(await page.locator('#playCity').isVisible())await activate('#playCity')
     if(await page.locator('#resume').isVisible())await activate('#resume')
     reached('street')
-    // With reduced motion a phone first drives a small street. The menu and
-    // Photo Mode exist only once the whole city has loaded behind it.
+    // The menu and Photo Mode exist only once the whole city has loaded.
     stage='load the city'
     await page.waitForFunction(()=>document.querySelector('#menuBtn')&&!document.querySelector('#cityProgress'),null,{timeout:240_000,polling:500})
     reached('city')

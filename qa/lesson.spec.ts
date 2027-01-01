@@ -52,8 +52,8 @@ test('no line offers a button or a destination',()=>{
 })
 
 test('split pedals point new drivers at the gas button, leaving other controls alone',()=>{
-  assert.match(lessonHtml('gas','touch'),/здати назад, тримайте «Гальмо»/)
-  assert.doesNotMatch(lessonHtml('gas','touch',true),/тримайте «Гальмо»/)
+  assert.match(lessonHtml('gas','touch'),/Потягніть униз — гальмо й задній хід/)
+  assert.doesNotMatch(lessonHtml('gas','touch',true),/Потягніть униз/)
   assert.match(lessonHtml('gas','touch',true),/газ праворуч/)
   for(const input of ['keys','pad'] as const)
     assert.equal(lessonHtml('gas',input,true),lessonHtml('gas',input))

@@ -333,6 +333,7 @@ body:has(#arrivalSetup[open]) #ui>:not(dialog){visibility:hidden}
 #arrivalSetup .carSpec{margin:4px 0 0;font-size:.88rem;font-weight:600;color:var(--accent);letter-spacing:-.01em}
 #arrivalSetup .scroll{flex:0 1 auto;min-height:0;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;display:grid;align-content:start;gap:clamp(10px,1.6vh,14px);padding-block:4px}
 #arrivalSetup .garage{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#arrivalSetup .garage [aria-disabled=true]{opacity:.5;cursor:default}
 #arrivalSetup .garage button{flex-direction:column;justify-content:flex-end;gap:4px;min-height:80px;padding:6px 6px 8px;text-align:center;font-size:.82rem;line-height:1.2;color:oklch(1 0 0/.82);background:#0d141899;border:1px solid oklch(1 0 0/.14);border-radius:10px}
 #arrivalSetup .garage [aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:#ffb84d1f;box-shadow:0 0 0 1px var(--accent) inset}
 #arrivalSetup .garage b{font-weight:620}

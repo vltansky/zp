@@ -2,6 +2,7 @@ import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
 import {world,buildBuildings} from './passageGeometry.mjs'
 import {buildingStyle} from '../src/buildingStyle.ts'
+import type {Doorway} from '../src/doorways.ts'
 import type {Building,Point} from '../src/types.ts'
 
 const house=(id:number):Building=>world.city.buildings.find((b:Building)=>b.id===id)!
@@ -160,8 +161,44 @@ test('mapped doors visible in the common entrance renderer stay open at distance
   // Fanatska 19 keeps its pre-clinic shell. Its 2025 entrance was the
   // only removed pane at all three distances (see quarter08.spec.ts).
   assert.ok(!hosts.some(b=>b.id===529064384))
-  assert.deepEqual(panes.map(set=>set.size),[115,257,257])
-  assert.equal(visible.size,257)
+  // Samsona 10-А replaced one generic pane with a VARUS shop door.
+  // The courtyard blocks use stair bays nearby and ordinary panes farther away.
+  const varus=house(195056679)
+  const nearDoors=(b:Building):Doorway[]=>buildBuildings([b],height,0,world.doors).userData.doors
+  assert.deepEqual(varus.entrances,[[8281.95,7276.5]])
+  const shop=nearDoors(varus).filter(d=>d.kind==='shop'&&d.name==='Varus')
+  assert.equal(shop.length,1)
+  assert.ok(Math.hypot(shop[0].x-8281.95,shop[0].z-7276.5)<1.1)
+  for(const set of panes)assert.ok(![...set].some(d=>d.b===varus))
+  for(const [id,n] of [[378139146,5],[154159409,7],[840166621,3],[840166620,4],[840166619,4],[162285921,11]]){
+    const block=house(id),stairs=nearDoors(block).filter(d=>d.kind==='stair')
+    assert.equal(stairs.length,n)
+    assert.equal(block.entrances!.length,n)
+    for(const [x,z] of block.entrances!)assert.ok(stairs.some(d=>Math.hypot(d.x-x,d.z-z)<.21))
+    for(const [lod,set] of panes.entries())
+      assert.deepEqual([...set].filter(d=>d.b===block).map(d=>d.p),lod?block.entrances:[])
+  }
+  // At Zaporizka 4 the ATB door takes the place of one generic glass pane.
+  const atb=house(164033378)
+  const doorsAtShop=nearDoors(atb)
+  assert.equal(doorsAtShop.length,1)
+  assert.equal(doorsAtShop[0].name,'АТБ-Маркет')
+  assert.equal(doorsAtShop[0].kind,'shop')
+  const [[x,z]]=atb.entrances!
+  assert.ok(Math.hypot(doorsAtShop[0].x-x,doorsAtShop[0].z-z)<.28)
+  for(const set of panes)assert.ok(![...set].some(d=>d.b===atb))
+  // Only the middle door on Nasosna changes to a shop. The others keep their panes.
+  const row=house(311086789),[first,middle,last]=row.entrances!
+  const shopDoors=nearDoors(row).filter(d=>d.kind==='shop')
+  assert.equal(shopDoors.length,1)
+  assert.ok(Math.hypot(shopDoors[0].x-middle[0],shopDoors[0].z-middle[1])<.28)
+  for(const set of panes)assert.deepEqual([...set].filter(d=>d.b===row).map(d=>d.p),[first,last])
+  const yard=house(235264257)
+  assert.equal(yard.entrances!.length,2)
+  for(const [lod,set] of panes.entries())
+    assert.deepEqual([...set].filter(d=>d.b===yard).map(d=>d.p),lod?yard.entrances:[])
+  assert.deepEqual(panes.map(set=>set.size),[112,290,290])
+  assert.equal(visible.size,290)
   for(const set of panes)assert.deepEqual([...set].filter(d=>d.b.id===311086644).map(d=>d.p),
     [[3419.66,-5160.65],[3427.34,-5176.05]],'clinic 4 tram and Istorychna doors')
   for(const set of panes)assert.ok([...set].some(d=>d.b.id===311086256),'school 46 gated entrance')
@@ -276,4 +313,19 @@ test('the plinth of No 3 turns back to the wall under a rounded lip',async()=>{
   const depths=[-.077,-.048,-.011,.043,.074].map(hit)
   const [a,c,d,e,f]=depths
   assert.ok(a<c&&c<d&&d>e&&e>f,`roll at 1.39 m from door: ${depths}`)
+})
+
+test('Pavlokichkaska 15 has three glazed spans and two brick piers above the street entrances',()=>{
+  for(const lod of lods){
+    const {pts,len}=face(82509789,2,lod)
+    const panes=pts.filter(p=>p.material==='glass'&&Math.abs(p.out-.46)<.002)
+    const stairs=pts.filter(p=>p.material==='glass'&&Math.abs(p.out-.79)<.002)
+    assert.equal(panes.length,13*12*4)
+    assert.equal(stairs.length,13*4*4)
+    assert.ok([...panes,...stairs].every(p=>p.h>3))
+    for(const x of [len*.25,len*.75]){
+      assert.ok(stairs.some(p=>Math.abs(p.along-x)<2))
+      assert.ok(panes.every(p=>Math.abs(p.along-x)>2.9))
+    }
+  }
 })

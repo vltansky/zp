@@ -29,6 +29,12 @@ export function ashWindow(trail:ReturnType<typeof burnTrail>,x:number,z:number){
     origin[2]=1
   }
 }
+// A phone with the fewest uniforms WebGL2 allows keeps its ground and does
+// without the burnt patches: together they would not fit its shader.
+export const plainAshShader=`
+uniform vec3 ashOrigin;
+float ashAt(ivec2 p){return 0.;}
+`
 export const ashShader=`
 uniform vec3 ashOrigin;
 uniform highp uvec4 ashes[${side*side/32}];

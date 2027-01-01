@@ -11,6 +11,7 @@ import {cityPayload} from './sharedPayload.ts'
 import {openingCity} from '../openingCity.mjs'
 import {World} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
+import {asked} from '../src/cityDay/mode.ts'
 import {pickSeason} from '../src/season.ts'
 
 function dimensions(bytes:Buffer){
@@ -52,7 +53,7 @@ test('inline script fits the opening page and skips excluded launches without al
   assert.ok(script.length<7000)
   assert.doesNotMatch(script,/js\.arcgis\.com|wayback\.maptiles|SceneView/)
   assert.doesNotMatch(script,/<\/script/i)
-  for(const option of ['?menu','?qa','#april','reduced','?qa&season=winter','?menu&season=summer','?menu&season=other']){
+  for(const option of ['?menu','?qa','#april','reduced','?qa&season=winter','?menu&season=summer','?menu&season=other','?menu&fair=1']){
     const {hash,search}=new URL(option,'https://example.org/')
     const window={},dressed=new Set<string>()
     const documentElement={classList:{toggle:(name:string,on:boolean)=>{if(on)dressed.add(name)}}}
@@ -61,6 +62,17 @@ test('inline script fits the opening page and skips excluded launches without al
     assert.ok(!('zpArrival' in window))
     // The loading picture and the game agree on the season.
     assert.deepEqual([...dressed],[pickSeason(search,undefined)],option)
+  }
+})
+
+test('the loading picture turns to summer with the October fair',()=>{
+  const script=previewScript()
+  for(const [now,search] of [['2027-10-03T12:00','?menu'],['2027-10-03T12:00','?menu&season=winter'],['2027-10-15T12:00','?menu'],['2027-09-30T12:00','?menu']]){
+    const dressed=new Set<string>(),day=new Date(now)
+    const documentElement={classList:{toggle:(name:string,on:boolean)=>{if(on)dressed.add(name)}}}
+    runInNewContext(script,{window:{},location:{hash:'',search},URLSearchParams,Date:class{constructor(){return day}},
+      navigator:{webdriver:false,userAgent:''},matchMedia:()=>({matches:true}),document:{documentElement,getElementById:()=>({}),querySelector:()=>null}})
+    assert.deepEqual([...dressed],[pickSeason(search,undefined,undefined,asked(search,day))],now+search)
   }
 })
 

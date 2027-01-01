@@ -1,3 +1,4 @@
+import {east,foodRow,west} from './places/scenery/zavodskaMarket.ts'
 import type {PhotographedShop,ShopPin} from './eraShops.ts'
 
 // Signs read on the August 2016 street panoramas of Соборный, 129–232, and of
@@ -7,6 +8,24 @@ import type {PhotographedShop,ShopPin} from './eraShops.ts'
 // one to three metres. The order along a wall is reliable, the tones are
 // estimates. Method and list: docs/places/sobornyi-shopfronts.md.
 export const panoramaShops:PhotographedShop[]=[
+  // Charivna 145-Г. Distances from the south-west corner, 2016.
+  {building:381107273,from:12,to:11,at:15,name:'Взуття та сумки',retail:'shoes',fascia:{width:14,tone:0xc23829}},
+  {building:381107273,from:12,to:11,at:27,name:'Аптека Благодать',retail:'pharmacy',fascia:{width:8,tone:0x234987}},
+  {building:381107273,from:12,to:11,at:36,name:'Дрібниці життя',retail:'houseware',fascia:{width:8,tone:0xe9a627}},
+  {building:381107273,from:12,to:11,at:50,name:'Взуття',retail:'shoes',fascia:{width:11,tone:0xbc2925}},
+  // Charivna, on either side of the market entrance at Zavodska, summer 2016.
+  {building:foodRow,from:0,to:1,at:17,name:'Одяг',retail:'clothes',fascia:{width:12,tone:0x675045}},
+  {building:foodRow,from:0,to:1,at:33,name:'М’ясо',retail:'butcher',fascia:{width:8.3,tone:0xb52821}},
+  {building:foodRow,from:0,to:1,at:47,name:'Квіти',retail:'florist',fascia:{width:4.5,tone:0xb13737}},
+  {building:foodRow,from:0,to:1,at:55,name:'Шаурма',retail:'fast_food',fascia:{width:4.2,tone:0xe6ad2b}},
+  {building:west,from:0,to:1,at:4.5,name:'Телефони',retail:'mobile_phone',fascia:{width:6.1,tone:0xde8725}},
+  {building:west,from:0,to:1,at:11.1,name:'Одяг',retail:'clothes',fascia:{width:5.5,tone:0x993538}},
+  {building:west,from:0,to:1,at:16.9,name:'Нова перукарня',retail:'hairdresser',fascia:{width:4.8,tone:0xa12f2f}},
+  {building:west,from:0,to:1,at:22.8,name:'Все для чоловіків',retail:'clothes',fascia:{width:5.9,tone:0x44507d}},
+  {building:east,from:0,to:1,at:6,name:'Автозапчастини',retail:'car_parts',fascia:{width:8,tone:0x853a3d}},
+  {building:east,from:0,to:1,at:19,name:'Ремонт телефонів',retail:'mobile_phone',fascia:{width:6.4,tone:0xc69523}},
+  // Profspilok 1, between the dentist and the basement stair.
+  {building:164033452,from:4,to:5,at:13.4,name:'Baffo',retail:'clothes',fascia:{width:5.8,tone:0x635d58}},
   // The corner of Перемоги and Сталеварів, issue #128.
   {building:47497174,from:3,to:0,at:6.6,name:'PROSTOR',retail:'cosmetics',fascia:{width:12.4,tone:0xc83065}},
   {building:47497174,from:3,to:2,at:4.4,name:'Домовичок',retail:'hardware',fascia:{width:7.4,tone:0xd98a2b}},
@@ -79,6 +98,7 @@ export const panoramaShops:PhotographedShop[]=[
 // Mapped points that the same panoramas confirm, or whose bay another tenant
 // held in 2016. A new trade is given only where it changed. A wall is given where the point sits on the wrong bay.
 export const panoramaPins=new Map<number,ShopPin>([
+  [4384886140,['Стоматологія',3.7,0x28488c,{building:164033452,from:4,to:5,at:19.35},'dentist']],
   [4384886142,['Лотос',12.6,0x2f8a4e,{building:164033423,from:3,to:2,at:17.2},'chemist']],
   [4233401991,['Торгівельний',18.4,0x7f9484,{building:164033423,from:3,to:2,at:33.4},'convenience']],
   [2022776372,['Продовольча крамниця',10.5,0xd0602b,{building:164372298,from:1,to:0,at:25.5},'convenience']],

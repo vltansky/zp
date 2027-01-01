@@ -1,7 +1,9 @@
+import {throngRoom} from './cityDay/mode.ts'
 import {holdFrames,holdRow,holdRows,holdStrips} from './handheldPose.ts'
 import {handheld} from './handheldProps.ts'
 import {stumbleRows,stumbleStrips,stumbleView} from './stumblePose.ts'
 import {walkGrade} from './walkGrade.ts'
+import {doorstep} from './doorsteps.ts'
 import {entryPlacement} from './boarding.ts'
 import shapes from '../data/crowdShapes.json' with {type:'json'}
 import {knit,drape} from './knit.ts'
@@ -20,6 +22,9 @@ import {farCrowd,farWalker} from './crowdFar.ts'
 import {recolor,rematrix} from './instanceTint.ts'
 import {entryFrames,riseDuration,strides} from './stride.ts'
 import {realPeople} from './realPeople.ts'
+import {scanKind} from './playerScan.ts'
+import {outfitOf} from './wardrobe.ts'
+import {manners} from './manners.ts'
 import {personalEffects} from './personalEffects.ts'
 import * as T from 'three'
 import {pedestrianLimit,type FootTraffic} from './footTraffic.ts'
@@ -35,7 +40,8 @@ const coachStart=riseStart+riseFrames+1,vanStart=coachStart+entryFrames+1
 const exitStart=vanStart+entryFrames+1
 const stairsStart=exitStart+entryFrames+1,pivotStart=stairsStart+stairRows,startRow=pivotStart+pivotRows
 const startFrames=frames/2+1,stumbleStart=startRow+strides.length*startFrames
-const holdStart=stumbleStart+stumbleRows,atlasRows=holdStart+holdRows
+const holdStart=stumbleStart+stumbleRows
+const slumpStart=holdStart+holdRows,atlasRows=slumpStart+restFrames+1
 // One packed displacement per bind vertex, shared by all distance levels.
 // Values are signed half-millimetres to keep the standalone payload small.
 const models=new Map(Object.entries(shapes).map(([part,bytes])=>
@@ -89,10 +95,10 @@ function* bake(body:T.Group,skin:Skin,clips:T.AnimationClip[],height:Elevation){
   }
   // End each strip with its own first frame. Both shader interpolation
   // and attached objects can then read row+1 without crossing into another gait.
-  for(const [index,{name}] of strides.entries()){
+  for(const [index,stride] of strides.entries()){
     yield
-    const walk=T.AnimationClip.findByName(clips,name)
-    if(!walk)throw Error('Missing pedestrian stride '+name)
+    const walk=T.AnimationClip.findByName(clips,stride.name)
+    if(!walk)throw Error('Missing pedestrian stride '+stride.name)
     mixer.clipAction(walk).play()
     for(let i=0;i<=frames;i++)sample(index*(frames+1)+i,i%frames/frames*walk.duration)
     // The first step joins the unmodified walk at phase .75. The
@@ -104,14 +110,15 @@ function* bake(body:T.Group,skin:Skin,clips:T.AnimationClip[],height:Elevation){
     }
     mixer.stopAllAction()
   }
-  for(const [name,start] of [['Idle',restStart],['WaitLeft',leftStart],['WaitRight',rightStart],['Bench',benchStart],['Rise',riseStart],['BoardCoach',coachStart],['BoardVan',vanStart],['ExitVan',exitStart]] as const){
+  for(const [name,start] of [['Idle',restStart],['WaitLeft',leftStart],['WaitRight',rightStart],['Bench',benchStart],['Rise',riseStart],['BoardCoach',coachStart],['BoardVan',vanStart],['ExitVan',exitStart],['BenchSlump',slumpStart]] as const){
     yield
     const clip=T.AnimationClip.findByName(clips,name)!
     const action=mixer.clipAction(clip).play()
-    const count=start>=coachStart?entryFrames:name==='Rise'?riseFrames:restFrames
+    const loops=start<riseStart||start===slumpStart
+    const count=loops?restFrames:name==='Rise'?riseFrames:entryFrames
     // Idle loops. The final sample of the rise must be upright, or the
     // actor snaps back onto the bench just before taking the first step.
-    if(start>=riseStart){
+    if(!loops){
       action.setLoop(T.LoopOnce,1)
       action.clampWhenFinished=true
     }
@@ -338,11 +345,13 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       slopesStart:Infinity,slopesEnd:0,facesStart:Infinity,facesEnd:0,stylesStart:Infinity,stylesEnd:0
     }
   })
-  const background=farCrowd(m=>animated(m,texture,false,'','',undefined,true))
+  const background=farCrowd(m=>animated(m,texture,false,'','',undefined,true),crowdRoom+throngRoom)
   group.add(background.mesh)
+  const habits=manners()
   const real=realPeople(group,m=>animated(m,texture,false))
-  // Who was drawn as which body while in view. Nobody changes close by.
-  const known=new WeakMap<FootTraffic['people'][number],number>()
+  // Who is drawn as which body. Kept out of view too: the pick depends on who
+  // else is about, and nobody may look different after a glance aside.
+  const known=new WeakMap<FootTraffic['people'][number],{seed:number;body:number}>()
   // Cached ground grade per walker: skips 5-point terrain probes when stationary
   // or between 0.5 m steps past farWalker.
   const graded=new WeakMap<FootTraffic['people'][number],{x:number;z:number;wy:number;h:number;tall:number;breadth:number;dy:number;gx:number;gy:number}>()
@@ -354,7 +363,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
     child.matrixWorldAutoUpdate=false
   }
   const grade=new T.Vector2(),support=new T.Matrix4()
-  const pose={frame:1,stoop:0,right:1,bag:0,hair:0,real:false,pack:false}
+  const pose={frame:1,stoop:0,right:1,bag:0,hair:0,real:false,pack:undefined as T.BufferGeometry|undefined,seated:false as boolean|undefined}
   const mat=new T.Matrix4(),axes=new T.Vector3(),sphere=new T.Sphere(new T.Vector3(),1.3)
   const frustum=new T.Frustum(),projection=new T.Matrix4()
   function update(flow:FootTraffic,cam:T.PerspectiveCamera){
@@ -371,28 +380,41 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
     cuts.start()
     background.start()
     real.start()
+    habits.tick(flow.seconds)
     let drawn=0,guests=0
     // Other players come first and have places of their own, so a full street
     // never hides one.
-    const peers=standIns.walkers,cast=flow.cast,people=flow.people,staged=peers.length+cast.length,total=staged+people.length
+    const peers=standIns.walkers,cast=flow.cast,people=flow.people,staged=peers.length+cast.length,street=staged+people.length,throng=flow.throng,total=street+throng.length
     for(let wi=0;wi<total;wi++){
       const guest=wi<peers.length
-      const w=guest?peers[wi]:wi<staged?cast[wi-peers.length]:people[wi-staged]
+      const mass=wi>=street,w=guest?peers[wi]:wi<staged?cast[wi-peers.length]:mass?throng[wi-street]:people[wi-staged]
       sphere.center.set(w.x,w.y+.9,w.z)
       const range=sphere.center.distanceTo(cam.position)
       // A crowd of players steps down to the plain figure sooner.
-      const distance=guest?range*1.8:range
+      const distance=guest?range*1.8:mass?Math.max(range,farWalker+.01):range
       const inside=w.ride?.phase==='aboard',climbing=w.ride?.phase==='climb'
       if(inside&&distance>39)continue
-      if(range>15&&!frustum.intersectsSphere(sphere)){known.delete(w);continue}
+      if(range>15&&!frustum.intersectsSphere(sphere))continue
       // The buffers hold the street limit. Staged people take places from it.
       if(guest){if(guests++>=guestLimit)continue}
-      else if(drawn++>=pedestrianLimit)break
+      else if(!mass&&drawn++>=pedestrianLimit){
+        if(!throng.length)break
+        continue
+      }
       const distant=distance>18
       const f=features(w.seed)
-      let body=w.garb===undefined?known.get(w)??(real.ready?real.kind(w.seed,f.tile<4):-1):-1
-      if(distance>farWalker&&real.ready&&w.garb===undefined)body=real.kind(w.seed,f.tile<4)
-      if(w.garb===undefined)known.set(w,body)
+      let body=-1
+      if(w.garb===undefined){
+        const last=known.get(w)
+        // Bodies that arrive late must not replace Sam in front of the player.
+        if(last?.seed===w.seed&&(last.body>=0||distance<=farWalker||!real.ready))body=last.body
+        else{
+          if(real.ready)body=real.kind(w.seed,f.tile<4)
+          known.set(w,{seed:w.seed,body})
+        }
+        if(body>=0)real.seen(body,distance)
+      }
+      else if(w.suit!==undefined&&real.ready)body=scanKind(w.suit)
       const tall=body<0?w.scale:w.scale*(f.tile<4?.935:.985)
       const breadth=body<0?w.scale*((f.tile<4?.91:1.015)+.064*f.frame+.038*((w.seed%19)/9-1)):tall*(1+.03*f.frame)
       if(climbing)entryPlacement(mat,w.ride!.mount,w.ride!.t,w.ride!.car.service!.coach,tall,breadth,!!w.ride!.exit)
@@ -417,13 +439,21 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
           else graded.set(w,{x:w.x,z:w.z,wy:w.y,h:w.heading,tall,breadth,dy,gx:grade.x,gy:grade.y})
         }
       }
+      if(distance<farWalker&&!w.edge?.crossing&&!w.ride&&!w.seated){
+        const lift=doorstep(w.x,w.z,mat.elements[13])
+        if(lift>0){
+          mat.elements[13]+=lift
+          grade.multiplyScalar(Math.max(0,1-lift/.08))
+        }
+      }
       support.copy(mat)
       support.elements[1]+=grade.x*tall
       support.elements[9]+=grade.y*tall
-      const si=strides.indexOf(w.stride),cycle=w.stride.length,offset=si*(frames+1)
-      let t=offset+w.phase%cycle/cycle*frames,blend=w.blend
+      const si=strides.indexOf(w.stride),cycle=w.stride.length,step=si*(frames+1)+w.phase%cycle/cycle*frames
+      const idle=restStart+w.rest*restFrames
+      let t=step,blend=w.blend
       const cover=w.ride||w.seated?0:w.cover??0,raise=w.seated?0:w.raise??0
-      let r=cover?holdRow(holdStart,'umbrella',w.rest):restStart+w.rest*restFrames
+      let r=cover?holdRow(holdStart,'umbrella',w.rest):idle
       if(w.reaction&&w.reaction.age<w.reaction.duration)({t,r,blend}=stumbleView(w.reaction,stumbleStart,r,t))
       else if(w.festivalPose){
         r=holdRow(holdStart,w.festivalPose,w.rest)
@@ -435,7 +465,10 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
         const remaining=w.waiting!-riseDuration
         // Sitting down is getting up in reverse.
         if(w.settling)r=riseStart+Math.min(.99999,w.settling/riseDuration)*riseFrames
-        else if(remaining>0)r=benchStart+(1-remaining%7.8/7.8)*restFrames
+        else if(remaining>0){
+          const loop=(1-remaining%7.8/7.8)*restFrames
+          t=slumpStart+loop;r=benchStart+loop;blend=habits.lean(w)
+        }
         else r=riseStart+Math.min(.99999,-remaining/riseDuration)*riseFrames
       }else if(!w.reaction&&(w.waiting||w.ride?.phase==='approach')){
         // During an approach the walk slot is already in use. Keep the
@@ -444,7 +477,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
         const choice=((w.jersey??0)+(w.ride?.stop??w.stop??0))%3
         const pose=(choice===1?leftStart:choice===2?rightStart:restStart)+w.rest*restFrames
         if(w.ride){
-          if(w.ride.t<.5)r=pose
+          r=w.ride.t<.5?pose:restStart+w.rest*restFrames
         }else{
           t=pose
           blend=T.MathUtils.smoothstep(w.waiting!,0,.65)
@@ -452,7 +485,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       }
       else if(raise&&!w.reaction){
         // The hands come up from the resting pose.
-        t=restStart+w.rest*restFrames
+        t=idle
         r=holdRow(holdStart,w.doing??w.did??'phone',w.rest)
         blend=1-T.MathUtils.smoothstep(raise,0,1)
       }
@@ -477,27 +510,30 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       const free=!w.ride&&!w.seated&&!run&&!w.reaction
       const stoop=free?look.stoop:0
       const both=raise&&!w.reaction
-      const left=free&&!both?look.left:1,right=both?1:(free?look.right:1)*(1-cover)
+      const loose=free&&!both
+      const left=loose?look.left:1,right=both?1:(loose?look.right:1)*(1-cover)
       const swing=Math.round(left*32)+Math.round(right*31)/32
       const build=Math.floor(look.frame*64)+Math.min(.98,look.tone)
       pose.frame=Math.floor(look.frame*64)/64;pose.stoop=stoop;pose.right=Math.round(right*31)/31;pose.bag=own&&free?look.bag:0;pose.hair=look.hair
-      pose.real=body>=0
+      pose.real=body>=0;pose.seated=w.seated
       if((cover||raise)&&distance<farWalker*2)held.fit(mat,w.seed,t,blend*pose.right,r,cover,raise,w.doing??w.did,distance,pose)
       if(body>=0){
         pose.frame=1;pose.stoop=0;pose.pack=real.look(body).pack
         // A third keeps the shirt of the scan, the rest wear the game's cottons.
-        const wear=real.wear(body,(w.seed>>>5)%3===0&&w.jersey===undefined?undefined:shirt),crown=real.hair(body,w.seed)
+        const dressed=w.suit===undefined?undefined:outfitOf(real.look(body),w.suit)
+        const wear=dressed?dressed.shirt:real.wear(body,w.seed,(w.seed>>>5)%3===0&&w.jersey===undefined?undefined:shirt)
+        const crown=dressed?dressed.hair:real.hair(body,w.seed),legs=dressed?dressed.legs:real.legs(body,w.seed)
         const lead=w.lead??0,yaw=lead+(1-Math.min(1,Math.abs(lead)*3))*w.blend*glance(w.seed,flow.seconds)
-        effects.fit(mat,w.seed,t,blend,r,distance,!inside&&!climbing,0,0,yaw,run,w.heading,undefined,support,pose)
-        if(distance<=farWalker)real.add(body,distance,mat,t,blend,r,swing,grade,yaw,wear,crown)
+        if(!mass)effects.fit(mat,w.seed,t,blend,r,distance,!inside&&!climbing,0,0,yaw,run,w.heading,undefined,support,pose)
+        if(distance<=farWalker)real.add(body,distance,mat,t,blend,r,swing,grade,yaw,wear,crown,legs)
         else{
           const own=real.look(body)
-          background.add(mat,t,blend,r,grade,build,0,swing,wear??own.shirt,1,own.legs,0,crown??own.hair)
+          background.add(mat,t,blend,r,grade,build,0,swing,wear??own.shirt,1,legs??own.legs,0,crown??own.hair)
         }
         continue
       }
       if(distance>farWalker){
-        effects.fit(mat,w.seed,t,blend,r,distance,!inside&&!climbing,0,0,0,run,w.heading,undefined,support,pose)
+        if(!mass)effects.fit(mat,w.seed,t,blend,r,distance,!inside&&!climbing,0,0,0,run,w.heading,undefined,support,pose)
         background.add(mat,t,blend,r,grade,build,stoop,swing,shirt,cutStyle>7.5?2:style>=3?1:0,
           legDye,robe?1+look.hem:hem,tint[(w.seed>>>3)%tint.length])
         continue

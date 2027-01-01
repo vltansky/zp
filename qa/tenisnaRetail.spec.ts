@@ -26,19 +26,21 @@ test('one two-floor supermarket has a single mapped retail tenant and faces a se
   }
 })
 
-test('one entrance and five unsigned shops face Tenisna, only ATB has roof aerials',async()=>{
+test('one ATB entrance and five period arcade doors face Tenisna, only ATB has roof aerials',async()=>{
   const {sample}=await loadFacade()
   for(const id of [supermarket,arcade]){
     const b=world.city.buildings.find(b=>b.id===id)!
     const apron=world.city.areas.find(a=>a.id===-id)!
+    if(id===arcade)assert.equal(b.material,'brick')
     for(const lod of [0,1,2]){
       const {ok,doors,peak}=sample(b,shopfronts.get(b),lod)
       assert.ok(ok)
       assert.equal(peak>10,id===supermarket)
       if(lod)continue
       assert.equal(doors.length,id===supermarket?1:5)
-      for(const {name,x,z,nx,nz} of doors){
-        assert.equal(name,id===supermarket?'АТБ-Маркет':undefined)
+      assert.deepEqual(doors.map((d:{name?:string})=>d.name),id===supermarket?['АТБ-Маркет']:
+        ['М’ясний',undefined,undefined,'Pit Stop','Меблі'])
+      for(const {x,z,nx,nz} of doors){
         assert.ok(id===supermarket?nx<-.9:nx>.9)
         for(let d=.35;d<=4.9;d+=.25){
           assert.ok(inArea(x+nx*d,z+nz*d,apron))

@@ -14,6 +14,7 @@ const source=`
   import {carNames} from './src/carChoice.ts'
   import {Controls} from './src/control.ts'
   import {cityChat} from './src/cityChat.ts'
+  import {cityServers} from './src/cityServers.ts'
   import {menuReady} from './src/menu.ts'
   import {changeRequestPanel} from './src/changeRequestPanel.ts'
   import {createDesk} from './src/games/index.ts'
@@ -24,6 +25,10 @@ const source=`
   const models=['VAZ-2107','ВАЗ-2109','ЗАЗ-1102 Таврія','Daewoo Nexia','ЗАЗ-968М Запорожець','ЗАЗ-965 Запорожець','Daewoo Lanos']
   window.controls=new Controls(player,{set(){},hour:12,weather:'Clear'},()=>{},()=>{},places[0],carNames(models),new PerspectiveCamera(),{})
   cityChat(controls,()=>{},()=>{}).status({status:'Онлайн · 3 гравці',tone:'online',action:'У соло',name:'Гість'},true)
+  window.fetch=async()=>({ok:true,json:async()=>({seats:200,online:[200,41,1]})})
+  window.moved=[]
+  window.servers=cityServers('wss://relay.invalid/',()=>2,n=>moved.push(n))
+  servers.show(2)
   changeRequestPanel(controls,models)
   const desk=createDesk({root:document.getElementById('ui'),hold(){},restoreWeather(){},player,world})
   controls.openGames=()=>desk.open()
@@ -134,9 +139,29 @@ await withBrowser(async browser=>{
     await page.locator('#closeMenu').tap()
     assert.equal(await open(),false,name+' closes')
     await page.waitForFunction(()=>!controls.paused)
+    // The list of sections has the cross too, also after it was scrolled.
+    await page.locator('#menuBtn').tap();await still()
+    await page.evaluate(()=>{const m=document.getElementById('settings');m.scrollTop=m.scrollHeight})
+    await page.locator('#closeMenu').tap()
+    assert.equal(await open(),false,name+' closes from the list')
     await page.locator('#menuBtn').tap();await still()
     await page.locator('#resume').tap()
     assert.equal(await open(),false)
+    // The server list opens over the settings, and a move returns to the city.
+    await page.locator('#menuBtn').tap();await still()
+    await section('settings')
+    assert.match(await page.locator('#cityServer').innerText(),/^2 · Змінити/)
+    await page.locator('#cityServer').tap()
+    await page.locator('#servers [data-city="3"]').waitFor();await still()
+    await shot(page,dir,name+'-open-servers')
+    await page.keyboard.press('Escape')
+    assert.ok(await page.locator('#servers').isHidden()&&await open(),'Escape returns to the settings')
+    assert.equal(await page.evaluate(()=>controls.paused),true)
+    await page.locator('#cityServer').tap()
+    await page.locator('#servers [data-city="3"]').tap()
+    assert.equal(await open(),false,name+' moves')
+    await page.waitForFunction(()=>!controls.paused)
+    assert.equal(await page.evaluate(()=>moved.pop()),3)
     if(upright){
       // The phone's own Back returns to the list first, then to the city.
       await page.locator('#menuBtn').tap();await still()

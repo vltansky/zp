@@ -31,3 +31,43 @@ test('the six public river silhouettes share their planted feet with collision',
     }
   }
 })
+
+test('Ivanova keeps the octagonal tower and the yard before the supermarket',async()=>{
+  const {packedWorld:{world}}=await import('./packedWorld.ts')
+  const towers=world.city.buildings.filter(b=>b.type==='water_tower')
+  assert.deepEqual(towers.map(b=>b.id).sort(),[1331463300,1550175785])
+  const tower=towers.find(b=>b.id===1550175785)!
+  assert.equal(tower.p.length,8)
+  assert.equal(tower.levels,3)
+  assert.equal(tower.material,'brick')
+  assert.ok(!world.city.buildings.some(b=>b.id===93_000_027_547))
+  for(const [x,z] of [[5674,2194],...tower.p])assert.ok(world.wall(x,z,.32))
+  for(let z=2159;z<=2187;z++)assert.ok(!world.wall(5671,z,1.25))
+  for(let x=5640;x<=5685;x++)assert.ok(!world.wall(x,2203,1.25))
+  for(const [x,z] of [[5667,2194],[5681,2194],[5674,2201],[5674,2187]])assert.ok(!world.wall(x,z,.32))
+  const {roofTop,roofDeck}=await import('../src/roofTops.ts')
+  const roof=roofTop(world,tower)
+  assert.equal(roofDeck(tower,roof),undefined)
+  const {importSource}=await import('./mount.mjs')
+  const {sample}=await importSource(`
+    import {buildBuildings} from './src/buildings.ts'
+    export function sample(tower,height,lod){
+      const group=buildBuildings([tower],height,lod)
+      let top=-Infinity,triangles=0
+      group.traverse(({geometry:g})=>{
+        if(!g)return
+        g.computeBoundingBox()
+        top=Math.max(top,g.boundingBox.max.y)
+        triangles+=(g.index??g.attributes.position).count/3
+        g.dispose()
+      })
+      return {top,triangles}
+    }`)
+  const far=skylineWalls([tower],world.height)
+  const peak=Math.max(...far.positions.filter((_,i)=>i%3===1))
+  for(const lod of [0,1,2]){
+    const {top,triangles}=sample(tower,world.height,lod)
+    assert.ok(Math.abs(top-peak)<.01&&top<roof.top)
+    assert.ok(triangles>0&&triangles<1000,String(triangles))
+  }
+})

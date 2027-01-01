@@ -295,6 +295,66 @@ async function idleTab(browser){
   await c.done()
 }
 
+// Nobody touches the game: the others read it by the name, then the seat is
+// free, and a press on the note leads home.
+async function steppedAway(browser){
+  const c=await city(browser)
+  const here=(more)=>({type:'welcome',name:'Гість 1',chat:true,stream:true,cities:true,damage:[],...more})
+  const sent=()=>c.page.evaluate(()=>sockets.at(-1).sent.filter(m=>m.type==='pose').at(-1))
+  const wait=async(ms,frames=true)=>{
+    for(let t=0;t<ms;t+=10000){
+      await c.page.evaluate(()=>sockets.at(-1).onmessage({data:'pong'}))
+      await c.page.clock.runFor(10000)
+      if(frames)await c.page.evaluate(()=>session.frame(.05,performance.now(),true))
+    }
+  }
+  const mark=v=>Math.abs((v*1000%1)-.613)<1e-4
+  await c.say(here({roomId:'a',city:2,resume:'2-home',roster:[{name:'Гість 1'},car('Гість 2',-4),car('Гість 3',4)]}))
+  await c.run(200)
+  await c.say({...car('Гість 2',-3.999387,{z:.000613,seq:2,sent:50}).pose,name:'Гість 2'})
+  await c.run(100)
+  assert.deepEqual((await c.seen()).tags,['Гість 2 · відійшов','Гість 3'])
+  assert.deepEqual(await c.page.evaluate(()=>[...ui.room.away]),['Гість 2'])
+  await c.say({...car('Гість 2',-4,{seq:3,sent:100}).pose,name:'Гість 2'})
+  await c.run(100)
+  assert.deepEqual((await c.seen()).tags,['Гість 2','Гість 3'])
+  await wait(160000)
+  assert.ok(!mark((await sent()).x)&&!await c.page.evaluate(()=>ui.away()))
+  await wait(30000)
+  assert.ok(mark((await sent()).x)&&mark((await sent()).z)&&await c.page.evaluate(()=>ui.away()))
+  await c.page.keyboard.press('KeyW')
+  await c.run(100)
+  assert.ok(!mark((await sent()).x),'a key brings the player back at once')
+  // The same from a hidden tab, which draws no frames.
+  const look=hidden=>c.page.evaluate(hidden=>{
+    Object.defineProperty(document,'hidden',{configurable:true,value:hidden})
+    document.dispatchEvent(new Event('visibilitychange'))
+  },hidden)
+  await look(true)
+  const {seq}=await sent()
+  await wait(200000,false)
+  assert.ok(mark((await sent()).x))
+  assert.equal((await sent()).seq,seq+1,'told once')
+  await look(false)
+  await c.run(100)
+  assert.ok(!mark((await sent()).x))
+  await wait(890000)
+  assert.equal(await c.page.locator('#awayNote').count(),0)
+  await wait(20000)
+  assert.equal(await c.page.evaluate(()=>sockets.at(-1).readyState),3)
+  assert.deepEqual([await c.page.locator('#awayNote[open]').count(),await c.page.evaluate(()=>ui.paused),(await c.seen()).cars.length],[1,true,0])
+  await c.page.clock.runFor(60000)
+  assert.equal(await c.sockets(),1,'nothing reconnects by itself')
+  await c.page.evaluate(()=>{window.leaked=0;window.addEventListener('keydown',()=>leaked++)})
+  await c.page.keyboard.press('KeyF')
+  await c.page.locator('#awayNote').waitFor({state:'detached'})
+  await c.run(100)
+  assert.equal(await c.sockets(),2)
+  assert.match(await c.page.evaluate(()=>String(sockets.at(-1).url)),/city=2&resume=2-home$/)
+  assert.deepEqual(await c.page.evaluate(()=>[leaked,ui.paused,document.querySelectorAll('#awayNote').length]),[0,false,0])
+  await c.done()
+}
+
 // In somebody's car: the seat is kept for the outage and survives only when the
 // same driver is still there under the same name.
 async function passenger(browser){
@@ -342,7 +402,7 @@ async function passenger(browser){
 
 const failed=[]
 await withBrowser(async browser=>{
-  for(const scene of [sameRoom,restart,droveOn,noReturn,otherServer,idleTab,passenger])
+  for(const scene of [sameRoom,restart,droveOn,noReturn,otherServer,idleTab,steppedAway,passenger])
     try{await scene(browser);console.log(scene.name,'ok')}
     catch(e){failed.push(scene.name);console.error(scene.name,e)}
 })

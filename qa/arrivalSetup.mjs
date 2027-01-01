@@ -8,10 +8,12 @@ const source=`
   import {Controls} from './src/control.ts'
   import {World} from './src/geography.ts'
   import {Player} from './src/motion.ts'
+  import {own} from './src/roleBadge.ts'
   import city from './data/city.json'
   const player=new Player(new World(city))
   const models=['VAZ-2107','ВАЗ-2109','Таврія','Nexia','ЗАЗ-968М','ЗАЗ-965','Daewoo Lanos']
   window.doneCount=0
+  window.pass=badge=>{own.badge=badge;window.dispatchEvent(new Event('zp-badge'))}
   window.uiTest=new Controls(player,{set(){},hour:12,weather:'Clear'},p=>player.place(p),()=>{},city.places[0],carNames(models),new PerspectiveCamera(),{cars:[]})
   uiTest.openArrivalSetup(()=>{window.doneCount++})
 `
@@ -82,7 +84,7 @@ await withBrowser(async browser=>{
     const {page,errors}=guest
     await page.locator('#arrivalSetup[open]').waitFor()
     assert.equal(await page.evaluate(()=>uiTest.paused),true)
-    assert.equal(await page.locator('#arrivalSetup .garage img').count(),11)
+    assert.equal(await page.locator('#arrivalSetup .garage img').count(),13)
     assert.match(await page.locator('#arrivalSetup [data-car-spec]').innerText(),/Передній привід/)
 
     // Portrait phones keep a clear top window for the 3D showroom car; every viewport keeps .next visible.
@@ -116,6 +118,20 @@ await withBrowser(async browser=>{
         localStorage.getItem('zp-account-car'),
       ]),[3,body,index,name])
     }
+
+    // VIP cars are on show for everyone and open only once the pass arrives.
+    const bmw=page.locator('#arrivalSetup .garage button[data-model="11"]')
+    const car=()=>page.evaluate(()=>[uiTest.player.model,uiTest.player.borrowed?.model??null,localStorage.getItem('zp-account-car')])
+    await bmw.click({force:true})
+    assert.equal(await bmw.getAttribute('aria-disabled'),'true')
+    assert.deepEqual(await car(),[3,6,'Škoda Octavia'])
+    assert.match(await page.locator('#arrivalSetup [data-car-spec]').innerText(),/BMW M5 · .*VIP/)
+    await page.evaluate(()=>pass('vip.'+(Date.now()+36e5)+'.'+'a'.repeat(86)))
+    assert.equal(await bmw.getAttribute('aria-disabled'),'false')
+    await bmw.click()
+    assert.deepEqual((await car()).slice(1),[14,'BMW M5'])
+    await page.evaluate(()=>pass(''))
+    await page.locator('#arrivalSetup .garage button[data-model="9"]').click()
 
     // Hosted accounts expose 1-click Google/Facebook links plus fallback to #playerAccount.
     await page.fill('#arrivalSetup input.nick','Козак 16')

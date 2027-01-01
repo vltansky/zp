@@ -1,4 +1,5 @@
 import {tr} from './i18n.ts'
+import {outbound} from './gameUrl.ts'
 // The pause menu groups controls by purpose. Settings keeps only technical
 // preferences. Weather, places and vehicles each have their own tab.
 export const tabs=[
@@ -13,7 +14,7 @@ export type Tab=typeof tabs[number]['id']
 // Touch help in place of the key table: a heading and what the fingers do.
 export const gestures=[
   ['walk',tr('Пішки'),tr('Лівим пальцем рухайте джойстик, правим озирайтеся. Стрілка праворуч — стрибок, а біля паркана — перелізти. Закурити можна в меню «Транспорт і камера».')],
-  ['car',tr('За кермом'),tr('Рухайте джойстик убік, щоб кермувати. За замовчуванням він також дає газ, а «Гальмо» після зупинки вмикає задній хід. У налаштуваннях можна винести газ і задній хід (R) на окремі кнопки. У повороті торкніться «Гальмо» для заносу. «Нітро» — прискорення.')],
+  ['car',tr('За кермом'),tr('Рухайте джойстик убік, щоб кермувати. За замовчуванням він також дає газ, а потягнутий униз або «Гальмо» — гальмує й вмикає задній хід. У налаштуваннях можна винести газ і задній хід (R) на окремі кнопки. У повороті торкніться «Гальмо» для заносу. «Нітро» — прискорення.')],
   ['swap',tr('Сісти й вийти'),tr('Зупиніться й натисніть «Вийти». Кнопка «Авто» праворуч повертає за кермо з будь-якого місця.')],
   ['heli',tr('Човен і гелікоптер'),tr('Біля причалу чи майданчика натисніть «Сісти в човен» або «Сісти в гелікоптер». У меню «Змінити транспорт» картка «Гелікоптер» ставить вільний гелікоптер поруч із вами. Джойстик керує рухом і поворотом, кнопки праворуч піднімають і опускають гелікоптер.')],
   ['stork',tr('Лелека'),tr('Відкрийте «Транспорт» і торкніться картки «Лелека». Птах летить уперед сам. Джойстик повертає, кнопки праворуч піднімають і кидають у піке. «Сісти» знайде місце внизу, ще раз — і ви знову людина.')]
@@ -42,7 +43,7 @@ export const bindings:[string,[string,string][]][]=[
 // The donation goes straight to the foundation: this is its own page, checked
 // against look-alikes such as savelife.net.ua. The game takes no money itself.
 export const links=[
-  {icon:'heart',label:tr('Донат фонду «Повернись живим»'),href:'https://savelife.in.ua/donate/'},
+  {icon:'heart',label:tr('Донат фонду «Повернись живим»'),href:outbound('https://savelife.in.ua/donate/')},
   {icon:'news',label:tr('Що нового'),href:'https://www.vltansky.com/zp/changelog/',about:true},
   {icon:'send',label:tr('Спільнота в Telegram'),href:'https://t.me/gta_zp',highlighted:true},
   {icon:'code',label:tr('Код гри на GitHub'),href:'https://github.com/vltansky/zp',about:true}

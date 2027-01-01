@@ -26,7 +26,9 @@ export const fleetPlates={
   'VAZ-2101':'AP 1983 AK',
   'Skoda Octavia':'AP 5284 CE',
   'Chevrolet Aveo':'AP 2056 CA',
-  'Peugeot Boxer 103':'AP 8362 CO',
+  'BMW M5':'AP 0005 MM',
+  'Audi RS6':'AP 0006 MM',
+  'Peugeot Boxer 103':'AP 2316 EH',
   Bogdan:'AP 0642 AA',
   Ruta:'AP 3521 BE',
   Sprinter:'AP 7315 BT'

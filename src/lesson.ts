@@ -68,7 +68,7 @@ const lines:Record<Input,Record<'gas'|'steer',[picture:string,title:string,note:
     steer:[cap('A','KeyA ArrowLeft')+cap('D','KeyD ArrowRight'),tr('Кермо'),tr('Миша — озирнутися')]
   },
   touch:{
-    gas:[icon('up'),tr('Джойстик угору'),tr('Це газ. Щоб здати назад, тримайте «Гальмо»')],
+    gas:[icon('up'),tr('Джойстик угору'),tr('Це газ. Потягніть униз — гальмо й задній хід')],
     steer:[icon('swap'),tr('Джойстик убік'),tr('Так авто повертає')]
   },
   pad:{

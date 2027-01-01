@@ -19,6 +19,7 @@ test('Monuments have unique source anchors and dry ground clear of buildings',()
   assert.equal(new Set(monuments.map(m=>m.node)).size,monuments.length)
   for(const {node,p,depth,form} of monuments){
     if(node==='maps:11f333p1l0')assert.deepEqual(p,[576.94,-12.14])
+    else if(node==='commons:Cosmic_Street_in_Zaporizhia')assert.deepEqual(p,[9427.79,7115.52])
     else if(form!=='egg')assert.ok(world.city.items.some(i=>i.type==='monument'&&i.p[0]===p[0]&&i.p[1]===p[1]),String(node))
     assert.ok(!world.wet(...p)&&!world.wall(...p,depth/2),String(node))
     assert.ok(blocked(...p,.32),String(node))
@@ -126,4 +127,14 @@ test('Metalurhiv twin lamps stop vehicles and leave the median crossing open',()
     assert.ok(!blocked(x,z+2,.32))
   }
   assert.ok(!blocked(-460.14,-869.35,.95))
+})
+
+test('the Kosmichna entrance marker faces approaching drivers and stays on the island',()=>{
+  const m=monuments.find(m=>m.form==='orikhiv')!
+  const [x,z]=m.p
+  assert.ok(Math.sin(m.yaw)*(9514-x)+Math.cos(m.yaw)*(7132-z)>86)
+  for(const r of [.32,1.5]){
+    assert.ok(blocked(x,z,r))
+    for(const offset of [-10,-5,5,10])assert.ok(!blocked(x,z+offset,r))
+  }
 })

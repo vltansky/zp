@@ -1,3 +1,4 @@
+import {withDemokratychnaDepot} from './demokratychnaDepot.ts'
 import type {Area,Building,City,Point} from '../../types.ts'
 import type {MapDetail} from '../../mapDetail.ts'
 
@@ -15,10 +16,12 @@ function booth(id:number,x:number,z:number,angle:number,width:number,depth:numbe
 export const sheet=booth(-34147493,4475,-2662,Math.PI-.37,8.8,7,4.06)
 export const martens=booth(-17471539,3725,-2502,Math.PI+.09,6,7,3.28)
 export const crossing=booth(-792238497,2860,-2601,.09,4.6,3.5,2.87)
+crossing.building.roof='gabled'
 const quarry=booth(-753216225,3328,-2563,-.04,6.4,3.2,3.1)
 export const booths=[sheet,martens,crossing,quarry]
 
 export function withNorthernTram(city:City):City{
+  city=withDemokratychnaDepot(city)
   if(!city.roads.some(r=>r.id===575643182)||city.buildings.some(b=>b.id===sheet.id))return city
   const details:MapDetail[]=[],areas:Area[]=[]
   for(const {at,r,id} of [sheet,martens]){

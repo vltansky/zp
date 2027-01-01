@@ -50,6 +50,7 @@ test('the September signs keep their column bays and projecting faces at all dis
   const expected:[number,string[]][]=[
     [214177913,['Эконом','Мережа продуктових магазинів']],
     [353774274,['otpbank','0-24']],
+    [1350643077,['ФОКСТРОТ']],
     [52500705,['ADRENALINE','S-TELL','lenovo']],
     [60905849,[...'DEMOS','Ціни радують!','КАПІТАЛ']],
     [353755043,['ЗІРКА','kodi','КОСМЕТИКА','ОБМІН ВАЛЮТ','ПРЕСТИЖНІ','КАНЦТОВАРИ','АТЕЛЬЄ МОД']],
@@ -87,6 +88,7 @@ test('the September signs keep their column bays and projecting faces at all dis
         assert.equal(buildingHooks.get(id).facade(ctx),false)
         for(const label of labels)assert.ok(words.includes(label),id+' '+label)
         if(id===164362728)assert.equal(words.join(''),'АПТЕКААПТЕКА')
+        if(id===1350643077)assert.deepEqual(words,['ФОКСТРОТ','ФОКСТРОТ'])
         if(id===52500705)assert.equal(words.filter(w=>w==='ADRENALINE').length,2)
       }
       words.length=0

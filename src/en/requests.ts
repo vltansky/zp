@@ -17,6 +17,8 @@ export default {
   'Видалити голосове':'Delete the voice note',
   'Запит буде публічним.':'Your request will be public.',
   'Запис, текст, кадр, фото й місце з’являться відкрито на GitHub, без вашого імені. Не називайте себе та інших людей.':'The recording, text, screenshot, photo and place will appear openly on GitHub, without your name. Do not name yourself or other people.',
+  'Запис, текст, кадр, фото, місце й ваш нікнейм з’являться відкрито на GitHub. Нікнейм: ':'The recording, text, screenshot, photo, place and your nickname will appear openly on GitHub. Nickname: ',
+  '. Не називайте справжніх імен.':'. Do not use real names.',
   'Що ще додається?':'What else is included?',
   'Напрямок погляду, пішки чи авто, версія гри.':'Your viewing direction, on foot or by car, and the game version.',
   'Дані браузера бачимо тільки ми, вони не публікуються.':'Browser details are visible only to us and are not published.',

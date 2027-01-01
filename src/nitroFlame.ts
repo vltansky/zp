@@ -1,20 +1,25 @@
 import * as T from 'three'
 import {lightBlend} from './lampGlow.ts'
 import type {Player} from './motion.ts'
+import {sentModel} from './sharedRide.ts'
 
 // Tailpipe mouths in the body frame, forward along -Z, in garage order.
-// None of the fitted bodies models a pipe, so each sits under the rear
+// None of the garage bodies models a pipe, so each sits under the rear
 // bumper on the side where the real car vents. The tail offsets follow
-// the rear lamp housings in driveLights.ts.
-export const tailpipes=[
+// the rear lamp housings in driveLights.ts. The BMW and the Audi, last, have
+// pipes on both sides and the flame leaves the right-hand one.
+export const tailpipes:readonly (readonly [number,number,number])[]=[
   [.43,.23,2.07],
   [.47,.25,1.95],
   [-.42,.25,1.84],
   [.5,.26,2.05],
   [-.34,.29,1.86],
   [-.235,.245,1.62],
-  [-.39,.222,2.06]
-] as const
+  [-.39,.222,2.06],
+  [.384,.283,2.3],
+  [.556,.378,2.43]
+]
+export const tailpipe=(p:Player)=>tailpipes[sentModel(p.model,p.borrowed?.model)]??tailpipes[2]
 
 function ramp(stops:[number,string][],w:number,h:number,radial=false){
   const canvas=document.createElement('canvas')
@@ -58,7 +63,7 @@ export function nitroFlame(){
     group.visible=b>.02
     if(!group.visible)return
     time+=dt
-    const [x,y,z]=tailpipes[p.model]??tailpipes[2]
+    const [x,y,z]=tailpipe(p)
     // The body sways with dive, the plume follows the bumper with it.
     nozzle.position.set(x,y-p.dive*z,z)
     nozzle.scale.setScalar(dynamic?1+.3*b:1)

@@ -1,3 +1,5 @@
+import {cityDay} from './cityDay/mode.ts'
+import {openRoads} from './cityDay/plan.ts'
 import {unlined} from './blockSidewalk.ts'
 import type {World} from './geography.ts'
 import type {Point} from './types.ts'
@@ -81,7 +83,7 @@ export class SignalNetwork {
   stops=new Map<Lane,Approach[]>()
   heads=new Map<string,Approach>()
   constructor(w:World,place:(d:MapDetail)=>void){
-    this.lanes=lanesFor(w.city.roads)
+    this.lanes=lanesFor(cityDay?openRoads(w.city.roads):w.city.roads)
     const poles=(w.city.details??[]).filter(d=>d.kind==='signal')
     const markings=new Set<ReturnType<World['at']>['crossings'][number]>()
     for(const cell of w.cells.values())for(const c of cell.crossings)markings.add(c)

@@ -53,6 +53,7 @@ test('every photograph names its author, licence and page, and stays small',()=>
 })
 // Named on the map, yet without a story. docs/discoveries.md tells more about the sources.
 const untold=new Map([
+  ['w311086705','district registry office, no sourced story for the diary'],
   ['home','a home, not a sight'],['alef','a school'],['zieit','a private institute'],['college','a college, no sourced story'],
   ['damba','a street'],['april','a street'],['balka','a green, no dated source'],
   ['metalurh','no dated source'],['plane','sources disagree about the aircraft'],['bucket','too few facts'],

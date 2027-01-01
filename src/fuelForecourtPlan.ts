@@ -13,7 +13,7 @@ export interface FuelCanopy {
   width:number
   depth:number
   fixtures:FuelFixture[]
-  livery?:'grey'
+  livery?:'grey'|'blue'
 }
 
 const stationId=1366547400
@@ -63,6 +63,86 @@ export function fuelFixtureBlocked(canopy:FuelCanopy,x:number,z:number,radius:nu
   })
 }
 
+// Zrazkova 2-Б. The short arm covers the drive, the opposite end
+// contains a 64 m² cashier. Pump spacing estimated, docs/places/zrazkova.md.
+function zrazkovaStation(station:Building){
+  const [a,p,r,t,,q]=station.p
+  const angle=Math.atan2(r[1]-p[1],r[0]-p[0])
+  const c=Math.cos(angle),s=Math.sin(angle)
+  const at=(u:number,v:number):Point=>[p[0]+c*u-s*v,p[1]+s*u+c*v]
+  const depth=Math.hypot(a[0]-p[0],a[1]-p[1]),width=Math.hypot(q[0]-a[0],q[1]-a[1])
+  const roof:FuelCanopy={p,angle,width,depth,
+    fixtures:[2,8.1,15].map(v=>({kind:'pump',p:at(width/2,v),width:2.25,depth:1.16}))}
+  const paving:Area={type:'pedestrian',use:'forecourt',surface:'asphalt',
+    p:[at(-15,0),at(31,0),at(34,22),at(27,26),at(-17,25)]}
+  const length=Math.hypot(r[0]-p[0],r[1]-p[1]),span=Math.hypot(r[0]-t[0],r[1]-t[1])
+  const start=length-64/span
+  const building={...station,p:[at(start,0),r,t,at(start,span)],type:'commercial',height:3.65,levels:1,roof:'flat'}
+  return {building,annex:undefined,paving,
+    detail:{id:'fuel/'+station.id,kind:'fuel_canopy',p:[p,at(width,0),q,a],fuel:roof}}
+}
+
+// Startova 56. Keep the service lane across the canopy between the
+// islands. The shop occupies the southern end (docs/places/startova.md).
+function startovaStation(station:Building){
+  const [p,q,r,t]=station.p
+  const angle=Math.atan2(q[1]-p[1],q[0]-p[0]),width=Math.hypot(q[0]-p[0],q[1]-p[1])
+  const c=Math.cos(angle),s=Math.sin(angle),depth=17
+  const at=(x:number,z:number):Point=>[p[0]+c*x-s*z,p[1]+s*x+c*z]
+  const roof:FuelCanopy={p,angle,width,depth,
+    fixtures:[3,11.6].map(z=>({kind:'pump',p:at(width/2,z),width:2.25,depth:1.16}))}
+  const paving:Area={type:'pedestrian',use:'forecourt',surface:'asphalt',
+    p:[at(-14,0),at(18,-5),at(19,25),at(-12,26)]}
+  return {building:{...station,p:[at(0,depth),at(width,depth),r,t],type:'retail',height:3.65,levels:1,roof:'flat'},annex:undefined,paving,
+    detail:{id:'fuel/'+station.id,kind:'fuel_canopy',p:[p,q,at(width,depth),at(0,depth)],fuel:roof}}
+}
+
+// Charivna 64-А. A narrow roof joins the pump canopy to the enclosed shop.
+// Keep road 763156085 open between the first two islands. The pump spacing
+// and the extent of the hardstanding are estimates, docs/places/charivna-44.md.
+function charivnaStation(station:Building){
+  const p=station.p,[x,z]=p[0],[u,v]=p[1]
+  const angle=Math.atan2(v-z,u-x),width=Math.hypot(u-x,v-z),depth=Math.hypot(p[12][0]-x,p[12][1]-z)
+  const at=(a:number,d:number):Point=>[x+Math.cos(angle)*a-Math.sin(angle)*d,z+Math.sin(angle)*a+Math.cos(angle)*d]
+  const roof:FuelCanopy={p:p[0],angle,width,depth,
+    fixtures:[2.9,10.2,18.3].map(d=>({kind:'pump',p:at(width/2,d),width:2.25,depth:1.16}))}
+  const paving:Area={type:'pedestrian',use:'forecourt',surface:'asphalt',
+    p:[at(-7,-2),at(38,-2),at(38,24),at(-7,26)]}
+  return {building:{...station,p:p.slice(5,9),type:'retail',height:3.65,levels:1,roof:'flat',colour:'#989e9c'},annex:undefined,paving,
+    detail:{id:'fuel/'+station.id,kind:'fuel_canopy',p:[p[0],p[1],at(width,depth),at(0,depth)],fuel:roof}}
+}
+
+// Charivna 54. The mapped rectangle is an open canopy over road 861227462.
+// The small sales office is on the south side, see docs/places/charivna-44.md.
+function charivna54(station:Building){
+  const p=station.p,[x,z]=p[0],[u,v]=p[1]
+  const angle=Math.atan2(v-z,u-x),width=Math.hypot(u-x,v-z),depth=Math.hypot(p[3][0]-x,p[3][1]-z)
+  const c=Math.cos(angle),s=Math.sin(angle)
+  const at=(a:number,d:number):Point=>[x+c*a-s*d,z+s*a+c*d]
+  const roof:FuelCanopy={p:p[0],angle,width,depth,livery:'blue',
+    fixtures:[3.3,12.6].map(d=>({kind:'pump',p:at(width/2,d),width:2.25,depth:1.16}))}
+  const paving:Area={type:'pedestrian',use:'forecourt',surface:'asphalt',
+    p:[at(-5,-1),at(26,-1),at(26,24),at(-8,24),at(-8,10)]}
+  const shop=[at(1,17),at(11,17),at(11,23),at(1,23)]
+  return {building:{...station,p:shop,type:'retail',height:3.65,levels:1,roof:'flat',colour:'#babbba'},annex:undefined,paving,
+    detail:{id:'fuel/'+station.id,kind:'fuel_canopy',p,fuel:roof}}
+}
+
+// Shkilna 4-Г. The first pair of points and the last pair enclose the
+// cashier. The four in between carry the canopy across service 1366547790.
+// Pump spacing and apron limits are estimates, see docs/places/shkilna-depot.md.
+function shkilnaStation(station:Building){
+  const p=station.p,[x,z]=p[2],[u,v]=p[3]
+  const angle=Math.atan2(v-z,u-x),width=Math.hypot(u-x,v-z),depth=Math.hypot(p[4][0]-u,p[4][1]-v)
+  const at=(a:number,d:number):Point=>[x+Math.cos(angle)*a-Math.sin(angle)*d,z+Math.sin(angle)*a+Math.cos(angle)*d]
+  const roof:FuelCanopy={p:p[2],angle,width,depth,
+    fixtures:[5,13,22].map(a=>({kind:'pump',p:at(a,depth/2),width:2.25,depth:1.16}))}
+  const paving:Area={type:'pedestrian',use:'forecourt',surface:'asphalt',
+    p:[at(-11,-14),at(30,-15),at(29,23),at(2,23),at(-11,10)]}
+  return {building:{...station,p:[p[0],p[1],p[6],p[7]],type:'commercial',height:3.65,levels:1,roof:'flat'},annex:undefined,paving,
+    detail:{id:'fuel/'+station.id,kind:'fuel_canopy',p:p.slice(2,6),fuel:roof}}
+}
+
 // Two additional composite outlines on the avenue. Keep the enclosed
 // footprints solid and use the intervening roof as overhead geometry.
 // Pump positions and apron margins are estimates, clear of the lane.
@@ -72,6 +152,26 @@ export function avenueForecourts(buildings:Building[]){
   if(first)plans.push({...first,annex:undefined})
   for(const b of buildings){
     if(b.amenity!=='fuel')continue
+    if(b.id===1366618236&&b.p.length===6&&b.p[0][0]===2697.12&&b.p[5][1]===-3226.03){
+      plans.push(zrazkovaStation(b))
+      continue
+    }
+    if(b.id===1366547789&&b.p.length===8&&b.p[0][0]===3466.92&&b.p[2][0]===3477.46&&b.p[6][0]===3482.5){
+      plans.push(shkilnaStation(b))
+      continue
+    }
+    if(b.id===516995485&&b.p.length===4&&b.p[0][0]===8083.25&&b.p[2][1]===1344.09){
+      plans.push(charivna54(b))
+      continue
+    }
+    if(b.id===450211578&&b.p.length===4&&b.p[0][0]===10105.49&&b.p[2][1]===171.88){
+      plans.push(startovaStation(b))
+      continue
+    }
+    if(b.id===450210520&&b.p.length===14&&b.p[0][0]===8860.2&&b.p[5][0]===8885.16){
+      plans.push(charivnaStation(b))
+      continue
+    }
     const p=b.p,small=b.id===162950535&&p.length===12&&p[4][0]===3444.38
     if(!small&&!(b.id===354362946&&p.length===10&&p[1][0]===3093.2))continue
     const [x,z]=small?p[4]:p[1],[u,v]=small?p[5]:p[2]

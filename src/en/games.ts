@@ -358,7 +358,6 @@ export default {
   // games/shift.ts
   'Проспект Металургів':'Metalurhiv Avenue',
   '«Передайте за двох! І здачу назад передайте»':'“Pass this on, two fares! And pass the change back”',
-  'Площа Маяковського':'Maiakovskoho Square',
   '«На зупинці, будь ласка!» «Так ми вже на зупинці»':'“At the stop, please!” “We are at the stop”',
   'Бульвар Шевченка':'Shevchenko Boulevard',
   '«До базару їде?» «Ні, це дев’яносто третя»':'“Does it go to the market?” “No, this is the ninety-three”',
@@ -383,7 +382,7 @@ export default {
   'Зупиняйтеся в колі біля зупинки. Гальмуйте короткими натисками: різкі гальма, повороти й удари дратують пасажирів.':'Stop in the circle by the bus stop. Brake with short taps: hard braking, sharp turns and hits annoy the passengers.',
   // games/taxi.ts
   'Ірина':'Iryna',
-  'До фонтану на Маяковського, будь ласка!':'To the fountain on Maiakovskoho Square, please!',
+  'На площу Поляка, будь ласка!':'Poliak Square, please!',
   'Роман':'Roman',
   'До палацу культури. Сьогодні репетиція!':'To the Palace of Culture. We have a rehearsal today!',
   'Ольга':'Olha',
@@ -469,7 +468,7 @@ export default {
   'Заїдьте в розмітку':'Drive into the marks',
   'Кут':'Angle',
   'У місці':'In the bay',
-  'Для повільного руху трохи нахиліть джойстик. Утримуйте «Гальмо» для заднього ходу. З окремими педалями коротко натискайте «Газ», а для заднього ходу натисніть R.':'Tilt the stick slightly to creep forward. Hold Brake to reverse. With separate pedals, tap Gas to creep and use R to reverse.',
+  'Для повільного руху трохи нахиліть джойстик. Потягніть його вниз або утримуйте «Гальмо» для заднього ходу. З окремими педалями коротко натискайте «Газ», а для заднього ходу натисніть R.':'Tilt the stick slightly to creep forward. Pull it down or hold Brake to reverse. With separate pedals, tap Gas to creep and use R to reverse.',
   'W і S уперед і назад, A і D кермо, Q показує вид назад. Станьте між лініями й зупиніться на секунду.':'W and S forward and back, A and D steer, Q looks back. Stand between the lines and stop for a second.',
   // games/search.ts, games/searchRun.ts and its mission
   'Знайти телефон і повернути':'Find the phone and bring it back',

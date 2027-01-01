@@ -10,7 +10,7 @@ export type RideKind='car'|'boat'|'heli'
 export type Hull={kind:'boat'|'heli'|'stork';index:number;landed:boolean;pitch:number;roll:number;power:number}
 // Whose passenger somebody is, by the short code of the driver's name.
 export type Berth={code:number;place:number}
-export type Rider=Pose&{carousel?:import('./swing.ts').SwingSeat;hull?:Hull;ride?:Berth;coat?:number}
+export type Rider=Pose&{carousel?:import('./swing.ts').SwingSeat;hull?:Hull;ride?:Berth;coat?:number;away?:true}
 
 // Passenger seats beside the driver. Place 1 is the front one.
 export const places:Record<RideKind,number>={car:4,boat:3,heli:5}
@@ -38,9 +38,10 @@ export const hullFields=(h:Hull)=>({
 })
 // The relay also turns away a sixth car, so the ZAZ-965 and the Lanos travel as
 // the ZAZ-968 with a mark in their height: millimetres, then .41 or .73 of one.
+// The VIP cars do the same as models 7 and 8, with .21 and .57.
 // An older game draws the 968. That car is sent to the millimetre, which leaves
 // no mark.
-const listed=4,marks=[[5,.00041],[6,.00073]] as const
+const listed=4,marks=[[5,.00041],[6,.00073],[7,.00021],[8,.00057]] as const
 // The colour of carPaint.ts hides behind that mark: hundred-thousandths of a
 // millimetre, then .37 of one more, which tells a colour from a height that
 // was never rounded. It stays within the .001 an older game allows a mark.
@@ -50,14 +51,30 @@ export function carFields(model:number,y:number,coat=0){
   const level=Math.round((y-mark)*1000)/1000,hue=coat?(coat+hueSign)*hueStep/1000:0
   return mark?{model:listed,y:level+mark+hue}:{model,y:model===listed||coat?level+hue:y}
 }
+// Street model of a VIP car to the number it travels under.
+const sent=new Map([[14,7],[15,8]])
+export const sentModel=(model:number,street?:number)=>sent.get(street??-1)??model
+// A changed game could mark its height itself, so the car needs the pass the
+// relay has checked. Without one the others see the 968, as an older game does.
+export const honoured=(p:Rider,role?:string):Rider=>p.model>6&&!role?{...p,model:listed}:p
 const past=(y:number,mark:number)=>{const mm=(y-mark)*1000;return mm-Math.floor(mm+1e-7)}
 const marked=(y:number)=>marks.find(([,mark])=>Math.abs(y*1000-Math.floor(y*1000)-mark*1000)<.001)?.[0]
 function coatAt(y:number,model:number){
   const n=past(y,marks.find(m=>m[0]===model)?.[1]??0)/hueStep-hueSign,coat=Math.round(n)
   return coat>0&&coat<=hues&&Math.abs(n-coat)<.001?coat:undefined
 }
-// Reads a received pose back. Chairs and other cars pass through unchanged.
+// A player who has not touched the game for minutes stands on whole millimetres
+// plus .613 of one, in both directions. The relay passes it on, an older game
+// draws them there, and a real place hits it once in billions.
+const awaySign=.613
+export const awayPlace=(v:number)=>(Math.round(v*1000)+awaySign)/1000
+const awayAt=(v:number)=>Math.abs(v*1000-Math.floor(v*1000)-awaySign)<1e-5
 export function readRide(p:Pose):Rider{
+  const rider=readVehicle(p)
+  return awayAt(p.x)&&awayAt(p.z)?{...rider,away:true}:rider
+}
+// Reads a received pose back. Chairs and other cars pass through unchanged.
+function readVehicle(p:Pose):Rider{
   const hidden=p.model===listed?marked(p.y):undefined
   if(p.model>=0){
     const model=hidden??p.model,coat=coatAt(p.y,model)

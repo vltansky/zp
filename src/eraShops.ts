@@ -139,9 +139,17 @@ type ShopWall=Pick<PhotographedShop,'building'|'from'|'to'|'at'>
 export type ShopPin=[name:string,width:number,tone:number,wall?:ShopWall,retail?:string]
 const datedPins=new Map<number,ShopPin>([
   ...panoramaPins,
+  // Чарівна, 163. The 2016 entrance beneath the balconies faces the street.
+  [795660170,['Торговий Центр',12,0x275ba4,{building:158438474,from:11,to:10,at:15}]],
   // Varus 10-А: move the deep indoor pin to the main entrance, keeping ALLO
   // on the adjoining bay. The sign span is estimated (docs/places/varus-samsona.md).
   [10242932793,['Varus',17.6,0xfffcf4,{building:195056679,from:2,to:1,at:9},'supermarket']],
+  // Чумаченка, west of no. 124. Blue supermarket sign, not the pharmacy chain.
+  [4407407394,['Копійка',8.8,0x214c78,{building:-4407407394,from:0,to:1,at:5}]],
+  // Моторобудівників, 62-А. The interior supermarket pin is beyond the era cutoff.
+  [4612122591,['АТБ-Маркет',9.2,0x204981,{building:1159882933,from:1,to:0,at:6.1}]],
+  // Запорізька, 2. The December 2016 pin sat off the wall, on the open approach.
+  [4550935208,['Нова Пошта №28',7,0xc12b26,{building:164033365,from:3,to:2,at:4.6}]],
   // The 2022 indoor pin replaces Silpo on way 353906841 from December 2015.
   // The main sliding door faces Ivanova, see docs/places/silpo-ivanova.md.
   [10108749104,['Сільпо',7.4,0xf9f8ed,{building:353906841,from:6,to:5,at:30.55}]],
@@ -149,6 +157,8 @@ const datedPins=new Map<number,ShopPin>([
   // Keep only the trade, not the later chain (docs/places/symchycha-57.md).
   [3166315683,['ПриватБанк',2.36,0xf8f8ed,{building:311086221,from:3,to:2,at:17}]],
   [13313040969,['Аптека',2.36,0x267151,{building:311086221,from:3,to:2,at:20.3}]],
+  // Blue projecting sign on the west approach, service doors on the east.
+  [1277150132,['АТБ',12,0x204981,{building:112049990,from:1,to:0,at:12.6}]],
   // Istorychna 22, way 311769692 v6. The 2023 indoor pin is too deep
   // to select the street wall reliably. See docs/places/istorychna-atb.md.
   [10961954482,['АТБ',9,0x204981,{building:311769692,from:0,to:7,at:18.5}]],
@@ -163,12 +173,42 @@ const datedPins=new Map<number,ShopPin>([
   [11169830108,['Page',7,0x232020,{building:430218954,from:2,to:1,at:24}]],
   [11435610418,['Київстар',4.2,0x0088cd,{building:430218954,from:2,to:1,at:32}]]
 ])
-const photographed:PhotographedShop[]=[
+export const photographed:readonly PhotographedShop[]=[
   ...september,
   ...panoramaShops,
+  // Budynku Vidpochynku 42. Restaurant confirmed in April and September
+  // 2016. West entrance and sign width estimated, docs/places/khortytsia-club.md.
+  {building:553318911,from:0,to:11,at:2.74,name:'Запорізька Січ',retail:'restaurant'},
+  // Радистів, 54. The April 2016 opening notice and store locator
+  // identify the premises. Width and paint estimated, docs/places/radystiv-54.md.
+  {building:378838349,from:4,to:3,at:9.6,name:'DETALI.ZP.UA',retail:'car_parts',fascia:{width:10,tone:0x254875}},
   // Чарівна, 119-А. Use the outline's name so the surveyed bay replaces
   // the automatic courtyard door instead of adding a second supermarket.
   {building:295806833,from:7,to:6,at:8.1,name:'АТБ-Маркет',retail:'supermarket',fascia:{width:9.2,tone:0x204981}},
+  // Чарівна, 129. EVA shares the street wall with the shop at the east corner.
+  {building:293586308,from:3,to:2,at:23,name:'Eva',retail:'chemist',fascia:{width:9,tone:0xf77921}},
+  // Чарівна, 155-Б. Front bay under the blue canopy, docs/places/charivna-44.md.
+  {building:296930077,from:5,to:4,at:4.39,name:'Сільпо',retail:'supermarket',fascia:{width:8.2,tone:0x25428f}},
+  // Запорізька, 4. The cafe screens most of the supermarket except this bay.
+  {building:164033378,from:1,to:0,at:6.88,name:'АТБ-Маркет',retail:'supermarket',fascia:{width:6,tone:0x204981}},
+  // Павлокічкаська at Насосна. Yellow sign by the middle of three mapped doors.
+  {building:311086789,from:0,to:12,at:17.25,name:'Крамниця',retail:'convenience',fascia:{width:5,tone:0xe2b14a}},
+  // Підрізка, Перша Ливарна. The pale sign above the double doors in 2016.
+  {building:-355344458,from:0,to:3,at:3.5,name:'Підрізка',retail:'bar',fascia:{width:4.6,tone:0xf4eddb}},
+  // Чарівна, 64. A sign beside the entrance path dates the restaurant to 2016.
+  {building:476436605,from:1,to:0,at:7,name:'Перевал',retail:'cafe',fascia:{width:5.6,tone:0x78402b}},
+  // Чарівна, 52-А. The dated sign was on the approach to the recessed entrance.
+  {building:516995484,from:4,to:3,at:10,name:'Гюлістан',retail:'cafe',fascia:{width:5.4,tone:0x354537}},
+  // Чарівна, 145-В. Keep only the trade on the blue sign above the glazed end.
+  {building:840153305,from:3,to:2,at:3.92,name:'Кафе',retail:'cafe',fascia:{width:4.5,tone:0x254981}},
+  // Чарівна, 145-Б. Blue storefront facing the parking aisle in 2016.
+  {building:293584022,from:9,to:8,at:6.9,name:'АТБ-Маркет',retail:'supermarket',fascia:{width:12.9,tone:0x204981}},
+  // Стартова, 56. North side of the cashier facing the lane.
+  {building:450211578,from:1,to:0,at:5.65,name:'WOG',retail:'convenience',fascia:{width:7.4,tone:0x167553}},
+  // Чарівна, 54. The cashier looks across the pump islands.
+  {building:516995485,from:1,to:0,at:5,name:'Укрнафта',retail:'convenience',fascia:{width:6,tone:0x264579}},
+  // Чарівна, 64-А. After the forecourt split edge 0–3 faces the fuel pumps.
+  {building:450210520,from:0,to:3,at:6.7,name:'WOG',retail:'convenience',fascia:{width:8.8,tone:0x167553}},
   // Чарівна, 44. West end of the shop row, docs/places/charivna-44.md.
   {building:476437850,from:2,to:1,at:10,name:'Золота Осінь',retail:'convenience',fascia:{width:13,tone:0x864127}},
   // Inspection plan of 30 November 2016, row 135. The doorway comes from #334.
@@ -249,6 +289,8 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
     // The 2015 donation ledger identifies the branch. Keep the mapped
     // entrance and the original anonymous bay width at Sobornyi 228.
     if(i.node===705716127&&i.retail==='pharmacy')return {...i,name:'Народная аптека',fascia:{width:3.46,tone:0xfffdf4}}
+    // Profspilok 1. The basement shop has a stair sign, no street-level glazing.
+    if(i.node===4384886151)return {...i,type:'basement',name:'Палітра смаку'}
     const pin=datedPins.get(i.node)
     if(pin){
       const [name,width,tone,wall,retail=i.retail]=pin

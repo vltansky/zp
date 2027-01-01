@@ -27,6 +27,7 @@ import {canRideTram,leaveTram,nearestTramStop,rideTram,takeTram} from './tramDri
 import {ring} from './tramBell.ts'
 import {boardable,boardPlayer,leaveService} from './passenger.ts'
 import {carIndex,selectCar} from './carChoice.ts'
+import {locked,watchVip,vipNote} from './vipCars.ts'
 import {setCoat} from './carPaint.ts'
 import {colourRow} from './colourRow.ts'
 import {activeTransport,shortcut,carLabel,chooserKey,speedReadout,transports} from './transport.ts'
@@ -74,7 +75,8 @@ import {impacts} from './impact.ts'
 import {telemetry} from './telemetry.ts'
 import {drivingPrompt,hintMode,keyHints} from './keyHints.ts'
 import {bindings,escapeAction,forecasts,gestures,links,lookScale,presets,savedLook,saveLook,seasons,sensitivity,tabs,winterNames,winterPresets,type Tab} from './pauseMenu.ts'
-import {keepSpot,season,switchSeason,winter,type Season} from './season.ts'
+import {cityDay} from './cityDay/mode.ts'
+import {keepSpot,leaveFair,openFair,season,switchSeason,winter,type Season} from './season.ts'
 import {clamp,distance} from './geography.ts'
 import type {Operator} from './games/types.ts'
 import {fullscreenLabel,fullscreenSupported,platform,shortcutHint,showFullscreenButton,toggleFullscreen} from './fullscreen.ts'
@@ -142,6 +144,8 @@ export class Controls{
   city?:number
   // True once the browser has dropped the WebGL context. Only a reload recovers.
   pictureLost?:()=>boolean
+  // Nobody has touched the game for minutes, so the time is not played.
+  away?:()=>boolean
   fireworkStarter?:(name:string)=>string
   onFireworksClock?:(now:number)=>void
   onFireworks?:(event:unknown,mine:boolean,tabs?:boolean)=>void
@@ -157,10 +161,10 @@ export class Controls{
     for(const field of document.querySelectorAll<HTMLInputElement>('#ui input.nick'))field.value=name
     this.onNick?.()
   }
-  private roomView={...hud('solo'),names:[] as string[],roles:undefined as ReadonlyMap<string,Role>|undefined,scores:undefined as ReadonlyMap<string,Score>|undefined}
+  private roomView={...hud('solo'),names:[] as string[],roles:undefined as ReadonlyMap<string,Role>|undefined,scores:undefined as ReadonlyMap<string,Score>|undefined,away:undefined as ReadonlySet<string>|undefined}
   get roomSize(){return this.roomView.names.length}
-  set room(view:Hud & {names:string[],roles?:ReadonlyMap<string,Role>,scores?:ReadonlyMap<string,Score>}){
-    this.roomView={roles:undefined,scores:undefined,...view}
+  set room(view:Hud & {names:string[],roles?:ReadonlyMap<string,Role>,scores?:ReadonlyMap<string,Score>,away?:ReadonlySet<string>}){
+    this.roomView={roles:undefined,scores:undefined,away:undefined,...view}
     if(!el('roomList').hidden)this.renderRoom()
   }
   // The phone's online count opens the same list as Tab.
@@ -169,7 +173,7 @@ export class Controls{
     this.renderRoom()
   }
   private renderRoom(){
-    const {status,tone,names,name,roles}=this.roomView
+    const {status,tone,names,name,roles,away}=this.roomView
     // Alone, the list still shows the player's own results.
     const me=names.length?name:this.nick||tr('Ви'),scores=new Map(this.roomView.scores).set(me,ownScore())
     const title=el('roomTitle')
@@ -199,6 +203,11 @@ export class Controls{
           self.textContent=tr('Ви')
           who.append(self)
         }
+      }else if(away?.has(player)){
+        const left=document.createElement('small')
+        left.className='away'
+        left.textContent=tr('Відійшов')
+        who.append(left)
       }
       row.append(who,...scoreCells(scores.get(player)))
       return row
@@ -405,7 +414,7 @@ export class Controls{
     <div class="chips" id="forecasts" role="group" aria-label="${tr('Погода й атмосфера')}">${forecasts.map(([id,pic,name])=>[id,...(winter&&winterNames[id]||[pic,name])]).map(([id,pic,name])=>'<button data-weather="'+id+'" aria-pressed="false">'+icon(pic)+name+'</button>').join('')}</div>
     <select id="weather" hidden aria-label="${tr('Погода')}">${forecasts.map(([id,,name])=>'<option value="'+id+'">'+name+'</option>').join('')}</select></section>
     <section role="tabpanel" id="pane-places" aria-labelledby="tab-places"><h3>${tr('Місця')}</h3>
-    <div class="actions"><button id="openMap">${icon('map')}${tr('Мапа міста')}<kbd>Shift+M</kbd></button><button id="openSearch">${icon('search')}${tr('Пошук адреси')}<kbd>/</kbd></button><button id="openFinds">${icon('eye')}${tr('Цікаві місця')}</button><button id="goHome">${icon('walk')}${tr('Додому')}</button><button id="firstTrip">${icon('star')}${tr('Мій маршрут')}</button><button id="tour">${icon('play')}${tr('Автопроліт містом')}</button></div>
+    <div class="actions"><button id="openMap">${icon('map')}${tr('Мапа міста')}<kbd>Shift+M</kbd></button><button id="openSearch">${icon('search')}${tr('Пошук адреси')}<kbd>/</kbd></button><button id="openFair">${icon('tent')}${cityDay?tr('Піти з ярмарку'):tr('Ярмарок на День міста')}</button><button id="openFinds">${icon('eye')}${tr('Цікаві місця')}</button><button id="goHome">${icon('walk')}${tr('Додому')}</button><button id="firstTrip">${icon('star')}${tr('Мій маршрут')}</button><button id="tour">${icon('play')}${tr('Автопроліт містом')}</button></div>
     <h4>${tr('Перейти до місця')}</h4><div class="grid" id="travel"></div>
     <h4>${tr('Швидкі ракурси')}</h4><div class="grid" id="views"></div></section>
     <section role="tabpanel" id="pane-transport" aria-labelledby="tab-transport"><h3>${tr('Транспорт і камера')}</h3>
@@ -428,6 +437,7 @@ export class Controls{
     <details id="homeScreen" hidden></details>
     <label>${tr('Нік у грі')}<input class="nick" id="nickname" maxlength="20" placeholder="${tr('Гість')}" autocomplete="off"></label>
     <label>Мова · Language<select id="language"><option value="uk" lang="uk"${english?'':' selected'}>Українська</option><option value="en" lang="en"${english?' selected':''}>English</option></select></label>
+    <label id="serverOption" hidden>${tr('Сервер')}<button id="cityServer" type="button" aria-haspopup="dialog"></button></label>
     <h4>${tr('Графіка')}</h4>
     <label>${tr('Якість і тіні')}<select id="quality"><option>${tr('Низька')}</option><option selected>${tr('Середня')}</option><option>${tr('Висока')}</option></select></label>
     ${this.touch?'':'<label>'+tr('Стабільна камера за авто')+'<input type="checkbox" id="steadyChase"></label>'}
@@ -448,7 +458,7 @@ export class Controls{
     <label>${tr('Вібрація в заносах, при зіткненнях і на мостах')}<input type="checkbox" id="haptics"${this.haptics?' checked':''}></label>
     <h4>${tr('Про гру')}</h4>
     <div class="aboutLinks">${links.filter(l=>'about' in l).map(l=>`<a href="${l.href}" target="_blank" rel="noopener">${icon(l.icon)}${l.label}</a>`).join('')}</div>
-    <small>${tr('Чат зберігається на сервері, його може читати автор гри.')} ${tr('Гравці в місті бачать час у грі, шлях, зірки й місця одне одного.')}</small>
+    <small>${tr('Чат зберігається на сервері, його можуть читати автор гри й адміністратори.')} ${tr('Гравці в місті бачать час у грі, шлях, зірки й місця одне одного.')}</small>
     <small>${tr('Мапа ©')} <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">${tr('учасники OpenStreetMap')}</a> · ODbL<br>${tr('Контури гаражів ©')} <a target="_blank" rel="noopener" href="https://github.com/microsoft/GlobalMLBuildingFootprints">Microsoft</a> · ODbL<br>Streets GL · Poly Haven<br>${tr('Персонаж Сем від')} <a href="https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f" target="_blank" rel="noopener">Innerscene</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a><br>${tr('Авто адаптовано для гри ·')} <a href="https://sketchfab.com/3d-models/618faa96c84b41ccab437ae32e78e327" target="_blank" rel="noopener">${tr('Самара від Broniev')}</a> · <a href="https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1" target="_blank" rel="noopener">${tr('Nexia від vsevolod_smoki')}</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>${tr('ВАЗ-2107 за моделлю')} <a href="https://sketchfab.com/3d-models/old-car-vaz-2107-91270dab9d1a47c7ba7ffaaf8c8b0beb" target="_blank" rel="noopener">Arkady Gribachev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>${tr('Розташування дерев за даними Meta та WRI')} <a href="https://registry.opendata.aws/dataforgood-fb-forests/" target="_blank" rel="noopener">CHM</a> and <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noopener">CHMv2</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source imagery © 2016 Maxar / Vantor.<br>Contains modified Copernicus Sentinel data 2016, 2021.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The Copernicus programme authorities accept no liability for use of WorldDEM-30.</small></section>
     </div>
     <button id="closeMenu" class="close touch" aria-label="${tr('Закрити меню')}">${icon('close')}</button></dialog>`
@@ -626,7 +636,7 @@ export class Controls{
       signedIn:!!saveScope,
       setNick:this.setNick,
       selectCar(index){
-        if(player.ride)return
+        if(player.ride||locked(index))return
         selectCar(player,model.selectedIndex=index)
         rememberCar()
         telemetry?.used('model','car-'+index)
@@ -1149,12 +1159,15 @@ export class Controls{
     const model=el<HTMLSelectElement>('model')
     const colour=colourRow(document.querySelectorAll<HTMLElement>('#ui .colours'),player,name=>carLabel(models[carIndex(player)]??'')+' · '+name)
     for(const name of models)model.add(new Option(carLabel(name)))
+    // A saved VIP car waits for the pass. The profile keeps its name meanwhile.
+    let waiting=-1
     try{
       const preferred=models.findIndex(name=>name===playerStore.getItem(chosenCarKey))
-      if(preferred>=0)selectCar(player,preferred)
+      if(locked(preferred))waiting=preferred
+      else if(preferred>=0)selectCar(player,preferred)
     }catch{/* The game can still run when storage is unavailable. */}
     if(accountsEnabled){
-      configurePlayerAccount(()=>({nickname:this.nick,car:models[carIndex(player)]??''}),message=>this.toast(message,4000),this.setNick,root=>{
+      configurePlayerAccount(()=>({nickname:this.nick,car:models[waiting<0?carIndex(player):waiting]??''}),message=>this.toast(message,4000),this.setNick,root=>{
         departure.profile(root)
         // Account return can open directly over the city. Its nested map and
         // search pause play, so closing the last dialog must release that pause.
@@ -1166,19 +1179,30 @@ export class Controls{
       el('accountMenu').onclick=()=>openPlayerAccount('menu')
     }
     const rememberCar=()=>{
+      waiting=-1
       try{playerStore.setItem(chosenCarKey,models[carIndex(player)]??'')}catch{/* Keep the chosen car for the current trip. */}
     }
 
     // The car and colour picked in the start lobby.
     this.takeCar=(index:number,coat:number)=>{
+      if(locked(index))return
       selectCar(player,model.selectedIndex=index)
       setCoat(player,coat)
       rememberCar()
       colour.show()
     }
     model.selectedIndex=carIndex(player)
+    const unlock=()=>{
+      for(const [i,option] of [...model.options].entries())option.disabled=locked(i)
+      if(waiting<0||locked(waiting)||player.ride||player.borrowed)return
+      selectCar(player,model.selectedIndex=waiting)
+      waiting=-1
+      colour.show()
+    }
+    unlock()
+    watchVip(unlock)
     model.onchange=()=>{
-      if(player.ride)model.selectedIndex=carIndex(player)
+      if(player.ride||locked(model.selectedIndex))model.selectedIndex=carIndex(player)
       else {
         selectCar(player,model.selectedIndex)
         rememberCar()
@@ -1193,7 +1217,8 @@ export class Controls{
     // Colours follow the cards on one path of the arrow keys.
     const swatches=colour.buttons(chooser)
     const card=(i:number)=>(cards.children[i]??swatches[i-cards.children.length]) as HTMLButtonElement
-    const reach=()=>[...list,...colour.available()?swatches:[]].map(()=>true)
+    const shut=(i:number)=>list[i].model!==undefined&&locked(list[i].model)
+    const reach=()=>[...list.map((_,i)=>!shut(i)),...colour.available()?swatches.map(()=>true):[]]
     let focus=0,enabled:boolean[]=[]
     list.forEach((t,i)=>{
       const b=document.createElement('button')
@@ -1249,7 +1274,7 @@ export class Controls{
       const active=activeTransport(list,player)
       colour.show();chooser.classList.remove('painting')
       enabled=reach()
-      list.forEach((t,i)=>{card(i).disabled=!enabled[i];card(i).setAttribute('aria-current',String(i===active))})
+      list.forEach((t,i)=>{card(i).disabled=!enabled[i];card(i).querySelector('small')!.textContent=shut(i)?vipNote():t.note;card(i).setAttribute('aria-current',String(i===active))})
       chooser.hidden=false;card(active).focus()
       telemetry?.used('open','chooser')
     }
@@ -1370,6 +1395,7 @@ export class Controls{
       paint()
     }
     for(const b of el('presets').querySelectorAll<HTMLButtonElement>('button'))b.onclick=()=>{time.valueAsNumber=Number(b.dataset.hour);lighting();telemetry?.used('hour',b.dataset.hour)}
+    el('openFair').onclick=()=>{telemetry?.used('fair',cityDay?'leave':'open');if(cityDay)leaveFair({x:player.x,z:player.z,yaw:player.yaw});else openFair()}
     for(const b of el('seasons').querySelectorAll<HTMLButtonElement>('button'))b.onclick=()=>{
       telemetry?.used('season',b.dataset.season)
       switchSeason(b.dataset.season as Season,{x:player.x,z:player.z,yaw:player.yaw})
@@ -1740,6 +1766,8 @@ export class Controls{
     window.addEventListener('keydown',e=>{
       if(e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||overlook.active||document.getElementById('loading'))return
       if(accountsEnabled&&document.querySelector('#playerAccount[open]'))return
+      // Escape closes the server list and leaves the settings under it.
+      if(document.querySelector('#servers[open]'))return
       if(intro.dialog.open||connect.dialog.open){
         if(settings.open&&e.code==='Escape'){e.preventDefault();resume(false)}
         return
@@ -2264,7 +2292,7 @@ export class Controls{
         try{navigator.vibrate?.(14)}catch{/* Vibration can be disabled by the host. */}
       }
     }
-    this.engine?.frame({desktop:!this.touch,model:p.model,impact:p.impact,scrape:p.scrape,speed:p.speed,gear:p.gear,throttle:p.braking?0:Math.abs(f),shifting:p.shiftTime>0,downshift:p.downshift,side:p.side,skid:p.skid,
+    this.engine?.frame({desktop:!this.touch,outside:!inCabin(p,false),model:p.model,impact:p.impact,scrape:p.scrape,speed:p.speed,gear:p.gear,throttle:p.braking?0:Math.abs(f),shifting:p.shiftTime>0,downshift:p.downshift,side:p.side,skid:p.skid,
       grade:p.grade,acceleration:p.acceleration,braking:p.braking,handbrake:p.handbrake,steer:p.steer,wheelbase:p.wheelbase,pose:p,
       distance:p.roadContact.distance,iron:p.drive&&p.roadContact.surface==='asphalt'&&crossesIron(p.world,startX,startZ,p.x,p.z),
       surface:p.roadContact.surface,joints:p.roadContact.joints,wheelImpact:Math.max(0,-p.roadContact.kick),wet:raining(this.sky.weather),

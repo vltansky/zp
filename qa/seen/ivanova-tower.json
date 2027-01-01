@@ -1,0 +1,13 @@
+{
+ "batch": "ivanova-tower",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "Yandex, панорама 2016, 35.199444 47.831167 на 136°, docs/places/motorobudivnykiv-64.md",
+ "captured": "2016",
+ "rights": "Тільки звірка, без поширення кадрів.",
+ "items": [
+  {"way":161851491,"fact":"levels","value":5,"note":"Чотири ряди над крамницями, вище карниза окремий круглий барабан і ліхтар зі шпилем."},
+  {"way":161851491,"fact":"wall","value":"render","note":"Світле рожеве тинькування зі світлими поясами."},
+  {"way":161851491,"fact":"entrances","value":null,"note":"Не видно дворовий бік."}
+ ]
+}

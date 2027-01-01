@@ -4,6 +4,7 @@ import {garagePhotos} from './garagePhotos.ts'
 import {tr} from './i18n.ts'
 import {commitName,nameField} from './playerProfile.ts'
 import {transports} from './transport.ts'
+import {locked,watchVip,vipNote} from './vipCars.ts'
 
 export type ArrivalSetupProfile={
   readonly nick:string
@@ -28,6 +29,14 @@ export function arrivalSetup(models:string[],profile:ArrivalSetupProfile,done:()
   let selected=profile.car
   let input:HTMLInputElement|undefined
   let open=false
+  const lock=()=>{
+    for(const b of dialog.querySelectorAll<HTMLButtonElement>('[data-model]')){
+      const shut=locked(Number(b.dataset.model))
+      b.ariaDisabled=String(shut)
+      b.title=shut?vipNote():''
+    }
+  }
+  watchVip(lock)
 
   function commitNick(){
     if(!input)return
@@ -139,6 +148,11 @@ export function arrivalSetup(models:string[],profile:ArrivalSetupProfile,done:()
     const choose=(index:number,focusButton=false)=>{
       const t=cars[index]
       if(!t)return
+      if(locked(t.model)){
+        spec.textContent=`${t.name} · ${vipNote()}`
+        if(focusButton)buttons[index].focus()
+        return
+      }
       selected=t.model
       buttons.forEach((btn,i)=>btn.setAttribute('aria-pressed',String(i===index)))
       showSpec(t)
@@ -157,6 +171,7 @@ export function arrivalSetup(models:string[],profile:ArrivalSetupProfile,done:()
       buttons.push(b)
       list.append(b)
     })
+    lock()
     list.onkeydown=e=>{
       const current=buttons.indexOf(document.activeElement as HTMLButtonElement)
       if(current<0)return

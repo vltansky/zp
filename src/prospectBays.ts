@@ -21,6 +21,7 @@ const parallel=.93,pitch=6.2,margin=.6,doorClear=1.7,minimum=3.4,cornerReach=14
 
 // Checked against the same photo set: these ground floors are not shop rows.
 export const prospectExceptions=new Map<number,string>([
+  [353766693,'70: regional children’s hospital behind iron railings, 2016 panorama (#645)'],
   [162775557,'234: one restaurant (Консул) behind arched windows and a podium'],
   [162960849,'234: corner return of the same restaurant block'],
   [163552843,'193: corner tower with a gallery door, no shop row'],

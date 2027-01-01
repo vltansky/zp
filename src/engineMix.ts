@@ -8,6 +8,8 @@ export const idleRpm=850,redline=6000
 
 export type EngineInput={
   speed:number;gear:number;throttle:number;shifting:boolean;skid:number;drive:boolean;audible:boolean
+  // Heard from behind the car, not from a closed cabin.
+  outside?:boolean
   desktop?:boolean;downshift?:boolean;side?:number
   model?:number;surface?:string;wet?:boolean;joints?:number;wheelImpact?:number;wetness?:number
   grade?:number;acceleration?:number;steer?:number;braking?:boolean;handbrake?:boolean
@@ -48,7 +50,7 @@ export function gripReturn(){
 
 // Target levels and frequencies for one frame. Throttle opens the filter
 // and lifts the level more than the pitch, which is what reads as load.
-export function engineMix({desktop=false,speed,gear,throttle,shifting,downshift,side=0,skid,drive,audible,braking,handbrake,model=2,surface,wet,joints=0,wheelImpact=0,grade=0,acceleration=0,wetness=0}:EngineInput,lastJoints=joints){
+export function engineMix({desktop=false,outside=false,speed,gear,throttle,shifting,downshift,side=0,skid,drive,audible,braking,handbrake,model=2,surface,wet,joints=0,wheelImpact=0,grade=0,acceleration=0,wetness=0}:EngineInput,lastJoints=joints){
   const on=drive&&audible
   const [pipe,air,roughness]=profiles[model]??profiles[2]
   const load=clamp(throttle,0,1)
@@ -67,7 +69,9 @@ export function engineMix({desktop=false,speed,gear,throttle,shifting,downshift,
   // A closed cabin muffles the slipstream. Keep it below asphalt tyre noise
   // even at top speed, with only a small change in tone as speed rises.
   const airSpeed=on?clamp(Math.abs(speed)/46,0,1):0
-  const wind=(desktop?.0045:.0035)*airSpeed**1.5
+  // Behind the car it grows with the square of speed and meets the tyres near
+  // 150 km/h. The level is a game choice, not a measurement.
+  const wind=outside?.036*airSpeed**2:(desktop?.0045:.0035)*airSpeed**1.5
   const punch=desktop&&!shifting?1+.24*load:1
   // Bring out the firing pulses under load. Back off at sustained high
   // speed, and leave idle, the shift cut and the overrun recording alone.
@@ -82,7 +86,7 @@ export function engineMix({desktop=false,speed,gear,throttle,shifting,downshift,
   const loose=spray<.5
   const brakeBand=loose?230+band*.48+moving*200:620+450*Math.min(Math.abs(speed)/16,1)+water*380
   return {
-    rpm,firing,pipe,air,roughness,coast,growl,wind,windBand:420+140*airSpeed,
+    rpm,firing,pipe,air,roughness,coast,growl,wind,windBand:outside?380+420*airSpeed:420+140*airSpeed,
     // Older dashboards resonate at idle, then settle above 1400 rpm.
     rattle:on?roughness*.089*clamp((1400-rpm)/550,0,1):0,
     level:on?.041+.014*coast+.064*effort*punch+.014*(rpm-idleRpm)/(redline-idleRpm):0,

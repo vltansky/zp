@@ -4,7 +4,7 @@
 //   node qa/peerArrival.mjs [out-dir]
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
-import {openGame,settle,visitor,withBrowser} from './harness.mjs'
+import {openGame,passLobby,settle,visitor,withBrowser} from './harness.mjs'
 import {devServer} from './servers.mjs'
 import {fakeRelay} from './fakeRelay.mjs'
 
@@ -20,7 +20,9 @@ try{
     // plain entry keeps that, and `noqa` still exposes `sim`.
     const {page,errors}=await openGame(browser,{base:server.url,query:'noqa&multiplayer=local&mobile=1',
       viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1,userAgent:visitor.userAgent,
-      init:[visitor.init,()=>localStorage.setItem('zp-played','1'),fakeRelay],timeout:400_000})
+      init:[visitor.init,()=>localStorage.setItem('zp-played','1'),fakeRelay],frames:false,timeout:400_000})
+    await passLobby(page)
+    await page.waitForFunction(()=>window.sim?.stats.frames>2&&!document.querySelector('body>#loading'),undefined,{timeout:400_000})
     await settle(page,{timeout:400_000})
     await page.evaluate(()=>document.querySelector('#arrivalSetup[open]')?.close())
     await page.waitForFunction(()=>!document.querySelector('dialog[open]')&&!sim.ui?.paused)

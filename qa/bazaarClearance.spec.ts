@@ -1,3 +1,4 @@
+import {marketPoint,molodizhna} from '../src/places/scenery/molodizhnaMarket.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {World,distance,nearest} from '../src/geography.ts'
@@ -52,7 +53,14 @@ test('shoppers pass the two affected trees without losing either aisle',()=>{
   const west=bazaars.filter(b=>b.osm==='w99145206'||b.osm==='w98944323')
   const rows=lines.filter(line=>west.some(b=>line.every(p=>within(...p,b.ground))))
   assert.equal(rows.length,9)
-  assert.equal(lines.length-added.length-covered.length-rows.length,73)
+  // The six previous Malyi aisles were included in the citywide 73.
+  const malyi=bazaars.find(b=>b.osm==='w179278321')!
+  const trading=lines.filter(line=>line.every(p=>within(...p,malyi.ground)))
+  assert.equal(trading.length,7)
+  assert.ok(trading.some(line=>line.some(([x,z])=>Math.hypot(x-4116,z-2791)<16)))
+  const market=lines.filter(line=>line.every(p=>within(...p,molodizhna.ground)))
+  assert.equal(market.length,9)
+  assert.equal(lines.length-added.length-covered.length-rows.length-trading.length-market.length,67)
   for(const p of trunks.slice(4,6)){
     assert.ok(lines.some(([a,b])=>distance(p,nearest(...p,a,b))<1),String(p))
   }
@@ -86,5 +94,37 @@ test('Tenisna gate posts, both approaches and cardboard pads share one unobstruc
     const x=2777.6+.926005*s-.377511*7,z=-5213.3-.377511*s-.926005*7
     assert.ok(!w.wall(x,z,.32))
     assert.ok(!blocks.some(([u,v,r])=>Math.hypot(x-u,z-v)<r+.32))
+  }
+})
+
+test('Poshtova reaches a Malyi market aisle on foot between the two low pavilions',()=>{
+  const blocks=obstacles(0)
+  const east:Point=[4116,2791]
+  const aisle=bazaarAisles(w,east,30).find(line=>line.some(p=>distance(east,p)<16))!
+  assert.ok(aisle)
+  const [start,end]=[...aisle].sort((a,b)=>distance(east,a)-distance(east,b))
+  for(const [a,b,r] of [[east,start,1],[start,end,.4]] as const){
+    for(let i=0;i<=160;i++){
+      const x=a[0]+(b[0]-a[0])*i/160,z=a[1]+(b[1]-a[1])*i/160
+      assert.ok(!w.wall(x,z,r)&&!nearStem(w,x,z,r),String([x,z]))
+      assert.ok(!blocks.some(([u,v,d])=>Math.hypot(u-x,v-z)<r+d),String([x,z]))
+    }
+  }
+})
+
+test('Molodizhna stays drivable and both reported positions reach the rows',()=>{
+  const blocks=obstacles(0)
+  for(const [a,b,r] of [
+    [marketPoint(-4,8),marketPoint(-4,56),1.2],
+    [[3819,-5095],marketPoint(0,13),.4],
+    [marketPoint(0,13),marketPoint(35,13),.4],
+    [[3848,-5096],marketPoint(22,22),.4],
+    [marketPoint(0,22),marketPoint(35,22),.4]
+  ] as const){
+    for(let i=0;i<=160;i++){
+      const x=a[0]+(b[0]-a[0])*i/160,z=a[1]+(b[1]-a[1])*i/160
+      assert.ok(!w.wall(x,z,r)&&!nearStem(w,x,z,r),String([x,z]))
+      assert.ok(!blocks.some(([u,v,d])=>Math.hypot(u-x,v-z)<r+d),String([x,z]))
+    }
   }
 })

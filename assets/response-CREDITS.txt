@@ -1,0 +1,14 @@
+Toyota Prius by Airplane Chef, as credited in the original GLB
+https://sketchfab.com/3d-models/toyota-prius-aa599d492d3d4618a1bf5f3786e1bbd9
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-142/aa599d492d3d4618a1bf5f3786e1bbd9.glb
+Creative Commons Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+Peugeot Boxer MK2 2006 by Merc_TV, credited in the supplied GLB as szymonpasterczyk734
+https://sketchfab.com/szymonpasterczyk734
+https://sketchfab.com/3d-models/peugeot-boxer-mk2-2006-145bf835e79d482280c942b76edf1503
+https://creativecommons.org/licenses/by/4.0/
+
+Adapted for Zaporizhzhia traffic. Scale, wheel pivots, mesh simplification,
+finishes, lights, 2016-era markings and fictional plates were changed.
+The Boxer roof and window treatment were adapted for ambulance use.
+No endorsement is implied.

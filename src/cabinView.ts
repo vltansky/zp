@@ -12,7 +12,9 @@ import {damp,rainfall} from './wetness.ts'
 import {crashTrauma,jolt} from './followCamera.ts'
 import type {Arms} from './cabinHands.ts'
 import {impacts} from './impact.ts'
+import {rushAt} from './speedView.ts'
 import {coatOf,hexOf} from './carPaint.ts'
+import {guestCabins,type Guest} from './cabinGuest.ts'
 
 // The view from the driver's seat. The car bodies already have inner faces
 // and transparent glass, so this adds what a chase camera never needed: a
@@ -44,17 +46,17 @@ function paintedSteel(cabin:T.Object3D,stock?:number){
     colour.needsUpdate=true
   }
 }
-export function cabinView(choices:readonly T.Group[],street:Parameters<typeof dashParts>[0],still=false,renderer?:T.WebGLRenderer){
+export function cabinView(choices:readonly T.Group[],street:Parameters<typeof dashParts>[0],still=false,renderer?:T.WebGLRenderer,guests=guestCabins()){
   const hits=impacts(),trauma=crashTrauma()
   let struck={x:0,z:0},driver:Arms|undefined
   const fits:(Fit|undefined)[]=[]
   let travel=0
   let shown:Fit|undefined,phase=0,glassWater=0,rpm=0,sway=0,swayPace=0,lastSpeed=0,applied=0
   const eye=new T.Vector3(),turn=new T.Euler(0,0,0,'YXZ'),look=new T.Quaternion(),lamp=new T.Vector3()
-  function fit(model:number,dash:boolean){
-    const c=cockpits[model]
-    const set:Fit=fits[model]??={screen:windscreen(c),hidden:[],panes:[],cut:[]}
-    if(!set.screen.frame.parent)choices[model].add(set.screen.frame)
+  function fit(model:number,dash:boolean,guest?:Guest){
+    const c=guest?.cockpit??cockpits[model],body=guest?.body??choices[model]
+    const set:Fit=fits[guest?.key??model]??={screen:windscreen(c),hidden:[],panes:[],cut:[]}
+    if(!set.screen.frame.parent)body.add(set.screen.frame)
     if(dash&&!set.parts){
       set.parts=dashParts(street,c)
       let lining:T.BufferGeometry|undefined
@@ -67,15 +69,15 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
         lining=cut.lining
       })
       set.dash=buildDash(c,set.parts,lining)
-      choices[model].add(set.dash.group)
+      body.add(set.dash.group)
       set.steel=paintedSteel(set.dash.group,c.steel)
-      set.panes=playerGlass(choices[model])
+      set.panes=playerGlass(guest?.car??choices[model])
     }
     // fitDriver can add the figure and simple interior after the first ride.
-    if(set.dash&&set.children!==choices[model].children.length){
-      set.children=choices[model].children.length
+    if(set.dash&&set.children!==body.children.length){
+      set.children=body.children.length
       set.hidden.length=0
-      choices[model].traverse(o=>{
+      body.traverse(o=>{
         if(o.name==='Seated driver'||o.name==='Plain dash'||o.name==='Plain seats'||o instanceof T.Mesh&&c.spare?.includes(o.material.name))set.hidden.push(o)
       })
     }
@@ -99,12 +101,15 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
     if(hit)struck=hit
     // The head is strapped in, so it moves less than the chase camera.
     const crash=trauma(hit?.strength??0,dt,still||!inside)*.4
-    const wiping=glassWater>.12&&p.drive
+    const guest=guests.find(p)
+    // From the street a guest is drawn with the traffic, where no wiper reaches.
+    const wiping=glassWater>.12&&p.drive&&(inside||!guest)
     if(!inside&&applied){
       // A jump may have set its own lens already.
       if(!lockCamera&&camera.fov===applied){camera.fov=62;camera.updateProjectionMatrix()}
       applied=0
     }
+    if(!inside)guests.leave(p.drive)
     if(!inside&&!wiping){
       if(shown){seat(shown,false,p.drive);shown.screen.frame.visible=false;shown=undefined}
       return
@@ -112,8 +117,11 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
     // A requested model may still be loading. Use the mounted body.
     const model=choices[p.model].parent?p.model:choices.findIndex(body=>body.parent)
     if(model<0)return
-    const set=fit(model,inside)
+    const set=fit(model,inside,guest)
     if(shown&&shown!==set){seat(shown,false);shown.screen.frame.visible=false}
+    // After the last car has its parts back, or they would stay hidden.
+    if(guest)guests.sit(guest,choices[model],p,place)
+    else guests.leave()
     shown=set
     set.screen.frame.visible=true
     seat(set,inside)
@@ -129,7 +137,7 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
     const angle=armAngle(phase,stroke)
     for(const arm of arms)arm.rotation.z=angle
     if(!inside)return
-    const c=cockpits[model],body=choices[model]
+    const c=guest?.cockpit??cockpits[model],body=choices[model]
     if(!lockCamera){
       body.updateMatrixWorld()
       // A passenger looks from their own seat, past the driver.
@@ -138,7 +146,8 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
       // Turn the head within the car, so slopes and body roll tilt the view.
       turn.set(p.pitch*.9-.138,-p.view,0)
       driverHead(camera.quaternion,body.quaternion,p.lean+p.roadContact.suspension.roll,look.setFromEuler(turn))
-      const wanted=lens+p.tank.boost*5
+      // Straight to the eye: speed and boost are both smoothed by the physics.
+      const wanted=lens+(still?0:4*rushAt(p.speed))+p.tank.boost*5
       if(camera.fov!==wanted){camera.fov=wanted;camera.updateProjectionMatrix()}
       applied=wanted
       if(crash)jolt(camera,crash,time,struck)

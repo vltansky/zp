@@ -2,7 +2,7 @@ import * as T from 'three'
 import type {Pool,Stage} from './busFleet.ts'
 import {Fittings,fittingMaterial,type Corner,type Finish} from './carFittings.ts'
 import {wheelGeometry} from './carWheels.ts'
-import {Panels} from './compactSedan.ts'
+import {Panels} from './panels.ts'
 import {fleetPlates,patrolPlate} from './regPlates.ts'
 import {tracks} from './vehiclePose.ts'
 import {lampFits} from './trafficLamps.ts'
@@ -206,11 +206,11 @@ export function roofLights(pool:Pool,stage:Stage){
   const lights=pool(new T.BoxGeometry(.199,.11,.448),new T.MeshBasicMaterial({toneMapped:false}),2,false)
   const transform=new T.Matrix4(),color=new T.Color(0x428eff)
   const calm=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  return (pose:T.Matrix4,model:Model,clock:number,seed:number)=>{
+  return (pose:T.Matrix4,model:Model,clock:number,seed:number,detailed=false)=>{
     const phase=(clock*1.27+(seed>>>0)%17/17)%1
     for(const side of signs){
       if(!calm&&Math.abs(phase-(side<0?.23:.73))>.154)continue
-      stage(lights,transform.makeTranslation(barAt(model),barHeight(model),side*.371).premultiply(pose),color)
+      stage(lights,transform.makeTranslation(detailed&&model===12?.54:barAt(model),barHeight(model),side*.371).premultiply(pose),color)
     }
   }
 }

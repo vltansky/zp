@@ -6,6 +6,10 @@ export default {
   'Цей обліковий запис не має доступу до чату.':'This account cannot open the chat.',
   'Не вдалося перевірити вхід.':'Could not check sign-in.',
   'Чат міста лише для адміністраторів.':'The city chat is for admins only.',
+  'Завантажуємо історію…':'Loading history…',
+  'Початок історії':'Start of the history',
+  'Прокрутіть угору, щоб побачити старіші':'Scroll up for older messages',
+  'Історію не вдалося завантажити. Спробуємо ще раз за пів хвилини.':'Could not load the history. Trying again in half a minute.',
   'Хто в місті':'Who is in the city',
   'Чат':'Chat',
   'Сховати чат':'Hide chat',
@@ -63,8 +67,15 @@ export default {
   // idleSeat.ts
   'Ви ще тут? Торкніться екрана або натисніть клавішу, щоб залишитися на цьому сервері.':'Are you still here? Touch the screen or press a key to stay on this server.',
   'Добре, ви залишаєтесь на цьому сервері.':'All right, you are staying on this server.',
+  // awayNote.ts, cityHud.ts, control.ts
+  'Ви відійшли':'You stepped away',
+  'Натисніть, щоб повернутися':'Press to come back',
+  'Ваше місце у спільному місті поки вільне для інших. Ви повернетесь туди, де стояли.':'Your place in the shared city is free for others for now. You will come back to where you stood.',
+  'Відійшов':'Away',
+  ' · відійшов':' · away',
   // cityServers.ts
   'Сервери':'Servers',
+  'Змінити':'Change',
   'Грають':'Playing',
   'Ви тут':'You are here',
   'Повний':'Full',

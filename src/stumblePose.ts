@@ -1,3 +1,4 @@
+import {stand} from './standing.ts'
 import {MathUtils,Quaternion,Vector3,type Object3D} from 'three'
 import {leg,rotate} from './stride.ts'
 import {reach,travel,type Reaction} from './stumble.ts'
@@ -53,13 +54,14 @@ export function stumbleStrips(body:Object3D,first:number){
       sample(first+k*strip+i,()=>{
         for(const {node,p,q} of saved){p.copy(node.position);q.copy(node.quaternion)}
         const centre=pos(hips)
-        centre.y-=.225*load+.1*flinch
+        // Knees stay soft until balance returns, so a stray foot can reach.
+        centre.y-=.225*load+.1*flinch+.03*(smooth(u,0,.12)-smooth(u,.84,1))
         hips.position.copy(hips.parent!.worldToLocal(centre))
         rotate(chest,new Quaternion().setFromAxisAngle(axis,lean))
         rotate(neck,new Quaternion().setFromAxisAngle(axis,-.52*lean))
         for(const {side,thigh,calf,foot,cuff,arm,elbow} of legs){
           const {offset,lift}=step(u,side===(x<0?-1:1))
-          const target=new Vector3(side*(.126+.05*load)+x*offset,.073+lift,.012+side*.042+z*offset)
+          const target=new Vector3(stand(side).x+side*.05*load+x*offset,.073+lift,stand(side).z+z*offset)
           leg(thigh,calf,foot,target,cuff)
           rotate(arm,new Quaternion().setFromAxisAngle(forward,side*(.82*load+.37*flinch)))
           rotate(arm,new Quaternion().setFromAxisAngle(across,-.48*load+side*.25*load*Math.sin(u*22)))

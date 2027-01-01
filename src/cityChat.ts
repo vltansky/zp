@@ -5,7 +5,7 @@ import {markRole,type Hud} from './cityHud.ts'
 import {telemetry} from './telemetry.ts'
 import {tagPicker,writeTags,type Person} from './chatTags.ts'
 
-export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,toggle:()=>void,report:(name:string)=>boolean=()=>false,moderate:()=>void=()=>{},people:()=>Person[]=()=>[],servers:()=>void=()=>{}){
+export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,toggle:()=>void,report:(name:string)=>boolean=()=>false,moderate:()=>void=()=>{},people:()=>Person[]=()=>[]){
   const panel=document.createElement('section')
   panel.id='cityChat'
   panel.innerHTML=`
@@ -13,7 +13,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     <button id="chatToggle" class="touch" aria-label="${tr('Чат і гравці')}" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4v-4a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z M8 9h8 M8 13h5"/></svg></button>
     <span id="cityStatus" role="status"><i></i><b></b><small id="cityName"></small></span>
     <button id="speak">${tr('Чат')} <kbd>T</kbd></button><button id="silence" aria-label="${tr('Сховати чат')}">${tr('Сховати')}</button>
-    <button id="moderate" hidden>${tr('Гравці')}</button><button id="cityServer" aria-haspopup="dialog" hidden></button><button id="connection"></button></div>
+    <button id="moderate" hidden>${tr('Гравці')}</button><button id="connection"></button></div>
     <div id="cityLog" role="log"></div>
     <div id="quickChat" hidden>${['Привіт!','Дякую','Їдь за мною','Підвези'].map(p=>'<button type="button">'+tr(p)+'</button>').join('')}</div>
     <form hidden><button type="button" id="tagPlayer"></button><input id="message" aria-label="${tr('Усім')}" placeholder="${tr('Усім')}" autocomplete="off" dir="auto">
@@ -25,7 +25,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   const dock=document.createElement('div')
   dock.id='phoneChat'
   dock.hidden=true
-  dock.innerHTML=`<div class="phoneChatRow"><button type="button" id="phoneChatBtn" aria-label="${tr('Чат')}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4v-4a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z M8 9h8 M8 13h5"/></svg><span>${tr('Чат')}</span></button><button type="button" id="phoneOnline" aria-haspopup="true" aria-expanded="false"><i></i><b></b><span>${tr('онлайн')}</span></button><button type="button" id="phoneServer" aria-haspopup="dialog" hidden></button><button type="button" id="phoneModerate" hidden>${tr('Гравці')}</button></div><div id="phoneFeed" aria-hidden="true"></div>`
+  dock.innerHTML=`<div class="phoneChatRow"><button type="button" id="phoneChatBtn" aria-label="${tr('Чат')}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4v-4a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z M8 9h8 M8 13h5"/></svg><span>${tr('Чат')}</span></button><button type="button" id="phoneOnline" aria-haspopup="true" aria-expanded="false"><i></i><b></b><span>${tr('онлайн')}</span></button><button type="button" id="phoneModerate" hidden>${tr('Гравці')}</button></div><div id="phoneFeed" aria-hidden="true"></div>`
   if(ui.touch)document.getElementById('ui')!.append(dock)
   const phoneBtn=dock.querySelector<HTMLButtonElement>('#phoneChatBtn')!,phoneOnline=dock.querySelector<HTMLButtonElement>('#phoneOnline')!
   const feed=dock.querySelector<HTMLElement>('#phoneFeed')!
@@ -50,10 +50,15 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   const view=window.visualViewport
   function place(){
     if(!view||form.hidden)return
+    // Keep the latest line in sight as the keyboard opens, unless reading older messages.
+    const atEnd=log.scrollHeight-log.scrollTop-log.clientHeight<=1
     const covered=Math.max(0,innerHeight-view.height-view.offsetTop)
+    // In a shallow landscape viewport leave room for the editor and at least one line.
+    quick.hidden=view.height<220
     panel.style.setProperty('--kb',covered+'px')
     panel.style.setProperty('--vvh',view.height+'px')
     panel.style.setProperty('--vvt',view.offsetTop+'px')
+    if(atEnd)log.scrollTop=log.scrollHeight
   }
   function watch(on:boolean){
     if(!view||!ui.touch)return
@@ -118,8 +123,6 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   button('speak').onclick=open
   const adminButtons=[button('moderate'),dock.querySelector<HTMLButtonElement>('#phoneModerate')!]
   for(const b of adminButtons)b.onclick=()=>{close(false);moderate()}
-  const serverButtons=[button('cityServer'),dock.querySelector<HTMLButtonElement>('#phoneServer')!]
-  for(const b of serverButtons)b.onclick=()=>{close(false);servers()}
   button('cancelChat').onclick=()=>close()
   button('silence').onclick=()=>{
     silent=!silent
@@ -381,8 +384,6 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   })
 
   return {admin(on:boolean){for(const b of adminButtons)b.hidden=!on},
-    // No number hides the buttons: solo, tabs or a relay without a choice.
-    server(n?:number){for(const b of serverButtons){b.hidden=!n;b.textContent=n?tr('Сервер')+' '+n:''}},
     lines,append,finish,clearLine,system,allows:(name:string)=>!silent&&!muted.has(name),get writing(){return !form.hidden},
     resetHistory(){
       log.replaceChildren()

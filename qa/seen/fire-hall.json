@@ -1,0 +1,12 @@
+{
+ "batch": "fire-hall",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "Панорами 2016 на Гоголя та Фортечній, docs/places/fire-hall.md",
+ "rights": "Observations only, no images stored.",
+ "captured": "2016",
+ "items": [
+  {"way":303929126,"fact":"levels","value":4,"sure":false,"note":"Три верхні ряди вікон над низьким крилом. Загальна кількість поверхів оцінена."},
+  {"way":303929126,"fact":"wall","value":"brick","note":"Сіра цегла високої частини, нижнє крило зі світлим оздобленням."}
+ ]
+}

@@ -1,4 +1,6 @@
+import {molodizhna} from './places/scenery/molodizhnaMarket.ts'
 import {baburkaMarkets} from './baburkaMarkets.ts'
+import {standaloneMarketRows} from './places/scenery/standaloneMarketRows.ts'
 import type {Building,Point} from './types.ts'
 
 // Market grounds inside the map, from OpenStreetMap (© OpenStreetMap
@@ -51,7 +53,8 @@ export const bazaars:Bazaar[]=[
     trades:[['produce',3],['fruit',2],['clothes',3],['shoes',1],['household',2],['meat',1]]},
   {id:'maly',osm:'w179278321',name:'Малий ринок',limit:110,
     ground:[[3906.14,2927.04],[4071.53,2734.56],[4143.58,2833.28],[4084.9,2892.33],[4016.72,2860.22],[3914.34,2936.33]],
-    rowOrigins:[[4070,2830],[3951,2893]],
+    // Keep the Poshtova approach between the two pavilions in the sample.
+    rowOrigins:[[4070,2830],[3951,2893],[4102,2814]],
     gate:{at:[3990,2830],sign:'maly'},styles:[['tent',5],['lockup',2],['umbrella',1]],
     trades:[['produce',4],['fruit',3],['flowers',2],['meat',1],['dairy',1],['household',1]]},
   {id:'tvarynnyi',osm:'w235262446',name:'Тваринний ринок',limit:16,
@@ -88,6 +91,7 @@ export const bazaars:Bazaar[]=[
   {id:'avto',osm:'w513552272',name:'Авторинок «Слов’янський»',limit:40,
     ground:[[2097.1,-225.8],[2127,-200.3],[2087.2,-151.7],[2100.2,-141.1],[2049.7,-81.5],[1933.3,-175.3],[1966.8,-214.1],[1955.6,-225.4],[1986.7,-263.8],[2020.1,-235.6],[2007,-219.9],[2057.9,-178.3]],
     gate:{at:[2000,-128],sign:'avto'},styles:[['tent',2],['rack',1]],trades:[['parts',1]]},
+  molodizhna,
   ...baburkaMarkets
 ]
 
@@ -119,6 +123,7 @@ export function marketPavilion(b:Building){
   if(!['yes','retail','kiosk','market','commercial'].includes(b.type)||b.p.length<3)return false
   const size=area(b.p)
   if(size>1400||size<3)return false
+  if(standaloneMarketRows.has(b.id))return true
   const x=b.p.reduce((s,q)=>s+q[0],0)/b.p.length,z=b.p.reduce((s,q)=>s+q[1],0)/b.p.length
   return !!bazaarAt(x,z)
 }

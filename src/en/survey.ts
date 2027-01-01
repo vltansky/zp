@@ -1,6 +1,7 @@
 export default {
   // Street survey
   'Кількість поверхів на панорамі приблизна.':'The storey count in the panorama is approximate.',
+  'Поверховість узято для всього будинку до поділу на секції.':'The storey count refers to the whole building before it was divided into sections.',
   'Дерево закриває нижній ряд вікон.':'A tree hides the bottom row of windows.',
   'Нижню частину закривають дерева. Оцінка за сусіднім будинком на Яценка, 16-А.':'Trees hide the lower floors. Estimate based on the neighbouring building at 16-A Yatsenka Street.',
   'Дерева закривають нижні ряди вікон.':'Trees hide the lower rows of windows.',
@@ -58,6 +59,7 @@ export default {
   'Перевірені будинки':'Surveyed buildings',
   'Номер на плані відкриває картку. Жовтим позначено непевні або приховані дані. Назви в адресному покажчику можуть бути сучасними.':'Select a number to open its card. Yellow marks uncertain or obscured details. Address names may be modern.',
   'В оголошеннях вказано 11 або 12 поверхів.':'Listings give either 11 or 12 storeys.',
+  'Дані перевірено у січні 2027':'Records checked in January 2027',
   'Дані перевірено у грудні 2026':'Records checked in December 2026',
   'Панорама':'Panorama',
   'Ознака':'Feature',

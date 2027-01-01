@@ -1,5 +1,5 @@
 {
- "reason": "Нові сцени та історії, що вже є в main, збільшили код гри до 14,8 МБ.",
+ "reason": "Models of the City Day fair, loaded only when it opens",
  "views": {
   "phone courtyard": {
    "numbers": {
@@ -14,7 +14,7 @@
     "textureMB": 178.4,
     "bufferMB": 0,
     "geometryMB": 71.3,
-    "heapMB": 143.1
+    "heapMB": 145.1
    },
    "picture": {
     "light": 102.1,
@@ -37,7 +37,7 @@
     "textureMB": 182.3,
     "bufferMB": 0.4,
     "geometryMB": 65.9,
-    "heapMB": 143.2
+    "heapMB": 145.2
    },
    "picture": {
     "light": 126.4,
@@ -49,10 +49,10 @@
   },
   "files": {
    "numbers": {
-    "code": 14.8,
+    "code": 17.5,
     "map": 22.9,
-    "media": 15.4,
-    "model": 30.7
+    "media": 15.6,
+    "model": 40.5
    }
   },
   "day courtyard": {
@@ -68,7 +68,7 @@
     "textureMB": 581.3,
     "bufferMB": 10.7,
     "geometryMB": 93.4,
-    "heapMB": 148.8
+    "heapMB": 150.8
    },
    "picture": {
     "light": 109.6,
@@ -91,7 +91,7 @@
     "textureMB": 612.1,
     "bufferMB": 11.5,
     "geometryMB": 97,
-    "heapMB": 149.6
+    "heapMB": 151.6
    },
    "picture": {
     "light": 120.2,
@@ -122,7 +122,7 @@
     "textureMB": 649,
     "bufferMB": 8.1,
     "geometryMB": 74.7,
-    "heapMB": 151.4
+    "heapMB": 153.4
    },
    "picture": {
     "light": 108.8,
@@ -145,7 +145,7 @@
     "textureMB": 641.8,
     "bufferMB": 8.5,
     "geometryMB": 66.2,
-    "heapMB": 153.1
+    "heapMB": 155.1
    },
    "picture": {
     "light": 30.7,
@@ -168,7 +168,7 @@
     "textureMB": 645.6,
     "bufferMB": 11.5,
     "geometryMB": 102.8,
-    "heapMB": 151
+    "heapMB": 153
    },
    "picture": {
     "light": 107.4,
@@ -199,7 +199,7 @@
     "textureMB": 624.9,
     "bufferMB": 8.1,
     "geometryMB": 94,
-    "heapMB": 152.4
+    "heapMB": 171.6
    },
    "picture": {
     "light": 121.3,

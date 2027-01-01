@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {schools} from '../src/schoolSites.ts'
+import {civicLabels,isSchool,schools} from '../src/schoolSites.ts'
 import {mapBlocker,planBazaar} from '../src/bazaarPlan.ts'
 import {bazaars} from '../src/bazaarGrounds.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
@@ -29,6 +29,14 @@ test('Yuvileinyi food rows have walking aisles and no unverified arch or letteri
   assert.equal(p.gate,undefined)
   assert.ok(p.stalls.length>=30&&p.stalls.every(q=>!q.sign&&q.style==='shed'))
   assert.ok(p.aisles.length>=2)
+})
+
+test('the former №102 is a named school across the yard from №32',()=>{
+  const molod=block(200241859)
+  assert.ok(isSchool(molod)&&buildingStyle(molod).publicHall)
+  assert.equal(civicLabels(city).filter(([,name])=>name==='НВК «Молодь»').length,1)
+  assert.ok(isSchool(block(10918594)))
+  assert.ok(!schools.has(molod.id))
 })
 
 test('school numbers belong to the classroom blocks and №92 stairs face Lakhtynska',()=>{

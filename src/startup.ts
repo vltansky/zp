@@ -172,6 +172,12 @@ declare global{
   }
 }
 
+// Less motion leaves out the flight. Behind the lobby the whole city still
+// loads and opens by the same steps, without the starter street of phones.
+export function stillArrival(){
+  window.zpArrival??={progress(){},ready:async()=>{},skip(){},dispose(){}}
+}
+
 // Both the flight and the descent camera receive input during GPU warmup.
 export function canSkipArrival(){
   return !window.zpArrival||window.zpArrival.canSkip===true

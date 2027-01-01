@@ -1,0 +1,12 @@
+{
+ "batch": "dniprovski-porohy-25",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "Esri Wayback 4756, z19, docs/places/dniprovski-porohy-25.md",
+ "rights": "Reference only, no archive imagery redistributed.",
+ "captured": "2017",
+ "note": "Рік архівного випуску. Дата експозиції невідома.",
+ "items": [
+  {"way":154159409,"fact":"entrances","value":null,"note":"Згори видно сім надбудов сходових секцій і дворовий проїзд з південного сходу. Точне розташування дверей під деревами не читається."}
+ ]
+}

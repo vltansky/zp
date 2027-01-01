@@ -1,7 +1,10 @@
 import {apron71,campus71,court71,gate71,gateOpening71,gatePosts71,yard71} from './edu/threeSchoolPlans.ts'
+import {nurseryEntrance} from './places/scenery/krakivskaNursery.ts'
+import {universityGate} from './places/scenery/polytechnicGate.ts'
 import {academy226,academyAccess,academyCampus} from './academy226Plan.ts'
 import {fanatskaLibrary} from './damYards09LibraryPlan.ts'
 import {lyceum79,lyceum79Campus,lyceum79Gate,lyceum79Court,lyceum79RearPad,lyceum79FrontWalk,lyceum79YardWalk} from './quarter20.ts'
+import {titanCampus,titanGate} from './places/scenery/titan.ts'
 import {osnovaCampus,osnovaGate} from './edu/osnovaPlan.ts'
 import {sonechkoBuilding,sonechkoCampus,sonechkoCourt,sonechkoTurn,sonechkoWalk} from './sonechkoPlan.ts'
 import {gorobchikBuilding,gorobchikCampus,gorobchikCourt,gorobchikShelterApron,gorobchikWalk} from './gorobchikPlan.ts'
@@ -396,6 +399,7 @@ export function* planCampuses(city:City,bespoke:(id:number)=>boolean,surveyOnly=
         }
       }
     }
+    if(c.id===titanCampus)gates.push(titanGate)
     if(c.id===osnovaCampus){
       gates.push(osnovaGate)
       plan.walks.push({a:[1748.8,1068.1],b:osnovaGate,width:3.15})
@@ -407,7 +411,8 @@ export function* planCampuses(city:City,bespoke:(id:number)=>boolean,surveyOnly=
   for(const c of open){
     yield
     const academy=c.id===academyCampus?members.get(c)?.find(({b})=>b.id===academy226)?.b:undefined
-    const runs=fence(c,gates,roads,walls,mapped,trunks,academy&&academyAccess(academy))
+    const gate=universityGate(c.id,plan)
+    const runs=fence(c,gates,roads,walls,mapped,trunks,academy?academyAccess(academy):gate)
     for(const r of runs)mapped.add(r.p[0],r.p[1],r)
     plan.fences.push(...runs)
   }
@@ -416,7 +421,7 @@ export function* planCampuses(city:City,bespoke:(id:number)=>boolean,surveyOnly=
     if((bi&127)===127)yield
     const b=city.buildings[bi]
     const i=institutions.get(b)
-    if(i&&!i.campus&&!i.front)i.front=orient(b,i,roads)
+    if(i&&!i.campus&&!i.front)i.front=nurseryEntrance(b,plan)??orient(b,i,roads)
   }
   return publishCampus(plan)
 }

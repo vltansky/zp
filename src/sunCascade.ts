@@ -69,7 +69,7 @@ function casterDiameter(mesh:T.Mesh){
 }
 // Keep a small overlap between adjacent cells. Steering across a boundary
 // should not restart six slices. Exact captures and map views stay grid-aligned.
-function follow(value:number,centre:number,grid:number,hold:boolean){
+export function follow(value:number,centre:number,grid:number,hold:boolean){
   return hold&&Math.abs(value-centre)<=grid*.625?centre:Math.round(value/grid)*grid
 }
 // One redraw is several hundred draw calls. While driving, ShadowCache draws

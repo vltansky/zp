@@ -1,3 +1,4 @@
+import {stand} from './standing.ts'
 import {longBody} from './bulk.ts'
 import type {Step} from './footPaths.ts'
 import type {Point} from './types.ts'
@@ -39,7 +40,7 @@ const upAxis=new Vector3(0,1,0)
 // The final foot lands before the body finishes turning. Express the
 // cabin stance in the rotating frame so it meets the idle clip exactly.
 export function landing(t:number,coach:boolean,side:number,breadth=1,scale=1){
-  const foot=new Vector3(side*.126*breadth,0,(.012+side*.042)*scale).applyAxisAngle(upAxis,entryTurn(1))
+  const foot=new Vector3(stand(side).x*breadth,0,stand(side).z*scale).applyAxisAngle(upAxis,entryTurn(1))
   foot.z+=stance(coach)-.08-entryRoot(t,coach).forward
   return foot.applyAxisAngle(upAxis,-entryTurn(t))
 }

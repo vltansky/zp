@@ -1,0 +1,12 @@
+{
+ "batch": "lileia-yard",
+ "date": "2027-01-01",
+ "source": "Esri World Imagery Wayback, випуск 11351, docs/places/lileia.md",
+ "pick": "player",
+ "captured": "2017",
+ "rights": "Reference only, no third-party images stored.",
+ "note": "Рік архівного випуску. Точний час зйомки невідомий.",
+ "items": [
+  {"way":450219198,"fact":"levels","value":null,"note":"Видно план садочка й майданчики обабіч. Поверхів згори не порахувати."}
+ ]
+}

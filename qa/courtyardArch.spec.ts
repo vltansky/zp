@@ -45,7 +45,7 @@ for(const id of [164362728,163559972,163559967,92417267,162775560,60905879,16435
   test('surveyed passage '+id+' connects both mouths and retains jambs',()=>{
     const a=courtArches.get(city.buildings.find(b=>b.id===id)!)
     assert.ok(a)
-    const walkOnly=[163559972,162775560,60905879,115330957].includes(id)
+    const walkOnly=[163559972,115330957].includes(id)
     for(let i=0;i<=80;i++){
       const d=(a.length+1)*i/80-.5,x=a.x+a.v*d,z=a.z-a.u*d
       assert.ok(player.free(x,z,false),'walk '+i)

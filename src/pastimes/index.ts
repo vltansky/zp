@@ -14,6 +14,7 @@ import {courtsNear} from './courts.ts'
 import {afoot} from './solid.ts'
 import {knock,type Knock} from './thud.ts'
 import {bump} from '../stumble.ts'
+import type {Thrown} from '../stoneArm.ts'
 import {Yard} from './yardPlay.ts'
 import {Angler} from './fishPlay.ts'
 import {driveDialog} from './driveDialog.ts'
@@ -27,7 +28,7 @@ const noises:Record<Touch,Knock>={bounce:'bounce',wall:'bounce',post:'metal',net
 
 /** What the action key does here. `hold` measures strength until the release. */
 export type Deed={alternate?:{label:string;use():void};/** Replaces the strength of a hold on the bar under the crosshair. */charge?:number;label:string;hold?:boolean;first?:boolean;beat?:boolean;score?(power:number):string;use(power:number,now:number):void}
-type Surroundings={carAt(x:number,z:number,y:number):import('../traffic.ts').Motorist|undefined;party?:ReturnType<typeof import('../newYear/festival.ts').festival>;fireworks(p:Player):Deed|undefined;foot:FootTraffic;still:Hitting;traffic(x:number,y:number,z:number):boolean;compile(g:T.Object3D):Promise<unknown>
+type Surroundings={carAt(x:number,z:number,y:number):import('../traffic.ts').Motorist|undefined;party?:ReturnType<typeof import('../newYear/festival.ts').festival>;fireworks(p:Player):Deed|undefined;fair?:{readonly inHand:{game:Thrown;thing:T.Object3D}|undefined;deed(p:Player):Deed|undefined};foot:FootTraffic;still:Hitting;traffic(x:number,y:number,z:number):boolean;compile(g:T.Object3D):Promise<unknown>
   /** The player's cars, once the street has taken its copies of them. */
   cars():readonly T.Object3D[]|undefined}
 
@@ -67,12 +68,14 @@ export class Pastimes{
   get inHand(){
     const {snow,yard}=this
     if(snow.holding!==undefined||snow.gesture<.48)return {game:snow,thing:'snow' as const}
-    return this.angler.inHand??yard.inHand
+    return this.around.fair?.inHand??this.angler.inHand??yard.inHand
   }
   charge(now:number){return this.deed?.charge!==undefined?this.deed.charge:this.held?clamp((now-this.held.start)/900,0,1):0}
   /** Asked by the hud several times a second. */
+  /** A lazily loaded feature's own offer, asked first (the ?matchday flag). */
+  extra?:(p:Player)=>Deed|undefined
   look(p:Player):Deed|undefined{
-    this.deed=this.driveOrder.deed(p)??this.around.fireworks(p)??this.angler.deed(p)??this.coffee.deed(p)??this.yard.deed(p)??this.ballDeed(p)??((winter||this.temporarySnow)&&this.snow.ready(p)?{label:tr('Кинути сніжку'),hold:true,
+    this.deed=this.extra?.(p)??this.driveOrder.deed(p)??this.around.fair?.deed(p)??this.around.fireworks(p)??this.angler.deed(p)??this.coffee.deed(p)??this.yard.deed(p)??this.ballDeed(p)??((winter||this.temporarySnow)&&this.snow.ready(p)?{label:tr('Кинути сніжку'),hold:true,
       use:(power,now)=>{
         if(!this.snow.throw(p,power,now))return
         this.build()

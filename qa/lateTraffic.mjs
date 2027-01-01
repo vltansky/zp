@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {withBrowser,watchErrors,visitor} from './harness.mjs'
+import {withBrowser,watchErrors,visitor,passLobby} from './harness.mjs'
 import {serverFor} from './servers.mjs'
 
 // A phone whose driver takes seconds to link the shaders of the city and never
@@ -47,6 +47,7 @@ try{
       await route.fulfill({response,body:local})
     })
     await page.goto(server.game,{waitUntil:'domcontentloaded'})
+    await passLobby(page)
     await page.waitForFunction(()=>window.lateTraffic.opened)
     await page.waitForTimeout(joinMs)
     const {opened,sockets,held}=await page.evaluate(()=>window.lateTraffic)

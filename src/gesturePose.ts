@@ -1,71 +1,107 @@
 import * as T from 'three'
-import {aim,rotate} from './stride.ts'
 import type {Move} from './gesture.ts'
+import moves from '../data/capturedMoves.json' with {type:'json'}
 
-// Poses the walking rig for a wave and for a hopak, the dance of the Cossacks:
-// squat kicks with folded arms, then a turn with the arms up. The steps are
-// simplified and are not copied from a particular dancer or recording.
-type Dir=[number,number,number]
-const pos=(o:T.Object3D)=>o.getWorldPosition(new T.Vector3())
-const mix=(a:Dir,b:Dir,t:number):Dir=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]
-const {sin,PI,floor,abs,min,max}=Math
-const across=new T.Vector3(1,0,0)
-const beat=.46,kicks=10,loop=16
+// A wave and the squat kicks of the hopak, recorded from people and put on the
+// walking rig by data/captured_moves.mjs.
+type Take={bones:string[];frames:number;turns:string;places?:number[]}
+const {fps,sole,wave,dance}=moves as unknown as {fps:number;sole:number[][][];wave:Take;dance:Take}
+const unpack=(take:Take)=>new Int16Array(Uint8Array.from(atob(take.turns),c=>c.charCodeAt(0)).buffer)
+const turns={wave:unpack(wave),dance:unpack(dance)}
+// Seconds from standing into the recording and back.
+const enter={wave:.22,dance:.36},leave={wave:.55,dance:.3}
+// Whoever stops in a squat brings the thrown leg back first, then gets up as
+// recorded after the last kick. Seconds of the recording: when both shoes are
+// under the body, from where it gets up, and how long the change takes.
+const squat=[.45,5.28],swaps=[1.11,1.615,2.14,2.665,3.19,3.71,4.235,4.76],rise=5.28,gather=.2,risen=.36,hurry=1.4
 
 export function gesturePose(body:T.Object3D){
   const bone=(name:string)=>body.getObjectByName(name)!
-  const spine=bone('spine_01'),neck=bone('neck_01')
-  const limbs=[1,-1].map(side=>{
-    const joint=(name:string)=>bone(name+(side===1?'_l':'_r'))
-    return {side,arm:joint('upperarm'),elbow:joint('lowerarm'),hand:joint('hand'),knuckle:joint('middle_01'),
-      thigh:joint('thigh'),calf:joint('calf'),foot:joint('foot')}
-  })
-  const saved=[spine,neck,...limbs.flatMap(l=>[l.arm,l.elbow,l.hand,l.thigh,l.calf,l.foot])]
-    .map(node=>({node,q:new T.Quaternion(),p:new T.Vector3()}))
-  const at=new T.Vector3(),facing=new T.Quaternion(),turn=new T.Quaternion(),want=new T.Vector3()
-  let applied=false,last:Move|undefined,weight=0,time=0
-  const bend=(o:T.Object3D,angle:number)=>rotate(o,turn.setFromAxisAngle(across,angle).clone())
-  function point(joint:T.Object3D,tip:T.Object3D,dir:Dir,k:number){
-    const from=pos(tip).sub(pos(joint)).normalize()
-    return aim(joint,from,want.set(...dir).normalize().multiplyScalar(k).addScaledVector(from,1-k).clone())
+  const nodes=new Map(dance.bones.map(name=>[name,bone(name)]))
+  const fingers=(side:'l'|'r')=>['index','middle','ring','pinky','thumb'].flatMap(f=>['01','02','03'].map(n=>bone(`${f}_${n}_${side}`)).filter(Boolean))
+  const left=fingers('l'),hands=[...left,...fingers('r')]
+  const middle=[bone('middle_01_l'),bone('middle_02_l')]
+  // The rest pose of the rig has open hands. The walk keeps them half closed.
+  const open=new Map<T.Object3D,T.Quaternion>()
+  let rig:T.Skeleton|undefined
+  body.traverse(o=>{if(o instanceof T.SkinnedMesh&&o.skeleton.bones.includes(hands[0] as T.Bone))rig??=o.skeleton})
+  if(rig)for(const o of hands){
+    const at=(b:T.Object3D)=>rig!.boneInverses[rig!.bones.indexOf(b as T.Bone)]
+    if(at(o)&&at(o.parent!))open.set(o,new T.Quaternion().setFromRotationMatrix(at(o.parent!).clone().multiply(at(o).clone().invert())))
   }
-  function wave(k:number){
-    // The left arm: the right one may hold a sparkler, a snowball or a cigarette.
-    const {arm,elbow,hand,knuckle}=limbs[0],swing=sin(time*9)
-    point(arm,elbow,[.8,.3,.32],k)
-    point(elbow,hand,[.22+.36*swing,1,.12],k)
-    point(hand,knuckle,[.1+.5*swing,1,.1],k)
+  const placed=['pelvis','foot_l','foot_r'].map(n=>nodes.get(n)!)
+  const legs=['l','r'].map((s,i)=>({calf:nodes.get('calf_'+s)!,foot:nodes.get('foot_'+s)!,
+    shin:0,ends:sole[i].map(v=>new T.Vector3().fromArray(v))}))
+  const saved=[...nodes.values(),...hands].map(node=>({node,q:new T.Quaternion(),p:new T.Vector3()}))
+  const at=new T.Vector3(),facing=new T.Quaternion(),q=new T.Quaternion(),r=new T.Quaternion(),s=new T.Quaternion(),v=new T.Vector3(),x=new T.Vector3(),w=new T.Vector3()
+  const nod=new T.Quaternion(),nodAxis=new T.Vector3(1,0,0)
+  let applied=false,last:Move|undefined,weight=0,time=0,up=-1
+
+  function read(move:Move,frame:number,j:number,out:T.Quaternion){
+    const take=move==='wave'?wave:dance,data=turns[move],n=take.bones.length
+    const a=Math.floor(frame),b=move==='wave'?Math.min(a+1,take.frames-1):(a+1)%take.frames
+    out.fromArray(data,(a*n+j)*4).normalize()
+    return out.slerp(r.fromArray(data,(b*n+j)*4).normalize(),frame-a)
   }
-  function dance(k:number){
-    const step=time/beat%loop,n=floor(step),u=step-n
-    // 1 in the squat, 0 upright for the turn. Half a beat to change.
-    const low=n<kicks?min(1,step*2):max(0,1-(step-kicks)*2)
-    const kick=n<kicks?sin(PI*u)**.8:0,bounce=abs(sin(PI*u))
-    const floorLine=limbs.map(l=>pos(l.foot).y)
-    bend(spine,k*low*.2);bend(neck,-k*low*.16)
-    let sole=Infinity
-    for(const [i,{side,arm,elbow,hand,knuckle,thigh,calf,foot}] of limbs.entries()){
-      const e=low*(n%2===i?kick:0),tap=n%2===i?bounce:0
-      const squat:Dir=[side*.42,-.18-.3*kick,.86],shin:Dir=[side*.02,-1,-.62+.2*kick]
-      const upperLeg=mix([side*.1,-1,.05+.5*tap],mix(squat,[side*.24,-.1,1],e),low)
-      const lowerLeg=mix([side*.03,-1,-.06-.75*tap],mix(shin,[side*.16,-.08,1],e),low)
-      const leg=pos(foot).sub(pos(calf)),length=leg.length()
-      leg.applyQuaternion(point(thigh,calf,upperLeg,k)).normalize()
-      const to=want.set(...lowerLeg).normalize().multiplyScalar(k).addScaledVector(leg,1-k).normalize().clone()
-      aim(calf,leg.clone(),to.clone())
-      // The shoes are separate controls: carry them along, soles down, heel first in a kick.
-      foot.position.copy(foot.parent!.worldToLocal(pos(calf).addScaledVector(to,length)))
-      bend(foot,-k*(.75*e-.35*tap*(1-low)))
-      sole=min(sole,pos(foot).y-floorLine[i])
-      // Folded in front of the chest, then up and open.
-      const open=1-low
-      point(arm,elbow,mix([side*.42,-.5,.76],[side*.9,.42+.08*sin(step*PI),.12],open),k)
-      point(elbow,hand,mix([-side*.95,.12+(side>0?.1:-.04),.22],[side*.42,1,.1],open),k)
-      point(hand,knuckle,mix([-side*1,.05,.05],[side*.3,1,.05],open),k)
+  const loose=(list:T.Object3D[],k:number)=>{for(const o of list){const rest=open.get(o);if(rest)o.quaternion.slerp(rest,k)}}
+  function hello(linear:number,ending:boolean){
+    const k=T.MathUtils.smoothstep(linear,0,1)
+    // The arm folds down in front of the body: the shoulder lets go first, the
+    // elbow opens last. All at once it would swing out to the side.
+    const joint=(from:number,to:number)=>ending?1-T.MathUtils.smoothstep(1-linear,from,to):k
+    const arm=[joint(0,.8),joint(0,.74),joint(.3,1),joint(.2,.9)]
+    const frame=Math.min(time*fps,wave.frames-1.001)
+    wave.bones.forEach((name,j)=>{
+      const node=nodes.get(name)!
+      read('wave',frame,j,q)
+      if(j>4)return void node.quaternion.slerp(q,arm[j-5])
+      // The trunk only adds its sway to the standing or walking one.
+      const first=r.fromArray(turns.wave,j*4).normalize().invert()
+      node.quaternion.multiply(first.multiply(q).slerp(q.identity(),1-k))
+    })
+    // The fingers of a scanned hand turn on these two joints, and it was curled
+    // tighter than Sam's: it opens as far again, at the knuckles too.
+    q.copy(middle[1].quaternion)
+    // They close only once the hand is on its way down, and never lie quite flat.
+    const spread=.88*joint(.45,1)
+    loose(left,spread)
+    q.invert().multiply(middle[1].quaternion)
+    for(const joint of middle)joint.quaternion.multiply(q)
+  }
+  function place(time:number,j:number,out:T.Vector3){
+    const frame=time*fps%dance.frames,a=Math.floor(frame),b=(a+1)%dance.frames
+    return out.fromArray(dance.places!,(a*3+j)*3).lerp(w.fromArray(dance.places!,(b*3+j)*3),frame-a)
+  }
+  function hopak(k:number){
+    const change=up<0?0:T.MathUtils.smoothstep(up,0,gather)
+    dance.bones.forEach((name,j)=>{
+      read('dance',time*fps%dance.frames,j,q)
+      if(change)q.slerp(read('dance',(rise+up)*fps,j,s),change)
+      nodes.get(name)!.quaternion.slerp(q,k)
+    })
+    // The recorded dancer watched the floor. Look up at whoever is watching,
+    // and let the head and the chest answer every landing a little late.
+    const beat=2*Math.PI*(time-swaps[0])/.522,spring=k*(1-change)
+    nodes.get('head')!.quaternion.multiply(nod.setFromAxisAngle(nodAxis,(-.16+.05*Math.cos(beat-.9))*spring))
+    nodes.get('spine_02')!.quaternion.multiply(nod.setFromAxisAngle(nodAxis,.045*Math.cos(beat-.4)*spring))
+    placed.forEach((node,j)=>{
+      place(time,j,v)
+      if(change)v.lerp(place(rise+up,j,x),change)
+      node.position.lerp(v,k)
+    })
+    loose(hands,.35*k)
+    // Between two recorded or blended poses: keep each shoe at the end of its
+    // shin and the soles above the ground.
+    body.updateMatrixWorld(true)
+    let low=0
+    for(const {calf,foot,shin,ends} of legs){
+      calf.getWorldPosition(v)
+      foot.getWorldPosition(w).sub(v).setLength(shin).add(v)
+      foot.position.copy(foot.parent!.worldToLocal(w))
+      foot.updateMatrixWorld(true)
+      for(const end of ends)low=Math.min(low,foot.localToWorld(v.copy(end)).y)
     }
-    // Stand on the lower foot, with a small spring in every beat.
-    const turned=n<kicks?0:T.MathUtils.smootherstep((step-kicks)/(loop-kicks),0,1)*2*PI
-    return {rise:-sole+k*.045*bounce,turned}
+    return -low
   }
   return {
     get active(){return weight>0},
@@ -79,20 +115,34 @@ export function gesturePose(body:T.Object3D){
     apply(move:Move|undefined,dt:number){
       // Finish one before starting the other.
       if(move&&move!==last&&weight<=0){last=move;time=0}
-      weight=T.MathUtils.clamp(weight+(move===last&&move?dt:-dt)/.28,0,1)
-      if(!weight||!last){last=move;return}
-      time+=dt
+      const on=move===last&&!!move&&up<0
+      // A thrown leg cannot go under the body through the ground: wait for the swap.
+      let waits=false
+      if(!on&&last==='dance'&&weight===1&&up<0){
+        const t=time%(dance.frames/fps)
+        if(t>squat[0]&&t<squat[1]){
+          dt*=hurry
+          const swap=swaps.find(v=>v>=t)
+          if(t<swaps[0]||swap&&swap-t<dt)up=0
+          else waits=true
+        }
+      }
+      if(up>=0&&up<risen)up+=dt
+      else if(!waits)weight=T.MathUtils.clamp(weight+(on?dt/enter[last!]:-dt/leave[last??'wave']),0,1)
+      if(!weight||!last){last=move;time=0;up=-1;return}
+      if(up<0)time+=dt
       applied=true
       at.copy(body.position);facing.copy(body.quaternion)
       for(const {node,q,p} of saved){q.copy(node.quaternion);p.copy(node.position)}
-      body.position.set(0,0,0);body.quaternion.identity();body.updateMatrixWorld(true)
       const k=weight*weight*(3-2*weight)
-      let rise=0,turned=0
-      if(last==='wave')wave(k)
-      else ({rise,turned}=dance(k))
-      body.position.copy(at);body.position.y+=rise
-      body.quaternion.copy(facing)
-      if(turned)body.quaternion.multiply(turn.setFromAxisAngle(body.up,turned))
+      if(last==='wave')hello(weight,!on)
+      else{
+        body.position.set(0,0,0);body.quaternion.identity();body.updateMatrixWorld(true)
+        for(const leg of legs)leg.shin=leg.calf.getWorldPosition(v).distanceTo(leg.foot.getWorldPosition(w))
+        const rise=hopak(k)
+        body.position.copy(at);body.position.y+=rise
+        body.quaternion.copy(facing)
+      }
       body.updateMatrixWorld(true)
     }
   }

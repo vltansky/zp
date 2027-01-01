@@ -1,138 +1,7 @@
-type Send=(event:string,data?:Record<string,string|number>)=>void
-type Mode='walk'|'drive'|'ride'
+import {clockPeriod,lagMeter,meter,usageMeter,type Send} from './telemetrySummaries.ts'
+import {delivery} from './telemetryDelivery.ts'
+
 type Outcome='start'|'done'|'failed'|'restart'|'quit'|'interrupted'
-
-const clockPeriod=50
-
-// Aggregate on the client. Host identity is only used locally to avoid
-// counting the time between two unrelated traffic streams as a stall.
-export function lagMeter(send:Send){
-  let host:string|undefined,last=0,start:number|undefined
-  let pongs=0,rtt=0,maxRtt=0,gaps=0,total=0,maxGap=0,late=0,expired=0
-  let previous:number|undefined,stallEnd=-Infinity,stalls=0,maxDelay=0
-  let stalled=0,maxStalled=0,network=0,maxNetwork=0
-  // A socket event may run before an overdue timer. Observe both, and count
-  // one blocked interval even when several replies were waiting behind it.
-  function check(now:number){
-    if(previous!==undefined){
-      const delay=now-previous-clockPeriod
-      if(delay>=clockPeriod){
-        stallEnd=now
-        stalls++
-        maxDelay=Math.max(maxDelay,delay)
-      }
-    }
-    previous=now
-  }
-  function flush(){
-    const clean=pongs-stalled
-    if(pongs||gaps||stalls)send('zp_lag',{pongs,gaps,late,expired,
-      browser_stalls:stalls,stalled_pongs:stalled,network_pongs:clean,
-      ...(stalls?{browser_stall_max_ms:Math.round(maxDelay)}:{}),
-      ...(stalled?{stalled_rtt_max_ms:Math.round(maxStalled)}:{}),
-      ...(clean?{network_rtt_avg_ms:Math.round(network/clean),network_rtt_max_ms:Math.round(maxNetwork)}:{}),
-      ...(pongs?{rtt_avg_ms:Math.round(rtt/pongs),rtt_max_ms:Math.round(maxRtt)}:{}),
-      ...(gaps?{gap_avg_ms:Math.round(total/gaps),gap_max_ms:Math.round(maxGap)}:{})})
-    // A pending ping can span report windows. Only reset its overlap history
-    // when the page hides or the connection changes.
-    stalls=maxDelay=stalled=maxStalled=network=maxNetwork=0
-    pongs=rtt=maxRtt=gaps=total=maxGap=late=expired=0
-    start=undefined
-  }
-  function tick(now:number){
-    start??=now
-    if(now-start>=30000)flush()
-  }
-  function gap(now:number){
-    const ms=now-last
-    gaps++;total+=ms;maxGap=Math.max(maxGap,ms)
-    if(ms>=400)late++
-  }
-  return {
-    check,
-    pong(ms:number,now:number){
-      check(now)
-      // A freeze may overlap genuine latency. Never subtract the whole freeze
-      // from RTT or put a mixed sample into the network estimate.
-      if(stallEnd>now-ms){stalled++;maxStalled=Math.max(maxStalled,ms)}
-      else{network+=ms;maxNetwork=Math.max(maxNetwork,ms)}
-      pongs++;rtt+=ms;maxRtt=Math.max(maxRtt,ms)
-      tick(now)
-    },
-    sample(name:string,now:number){
-      if(name===host)gap(now)
-      host=name;last=now
-      tick(now)
-    },
-    expire(now:number){
-      if(host!==undefined){gap(now);expired++;host=undefined;tick(now)}
-    },
-    leave(){host=undefined},
-    reset(){host=previous=undefined;stallEnd=-Infinity;flush()}
-  }
-}
-
-// Whether the processor or the graphics card holds the frames up: script time
-// of a frame in seconds, and how far the frame budget has already stepped down.
-type Effort={script:number;steps:readonly [number,number]}
-
-export function meter(send:Send){
-  let total=0, started=false, idle=Infinity, seconds=0, frames=0, slow=0, worst=0
-  let vehicle:string|undefined, view:string|undefined
-  let script=0,effort:Effort|undefined
-  // Other players drawn nearby, those of them drawn in full, and online, as of the
-  // last frame. Unknown outside the shared city.
-  let near:number|undefined,whole=0,others=0,nearSum=0,wholeSum=0,othersSum=0
-  const distance={walk:0,drive:0,ride:0}
-  function flush(){
-    if(!frames)return
-    send('zp_play',{seconds:+seconds.toFixed(3),walk_m:+distance.walk.toFixed(2),
-      drive_m:+distance.drive.toFixed(2),ride_m:+distance.ride.toFixed(2),fps:Math.round(frames/seconds),
-      slow_s:+slow.toFixed(3),worst_ms:Math.round(worst*1000),...vehicle&&{vehicle},...view&&{view},
-      ...effort&&{script_ms:+(1000*script/frames).toFixed(1),pixel_step:effort.steps[0],relief:effort.steps[1]},
-      ...near!==undefined&&{near:+(nearSum/seconds).toFixed(1),near_full:+(wholeSum/seconds).toFixed(1),online:Math.round(othersSum/seconds)}})
-    nearSum=wholeSum=othersSum=script=seconds=frames=slow=worst=distance.walk=distance.drive=distance.ride=0
-  }
-  return {
-    flush,
-    input(){idle=0},
-    crowd(now?:number,online=0,full=0){
-      // One record is either solo or shared, so losses divide by the right play time.
-      if((now===undefined)!==(near===undefined))flush()
-      near=now
-      others=online
-      whole=full
-    },
-    company:():Record<string,number>=>near===undefined?{}:{near,near_full:whole,online:others},
-    frame(dt:number,active:boolean,meters:number,mode:Mode,by?:string,quality?:string,now?:Effort){
-      if(!active||dt<=0){flush();return}
-      // One record holds one vehicle and one picture quality, so time adds up by either.
-      if(by!==vehicle||quality!==view){flush();vehicle=by;view=quality}
-      idle+=dt
-      // Ignore suspended frames and discontinuities from spawning or changing places.
-      if(dt>2)return
-      if(meters>0.0001&&meters<=8){
-        idle=0
-        distance[mode]+=meters
-      }
-      if(idle>30){flush();return}
-      if(!started){started=true;send('zp_started')}
-      // Vehicle, visibility and quality changes flush segments, but the minute spans the run.
-      if(total<60&&(total+=dt)>=60)send('zp_active60')
-      seconds+=dt
-      frames++
-      nearSum+=(near??0)*dt
-      wholeSum+=whole*dt
-      othersSum+=others*dt
-      effort=now
-      if(now)script+=now.script
-      // An average hides stutter. Below 20 fps the car stops feeling connected to the wheel.
-      if(dt>.05)slow+=dt
-      if(dt>worst)worst=dt
-      if(seconds>=30)flush()
-    }
-  }
-}
 
 // A welcome admits the player. Failed handshakes during an outage must not
 // restart its clock or turn an initial connection into a recovery.
@@ -223,19 +92,6 @@ export function loadingMeter(send:Send){
   }
 }
 
-// What a visit tried, once per choice: a share of visits, not a count of taps.
-// Callers pass fixed names only. The pattern is a second guard: sentences, addresses
-// and Cyrillic text do not fit it. The cap bounds what one page load can send.
-export function choiceMeter(send:Send){
-  const seen=new Set<string>()
-  return (feature:string,choice='')=>{
-    const key=feature+' '+choice
-    if(seen.size>=80||seen.has(key)||!/^[\w-]{1,24} [\w-]{0,24}$/.test(key))return
-    seen.add(key)
-    send('zp_use',{feature,choice})
-  }
-}
-
 // One start and one ending per attempt. A start without an ending is a closed page.
 export function missionMeter(send:Send){
   let attempt:{id:string,start:number}|undefined
@@ -280,7 +136,7 @@ function assetMeter(send:Send){
 
 // Observe the actual buttons, including menu alternatives. Shortcuts can
 // bypass exposure entirely. Stop observing a feature after its first view.
-function observe(send:Send){
+function observe(shown:(feature:string)=>void){
   const pending=new Map<Element,string>()
   const seen=new Set<string>()
   let observer:IntersectionObserver|undefined
@@ -308,7 +164,7 @@ function observe(send:Send){
         const box=entry.boundingClientRect
         if(box&&!entry.target.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)))continue
         seen.add(name)
-        send('zp_exposed',{feature:name})
+        shown(name)
         for(const [item,key] of pending)if(key===name){
           observer?.unobserve(item)
           pending.delete(item)
@@ -364,6 +220,29 @@ function sessionAttribution(params:URLSearchParams,persist:boolean){
   const first=attribution(document.referrer,name=>params.get(name))
   if(persist)try{sessionStorage.setItem(key,JSON.stringify(first))}catch{/* Keep it in memory. */}
   return first
+}
+
+const appKey='zp-android-app'
+/** The Android app opens this page in Chrome and names itself as the referrer of its first page.
+ * The tab remembers it, because sign-in comes back with another referrer. */
+export function insideAndroidApp(){
+  const opened=/^android-app:\/\/com\.vltansky\.zp(\/|$)/.test(document.referrer??'')
+  try{
+    if(opened)sessionStorage.setItem(appKey,'1')
+    return opened||sessionStorage.getItem(appKey)==='1'
+  }catch{return opened}
+}
+
+// Android tells a site nothing about installs, so the first start stands for one.
+// The app shares storage with Chrome: installing it again is not counted twice.
+function firstAppStart(){
+  const key='zp-android-app-started'
+  try{
+    if(localStorage.getItem(key)!==null)return false
+    localStorage.setItem(key,'1')
+    // Storage that forgets would turn every start into an install.
+    return localStorage.getItem(key)==='1'
+  }catch{return false}
 }
 
 // The family only, never a version. Browsers built on Chrome or Safari open pages
@@ -444,22 +323,20 @@ function connect(){
     /Linux|X11/.test(agent)?'linux':'other'
   const webview=/Instagram|Telegram|FBAN|FBAV|FB_IAB|TikTok|BytedanceWebview|musical_ly|Viber|\bLine\/|; wv\)|\bwv\b/i.test(agent)
     ||/iPhone|iPad|iPod/.test(agent)&&/AppleWebKit/.test(agent)&&!/Safari\/|CriOS|FxiOS|EdgiOS|OPiOS/.test(agent)?'yes':'no'
+  // Any copy opened from its own icon, the app too if a phone hides the referrer.
+  const app=insideAndroidApp()?'android':globalThis.matchMedia?.('(display-mode: standalone)').matches?'standalone':'none'
   const rawDpr=window.devicePixelRatio
   const dpr=Math.min(3,Math.max(1,Math.round(Number.isFinite(rawDpr)&&rawDpr>0?rawDpr:1)))
-  const send:Send=(event,data)=>{
-    try{
-      const body=JSON.stringify({api_key:'phc_xfprmQ5xhrqHBfVScH6MFTGjxTUd7km2WDt9MbBU6rgQ',event,properties:{
-        distinct_id,run,build,device,os,webview,dpr,probe,automation,coverage:1,run_ms:Math.round(globalThis.performance?.now()??0),$process_person_profile:false,$geoip_disable:true,
-        ...photoSource&&(event==='zp_open'||event==='zp_started'||event==='zp_first_move')&&{
-          photo_source:photoSource,photo_visitor:id_storage==='created'?'new':
-            id_storage==='reused'||id_storage==='rotated'?'returning':'unknown'},
-        ...(event==='zp_open'||event==='zp_started'||event==='zp_play'?referral:{}),...data}})
-      // POST survives navigation without cookies, a Referer header or a preflight.
-      void fetch('https://us.i.posthog.com/i/v0/e/',{method:'POST',body,keepalive:true,
-        credentials:'omit',referrerPolicy:'no-referrer'}).catch(()=>{})
-    }catch{/* Blocked analytics must never interrupt rendering. */}
-  }
-  const play=meter(send),lag=lagMeter(send),loading=loadingMeter(send),seen=new Set<string>()
+  const deliver=delivery({distinct_id,run,build,device,os,webview,app,dpr,probe,automation},probe==='no')
+  const send:Send=(event,data)=>deliver.send(event,{
+    ...photoSource&&(event==='zp_open'||event==='zp_started'||event==='zp_first_move')&&{
+      photo_source:photoSource,photo_visitor:id_storage==='created'?'new':
+        id_storage==='reused'||id_storage==='rotated'?'returning':'unknown'},
+    ...(event==='zp_open'||event==='zp_started'||event==='zp_play'?referral:{}),...data})
+  // One load in ten describes the network well enough. The weight restores the total.
+  const weight=probe==='yes'?1:10,measured=weight===1||parseInt(run.slice(0,4),16)%10===0
+  const play=meter(send),lag=lagMeter((event,data)=>{if(measured)send(event,{...data,weight})})
+  const loading=loadingMeter(send),usage=usageMeter(send),seen=new Set<string>()
   let clues:(()=>Record<string,string|number>)|undefined
   function fault(issue:string,error?:unknown,resource='',hint=''){
     if(seen.size>=12)return
@@ -471,6 +348,8 @@ function connect(){
     if(seen.has(key))return
     seen.add(key)
     send('zp_fault',{issue,detail,...loading.status(),...play.company(),...issue==='webgl'&&clues?.(),...resource&&{resource}})
+    // A lost picture often ends the visit. Its losses divide by play time, so send both.
+    if(issue==='webgl'){play.flush();usage.flush()}
   }
   let visibleSince=0,online=false,timer:number|undefined
   function check(){if(!document.hidden)lag.check(performance.now())}
@@ -484,7 +363,13 @@ function connect(){
       timer=window.setInterval(check,clockPeriod)
     }
   }
-  function away(){watch();lag.reset();play.flush();loading.leave(performance.now())}
+  function away(){
+    watch()
+    deliver.together(()=>{
+      lag.reset();lag.flush();play.flush();usage.flush()
+      loading.leave(performance.now())
+    })
+  }
   // Page-lifetime listeners register before game initialization and survive bfcache restores.
   const asset=assetMeter(send)
   window.addEventListener('error',e=>{
@@ -503,12 +388,17 @@ function connect(){
   })
   window.addEventListener('pagehide',()=>{online=false;away()})
   send('zp_open',{...opened,browser:browserFamily(agent),...id_storage&&{id_storage}})
+  if(app==='android'&&probe==='no'&&firstAppStart())send('zp_app_first_start')
+  document.addEventListener('click',e=>{
+    const link=(e.target as Element|null)?.closest?.('a.androidApk')
+    if(link)send('zp_app_download',{from:link.closest('#installSheet')?'install':'menu'})
+  },true)
   // A pong spanning a background pause measures browser suspension too.
   function pong(ms:number,now:number){
     if(!document.hidden&&now-ms>=visibleSince)lag.pong(ms,now)
   }
   const connection=connectionMeter(send,connected=>{online=connected;watch()})
-  const controls=observe(send)
+  const controls=observe(usage.shown)
   let message=0
   const stages=new Set<string>()
   function stage(next:string,n:number,since=0){
@@ -521,9 +411,9 @@ function connect(){
     photoShare:(action:'attempt'|'handoff'|'cancel'|'failed'|'copy_link'|'copy_caption'|'copy_image'|'download'|'publish',
       format:'original'|'post'|'story'|'reel',surface:'gallery'|'card'|'telegram'|'instagram',link:'photo'|'published'|'none'='none')=>
       send('zp_photo_share',{action,format,surface,link}),
-    idle:(action:'ask'|'away'|'back')=>send('zp_idle',{action}),
+    idle:(action:'ask'|'away'|'back'|'leave'|'return')=>send('zp_idle',{action}),
     confirmed:()=>send('zp_chat_confirmed',{sequence:++message}),lag,ping:check,pong,connection,
-    loading:stage,street:loading.street,boot:loading.boot,holding:loading.holding,used:choiceMeter(send),mission:missionMeter(send),
+    loading:stage,street:loading.street,boot:loading.boot,holding:loading.holding,used:usage.used,mission:missionMeter(send),
     killed:(stage:string,seconds:number,sure:boolean,low:boolean)=>send('zp_killed',{stage,seconds,sure:Number(sure),graphics:low?'low':'normal'}),
     ready(began=0){
       const now=performance.now(),times=loading.steps(now)

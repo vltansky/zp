@@ -4,7 +4,8 @@ import type {EduWorkstream} from './types.ts'
 // street addresses on their classroom blocks. See docs/places/baburka.md.
 export const baburka:EduWorkstream={
   schoolNumbers:new Map([[99145195,91],[99256205,92],[51014156,106],[50884890,108],[200241943,45]]),
-  bespoke:[99250334,99256205,98942006],wings:[],finishes:new Map(),labels:new Map([[99250334,'ПК Хортицький'],[98942006,'Дитяча бібліотека']]),
+  // Former №102 was already НВК «Молодь» in 2016. Keep its name on the map.
+  bespoke:[99250334,99256205,98942006],wings:[200241859],finishes:new Map(),labels:new Map([[200241859,'НВК «Молодь»'],[99250334,'ПК Хортицький'],[98942006,'Дитяча бібліотека']]),
   stairs:new Map([
     [98942006,{edge:2,center:.5,width:4.5,landing:1.6,count:3,rise:-.01}],
     [99256205,{edge:5,center:.5,width:12.4,landing:2.15,count:6,rise:.8}]

@@ -4,6 +4,9 @@ import {createHash} from 'node:crypto'
 import {DatabaseSync} from 'node:sqlite'
 import worker,{ChatHistory,City} from '../relay/public.js'
 import {decode} from '../src/cityWire.ts'
+import reader from '../relay/historyReader.js'
+import {badgeClaim} from '../src/roleBadge.ts'
+import {waitingRow} from '../src/chatHistoryRows.ts'
 
 function setup(){
   const db=new DatabaseSync(':memory:')
@@ -140,4 +143,35 @@ test('existing chat history gains nullable location columns and keeps its messag
     {id:1,at:1,city:1,room:'r',name:'Гість 1',nick:null,text:'старе',...unknown},
     {id:2,at:2,city:1,room:'r',name:'Гість 2',nick:null,text:'нове',x:1,y:2,z:3,yaw:180,pitch:10}
   ])
+})
+
+test('admins read the whole history without player positions, others read nothing',async t=>{
+  const {env,db}=setup()
+  const add=db.prepare("INSERT INTO messages(at,city,room,name,nick,text,x,y,z,yaw,pitch) VALUES(1,2,'r','Гість 1','Оля',?,1,2,3,4,5)")
+  for(let i=1;i<=1001;i++)add.run('м'+i)
+  const keys=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify'])
+  const jwk=await crypto.subtle.exportKey('jwk',keys.publicKey)
+  t.mock.method(globalThis,'fetch',async()=>Response.json(jwk))
+  const pass=async(role:string,until=Date.now()+60000)=>role+'.'+until+'.'+Buffer.from(await crypto.subtle.sign(
+    {name:'ECDSA',hash:'SHA-256'},keys.privateKey,new TextEncoder().encode(badgeClaim(role,until)))).toString('base64url')
+  const ask=(query:string,badge?:string,origin='https://www.vltansky.com',method='GET')=>reader.fetch(new Request('https://history.example/'+query,
+    {method,headers:{Origin:origin,...badge&&{Authorization:'Bearer '+badge}}}),{ORIGINS:env.ORIGINS,BADGE_KEY:'https://key.example',HISTORY:env.HISTORY} as never)
+  const admin=await pass('admin')
+  const first=await (await ask('',admin)).json()
+  assert.deepEqual(first.items[0],{id:1,at:1,city:2,room:'r',name:'Гість 1',nick:'Оля',text:'м1'})
+  const rest=await (await ask('?after='+first.next,admin)).json()
+  assert.deepEqual([first.items.length,rest.items.length,rest.next],[1000,1,null])
+  const forged=admin.slice(0,-10)+(admin.endsWith('AAAAAAAAAA')?'BBBBBBBBBB':'AAAAAAAAAA')
+  for(const badge of [undefined,'secret',await pass('vip'),await pass('admin',Date.now()-1),forged])assert.equal((await ask('',badge)).status,401)
+  assert.equal((await ask('',admin,'https://evil.example')).status,403)
+  const preflight=await ask('',undefined,undefined,'OPTIONS')
+  assert.equal(preflight.headers.get('access-control-allow-headers'),'authorization')
+})
+
+test('a stored message replaces its own live row once, and never one of another room',()=>{
+  const live=[{room:'r',name:'Гість 1',text:'так'},{room:'r',name:'Гість 2',text:'так'},{room:'r',name:'Гість 1',text:'так'}]
+  const m={id:1,at:1,city:1,room:'r',name:'Гість 1',nick:null,text:'так'}
+  assert.equal(waitingRow(live,m),0)
+  assert.equal(waitingRow(live.slice(1),m),1)
+  assert.equal(waitingRow(live,{...m,room:'other'}),-1)
 })

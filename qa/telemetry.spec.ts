@@ -1,6 +1,18 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {blankError,movementMeter,choiceMeter,loadingMeter,meter,missionMeter} from '../src/telemetry.ts'
+import {readFileSync} from 'node:fs'
+import {stripTypeScriptTypes} from 'node:module'
+import {blankError,movementMeter,loadingMeter,missionMeter} from '../src/telemetry.ts'
+import {lagMeter,meter,usageMeter} from '../src/telemetrySummaries.ts'
+
+// The page script as one piece, so a check can run it in a made-up browser.
+const source=['telemetrySummaries','telemetryDelivery','telemetry']
+  .map(name=>stripTypeScriptTypes(readFileSync(`src/${name}.ts`,'utf8')).replace(/^import .*$/gm,'').replaceAll('export ','')).join('\n')
+// One text per event, whichever sink ships: the relay takes batches, PostHog single events.
+const each=(body:string):string[]=>{
+  const {common,events}=JSON.parse(body)
+  return events?events.map(({event,run_ms,data}:any)=>JSON.stringify({event,properties:{...common,run_ms,...data}})):[body]
+}
 
 test('active time and travel are deltas, excluding idle, paused, stalled and jump frames',()=>{
   const records:any[]=[]
@@ -15,45 +27,47 @@ test('active time and travel are deltas, excluding idle, paused, stalled and jum
   m.frame(.1,true,0,'walk')
   m.flush()
   m.flush()
-  assert.deepEqual(records,[{event:'zp_started'},{event:'zp_play',seconds:.3,walk_m:.4,drive_m:3,ride_m:0,fps:10,slow_s:.3,worst_ms:100}])
+  assert.deepEqual(records,[{event:'zp_started'},{event:'zp_play',seconds:.3,walk_m:.4,drive_m:3,ride_m:0,fps:10,slow_s:.3,worst_ms:100,city:'solo'}])
 })
 
-test('play time carries the players nearby, and solo time is a separate record without them',()=>{
+test('play time carries the players nearby, and solo time adds up in a separate record without them',()=>{
   const records:any[]=[]
   const m=meter((event,data)=>{if(event==='zp_play')records.push(data)})
   m.input()
   m.frame(1,true,0,'walk')
-  assert.deepEqual(m.company(),{})
+  assert.deepEqual(m.company(),{city:'solo'})
   m.crowd(2,40,2)
   m.frame(1.5,true,0,'walk')
   m.crowd(10,44,4)
   m.frame(.5,true,0,'walk')
-  assert.deepEqual(m.company(),{near:10,near_full:4,online:44})
+  assert.deepEqual(m.company(),{city:'shared',near:10,near_full:4,online:44})
   m.crowd()
   m.frame(1,true,0,'walk')
   m.flush()
-  assert.deepEqual(m.company(),{})
-  assert.deepEqual(records.map(r=>[r.seconds,r.near,r.near_full,r.online]),[[1,undefined,undefined,undefined],[2,4,2.5,41],[1,undefined,undefined,undefined]])
+  assert.deepEqual(m.company(),{city:'solo'})
+  assert.deepEqual(records.map(r=>[r.city,r.seconds,r.near,r.near_full,r.online]),[['solo',2,undefined,undefined,undefined],['shared',2,4,2.5,41]])
   // An empty city is still a city: zero nearby is a value, not an absence.
   m.crowd(0,0)
   m.frame(1,true,0,'walk')
   m.flush()
-  assert.deepEqual([records[3].near,records[3].online],[0,0])
+  assert.deepEqual([records[2].near,records[2].online],[0,0])
 })
 
-test('input starts a stationary session, background flushes once and passenger time checkpoints',()=>{
+test('input starts a stationary session, background flushes once and a long ride checkpoints every five minutes',()=>{
   const events:string[]=[]
   const m=meter((event,data)=>events.push(event+':'+(data?.ride_m??0)))
   m.input()
   m.frame(.1,true,0,'walk')
   m.frame(.1,false,2,'ride')
   m.flush()
-  for(let i=0;i<60;i++)m.frame(.5,true,2,'ride')
+  for(let i=0;i<620;i++)m.frame(.5,true,2,'ride')
+  assert.deepEqual(events,['zp_started:0','zp_play:0','zp_active60:0','zp_play:1200'])
   m.flush()
-  assert.deepEqual(events,['zp_started:0','zp_play:0','zp_play:120'])
+  m.flush()
+  assert.deepEqual(events.slice(4),['zp_play:40'])
 })
 
-test('time splits by vehicle and picture quality, and stutter shows beside the average',()=>{
+test('time splits by picture quality under the longest vehicle, and stutter shows beside the average',()=>{
   const records:any[]=[]
   const m=meter((event,data)=>{if(event==='zp_play')records.push(data)})
   m.input()
@@ -62,7 +76,7 @@ test('time splits by vehicle and picture quality, and stutter shows beside the a
   m.frame(.02,true,1,'drive','VAZ-2101','reduced')
   m.flush()
   assert.deepEqual(records.map(r=>[r.vehicle,r.view,r.slow_s,r.worst_ms]),
-    [['foot','high',0,17],['VAZ-2101','high',.4,400],['VAZ-2101','reduced',0,20]])
+    [['VAZ-2101','high',.4,400],['VAZ-2101','reduced',0,20]])
   // The script share tells a busy processor from a busy graphics card.
   records.length=0
   for(const script of [.03,.02])m.frame(.05,true,1,'drive','VAZ-2101','reduced',{script,steps:[1,2]})
@@ -107,12 +121,20 @@ test('a load says how long each step was on screen and keeps background time apa
 
 test('a choice counts once per visit and cannot carry typed text',()=>{
   const events:any[]=[]
-  const used=choiceMeter((_event,data)=>events.push(data))
-  used('weather','rain');used('weather','rain');used('weather','snow');used('club')
-  used('place','вулиця Незалежної України, 57');used('place','a@b.com');used('place','12 Main St')
-  assert.deepEqual(events,[{feature:'weather',choice:'rain'},{feature:'weather',choice:'snow'},{feature:'club',choice:''}])
-  for(let i=0;i<200;i++)used('place','p'+i)
-  assert.equal(events.length,80)
+  const usage=usageMeter((event,data)=>events.push({event,...data}))
+  usage.flush()
+  assert.equal(events.length,0)
+  usage.used('weather','rain');usage.used('weather','rain');usage.used('weather','snow');usage.used('club')
+  usage.used('place','вулиця Незалежної України, 57');usage.used('place','a@b.com');usage.used('place','12 Main St')
+  usage.shown('games')
+  usage.flush()
+  // A later part of the visit sends only what is new.
+  usage.used('weather','rain');usage.used('horn')
+  usage.flush();usage.flush()
+  assert.deepEqual(events,[{event:'zp_use',used:' weather:rain weather:snow club: ',shown:' games '},{event:'zp_use',used:' horn: ',shown:''}])
+  for(let i=0;i<200;i++)usage.used('place','p'+i)
+  usage.flush()
+  assert.equal(events.flatMap(e=>e.used.trim().split(' ')).length,80)
 })
 
 test('a job has one start and one ending with its own time',()=>{
@@ -126,15 +148,12 @@ test('a job has one start and one ending with its own time',()=>{
 
 test('browser events omit private values and respect storage, privacy and offline boundaries',async()=>{
   const {runInNewContext}=await import('node:vm')
-  const {stripTypeScriptTypes}=await import('node:module')
-  const {readFileSync}=await import('node:fs')
-  const source=stripTypeScriptTypes(readFileSync('src/telemetry.ts','utf8')).replaceAll('export ','')
   function visit(origin:string,search='',navigator={},pathname='/zp/',leaving=false,error:object={error:new Error('private-text')}){
     const events:string[]=[]
     const window=new EventTarget()
     const document=Object.assign(new EventTarget(),{querySelector:()=>null})
     runInNewContext(source,{window,document,location:{origin,pathname,search,href:origin+pathname+search},navigator,URL,URLSearchParams,crypto,performance,
-      fetch:async(_url:string,{body}:{body:string})=>{events.push(body);throw Error('blocked')}})
+      fetch:async(_url:string,{body}:{body:string})=>{events.push(...each(body));throw Error('blocked')}})
     for(let i=0;i<2;i++)window.dispatchEvent(Object.assign(new Event('error'),error))
     if(leaving)for(let i=0;i<2;i++)window.dispatchEvent(new Event('pagehide'))
     return events
@@ -187,21 +206,21 @@ test('a script error without an error object says what kind it is and where it c
 
 test('PostHog keeps sanitized first-touch attribution for the tab and only the play funnel',async()=>{
   const {runInNewContext}=await import('node:vm')
-  const {stripTypeScriptTypes}=await import('node:module')
-  const {readFileSync}=await import('node:fs')
-  const source=stripTypeScriptTypes(readFileSync('src/telemetry.ts','utf8')).replaceAll('export ','')
+  // PostHog is off, so the way back to it is checked here.
+  const withPostHog=source.replace(/cloudflare:(true|false)/,'cloudflare:false').replace(/posthog:(true|false)/,'posthog:true')
   const store=new Map<string,string>()
   const storage={getItem:(key:string)=>store.get(key),setItem:(key:string,value:string)=>store.set(key,value)}
   function visit(referrer:string,search='',sessionStorage:unknown=storage){
     const events:string[]=[]
     const location=new URL('https://vltansky.com/zp/'+search)
-    const t=runInNewContext(source+'\ntelemetry',{window:new EventTarget(),location,navigator:{},sessionStorage,
+    const t=runInNewContext(withPostHog+'\ntelemetry',{window:new EventTarget(),location,navigator:{},sessionStorage,
       document:Object.assign(new EventTarget(),{referrer,querySelector:()=>null}),URL,URLSearchParams,crypto,performance,
-      fetch:async(_:string,{body}:{body:string})=>events.push(body)})
+      fetch:async(_:string,{body}:{body:string})=>events.push(...each(body))})
     location.search='?utm_source=changed'
     t.frame(.1,true,1,'walk')
     t.flush()
     t.ready()
+    store.delete('zp-opened')
     assert.doesNotMatch(events.join('')+[...store.values()].join(''),/secret|changed/)
     const sent=events.map(body=>JSON.parse(body))
     assert.deepEqual(sent.map(e=>e.event),['zp_open','zp_started','zp_play','zp_ready'])
@@ -226,17 +245,14 @@ test('PostHog keeps sanitized first-touch attribution for the tab and only the p
 
 test('a check that passes for a person is still labelled as automation on the live site',async()=>{
   const {runInNewContext}=await import('node:vm')
-  const {stripTypeScriptTypes}=await import('node:module')
-  const {readFileSync}=await import('node:fs')
   const {visitor}=await import('./harness.mjs')
-  const source=stripTypeScriptTypes(readFileSync('src/telemetry.ts','utf8')).replaceAll('export ','')
   function visit(href:string){
     const events:string[]=[]
     class Navigator{get webdriver(){return true}}
     const location=new URL(href),navigator=new Navigator()
     const context={window:new EventTarget(),document:Object.assign(new EventTarget(),{querySelector:()=>null}),location,navigator,Navigator,
       history:{state:null,replaceState:(_state:unknown,_title:string,next:string)=>{location.href=new URL(next,location).href}},
-      URL,URLSearchParams,crypto,fetch:async(_url:string,{body}:{body:string})=>{events.push(body)}}
+      URL,URLSearchParams,crypto,fetch:async(_url:string,{body}:{body:string})=>{events.push(...each(body))}}
     // Playwright sends init scripts to the page as source, so outer variables would be lost there too.
     runInNewContext('('+visitor.init+')()',context)
     runInNewContext(source,context)
@@ -282,7 +298,6 @@ test('a recovery includes backoff and failed attempts, and repeats are measured 
 })
 
 test('lag reports separate socket RTT from follower gaps and never bridge a host switch',async()=>{
-  const {lagMeter}=await import('../src/telemetry.ts')
   const events:unknown[]=[]
   const lag=lagMeter((event,data)=>events.push({event,...data}))
   lag.pong(60,100)
@@ -292,6 +307,8 @@ test('lag reports separate socket RTT from follower gaps and never bridge a host
   lag.sample('first',400)
   lag.sample('first',1010)
   lag.sample('second',30100)
+  assert.equal(events.length,0)
+  lag.flush()
   lag.reset()
   assert.deepEqual(events,[{event:'zp_lag',pongs:2,rtt_avg_ms:110,rtt_max_ms:160,
     browser_stalls:0,stalled_pongs:0,network_pongs:2,network_rtt_avg_ms:110,network_rtt_max_ms:160,
@@ -299,11 +316,11 @@ test('lag reports separate socket RTT from follower gaps and never bridge a host
   lag.sample('first',31000)
   lag.expire(32510)
   lag.reset()
+  lag.flush()
   assert.deepEqual(events[1],{event:'zp_lag',pongs:0,browser_stalls:0,stalled_pongs:0,network_pongs:0,gaps:1,gap_avg_ms:1510,gap_max_ms:1510,late:1,expired:1})
 })
 
 test('a blocked browser and a slow round trip stay separate even if the pong runs before the timer',async()=>{
-  const {lagMeter}=await import('../src/telemetry.ts')
   const reports:any[]=[]
   const lag=lagMeter((_event,data)=>reports.push(data))
   lag.check(0)
@@ -315,46 +332,49 @@ test('a blocked browser and a slow round trip stay separate even if the pong run
   lag.pong(6000,11900)
   lag.pong(40,11940)
   lag.reset()
+  lag.flush()
   assert.deepEqual(reports,[{pongs:4,rtt_avg_ms:4380,rtt_max_ms:6000,gaps:0,late:0,expired:0,
     browser_stalls:1,browser_stall_max_ms:5830,stalled_pongs:2,stalled_rtt_max_ms:5880,
     network_pongs:2,network_rtt_avg_ms:3020,network_rtt_max_ms:6000}])
 })
 
 test('a stalled reply never invents a network estimate and hidden time is discarded',async()=>{
-  const {lagMeter}=await import('../src/telemetry.ts')
   const reports:any[]=[]
   const lag=lagMeter((_event,data)=>reports.push(data))
   lag.check(0)
   lag.check(5900)
   lag.pong(5901,5901)
   lag.reset()
+  lag.flush()
   assert.equal(reports[0].network_pongs,0)
   assert.equal(reports[0].network_rtt_max_ms,undefined)
   assert.equal(reports[0].stalled_pongs,1)
   lag.check(90000)
   lag.pong(35,90035)
   lag.reset()
+  lag.flush()
   assert.equal(reports[1].browser_stalls,0)
   assert.equal(reports[1].network_rtt_avg_ms,35)
   lag.check(91000)
   lag.check(93500)
   lag.reset()
+  lag.flush()
   assert.equal(reports[2].browser_stall_max_ms,2450)
   assert.equal(reports[2].pongs,0)
 })
 
 test('a ping spanning the reporting boundary keeps its stall, a later ping starts clean',async()=>{
-  const {lagMeter}=await import('../src/telemetry.ts')
   const reports:any[]=[]
   const lag=lagMeter((_event,data)=>reports.push(data))
   lag.sample('host',0)
-  lag.check(29500)
-  lag.check(30000)
-  lag.sample('host',30000)
-  lag.pong(510,30010)
-  lag.check(31000)
-  lag.pong(20,31020)
+  lag.check(299500)
+  lag.check(300000)
+  lag.sample('host',300000)
+  lag.pong(510,300010)
+  lag.check(301000)
+  lag.pong(20,301020)
   lag.reset()
+  lag.flush()
   assert.equal(reports[0].browser_stalls,1)
   assert.equal(reports[1].stalled_pongs,1)
   assert.equal(reports[1].network_rtt_max_ms,20)
@@ -385,9 +405,6 @@ test('city driving counts first movement and first drive once',()=>{
 
 test('events share a run and send only bounded asset, exposure and stage labels',async()=>{
   const {runInNewContext}=await import('node:vm')
-  const {stripTypeScriptTypes}=await import('node:module')
-  const {readFileSync}=await import('node:fs')
-  const source=stripTypeScriptTypes(readFileSync('src/telemetry.ts','utf8')).replaceAll('export ','')
   const events:any[]=[]
   let visible!:(entries:object[])=>void
   class IntersectionObserver{
@@ -397,13 +414,14 @@ test('events share a run and send only bounded asset, exposure and stage labels'
   }
   const t=runInNewContext(source+'\ntelemetry',{window:new EventTarget(),document:Object.assign(new EventTarget(),{querySelector:()=>null}),
     location:new URL('https://vltansky.com/zp/'),navigator:{},URLSearchParams,crypto,performance,IntersectionObserver,
-    fetch:async(_:string,{body}:{body:string})=>events.push(JSON.parse(body))})
+    fetch:async(_:string,{body}:{body:string})=>events.push(...each(body).map(one=>JSON.parse(one)))})
   const target={id:'private'}
   t.expose(target,'games')
   t.ready()
   visible([{target,intersectionRatio:.2}])
   assert.equal(events.length,2)
   visible([{target,intersectionRatio:1},{target,intersectionRatio:1}])
+  t.used('weather','rain')
   t.loading('street',5)
   t.loading('street',50)
   t.loading('city',1)
@@ -412,8 +430,8 @@ test('events share a run and send only bounded asset, exposure and stage labels'
   t.asset('texture')
   t.confirmed()
   t.confirmed()
-  assert.deepEqual(events.map(e=>e.event),['zp_open','zp_ready','zp_exposed','zp_stage','zp_stage','zp_asset_error','zp_asset_error','zp_chat_confirmed','zp_chat_confirmed'])
-  assert.ok(events.every(e=>e.properties.run===events[0].properties.run&&e.properties.coverage===1))
+  assert.deepEqual(events.map(e=>e.event),['zp_open','zp_ready','zp_stage','zp_stage','zp_asset_error','zp_asset_error','zp_chat_confirmed','zp_chat_confirmed'])
+  assert.ok(events.every(e=>e.properties.run===events[0].properties.run))
   assert.deepEqual(events.slice(-2).map(e=>e.properties.sequence),[1,2])
   t.asset('link','load','modulepreload')
   t.asset('link','load','modulepreload')
@@ -438,8 +456,6 @@ test('the active minute spans checkpoints but excludes pause and idle',()=>{
 
 test('chat exposure observes the composer button on desktop and the phone menu entry',async()=>{
   const {runInNewContext}=await import('node:vm')
-  const {stripTypeScriptTypes}=await import('node:module')
-  const {readFileSync}=await import('node:fs')
   const source=stripTypeScriptTypes(readFileSync('src/cityChat.ts','utf8')).replace(/^import .*$/gm,'').replace('export ','')
   for(const touch of [false,true]){
     const observed:string[]=[]
@@ -472,16 +488,13 @@ test('a playable street is distinct from direct loading even after a background 
 
 test('coarse runtime properties are bounded, classify OS/webview/DPR, and never leak raw UA',async()=>{
   const {runInNewContext}=await import('node:vm')
-  const {stripTypeScriptTypes}=await import('node:module')
-  const {readFileSync}=await import('node:fs')
-  const source=stripTypeScriptTypes(readFileSync('src/telemetry.ts','utf8')).replaceAll('export ','')
   function sample(navigator:object,devicePixelRatio?:number){
     const events:any[]=[]
     const window=Object.assign(new EventTarget(),devicePixelRatio===undefined?{}:{devicePixelRatio})
     const document=Object.assign(new EventTarget(),{querySelector:()=>null})
     const t=runInNewContext(source+'\ntelemetry',{window,document,location:{origin:'https://vltansky.com',pathname:'/zp/',search:''},
       navigator,URLSearchParams,crypto,performance,
-      fetch:async(_url:string,{body}:{body:string})=>{events.push(JSON.parse(body))}})
+      fetch:async(_url:string,{body}:{body:string})=>{events.push(...each(body).map(one=>JSON.parse(one)))}})
     t.ready(0)
     t.input()
     t.frame(.02,true,1,'drive','Tavria','medium')
@@ -542,15 +555,14 @@ test('coarse runtime properties are bounded, classify OS/webview/DPR, and never 
 
 test('zp_open reports browser ID storage outcomes without exposing storage errors',async()=>{
   const {runInNewContext}=await import('node:vm')
-  const {stripTypeScriptTypes}=await import('node:module')
-  const {readFileSync}=await import('node:fs')
-  const source=stripTypeScriptTypes(readFileSync('src/telemetry.ts','utf8')).replaceAll('export ','')
+  let opened:string|null=null // Every load here is the first of its minute.
   function open(localStorage:unknown,search=''){
     const events:string[]=[]
     runInNewContext(source,{window:new EventTarget(),location:new URL('https://vltansky.com/zp/'+search),
       document:Object.assign(new EventTarget(),{querySelector:()=>null}),navigator:{},localStorage,
-      URL,URLSearchParams,crypto,performance,fetch:async(_:string,{body}:{body:string})=>events.push(body)})
+      URL,URLSearchParams,crypto,performance,fetch:async(_:string,{body}:{body:string})=>events.push(...each(body))})
     assert.equal(events.length,1)
+    opened=null
     assert.doesNotMatch(events[0],/private-detail/)
     const {event,properties:p}=JSON.parse(events[0])
     assert.equal(event,'zp_open')
@@ -558,7 +570,8 @@ test('zp_open reports browser ID storage outcomes without exposing storage error
     return p
   }
   let value:string|null=null
-  const storage={getItem:()=>value,setItem:(_:string,v:string)=>{value=v}}
+  const storage={getItem:(key:string)=>key==='zp-opened'?opened:value,
+    setItem:(key:string,v:string)=>{if(key==='zp-opened')opened=v;else value=v}}
   const first=open(storage)
   assert.equal(first.id_storage,'created')
   const next=open(storage)
@@ -579,16 +592,13 @@ test('zp_open reports browser ID storage outcomes without exposing storage error
 
 test('zp_open says how the page was opened, so a reload loop can be told apart',async()=>{
   const {runInNewContext}=await import('node:vm')
-  const {stripTypeScriptTypes}=await import('node:module')
-  const {readFileSync}=await import('node:fs')
-  const source=stripTypeScriptTypes(readFileSync('src/telemetry.ts','utf8')).replaceAll('export ','')
   function open({type='navigate',page={},framed=false,tab={},timing=true}:{type?:string;page?:object;framed?:boolean;tab?:unknown;timing?:boolean}){
     const events:string[]=[],window=Object.assign(new EventTarget(),{top:null as unknown})
     window.top=framed?{}:window
     runInNewContext(source,{window,location:new URL('https://vltansky.com/zp/'),
       document:Object.assign(new EventTarget(),{querySelector:()=>null,referrer:'',...page}),navigator:{},sessionStorage:tab,
       performance:{now:()=>1,...timing?{getEntriesByType:()=>[{type}]}:{}},
-      URL,URLSearchParams,crypto,fetch:async(_:string,{body}:{body:string})=>events.push(body)})
+      URL,URLSearchParams,crypto,fetch:async(_:string,{body}:{body:string})=>events.push(...each(body))})
     const {nav,shown,framed:inside,tab_seen}=JSON.parse(events[0]).properties
     return {nav,shown,framed:inside,tab_seen}
   }
@@ -608,9 +618,6 @@ test('zp_open says how the page was opened, so a reload loop can be told apart',
 
 test('zp_open names the browser coarsely and never sends its version',async()=>{
   const {runInNewContext}=await import('node:vm')
-  const {stripTypeScriptTypes}=await import('node:module')
-  const {readFileSync}=await import('node:fs')
-  const source=stripTypeScriptTypes(readFileSync('src/telemetry.ts','utf8')).replaceAll('export ','')
   const mac='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ',webkit='AppleWebKit/605.1.15 (KHTML, like Gecko) '
   const blink=mac+'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.7.7.7 Safari/537.36',phone='Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) '+webkit
   for(const [userAgent,expected] of [
@@ -631,7 +638,7 @@ test('zp_open names the browser coarsely and never sends its version',async()=>{
     const events:string[]=[]
     runInNewContext(source,{window:new EventTarget(),location:new URL('https://vltansky.com/zp/'),
       document:Object.assign(new EventTarget(),{querySelector:()=>null}),navigator:{userAgent},
-      URL,URLSearchParams,crypto,performance,fetch:async(_:string,{body}:{body:string})=>events.push(body)})
+      URL,URLSearchParams,crypto,performance,fetch:async(_:string,{body}:{body:string})=>events.push(...each(body))})
     assert.equal(JSON.parse(events[0]).properties.browser,expected,userAgent)
     assert.doesNotMatch(events[0],/143\.7|Mozilla|AppleWebKit/)
   }
@@ -639,9 +646,6 @@ test('zp_open names the browser coarsely and never sends its version',async()=>{
 
 test('photo referrals classify this entry and controlled play without photo contents or tokens',async()=>{
   const {runInNewContext}=await import('node:vm')
-  const {stripTypeScriptTypes}=await import('node:module')
-  const {readFileSync}=await import('node:fs')
-  const source=stripTypeScriptTypes(readFileSync('src/telemetry.ts','utf8')).replaceAll('export ','')
   const data=new Map<string,string>()
   const storage={getItem:(key:string)=>data.get(key)??null,setItem:(key:string,v:string)=>data.set(key,v)}
   function visit(search:string,localStorage:unknown=storage){
@@ -649,11 +653,12 @@ test('photo referrals classify this entry and controlled play without photo cont
     const location=new URL('https://vltansky.com/zp/'+search+'#photo/secret')
     const t=runInNewContext(source+'\ntelemetry',{window:new EventTarget(),location,navigator:{},sessionStorage:storage,
       document:Object.assign(new EventTarget(),{querySelector:()=>null}),URL,URLSearchParams,crypto,performance,localStorage,
-      fetch:async(_:string,{body}:{body:string})=>events.push(body)})
+      fetch:async(_:string,{body}:{body:string})=>events.push(...each(body))})
     t.frame(.1,true,1,'walk')
     t.move('city','walk',.3)
     t.move('city','walk',.5)
     t.photoShare('handoff','story','gallery','photo')
+    data.delete('zp-opened')
     assert.doesNotMatch(events.join(''),/secret/)
     return events.map(body=>JSON.parse(body))
   }
@@ -671,4 +676,54 @@ test('photo referrals classify this entry and controlled play without photo cont
   assert.equal(visit('?via=transfer')[2].properties.photo_source,'transfer')
   assert.equal(visit('?via=photo',{})[2].properties.photo_visitor,'unknown')
   for(const query of ['','?via=secret'])assert.equal(visit(query)[2].properties.photo_source,undefined)
+})
+
+test('the Android app is told apart, its first start counts once and downloads name their button',async()=>{
+  const {runInNewContext}=await import('node:vm')
+  // Without the last opening, so that no start here counts as a quick reload.
+  const store=(loops=false)=>{
+    const data=new Map<string,string>()
+    return {getItem:(k:string)=>k==='zp-opened'&&!loops?null:data.get(k)??null,setItem:(k:string,v:string)=>{data.set(k,v)}}
+  }
+  // Advance the simulated phone clock independently of the test runner.
+  let now=Date.UTC(2026,0,1)
+  function open(referrer:string,localStorage:unknown,sessionStorage:unknown=store(),search='',click?:object,standalone=false,runMs=1){
+    const events:string[]=[]
+    const document=Object.assign(new EventTarget(),{querySelector:()=>null,referrer})
+    runInNewContext(source,{window:new EventTarget(),location:new URL('https://www.vltansky.com/zp/'+search),document,navigator:{},
+      Date:{now:()=>now},performance:{now:()=>runMs},
+      matchMedia:()=>({matches:standalone}),localStorage,sessionStorage,URL,URLSearchParams,crypto,fetch:async(_:string,{body}:{body:string})=>events.push(...each(body))})
+    if(click)document.dispatchEvent(Object.defineProperty(new Event('click'),'target',{value:click}))
+    return events.map(body=>JSON.parse(body)).map(({event,properties:p})=>[event,p.app,...p.from?[p.from]:[]])
+  }
+  const app='android-app://com.vltansky.zp/',phone=store(),tab=store()
+  assert.deepEqual(open('',phone),[['zp_open','none']])
+  assert.deepEqual(open(app,phone,tab),[['zp_open','android'],['zp_app_first_start','android']])
+  // The same tab after sign-in, and a later start.
+  assert.deepEqual(open('https://accounts.google.com/',phone,tab),[['zp_open','android']])
+  assert.deepEqual(open(app,phone),[['zp_open','android']])
+  // Installed within a minute of leaving Chrome: the repeated opening waits, the install does not.
+  const quick=store(true)
+  open('',quick)
+  now+=30_000
+  assert.deepEqual(open(app,quick),[['zp_app_first_start','android']])
+  // Page uptime starts over on reload. At ten seconds delivery releases
+  // the opening even if the previous page was seen less than a minute ago.
+  assert.deepEqual(open(app,quick,store(),'',undefined,false,10_000),[['zp_open','android']])
+  // A game installed from the site is not the app. The app itself is standalone too.
+  assert.deepEqual(open('',store(),store(),'',undefined,true),[['zp_open','standalone']])
+  assert.equal(open(app,store(),store(),'',undefined,true)[0][1],'android')
+  // Chrome on the same phone, and other apps that open the link.
+  for(const other of ['','https://t.me/','android-app://org.telegram.messenger/','android-app://com.vltansky.zpfake/'])
+    assert.deepEqual(open(other,store()),[['zp_open','none']],other)
+  // A probe must not use up the one count. Forgetful or blocked storage must not count every start.
+  const fresh=store()
+  assert.deepEqual(open(app,fresh,store(),'?telemetry=probe'),[['zp_open','android']])
+  assert.equal(open(app,fresh).length,2)
+  assert.equal(open(app,{getItem:()=>null,setItem(){}}).length,1)
+  assert.equal(open(app,{getItem(){throw Error('blocked')}}).length,1)
+  const link=(sheet:boolean)=>({closest:(q:string)=>q==='a.androidApk'?{closest:()=>sheet?{}:null}:null})
+  assert.deepEqual(open('',store(),store(),'',link(true)).at(-1),['zp_app_download','none','install'])
+  assert.deepEqual(open('',store(),store(),'',link(false)).at(-1),['zp_app_download','none','menu'])
+  assert.equal(open('',store(),store(),'',{closest:()=>null}).length,1)
 })

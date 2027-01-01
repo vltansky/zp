@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {join,resolve} from 'node:path'
 import {parseArgs} from 'node:util'
-import {withBrowser,openGame,rendererInfo,visitor} from './harness.mjs'
+import {withBrowser,openGame,passLobby,rendererInfo,visitor} from './harness.mjs'
 import {serverFor} from './servers.mjs'
 
 const root=resolve(import.meta.dirname,'..')
@@ -111,18 +111,14 @@ try{
     })
 
     try{
+      await passLobby(page)
       // 1. Wait for clean non-?qa reveal without touching ?qa shortcuts.
       await page.waitForFunction(()=>{
         const el=document.getElementById('loading')
         return !el||el.style.display==='none'||el.hidden
       },undefined,{timeout:120_000})
       await page.waitForFunction(()=>window.sim?.stats.frames>=2,undefined,{timeout:60_000})
-      // The car picker opens after the opening zoom and pauses the game. A paused
-      // game never samples its budget, so nothing below would be measured.
-      const setup=page.locator('#arrivalSetup[open]')
-      await setup.waitFor({timeout:30_000})
-      await setup.locator('.next').click()
-      await setup.waitFor({state:'detached'})
+      // A paused game never samples its budget, so nothing below would be measured.
       const playing=()=>page.evaluate(()=>!window.sim.ui.paused&&!document.querySelector('dialog[open]'))
       await page.waitForFunction(()=>!window.sim.ui.paused)
       const gpu=await rendererInfo(page)

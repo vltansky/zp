@@ -1,0 +1,12 @@
+{
+ "batch": "sanctuary",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "https://zabytki.in.ua/uk/1483/sobor-boga-ottsya-miloserdnogo-sanktuarii-v-zaporizhzhi",
+ "rights": "Observations only, no images stored.",
+ "captured": "2027-01",
+ "note": "Місяць перевірки, дата знімків невідома. docs/places/sanctuary.md",
+ "items": [
+  {"way":283632961,"fact":"wall","value":"render","note":"Світле тинькування, рожевий декор між вежами. Яруси дзвіниць не рахували як житлові поверхи."}
+ ]
+}

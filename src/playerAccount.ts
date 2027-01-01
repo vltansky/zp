@@ -44,6 +44,13 @@ const post=<T>(endpoint:string,body:unknown)=>request<T>(endpoint,{
   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
 })
 
+// The garage opens its VIP cars when the pass arrives, see vipCars.ts.
+function setBadge(badge:string){
+  if(own.badge===badge)return
+  own.badge=badge
+  window.dispatchEvent(new Event('zp-badge'))
+}
+
 let renewal=0
 function renewBadge(){
   clearTimeout(renewal)
@@ -51,7 +58,7 @@ function renewBadge(){
   renewal=window.setTimeout(async()=>{
     try{
       const session=await request<Session>('/session')
-      own.badge=session.member===saveScope&&session.member?session.badge??'':''
+      setBadge(session.member===saveScope&&session.member?session.badge??'':'')
     }catch(error){console.warn('Wix account role:',error)}
     renewBadge()
   },badgeRenew)
@@ -74,7 +81,7 @@ async function loadSession(options?:RequestInit){
     }
     if(!pendingKeys(session.member).has(titleKey))writeSave(titleKey,session.profile?.title??'',session.member)
   }
-  own.badge=session.member?session.badge??'':''
+  setBadge(session.member?session.badge??'':'')
   renewBadge()
   // Before the reload into the member's save the request would carry the wrong account.
   if(session.member&&session.timed&&session.member===saveScope)countPlay(seconds=>request('/play',{

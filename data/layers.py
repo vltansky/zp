@@ -29,6 +29,20 @@ KIOSK_FITS = {
 PAVILIONS = {'ts/459', 'ts/460', 'ts/466', 'ts/496', 'ts/855', 'ts/1271'}
 
 
+# Sobornyi's widened 12.4 m carriageways leave a 2.6 m median in roadLanes.ts.
+# Fit only the inferred posts to those kerbs, preserving the survey nodes and
+# the geometry used to place all other features. See docs/places/road-lanes.md.
+SIGNAL_VERGES = {
+    'osm/n325160045': [-445.54, -900.96],
+    'osm/n325161162': [-446.07, -902.83],
+    'osm/n325161163': [-635.18, -1056.05],
+    'osm/n325162203': [-418.12, -879.78],
+    'osm/n429170923': [-735.10, -1135.85],
+    'osm/n432499692': [-725.96, -1127.21],
+    'osm/n711657008': [-646.85, -1042.71],
+}
+
+
 def reviewed_stall(r):
     if r['kind'] == 'pavilion' and r['id'] in PAVILIONS:
         p = [[5127.76, 3183.46]] if r['id'] == 'ts/460' else r['p']
@@ -228,6 +242,9 @@ def merge(city, records):
         for i, part in enumerate(parts):
             output.append(dict(r, p=part, id=f"{r['id']}#{i}"))
         review(r, 'clipped' if parts else 'fully-masked')
+    for r in output:
+        if r['kind'] == 'signal' and r['id'] in SIGNAL_VERGES:
+            r['p'] = [SIGNAL_VERGES[r['id']]]
     return output, decisions
 
 

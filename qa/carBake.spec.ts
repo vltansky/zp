@@ -56,7 +56,7 @@ test('a continuous door filters sampling noise without spreading it into a folde
 
 test('the wheel shadow uses the actual tyre radius across shared wheel sizes',async()=>{
   const {wheelGeometry}=await import('../src/carWheels.ts')
-  for(const [name,radius] of [['tavria',.272],['samara',.28],['classic',.311],['zaz',.287],['zaz965',.29],['lanos',.288],['coach',.43]] as const){
+  for(const [name,radius] of [['tavria',.272],['samara',.28],['classic',.311],['zaz',.287],['zaz965',.29],['lanos',.288],['aveo',.289],['bmwm5',.326],['audirs6',.345],['coach',.43]] as const){
     const g=wheelGeometry(name,radius)
     const {position,finish}=g.attributes
     let outer=0

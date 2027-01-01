@@ -99,6 +99,15 @@ if(!isMainThread){
   const unread=targets.filter(([id])=>!readings.has(id)).map(([id])=>id)
   assert.deepEqual(unread,[117092395])
   assert.equal(targets.length,readings.size+unread.length)
+  // The utility estimate for Shkilna 6 predates the two verified tower counts.
+  // Check both roof heights against the independent address records.
+  const shkilna=JSON.parse(await readFile('qa/seen/shkilna-towers.json','utf8')).items
+  assert.deepEqual(shkilna.map(({way,fact,value})=>[way,fact,value]),[[154244035,'levels',12],[154244046,'levels',12]])
+  for(const {way,value} of shkilna){
+    const target=targets.find(([id])=>id===way)
+    if(target)target[1]=value
+    else targets.push([way,value])
+  }
   // The survey at Sobornyi 22–26 supersedes the generic 3.05 m rise.
   // Keep the original reading for 22 and check all three roofs independently
   // of the runtime override (docs/places/anholenko.md).

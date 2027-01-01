@@ -10,6 +10,8 @@ const finishes={
   steel:[0xb4b5b2,.24,.9,0,0],
   silver:[0x929390,.42,.45,.5,0],
   alloy:[0xc3c6c9,.19,.85,.6,0],
+  // A gilded maker's plate.
+  gold:[0xd6a53a,.3,.45,.6,0],
   // Wheels of the sixties, brushed over by the owner.
   ivory:[0xcfc8b2,.42,0,.6,0],
   tyre:[0x1b1b1c,.93,0,0,0],
@@ -32,7 +34,9 @@ const finishes={
   white:[0xd9dcd8,.1,.6,1.3,1],
   // A clear cover over several bowls, and a smoked turn signal.
   lens:[0xdcdfdc,.1,.84,1.3,0],
-  smoke:[0xaaa299,.14,.5,1.3,1]
+  smoke:[0xaaa299,.14,.5,1.3,1],
+  // The blackened bowl behind one clear cover.
+  bezel:[0x14171a,.1,.25,1.3,0]
 } as const satisfies Record<string,Finish>
 export type FinishName=keyof typeof finishes
 

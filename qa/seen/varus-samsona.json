@@ -1,0 +1,13 @@
+{
+ "batch": "varus-samsona",
+ "date": "2027-01-01",
+ "pick": "player",
+ "captured": "2016",
+ "source": "Панорами Yandex із Самсона і Ситова, три ракурси в docs/places/varus-samsona.md",
+ "rights": "Лише для звірки, без копіювання",
+ "items": [
+  {"way":195056679,"fact":"wall","value":null,"note":"Видно панелі та скління торців, за ними не визначити матеріал стін."},
+  {"way":195056679,"fact":"levels","value":null,"note":"За щитами і листям не видно перекриття."},
+  {"way":195056679,"fact":"entrances","value":null,"note":"Навіс над центральним входом, інших входів не порахувати."}
+ ]
+}

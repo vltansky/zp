@@ -67,7 +67,7 @@ export function pull(points:readonly Point[],x0:number,x1:number,{radius=.008,ed
   }
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(position,3))
-  return toCreasedNormals(g,.75)
+  return closed(toCreasedNormals(g,.75))
 }
 
 const flipped=(g:T.BufferGeometry)=>{
@@ -82,6 +82,8 @@ export const run=(points:readonly Point[],z0:number,z1:number,options:{radius?:n
   flipped(pull(points,z0,z1,options).applyMatrix4(new T.Matrix4().set(0,0,1,0, 0,1,0,0, 1,0,0,0, 0,0,0,1)))
 
 // A padded block with exact round edges. `shape` may push the surface about.
+// A part with no open side: its far half can be left out, see `faced`.
+function closed(g:T.BufferGeometry){g.userData.closed=true;return g}
 export function pad(w:number,h:number,d:number,r:number,step=.045,shape?:(p:T.Vector3)=>void){
   r=Math.min(r,w/2.01,h/2.01,d/2.01)
   const part=(l:number)=>Math.max(3,Math.min(16,Math.round(l/step)))
@@ -103,11 +105,11 @@ export function pad(w:number,h:number,d:number,r:number,step=.045,shape?:(p:T.Ve
     shape?.(p)
     pos.setXYZ(i,p.x,p.y,p.z)
   }
-  if(!shape)return g.toNonIndexed()
+  if(!shape)return closed(g.toNonIndexed())
   g.deleteAttribute('uv')
-  return toCreasedNormals(g,1.2)
+  return closed(toCreasedNormals(g,1.2))
 }
-export const box=(w:number,h:number,d:number)=>new T.BoxGeometry(w,h,d).toNonIndexed()
+export const box=(w:number,h:number,d:number)=>closed(new T.BoxGeometry(w,h,d).toNonIndexed())
 
 // A smooth sheet from a function of u and v, its face towards the driver.
 export function sheetOf(at:(u:number,v:number)=>P3,nu:number,nv:number){
@@ -124,12 +126,12 @@ export function sheetOf(at:(u:number,v:number)=>P3,nu:number,nv:number){
 
 export function pipe(points:readonly P3[],radius:number,sides=8){
   const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)),false,'catmullrom',.5)
-  return new T.TubeGeometry(curve,Math.max(6,points.length*5),radius,sides).toNonIndexed()
+  return closed(new T.TubeGeometry(curve,Math.max(6,points.length*5),radius,sides).toNonIndexed())
 }
 // A round knob or cap that faces the driver, +z.
 export const knob=(r:number,depth:number,sides=20,taper=.88)=>
-  new T.LatheGeometry([[0,depth],[r*taper*.86,depth],[r*taper,depth*.9],[r,depth*.12],[r,0]].map(([x,y])=>new T.Vector2(x,y)),sides).rotateX(Math.PI/2).toNonIndexed()
-export const ring=(r:number,tube:number,sides=8,around=40)=>new T.TorusGeometry(r,tube,sides,around).toNonIndexed()
+  closed(new T.LatheGeometry([[0,depth],[r*taper*.86,depth],[r*taper,depth*.9],[r,depth*.12],[r,0]].map(([x,y])=>new T.Vector2(x,y)),sides).rotateX(Math.PI/2).toNonIndexed())
+export const ring=(r:number,tube:number,sides=8,around=40)=>closed(new T.TorusGeometry(r,tube,sides,around).toNonIndexed())
 
 const rounded=(path:T.Path,w:number,h:number,r:number)=>{
   const x=w/2,y=h/2
@@ -142,11 +144,11 @@ const rounded=(path:T.Path,w:number,h:number,r:number)=>{
 export function frame(w:number,h:number,border:number,depth:number,r=.008){
   const shape=rounded(new T.Shape(),w,h,r) as T.Shape,bevel=Math.min(border*.3,depth*.45,.003)
   shape.holes.push(rounded(new T.Path(),w-2*border,h-2*border,Math.max(.001,r-border*.7)))
-  return toCreasedNormals(new T.ExtrudeGeometry(shape,{depth:depth-bevel,bevelSize:bevel,bevelThickness:bevel,bevelOffset:-bevel,bevelSegments:2,curveSegments:4}),.6)
+  return closed(toCreasedNormals(new T.ExtrudeGeometry(shape,{depth:depth-bevel,bevelSize:bevel,bevelThickness:bevel,bevelOffset:-bevel,bevelSegments:2,curveSegments:4}),.6))
 }
 export function plate(w:number,h:number,depth:number,r=.006){
   const shape=rounded(new T.Shape(),w,h,r) as T.Shape,bevel=Math.min(depth*.45,.003)
-  return toCreasedNormals(new T.ExtrudeGeometry(shape,{depth:depth-bevel,bevelSize:bevel,bevelThickness:bevel,bevelOffset:-bevel,bevelSegments:2,curveSegments:4}),.6)
+  return closed(toCreasedNormals(new T.ExtrudeGeometry(shape,{depth:depth-bevel,bevelSize:bevel,bevelThickness:bevel,bevelOffset:-bevel,bevelSegments:2,curveSegments:4}),.6))
 }
 
 // The moulded middle of a steering wheel: every point of the outline can be
@@ -203,6 +205,25 @@ export class Kit{
   pair(finish:Finish,g:T.BufferGeometry){
     const left=g.clone().scale(-1,1,1)
     return this.add(finish,g).add(finish,flipped(left.index?left.toNonIndexed():left))
+  }
+  /** Leaves out the faces of closed parts that no eye between two corners can
+   *  see: backs of keys and frames, undersides of pads. */
+  faced(from:P3,to:P3){
+    const eyes=Array.from({length:8},(_,i)=>new T.Vector3(i&1?to[0]:from[0],i&2?to[1]:from[1],i&4?to[2]:from[2]))
+    const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),plane=new T.Plane()
+    for(const part of this.parts){
+      const {position:p,normal:n}=part.g.attributes
+      if(!part.g.userData.closed)continue
+      const at:number[]=[],facing:number[]=[]
+      for(let i=0;i<p.count;i+=3){
+        plane.setFromCoplanarPoints(a.fromBufferAttribute(p,i),b.fromBufferAttribute(p,i+1),c.fromBufferAttribute(p,i+2))
+        // A sliver without area has no plane and no pixels either.
+        if(!eyes.some(eye=>plane.distanceToPoint(eye)>0))continue
+        for(let k=i;k<i+3;k++){at.push(p.getX(k),p.getY(k),p.getZ(k));facing.push(n.getX(k),n.getY(k),n.getZ(k))}
+      }
+      part.g=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(at,3)).setAttribute('normal',new T.Float32BufferAttribute(facing,3))
+    }
+    return this
   }
   // An air vent: frame, dark throat, louvres. Faces +z before `at`.
   vent(w:number,h:number,slats:number,at:Placed,{frame:rim,slat,upright=true,bars=2}:{frame:Finish;slat:Finish;upright?:boolean;bars?:number}){

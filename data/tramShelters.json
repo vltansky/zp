@@ -25,5 +25,18 @@
     "angle": 2.1041,
     "material": "corrugated_metal",
     "estimated": true
+  },
+  {
+    "kind": "shelter",
+    "id": "tram-platform/1738071207",
+    "name": "Андріївський собор",
+    "p": [
+      [
+        6604.82,
+        2436.65
+      ]
+    ],
+    "angle": -1.3948,
+    "estimated": true
   }
 ]
