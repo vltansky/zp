@@ -15,7 +15,7 @@ node qa/telemetrySql.mjs slots zp_play       # в какой колонке ка
 node qa/telemetrySql.mjs sql "SELECT ..."    # свой запрос
 ```
 
-Готовые запросы: `accounts`, `accountfaults`, `players`, `retention`, `retentionaccounts`, `match`, `login`, `opens`, `faults`, `webgl`, `fps`, `lobby`, `loops`, `android`, `restarts`, `voice`, `funnel`, `builds`, `details`, `ioswebgl`, `androidfps`, `volume`. `--print` показывает SQL без отправки, `--json` отдаёт строки целиком. Данные хранятся три месяца.
+Готовые запросы: `accounts`, `accountfaults`, `players`, `retention`, `retentionaccounts`, `match`, `login`, `opens`, `faults`, `webgl`, `fps`, `lobby`, `loops`, `android`, `idle`, `restarts`, `voice`, `funnel`, `builds`, `details`, `ioswebgl`, `androidfps`, `volume`. `--print` показывает SQL без отправки, `--json` отдаёт строки целиком. Данные хранятся три месяца.
 Запрос `login` считает по сборке и устройству отметки `zp_use` при уходе со страницы: `login:authenticated` — Wix подтвердил вход после возврата, `login:ready` — профиль доступен, `login:panel` — открылась карточка, `login:recovered` — помог автоматический повтор. Карточку можно открыть и без нового входа. В `zp_fault` отделены `wix_session`, `wix_profile` и `wix_photos`. Для сеанса и профиля `resource` содержит этап и длительность в секундах.
 
 
@@ -224,7 +224,7 @@ FROM events WHERE event IN ('zp_ready','zp_leave') AND properties.device='phone'
 GROUP BY os,webview,event ORDER BY os,webview,event
 ```
 
-`zp_idle` описывает бездействующих на почти полном сервере: `ask` — вопрос «Ви ще тут?», `away` — перевод на сервер ожидания, `back` — возвращение. На любом сервере `leave` — выход из общего города через 15 минут без действий, `return` — возвращение по нажатию. Каждый перевод и каждое возвращение дают ещё одно `zp_connected`, поэтому вычитайте их из числа входов.
+`zp_idle` описывает бездействующих на почти полном сервере: `ask` — вопрос «Ви ще тут?», `away` — перевод на сервер ожидания, `back` — возвращение. На любом сервере `leave` — выход из общего города через 15 минут без действий, `return` — возвращение по нажатию. `still-N` — игрок в сети и не трогал игру N минут, первая отметка через 3 минуты, следующие раз в 5 минут. `ride-N` — то же в движущейся общей поездке. `still-18` и больше означает, что место не освободилось. Готовый запрос: `idle`. Каждый перевод и каждое возвращение дают ещё одно `zp_connected`, поэтому вычитайте их из числа входов.
 
 ## 3. Ресурсы и чат
 

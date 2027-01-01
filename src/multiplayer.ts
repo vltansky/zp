@@ -689,6 +689,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     // Every way in ends here. The recovery note closes the title, and that must
     // not seat a page that can no longer draw or drive.
     if(ui.pictureLost?.())return stop('solo')
+    // Restored from the back-forward cache under the note: only its press takes a seat.
+    if(idle?.gone)return stop('away')
     stop('connecting',true)
     if(!address){
       try{

@@ -257,6 +257,12 @@ ${from(hours,['zp_app_download','zp_app_first_start','zp_started'])} AND (index1
 GROUP BY day, event
 ORDER BY day DESC, event
 LIMIT 300`},
+  idle:{about:'players who stopped touching the game: still-N and ride-N count minutes online, then leave and return',sql:hours=>`SELECT ${slot('zp_idle','action')} AS action,
+  SUM(${rows}) AS times, count(DISTINCT ${slot('zp_idle','distinct_id')}) AS players
+${from(hours,['zp_idle'])}
+GROUP BY action
+ORDER BY times DESC
+LIMIT 100`},
   restarts:{about:'minutes when 10 or more players lost the city together, and how fast they came back',sql:hours=>`SELECT formatDateTime(timestamp,'%Y-%m-%d %H:%i') AS minute,
   ${count(is('zp_disconnect'))} AS disconnects, ${count(is('zp_reconnect'))} AS reconnects, ${count(restarted)} AS restarts,
   quantileExactWeighted(0.5)(${back('duration_ms')},if(${restarted},${rows},0)) AS p50_ms,
