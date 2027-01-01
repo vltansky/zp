@@ -1,0 +1,80 @@
+import type {FuelCanopy} from '../../fuelForecourtPlan.ts'
+import type {MapDetail} from '../../mapDetail.ts'
+import type {Area,Building,City,Point} from '../../types.ts'
+
+export const khortytske=112067854,bratska=224259727,portova=213867038
+const bay=224764724,summerNode=2330779060
+const pump=(p:Point)=>({kind:'pump' as const,p,width:2.25,depth:1.16})
+function frame([x,z]:Point,[a,b]:Point){
+  const angle=Math.atan2(b-z,a-x),c=Math.cos(angle),s=Math.sin(angle)
+  const at=(u:number,v:number):Point=>[x+c*u-s*v,z+s*u+c*v]
+  return {angle,at}
+}
+
+// The street side is a fan, including the two short edges of the office
+// wall shared with OSM roof 213867037. Its fascia is drawn by the office.
+export const portovaOutline:Point[]=[
+  [-758.95,-1701.01],[-752.9,-1711.12],[-746.92,-1705.8],[-743.32,-1710.98],
+  [-738.87,-1709.59],[-738.87,-1694.99],[-744.1,-1694.99],[-749.51,-1695.6],[-754.33,-1697.8]
+]
+export const portovaClearance=4.4
+export const priceBoard:Point=[-742.08,-1688.13]
+
+export function withForecourtOffices(city:City):City{
+  let red:Building|undefined,blue:Building|undefined,curve:Building|undefined,corner:Building|undefined
+  for(const b of city.buildings){
+    if(b.id===khortytske&&b.p.length===4&&b.p[0][0]===-6158.4)red=b
+    if(b.id===bratska&&b.p.length===4&&b.p[0][0]===-6168.17)blue=b
+    if(b.id===bay&&b.p.length===10&&b.p[0][0]===-6163.29)curve=b
+    if(b.id===portova&&b.p.length===3&&b.p[0][0]===-761.36)corner=b
+  }
+  const areas:Area[]=[],details:MapDetail[]=[],offices=new Map<Building,Building>()
+  const made=(id:number)=>city.details?.some(d=>d.id==='fuel/'+id)
+  function add(shop:Building,p:Point[],id:number,outline:Point[],fuel:FuelCanopy,paving:Point[],name?:string){
+    offices.set(shop,{id:shop.id,p,name,number:shop.number,amenity:'fuel',
+      type:'commercial',height:shop.id===portova?4.2:3.45,levels:1,roof:'flat',material:'render'})
+    details.push({id:'fuel/'+id,kind:'fuel_canopy',p:outline,fuel})
+    areas.push({id:-id,type:'pedestrian',use:'forecourt',surface:'asphalt',p:paving})
+  }
+  if(red&&!made(khortytske)){
+    // The old rectangle spans the cashier, not the wider assembly. The
+    // west row is located from two independent August camera positions.
+    const {at,angle}=frame(red.p[0],red.p[1])
+    const roof=[at(-3.6,27.5),at(-10.8,27.5),at(-10.8,1.5),at(-3.6,1.5)]
+    const office=[at(4.6,2),at(15.3,2),at(15.3,23.4),at(4.6,23.4)]
+    add(red,office,khortytske,roof,{p:roof[0],angle:angle+Math.PI,width:7.2,depth:26,
+      clearance:4.65,livery:'red',link:{length:8.45,start:10,depth:5.6,rise:1.72},
+      fixtures:[4.4,10.8,17.8,24.4].map(v=>pump(at(-7.2,v)))},
+      [at(-22,-5),at(17,-5),at(17,26),at(7,29),at(-8,35),at(-21,25)])
+  }
+  if(blue&&curve&&!made(224764725)){
+    const roof:Point[]=[[-6154.94,-3723.24],[-6144.63,-3716.1],[-6149.29,-3709.42],[-6159.6,-3716.56]]
+    const {at,angle}=frame(roof[0],roof[1])
+    // The convex bay touches the service road centreline. Keep its curved
+    // profile with the front recessed to leave the truck lane seen in 2016.
+    const front=curve.p.slice(0,9).map(([x,z]):Point=>{
+      const d=(z-roof[0][1])*Math.cos(angle)-(x-roof[0][0])*Math.sin(angle)
+      const move=Math.max(0,13.8-d)*.4
+      return [x-Math.sin(angle)*move,z+Math.cos(angle)*move]
+    })
+    const [a,b,c,d]=blue.p
+    add(blue,[a,b,...front,c,d],224764725,roof,{p:roof[0],angle,width:12.54,depth:8.14,
+      livery:'blue',clearance:5,fixtures:[pump(at(4,4.1)),pump(at(8.5,4.1))]},
+      [at(-16,1),at(-6,-5),at(20,-5),at(31,2),at(24,18),at(12,28),at(-2,28),at(-13,17)],'Авіас')
+  }
+  if(corner&&!made(213867037)){
+    const [p,q]=portovaOutline,{at,angle}=frame(p,q)
+    add(corner,corner.p,213867037,portovaOutline,{p,angle:angle+Math.PI/2,width:20,depth:12,
+      clearance:portovaClearance,livery:'red',integrated:true,
+      fixtures:[pump(at(5.7,10.4)),pump(at(8.7,16.1)),
+        {kind:'pylon',p:priceBoard,width:.55,depth:1.7}]},
+      [at(-10,-6),at(15,-11),at(24,6),at(16,23),at(5,26),at(-6,15)],'Shell')
+  }
+  if(!details.length)return city
+  const avias=blue&&offices.has(blue)
+  const buildings=city.buildings.slice()
+  for(const [before,after] of offices)buildings[buildings.indexOf(before)]=after
+  if(avias&&curve)buildings.splice(buildings.indexOf(curve),1)
+  const items=avias?city.items.filter(i=>i.node!==summerNode):city.items
+  return {...city,buildings,items,details:[...city.details??[],...details],areas:[...city.areas,...areas]}
+}

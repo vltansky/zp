@@ -21,13 +21,17 @@ export function drawFuelForecourt(batch:Batch,roof:FuelCanopy,height:Elevation,l
   const px=(u:number,v:number)=>x+c*u-s*v
   const pz=(u:number,v:number)=>z+s*u+c*v
   const clearance=roof.clearance??(wog?4.42:zog?4.22:low?4.16:roof.livery?5:4.55)
-  const head=Math.max(height(x,z),height(px(width,0),pz(width,0)),height(px(0,depth),pz(0,depth)),
+  const head=roof.integrated?height(x,z)+clearance:Math.max(height(x,z),height(px(width,0),pz(width,0)),height(px(0,depth),pz(0,depth)),
     height(px(width,depth),pz(width,depth)))+clearance
   const roofBox=(u:number,v:number,y:number,sx:number,sy:number,sz:number,color:number)=>
     batch.block(px(u,v),y,pz(u,v),sx,sy,sz,color,-angle)
 
   const blue=roof.livery==='ukrnafta'
-  if(blue||low||red){
+  if(roof.integrated){
+    // The shop draws the irregular fascia and price board.
+    if(lod<2)batch.shadow(px(width/2,-depth/2),height(px(width/2,-depth/2),pz(width/2,-depth/2)),
+      pz(width/2,-depth/2),width,depth,-angle)
+  }else if(blue||low||red){
     roofBox(width/2,depth/2,head+.12,width,.24,depth,cream)
     roofBox(width/2,depth/2,head+.56,width+.05,.65,depth+.05,green)
     if(lod<2)roofBox(width/2,depth/2,head+.91,width+.1,.07,depth+.1,cream)
@@ -56,18 +60,27 @@ export function drawFuelForecourt(batch:Batch,roof:FuelCanopy,height:Elevation,l
     for(const v of [.04,depth-.04])roofBox(width/2,v,head+.26,width-.45,.30,.09,green)
     for(const u of [.04,width-.04])roofBox(u,depth/2,head+.26,.09,.30,depth-.45,green)
   }
-  if(roof.link){
+  if(roof.link?.rise){
+    const {length,start,depth:d,rise}=roof.link
+    const n=lod===2?4:10
+    const arch=(t:number)=>head+.2-1.35*t+rise*4*t*(1-t)
+    for(let i=0;i<n;i++){
+      const a=arch(i/n),b=arch((i+1)/n),u=-length*(i+.5)/n
+      batch.lean(px(u,start+d/2),(a+b)/2,pz(u,start+d/2),Math.hypot(length/n,b-a)+.045,.35,d,cream,-angle,Math.atan2(a-b,length/n))
+    }
+  }else if(roof.link){
     const {length,start,depth:d}=roof.link
     roofBox(-length/2,start+d/2,head-.61,length,.2,d,cream)
     roofBox(-length/2,start+d/2,head-.26,length,.55,d,red?cream:green)
   }
-  if(lod<2)batch.shadow(px(width/2,depth/2),height(px(width/2,depth/2),pz(width/2,depth/2)),
+  if(lod<2&&!roof.integrated)batch.shadow(px(width/2,depth/2),height(px(width/2,depth/2),pz(width/2,depth/2)),
     pz(width/2,depth/2),width*1.06,depth*1.13,-angle)
 
   for(const {kind,p:[a,b],width:baseWidth,depth:baseDepth} of roof.fixtures){
     const floor=height(a,b)
     const box=(u:number,y:number,sx:number,sy:number,sz:number,color:number)=>
       batch.block(a+u*c,floor+y,b+u*s,sx,sy,sz,color,-angle)
+    if(kind==='pylon'&&roof.integrated)continue
     if(kind==='pylon'&&wog){
       box(0,3.05,.61,6.1,1.67,green)
       box(0,5.46,.62,1.25,1.69,cream)
@@ -86,7 +99,7 @@ export function drawFuelForecourt(batch:Batch,roof:FuelCanopy,height:Elevation,l
       continue
     }
     box(0,.09,baseWidth,.18,baseDepth,0xb3b4a7)
-    box(-.68,(head-floor)/2,low?.72:.45,head-floor,low?.78:.48,cream)
+    box(-.68,(head-floor)/2,low?.72:.45,head-floor,low?.78:.48,roof.integrated?green:cream)
     if(blue){
       box(-.68,head-floor-.75,.84,1.5,.65,green)
       box(-.68,head-floor-1.46,.85,.09,.66,sign)

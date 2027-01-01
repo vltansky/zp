@@ -14,8 +14,9 @@ export interface FuelCanopy {
   depth:number
   fixtures:FuelFixture[]
   clearance?:number
+  integrated?:boolean // cashier draws the non-rectangular ceiling and fascia
   livery?:'grey'|'red'|'blue'|'zog'|'wog'|'ukrnafta'|'plain'|'amber'
-  link?:{length:number;start:number;depth:number}
+  link?:{length:number;start:number;depth:number;rise?:number}
 }
 
 const stationId=1366547400

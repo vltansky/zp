@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {arrivalSpot} from '../src/arrivalSpot.ts'
+import {drawFuelForecourt} from '../src/fuelForecourt.ts'
+import {Player} from '../src/motion.ts'
+import {inArea} from '../src/planar.ts'
+import {roofTop} from '../src/roofTops.ts'
+import {visibleFronts} from '../src/storefronts.ts'
+import {bratska,khortytske,portova,withForecourtOffices} from '../src/places/scenery/forecourtOffices.ts'
+import type {Point} from '../src/types.ts'
+import {packedWorld} from './packedWorld.ts'
+import {surveyWorld} from './surveyWorld.ts'
+import {buildBuildings} from './passageGeometry.mjs'
+
+const plans:[number,number,number,Point[][]][]=[
+  [khortytske,khortytske,4,[[[-4,-2],[-4,29]],[[10,-2],[10,28]],[[-2,6.4],[10,6.4]]]],
+  [bratska,224764725,2,[[[-6,1],[18,1]],[[-8,8.25],[21,8.55]]]],
+  [portova,213867037,2,[[[-4,-2],[20,-2]]]]
+]
+for(const [source,{world}] of [['packed',packedWorld],['survey',surveyWorld]] as const){
+  const {city}=world,details=[...world.cells.values()].flatMap(c=>c.details)
+  for(const [office,id,count,lanes] of plans)test(source+' open canopy '+id+' has one solid cashier and no later tenant',()=>{
+    assert.equal(withForecourtOffices(city),city)
+    const [shop,...others]=city.buildings.filter(b=>b.id===office)
+    assert.equal(others.length,0)
+    assert.equal(shop.levels,1)
+    assert.equal(visibleFronts(shop)?.size??0,0)
+    const x=shop.p.reduce((s,p)=>s+p[0]/shop.p.length,0),z=shop.p.reduce((s,p)=>s+p[1]/shop.p.length,0)
+    assert.ok(world.wall(x,z,.32))
+    if(office===bratska){
+      assert.equal(shop.name,'Авіас')
+      assert.ok(!city.items.some(i=>i.node===2330779060))
+      assert.ok(!city.buildings.some(b=>b.id===224764724))
+    }
+    if(office===khortytske)assert.equal(shop.name,undefined)
+    const roofs=details.filter(d=>d.id==='fuel/'+id)
+    assert.equal(roofs.length,1)
+    const {angle,p,fixtures}=roofs[0].fuel!,c=Math.cos(angle),s=Math.sin(angle)
+    assert.equal(fixtures.filter(f=>f.kind==='pump').length,count)
+    for(const fixture of fixtures)assert.ok(world.wall(...fixture.p,.32))
+    const at=([u,v]:Point):Point=>[p[0]+c*u-s*v,p[1]+s*u+c*v]
+    for(const [a,b] of lanes)for(const [[x,z],[u,v]] of [[at(a),at(b)],[at(b),at(a)]]){
+      const length=Math.hypot(u-x,v-z),dx=(u-x)/length,dz=(v-z)/length
+      const car=new Player(world)
+      car.board(0)
+      car.x=x;car.z=z;car.yaw=Math.atan2(dx,-dz);car.y=world.ground(x,z)
+      const progress=()=>(car.x-x)*dx+(car.z-z)*dz
+      for(let t=0;t<360&&progress()<length;t++){
+        assert.ok(!world.wall(car.x,car.z,.32),'walking '+[car.x,car.z])
+        assert.ok(world.near(car.x,car.z).areas.some(r=>r.use==='forecourt'&&inArea(car.x,car.z,r)),'paving '+[car.x,car.z])
+        car.tick(1/60,1,0,false,false,false)
+      }
+      assert.ok(progress()>=length,'blocked on '+[a,b]+' at '+[car.x,car.z])
+    }
+  })
+
+  test(source+' Bratska keeps the whole mapped truck lane clear in both directions',()=>{
+    const car=new Player(world),road=city.roads.find(r=>r.id===224764726)!
+    for(let i=1;i<road.p.length;i++){
+      const [x,z]=road.p[i-1],[a,b]=road.p[i],yaw=Math.atan2(a-x,z-b)
+      for(let j=0;j<=200;j++)for(const angle of [yaw,yaw+Math.PI])
+        assert.ok(car.free(x+(a-x)*j/200,z+(b-z)*j/200,true,angle))
+    }
+  })
+}
+
+test('office meshes have no generic entry at any distance and both shared roofs meet the walls',()=>{
+  const {world}=packedWorld
+  for(const [office,id] of plans){
+    const shop=world.city.buildings.find(b=>b.id===office)!,eaves=roofTop(world,shop).eaves
+    const roof=world.city.details!.find(d=>d.id==='fuel/'+id)!.fuel!
+    for(const lod of [0,1,2] as const){
+      const mesh=buildBuildings([shop],world.height,lod)
+      assert.equal(mesh.userData.doors?.length??0,0)
+      const panels:number[][]=[]
+      drawFuelForecourt({block(){},shadow(){},lean:(...v:number[])=>panels.push(v)} as unknown as Parameters<typeof drawFuelForecourt>[0],roof,world.height,lod)
+      if(office===portova){
+        assert.equal(roof.integrated,true)
+        const under=world.height(...roof.p)+roof.clearance!
+        assert.ok(under<=eaves&&under>=eaves-.5)
+      }
+      if(office===khortytske){
+        assert.ok(panels.length>=4)
+        for(const [x,y,z,,h] of panels)assert.ok(y-h/2-world.height(x,z)>3.5)
+        const [,y,,w,h,,,,roll]=panels.at(-1)!
+        const under=y-w/2*Math.sin(roll)-h/2
+        assert.ok(under<=eaves&&under>=eaves-.6)
+      }
+    }
+  }
+})
+
+test('the west Bratska apron marker leads to the service lane in both modes',()=>{
+  const {world}=packedWorld,player=new Player(world)
+  for(const drive of [true,false]){
+    const spot=arrivalSpot(world,[-6169,-3710],drive)
+    assert.ok(spot)
+    assert.equal(spot.edge?.r.id,224259728)
+    assert.ok(player.free(spot.x,spot.z,drive,spot.yaw))
+  }
+})
