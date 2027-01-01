@@ -263,6 +263,15 @@ export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:bool
     const w=matchWindow(Date.now())
     const nextBadge=w.state==='live'?tr('матч триває'):w.state==='soon'?tr('матч за ')+w.minutesUntil+tr(' хв'):undefined
     if(nextBadge!==matchBadge){matchBadge=nextBadge;survey()}
+    else if(matchBadge){
+      const marker=sights.find(s=>s.id===pin+'slavutych')
+      if(marker){
+        const clock=matchClock()
+        marker.name=tr('Матч')+' · '+marker.current+' · '+clock
+        marker.note=tr('Суперкубок 2010. Перейдіть на північну трибуну дивитися матч або на поле — грати своїм м’ячем.')+' '+clock
+        if(document.querySelector('#places[open]'))ui.atlas.render()
+      }
+    }
   }
   function survey(){
     sights=pages.filter(d=>d.at.length).map(d=>{
