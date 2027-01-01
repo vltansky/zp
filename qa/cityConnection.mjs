@@ -59,11 +59,16 @@ async function outages(browser){
     window.events=[]
     window.confirmations=[]
     window.fetch=async(_,options)=>{
-      const {event,properties:{code,reason,duration_ms,attempts,automation,probe}}=JSON.parse(options.body)
-      if(event==='zp_chat_confirmed')confirmations.push(JSON.parse(options.body).properties)
-      events.push({event,code,reason,duration_ms,attempts,automation,probe})
-      if(event==='zp_reconnect')window.recovery=JSON.parse(options.body).properties
-      if(event==='zp_lag')window.lag=JSON.parse(options.body).properties
+      // The relay takes events in batches: what they share once, then each one's own values.
+      const {common,events:batch}=JSON.parse(options.body)
+      for(const {event,run_ms,data} of batch){
+        const properties={...common,run_ms,...data}
+        const {code,reason,duration_ms,attempts,automation,probe}=properties
+        if(event==='zp_chat_confirmed')confirmations.push(properties)
+        events.push({event,code,reason,duration_ms,attempts,automation,probe})
+        if(event==='zp_reconnect')window.recovery=properties
+        if(event==='zp_lag')window.lag=properties
+      }
       throw Error('offline')
     }
     window.sockets=[]

@@ -1,8 +1,8 @@
 import type {EventName} from './telemetryWire.ts'
 
 // Where events go. PostHog stays as a switch: its free plan stops at a million events
-// a month. The relay must already serve /t when cloudflare turns on, or events are lost.
-const sinks:{cloudflare:boolean,posthog:boolean}={cloudflare:false,posthog:true}
+// a month. The relay must serve /t before a page that posts there ships, or events are lost.
+const sinks:{cloudflare:boolean,posthog:boolean}={cloudflare:true,posthog:false}
 const cloudflare='https://zp-multiplayer.vl-tansky.workers.dev/t'
 
 type Data=Record<string,string|number|undefined>

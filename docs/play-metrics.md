@@ -1,6 +1,6 @@
 # Статистика игры: Cloudflare и PostHog
 
-Игра переходит с PostHog на Cloudflare Workers Analytics Engine: в PostHog кончается месячный лимит событий. Куда сборка отправляет события, видно по `sinks` в `src/telemetryDelivery.ts`. PostHog можно включить обратно там же. Разделы с HogQL ниже годятся для данных, которые попали в PostHog.
+С 1 января 2027 года игра отправляет события в Cloudflare Workers Analytics Engine: в PostHog кончился месячный лимит. Переключатель — `sinks` в `src/telemetryDelivery.ts`, PostHog можно включить обратно там же. Разделы с HogQL ниже годятся только для старых данных в PostHog. Открытые до переключения вкладки шлют события в PostHog, пока их не перезагрузят.
 
 ## Запросы к Cloudflare
 

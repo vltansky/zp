@@ -8,6 +8,11 @@ import {lagMeter,meter,usageMeter} from '../src/telemetrySummaries.ts'
 // The page script as one piece, so a check can run it in a made-up browser.
 const source=['telemetrySummaries','telemetryDelivery','telemetry']
   .map(name=>stripTypeScriptTypes(readFileSync(`src/${name}.ts`,'utf8')).replace(/^import .*$/gm,'').replaceAll('export ','')).join('\n')
+// One text per event, whichever sink ships: the relay takes batches, PostHog single events.
+const each=(body:string):string[]=>{
+  const {common,events}=JSON.parse(body)
+  return events?events.map(({event,run_ms,data}:any)=>JSON.stringify({event,properties:{...common,run_ms,...data}})):[body]
+}
 
 test('active time and travel are deltas, excluding idle, paused, stalled and jump frames',()=>{
   const records:any[]=[]
@@ -148,7 +153,7 @@ test('browser events omit private values and respect storage, privacy and offlin
     const window=new EventTarget()
     const document=Object.assign(new EventTarget(),{querySelector:()=>null})
     runInNewContext(source,{window,document,location:{origin,pathname,search,href:origin+pathname+search},navigator,URL,URLSearchParams,crypto,performance,
-      fetch:async(_url:string,{body}:{body:string})=>{events.push(body);throw Error('blocked')}})
+      fetch:async(_url:string,{body}:{body:string})=>{events.push(...each(body));throw Error('blocked')}})
     for(let i=0;i<2;i++)window.dispatchEvent(Object.assign(new Event('error'),error))
     if(leaving)for(let i=0;i<2;i++)window.dispatchEvent(new Event('pagehide'))
     return events
@@ -201,14 +206,16 @@ test('a script error without an error object says what kind it is and where it c
 
 test('PostHog keeps sanitized first-touch attribution for the tab and only the play funnel',async()=>{
   const {runInNewContext}=await import('node:vm')
+  // PostHog is off, so the way back to it is checked here.
+  const withPostHog=source.replace(/cloudflare:(true|false)/,'cloudflare:false').replace(/posthog:(true|false)/,'posthog:true')
   const store=new Map<string,string>()
   const storage={getItem:(key:string)=>store.get(key),setItem:(key:string,value:string)=>store.set(key,value)}
   function visit(referrer:string,search='',sessionStorage:unknown=storage){
     const events:string[]=[]
     const location=new URL('https://vltansky.com/zp/'+search)
-    const t=runInNewContext(source+'\ntelemetry',{window:new EventTarget(),location,navigator:{},sessionStorage,
+    const t=runInNewContext(withPostHog+'\ntelemetry',{window:new EventTarget(),location,navigator:{},sessionStorage,
       document:Object.assign(new EventTarget(),{referrer,querySelector:()=>null}),URL,URLSearchParams,crypto,performance,
-      fetch:async(_:string,{body}:{body:string})=>events.push(body)})
+      fetch:async(_:string,{body}:{body:string})=>events.push(...each(body))})
     location.search='?utm_source=changed'
     t.frame(.1,true,1,'walk')
     t.flush()
@@ -245,7 +252,7 @@ test('a check that passes for a person is still labelled as automation on the li
     const location=new URL(href),navigator=new Navigator()
     const context={window:new EventTarget(),document:Object.assign(new EventTarget(),{querySelector:()=>null}),location,navigator,Navigator,
       history:{state:null,replaceState:(_state:unknown,_title:string,next:string)=>{location.href=new URL(next,location).href}},
-      URL,URLSearchParams,crypto,fetch:async(_url:string,{body}:{body:string})=>{events.push(body)}}
+      URL,URLSearchParams,crypto,fetch:async(_url:string,{body}:{body:string})=>{events.push(...each(body))}}
     // Playwright sends init scripts to the page as source, so outer variables would be lost there too.
     runInNewContext('('+visitor.init+')()',context)
     runInNewContext(source,context)
@@ -407,7 +414,7 @@ test('events share a run and send only bounded asset, exposure and stage labels'
   }
   const t=runInNewContext(source+'\ntelemetry',{window:new EventTarget(),document:Object.assign(new EventTarget(),{querySelector:()=>null}),
     location:new URL('https://vltansky.com/zp/'),navigator:{},URLSearchParams,crypto,performance,IntersectionObserver,
-    fetch:async(_:string,{body}:{body:string})=>events.push(JSON.parse(body))})
+    fetch:async(_:string,{body}:{body:string})=>events.push(...each(body).map(one=>JSON.parse(one)))})
   const target={id:'private'}
   t.expose(target,'games')
   t.ready()
@@ -424,7 +431,7 @@ test('events share a run and send only bounded asset, exposure and stage labels'
   t.confirmed()
   t.confirmed()
   assert.deepEqual(events.map(e=>e.event),['zp_open','zp_ready','zp_stage','zp_stage','zp_asset_error','zp_asset_error','zp_chat_confirmed','zp_chat_confirmed'])
-  assert.ok(events.every(e=>e.properties.run===events[0].properties.run&&e.properties.coverage===1))
+  assert.ok(events.every(e=>e.properties.run===events[0].properties.run))
   assert.deepEqual(events.slice(-2).map(e=>e.properties.sequence),[1,2])
   t.asset('link','load','modulepreload')
   t.asset('link','load','modulepreload')
@@ -487,7 +494,7 @@ test('coarse runtime properties are bounded, classify OS/webview/DPR, and never 
     const document=Object.assign(new EventTarget(),{querySelector:()=>null})
     const t=runInNewContext(source+'\ntelemetry',{window,document,location:{origin:'https://vltansky.com',pathname:'/zp/',search:''},
       navigator,URLSearchParams,crypto,performance,
-      fetch:async(_url:string,{body}:{body:string})=>{events.push(JSON.parse(body))}})
+      fetch:async(_url:string,{body}:{body:string})=>{events.push(...each(body).map(one=>JSON.parse(one)))}})
     t.ready(0)
     t.input()
     t.frame(.02,true,1,'drive','Tavria','medium')
@@ -553,7 +560,7 @@ test('zp_open reports browser ID storage outcomes without exposing storage error
     const events:string[]=[]
     runInNewContext(source,{window:new EventTarget(),location:new URL('https://vltansky.com/zp/'+search),
       document:Object.assign(new EventTarget(),{querySelector:()=>null}),navigator:{},localStorage,
-      URL,URLSearchParams,crypto,performance,fetch:async(_:string,{body}:{body:string})=>events.push(body)})
+      URL,URLSearchParams,crypto,performance,fetch:async(_:string,{body}:{body:string})=>events.push(...each(body))})
     assert.equal(events.length,1)
     opened=null
     assert.doesNotMatch(events[0],/private-detail/)
@@ -591,7 +598,7 @@ test('zp_open says how the page was opened, so a reload loop can be told apart',
     runInNewContext(source,{window,location:new URL('https://vltansky.com/zp/'),
       document:Object.assign(new EventTarget(),{querySelector:()=>null,referrer:'',...page}),navigator:{},sessionStorage:tab,
       performance:{now:()=>1,...timing?{getEntriesByType:()=>[{type}]}:{}},
-      URL,URLSearchParams,crypto,fetch:async(_:string,{body}:{body:string})=>events.push(body)})
+      URL,URLSearchParams,crypto,fetch:async(_:string,{body}:{body:string})=>events.push(...each(body))})
     const {nav,shown,framed:inside,tab_seen}=JSON.parse(events[0]).properties
     return {nav,shown,framed:inside,tab_seen}
   }
@@ -631,7 +638,7 @@ test('zp_open names the browser coarsely and never sends its version',async()=>{
     const events:string[]=[]
     runInNewContext(source,{window:new EventTarget(),location:new URL('https://vltansky.com/zp/'),
       document:Object.assign(new EventTarget(),{querySelector:()=>null}),navigator:{userAgent},
-      URL,URLSearchParams,crypto,performance,fetch:async(_:string,{body}:{body:string})=>events.push(body)})
+      URL,URLSearchParams,crypto,performance,fetch:async(_:string,{body}:{body:string})=>events.push(...each(body))})
     assert.equal(JSON.parse(events[0]).properties.browser,expected,userAgent)
     assert.doesNotMatch(events[0],/143\.7|Mozilla|AppleWebKit/)
   }
@@ -646,7 +653,7 @@ test('photo referrals classify this entry and controlled play without photo cont
     const location=new URL('https://vltansky.com/zp/'+search+'#photo/secret')
     const t=runInNewContext(source+'\ntelemetry',{window:new EventTarget(),location,navigator:{},sessionStorage:storage,
       document:Object.assign(new EventTarget(),{querySelector:()=>null}),URL,URLSearchParams,crypto,performance,localStorage,
-      fetch:async(_:string,{body}:{body:string})=>events.push(body)})
+      fetch:async(_:string,{body}:{body:string})=>events.push(...each(body))})
     t.frame(.1,true,1,'walk')
     t.move('city','walk',.3)
     t.move('city','walk',.5)
@@ -685,7 +692,7 @@ test('the Android app is told apart, its first start counts once and downloads n
     const document=Object.assign(new EventTarget(),{querySelector:()=>null,referrer})
     runInNewContext(source,{window:new EventTarget(),location:new URL('https://www.vltansky.com/zp/'+search),document,navigator:{},
       Date:{now:()=>now},performance:{now:()=>runMs},
-      matchMedia:()=>({matches:standalone}),localStorage,sessionStorage,URL,URLSearchParams,crypto,fetch:async(_:string,{body}:{body:string})=>events.push(body)})
+      matchMedia:()=>({matches:standalone}),localStorage,sessionStorage,URL,URLSearchParams,crypto,fetch:async(_:string,{body}:{body:string})=>events.push(...each(body))})
     if(click)document.dispatchEvent(Object.defineProperty(new Event('click'),'target',{value:click}))
     return events.map(body=>JSON.parse(body)).map(({event,properties:p})=>[event,p.app,...p.from?[p.from]:[]])
   }

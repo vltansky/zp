@@ -49,8 +49,7 @@ Draft of 31.12.2026, not published and not legal advice. It describes what the c
 | --- | --- |
 | Wix | сайт, вхід, облікові записи, фото, запити |
 | Google, Facebook | вхід, якщо ви його вибрали |
-| Cloudflare | сервер мультиплеєра |
-| PostHog (США) | статистика |
+| Cloudflare | сервер мультиплеєра, статистика |
 | GitHub | публічні запити на зміни |
 
 Як і будь-який сайт, ці сервіси отримують вашу IP-адресу під час з'єднання. Дані можуть оброблятися за межами вашої країни, зокрема в США. Ми також можемо розкрити дані, якщо цього вимагає закон.
@@ -60,7 +59,7 @@ Draft of 31.12.2026, not published and not legal advice. It describes what the c
 | Дані | Строк |
 | --- | --- |
 | Обліковий запис, прогрес, фото в хмарі | доки ви їх не видалите |
-| Статистика | `[строк у PostHog]` |
+| Статистика | 3 місяці |
 | Запити у нашій базі | `[пропозиція: 12 місяців]` |
 | Запити на GitHub | доки їх не видалять на ваш запит |
 | Скарги й тимчасові обмеження | до 30 хвилин після обмеження або до перезапуску сервера |
@@ -136,8 +135,7 @@ The game does not ask for your real location, contacts or files. We receive a fi
 | --- | --- |
 | Wix | website, sign-in, accounts, photos, requests |
 | Google, Facebook | sign-in, if you choose it |
-| Cloudflare | multiplayer server |
-| PostHog (USA) | statistics |
+| Cloudflare | multiplayer server, statistics |
 | GitHub | public change requests |
 
 Like any website, these services receive your IP address when you connect. Data may be processed outside your country, including in the USA. We may also disclose data when the law requires it.
@@ -147,7 +145,7 @@ Like any website, these services receive your IP address when you connect. Data 
 | Data | Period |
 | --- | --- |
 | Account, progress, cloud photos | until you delete them |
-| Statistics | `[PostHog retention period]` |
+| Statistics | 3 months |
 | Requests in our database | `[proposal: 12 months]` |
 | Requests on GitHub | until removed at your request |
 | Reports and temporary limits | up to 30 minutes after a limit starts, or until the server restarts |
@@ -183,8 +181,7 @@ We will announce important changes in the game or on this page and update the da
 | Point | Why it is open |
 | --- | --- |
 | Developer name and contact email | Both become public. Use the name shown on Google Play and an address made for this, not a work one |
-| PostHog IP setting | Events are sent with `$geoip_disable`, but PostHog still receives the IP address. Turn on “Discard client IP data” in project 829905. If it stays off, say so in the policy |
-| PostHog retention | Read the events retention window in the project settings |
+| Statistics collected before January 2027 | They are still in PostHog (project 829905). Delete them, or add PostHog and its retention period to the policy |
 | Statistics: legitimate interest or consent | The game stores a browser number without asking. EU rules may require consent for that. A lawyer should decide |
 | Requests in the CMS | They hold the original voice, picture and browser details, and no code removes them. Pick a period, then add the cleanup |
 | Voice files | The transcript replaces the link in the issue, but the public mp3 stays in Wix Media. Delete it at the same time |
