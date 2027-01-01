@@ -356,6 +356,13 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
 .touchUi #ui #cityChat.writing{position:fixed;z-index:6;left:calc(8px + var(--safeL));right:calc(8px + var(--safeR));width:auto;
   top:auto;bottom:calc(var(--kb,0px) + 8px);max-height:calc(var(--vvh,100dvh) - 16px);
   padding:8px;border-radius:18px;background:#101722f2;border:1px solid #ffffff2e;box-shadow:0 8px 32px #0007}
+/* In fullscreen the keyboard toolbar can cover the bottom of the visual
+   viewport. Reserve one row only while the keyboard is up. Keep enough room
+   for the editor, names and history when the phone rotates. */
+:fullscreen .touchUi #ui #cityChat.writing{
+  --toolbar:clamp(0px,min(var(--kb,0px),var(--vvh,100dvh) - 240px),64px);
+  bottom:calc(var(--kb,0px) + var(--toolbar) + 8px);
+  max-height:calc(var(--vvh,100dvh) - var(--toolbar) - 16px)}
 .touchUi #cityChat.writing .cityBar{width:100%;background:none;border-radius:0;flex-wrap:nowrap}
 .touchUi #cityChat.writing :is(#chatToggle,#silence,#connection){display:none!important}
 .touchUi #cityChat.writing #cityStatus{padding-left:6px;font-weight:650}

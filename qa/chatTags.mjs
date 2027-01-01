@@ -76,6 +76,20 @@ window.game={cityChat}`,{query:'qa'+(touch?'&touch=1':''),viewport:touch?{width:
         visualViewport.dispatchEvent(new Event('resize'))
       },height)
       await keyboard(420)
+      // A fullscreen phone can report the keyboard height without the
+      // accessory toolbar. Leave the entire field and Send above both.
+      const normal=await input.boundingBox()
+      await page.evaluate(()=>document.documentElement.requestFullscreen())
+      await input.fill('Зустрінемось на площі')
+      const send=page.locator('#cityChat form button:not([type=button])')
+      for(const control of [input,send]){
+        const box=await control.boundingBox()
+        assert.ok(box.y+box.height<=420-56,'keyboard toolbar covers the editor')
+      }
+      assert.ok((await log.boundingBox()).height>60)
+      await input.fill('')
+      await page.evaluate(()=>document.exitFullscreen())
+      assert.equal((await input.boundingBox()).y,normal.y)
       assert.ok(await remaining()<=1)
       await log.evaluate(e=>{e.scrollTop=50})
       await keyboard(380)
@@ -83,6 +97,7 @@ window.game={cityChat}`,{query:'qa'+(touch?'&touch=1':''),viewport:touch?{width:
       await page.setViewportSize({width:844,height:390})
       await log.evaluate(e=>{e.scrollTop=e.scrollHeight})
       await keyboard(180)
+      await page.evaluate(()=>document.documentElement.requestFullscreen())
       assert.ok(await remaining()<=1)
       assert.ok((await log.boundingBox()).height>=30)
     }
@@ -90,6 +105,7 @@ window.game={cityChat}`,{query:'qa'+(touch?'&touch=1':''),viewport:touch?{width:
     const field=await input.boundingBox(),tags=await list.boundingBox()
     assert.ok(tags.height>=40&&tags.y+tags.height<=field.y)
     assert.ok(field.y+field.height<=(touch?180:600))
+    if(touch)await page.evaluate(()=>document.exitFullscreen())
     await (touch?page.locator('#cancelChat').tap():page.keyboard.press('Escape'))
     if(!touch)await page.keyboard.press('Escape')
     assert.equal(await input.isVisible(),false)
