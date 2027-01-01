@@ -1,3 +1,5 @@
+import {cityDay} from './cityDay/mode.ts'
+import {openRoads} from './cityDay/plan.ts'
 import {along,damName,damContact} from './damba.ts'
 import {lostContact,recoverySpeed} from './trolleyContact.ts'
 import {bikeDiscs,bikeRadius,motorcycleSeed} from './motorcycle.ts'
@@ -614,7 +616,7 @@ export class Traffic {
   constructor(world:World,blocked:Blocked=()=>false){
     this.world=world;this.blocked=blocked
     const rnd=random(7831)
-    const lanes=this.lanes=world.signals?.lanes??lanesFor(world.city.roads)
+    const lanes=this.lanes=world.signals?.lanes??lanesFor(cityDay?openRoads(world.city.roads):world.city.roads)
     this.buses=new BusNetwork(world,lanes)
     this.trolleys=new BusNetwork(world,lanes,true)
     const trials=startTrials(lanes)

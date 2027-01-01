@@ -44,9 +44,9 @@ function uploadSlice(attribute:T.BufferAttribute,start:number,end:number){
 // Background walkers share the pose atlas with the close ones, so the same
 // person keeps the same step across the switch. All of them, clothes and
 // hair included, are one draw call. `pose` adds the atlas lookup.
-export function farCrowd(pose:(m:T.MeshStandardMaterial|T.MeshDepthMaterial)=>void){
+export function farCrowd(pose:(m:T.MeshStandardMaterial|T.MeshDepthMaterial)=>void,room=crowdRoom){
   const g=farFigure()
-  const pool=(size:number)=>new T.InstancedBufferAttribute(new Float32Array(size*crowdRoom),size).setUsage(T.DynamicDrawUsage)
+  const pool=(size:number)=>new T.InstancedBufferAttribute(new Float32Array(size*room),size).setUsage(T.DynamicDrawUsage)
   const phase=pool(4),slope=pool(4),top=pool(4),legs=pool(4),hair=pool(4)
   g.setAttribute('stepPhase',phase);g.setAttribute('walkSlope',slope)
   g.setAttribute('dyeTop',top);g.setAttribute('dyeLegs',legs);g.setAttribute('dyeHair',hair)
@@ -80,7 +80,7 @@ export function farCrowd(pose:(m:T.MeshStandardMaterial|T.MeshDepthMaterial)=>vo
     `)
     s.fragmentShader='varying vec3 dye;varying vec2 cuff;flat varying vec3 bareDye;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb=cuff.x<cuff.y?bareDye:dye;')
   }
-  const mesh=new T.InstancedMesh(g,material,crowdRoom)
+  const mesh=new T.InstancedMesh(g,material,room)
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
   pose(depth)

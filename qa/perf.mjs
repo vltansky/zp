@@ -2,7 +2,7 @@
 // and records draw calls, triangles, scene size, shadow casters and the
 // split of CPU time between simulation and renderer.render for fixed poses.
 // Software rasterisation makes absolute FPS meaningless; compare runs only.
-//   node qa/perf.mjs <label> [--frames 16] [--shots dir] [--only id,id] [--profile id] [--retina] [--check] [--gpu-sync]
+//   node qa/perf.mjs <label> [--frames 16] [--shots dir] [--only id,id] [--profile id] [--retina] [--check] [--gpu-sync] [--fair] [--spots fair]
 import {launch,settle,loadGame,rendererInfo} from './harness.mjs'
 import {mkdir,writeFile,readFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
@@ -32,7 +32,16 @@ const retinaViews=[
   {id:'drive-med',place:'april',quality:1,drive:true,step:1.5,note:'Drive along Sobornyi from april (med)'},
   {id:'drive-high',place:'april',quality:2,drive:true,step:1.5,note:'Drive along Sobornyi from april (high)'},
 ]
-const views=(retina?retinaViews:[
+// City Day fair on the embankment. --spots fair looks at the same spots on an
+// ordinary day, --fair opens the fair there.
+const fair=args.includes('--fair')
+const fairViews=[
+  {id:'fair-stalls',x:-650,z:1400.5,yaw:.3,pitch:-.08,fov:60,quality:1,note:'Fair stalls'},
+  {id:'fair-walk',x:-676,z:1383,yaw:2.12,pitch:.02,fov:60,quality:1,note:'Fair, along the road (med)'},
+  {id:'fair-walk-high',x:-676,z:1383,yaw:2.12,pitch:.02,fov:60,quality:2,note:'Fair, along the road (high)'},
+  {id:'fair-stage',x:-601,z:1437,yaw:-2.67,pitch:.06,fov:55,quality:1,note:'Crowd at the fair stage'},
+  {id:'fair-grill',x:-741.5,z:1345.5,yaw:-2.3,pitch:-.2,fov:50,quality:1,note:'Grill smoke and the cafe'}]
+const views=(fair||opt('spots')==='fair'?fairViews:retina?retinaViews:[
   ...(args.includes('--skyline')?[
     {id:'dam',x:3307.929,z:2099.18,yaw:-.95,pitch:.061,fov:21,note:'Damba looking uphill'},
     {id:'shoreWest',x:-1080,z:914,yaw:.82,pitch:.18,fov:36,note:'12 April Street 78 from the waterfront'},
@@ -100,7 +109,7 @@ try{
   },!retina||gpuSync)
   const t0=Date.now()
   page.setDefaultNavigationTimeout(300000)
-  await loadGame(page,{file:html,query:(frozen?'qa&reference':'qa')+(taa?'&taa':''),frames:false,waitUntil:'load'})
+  await loadGame(page,{file:html,query:(frozen?'qa&reference':'qa')+(taa?'&taa':'')+(fair?'&fair':''),frames:false,waitUntil:'load'})
   const loaded=Date.now()-t0
   // A loaded host can take minutes to compile the first frame; page errors
   // are printed so a crash is not mistaken for slowness.

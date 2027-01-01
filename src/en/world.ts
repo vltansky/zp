@@ -70,6 +70,8 @@ export default {
   'Хуртовина':'Blizzard',
   'Літо':'Summer',
   'Зима':'Winter',
+  'Ярмарок на День міста':'City Day fair',
+  'Піти з ярмарку':'Leave the fair',
   'Рух і керування':'Move and steer',
   'Рух стрілками':'Move with arrows',
   'Стрибок (тримай — вище), у повітрі ще раз, на паркан — перелізти, або ручник':'Jump (hold for higher), once more in the air, climb over a fence, or handbrake',

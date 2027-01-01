@@ -106,6 +106,8 @@ export class FootTraffic{
   // People a running game stages itself. The crowd draws them first, but
   // nothing here moves, retires or shares them with other players.
   readonly cast:Person[]=[]
+  // A mass of people staged at an event and too far for a close figure.
+  readonly throng:Person[]=[]
   guests:readonly Guest[]=[]
   private world:World
   private blocked:Blocked
