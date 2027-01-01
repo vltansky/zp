@@ -62,6 +62,8 @@ export async function initialSpawn():Promise<{home?:Home;choice?:SpawnChoice}>{
     const session=await opening
     if(session){
       if(session.member!==saveScope)return {}
+      // A confirmed member without a profile has no authoritative cloud values yet.
+      if(!session.profile)return local()
       restoreSpawnChoice(saveScope,session.profile?.spawn)
       restoreHome(saveScope,session.profile?.home)
       restoreVisit(saveScope,session.profile?.last)
