@@ -35,9 +35,6 @@ export type Start={
   /** Open the city map on arrival. */
   map?:boolean
 }
-/** Two starts of one key put the player on the same spot. */
-export const sameStart=(a:Start,b:Start)=>spotOf(a)===spotOf(b)
-const spotOf=({at,own,last}:Start)=>JSON.stringify([at?.p,own,last&&[last.p,last.yaw,last.foot]])
 export type Lobby={
   /** The start of this visit. An empty one is the usual start on the avenue. */
   place:Promise<Start>
