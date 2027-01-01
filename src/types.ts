@@ -17,7 +17,7 @@ export interface Road {
 export interface Area {gradedChannel?:boolean;woodedShore?:boolean;id?:number;use?:'platform'|'footway'|'forecourt';surface?:string;parking?:Lot;type:string;p:Point[]; holes?:Point[][]}
 export interface StopFeatures {shelter?:boolean;bench?:boolean;bin?:boolean;trolleybus?:boolean;lit?:boolean;surface?:string;board?:'timetable'|'realtime'|'no'}
 export interface Seat {seats?:number;backrest?:boolean;armrest?:boolean;bin?:boolean;material?:'wood';forged?:boolean;iron?:boolean;binEnd?:1|-1}
-export interface Item {type:string;basin?:{way?:number;relation?:number;ring:Point[]};seat?:Seat;retail?:string;fascia?:{width:number;tone:number;design?:'lowPrices153'|'lowPrices149'|'discount149'};stop?:StopFeatures;p:Point;name?:string;angle?:number;node?:number;crossing?:string;markings?:string;signals?:string}
+export interface Item {type:string;basin?:{way?:number;relation?:number;ring:Point[]};seat?:Seat;retail?:string;fascia?:{width:number;tone:number;ink?:number;design?:'lowPrices153'|'lowPrices149'|'discount149'};stop?:StopFeatures;p:Point;name?:string;angle?:number;node?:number;crossing?:string;markings?:string;signals?:string}
 // Grounds mapped without a building tag (OSM way or relation, e.g. 'w154388619').
 export interface Campus {id:string;type:string;p:Point[];name?:string}
 export interface Place {id:string;name:string;current:string;p:Point;target:Point;way?:number;note:string}
