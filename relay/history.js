@@ -67,24 +67,32 @@ export class ChatHistory{
       city INTEGER NOT NULL,room TEXT NOT NULL,name TEXT NOT NULL,nick TEXT,text TEXT NOT NULL)`)
     const have=new Set(this.sql.exec('PRAGMA table_info(messages)').toArray().map(c=>c.name))
     for(const name of added)if(!have.has(name))this.sql.exec('ALTER TABLE messages ADD COLUMN '+name+' REAL')
+    // Kept apart from messages so reading the chat does not return the sender's HMAC. Never a raw address.
+    this.sql.exec('CREATE TABLE IF NOT EXISTS senders(id INTEGER PRIMARY KEY,source TEXT NOT NULL)')
   }
   async fetch(request){
     if(request.method==='POST'){
-      const {at,city,room,name,nick,text,x,y,z,yaw,pitch}=await request.json()
+      const {at,city,room,name,nick,text,x,y,z,yaw,pitch,source}=await request.json()
       this.sql.exec('INSERT INTO messages(at,city,room,name,nick,text,x,y,z,yaw,pitch) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
         at,city,room,name,nick??null,text,x??null,y??null,z??null,yaw??null,pitch??null)
+      if(typeof source==='string'&&/^[0-9a-f]{32}$/.test(source))
+        this.sql.exec('INSERT INTO senders(id,source) SELECT last_insert_rowid(),?',source)
       return json({ok:true},201)
     }
     if(request.method==='PUT'){
       // Owner moderation: forget one message by id, or a player's messages (by guest name or nick).
       const op=await request.json()
+      if(op.op==='sender')return json({ok:true,rows:this.sql.exec('SELECT m.id,m.city,m.name,m.nick,s.source FROM messages m LEFT JOIN senders s ON s.id=m.id WHERE m.id=?',op.id).toArray()})
       let rows
       if(op.op==='delete')rows=this.sql.exec('SELECT id,at,name,nick,text FROM messages WHERE id=?',op.id).toArray()
       else{
         const since=op.since??0
         rows=this.sql.exec('SELECT id,at,name,nick,text FROM messages WHERE (lower(name)=lower(?) OR lower(nick)=lower(?)) AND at>=? ORDER BY id',op.name,op.name,since).toArray()
       }
-      for(const r of rows)this.sql.exec('DELETE FROM messages WHERE id=?',r.id)
+      for(const r of rows){
+        this.sql.exec('DELETE FROM messages WHERE id=?',r.id)
+        this.sql.exec('DELETE FROM senders WHERE id=?',r.id)
+      }
       return json({ok:true,rows})
     }
     // Oldest first. Pass next back as ?after= until it is null.

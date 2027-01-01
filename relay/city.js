@@ -14,6 +14,7 @@ import {changeRequests,path} from './requests.js'
 import {chatHistory,chatLocation,historyPath,record} from './history.js'
 import {modPaths,moderate} from './mod.js'
 import {recall} from './memory.js'
+import {defaultWatch,watched} from './watch.js'
 export {Requests} from './requests.js'
 export {ChatHistory} from './history.js'
 export {CityMemory} from './memory.js'
@@ -122,6 +123,8 @@ export class City {
   city=1
   serial=0
   reports=reports()
+  watch=defaultWatch
+  watchRevision=0
   // Sources an admin silenced. Applied when they return, not to others already here.
   mutes=new Map()
   pickSpawn=spawnPicker()
@@ -148,6 +151,20 @@ export class City {
       this.serial=Math.max(this.serial,Number(name.split(' ')[1])||0)
     }
     for(const {act,source,until} of penalties)this.apply(act,source,until)
+    if(memory.past.watch){this.watch=memory.past.watch;this.watchRevision=memory.past.revision??0}
+  }
+  setWatch(watch,revision){
+    if(revision<this.watchRevision)return 0
+    this.watch=watch
+    this.watchRevision=revision
+    let changed=0
+    for(const q of this.peers.values())if(q.pose?.nick&&watched(this.watch,'nick',q.pose.nick)){
+      delete q.pose.nick
+      q.raw=JSON.stringify({...q.pose,name:q.name})
+      q.fresh=q.stale=true
+      changed++
+    }
+    return changed
   }
   apply(act,source,until){
     if(act==='mute')this.mutes.set(source,until)
@@ -155,7 +172,7 @@ export class City {
   }
   punish(act,source,now,until=now+banTime){
     this.apply(act,source,until)
-    void this.memory?.save({op:'penalty',act,source,until})
+    return this.memory?.save({op:'penalty',act,source,until})
   }
   forget(key){
     this.names.delete(key)
@@ -356,7 +373,7 @@ export class City {
       // A jump overwritten before the tick must still make receivers snap.
       const jump=event.jump||p.fresh&&p.pose.jump
       p.seq=event.seq
-      if(!this.chat||p.quiet>now||p.nonick>now||event.nick&&(blockedChat(event.nick)||this.env.ZP_LUNA_API_KEY&&!approvedNick(this.env,p,event.nick,now,allow)))delete event.nick
+      if(!this.chat||p.quiet>now||p.nonick>now||event.nick&&(blockedChat(event.nick)||watched(this.watch,'nick',event.nick)||this.env.ZP_LUNA_API_KEY&&!approvedNick(this.env,p,event.nick,now,allow)))delete event.nick
       // Bound the claimed normal impulse by recent displacement. Never use
       // the jump to a map destination as evidence of driving speed.
       if(p.pose&&!event.jump&&now-p.sample<1500){
@@ -445,10 +462,11 @@ export class City {
       if(p.pendingChat.get(event.id)!==event.text)this.send(socket,JSON.stringify({type:'reject',id:event.id}))
     }else if(!this.chat||event.id<=p.id||!allow(p.chats,3,5000)){
       this.send(socket,JSON.stringify({type:'reject',id:event.id}))
-    }else if(blockedChat(event.text)||sharesContact(event.text)){
+    }else if(blockedChat(event.text)||sharesContact(event.text)||watched(this.watch,'text',event.text)){
       this.send(socket,JSON.stringify({type:'reject',id:event.id,reason:'moderation'}))
     }else{
       const publish=()=>{
+        if(watched(this.watch,'text',event.text))return this.send(socket,JSON.stringify({type:'reject',id:event.id,reason:'moderation'}))
         p.id=event.id
         p.lastText=event.text
         ;(p.said??=[]).push(now)
@@ -457,7 +475,7 @@ export class City {
         if(this.recent.length>500)this.recent.shift()
         const {view,...message}=event
         this.broadcast({...message,name:p.name})
-        void record(this.env,{at:now,city:this.city,room:this.roomId,name:p.name,nick:p.pose?.nick,text:event.text,...chatLocation(view,p.pose)})
+        void record(this.env,{at:now,city:this.city,room:this.roomId,name:p.name,...this.memory&&p.source&&p.source!==p.address&&{source:p.source},nick:p.pose?.nick,text:event.text,...chatLocation(view,p.pose)})
       }
       if(this.env.ZP_LUNA_API_KEY)return reviewChat(this,socket,p,event,publish)
       publish()
@@ -479,6 +497,21 @@ export class City {
   // The owner's moderation (relay/mod.js). Addresses stay inside the relay.
   ownerMod(op){
     const now=Date.now(),players=[...this.peers]
+    if(op.op==='watch')return {city:this.city,changed:this.setWatch(op.watch,op.revision)}
+    if(op.op==='sentence-source'){
+      if(!this.memory)throw new Error('city '+this.city+' has no saved address key')
+      const hit=players.filter(([,p])=>p.source===op.source)
+      const saved=this.punish(op.act,op.source,now,op.until)
+      for(const [s,q] of hit){
+        if(op.act==='ban')this.drop(s,'banned',4005)
+        else{
+          q.quiet=op.until
+          if(q.pose?.nick){delete q.pose.nick;q.raw=JSON.stringify({...q.pose,name:q.name});q.fresh=q.stale=true}
+          this.send(s,JSON.stringify({type:'muted'}))
+        }
+      }
+      return Promise.resolve(saved).then(()=>({city:this.city,hit:hit.map(([,p])=>p.name),changed:true}))
+    }
     if(op.op==='erase'){
       // Recent messages live here only so a purge by nick finds the guest name behind it.
       const gone=m=>op.items.some(i=>i.name===m.name&&i.text===m.text)||op.names.some(n=>n.toLowerCase()===m.name.toLowerCase()||typeof m.nick==='string'&&n.toLowerCase()===m.nick.toLowerCase())
