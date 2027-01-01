@@ -98,6 +98,17 @@ test('an abandoned load reports its last milestone once, and a finished load nev
   assert.deepEqual(events,[{event:'zp_leave',stage:'city',percent:40,starter:0,graphics:'normal',retry:0,files_ms:8000,hidden_ms:0,waited_ms:8000}])
 })
 
+test('a reload for another season or language is no abandoned load',()=>{
+  const events:any[]=[]
+  const load=loadingMeter((event,data)=>events.push({event,...data}))
+  load.at('city',40,0,1000)
+  load.navigating()
+  load.leave(5000)
+  assert.deepEqual(events,[])
+  const source=readFileSync('src/season.ts','utf8')+readFileSync('src/i18n.ts','utf8')
+  assert.equal(source.match(/telemetry\?\.navigating\(\)\n\s*(const url|url\.hash)/g)?.length,4,'each switch says so right before it leaves')
+})
+
 test('a load says how long each step was on screen and keeps background time apart',()=>{
   const events:any[]=[]
   const load=loadingMeter((event,data)=>events.push({event,...data}))

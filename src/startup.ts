@@ -19,7 +19,7 @@ export const startup:{
 }={began:0}
 // Track two independent milestones: a drivable street, then the full city.
 // Asset completion and scene preparation have fixed weights, never a timer.
-let previous=-1,stage:typeof startup.stage
+let previous=-1,shown=-1,stage:typeof startup.stage
 let returning:AbortController|undefined
 let hintTimer:number|undefined,slowTimer:number|undefined,stalledTimer:number|undefined
 
@@ -86,7 +86,7 @@ function warnStalled(meter:HTMLElement){
 }
 
 function showCityProgress(meter:HTMLElement){
-  if(stage==='city')meter.textContent=tr('Завантаження міста ')+previous+'%'
+  if(stage==='city')meter.textContent=tr('Завантаження міста ')+shown+'%'
 }
 
 const drawing=92
@@ -158,20 +158,25 @@ export function mapBytes(){
   if(document.querySelector('.loadTrack small'))watchWait()
 }
 
-export function progress(n:number){
+// n is the step statistics count time under. The screen may show a finer value
+// within the step, and never goes back.
+export function progress(n:number,screen=n){
   if(stage!==startup.stage){
-    stage=startup.stage;previous=-1
+    stage=startup.stage;previous=shown=-1
   }
-  if(n<=previous)return
-  previous=n
-  telemetry?.loading(stage??'city',n,startup.began)
-  watchWait()
-  window.zpArrival?.progress(n)
+  if(n>previous){
+    previous=n
+    telemetry?.loading(stage??'city',n,startup.began)
+    watchWait()
+  }
+  if(screen<=shown)return
+  shown=screen
+  window.zpArrival?.progress(screen)
   const label=document.querySelector('.loadTrack span')
   if(label){
-    label.textContent=n+'%'
-    showStep(label.parentElement!,n)
-    document.getElementById('loading')?.style.setProperty('--progress',n+'%')
+    label.textContent=screen+'%'
+    showStep(label.parentElement!,screen)
+    document.getElementById('loading')?.style.setProperty('--progress',screen+'%')
   }else{
     const city=document.getElementById('cityProgress')
     if(city)showCityProgress(city)

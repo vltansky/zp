@@ -106,6 +106,9 @@ export function loadingMeter(send:Send){
     boot(low:boolean,reloaded:boolean){graphics=low?'low':'normal';retry=Number(reloaded)},
     street(){starter=1;send('zp_street',{graphics,retry})},
     ready(){done=true;stage='ready'},
+    // The game itself reloads the page for another season or language. The new page
+    // is the same visit going on, so this one is not an abandoned load.
+    navigating(){done=true},
     leave(now:number){
       const times=steps(now)
       away=true
@@ -575,7 +578,7 @@ function connect(){
       if(step==='fail')fault('account',undefined,'',(way+' '+reason).trim())
     },
     match:(data:Record<string,string|number>)=>send('zp_match',data),lag,ping:check,pong,connection,
-    loading:stage,street:loading.street,boot:loading.boot,holding:loading.holding,used:usage.used,mission:missionMeter(send),
+    loading:stage,street:loading.street,boot:loading.boot,holding:loading.holding,navigating:loading.navigating,used:usage.used,mission:missionMeter(send),
     killed:(stage:string,seconds:number,sure:boolean,low:boolean)=>send('zp_killed',{stage,seconds,sure:Number(sure),graphics:low?'low':'normal'}),
     ready(began=0){
       const now=performance.now(),times=loading.steps(now)

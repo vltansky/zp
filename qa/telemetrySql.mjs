@@ -222,9 +222,13 @@ GROUP BY minute
 HAVING disconnects >= 10
 ORDER BY minute DESC
 LIMIT 100`},
-  funnel:{about:'load funnel by build and device: opens, reached the city, first move, active for a minute',sql:hours=>`SELECT ${open('build')} AS build, ${open('device')} AS device, ${open('os')} AS os,
-  ${opens} AS opens, ${city} AS reached_city, ${count(is('zp_first_move'))} AS first_move, ${count(is('zp_active60'))} AS active60,
-  round(100*${city}/${opens},1) AS reached_pct, round(100*${count(is('zp_first_move'))}/${city},1) AS moved_pct
+  // Hidden and prerendered pages open without anyone looking, so visible_opens counts shown='visible' only.
+  funnel:{about:'load funnel by build and device: all and visible opens, reached the city, first move, active minute',sql:hours=>`SELECT ${open('build')} AS build, ${open('device')} AS device, ${open('os')} AS os,
+  ${opens} AS opens, sumIf(${rows}*(1+${open('repeats')}),${is('zp_open')} AND ${open('shown')}='visible') AS visible_opens,
+  ${city} AS reached_city, ${count(is('zp_first_move'))} AS first_move, ${count(is('zp_active60'))} AS active60,
+  round(100*${city}/${opens},1) AS reached_pct,
+  round(100*${city}/if(sumIf(${rows}*(1+${open('repeats')}),${is('zp_open')} AND ${open('shown')}='visible')>0,sumIf(${rows}*(1+${open('repeats')}),${is('zp_open')} AND ${open('shown')}='visible'),1.0),1) AS visible_pct,
+  round(100*${count(is('zp_first_move'))}/if(${city}>0,${city},1),1) AS moved_pct
 ${from(hours,['zp_open','zp_ready','zp_first_move','zp_active60'])}
 GROUP BY build, device, os
 HAVING opens > 0
