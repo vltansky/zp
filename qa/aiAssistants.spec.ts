@@ -1,5 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {existsSync} from 'node:fs'
 import {chatLink,issueFromRequest,maxLink,promptFor} from '../src/aiAssistants.ts'
 import {spot} from '../src/changeRequests.ts'
 
@@ -44,4 +45,12 @@ test('the prompt sends the change with its code and asks for no account',()=>{
   assert.doesNotMatch(promptFor({text:'Лавка'},code),/issues\?q=/)
   // A relay answers with a row number, which finds nothing on GitHub.
   for(const other of [7,undefined,'7',id+' x'])assert.equal(issueFromRequest(other),undefined)
+})
+
+test('the prompt sends ChatGPT to the repository skills and to real sources before it builds',()=>{
+  const prompt=promptFor({text:'Лавка',place},code),skills=prompt.match(/skills\/[\w-]+\/SKILL\.md/g)!
+  assert.deepEqual(skills,['skills/zp-place/SKILL.md','skills/zp-city/SKILL.md'])
+  for(const skill of skills)assert.ok(existsSync(new URL('../'+skill,import.meta.url)),skill)
+  assert.match(prompt,/real photos[^\n]*OpenStreetMap[^\n]*never put them/)
+  assert.ok(prompt.indexOf('OpenStreetMap')<prompt.indexOf('pnpm check'))
 })

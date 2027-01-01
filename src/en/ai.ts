@@ -11,7 +11,6 @@ export default {
   'Текст для ChatGPT':'Message for ChatGPT',
   'Обліковий запис GitHub не потрібен: ChatGPT надішле зміну сам.':'No GitHub account needed: ChatGPT sends the change itself.',
   'Готуємо текст…':'Preparing the message…',
-  'Спробувати ще раз':'Try again',
   'Зараз не вдається прийняти зміну. Спробуйте пізніше.':'Changes can’t be accepted right now. Try again later.',
   'Докладніше':'Learn more',
   'Не вдалося скопіювати. Текст виділено: скопіюйте його вручну.':'Could not copy. The message is selected: copy it by hand.',
