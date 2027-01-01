@@ -1,3 +1,4 @@
+import {withCharivnaParking} from './charivnaParking.ts'
 import type {City,Item,Point,Road} from '../../types.ts'
 import type {MapDetail,PlayUnit} from '../../mapDetail.ts'
 import {panelCentre} from '../../labourRecreationPlan.ts'
@@ -39,7 +40,7 @@ const doorWalks:Road[]=[
 ]
 
 export function rememberedYards(city:City){
-  city=withSkelnaParking(practiceCourse(city))
+  city=withCharivnaParking(withSkelnaParking(practiceCourse(city)))
   const additions:MapDetail[]=[]
   // The August 2016 panoramas on 12 Квітня replace the recalled railing by
   // 173 with low concrete walls on both sides of the yard drive, issue #192.
