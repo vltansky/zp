@@ -1,3 +1,4 @@
+import {withBaburkaSports} from './baburkaSports.ts'
 import {arcade,height as arcadeHeight,paving} from '../entrances/istorychnaArcade.ts'
 import {withPeremohy24} from './peremohy24.ts'
 import {withMetaBank} from './metaBank.ts'
@@ -80,6 +81,7 @@ const tower:Building={
 }
 
 export function withSingleStoreyServices(city:City):City{
+  city=withBaburkaSports(city)
   city=withIstorychna22(city)
   city=withFontan(city)
   city=withMetaBank(city)
