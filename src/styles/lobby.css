@@ -174,3 +174,36 @@
 [data-lobby=garage] #lobby>.go{width:160px;height:52px;bottom:14px}
 }
 @media(prefers-reduced-motion:reduce){#lobby *,#lobby *::before,#lobby *::after{transition:none!important}}
+
+/* Season and weather: one button, one panel, and what falls over the pictures. */
+#lobby .sky{position:relative;order:-1}
+#lobby .sky button{display:flex;align-items:center;gap:9px;min-height:44px;border:0;border-radius:10px;background:none;color:#fff;font:600 14px/1 system-ui;text-shadow:none;white-space:nowrap}
+#lobby .sky svg{flex:none;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#lobby .sky .skyNow{padding:0 14px;border-radius:12px;background:#10131899}
+#lobby .sky .skyNow:hover{background:#101318d9}
+#lobby .skyNow::after{content:"";width:6px;height:6px;margin-top:-4px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#lobby .skyPanel{position:absolute;z-index:1;top:calc(100% + 6px);right:0;width:240px;padding:6px;border-radius:14px;background:#171a20;box-shadow:0 12px 32px #0006}
+#lobby .skyPanel[hidden]{display:none}
+#lobby .seasons{display:flex;margin-bottom:6px;padding:3px;border-radius:11px;background:#ffffff14}
+#lobby .seasons button{flex:1;justify-content:center;min-height:42px}
+#lobby .seasons [aria-pressed=true]{background:#fff;color:#14171d}
+#lobby .weathers button{justify-content:flex-start;width:100%;padding:0 12px;font-size:15px}
+#lobby .weathers button:hover{background:#ffffff14}
+#lobby .weathers [aria-pressed=true]{background:#ffffff1f}
+#lobby .falling{position:absolute;z-index:0;inset:0;overflow:hidden;pointer-events:none}
+#lobby:is([data-sky$=Overcast],[data-sky$=Rain],[data-sky$=Storm]) .falling{background:#5a667026}
+#lobby[data-sky$=Storm] .falling{background:#3b455080}
+#lobby[data-sky$=Mist] .falling{background:linear-gradient(#c5ccd299,#c5ccd24d)}
+#lobby:is([data-sky$=Rain],[data-sky$=Storm]) .falling::before,#lobby:is([data-sky$=Rain],[data-sky$=Storm]) .falling::after{content:"";position:absolute;inset:-260px 0 0 -260px;animation:lobbyFall 9s linear infinite}
+#lobby[data-sky^=winter] .falling::before{background:radial-gradient(circle at 30px 40px,#fff 2px,#fff0 3.5px),radial-gradient(circle at 150px 90px,#ffffffd9 2.5px,#fff0 4px),radial-gradient(circle at 90px 200px,#fff 1.5px,#fff0 3px),radial-gradient(circle at 225px 170px,#ffffffd9 2px,#fff0 3px),radial-gradient(circle at 200px 24px,#fff 1.5px,#fff0 2.5px),radial-gradient(circle at 48px 128px,#ffffffd9 1.5px,#fff0 2.5px),radial-gradient(circle at 168px 236px,#fff 2px,#fff0 3.5px);background-size:260px 260px}
+#lobby[data-sky^=winter] .falling::after{background:radial-gradient(circle at 60px 20px,#ffffffb3 1px,#fff0 2px),radial-gradient(circle at 10px 110px,#ffffffb3 1.5px,#fff0 2.5px),radial-gradient(circle at 110px 70px,#ffffffb3 1px,#fff0 2px);background-size:130px 130px;animation-duration:14s}
+#lobby[data-sky=winterStorm] .falling::before{animation-duration:2.2s}
+#lobby[data-sky=winterStorm] .falling::after{animation-duration:3.4s}
+#lobby[data-sky^=summer] .falling::before{background:repeating-linear-gradient(100deg,#fff0 0 24px,#ffffff40 24px 25px,#fff0 25px 65px);-webkit-mask:repeating-linear-gradient(#000 0 34px,#0000 34px 130px);mask:repeating-linear-gradient(#000 0 34px,#0000 34px 130px);animation-duration:.7s}
+#lobby[data-sky^=summer] .falling::after{display:none}
+@keyframes lobbyFall{to{transform:translate3d(130px,260px,0)}}
+@media(orientation:portrait){
+#lobby .tools{flex-wrap:wrap;justify-content:flex-end;max-width:190px}
+#lobby .sky{order:1}
+#lobby .sky .skyNow{padding:0 12px;font-size:13px}
+}

@@ -11,7 +11,8 @@ import {commitName,savedNick} from './playerProfile.ts'
 import {colours,coloursKey,factory,readColours} from './palette.ts'
 import {accountsEnabled,chosenCarKey,hostedAccounts,playerStore,saveScope} from './playerSave.ts'
 import {rides,type Ride} from './rides.ts'
-import {season} from './season.ts'
+import {season,switchSeason,winter} from './season.ts'
+import {icon} from './controlIcons.ts'
 import {vipCar} from './carChoice.ts'
 import {driveNote,locked,vipNote,watchVip} from './vipCars.ts'
 import {savedSpawnChoice,saveSpawnChoice,type SpawnChoice} from './spawnChoice.ts'
@@ -21,7 +22,7 @@ import type {Place,Point} from './types.ts'
 // The start lobby: pick a place, then a car and its colour, while the city loads
 // behind the pictures. Nothing here needs Three.js, so it answers at once. The
 // car itself is drawn by a worker, see carStage.ts.
-type Pick={car:number;colour:number;nick:string;ride?:Ride}
+type Pick={car:number;colour:number;nick:string;ride?:Ride;weather:string}
 type Start={
   /** The pose of a picture. */
   at?:Place
@@ -70,6 +71,10 @@ const groups:readonly {title:string;kinds:readonly (number|Ride)[]}[]=[
 ]
 // The quick places of the game's own start picker.
 const quick:readonly (readonly [id:string,name:string])[]=[['festival',tr('Площа Фестивальна')],['damba',tr('Дамба')],['station',tr('Запоріжжя I')]]
+// The weather of the pause menu, under the same names. The first is how the season opens.
+const weathers:readonly (readonly [id:string,pic:string,name:string])[]=winter
+  ?[['Rain','snow',tr('Снігопад')],['Clear','sun',tr('Ясно')],['Overcast','cloud',tr('Хмарно')],['Mist','mist',tr('Туман')],['Storm','snow',tr('Хуртовина')]]
+  :[['Clear','sun',tr('Ясно')],['Overcast','cloud',tr('Хмарно')],['Rain','rain',tr('Дощ')],['Mist','mist',tr('Туман')],['Storm','storm',tr('Гроза')]]
 const placeKey='zp-lobby-place',rideKey='zp-lobby-ride'
 const picture=(name:string)=>'/zp/lobby/'+name+'.webp'
 const read=<T>(get:()=>T)=>{try{return get()}catch{return undefined/* Storage may be blocked. */}}
@@ -90,7 +95,8 @@ export function openLobby(tips:()=>void):Lobby{
   choice=kept()
   let open=panels.findIndex(p=>p.id===read(()=>localStorage.getItem(placeKey)))
   if(open<0||open===own&&!choice)open=choice?own:0
-  let stopCounting=()=>{},settleServer=()=>{}
+  let stopCounting=()=>{},settleServer=()=>{},stopSky=()=>{}
+  let weather=weathers[0]
 
   function element<K extends keyof HTMLElementTagNameMap>(parent:Element,tag:K,className='',text=''){
     const e=document.createElement(tag)
@@ -206,6 +212,48 @@ export function openLobby(tips:()=>void):Lobby{
     panel.opened()
   }
 
+  // Season and weather in one button. The weather only changes what falls over the
+  // pictures and travels with the start. The season is fixed per page, so it opens the lobby again.
+  function skyPicker(parent:Element){
+    const box=element(parent,'div','sky')
+    const open=button(box,'skyNow','',()=>toggle(panel.hidden===true)),panel=element(box,'div','skyPanel')
+    const seasons=element(panel,'div','seasons'),list=element(panel,'div','weathers')
+    panel.hidden=true
+    seasons.role=list.role='group'
+    seasons.ariaLabel=tr('Сезон')
+    list.ariaLabel=tr('Погода')
+    function toggle(show:boolean){
+      panel.hidden=!show
+      open.setAttribute('aria-expanded',String(show))
+    }
+    for(const [id,name] of [['winter',tr('Зима')],['summer',tr('Літо')]] as const)
+      button(seasons,'',name,()=>{
+        read(()=>sessionStorage.setItem('zp-lobby','1'))
+        switchSeason(id)
+      }).setAttribute('aria-pressed',String(id===season))
+    const items=weathers.map(w=>{
+      const b=button(list,'','',()=>{weather=w;draw()})
+      b.innerHTML=icon(w[1])
+      b.append(w[2])
+      return b
+    })
+    function draw(){
+      open.innerHTML=icon(weather[1])
+      element(open,'span','',(winter?tr('Зима'):tr('Літо'))+', '+weather[2].toLowerCase())
+      items.forEach((b,i)=>b.setAttribute('aria-pressed',String(weathers[i]===weather)))
+      root.dataset.sky=season+weather[0]
+    }
+    box.onkeydown=e=>{
+      if(e.key==='Escape'&&!panel.hidden){toggle(false);open.focus()}
+      e.stopPropagation()
+    }
+    const outside=(e:Event)=>{if(!box.contains(e.target as Node))toggle(false)}
+    document.addEventListener('pointerdown',outside)
+    stopSky=()=>document.removeEventListener('pointerdown',outside)
+    toggle(false)
+    draw()
+  }
+
   function places(){
     phase('place')
     const head=element(root,'header')
@@ -220,7 +268,9 @@ export function openLobby(tips:()=>void):Lobby{
       b.dataset.short=short
       b.setAttribute('aria-pressed',String((id==='en')===english))
     }
+    skyPicker(tools)
     const row=element(root,'div','places')
+    element(root,'div','falling')
     const items=panels.map((p,i)=>{
       const item=element(row,'section')
       item.style.backgroundImage=`url(${picture(p.id+'-'+season)})`
@@ -289,7 +339,7 @@ export function openLobby(tips:()=>void):Lobby{
       read(()=>localStorage.setItem(placeKey,panel.id))
       read(()=>sessionStorage.setItem('zp-solo',solo?'1':'0'))
       if(!solo)settleServer()
-      stopCounting()
+      stopCounting();stopSky()
       settlePlace(open===own?ownStart():{at:panel.at&&{id:panel.id,name:panel.title,current:panel.title,note:'',p:panel.at[0],target:panel.at[1]}})
       garage()
     }
@@ -390,7 +440,7 @@ export function openLobby(tips:()=>void):Lobby{
       else delete all[factory[car][0]]
       read(()=>localStorage.setItem(coloursKey,JSON.stringify(all)))
       read(()=>localStorage.setItem(rideKey,ride??''))
-      const pick={car,colour,ride,nick:commitName(nick).nick}
+      const pick={car,colour,ride,nick:commitName(nick).nick,weather:weather[0]}
       left=true
       meter.disconnect()
       watching.abort()

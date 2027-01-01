@@ -1383,6 +1383,7 @@ async function start(){
         entered=true
         ui.takeCar(pick.car,pick.colour)
         ui.setNick(pick.nick)
+        ui.setWeather(pick.weather)
         ride=pick.ride
         // City transport arrives with the traffic. On phones that is after the opening.
         if(ride)await rideOff()

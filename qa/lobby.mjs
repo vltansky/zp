@@ -12,7 +12,9 @@ const cases={
   // A relay before /cities: no number, no servers, the usual shared city.
   older:{...desktop,festival:true},
   servers:{...desktop,counts:[200,64,0,7,0,0,0,0,0,9],pick:'Сервер 4',wants:'4'},
-  default:{...phone,counts:[200,64,0,0,0,0,0,0,0,0],wants:'2',ride:'Лелека'},
+  default:{...phone,counts:[200,64,0,0,0,0,0,0,0,0],wants:'2',ride:'Лелека',sky:true,
+    // The second page of a visit comes from the service worker, which would bring the real relay back.
+    serviceWorkers:'block'},
   iphone:{...phone,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1',flat:true},
   oldIphone:{...phone,strip:true},
   // Less motion removes the flight, never the choice of place and transport.
@@ -22,7 +24,7 @@ const cases={
 const server=await previewServer()
 try{
   await withBrowser(async browser=>{
-    for(const [name,{counts,pick,wants,ride,festival,strip:old,flat,...context}] of Object.entries(cases)){
+    for(const [name,{counts,pick,wants,ride,festival,strip:old,flat,sky,...context}] of Object.entries(cases)){
       if(only&&!only.split(',').includes(name))continue
       const sockets=[]
       const {page,errors}=await openGame(browser,{...visitor,init:old?[visitor.init,strip]:visitor.init,base:server.game,query:'',frames:false,waitUntil:'domcontentloaded',...context,async setup(page){
@@ -55,6 +57,14 @@ try{
           await page.locator('#lobby .name').last().click()
           await page.getByRole('button',{name:'Площа Фестивальна',exact:true}).click()
         }
+        if(sky){
+          await page.locator('#lobby .skyNow').click()
+          await Promise.all([page.waitForURL(/season=summer/),page.getByRole('button',{name:'Літо',exact:true}).click()])
+          assert.match(await page.locator('#lobby .skyNow').innerText(),/Літо, ясно/,'the other season opens the lobby again')
+          await page.locator('#lobby .skyNow').click()
+          await page.getByRole('button',{name:'Хмарно',exact:true}).click()
+          await page.keyboard.press('Escape')
+        }
         await page.locator('#lobby .open .go').click()
         const thumbs=page.locator('#lobby .strip button'),pressed=page.locator('#lobby .kinds [aria-pressed=true]')
         assert.deepEqual(await thumbs.allInnerTexts(),['ЗАЗ-1102 Таврія','Лелека','Гелікоптер'],'a new player sees the recommended transport first')
@@ -82,6 +92,7 @@ try{
         assert.equal(await page.locator('#lobby').count(),0)
         await page.waitForTimeout(4000)
         await shot(page,out,name+'-city')
+        assert.equal(await page.locator('#weather').inputValue(),sky?'Overcast':'Rain','the city opens in the chosen weather')
         if(ride)assert.ok(await page.locator('#craftHud').isVisible(),'the stork flies at once')
         // A phone meets the others after its own street.
         for(let i=0;i<240&&!sockets.length;i++)await page.waitForTimeout(1000)
