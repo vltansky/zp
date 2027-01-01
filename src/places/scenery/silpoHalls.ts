@@ -1,3 +1,4 @@
+import {withDudykinaFort} from './dudykinaFort.ts'
 import {centres} from '../../centrePlan.ts'
 import type {Area,Building,City,Point} from '../../types.ts'
 
@@ -27,6 +28,7 @@ function apron({id,p}:Building):Area[]{
 }
 
 export function withSilpoHalls(city:City):City{
+  city=withDudykinaFort(city)
   let sixA=false,kiosk=false,roof:Building|undefined,hasSix=false,hasNine=false
   for(const b of city.buildings){
     if(b.id===353919007)sixA=true
