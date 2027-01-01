@@ -256,3 +256,21 @@ test('public cache rejects same-size substitutions and keeps the warm path offli
   writeFileSync(join(cache,'assets',name),'xx')
   assert.equal(await run(),1)
 })
+
+test('a failed cold fill can resume without approving a partial package',async t=>{
+  const {prepare}=await import('../scripts/publishedAssets.mjs')
+  const root=tempDir(t),out=join(root,'dist'),cache=join(root,'cache')
+  const a='a-11111111.js',b='b-11111111.js',now=Date.now(),requests:string[]=[],logs:string[]=[]
+  const failFor={[b]:3}
+  const site=await serve(t,{requests,failFor,assets:{[a]:'a1',[b]:'b1'},manifest:{version:1,files:{[a]:{seen:now,bytes:2},[b]:{seen:now,bytes:2}}}})
+  const run=()=>prepare(out,cache,'x'.repeat(32),{site,log:line=>logs.push(line),spacingMs:0})
+  build(out,{'a-22222222.js':'a2'})
+  await assert.rejects(run(),/incomplete/)
+  assert.equal(existsSync(join(out,manifestName)),false)
+  assert.ok(logs.some(line=>line.includes('503')))
+  build(out,{'a-22222222.js':'a2'})
+  requests.length=0
+  await run()
+  assert.deepEqual(requests.filter(path=>path.startsWith('/assets/')),['/assets/'+b])
+  assert.equal(readFileSync(join(out,'assets',a),'utf8'),'a1')
+})

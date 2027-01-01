@@ -123,16 +123,18 @@ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 // Downloads one earlier file. Returns the file, 'gone' when the site answers
 // that it no longer has it (or answers with something else), or 'failed' when
 // the network, the time limit or the server kept it from arriving.
-async function download(site,file,assetsDir,deadline){
+async function download(site,file,assetsDir,deadline,pace){
   let gone=false
   for(const wait of [0,700,2000]){
     if(wait)await pause(wait)
+    if(pace)await pace.request(deadline)
     if(Date.now()>=deadline)return 'failed'
     try{
       const url=new URL('assets/'+file.name,site)
       // A retry asks past any cached error.
       if(wait)url.searchParams.set('t',String(Date.now()))
       const response=await fetchWithin(url,deadline,wait?{cache:'reload'}:{})
+      if(pace&&response.status!==200)pace.failure(response.status,response.headers.get('retry-after'))
       if(response.status===404||response.status===410){void response.body?.cancel().catch(()=>{});gone=true;continue}
       if(response.status!==200){void response.body?.cancel().catch(()=>{});gone=false;continue}
       if(/text\/html/i.test(response.headers.get('content-type')??'')){void response.body?.cancel().catch(()=>{});gone=true;continue}
@@ -142,12 +144,34 @@ async function download(site,file,assetsDir,deadline){
       const dest=join(assetsDir,file.name)
       try{writeFileSync(dest,bytes,{flag:'wx'})}catch(error){if(error?.code!=='EEXIST')throw error}
       return file
-    }catch{gone=false}
+    }catch{gone=false;pace?.failure('network')}
   }
   return gone?'gone':'failed'
 }
 
-export async function retainReleaseAssets({outDir,site=liveSite,now=Date.now(),budgetMs=limits.budgetMs,log=console.log,strict=false,cacheDir,...caps}){
+// All workers share one request clock. A throttled origin needs a single
+// quiet interval, not independent retry bursts from every worker.
+function requestPacer(spacingMs,log){
+  let next=0
+  const counts=new Map()
+  return {
+    async request(deadline){
+      while(next>Date.now()&&Date.now()<deadline)await pause(Math.max(1,Math.min(next,deadline)-Date.now()))
+      next=Date.now()+spacingMs
+    },
+    failure(status,retry){
+      const count=(counts.get(status)??0)+1
+      counts.set(status,count)
+      if(count===1)log(`Release asset response: ${status}`)
+      if(spacingMs&&(status===429||status===403)){
+        const seconds=Math.min(180,Math.max(30,Number(retry)||60))
+        next=Math.max(next,Date.now()+seconds*1000)
+      }
+    }
+  }
+}
+
+export async function retainReleaseAssets({outDir,site=liveSite,now=Date.now(),budgetMs=limits.budgetMs,log=console.log,strict=false,cacheDir,spacingMs=0,...caps}){
   const started=Date.now(),deadline=started+budgetMs
   const assetsDir=join(outDir,'assets')
   const current=currentAssets(assetsDir)
@@ -164,6 +188,7 @@ export async function retainReleaseAssets({outDir,site=liveSite,now=Date.now(),b
       // Releases stay whole: a release with a file the site no longer has is dropped.
       const queue=plan.releases.map(bucket=>({bucket,got:[],gone:[],failed:[]}))
       const jobs=queue.flatMap(item=>item.bucket.files.map(file=>({item,file})))
+      const pace=strict?requestPacer(spacingMs,log):null
       let next=0,hits=0
       async function worker(){
         while(next<jobs.length){
@@ -180,7 +205,7 @@ export async function retainReleaseAssets({outDir,site=liveSite,now=Date.now(),b
               }
             }
           }
-          const got=await download(site,job.file,assetsDir,deadline)
+          const got=await download(site,job.file,assetsDir,deadline,pace)
           if(got==='gone')job.item.gone.push(job.file)
           else if(got==='failed')job.item.failed.push(job.file)
           else job.item.got.push(got)
@@ -205,18 +230,18 @@ export async function retainReleaseAssets({outDir,site=liveSite,now=Date.now(),b
           // kept by the site's own copy of earlier releases. Remember it, so a
           // later build can fetch it again instead of forgetting that release.
           unverified.push(...item.failed)
-          log(`Release assets: ${item.failed.length} of ${item.bucket.files.length} files of the release ${age} min old did not download; kept in the manifest for the next build.`)
+          if(!strict)log(`Release assets: ${item.failed.length} of ${item.bucket.files.length} files of the release ${age} min old did not download; kept in the manifest for the next build.`)
         }
-      }
-      // Dry runs must not silently green-light a partial package. The legacy
-      // site still has a second cache and retains its original fallback.
-      if(strict&&(unverified.length||dropped.length)){
-        throw Error(`Release incomplete: ${unverified.length} unverified, ${dropped.length} missing groups`)
       }
       if(cacheDir){
         const selected=new Set(kept.map(file=>file.name))
         for(const name of readdirSync(cacheDir))if(!selected.has(name))rmSync(join(cacheDir,name))
         for(const file of kept)writeAtomic(join(cacheDir,file.name),readFileSync(join(assetsDir,file.name)))
+      }
+      // Dry runs must not silently green-light a partial package. The legacy
+      // site still has a second cache and retains its original fallback.
+      if(strict&&(unverified.length||dropped.length)){
+        throw Error(`Release incomplete: ${unverified.length} unverified, ${dropped.length} missing groups`)
       }
       const keptBytes=kept.reduce((sum,file)=>sum+file.bytes,0)
       note=`kept ${kept.length} earlier files (${(keptBytes/1048576).toFixed(1)} MiB); `+

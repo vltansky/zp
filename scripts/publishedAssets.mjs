@@ -36,8 +36,13 @@ export async function prepare(outDir,root,key,options={}){
   mkdirSync(cacheDir,{recursive:true})
   // Cold runners previously stopped after 75 s. Keep the longer deadline
   // exclusive to this isolated job, and require every selected file.
-  await retainReleaseAssets({outDir,budgetMs:360000,...options,cacheDir,strict:true})
-  writeFileSync(stamp,signature(cacheDir,key))
+  try{
+    await retainReleaseAssets({outDir,budgetMs:720000,spacingMs:180,...options,cacheDir,strict:true})
+  }finally{
+    // Only bytes verified against the live manifest were copied. A later
+    // attempt can resume a cold fill, but this job still fails on any gap.
+    writeFileSync(stamp,signature(cacheDir,key))
+  }
 }
 
 if(import.meta.main)await prepare(process.argv[2],process.argv[3],process.env.CACHE_AUTH)
