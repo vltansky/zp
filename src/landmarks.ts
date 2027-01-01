@@ -47,6 +47,8 @@ import {riverMastSites} from './riverMastPlan.ts'
 import {hasPoliakSpan,spanEast,spanPoint,spanWest} from './poliakSpan.ts'
 import {bay,bridgePoint,parkFountain,terrace} from './parkPlan.ts'
 import {centreRegions} from './centre/plan.ts'
+import {cityDay} from './cityDay/mode.ts'
+import {regions as fairRegions} from './cityDay/plan.ts'
 import {railRegions} from './childRail/plan.ts'
 import {oakPlace,oakRegions} from './oakGlade/plan.ts'
 import {portalPoints} from './portal/plan.ts'
@@ -638,6 +640,10 @@ export function landmarks(w:World){
   for(const {id,points,margin} of centreRegions)lazy([...points],margin,async()=>{
     const {centreSites}=await (centreChunk??=import('./centre/index.ts'))
     return [stampWork(id,[...points],margin,(s,out)=>{s.range=700;centreSites[id](w,s,out)})]
+  })
+  if(cityDay)for(const {id,side,points,margin} of fairRegions)lazy(points,margin,async()=>{
+    const {fair}=await import('./cityDay/index.ts')
+    return [stampWork(id,points,margin,(s,out)=>{s.range=420;fair(w,s,out,side)})]
   })
   let railChunk:Promise<typeof import('./childRail/index.ts')>|undefined
   for(const {id,points,margin} of railRegions)lazy([...points],margin,async()=>{

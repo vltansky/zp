@@ -77,6 +77,7 @@ import {localColor,localNormal} from './surfaceLayers.ts'
 import {optics} from './optics.ts'
 import {local} from './localExposure.ts'
 import {parseView} from './photoView.ts'
+import {cityDay} from './cityDay/mode.ts'
 import {seasonSpot,winter} from './season.ts'
 import {askSpawn,facing,playsSolo} from './spawnStreets.ts'
 import {watchReleases} from './newRelease.ts'
@@ -711,6 +712,7 @@ async function start(){
     pedestrian?.resetHeading(yaw)
   },o=>optic.compileAsync(o,sky.quality))
   const celebrate=newYear?.spectators(world,foot.cast,scene)
+  const visitors=cityDay?(await import('./cityDay/people.ts')).visitors(world,foot):undefined
   ui.onCityJoin=()=>fireworks?.welcome()
   ui.pictureLost=lost
   ui.onFireworksClock=now=>fireworks?.sync(now)
@@ -1188,6 +1190,7 @@ async function start(){
     newYear?.frame(now*.001,cam.position,district.heads)
     fireworks?.frame(ui.paused,cam.position,dt)
     if(fireworks)celebrate?.(cam.position,ui.paused?0:dt,fireworks.gathering,fireworks.looking,winter||holiday)
+    visitors?.(cam,p,ui.paused?0:dt)
     drifts?.frame(cam.position)
     fluff?.frame(cam.position,p,traffic.cars,breeze&&!calm?dt:0,ui.poplarFluff,sky.light,sky.dir,canvas.height,breeze?dt:0)
     frost?.frame(p,ui.paused||photo.active?0:dt,Math.hypot(p.x-x,p.z-z),pedestrian?.heading??p.yaw,sky.light,!!pedestrian?.body.visible,foot.people,traffic.cars)

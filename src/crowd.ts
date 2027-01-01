@@ -1,3 +1,4 @@
+import {throngRoom} from './cityDay/mode.ts'
 import {holdFrames,holdRow,holdRows,holdStrips} from './handheldPose.ts'
 import {handheld} from './handheldProps.ts'
 import {stumbleRows,stumbleStrips,stumbleView} from './stumblePose.ts'
@@ -338,7 +339,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       slopesStart:Infinity,slopesEnd:0,facesStart:Infinity,facesEnd:0,stylesStart:Infinity,stylesEnd:0
     }
   })
-  const background=farCrowd(m=>animated(m,texture,false,'','',undefined,true))
+  const background=farCrowd(m=>animated(m,texture,false,'','',undefined,true),crowdRoom+throngRoom)
   group.add(background.mesh)
   const real=realPeople(group,m=>animated(m,texture,false))
   // Who was drawn as which body while in view. Nobody changes close by.
@@ -374,20 +375,23 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
     let drawn=0,guests=0
     // Other players come first and have places of their own, so a full street
     // never hides one.
-    const peers=standIns.walkers,cast=flow.cast,people=flow.people,staged=peers.length+cast.length,total=staged+people.length
+    const peers=standIns.walkers,cast=flow.cast,people=flow.people,staged=peers.length+cast.length,street=staged+people.length,throng=flow.throng,total=street+throng.length
     for(let wi=0;wi<total;wi++){
       const guest=wi<peers.length
-      const w=guest?peers[wi]:wi<staged?cast[wi-peers.length]:people[wi-staged]
+      const mass=wi>=street,w=guest?peers[wi]:wi<staged?cast[wi-peers.length]:mass?throng[wi-street]:people[wi-staged]
       sphere.center.set(w.x,w.y+.9,w.z)
       const range=sphere.center.distanceTo(cam.position)
       // A crowd of players steps down to the plain figure sooner.
-      const distance=guest?range*1.8:range
+      const distance=guest?range*1.8:mass?Math.max(range,farWalker+.01):range
       const inside=w.ride?.phase==='aboard',climbing=w.ride?.phase==='climb'
       if(inside&&distance>39)continue
       if(range>15&&!frustum.intersectsSphere(sphere)){known.delete(w);continue}
       // The buffers hold the street limit. Staged people take places from it.
       if(guest){if(guests++>=guestLimit)continue}
-      else if(drawn++>=pedestrianLimit)break
+      else if(!mass&&drawn++>=pedestrianLimit){
+        if(!throng.length)break
+        continue
+      }
       const distant=distance>18
       const f=features(w.seed)
       let body=w.garb===undefined?known.get(w)??(real.ready?real.kind(w.seed,f.tile<4):-1):-1
@@ -488,7 +492,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
         // A third keeps the shirt of the scan, the rest wear the game's cottons.
         const wear=real.wear(body,(w.seed>>>5)%3===0&&w.jersey===undefined?undefined:shirt),crown=real.hair(body,w.seed)
         const lead=w.lead??0,yaw=lead+(1-Math.min(1,Math.abs(lead)*3))*w.blend*glance(w.seed,flow.seconds)
-        effects.fit(mat,w.seed,t,blend,r,distance,!inside&&!climbing,0,0,yaw,run,w.heading,undefined,support,pose)
+        if(!mass)effects.fit(mat,w.seed,t,blend,r,distance,!inside&&!climbing,0,0,yaw,run,w.heading,undefined,support,pose)
         if(distance<=farWalker)real.add(body,distance,mat,t,blend,r,swing,grade,yaw,wear,crown)
         else{
           const own=real.look(body)
@@ -497,7 +501,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
         continue
       }
       if(distance>farWalker){
-        effects.fit(mat,w.seed,t,blend,r,distance,!inside&&!climbing,0,0,0,run,w.heading,undefined,support,pose)
+        if(!mass)effects.fit(mat,w.seed,t,blend,r,distance,!inside&&!climbing,0,0,0,run,w.heading,undefined,support,pose)
         background.add(mat,t,blend,r,grade,build,stoop,swing,shirt,cutStyle>7.5?2:style>=3?1:0,
           legDye,robe?1+look.hem:hem,tint[(w.seed>>>3)%tint.length])
         continue

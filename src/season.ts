@@ -2,6 +2,8 @@
 // The season is fixed when the page loads. Winter swaps shaders, crowns and
 // lights, so summer keeps its own programs and pays nothing for the snow. The
 // menu switches by opening the same spot again.
+import {asked as cityDayAsked} from './cityDay/mode.ts'
+
 export type Season='summer'|'winter'
 /** What a player sees who has never chosen. The one line to flip for a holiday. */
 export const defaultSeason:Season='winter'
@@ -11,6 +13,8 @@ const known=(value:unknown):value is Season=>value==='summer'||value==='winter'
 export function pickSeason(search:string,saved:string|null|undefined,first=defaultSeason):Season{
   const params=new URLSearchParams(search),asked=params.get('season')
   if(known(asked))return asked
+  // The fair is held in October, before any snow.
+  if(cityDayAsked(search))return 'summer'
   // Checks and captures depend neither on an earlier choice nor on the holiday.
   if(params.has('qa'))return 'summer'
   return known(saved)?saved:first
