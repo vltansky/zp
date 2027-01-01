@@ -122,7 +122,7 @@ test('oblique walls leave shared entrance vertices to the following wall',()=>{
   assert.ok(checked>=5)
 })
 
-for(const [id,wall,count] of [[378139146,0,5],[154159409,3,7]] as const)
+for(const [id,wall,count] of [[378139146,0,5],[154159409,3,7],[840166621,1,3],[840166620,1,4],[840166619,1,4]] as const)
 test('only the courtyard has stair doors at '+id,()=>{
   const {world}=surveyWorld
   const b=world.city.buildings.find(b=>b.id===id)!

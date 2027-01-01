@@ -162,7 +162,7 @@ test('mapped doors visible in the common entrance renderer stay open at distance
   // only removed pane at all three distances (see quarter08.spec.ts).
   assert.ok(!hosts.some(b=>b.id===529064384))
   // Samsona 10-А replaced one generic pane with a VARUS shop door.
-  // The two courtyard blocks use stair bays nearby and ordinary panes farther away.
+  // The courtyard blocks use stair bays nearby and ordinary panes farther away.
   const varus=house(195056679)
   const nearDoors=(b:Building):Doorway[]=>buildBuildings([b],height,0,world.doors).userData.doors
   assert.deepEqual(varus.entrances,[[8281.95,7276.5]])
@@ -170,7 +170,7 @@ test('mapped doors visible in the common entrance renderer stay open at distance
   assert.equal(shop.length,1)
   assert.ok(Math.hypot(shop[0].x-8281.95,shop[0].z-7276.5)<1.1)
   for(const set of panes)assert.ok(![...set].some(d=>d.b===varus))
-  for(const [id,n] of [[378139146,5],[154159409,7]]){
+  for(const [id,n] of [[378139146,5],[154159409,7],[840166621,3],[840166620,4],[840166619,4]]){
     const block=house(id),stairs=nearDoors(block).filter(d=>d.kind==='stair')
     assert.equal(stairs.length,n)
     assert.equal(block.entrances!.length,n)
@@ -178,8 +178,8 @@ test('mapped doors visible in the common entrance renderer stay open at distance
     for(const [lod,set] of panes.entries())
       assert.deepEqual([...set].filter(d=>d.b===block).map(d=>d.p),lod?block.entrances:[])
   }
-  assert.deepEqual(panes.map(set=>set.size),[114,268,268])
-  assert.equal(visible.size,268)
+  assert.deepEqual(panes.map(set=>set.size),[114,279,279])
+  assert.equal(visible.size,279)
   for(const set of panes)assert.deepEqual([...set].filter(d=>d.b.id===311086644).map(d=>d.p),
     [[3419.66,-5160.65],[3427.34,-5176.05]],'clinic 4 tram and Istorychna doors')
   for(const set of panes)assert.ok([...set].some(d=>d.b.id===311086256),'school 46 gated entrance')
