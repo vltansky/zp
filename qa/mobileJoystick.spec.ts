@@ -297,3 +297,22 @@ test('a steering thumb that sags below the centre keeps the gas',()=>{
   const slow=thumb(0,35).drive(still,false,0).f
   assert.ok(slow<0&&slow>-1,'parking reverses gently')
 })
+
+test('the same joystick touch can back the car away from a tree after impact',()=>{
+  const p=new Player(flat),t=new Thumb()
+  p.drive=true
+  p.obstacle=(x,z,r)=>Math.hypot(x,z+7)<r+.25
+  t.down(1,0,0)
+  const hold=(y:number)=>{
+    t.move(1,0,y,60)
+    for(let i=0;i<200;i++){
+      const {f,s}=t.drive(still,false,p.speed,p.sport,p.side)
+      p.tick(.01,f,s,false,false,false)
+    }
+  }
+  hold(-60)
+  assert.ok(p.z<0&&p.z>-7&&p.speed===0,'the trunk stops the car')
+  const stopped=p.z
+  hold(60)
+  assert.ok(p.speed<-1&&p.z>stopped+2,'reverses clear without lifting')
+})
