@@ -115,7 +115,8 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     menu.hidden=false
     telemetry?.expose(menu,'chat')
   }
-  telemetry?.expose(button('speak'),'chat')
+  // The corner button is the one players see; the old panel button stays transparent until used.
+  telemetry?.expose(barChat,'chat')
   chatToggle.onclick=()=>{
     const expanded=chatToggle.getAttribute('aria-expanded')!=='true'
     chatToggle.setAttribute('aria-expanded',String(expanded))
