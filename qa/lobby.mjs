@@ -57,15 +57,16 @@ try{
           await page.locator('#lobby .name').last().click()
           await page.getByRole('button',{name:'Площа Фестивальна',exact:true}).click()
         }
-        if(sky){
-          await page.locator('#lobby .skyNow').click()
-          await Promise.all([page.waitForURL(/season=summer/),page.getByRole('button',{name:'Літо',exact:true}).click()])
-          assert.match(await page.locator('#lobby .skyNow').innerText(),/Літо, ясно/,'the other season opens the lobby again')
-          await page.locator('#lobby .skyNow').click()
-          await page.getByRole('button',{name:'Хмарно',exact:true}).click()
-          await page.keyboard.press('Escape')
-        }
         await page.locator('#lobby .open .go').click()
+        const weather=page.locator('#lobby .weathers')
+        await weather.waitFor()
+        if(sky){
+          await Promise.all([page.waitForURL(/season=summer/),page.getByRole('button',{name:'Літо',exact:true}).click()])
+          assert.equal(await page.locator('#lobby h2').innerText(),'Ясно','the other season opens this step again')
+          await weather.getByRole('button',{name:'Хмарно',exact:true}).click()
+        }
+        await shot(page,out,name+'-weather')
+        await page.locator('#lobby .skyFoot .go').click()
         const thumbs=page.locator('#lobby .strip button'),pressed=page.locator('#lobby .kinds [aria-pressed=true]')
         assert.deepEqual(await thumbs.allInnerTexts(),['ЗАЗ-1102 Таврія','Лелека','Гелікоптер'],'a new player sees the recommended transport first')
         if(ride){

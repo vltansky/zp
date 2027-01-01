@@ -36,6 +36,8 @@ export default {
   'Літо':'Summer',
   'Зима':'Winter',
   'Погода':'Weather',
+  'Яка погода?':'What’s the weather?',
+  'Далі':'Next',
   'Сезон':'Season',
   'Газ':'Gas',
   'Гальмо':'Brake',
