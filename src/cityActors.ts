@@ -20,7 +20,7 @@ import {catchUp,coast,heir,heldUntil,returnRange} from './heldPeers.ts'
 import {carBlend,predict,sideCorrection,track,type Motion} from './sampleMotion.ts'
 import {peerDrive} from './peerDrive.ts'
 import {closest,enamelOf,fullPeers,guestWalker,poseCar,standInCar,standIns,walkGuest,type StandInCar} from './peerCrowd.ts'
-import {peerWarmup} from './peerWarmup.ts'
+import type {peerWarmup} from './peerWarmup.ts'
 import type {tyreTracks} from './tyreTracks.ts'
 import {playerFleet,tracks} from './vehiclePose.ts'
 import {enamels as factoryEnamels} from './trafficGlass.ts'
@@ -101,8 +101,8 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
   // Surface of the water around a point below it.
   surface?:(x:number,y:number,z:number)=>number|undefined,
   trace?:ReturnType<typeof tyreTracks>['trace'],
-  // Phones pass it to link a new body's shaders ahead, one at a time.
-  compile?:(object:T.Object3D)=>Promise<unknown>,limit=fullPeers){
+  // Builds a new body's shaders ahead, one at a time.
+  warmup?:ReturnType<typeof peerWarmup>,limit=fullPeers){
   const actors=new Map<string,Actor>(),labels=new Map<string,HTMLElement>()
   let seats:readonly CafeSeat[]=[]
   const swimmers:Swimming[]=[]
@@ -154,7 +154,6 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
   let full=0
   // Players who have come within sight so far, for the report of a lost picture.
   let arrived=0
-  const warmup=compile&&peerWarmup(compile)
   // Players outside the full set are still placed, labelled, lit and counted.
   // Only their body comes from the batches of the street, which have no café glass,
   // sparkler, festive hat or fade of a stale car.
@@ -553,6 +552,11 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     return m&&performance.now()-m.at<1000?Math.hypot(m.vx,m.vz):0
   }
   return {group,receive,frame,leave,hold,welcome,drop,pace,swimmers,
+    /** While the player is still choosing, nobody sees the work. */
+    warmAhead(open:()=>boolean){
+      const scan=scanSample(source)
+      return warmup?.ahead([...scan?[scan]:[],...cars.filter(Boolean)],open)
+    },
     drawn:()=>full,arrived:()=>arrived,
     // Where a car is drawn now, ahead of its last report.
     place(name:string){

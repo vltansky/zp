@@ -793,6 +793,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     if(address)ui.toast(tr('Збережено режим соло. «У місто» повертає до спільного міста.'))
   }else if(!address||!menu?.open)connect()
   return {
+    warmAhead:actors.warmAhead,
     startFireworks(){
       if(tabs){
         const show:Fireworks={type:'fireworks',starts:Date.now()+countdown,name:tabs.name}
