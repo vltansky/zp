@@ -148,6 +148,7 @@ export default {
   'Площа Фестивальна':'Festyvalna Square',
   'Запоріжжя I':'Zaporizhzhia I',
   'Покрутіть':'Drag to turn',
+  'Радимо':'Top picks',
   'Небо й вода':'Sky and water',
   'Злетите просто з вибраного місця':'You take off from the place you picked',
   'Стане поруч із вибраним місцем':'It waits next to the place you picked',

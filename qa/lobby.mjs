@@ -12,7 +12,7 @@ const cases={
   // A relay before /cities: no number, no servers, the usual shared city.
   older:{...desktop,festival:true},
   servers:{...desktop,counts:[200,64,0,7,0,0,0,0,0,9],pick:'Сервер 4',wants:'4'},
-  default:{...phone,counts:[200,64,0,0,0,0,0,0,0,0],wants:'2',ride:[1,0]},
+  default:{...phone,counts:[200,64,0,0,0,0,0,0,0,0],wants:'2',ride:'Лелека'},
   iphone:{...phone,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1',flat:true},
   oldIphone:{...phone,strip:true}
 }
@@ -53,9 +53,19 @@ try{
           await page.getByRole('button',{name:'Площа Фестивальна',exact:true}).click()
         }
         await page.locator('#lobby .open .go').click()
+        const thumbs=page.locator('#lobby .strip button'),pressed=page.locator('#lobby .kinds [aria-pressed=true]')
+        assert.deepEqual(await thumbs.allInnerTexts(),['ЗАЗ-1102 Таврія','Лелека','Гелікоптер'],'a new player sees the recommended transport first')
         if(ride){
-          await page.locator('#lobby .kinds button').nth(ride[0]).click()
-          await page.locator('#lobby .strip button').nth(ride[1]).click()
+          // The same stork stands in two groups: the arrows and the tabs keep the one that is open.
+          await page.keyboard.press('ArrowRight')
+          assert.equal(await pressed.innerText(),'Радимо')
+          await page.getByRole('button',{name:'Небо й вода',exact:true}).click()
+          assert.equal(await page.locator('#lobby .strip [aria-pressed=true]').innerText(),ride)
+          await page.getByRole('button',{name:'Авто',exact:true}).click()
+          await thumbs.filter({hasText:'Daewoo Lanos'}).click()
+          await page.getByRole('button',{name:'Радимо',exact:true}).click()
+          assert.equal(await page.locator('#lobby .strip [aria-pressed=true]').innerText(),'Daewoo Lanos','the chosen car comes along')
+          await thumbs.filter({hasText:ride}).click()
         }
         assert.match(await page.locator('#lobby>.go small').innerText(),/%|готове/)
         if(flat){
