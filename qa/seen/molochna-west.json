@@ -1,0 +1,15 @@
+{
+ "batch": "molochna-west",
+ "date": "2027-01-01",
+ "source": "Esri World Imagery Wayback, випуск 4756, docs/places/molochna.md",
+ "pick": "player",
+ "captured": "2017",
+ "rights": "Reference only, no third-party images stored.",
+ "note": "Рік випуску. Дата зйомки невідома. Висота і тип покрівлі оцінені, не виміряні.",
+ "items": [
+  {"way":379668146,"fact":"levels","value":null,"note":"Видно окремий дах і подвір’я. Поверховість згори не читається."},
+  {"way":379668150,"fact":"levels","value":null,"note":"Видно окремий дах і подвір’я. Поверховість згори не читається."},
+  {"way":379666341,"fact":"levels","value":null,"note":"Видно окремий дах і подвір’я. Поверховість згори не читається."},
+  {"way":379666333,"fact":"levels","value":null,"note":"Видно окремий дах і подвір’я. Поверховість згори не читається."}
+ ]
+}

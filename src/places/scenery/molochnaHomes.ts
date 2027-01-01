@@ -1,8 +1,9 @@
 import type {Building} from '../../types.ts'
 
-// Two rows of independent plots at Molochna 71–82. See docs/places/molochna.md.
+// Two rows of independent plots at Molochna 65–82. See docs/places/molochna.md.
 // Retain the corner shop, small secondary roofs and future mapped uses.
 const homes=new Set([
+  379668146,379668150,379666341,379666333,
   379663785,379663753,379706422,379706296,379706416,379706292,379706491,379706216,
   379663812,379663749,379663777,379706235,379706464,379706408,
 ])

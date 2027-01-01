@@ -5,7 +5,8 @@ import {withSingleStoreyServices} from '../src/places/scenery/singleStoreyServic
 import {surveyWorld} from './surveyWorld.ts'
 
 const {city,world}=surveyWorld
-const homes=[379663785,379663753,379706422,379706296,379706416,379706292,379706491,379706216,
+const homes=[379668146,379668150,379666341,379666333,
+  379663785,379663753,379706422,379706296,379706416,379706292,379706491,379706216,
   379663812,379663749,379663777,379706235,379706464,379706408]
 
 test('the paired garden plots on Molochna keep their original roofs, addresses and street clearance',()=>{
@@ -19,12 +20,12 @@ test('the paired garden plots on Molochna keep their original roofs, addresses a
     assert.equal(buildingStyle(b).levels,1,String(id))
     assert.equal(buildingStyle(b).compact,id!==379706408)
   }
-  for(const id of [379663704,379706394,379706345,379706365,379706371,386800953]){
+  for(const id of [379666328,379668155,379668161,379663704,379706394,379706345,379706365,379706371,386800953]){
     const b=world.city.buildings.find(b=>b.id===id)!
     assert.equal(b.type,city.buildings.find(r=>r.id===id)!.type,String(id))
   }
   const road=world.city.roads.find(r=>r.id===28655212)!
-  for(let x=10010;x<=10118;x++){
+  for(let x=9930;x<=10118;x++){
     const i=road.p.findIndex(p=>p[0]>=x)
     const [a,b]=road.p[i-1],[c,d]=road.p[i]
     const z=b+(x-a)*(d-b)/(c-a)

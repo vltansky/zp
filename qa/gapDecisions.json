@@ -26,7 +26,7 @@
   {"match": "amenity=(parcel_locker|charging_station|bicycle_rental|recycling)|advertising=(poster_box|billboard|totem)|amenity=post_box", "status": "later", "why": "Почтоматы и зарядки появились после 2016 года. Реклама ведётся по реестру 2016 года, docs/places/roadside-advertising.md"}
  ],
  "places": [
-  {"id": 379663777, "name": "Садиби на Молочній", "p": [10035, 4328], "status": "drawn", "why": "Два ряди з 14 приватних будинків зі збереженими контурами. #758, docs/places/molochna.md"},
+  {"id": 379663777, "name": "Садиби на Молочній", "p": [10035, 4328], "status": "drawn", "why": "Два ряди з 18 приватних будинків зі збереженими контурами. #758, docs/places/molochna.md"},
   {"id": 1191309635, "name": "Газон біля обласної бібліотеки", "p": [4156, 2610], "status": "drawn", "why": "Газон без пізнішої крамниці та бічна стоянка. #810, docs/places/panorama-corners.md"},
   {"id": 1748616261, "name": "Кіоск біля зупинки «Обласна бібліотека»", "p": [4143, 2631], "status": "open", "why": "Знімок від 14.05.2016 показує протилежну зупинку. Уточнити бік і місце кіоску з #810."},
   {"id": 429170923, "name": "Світлофори на Соборному", "p": [-735, -1136], "status": "drawn", "why": "Сім опор стоять за межами смуг руху. #594, docs/places/road-lanes.md"},
