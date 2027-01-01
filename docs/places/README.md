@@ -182,6 +182,7 @@
 - [Ночное освещение центра от 12 Апреля до Фестивальной](night-centre.md)
 - [Нова Лінія біля FitHaus](nova-liniia.md)
 - [Новгородський ринок](novhorodskyi-market.md)
+- [oleksandrivskyi-market.md](oleksandrivskyi-market.md) — Олександрівський ринок на Чумаченка: криті ряди за спогадом гравця
 - [«Орбіта» — палац культури та колишній басейн](orbita.md)
 - [В’їзна стела на Космічній](orikhiv-stele.md)
 - [Контуры, сдвинутые по спутнику](outline-shifts.md)
