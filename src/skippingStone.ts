@@ -1,5 +1,6 @@
 import type {Player} from './motion.ts'
-import {clamp,type World} from './geography.ts'
+import type {World} from './geography.ts'
+import {clamp} from './planar.ts'
 import type {Pose} from './cityWire.ts'
 
 export function openWater(w:World,x:number,z:number,y:number){

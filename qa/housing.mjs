@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {isMainThread,parentPort,workerData} from 'node:worker_threads'
-import {createHeadlessScene,defaultWorkers,indexedCityJson,runWorkers} from './headlessDom.mjs'
+import {defaultWorkers,indexedCityJson,runWorkers} from './headlessDom.mjs'
+import {createHeadlessWorld} from './headlessWorld.mjs'
 
 if(!isMainThread){
   const {city:rawCity,targets,towers,shard,shards}=workerData
-  const {world,district}=await createHeadlessScene(rawCity)
+  const {world,district}=await createHeadlessWorld(rawCity)
   const expected=new Map(targets),rows=[],failed=[]
   function onRing(p,[x,z]){
     let inside=false

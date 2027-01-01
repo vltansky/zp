@@ -3,7 +3,7 @@
 // radio.ts owns the menu, the live streams and the choice of station. It gets
 // this module from control.ts, so the title screen does not load a composer.
 import {audioGestures} from './audioGestures.ts'
-import {clamp} from './geography.ts'
+import {clamp} from './planar.ts'
 import {device} from './deviceProfile.ts'
 import {onAir} from './radioDeck.ts'
 import {tuningStatic,sampleRate} from './radioVoices.ts'

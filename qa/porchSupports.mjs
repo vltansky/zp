@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {isMainThread,parentPort,workerData} from 'node:worker_threads'
-import {createHeadlessScene,defaultWorkers,indexedCityJson,runWorkers} from './headlessDom.mjs'
+import {defaultWorkers,indexedCityJson,runWorkers} from './headlessDom.mjs'
+import {createHeadlessWorld} from './headlessWorld.mjs'
 
 if(!isMainThread){
   const {city:rawCity,shard,shards}=workerData
-  const {world,district}=await createHeadlessScene(rawCity)
+  const {world,district}=await createHeadlessWorld(rawCity)
   const bad=[]
   let cells=0,doors=0,posts=0,meshes=0,buildings=0
   const entries=[...world.cells.entries()].sort(([,a],[,b])=>a.i-b.i||a.j-b.j)

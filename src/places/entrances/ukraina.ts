@@ -1,3 +1,4 @@
+import type {World} from '../../geography.ts'
 import {riser,tread} from '../../stairDimensions.ts'
 import type {Elevation,Point} from '../../types.ts'
 import type {EntrancePlace,Solid} from '../place.ts'
@@ -29,7 +30,7 @@ export const place:EntrancePlace={name:'ukraina',approaches:[[ukrainaId,({p},pus
   return false
 }]]}
 
-export function jobsTables(world:import('../../geography.ts').World){
+export function jobsTables(world:World){
   const deck=world.approaches.find(a=>a.buildingId===ukrainaId&&a.steps?.width===half*2)
   if(!deck)return []
   const {x,z,u,v,floor}=deck

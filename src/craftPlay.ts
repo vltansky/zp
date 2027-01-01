@@ -6,7 +6,7 @@ import type {Boats} from './boats.ts'
 import {craftSound} from './craftSound.ts'
 import {hulls} from './boatRoutes.ts'
 import {sound} from './radio.ts'
-import {clamp,distance} from './geography.ts'
+import {clamp,distance} from './planar.ts'
 
 // Player-facing side of the boat and the helicopter: prompts, the speed and
 // height readout, help for the current device and sound. Controls calls it

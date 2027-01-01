@@ -1,4 +1,4 @@
-import {coatOf,colours,factory,setCoat} from './carPaint.ts'
+import {coatOf,colours,factory,setCoat} from './carCoat.ts'
 import {carIndex} from './carChoice.ts'
 import {tr} from './i18n.ts'
 import type {Player} from './motion.ts'

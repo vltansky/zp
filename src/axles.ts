@@ -1,4 +1,4 @@
-import {clamp} from './geography.ts'
+import {clamp} from './planar.ts'
 
 // Normalised lateral force. Smooth peak followed by a gradual fall to
 // sliding friction, with no discontinuity when a tyre grips again.

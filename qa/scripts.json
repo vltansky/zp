@@ -12,6 +12,8 @@
   "guardRules",
   "harness",
   "headlessDom",
+  "headlessScene",
+  "headlessWorld",
   "mount",
   "passageGeometry",
   "realismReview",
@@ -23,6 +25,7 @@
   "city",
   "evidence",
   "gapCensus",
+  "gatePlan",
   "live",
   "lobbyCars",
   "run",
@@ -101,7 +104,15 @@
    ]
   },
   "avenue": {},
-  "balconies": {},
+  "balconies": {
+   "sweep": true,
+   "owners": [
+    "src/balcony.ts",
+    "src/buildings.ts",
+    "src/housing",
+    "src/residential.ts"
+   ]
+  },
   "bazaars": {},
   "benches": {},
   "bond": {},
@@ -232,12 +243,28 @@
    ]
   },
   "horizon": {},
-  "housing": {},
+  "housing": {
+   "sweep": true,
+   "owners": [
+    "src/housing",
+    "src/buildings.ts",
+    "src/apartment",
+    "src/residential.ts"
+   ]
+  },
   "islandCourt": {
    "smoke": true
   },
   "landmarkReach": {},
-  "lampSleeves": {},
+  "lampSleeves": {
+   "sweep": true,
+   "owners": [
+    "src/lamp",
+    "src/cityLamps.ts",
+    "src/farLamplight.ts",
+    "src/aprilPlan.ts"
+   ]
+  },
   "landscape": {
    "args": [
     "{out}"
@@ -251,7 +278,15 @@
    "manual": "uses the public Wix game and a fresh signed-out browser"
   },
   "lawns": {},
-  "layerAudit": {},
+  "layerAudit": {
+   "sweep": true,
+   "owners": [
+    "src/surfaceLayers.ts",
+    "src/surface.ts",
+    "src/ground",
+    "data/city.json"
+   ]
+  },
   "layerLinks": {},
   "layers": {},
   "light": {},
@@ -338,13 +373,27 @@
    "timing": true
   },
   "playCourt": {},
-  "plinthSurvey": {},
+  "plinthSurvey": {
+   "sweep": true,
+   "owners": [
+    "src/plinth",
+    "src/buildings.ts",
+    "data/city.json"
+   ]
+  },
   "polyakBoarding": {},
   "polyakGround": {},
   "polyakGuideFollow": {},
   "polyakRoute": {},
   "porchSupports": {},
-  "porchSurvey": {},
+  "porchSurvey": {
+   "sweep": true,
+   "owners": [
+    "src/porch",
+    "src/residential.ts",
+    "src/places/entrances/"
+   ]
+  },
   "porches": {},
   "portraits": {},
   "publicDrive": {
@@ -361,6 +410,10 @@
   "radioRender": {
    "args": [
     "{out}"
+   ],
+   "sweep": true,
+   "owners": [
+    "src/radio"
    ]
   },
   "realism": {},
@@ -370,7 +423,17 @@
   },
   "retailSurvey": {
    "long": true,
-   "turns": true
+   "turns": true,
+   "sweep": true,
+   "owners": [
+    "src/retail.ts",
+    "src/retailMarks.ts",
+    "src/storefronts.ts",
+    "src/shop",
+    "src/eraShops.ts",
+    "src/panoramaShops.ts",
+    "src/poliakShops.ts"
+   ]
   },
   "retinaRecovery": {
    "args": [
@@ -393,9 +456,32 @@
   "roam": {
    "args": [
     "{out}"
+   ],
+   "sweep": true,
+   "owners": [
+    "qa/roam",
+    "src/motion.ts",
+    "src/landmark-collision.ts",
+    "src/collision",
+    "src/railCollision.ts",
+    "data/city.json"
    ]
   },
-  "roadsideTrees": {},
+  "roadsideTrees": {
+   "sweep": true,
+   "owners": [
+    "src/streetTree.ts",
+    "src/streetSpecies.ts",
+    "src/avenueTrees.ts",
+    "src/vergeCrowns.ts",
+    "src/treeSurvey.ts",
+    "src/foliage.ts",
+    "src/crown",
+    "src/street.ts",
+    "data/vergeCrowns.json",
+    "data/avenueTrees.json"
+   ]
+  },
   "roofAudit": {},
   "rooms": {},
   "routeHome": {},
@@ -450,7 +536,13 @@
   },
   "stumble": {},
   "subwayCrowd": {},
-  "terraceSurvey": {},
+  "terraceSurvey": {
+   "sweep": true,
+   "owners": [
+    "src/terrace",
+    "src/buildings.ts"
+   ]
+  },
   "timedRoutes": {},
   "trafficBodies": {},
   "townPortals": {},
@@ -487,7 +579,20 @@
   "streetWeather": {},
   "windowReflectance": {},
   "woodlandTurn": {},
-  "yardTrees": {},
+  "yardTrees": {
+   "sweep": true,
+   "owners": [
+    "src/yard",
+    "src/courtyard",
+    "src/treeSurvey.ts",
+    "src/foliage.ts",
+    "src/crown",
+    "src/mapTrees.ts",
+    "data/yardTrees.json",
+    "data/frontGardens.json",
+    "data/canopyFill.json"
+   ]
+  },
   "peerCrowd": {
    "args": [
     "{out}"

@@ -1,5 +1,5 @@
 import type * as T from 'three'
-import {clamp} from './geography.ts'
+import {clamp} from './planar.ts'
 import type {Player} from './motion.ts'
 
 // Eases out of the walker's eyes to a camera behind the swimmer and back. A dancer

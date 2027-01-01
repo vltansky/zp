@@ -93,24 +93,79 @@ export function dependencies(entry,inputs){
   return reachable
 }
 
-export function browserPlan(scripts,changed,inputs,sources){
+// Shared QA infrastructure imported by many scripts should not pull in
+// multi-minute full-city sweeps on --affected; dedicated qa/ helpers still do.
+const sharedQa=new Set(['qa/harness.mjs','qa/mount.mjs','qa/servers.mjs','qa/schedule.mjs','qa/timing.mjs','qa/headlessDom.mjs','qa/headlessWorld.mjs','qa/headlessScene.mjs'])
+
+function fileStem(file){
+  const parts=file.split('/')
+  let stem=parts.pop().replace(/\.[^.]+$/,'')
+  if(stem==='index')stem=parts.pop()??''
+  return stem
+}
+
+function sweepTrigger(name,meta,entry,changed,files,inputs){
+  if(files.has(entry))return 'imports '+entry
+  if(inputs?.[entry]){
+    for(const dep of dependencies(entry,inputs)){
+      if(dep.startsWith('qa/')&&!sharedQa.has(dep)&&files.has(dep))return 'imports '+dep
+    }
+  }
+  const owners=meta?.owners
+  if(owners?.length){
+    const hit=changed.find(f=>owners.some(prefix=>f.startsWith(prefix)))
+    if(hit)return 'owns '+hit
+  }
+  for(const file of changed){
+    if(!/^(src|data)\//.test(file))continue
+    const stem=fileStem(file)
+    if(stem.length>=4&&stem===name)return 'checks '+file
+  }
+  return null
+}
+
+function recordSkipped(skipped,name,reason){
+  if(!skipped)return
+  if(skipped instanceof Map)skipped.set(name,reason)
+  else if(Array.isArray(skipped))skipped.push(name)
+}
+
+export function browserPlan(scripts,changed,inputs,sources,{includeSweeps=false,skipped}={}){
   const reasons=new Map()
   const add=(name,why)=>{if(!reasons.has(name))reasons.set(name,why)}
   const files=new Set(changed)
   for(const [name,text] of sources){
     const entry='qa/'+name+'.mjs'
+    const meta=scripts.get(name)
+    let normal=null
     if(!inputs?.[entry]){
-      if(changed.some(f=>gameInputs.test(f)||f.startsWith('qa/')))add(name,'incomplete import graph')
+      if(changed.some(f=>gameInputs.test(f)||f.startsWith('qa/')))normal='incomplete import graph'
+    }else{
+      for(const file of dependencies(entry,inputs)){
+        if(files.has(file)){normal='imports '+file;break}
+      }
+      if(!normal){
+        for(const file of changed){
+          if(coverage.get(file)?.has(name)){normal='covers '+file;break}
+          if(/^(src|data)\//.test(file)&&mentionsSource(file,name,text)){normal='checks '+file;break}
+        }
+      }
+    }
+    if(meta?.sweep){
+      // City-wide sweeps transitively import core modules via headlessDom, so
+      // --affected only runs them on direct qa/ helper, owner, or name matches unless --sweeps is set.
+      const direct=sweepTrigger(name,meta,entry,changed,files,inputs)
+      if(includeSweeps){
+        const why=direct??normal
+        if(why)add(name,why)
+      }else if(direct){
+        add(name,direct)
+      }else if(normal){
+        recordSkipped(skipped,name,normal)
+      }
       continue
     }
-    for(const file of dependencies(entry,inputs)){
-      if(files.has(file)){add(name,'imports '+file);break}
-    }
-    for(const file of changed){
-      if(reasons.has(name))break
-      if(coverage.get(file)?.has(name))add(name,'covers '+file)
-      else if(/^(src|data)\//.test(file)&&mentionsSource(file,name,text))add(name,'checks '+file)
-    }
+    if(normal)add(name,normal)
   }
   const game=changed.some(f=>gameInputs.test(f))
   const runner=changed.some(f=>/^qa\/(run|browserSelection|browserProgress)\.mjs$/.test(f))

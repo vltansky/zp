@@ -187,8 +187,10 @@ async function localDocument(page,file){
 // then never rebuilt. Without `timeout` the start wait uses the page's
 // default timeout. frames:false returns right after navigation, for checks
 // of a failed or partial start. idle:true also waits for the first district
-// pages to stream in, as settle() does. Use it to reload one page several times.
-export async function loadGame(page,{file,base,query,hash,init,frames=2,idle=false,drain=false,timeout,waitUntil}={}){
+// pages to stream in, as settle() does. noRaster:true enables gl.RASTERIZER_DISCARD
+// after initialization so non-visual Chrome checks skip SwiftShader fragment shading.
+// Use it to reload one page several times.
+export async function loadGame(page,{file,base,query,hash,init,frames=2,idle=false,drain=false,noRaster=false,timeout,waitUntil}={}){
   // When qa/run.mjs serves fresh unpacked dist/ over local HTTP, use it unless
   // the script explicitly requested a standalone HTML file or custom base URL.
   if(!base&&!file&&process.env.ZP_QA_DIST_URL)base=process.env.ZP_QA_DIST_URL
@@ -203,6 +205,7 @@ export async function loadGame(page,{file,base,query,hash,init,frames=2,idle=fal
   if(frames===false)return page
   await page.waitForFunction(frames=>window.sim?.stats.frames>frames||/Could not start/.test(document.body.innerText),frames,timeout===undefined?undefined:{timeout})
   if(!await page.evaluate(()=>!!window.sim))throw Error('Game did not start: '+(await page.evaluate(()=>document.body.innerText)).slice(0,500))
+  if(noRaster)await page.evaluate(()=>{const gl=sim.renderer.getContext();gl.enable(gl.RASTERIZER_DISCARD)})
   if(idle)await settle(page,{frames:0,glazing:false,drain,timeout:timeout??patience})
   return page
 }
@@ -220,7 +223,7 @@ export async function passLobby(page){
 // routes, CDP sessions or handlers that must see the first request. Remaining
 // options go to browser.newPage (viewport, hasTouch, deviceScaleFactor...).
 // Pass init only on the first load of a page: each loadGame adds it again.
-export async function openGame(browser,{file,base,query,hash,init,frames,idle,drain,timeout,waitUntil,setup,console:consoleErrors,log,maxLength,...context}={}){
+export async function openGame(browser,{file,base,query,hash,init,frames,idle,drain,noRaster=false,timeout,waitUntil,setup,console:consoleErrors,log,maxLength,...context}={}){
   // No default viewport: Playwright's own 1280x720 keeps ported scripts on the frame they always had.
   const page=await browser.newPage(context)
   // The start wait uses the page default, so a longer setDefaultTimeout in setup applies to it.
@@ -229,7 +232,7 @@ export async function openGame(browser,{file,base,query,hash,init,frames,idle,dr
   if(setup)await setup(page)
   // Offline contexts cannot navigate to the local dist server. Keep file:// coverage.
   const target=file??(context.offline&&!base?await freshStandalone():undefined)
-  await loadGame(page,{file:target,base,query,hash,init,frames,idle,drain,timeout,waitUntil})
+  await loadGame(page,{file:target,base,query,hash,init,frames,idle,drain,noRaster,timeout,waitUntil})
   return {page,errors}
 }
 

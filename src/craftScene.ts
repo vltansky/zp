@@ -16,7 +16,7 @@ import {Boats} from './boats.ts'
 import {createCraft} from './craft.ts'
 import {craftPlay} from './craftPlay.ts'
 import {device} from './deviceProfile.ts'
-import {clamp} from './geography.ts'
+import {clamp} from './planar.ts'
 import {reliefCamera} from './relief.ts'
 
 const smooth=(t:number)=>{t=clamp(t,0,1);return t*t*(3-2*t)}

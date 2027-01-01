@@ -5,7 +5,7 @@ import {cafeSeats,seatAtPose,wireSeats} from '../src/cafeSeats.ts'
 import {decode,type Pose} from '../src/cityWire.ts'
 import {createCraft,type PeerCraft} from '../src/craft.ts'
 import {Player} from '../src/motion.ts'
-import {colours} from '../src/carPaint.ts'
+import {colours} from '../src/carCoat.ts'
 import {aboard,carFields,code,follow,hullFields,nearestLift,places,readRide,seatFields,type Hull,type Rider,type Seat} from '../src/sharedRide.ts'
 
 const {world:w}=packedWorld

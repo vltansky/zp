@@ -1,6 +1,6 @@
 import type {ShoulderGrip} from './shoulderGrip.ts'
 import {Axles} from './axles.ts'
-import {clamp} from './geography.ts'
+import {clamp} from './planar.ts'
 import {winter} from './season.ts'
 import {EngineDamage} from './engineDamage.ts'
 import type {Bulk} from './bulk.ts'

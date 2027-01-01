@@ -3,7 +3,7 @@ import {cafeFor} from './cafes.ts'
 import {bookshop,leshchynskyiBuilding,leshchynskyiShops,pliatskyBays,pliatskyDoor,pliatskyNode,towerRetail} from './avenueEvenPlan.ts'
 import {centres} from './centrePlan.ts'
 import type { Building, City, Item, Point } from './types.ts'
-import {distance, inside, nearest} from './geography.ts'
+import {distance, inside, nearest} from './planar.ts'
 import {buildingTenant,frontageSource} from './eraShops.ts'
 import {indexProspect,prospectBays} from './prospectBays.ts'
 // The facade renderer reads the prospect bays beside the mapped fronts.

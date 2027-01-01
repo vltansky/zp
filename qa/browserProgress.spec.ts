@@ -139,6 +139,64 @@ test('the CLI checkpoints a drained pool on exit 75 and resumes after dist is re
   assert.doesNotMatch(run('--resume','fast','--fresh','--dry').stdout,/1 reusable/)
 })
 
+test('city-wide sweeps skip unrelated transitive imports unless owned, directly changed, or --sweeps is set',()=>{
+  const sources=new Map([['balconies',''],['roam',''],['gate','']])
+  const scripts=new Map([
+    ['balconies',{sweep:true,owners:['src/balcony.ts','src/housing']}],
+    ['roam',{sweep:true,owners:['qa/roam','src/motion.ts']}],
+    ['gate',{smoke:true}],
+  ])
+  const inputs={
+    'qa/balconies.mjs':{imports:[{path:'qa/headlessDom.mjs'}]},
+    'qa/roam.mjs':{imports:[{path:'qa/headlessDom.mjs'},{path:'qa/roamPilot.ts'}]},
+    'qa/headlessDom.mjs':{imports:[{path:'src/chat.ts'}]},
+    'qa/roamPilot.ts':{imports:[]},
+    'qa/gate.mjs':{imports:[]},
+  }
+
+  // Unrelated transitive src/ edit: sweeps are skipped and recorded.
+  const skipped=new Map()
+  const plan=browserPlan(scripts,['src/chat.ts'],inputs,sources,{skipped})
+  assert.deepEqual([...plan.keys()],['gate'])
+  assert.deepEqual([...skipped.keys()].sort(),['balconies','roam'])
+
+  // Array form of skipped collector works too.
+  const skippedList:string[]=[]
+  browserPlan(scripts,['src/chat.ts'],inputs,sources,{skipped:skippedList})
+  assert.deepEqual(skippedList.sort(),['balconies','roam'])
+
+  // includeSweeps restores sweeps on transitive imports without marking them skipped.
+  const skippedAll=new Map()
+  const withSweeps=browserPlan(scripts,['src/chat.ts'],inputs,sources,{includeSweeps:true,skipped:skippedAll})
+  assert.deepEqual([...withSweeps.keys()].sort(),['balconies','gate','roam'])
+  assert.equal(skippedAll.size,0)
+
+  // Owner prefix match includes only the matching sweep.
+  const skippedOwner=new Map()
+  const ownerPlan=browserPlan(scripts,['src/housingReadings.ts'],inputs,sources,{skipped:skippedOwner})
+  assert.equal(ownerPlan.get('balconies'),'owns src/housingReadings.ts')
+  assert.equal(ownerPlan.has('roam'),false)
+  assert.equal(skippedOwner.size,0)
+
+  // Shared QA infra changes skip sweeps unless --sweeps is passed, while dedicated qa/ helpers trigger them.
+  const skippedInfra=new Map()
+  const infraPlan=browserPlan(scripts,['qa/headlessDom.mjs'],inputs,sources,{skipped:skippedInfra})
+  assert.equal(infraPlan.has('roam'),false)
+  assert.deepEqual([...skippedInfra.keys()].sort(),['balconies','roam'])
+  const helperPlan=browserPlan(scripts,['qa/roamPilot.ts'],inputs,sources)
+  assert.equal(helperPlan.get('roam'),'imports qa/roamPilot.ts')
+  assert.equal(helperPlan.has('balconies'),false)
+
+  // Direct src/ or data/ stem match includes the matching sweep.
+  const stemPlan=browserPlan(scripts,['data/balconies.json'],inputs,sources)
+  assert.equal(stemPlan.get('balconies'),'checks data/balconies.json')
+
+  // Docs-only edits neither select nor report skipped sweeps.
+  const skippedDocs=new Map()
+  assert.equal(browserPlan(scripts,['docs/checks.md'],inputs,sources,{skipped:skippedDocs}).size,0)
+  assert.equal(skippedDocs.size,0)
+})
+
 test('estimates account for parallel work, serial measurements and missing history',()=>{
   const durations={a:30,b:10,c:15,timed:8}
   const names=Object.keys(durations)

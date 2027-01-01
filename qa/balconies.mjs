@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {isMainThread,parentPort,workerData} from 'node:worker_threads'
-import {createHeadlessScene,defaultWorkers,indexedCityJson,runWorkers} from './headlessDom.mjs'
+import {defaultWorkers,indexedCityJson,runWorkers} from './headlessDom.mjs'
+import {createHeadlessWorld} from './headlessWorld.mjs'
 
 if(!isMainThread){
   const {city:rawCity,ids,shard,shards}=workerData
-  const {world,district}=await createHeadlessScene(rawCity)
+  const {world,district}=await createHeadlessWorld(rawCity)
   const estimates=new Set(ids),owners=new Map(),kinds=new Map()
   // Each Float32 endpoint is rounded independently. Beyond 8192 m a
   // single coordinate step is already 0.977 mm, before profile packing.

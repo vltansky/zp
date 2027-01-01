@@ -35,7 +35,7 @@ import {released,type Loose} from './looseCars.ts'
 import {flashing,winking,indicator,lampFits,reversing,trafficLamps} from './trafficLamps.ts'
 import {device} from './deviceProfile.ts'
 import {standIns,type StandInCar} from './peerCrowd.ts'
-import {coatOf,hexOf} from './carPaint.ts'
+import {coatOf,hexOf} from './carCoat.ts'
 
 // Zaporizhzhia street mix around 2015: white and silver dominate, then dark
 // and faded Soviet enamels. Repeats weight the common shades.

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {device} from './deviceProfile.ts'
-import {pedestrianLimit,type Person} from './footTraffic.ts'
+import type {Person} from './footTraffic.ts'
 import {strides} from './stride.ts'
 import {enamelNames,factoryPaint} from './carPaint.ts'
 import {playerFleet} from './vehiclePose.ts'
@@ -13,7 +13,7 @@ export const fullPeers=device.mobile?4:6
 // Walking stand-ins drawn at once, on top of the street's own passers-by.
 export const guestLimit=96
 // Every per-person buffer of the crowd holds this many. None checks for overflow.
-export const crowdRoom=pedestrianLimit+guestLimit
+export const crowdRoom=device.pedestrians+guestLimit
 
 // The nearest few of the offered items. A member counts as a fifth nearer than it
 // is, so two at one distance do not swap, and a frame admits one newcomer

@@ -1,4 +1,4 @@
-import {clamp} from './geography.ts'
+import {clamp} from './planar.ts'
 import {entryAltitude,mapTilt,maxAltitude} from './overlookZoom.ts'
 import type {City,Point} from './types.ts'
 

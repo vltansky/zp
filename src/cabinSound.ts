@@ -1,4 +1,6 @@
-import {clamp,key,size,type World} from './geography.ts'
+import type {World} from './geography.ts'
+import {key,size} from './grid.ts'
+import {clamp} from './planar.ts'
 import {streetFittings} from './streetFittings.ts'
 import type {EngineInput} from './engineMix.ts'
 

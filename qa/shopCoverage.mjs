@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import {writeFile} from 'node:fs/promises'
 import {isMainThread,parentPort,workerData} from 'node:worker_threads'
-import {createHeadlessScene,defaultWorkers,indexedCityJson,runWorkers} from './headlessDom.mjs'
+import {defaultWorkers,indexedCityJson,runWorkers} from './headlessDom.mjs'
+import {createHeadlessWorld} from './headlessWorld.mjs'
 
 if(!isMainThread){
   const {city:rawCity,targets,bandRows,retro,shard,shards}=workerData
-  const {district,world}=await createHeadlessScene(rawCity)
+  const {district,world}=await createHeadlessWorld(rawCity)
   const blocked=[],missing=[],overlaps=[],wrongMarks=[],expected=Map.groupBy(targets,r=>r.id)
   let pages=0
   const entries=[...world.cells.entries()].filter(([,{buildings}])=>buildings.some(b=>expected.has(b.id)))

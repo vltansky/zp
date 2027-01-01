@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {isMainThread,parentPort,workerData} from 'node:worker_threads'
-import {createHeadlessScene,defaultWorkers,indexedCityJson,runWorkers} from './headlessDom.mjs'
+import {defaultWorkers,indexedCityJson,runWorkers} from './headlessDom.mjs'
+import {createHeadlessScene} from './headlessScene.mjs'
 
 if(!isMainThread){
   const {city:rawCity,fixtures,authored,estimates,shard,shards}=workerData

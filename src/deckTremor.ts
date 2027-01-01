@@ -1,6 +1,7 @@
 import {forebayWay,lockWay,spillwayWay} from './dniproHesPlan.ts'
 import {damName} from './damba.ts'
-import {clamp,isDrive,type World} from './geography.ts'
+import type {World} from './geography.ts'
+import {clamp,isDrive} from './planar.ts'
 import type {Player} from './motion.ts'
 import {weight} from './traffic.ts'
 import {tramWeight} from './trams.ts'

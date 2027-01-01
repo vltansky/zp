@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {isMainThread,parentPort,workerData} from 'node:worker_threads'
-import {createHeadlessScene,defaultWorkers,indexedCityJson,runWorkers} from './headlessDom.mjs'
+import {defaultWorkers,indexedCityJson,runWorkers} from './headlessDom.mjs'
+import {createHeadlessWorld} from './headlessWorld.mjs'
 import {cityJson} from './sharedPayload.ts'
 import {distance,World,size} from '../src/geography.ts'
 import {parkWalks} from '../src/parkWalks.ts'
@@ -36,7 +37,7 @@ export function checkStems(stems){
 
 if(!isMainThread){
   const {city:rawCity,owners}=workerData
-  const {district}=await createHeadlessScene(rawCity)
+  const {district}=await createHeadlessWorld(rawCity)
   const stems=[]
   for(const [i,j] of owners){
     district.update((i+.5)*size,(j+.5)*size,0,0)
