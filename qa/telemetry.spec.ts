@@ -678,11 +678,13 @@ test('the Android app is told apart, its first start counts once and downloads n
     const data=new Map<string,string>()
     return {getItem:(k:string)=>k==='zp-opened'&&!loops?null:data.get(k)??null,setItem:(k:string,v:string)=>{data.set(k,v)}}
   }
+  // Advance the simulated phone clock independently of the test runner.
+  let now=Date.UTC(2026,0,1)
   function open(referrer:string,localStorage:unknown,sessionStorage:unknown=store(),search='',click?:object,standalone=false){
     const events:string[]=[]
     const document=Object.assign(new EventTarget(),{querySelector:()=>null,referrer})
     runInNewContext(source,{window:new EventTarget(),location:new URL('https://www.vltansky.com/zp/'+search),document,navigator:{},
-      matchMedia:()=>({matches:standalone}),localStorage,sessionStorage,URL,URLSearchParams,crypto,performance,fetch:async(_:string,{body}:{body:string})=>events.push(body)})
+      Date:{now:()=>now},matchMedia:()=>({matches:standalone}),localStorage,sessionStorage,URL,URLSearchParams,crypto,performance,fetch:async(_:string,{body}:{body:string})=>events.push(body)})
     if(click)document.dispatchEvent(Object.defineProperty(new Event('click'),'target',{value:click}))
     return events.map(body=>JSON.parse(body)).map(({event,properties:p})=>[event,p.app,...p.from?[p.from]:[]])
   }
@@ -695,6 +697,7 @@ test('the Android app is told apart, its first start counts once and downloads n
   // Installed within a minute of leaving Chrome: the repeated opening waits, the install does not.
   const quick=store(true)
   open('',quick)
+  now+=30_000
   assert.deepEqual(open(app,quick),[['zp_app_first_start','android']])
   // A game installed from the site is not the app. The app itself is standalone too.
   assert.deepEqual(open('',store(),store(),'',undefined,true),[['zp_open','standalone']])
