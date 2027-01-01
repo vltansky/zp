@@ -1,6 +1,8 @@
 import {shopMark} from '../chains.ts'
 import {amstor,entry} from './scenery/baburkaAmstor.ts'
+import {collegeLink,southClassrooms,westClassrooms} from './scenery/baburkaCollege.ts'
 import {hospital5,southAnnex,westWing} from './scenery/baburkaHospital.ts'
+import {opening} from '../fittings.ts'
 import {steps} from '../facades.ts'
 import {stairs} from '../entrances.ts'
 import {baburkaPavilions} from '../baburkaMarkets.ts'
@@ -267,7 +269,29 @@ const hospital:BuildingHooks={shell({building:{id,p,levels},ring,b,bottom,y,top,
   return true
 }}
 
+// The connector has walls only along its two exposed sides. The taller
+// sections close the junctions without windows inside the adjoining roofs.
+const classrooms:BuildingHooks={shell({building:{id,p,levels},ring,b,bottom,y,top,cap,lod,tint}){
+  const link=id===collegeLink,west=id===westClassrooms
+  if(levels!==(link?1:3)||p.length!==(id===southClassrooms?6:5))return false
+  cap(b,ring,top,0x858078)
+  for(const [i,a] of p.entries()){
+    if(link&&i!==0&&i!==2)continue
+    const f=new Face(p[(i+1)%p.length],a,b),w=f.length,m=w/2
+    f.panel(m,bottom,w,y+.55-bottom,0,plinth,b.basement)
+    f.panel(m,y+.55,w,top-y-.55,0,tint,b.stucco)
+    f.box(m,top-.19,w,.19,.095,.25,0xb2aaa0,true)
+    if(w<4||west&&i===1||id===southClassrooms&&i===5)continue
+    const cols=Math.max(1,Math.round(w/3.5))
+    for(let row=0;row<levels;row++)for(let j=0;j<cols;j++){
+      opening(f,(j+.5)*w/cols,y+1.08+row*3.6,2.16,1.82,id+i+row+j,lod===0,'landing')
+    }
+  }
+  return true
+}}
+
 export const place:Place={name:'baburka',buildings:[
+  [westClassrooms,classrooms],[southClassrooms,classrooms],[collegeLink,classrooms],
   [hospital5,hospital],[southAnnex,hospital],[westWing,hospital],[-westWing,hospital],
   // Rubana receives the single shop door. Only glass on the highway side.
   [357563055,atbHall(4,3,0,false)],
