@@ -745,6 +745,8 @@ async function start(){
     complete:(x,z,r)=>district.paged(x,z,r)&&landmarkStream.settled(x,z,r)})
   let gestures:ReturnType<typeof gesturePose>|undefined
   let throwing:ReturnType<typeof stoneArm>|undefined
+  // ?matchday: the full-stadium prototype, loaded once the walker exists.
+  let matchday:import('./matchday/index.ts').Matchday|undefined,matchdayWanted=params.has('matchday')
   const swimmers=swimScene(vessels.group,ui,g=>optic.compileAsync(g,sky.quality))
   const sessionGroup=new T.Group()
   scene.add(sessionGroup)
@@ -1145,6 +1147,7 @@ async function start(){
     const tilt=p.drive?clamp((world.ground(p.x+Math.sin(p.yaw)*2,p.z-Math.cos(p.yaw)*2,p.y,true)-p.y)/2,-.21,.21):0
     if(!overlook&&!photo.active)streetObscured=vessels.craft?.view(cam,p,ui.paused?0:dt)||games.look(dt,
       swimCamera(cam,p,ui.paused?0:dt,frameCamera(p,referenceCapture||reference,ui.paused?0:dt,!!traffic.worn,dynamicChase)))
+    if(matchday&&!overlook&&!photo.active&&matchday.chase(cam,p))streetObscured=false
     showroom.setActive(ui.arrivalOpen()&&p.drive&&!overlook&&!photo.active&&!games.running)
     const showingCar=!overlook&&!photo.active&&showroom.frame(cam,p,dt)
     const obscured=showingCar?false:overlook?overlook.nearStreet&&streetObscured:photo.active?!!p.trip||!!vessels.active||!p.drive&&photo.inside(p):streetObscured
@@ -1167,8 +1170,17 @@ async function start(){
     gestures?.restore()
     throwing?.restore()
     smokes.restore()
+    matchday?.restore()
     pedestrian?.frame(p,!obscured&&!p.trip,photo.active?0:dt,p.x-x,p.z-z,drink)
     smokes.frame(pedestrian??gestureModel,ui.paused||photo.active?0:dt,!!overlook,p.x-x,p.z-z)
+    if(matchdayWanted&&pedestrian){
+      matchdayWanted=false
+      const walker=pedestrian
+      void import('./matchday/index.ts').then(m=>{matchday=m.matchday({scene,renderer,walker,parent:armsGroup,pastimes,calm,stats})})
+        .catch(error=>console.warn('Matchday did not load',error))
+    }
+    matchday?.frame(ui.paused?0:dt,cam,p)
+    if(!overlook&&!photo.active)matchday?.hold(cam,p)
     const stone=ui.pebble
     if(!ui.paused)stone.tick(dt)
     if(!ui.paused)pastimes.frame(dt,now,cam)

@@ -9,6 +9,9 @@ import type {Area,City,Point} from './types.ts'
 export const arenaDisplay=new WeakMap<World,(home:number,away:number)=>void>()
 export const arenaCampus='w95359781'
 export const arenaCentre:Point=[-981,-1068],arenaTilt=.033,arenaLevel=74
+/** `?matchday`: the visual prototype of a full stadium, src/matchday/. The
+ * north stand then has no solid seat blocks, so the player can stand among fans. */
+export const matchday=new URLSearchParams(globalThis.location?.search).has('matchday')
 const cos=Math.cos(arenaTilt),sin=Math.sin(arenaTilt)
 /** u runs across the pitch towards the east stand, v along it to the south. */
 export const arenaPoint=(u:number,v:number):Point=>
@@ -102,7 +105,7 @@ export const office:Point[]=[[-63,-27],[-71,-27],[-71,-15.5],[-74.5,-15],[-75.5,
   [-78,3.4],[-75.5,8.3],[-74.5,15.8],[-71,16.3],[-71,28],[-63,28]]
 export const shelters=[-21,-12,17,29]
 
-export function arenaBarriers(line:(p:Point,q:Point,r:number)=>void){
+export function arenaBarriers(line:(p:Point,q:Point,r:number)=>void,open=matchday){
   for(const s of stands){
     const at=(a:number,d:number)=>standWorld(s,a,d)
     const steps=aisles(s),end=rowsEnd(s),shut=s.name==='west'?end:s.back
@@ -118,8 +121,8 @@ export function arenaBarriers(line:(p:Point,q:Point,r:number)=>void){
     for(const side of [-1,1])line(at(side*s.half,0),at(side*s.half,s.back),.15)
     line(at(-s.half,shut),at(s.half,shut),.2)
     if(shut<s.back)line(at(-s.half,s.back),at(s.half,s.back),.3)
-    // Seat blocks are solid between the aisles.
-    for(let k=1;k<steps.length;k++){
+    // Seat blocks are solid between the aisles, except a supporters' end on a match day.
+    if(!(open&&s.name==='north'))for(let k=1;k<steps.length;k++){
       const l=steps[k-1]+aisle/2,r=steps[k]-aisle/2,w=(r-l)/2,m=(l+r)/2
       const near=walkway+.25,far=end-.25
       line(at(l+.2,near),at(r-.2,near),.2);line(at(l+.2,far),at(r-.2,far),.2)

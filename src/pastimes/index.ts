@@ -71,8 +71,10 @@ export class Pastimes{
   }
   charge(now:number){return this.deed?.charge!==undefined?this.deed.charge:this.held?clamp((now-this.held.start)/900,0,1):0}
   /** Asked by the hud several times a second. */
+  /** A lazily loaded feature's own offer, asked first (the ?matchday flag). */
+  extra?:(p:Player)=>Deed|undefined
   look(p:Player):Deed|undefined{
-    this.deed=this.driveOrder.deed(p)??this.around.fireworks(p)??this.angler.deed(p)??this.coffee.deed(p)??this.yard.deed(p)??this.ballDeed(p)??((winter||this.temporarySnow)&&this.snow.ready(p)?{label:tr('Кинути сніжку'),hold:true,
+    this.deed=this.extra?.(p)??this.driveOrder.deed(p)??this.around.fireworks(p)??this.angler.deed(p)??this.coffee.deed(p)??this.yard.deed(p)??this.ballDeed(p)??((winter||this.temporarySnow)&&this.snow.ready(p)?{label:tr('Кинути сніжку'),hold:true,
       use:(power,now)=>{
         if(!this.snow.throw(p,power,now))return
         this.build()
