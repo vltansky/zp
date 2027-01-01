@@ -81,6 +81,8 @@ export function realPeople(group:T.Group,pose:(m:T.MeshStandardMaterial|T.MeshDe
         m.userData.shirtMean=.2126*shirt[0]+.7152*shirt[1]+.0722*shirt[2]
         m.userData.hairMean=.2126*hair[0]+.7152*hair[1]+.0722*hair[2]
         m.userData.legsMean=.2126*legs[0]+.7152*legs[1]+.0722*legs[2]
+        // Read by the ?matchday fans, which dress the same scans.
+        m.userData.look=look
         bend(m,'real-person')
         const g=new T.BufferGeometry()
         for(const [key,a] of Object.entries(o.geometry.attributes))g.setAttribute(key,a as T.BufferAttribute)

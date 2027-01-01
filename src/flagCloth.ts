@@ -25,10 +25,9 @@ const fold=`
   vColor.rgb*=1.-min(1.,uv.x*2.5)*(.13-.13*sin(flagWave)+.06*sin(flagFine));`
 const uniform='uniform float windTime,windGust;\n'
 
-export const flagCloth=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.86})
-flagCloth.name='flag'
-flagCloth.customProgramCacheKey=()=>'flag-cloth'
-flagCloth.onBeforeCompile=s=>{
+/** The cloth wave for a lit material with vertex colours. `uv` carries the
+ * wave as described above; a printed map reads another channel. */
+export function flagWave(s:T.WebGLProgramParametersWithUniforms){
   s.uniforms.windTime=windTime
   s.uniforms.windGust=windGust
   s.vertexShader=uniform+s.vertexShader
@@ -36,6 +35,10 @@ flagCloth.onBeforeCompile=s=>{
   objectNormal=normalize(objectNormal-cross(vec3(0.,1.,0.),normal)*flagSlope);`)
     .replace('#include <begin_vertex>','#include <begin_vertex>'+move+fold)
 }
+export const flagCloth=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.86})
+flagCloth.name='flag'
+flagCloth.customProgramCacheKey=()=>'flag-cloth'
+flagCloth.onBeforeCompile=flagWave
 export const flagDepth=new T.MeshDepthMaterial({side:T.DoubleSide})
 flagDepth.customProgramCacheKey=()=>'flag-depth'
 flagDepth.onBeforeCompile=s=>{
