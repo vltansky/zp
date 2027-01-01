@@ -419,7 +419,7 @@ function connect(){
   const presses=typeof PerformanceObserver==='undefined'||!PerformanceObserver.supportedEntryTypes?.includes('event')?undefined:
     new PerformanceObserver(list=>{for(const e of list.getEntries())if(/^(pointer|key|click)/.test(e.name))slowest=Math.max(slowest,e.duration)})
   try{presses?.observe({type:'event',durationThreshold:104} as PerformanceObserverInit)}catch{/* Only the press delays are missing then. */}
-  function lobbyStep(step:'open'|'place'|'weather'|'ready'|'go'){
+  function lobbyStep(step:'open'|'early'|'place'|'weather'|'ready'|'go'){
     const name='lobby-'+step
     if(stages.has(name))return
     stages.add(name)

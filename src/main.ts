@@ -2,7 +2,7 @@ import {keyDrive} from './joystick.ts'
 import {cityPass,partLimit} from './sceneCull.ts'
 import {resetSparks,warmLight} from './newYear/sparkler.ts'
 import {tr} from './i18n.ts'
-import {carIndex,carNames} from './carChoice.ts'
+import {carIndex,carNames,selectCar} from './carChoice.ts'
 import {nearbyCar} from './takeCar.ts'
 import {takenBus} from './takenBus.ts'
 import {Riders,busStand,tramStand} from './riders.ts'
@@ -47,7 +47,7 @@ import {driveEffects} from './driveEffects.ts'
 import {reflectCars} from './carFinish.ts'
 import {initialSpawn} from './homeSave.ts'
 import {lastPlace,spawnDestination} from './spawnDestination.ts'
-import type {Start} from './lobby.ts'
+import type {Lobby,Start} from './lobby.ts'
 import {sameStart} from './sameStart.ts'
 import {arrivalSpot,clear} from './arrivalSpot.ts'
 import {arrivalCamera} from './arrivalCamera.ts'
@@ -902,7 +902,7 @@ async function start(){
   let entered=!lobby,ride:Ride|undefined,riding=false
   // While the player is still choosing, nobody sees the pauses. Once they have
   // pressed the button, the work must not hold the opening of the city.
-  let choosing=!!lobby
+  let choosing=!!lobby,tried:Lobby['wish']={}
   void lobby?.ready.then(()=>{choosing=false})
   function warmInLobby(){if(!device.mobile&&choosing)void session?.warmAhead(()=>choosing)}
   async function rideOff(){
@@ -1460,11 +1460,24 @@ async function start(){
         buildingEnds=Math.max(buildingEnds,last+patience)
         requestAnimationFrame(firstFrame)
       }
+      // Draw with the weather and the car picked so far: their shaders are then ready at the last button.
+      const ahead=()=>{
+        const {weather,car,colour=0}=lobby.wish
+        if(!choosing)return false
+        const sky=weather!==undefined&&weather!==tried.weather,other=car!==undefined&&(car!==tried.car||colour!==tried.colour)
+        tried={weather,car,colour}
+        if(sky)ui.setWeather(weather)
+        // Only the last button saves the car.
+        if(other){selectCar(player,car);player.coat=colour}
+        return sky||other
+      }
       void chosen(lobby.place).then(async()=>{
         if(await settle())return again(2,60_000)
         lobby.loaded()
         warmInLobby()
-        const pick=await chosen(lobby.ready)
+        let pick:Awaited<Lobby['ready']>|void
+        do if(ahead())return again(2,60_000)
+        while(!(pick=await chosen(Promise.race([lobby.ready,lobby.changed()]))))
         entered=true
         ui.takeCar(pick.car,pick.colour)
         ui.setNick(pick.nick)

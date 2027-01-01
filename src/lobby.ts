@@ -42,6 +42,10 @@ export type Lobby={
   likely:()=>Start
   picked?:Start
   ready:Promise<Pick>
+  /** Settled or at rest under the player's eyes, so the city can already be drawn with it. */
+  wish:Partial<Pick>
+  /** Resolves at the next change of the wish. */
+  changed:()=>Promise<void>
   /** The city waits only for the player now. */
   loaded:()=>void
   /** Clears the lobby away. True when the flight over the avenue may follow. */
@@ -94,8 +98,9 @@ export function openLobby(tips:()=>void):Lobby{
   root.id='lobby'
   loading.append(root)
   let settle!:(p:Start)=>void,settleReady!:(p:Pick)=>void
+  let wake=()=>{}
   const settlePlace=(p:Start)=>{lobby.picked=p;telemetry?.lobby('place');settle(p)}
-  const lobby:Lobby={place:new Promise(r=>settle=r),likely:highlighted,ready:new Promise(r=>settleReady=r),leave,loaded:()=>{loading.dataset.ready='';telemetry?.lobby('ready')}}
+  const lobby:Lobby={place:new Promise(r=>settle=r),likely:highlighted,wish:{},changed:()=>new Promise(r=>wake=r),ready:new Promise(r=>settleReady=r),leave,loaded:()=>{loading.dataset.ready='';telemetry?.lobby('ready')}}
   // An account may bring its home and last start a moment later.
   let choice:SpawnChoice|{kind:'home'}|{kind:'map'}|undefined,label='',asHome=false,home=savedHome()
   const kept=()=>{
@@ -436,6 +441,8 @@ export function openLobby(tips:()=>void):Lobby{
   function garage(){
     phase('garage')
     telemetry?.lobby('weather')
+    lobby.wish.weather=weather[0]
+    wake()
     const paints=readColours(read(()=>localStorage.getItem(coloursKey)),read(()=>localStorage.getItem('zp-purse')))
     // Colours stay on the device. A new one knows only that of the last car, from the account.
     const mine=cars.findIndex(c=>c[0]===last?.car)
@@ -527,6 +534,7 @@ export function openLobby(tips:()=>void):Lobby{
       read(()=>localStorage.setItem(rideKey,ride??''))
       const pick={car,colour,ride,nick:commitName(nick).nick,weather:weather[0]}
       left=true
+      clearTimeout(resting)
       meter.disconnect()
       watching.abort()
       live?.stop()
@@ -549,8 +557,12 @@ export function openLobby(tips:()=>void):Lobby{
       go.firstChild!.textContent=shut()?vipNote():tr('Поїхали')
       load.hidden=shut()
     }
+    // A car looked at for a moment is not worth a picture of the city.
+    let resting:number|undefined
     function draw(){
       lock()
+      clearTimeout(resting)
+      if(!ride&&!shut())resting=window.setTimeout(()=>{lobby.wish.car=car;lobby.wish.colour=colour;wake()},900)
       stage.classList.remove('live')
       const kind=ride??car,other=rides.find(r=>r.id===ride)
       poster.src=ride?shot(ride):picture('cars/'+car+'-'+colour)

@@ -4,7 +4,8 @@ import {serverFor} from './servers.mjs'
 import {defaultSeason} from '../src/season.ts'
 
 // Network requests of the plain page, without ?qa: `node qa/launchGate.mjs [url] [dir] [--measure] [--only=phone]`.
-// A page left alone may fetch only the light flight. The city, bundles, models,
+// A page left alone may fetch only the light flight, and a phone after a moment also
+// the map and the game's code, which it does not run. Everything else of the city, bundles, models,
 // scans and music wait for a trusted gesture. --measure prints the idle
 // download of any build, including one older than the gate, and stops.
 const args=process.argv.slice(2),measure=args.includes('--measure')
@@ -14,6 +15,7 @@ const server=await serverFor(url,'preview')
 const heavy=/\.(bin|glb|mp3|png|jpg)$|\/(main|firstDrive|sobornyiTrees)-[^/]*\.js$|\.webp$/
 // The poster and the touch icon belong to the embedded flight.
 const light=/april-menu|arrival|zaporizhzhia-arms|\/lobby\//
+const early=/\/city-[^/]*\.bin$|\/main-[^/]*\.js$/
 const idle=measure?20000:4000
 
 async function visit(browser,{hash='',init=[visitor.init],setup,context={}}={}){
@@ -51,7 +53,11 @@ try{
         measure?city().length+' heavy':table(loaded))
       await shot(page,dir,name+'-title')
       if(measure){await page.close();continue}
-      assert.deepEqual(city(),[],name+' downloads nothing heavy before a gesture')
+      if(name==='phone'){
+        assert.ok(city().length>=2&&city().every(path=>early.test(path)),'a phone gets only the map and the code early: '+city())
+        assert.equal(await page.locator('#game').evaluate(c=>c.width),300,'and runs nothing of it')
+        assert.equal(await page.locator('.loadTrack span').textContent(),'0%')
+      }else assert.deepEqual(city(),[],name+' downloads nothing heavy before a gesture')
       assert.ok(await page.locator('#lobby .open .go').isVisible(),'the lobby offers a start')
       assert.equal(await page.evaluate(()=>!!window.zpArrival),true)
       assert.equal(await page.locator('#loading iframe,#loading canvas').count(),0)
