@@ -152,8 +152,6 @@ const allowedUnculled=new Set([
   'src/works/skyline.ts',
   // Falls round the camera wherever it looks, like the rain.
   'src/snowfall.ts',
-  // One hidden 16 px draw behind the loading screen, then the flag goes back.
-  'src/primeCity.ts',
 ])
 
 test('no new src/ file disables frustum culling with frustumCulled = false',()=>{

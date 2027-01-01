@@ -1,30 +1,6 @@
 import * as T from 'three'
 import {completeWarmup} from './warmScene.ts'
 
-// The street's own sky and lights for a pass beside the picture.
-export function passLights(pass:T.Scene,scene:T.Scene,center:T.Vector3){
-  const suns:T.DirectionalLight[]=[]
-  pass.environment=scene.environment
-  pass.environmentRotation.copy(scene.environmentRotation)
-  pass.environmentIntensity=scene.environmentIntensity
-  pass.fog=scene.fog
-  scene.traverseVisible(o=>{
-    if(!(o instanceof T.Light))return
-    if(!(o instanceof T.DirectionalLight&&o.castShadow)){pass.children.push(o);return}
-    // The real sun keeps its map: a private one exercises the shadow shaders.
-    const sun=o.clone()
-    sun.target.position.copy(center)
-    sun.position.copy(center).add(new T.Vector3(35,90,20))
-    sun.target.updateMatrixWorld()
-    sun.updateMatrixWorld()
-    sun.shadow.mapSize.set(48,48)
-    sun.shadow.autoUpdate=true
-    suns.push(sun)
-    pass.children.push(sun)
-  })
-  return suns
-}
-
 // Linking a shader is half of the work. The driver builds its pipeline at the
 // first draw, which held the picture for a fifth of a second per material when
 // the first players arrived. Draw a new material once into a tiny target that
@@ -35,6 +11,7 @@ export function bodyPrimer(renderer:T.WebGLRenderer,scene:T.Scene,street:T.WebGL
   let tiny:T.WebGLRenderTarget|undefined
   /** Draws a mesh where it stands and resolves with the milliseconds it took the GPU. */
   return async(mesh:T.Mesh)=>{
+    const suns:T.DirectionalLight[]=[]
     if(!tiny){tiny=street.clone();tiny.setSize(16,16)}
     if(mesh instanceof T.SkinnedMesh&&!mesh.boundingSphere)mesh.computeBoundingSphere()
     if(!mesh.geometry.boundingSphere)mesh.geometry.computeBoundingSphere()
@@ -43,7 +20,24 @@ export function bodyPrimer(renderer:T.WebGLRenderer,scene:T.Scene,street:T.WebGL
     eye.position.copy(ball.center).add(new T.Vector3(0,reach*.5,reach*2.5))
     eye.lookAt(ball.center)
     eye.updateMatrixWorld()
-    const suns=passLights(pass,scene,ball.center)
+    pass.environment=scene.environment
+    pass.environmentRotation.copy(scene.environmentRotation)
+    pass.environmentIntensity=scene.environmentIntensity
+    pass.fog=scene.fog
+    scene.traverseVisible(o=>{
+      if(!(o instanceof T.Light))return
+      if(!(o instanceof T.DirectionalLight&&o.castShadow)){pass.children.push(o);return}
+      // The real sun keeps its map: a private one exercises the shadow shaders.
+      const sun=o.clone()
+      sun.target.position.copy(ball.center)
+      sun.position.copy(ball.center).add(new T.Vector3(35,90,20))
+      sun.target.updateMatrixWorld()
+      sun.updateMatrixWorld()
+      sun.shadow.mapSize.set(48,48)
+      sun.shadow.autoUpdate=true
+      suns.push(sun)
+      pass.children.push(sun)
+    })
     pass.children.push(mesh)
     const gl=renderer.getContext() as WebGL2RenderingContext
     await completeWarmup(gl)

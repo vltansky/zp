@@ -22,7 +22,6 @@ import {ATMOSPHERE_LUT_MAX} from './atmosphereLut.ts'
 import {cloudLight} from './skyLighting.ts'
 import * as T from 'three'
 import {bodyPrimer} from './primeBody.ts'
-import {primeCity} from './primeCity.ts'
 const displayLook=`
   #include <tonemapping_fragment>
   // AgX handles the film shoulder. Keep the final summer grade in
@@ -848,10 +847,6 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   render.prime=async(mesh:T.Mesh,quality:number)=>{
     await render.compileAsync(mesh,quality)
     return quality&&supported?primeBody(mesh):0
-  }
-  render.primeCity=async(quality:number)=>{
-    await render.compileAsync(scene,quality)
-    if(quality&&supported)await primeCity(renderer,scene,target,cam)
   }
   render.motion=temporal.motion
   return render

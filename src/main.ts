@@ -18,7 +18,7 @@ import {peerWarmup} from './peerWarmup.ts'
 import {buildInTurn,lifeTurn} from './lifeShaders.ts'
 import {inSlices,finish,resumeLater,runFor} from './startupWork.ts'
 import {uniforms} from './warmScene.ts'
-import {finishShaders,gaugeStreet,pictureDrawn} from './openingFrames.ts'
+import {gaugeStreet,pictureDrawn} from './openingFrames.ts'
 import {startup,chosen,progress,failed,land} from './startup.ts'
 import {clubMemory} from './clubMemory.ts'
 import {doorPlay} from './doorPlay.ts'
@@ -871,8 +871,6 @@ async function start(){
     fleet=built
     farCars=far
     if(mobileFast)await resumeLater()
-    // Phones have no memory to spare for what is out of sight.
-    if(!device.mobile)await finishShaders(async()=>{if(!vessels.fleet)await ui.prepareFlight()},()=>optic.primeCity(sky.quality))
     join()
   }
   const accountReturn=params.get('account')

@@ -26,10 +26,3 @@ export async function gaugeStreet(gl:WebGL2RenderingContext,draw:()=>void,lighte
   draw()
   await completeWarmup(gl)
 }
-
-// A shader that the driver finishes on the road stops the picture. Finish
-// those of the whole city behind the loading screen, boats included.
-export async function finishShaders(boats:()=>Promise<void>,prime:()=>Promise<void>){
-  await boats().catch(error=>console.error('boats',error))
-  await prime().catch(error=>console.warn('city shaders',error))
-}
