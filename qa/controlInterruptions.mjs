@@ -134,6 +134,8 @@ await withBrowser(async browser=>{
     }
     assert.ok(radar.width>=108&&radar.width<=156&&radar.x+radar.width<width/2&&speed.x>width/2&&speed.x+speed.width<=width,'map on the left, speed on the right at '+width)
     assert.equal(await pc.locator('#speed #gear,#speed #nitro').filter({visible:true}).count(),0,'free driving has no nitro to count')
+    assert.equal(await pc.locator('#radioBtn').count(),1)
+    assert.equal(await pc.locator('#action button').filter({visible:true}).count(),0,'touch buttons stay off the car, R opens the radio')
   }
   await pc.evaluate(()=>{controls.player.tank={level:.4,limited:true};controls.nitroGauge()})
   assert.ok(await pc.locator('#speed #nitro').isVisible(),'a race shows the nitro left')

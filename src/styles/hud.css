@@ -10,7 +10,7 @@
 #action,#toast,#zoom{background:var(--panel);border-radius:9px;overflow:hidden;font-size:.92rem}
 /* Desktop keeps a clean viewport: Esc opens the menu, keys drive the rest.
    Contextual prompts stay visible as readouts, not click targets. */
-body:not(.touchUi) :is(#horn,#mode,#transport,#viewSeat){display:none}
+body:not(.touchUi) :is(#horn,#mode,#transport,#viewSeat,#radioBtn){display:none}
 body.clubAction #mode{display:inline-flex;color:var(--accent)}
 .clubAction :is(#transport,#hint){display:none}
 body:not(.touchUi) :is(#ride,#radar){pointer-events:none}
