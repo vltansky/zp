@@ -15,6 +15,10 @@ const company=['near','near_full','online']
 const loading=['percent','starter','retry','shader_needed_ms','shader_other_ms','shader_draw_ms','shader_left','shader_redraws']
 const steps=['files_ms','scene_ms','shaders_ms','arrivals_ms','reveal_ms','hidden_ms']
 
+// Time by administrative district: never a coordinate, a street or a house.
+export const districtCodes=['ole','zav','kom','dni','voz','kho','she','out'] as const
+export type DistrictCode=typeof districtCodes[number]
+
 type Slots={readonly blobs?:readonly string[],readonly doubles?:readonly string[]}
 export const events={
   zp_open:{blobs:['nav','shown','framed','tab_seen','browser','id_storage','photo_source',...referral],doubles:['repeats']},
@@ -26,7 +30,9 @@ export const events={
   zp_active60:{},
   zp_first_move:{blobs:['stage','mode','photo_source','photo_visitor']},
   zp_first_drive:{blobs:['stage','mode']},
-  zp_play:{blobs:[...referral,'vehicle','view','city','app','gpu','account'],doubles:['seconds','walk_m','drive_m','ride_m','fps','slow_s','worst_ms',
+  // `districts` takes the last of the 20 blobs: " voz:0120:0030:0000 " is seconds on foot,
+  // driving and riding. SQL reads them by position, so the widths are fixed.
+  zp_play:{blobs:[...referral,'vehicle','view','city','app','gpu','account','districts'],doubles:['seconds','walk_m','drive_m','ride_m','fps','slow_s','worst_ms',
     'script_ms','pixel_step','relief',...company]},
   zp_lag:{doubles:['pongs','gaps','late','expired','browser_stalls','stalled_pongs','network_pongs','browser_stall_max_ms','stalled_rtt_max_ms',
     'network_rtt_avg_ms','network_rtt_max_ms','rtt_avg_ms','rtt_max_ms','gap_avg_ms','gap_max_ms']},
@@ -72,7 +78,8 @@ const word=/^[\w .:-]{0,80}$/,id=/^[a-f\d-]{36}$/
 const shapes:Record<string,RegExp>={
   entry:/^(listen|talk|hint|saved)?$/,failure:/^(denied|missing|busy|audio|capture)?$/,
   run:id,distinct_id:id,build:/^[\w-]{1,40}$/,device:/^(phone|desktop)$/,os:/^(ios|android|mac|win|linux|other)$/,webview:/^(yes|no)$/,app:/^(android|ios|desktop|standalone|none)$/,
-  referring_domain:/^[\w.$:-]{0,100}$/,account:/^[a-f\d]{16}$/,used:/^[\w :-]{0,4500}$/,shown:/^[\w :-]{0,4500}$/
+  referring_domain:/^[\w.$:-]{0,100}$/,account:/^[a-f\d]{16}$/,used:/^[\w :-]{0,4500}$/,shown:/^[\w :-]{0,4500}$/,
+  districts:new RegExp(`^(?: (?:${districtCodes.join('|')}):\\d{4}:\\d{4}:\\d{4}){1,${districtCodes.length}} $`)
 }
 function text(field:string,value:unknown){
   if(value===undefined||value===null)return ''

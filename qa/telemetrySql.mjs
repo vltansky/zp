@@ -5,7 +5,7 @@
 //   node qa/telemetrySql.mjs sql "SELECT ..."     run your own
 // Add --json for raw rows, --print to see the SQL without running it.
 import {pathToFileURL} from 'node:url'
-import {dataset,events,slot,slots} from '../src/telemetryWire.ts'
+import {dataset,districtCodes,events,slot,slots} from '../src/telemetryWire.ts'
 
 // A busy dataset keeps one row out of several and says how many it stands for.
 const rows='_sample_interval'
@@ -86,6 +86,26 @@ export function retentionSummary(rows,today=dayNumber(Date.now())){
       back_d7:d7?c.back_d7:null,d7_pct:d7?pct(c.back_d7,c.visitors):null}
   })
 }
+
+// One wide row per device comes back; people read one row per district instead.
+// A visitor counts once in every district they spent time in, so visitors do not add up.
+const districtNames={voz:'Voznesenivskyi',ole:'Oleksandrivskyi',zav:'Zavodskyi',kom:'Komunarskyi',dni:'Dniprovskyi',kho:'Khortytskyi',she:'Shevchenkivskyi',out:'outside the districts'}
+export function districtsSummary(rows){
+  const found=[]
+  for(const device of ['all',...rows.map(row=>row.device)]){
+    const own=rows.filter(row=>device==='all'||row.device===device),sum=field=>own.reduce((n,row)=>n+Number(row[field]),0)
+    const time=districtCodes.map(code=>({code,visitors:sum(code+'_visitors'),walk:sum(code+'_walk'),drive:sum(code+'_drive'),ride:sum(code+'_ride')}))
+    const total=time.reduce((n,t)=>n+t.walk+t.drive+t.ride,0)
+    for(const t of time.sort((a,b)=>b.walk+b.drive+b.ride-a.walk-a.drive-a.ride)){
+      const seconds=t.walk+t.drive+t.ride
+      if(seconds)found.push({device,district:districtNames[t.code],minutes:+(seconds/60).toFixed(1),time_pct:pct(seconds,total),visitors:t.visitors,
+        minutes_each:+(seconds/60/t.visitors).toFixed(1),walk_pct:pct(t.walk,seconds),drive_pct:pct(t.drive,seconds),ride_pct:pct(t.ride,seconds)})
+    }
+  }
+  return found
+}
+const inDistrict=code=>`position(' ${code}:' IN ${play('districts')})`
+const districtSeconds=(code,skip)=>`SUM(${rows}*if(${inDistrict(code)}>0,toUInt32(substring(${play('districts')},${inDistrict(code)}+${5+skip},4)),0))`
 
 export function playersSummary(rows){
   if(rows.length>=10000)throw Error('Players query reached 10,000 rows. Choose a shorter --hours interval.')
@@ -344,6 +364,12 @@ LIMIT 100000`},
 ${from(hours,['zp_ready'])} AND ${slot('zp_ready','account')} != ''
 GROUP BY who, day, device
 LIMIT 100000`},
+  districts:{about:'active minutes and visitors by city district and device, on foot, driving and riding',sql:hours=>`SELECT ${play('device')} AS device,
+${districtCodes.map(code=>`  count(DISTINCT if(${inDistrict(code)}>0,${play('distinct_id')},''))-max(if(${inDistrict(code)}>0,0,1)) AS ${code}_visitors,
+  ${districtSeconds(code,0)} AS ${code}_walk, ${districtSeconds(code,5)} AS ${code}_drive, ${districtSeconds(code,10)} AS ${code}_ride`).join(',\n')}
+${from(hours,['zp_play'])} AND ${play('districts')} != ''
+GROUP BY device
+LIMIT 10`},
   match:{about:'hourly match at Slavutych: attendance summaries per match, minutes watched, share led by the notice or the map',sql:hours=>`SELECT ${slot('zp_match','kickoff')} AS kickoff, ${slot('zp_match','came')} AS came, ${slot('zp_match','stand')} AS stand,
   ${slot('zp_match','flag')} AS flag, ${slot('zp_match','whistle')} AS whistle, ${slot('zp_match','device')} AS device,
   SUM(${rows}) AS summaries, sum(${rows}*${slot('zp_match','seconds')}) AS seconds, sum(${rows}*${slot('zp_match','goals')}) AS goals
@@ -391,7 +417,7 @@ async function main(args){
   const sql=name==='sql'?rest:queries[name].sql(hours)
   if(print)return console.log(sql)
   const records=await query(sql)
-  const found=name==='voice'?voiceSummary(records):name==='players'?playersSummary(records):name==='match'?matchSummary(records):name==='aisteps'?stepsSummary(records):name==='ai'?aiSummary(records,await playerPulls(hours)):
+  const found=name==='voice'?voiceSummary(records):name==='players'?playersSummary(records):name==='match'?matchSummary(records):name==='districts'?districtsSummary(records):name==='aisteps'?stepsSummary(records):name==='ai'?aiSummary(records,await playerPulls(hours)):
     name==='retention'||name==='retentionaccounts'?retentionSummary(records):records
   if(json)return console.log(JSON.stringify(found,null,1))
   if(!found.length)return console.log('No rows.')
