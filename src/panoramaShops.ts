@@ -8,6 +8,8 @@ import type {PhotographedShop,ShopPin} from './eraShops.ts'
 // one to three metres. The order along a wall is reliable, the tones are
 // estimates. Method and list: docs/places/sobornyi-shopfronts.md.
 export const panoramaShops:PhotographedShop[]=[
+  // Вулиця Гагаріна, 10, 17 August 2016. See docs/places/africana.md.
+  {building:60908515,from:3,to:2,at:45.45,name:'AFRICANA',retail:'cafe',fascia:{width:12.45,tone:0x492d28,doorOffset:2.8}},
   // 16 August 2016, Pivnichnokiltseva 15. The tree hides the right end.
   {building:195056752,from:0,to:5,at:47.8,name:'Одяг',retail:'clothes',fascia:{width:9.2,tone:0xf1cc28,ink:0x211e27}},
   // August 2016, docs/places/summer-retail.md. WINETIME faces the boulevard.

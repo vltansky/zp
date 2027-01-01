@@ -1,5 +1,6 @@
 // One line per place, sorted by file name. Each place owns its ids and the
 // registry rejects a second claim, so list order never decides a render.
+export {place as africana} from './africana.ts'
 export {place as akvarium} from './akvarium.ts'
 export {place as alefPrimary} from './alefPrimary.ts'
 export {place as aleks} from './aleks.ts'
