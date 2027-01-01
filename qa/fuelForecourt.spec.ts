@@ -35,7 +35,8 @@ test('canopy belongs to one cell and only the shop and fixtures block movement',
   // Tenth on Zrazkova beside Demokratychna.
   // Reliefna and Yuvileinyi each contribute one fuel canopy.
   // The cashier on Domakha stands apart from its pump canopy.
-  assert.equal(details.length,18)
+  // Peremohy 90 has separate outlines for the canopy and cashier.
+  assert.equal(details.length,19)
   const roof=details.find(d=>d.id==='fuel/'+stationId)!.fuel!
   assert.equal(roof.fixtures.filter(f=>f.kind==='pump').length,3)
   for(const f of roof.fixtures)assert.ok(world.wall(...f.p,.32))

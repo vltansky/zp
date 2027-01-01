@@ -1,4 +1,5 @@
 import {withTitan} from './places/scenery/titan.ts'
+import {peremohyGrade} from './places/terrain/peremohyApron.ts'
 import {victoryBanks,withVictoryStream} from './places/terrain/victoryStream.ts'
 import {metalurhivCut,metalurhivWalk} from './places/terrain/metalurhivCut.ts'
 import {panelAt} from './damagePanels.ts'
@@ -224,7 +225,8 @@ function buildHeight(city:City,banks:Elevation,damCrossings:Map<number,DamCrossi
   const surface=rainbowGrade(city.river?riverGrade(city.river,banks):banks)
   // Use a single grade for walking, the mesh and the stone bases.
   const unity=unityGrade(surface,city.roads),mound=fortressGrade(surface),balka=balkaGrade(surface),silpo=plazaGrade(surface)
-  const hill=(x:number,z:number)=>unity(x,z)+mound(x,z)+balka(x,z)+silpo(x,z)
+  const apron=peremohyGrade(city,surface)
+  const hill=(x:number,z:number)=>unity(x,z)+mound(x,z)+balka(x,z)+silpo(x,z)+apron(x,z)
   return hydroBanks(damCrossings,poolGrade(city,lockGrade(city,(x,z)=>surface(x,z)+barrowGrade(x,z)+hill(x,z))))
 }
 

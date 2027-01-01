@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {drawFuelForecourt} from '../src/fuelForecourt.ts'
 import {roofTop} from '../src/roofTops.ts'
+import {peremohyGrade} from '../src/places/terrain/peremohyApron.ts'
 import {inArea} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import type {Point} from '../src/types.ts'
@@ -68,4 +69,47 @@ test('the overhead link meets the cashier roof at all three distances',()=>{
     assert.ok(under<=eaves&&under>=eaves-.8)
     assert.ok(spans.every(([x,,z])=>under-world.height(x,z)>3.2))
   }
+})
+
+test('Peremohy 90 keeps the separate cashier, both service drives and the shop approach',()=>{
+  const id=354789836,shop=city.buildings.find(b=>b.id===354789950)!
+  assert.equal(shop.levels,1)
+  assert.ok(world.wall(3053,1314,.3))
+  assert.ok(!city.buildings.some(b=>b.id===id))
+  const canopy=roof(id,6)
+  const [x,z]=shop.p[0],[a,b]=shop.p[3]
+  for(let i=.5;i<11;i+=.25)assert.ok(!world.wall((x+a)/2,(z+b)/2+i,.32))
+  const grades=canopy.fixtures.map(({p})=>world.height(...p))
+  assert.ok(Math.max(...grades)-Math.min(...grades)<1)
+  for(const way of [1366610436,354805319]){
+    const path=city.roads.find(r=>r.id===way)!.p
+    pass(way===1366610436?path:path.slice(0,3),way===1366610436)
+    for(let j=1;j<path.length;j++){
+      const [x,z]=path[j-1],[a,b]=path[j],w=Math.hypot(x-a,z-b)
+      const h=(d:number)=>world.height(x+(a-x)*d/w,z+(b-z)*d/w)
+      for(let d=.25;d<w;d+=.25){
+        if(x+(a-x)*d/w>3100)break
+        assert.ok(Math.abs(h(d)-h(d-.25))/.25<.14,'steep vehicle approach '+way+' near '+d)
+      }
+    }
+  }
+})
+
+test('Peremohy apron correction fades at the pavement and before neighbouring roofs',()=>{
+  const delta=peremohyGrade(city,(x,z)=>53-.16*(x-3036)-.06*(z-1336))
+  assert.ok(delta(3066,1340)>3)
+  for(let z=1280;z<=1404;z++){
+    assert.equal(delta(3036,z),0)
+    assert.equal(delta(3100,z),0)
+    assert.ok(Math.abs(world.height(3036,z)-world.height(3036,z+1))<.1)
+  }
+  for(let x=3036;x<=3100;x++){
+    assert.equal(delta(x,1280),0)
+    assert.equal(delta(x,1404),0)
+  }
+  for(const id of [881569345,93000013535,93000045129]){
+    const b=city.buildings.find(b=>b.id===id)!
+    for(const p of b.p)assert.equal(delta(...p),0)
+  }
+  assert.equal(peremohyGrade({...city,details:[]},()=>0)(3066,1340),0)
 })

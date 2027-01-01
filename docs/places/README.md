@@ -169,6 +169,7 @@
 - [Патріотична, 82](patriotychna-82.md)
 - [EVA на Павлокічкаській, 15](pavlokichkaska-eva.md)
 - [Павлокічкаська, 25, 29 и 31, химчистка и гимназия](pavlokichkaska.md)
+- [Перемоги, 90 · каса й навіс WOG](peremohy-fuel.md)
 - [Перемоги и соседние кварталы · крыши](peremohy-roofs.md)
 - [Перспективна, двоповерхові будинки](perspektyvna-houses.md)
 - [Перспективна, указатели улиц у рельсов](perspektyvna-rails.md)
