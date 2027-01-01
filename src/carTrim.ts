@@ -55,6 +55,9 @@ export function fittings(car:T.Group){
   arm(-.115,.032,.26,-.55);arm(-.273,.065,.436,-.11)
   const left=new T.BoxGeometry(.278,.159,.016).translate(-.46,.62,1.926)
   const right=left.clone().rotateY(Math.PI).translate(0,0,3.852)
+  // Mirror the print: the reversing lamp is the inner one on both sides.
+  const uv=right.attributes.uv
+  for(let i=0;i<uv.count;i++)uv.setX(i,1-uv.getX(i))
   const lights=new T.Mesh(mergeGeometries([left,right]),lenses())
   lights.name='Red lenses'
   car.add(lights)

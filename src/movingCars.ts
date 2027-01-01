@@ -31,7 +31,7 @@ import {TierMemory,farthest,screenRange} from './vehicleLod.ts'
 import {eachParked,parkedModel,parkedPose,parkedSupport,parkedCurvature,type Parked} from './vehicle.ts'
 import type {tyreTracks} from './tyreTracks.ts'
 import {released,type Loose} from './looseCars.ts'
-import {flashing,winking,indicator,lampFits,trafficLamps} from './trafficLamps.ts'
+import {flashing,winking,indicator,lampFits,reversing,trafficLamps} from './trafficLamps.ts'
 import {device} from './deviceProfile.ts'
 import {standIns,type StandInCar} from './peerCrowd.ts'
 import {coatOf,hexOf} from './carPaint.ts'
@@ -374,7 +374,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       wear=0
       stamp(pose,0,.03,0,5.5,2.9,blob)
       if(!hit?.air)tyres(pose,model,.012,true,support)
-      if(driving)lamps(pose,model,night,player.braking,0,false)
+      if(driving)lamps(pose,model,night,player.braking,0,false,false,reversing(speed))
     }
     const cars=traffic.cars,totalCars=cars.length+(traffic.worn?1:0)
     for(let ci=0;ci<totalCars;ci++){
