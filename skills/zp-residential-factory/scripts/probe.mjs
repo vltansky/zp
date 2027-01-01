@@ -130,8 +130,9 @@ const {planner,entranceSeats,streetFittings,yardPlan,sectionModule,World,buildBu
   'data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64')
 )
 // Furniture clearance depends on the production canopy, garden patches and hardscape.
-const city=context||yards||slabs?JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()):JSON.parse(read('data/city.json'))
-if(!context&&!yards&&!slabs){
+const packed=process.argv.includes('--packed')
+const city=packed?(await import('../../../qa/packedCity.ts')).packedCity():context||yards||slabs?JSON.parse(gunzipSync(Buffer.from(cityPayload(),'base64')).toString()):JSON.parse(read('data/city.json'))
+if(!packed&&!context&&!yards&&!slabs){
   applyFloorGuesses(city.buildings)
   city.details=JSON.parse(read('data/details.json'))
 }
