@@ -732,7 +732,6 @@ async function start(){
   if(pedestrian)session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery,surface,tracks.trace,peerShaders)
   // A change request draws one extra frame on I and copies it before the buffer is discarded.
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})
-  watchReleases(()=>({x:player.x,z:player.z,yaw:player.yaw,foot:!player.drive}),ui)
   const skills=ui.touch?undefined:drivingHud()
   const games=gameHost(ui,world,scene,cam,jump,traffic,foot.cast,group=>optic.compileAsync(group,sky.quality),on=>crowd.alone(on))
   player.nearbyCar=()=>fleet&&!games.running?nearbyCar(player,traffic,fleet.nearby,loose,crowd.drop):undefined
@@ -760,6 +759,7 @@ async function start(){
     wait:params.has('qa'),compile:g=>optic.compileAsync(g,sky.quality),air:shore.uniforms,
     renderer,actors:[fleetGroup,passersGroup,bodyGroup,armsGroup,grass.mesh,rubbish.mesh,birds.group,shore.mesh,tracks.mesh,effects.mesh,...(fluff?[fluff.group]:[]),...(frost?[frost.group]:[]),drink.group,smokes.group,pastimes.group,troupes],
     complete:(x,z,r)=>district.paged(x,z,r)&&landmarkStream.settled(x,z,r)})
+  watchReleases(()=>({x:player.x,z:player.z,yaw:player.yaw,foot:!player.drive&&!player.craft?.active,car:carIndex(player),coat:coatOf(player),craft:player.craft?.active}),ui)
   let gestures:ReturnType<typeof gesturePose>|undefined
   let throwing:ReturnType<typeof stoneArm>|undefined
   // Hourly Super Cup 2010 match at Slavutych Arena (or ?matchday dev override).

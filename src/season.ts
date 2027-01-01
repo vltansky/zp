@@ -28,7 +28,7 @@ function read(){
 export const season=pickSeason(globalThis.location?.search??'',read(),globalThis.document?defaultSeason:'summer',cityDay)
 export const winter=season==='winter'
 
-export type Spot={x:number;z:number;yaw:number;foot?:boolean}
+export type Spot={x:number;z:number;yaw:number;foot?:boolean;car?:number;coat?:number;craft?:'boat'|'heli'|'stork';goal?:[number,number]}
 /** The next page opens here. */
 export function keepSpot(spot:Spot){
   try{sessionStorage.setItem(spotKey,JSON.stringify(spot))}catch{/* Private mode: the page opens at the start. */}
@@ -83,7 +83,14 @@ export const seasonSpot=(():Spot|undefined=>{
     const text=globalThis.sessionStorage?.getItem(spotKey)
     if(!text)return
     sessionStorage.removeItem(spotKey)
-    const {x,z,yaw,foot}=JSON.parse(text)
-    if([x,z,yaw].every(Number.isFinite))return {x,z,yaw,foot:foot===true}
+    const raw=JSON.parse(text)
+    const {x,z,yaw,foot,car,coat,craft,goal}=raw
+    if(![x,z,yaw].every(Number.isFinite))return
+    const out:Spot={x,z,yaw,foot:foot===true}
+    if(Number.isInteger(car)&&car>=0)out.car=car
+    if(Number.isInteger(coat)&&coat>=0)out.coat=coat
+    if(craft==='boat'||craft==='heli'||craft==='stork')out.craft=craft
+    if(Array.isArray(goal)&&goal.length===2&&goal.every(Number.isFinite))out.goal=[goal[0],goal[1]]
+    return out
   }catch{/* No storage, no spot. */}
 })()

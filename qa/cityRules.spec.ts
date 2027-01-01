@@ -389,3 +389,26 @@ test('the lobby starts on the wanted server while it has room, or the first one 
   const kept=(key:string|null)=>keptCity(()=>({getItem:()=>key,setItem(){},removeItem(){}}))
   assert.deepEqual([kept(null),kept('abc'),kept('3-abc'),kept('10-abc')],[undefined,1,3,10])
 })
+
+test('the relay checks the site with ETag and broadcasts release updates to the room',async()=>{
+  const room=new City(null,{CHAT:'on',RELEASE_URL:'https://www.vltansky.com/zp/'})
+  let calls=0,seenEtag:string|undefined
+  const reply=(status:number,body='',etag?:string)=>async(_url:unknown,init?:RequestInit)=>{
+    calls++
+    seenEtag=(init?.headers as Record<string,string>|undefined)?.['If-None-Match']
+    return new Response(status===304?null:body,{status,headers:etag?{etag}:undefined})
+  }
+  await room.checkRelease(reply(200,'<script type="module" src="/zp/assets/index-AAA11111.js"></script>','"v1"'))
+  assert.equal(room.releaseScript,'assets/index-AAA11111.js')
+  const a=join(room,'1.1.1.1')
+  assert.equal((a.of('welcome')[0] as unknown as {release?:string}).release,'assets/index-AAA11111.js')
+  // Unchanged 304 sends If-None-Match and broadcasts nothing.
+  await room.checkRelease(reply(304))
+  assert.equal(seenEtag,'"v1"')
+  assert.equal(a.of('release').length,0)
+  // A new build hash broadcasts once to everyone in the room.
+  await room.checkRelease(reply(200,'<script type="module" src="/zp/assets/index-BBB22222.js"></script>','"v2"'))
+  assert.deepEqual(a.of('release'),[{type:'release',script:'assets/index-BBB22222.js'}])
+  assert.equal(calls,3)
+  room.drop(a,'test')
+})

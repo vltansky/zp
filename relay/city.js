@@ -96,7 +96,8 @@ const poseTick=25
 // approaching from across the city already has a pose. Followers keep a host
 // out to 220 m, so traffic snapshots reach a little farther.
 const near=300,farTicks=2000/poseTick,crowdReach=260
-const midTicks=200/poseTick,choiceTicks=500/poseTick,scoreTicks=10000/poseTick,rallyTicks=100/poseTick
+const midTicks=200/poseTick,choiceTicks=500/poseTick,scoreTicks=10000/poseTick,rallyTicks=100/poseTick,releaseTicks=90000/poseTick
+const releasePattern=/assets\/index-[\w-]+\.js/
 // A name outlives its connection this long, so a dropped player returns as themselves.
 const nameTime=600000,nameLimit=2000,recentChat=1800000
 const close=(a,b,reach)=>!!a&&!!b&&Math.hypot(a.x-b.x,a.z-b.z)<reach
@@ -135,6 +136,27 @@ export class City {
   // Until then guests cut off by a restart may return to a city that is still empty.
   regather=0
   ticks=0
+  releaseScript=undefined
+  releaseEtag=undefined
+  releaseChecking=false
+  async checkRelease(request=fetch){
+    const url=this.env?.RELEASE_URL
+    if(!url||this.releaseChecking)return
+    this.releaseChecking=true
+    try{
+      const headers=this.releaseEtag?{'If-None-Match':this.releaseEtag}:undefined
+      const res=await request(url,{headers,signal:AbortSignal.timeout(4000)})
+      if(res.status===304||!res.ok)return
+      const etag=res.headers?.get?.('etag')
+      if(etag)this.releaseEtag=etag
+      const script=releasePattern.exec(await res.text())?.[0]
+      if(!script)return
+      const changed=!!this.releaseScript&&this.releaseScript!==script
+      this.releaseScript=script
+      if(changed&&this.peers.size)this.broadcast({type:'release',script})
+    }catch{/* Site unreachable or timed out: retry on the next release tick. */}
+    finally{this.releaseChecking=false}
+  }
   constructor(state,env){
     this.env=env
     this.chat=env.CHAT==='on'
@@ -238,9 +260,10 @@ export class City {
       peer.nonick=this.nonicks?.get(source)
       const roster=this.roster(now)
       // Only clients that opt in may send paired frames. Keep older clients at 100 ms.
-      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,voice:this.chat,...peer.voiceV2&&{voiceV2:true},rate:100,resume:key,reports:true,scores:true,styles:true,...this.proven&&{badges:true,moderation:true},cities:true,...city>1&&{city},...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.rally&&{rally:true,rallyNow:now,rallyState:this.rally.hello(now,name)},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
+      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,voice:this.chat,...peer.voiceV2&&{voiceV2:true},rate:100,resume:key,reports:true,scores:true,styles:true,...this.proven&&{badges:true,moderation:true},cities:true,...city>1&&{city},...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.rally&&{rally:true,rallyNow:now,rallyState:this.rally.hello(now,name)},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))},...this.releaseScript&&{release:this.releaseScript}}))
       this.broadcast({type:'join',name})
       this.peers.set(socket,peer)
+      if(!this.releaseScript)void this.checkRelease()
       // Stop the timer with the last socket so an empty room can be evicted.
       this.timer??=setInterval(()=>this.flush(),City.tick)
       socket.addEventListener('message',event=>this.receive(socket,event.data))
@@ -285,6 +308,7 @@ export class City {
     const now=Date.now(),wide=++this.ticks%farTicks===0
     if(this.ticks%scoreTicks===0)this.tally()
     if(this.ticks%rallyTicks===0)this.rally.tick(now)
+    if(this.ticks%releaseTicks===0)void this.checkRelease()
     for(const [s,p] of this.peers)if(now-p.last>30000)this.drop(s,dropReason.idle_timeout)
     if(wide&&this.damage.size){
       const players=[...this.peers.values()].map(p=>p.pose).filter(Boolean)

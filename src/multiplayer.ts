@@ -47,7 +47,8 @@ type Peer={name:string,pose?:Pose,role?:Role,score?:Score}
 type Event=
   |Strike|Repair|Fireworks
   |{type:'fireworks-wait',until:number}
-  |{type:'welcome',voiceV2?:boolean,voice?:boolean,city?:number,cities?:true,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,badges?:true,scores?:true,styles?:true,moderation?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks}
+  |{type:'welcome',voiceV2?:boolean,voice?:boolean,city?:number,cities?:true,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,badges?:true,scores?:true,styles?:true,moderation?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks,release?:string}
+  |{type:'release',script:string}
   |{type:'chat',name:string,text:string,id:number,reportId?:string}
   |{type:'chat-erase',reportId?:string,items:{name:string,text:string}[],names?:string[]}
   |{type:'join'|'leave',name:string}
@@ -243,6 +244,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     chat.status(view,chatOnline)
     chat.system(chatOnline?'connected':link==='connecting'||link==='reconnecting'?'paused':'ended')
     chat.admin(link==='online'&&moderated&&roles.get(self)==='admin')
+    if(link!=='online')globalThis.dispatchEvent?.(new CustomEvent('zp-release-relay',{detail:{online:false}}))
   }
   function post(ws:WebSocket,raw:string){
     if(raw!=='ping'){
@@ -516,6 +518,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   }
   const left:Parameters<NonNullable<Controls['player']['craft']>['park']>[0][]=[]
   function receive(event:Event){
+    if(event.type==='release'&&typeof event.script==='string')return void globalThis.dispatchEvent?.(new CustomEvent('zp-release',{detail:{script:event.script,relay:true}}))
     if(event.type==='fireworks')return ui.onFireworks?.(event,event.name===self,!!tabs)
     if(event.type==='fireworks-wait')return ui.onFireworksWait?.(event.until)
     if(event.type==='strike')return void damage?.apply(event,event.work==='up')
@@ -543,6 +546,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       fireworks=event.fireworks===true
       if(typeof event.fireworksNow==='number')ui.onFireworksClock?.(event.fireworksNow)
       if(event.show)receive(event.show)
+      if(typeof event.release==='string')globalThis.dispatchEvent?.(new CustomEvent('zp-release',{detail:{script:event.release,relay:true}}))
       attempt=0
       roster(peers,event,self)
       badges=event.badges===true

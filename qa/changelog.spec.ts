@@ -60,6 +60,6 @@ test('every checked-in fragment appears in both web outputs', () => {
   const recent = JSON.parse(output.get('changelog/recent.json'))
   assert.deepEqual(recent, recentChanges(entries))
   assert.ok(recent.length >= 25 && recent.length <= entries.length)
-  assert.ok(recent.every(item => !('points' in item)))
+  assert.ok(recent.some(item => Array.isArray(item.points) && item.points.length > 0))
   assert.equal(releaseChangeIds(entries).length, recent.length)
 })
