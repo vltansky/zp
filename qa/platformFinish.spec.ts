@@ -11,7 +11,14 @@ const {world}=packedWorld
 const stops=[...world.cells.values()].flatMap(c=>c.details).filter(r=>r.kind==='bus_stop'||r.kind==='shelter')
 
 test('platform material selection respects mapped asphalt, dirt shoulders and separate directions',()=>{
-  assert.equal(stops.length,531)
+  assert.equal(stops.filter(s=>s.kind==='bus_stop').length,500)
+  assert.equal(stops.filter(s=>s.kind==='shelter').length,32)
+  // The 54th Shop has a separate shelter on the asphalt forecourt, not another bus stop.
+  const charivna=stops.filter(s=>s.id==='charivna/54')
+  assert.equal(charivna.length,1)
+  assert.equal(charivna[0].kind,'shelter')
+  const finish=landing(world,charivna[0])
+  assert.ok(finish&&!finish.blocks&&!finish.border)
   assert.equal(stops.filter(s=>s.id==='stop/-30758731'&&s.kind==='bus_stop').length,1)
   for(const id of ['ferroalloys/-8.4','ferroalloys/8.4','glass/south','glass/north','zaporizhkoks/grey','zaporizhkoks/yellow']){
     assert.equal(stops.filter(s=>s.id===id&&s.kind==='shelter').length,1,id)
