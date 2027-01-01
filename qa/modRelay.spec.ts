@@ -2,7 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {DatabaseSync} from 'node:sqlite'
-import worker,{City,ChatHistory} from '../relay/public.js'
+import worker,{City,ChatHistory,CityMemory} from '../relay/public.js'
+import {recall} from '../relay/memory.js'
 
 const hash=createHash('sha256').update('secret').digest('hex')
 function envWith(cities){
@@ -112,4 +113,103 @@ test('delete and purge need the token, remove stored messages and tell every cit
   assert.deepEqual(erase.items,[{name:'Гість 1',text:'реклама два'}])
   assert.ok(erase.names.includes('Гість 1'))
   for(const other of cities.values())assert.ok(other===room||true)
+})
+
+test('ban and mute by message reach an offline sender in every city and survive a restart',async()=>{
+  const {cities,env}=setup()
+  const dbOf=()=>{
+    const db=new DatabaseSync(':memory:')
+    return {db,state:{storage:{sql:{exec(query:string,...args:unknown[]){
+      const rows=db.prepare(query).all(...(args as never[])).map(r=>({...r}))
+      return {toArray:()=>rows}
+    }}}}}
+  }
+  const h=dbOf(),m=dbOf()
+  const history=new ChatHistory(h.state as never)
+  let memory=new CityMemory(m.state as never)
+  Object.assign(env,{
+    HISTORY:{idFromName:(n:string)=>n,get:()=>({fetch:(url:string,init?:RequestInit)=>history.fetch(new Request(url,init))})},
+    MEMORY:{idFromName:(n:string)=>n,get:()=>({fetch:(url:string,init?:RequestInit)=>memory.fetch(new Request(url,init))})}
+  })
+  const start=async()=>{
+    const ready:Promise<unknown>[]=[]
+    for(const [id] of cities)cities.set(id,new City({id:{toString:()=>id},blockConcurrencyWhile:(run:()=>Promise<unknown>)=>{ready.push(run())}},env))
+    await Promise.all(ready)
+    return cities
+  }
+  await start()
+  const room=cities.get('public')!
+  const a=join(room,'Гість 1','1.1.1.1'),b=join(room,'Гість 2','2.2.2.2'),other=join(room,'Гість 3','3.3.3.3')
+  for(const [p,ip] of [[a,'1.1.1.1'],[b,'2.2.2.2'],[other,'3.3.3.3']] as const)
+    (room.peers.get(p.socket) as {source:string}).source=await room.memory!.mark(ip)
+  a.say(1,'до побачення');b.say(1,'ще одне')
+  await settle()
+  const saved=JSON.stringify(h.db.prepare('SELECT * FROM senders').all())
+  assert.equal((h.db.prepare('SELECT * FROM senders').all()).length,2)
+  assert.ok(!saved.includes('1.1.1.1')&&!saved.includes('2.2.2.2'))
+  const publicRows=await (await history.fetch(new Request('https://history/'))).text()
+  assert.ok(!publicRows.includes('source'))
+  room.peers.delete(a.socket)
+  const back=join(cities.get('public-2')!,'Гість 9','2.2.2.2')
+  ;(cities.get('public-2')!.peers.get(back.socket) as {source:string}).source=await room.memory!.mark('2.2.2.2')
+  room.peers.delete(b.socket)
+
+  const post=(body:object,headers:Record<string,string>=auth)=>call(env,'/mod',{method:'POST',headers,body:JSON.stringify(body)})
+  assert.equal((await post({act:'ban',msg:1},{'content-type':'application/json'})).status,401)
+  const before=Date.now()
+  const reply=await post({act:'ban',msg:1,minutes:90})
+  assert.equal(reply.status,200)
+  assert.ok(!(await reply.text()).includes('1.1.1.1'))
+  assert.equal((await post({act:'mute',msg:2,minutes:60})).status,200)
+  assert.ok((cities.get('public-2')!.peers.get(back.socket) as {quiet:number}).quiet>before+59*60000)
+  h.db.exec("INSERT INTO messages(at,city,room,name,text) VALUES(1,1,'r','Гість 1','старе')")
+  assert.equal((await post({act:'ban',msg:3})).status,409)
+  assert.equal((await post({act:'ban',msg:99})).status,404)
+
+  memory=new CityMemory(m.state as never)
+  await start()
+  for(const city of cities.values()){
+    assert.equal(city.reports.banned(await city.memory!.mark('1.1.1.1'),before+89*60000),true)
+    assert.equal(city.reports.banned(await city.memory!.mark('1.1.1.1'),before+91*60000),false)
+    assert.ok(city.mutes.get(await city.memory!.mark('2.2.2.2'))>before+59*60000)
+    assert.equal(city.reports.banned(await city.memory!.mark('3.3.3.3'),Date.now()),false)
+  }
+})
+
+test('watch list is persisted, filters nicks and text in every city, and keeps removals',async()=>{
+  const {cities,env}=setup()
+  const db=new DatabaseSync(':memory:')
+  const state={storage:{sql:{exec(query:string,...args:unknown[]){
+    const rows=db.prepare(query).all(...(args as never[])).map(r=>({...r}))
+    return {toArray:()=>rows}
+  }}}}
+  let memory=new CityMemory(state as never)
+  Object.assign(env,{MEMORY:{idFromName:(n:string)=>n,get:()=>({fetch:(url:string,init?:RequestInit)=>memory.fetch(new Request(url,init))})}})
+  const room=cities.get('public-3')!
+  const a=join(room,'Гість 1','1.1.1.1')
+  const player=room.peers.get(a.socket) as {pose:{nick?:string}}
+  Object.assign(player,{moves:[],seq:0})
+  let seq=0
+  const nick=(value:string)=>{room.receive(a.socket,JSON.stringify({type:'pose',seq:++seq,x:0,y:0,z:0,yaw:0,model:-1,jump:true,nick:value}));return player.pose.nick}
+  const post=async(body:object)=>await (await call(env,'/mod',{method:'POST',headers:auth,body:JSON.stringify(body)})).json() as {ok:boolean,watch:{id:number,kind:string,pattern:string}[]}
+  for(const act of ['watch-add','watch-list','watch-rm'])assert.equal((await call(env,'/mod',{method:'POST',body:JSON.stringify({act})})).status,401)
+  assert.deepEqual((await post({act:'watch-list'})).watch.map(w=>[w.kind,w.pattern]),[['nick','1488'],['text','remont_generatorov']])
+  for(const n of ['1488','14 88','1 4 8 8','xx14 88'])assert.equal(nick(n),undefined,n)
+  assert.equal(nick('Оля'),'Оля')
+  a.say(1,'пишіть REMONT_Generatorov')
+  assert.deepEqual(a.events.at(-1),{type:'reject',id:1,reason:'moderation'})
+  assert.equal((await post({act:'watch-add',kind:'nick',pattern:'ОЛЯ'})).ok,true)
+  assert.equal(player.pose.nick,undefined)
+  const added=await post({act:'watch-add',kind:'text',pattern:'Bad Ad'})
+  for(const id of ['1','2'])assert.equal((await post({act:'watch-rm',id:Number(id)})).ok,true)
+  assert.equal((await post({act:'watch-rm',pattern:'оля'})).ok,true)
+  assert.deepEqual((await post({act:'watch-rm',pattern:'missing'})).ok,false)
+
+  memory=new CityMemory(state as never)
+  for(const [id,city] of cities)city.restore(await recall(env,id) as never)
+  assert.deepEqual((await post({act:'watch-list'})).watch,[{id:added.watch.at(-1)!.id,kind:'text',pattern:'bad ad'}])
+  player.pose={}
+  assert.equal(nick('1488'),'1488')
+  a.say(2,'this is BAD AD')
+  assert.deepEqual(a.events.at(-1),{type:'reject',id:2,reason:'moderation'})
 })
