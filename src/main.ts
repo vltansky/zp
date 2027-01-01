@@ -1017,7 +1017,7 @@ async function start(){
     // the neighbourhood: play then starts on a complete view.
     if(menu.open&&!ui.overlook.active&&frames>=2){
       whole=true
-      telemetry?.flush();district.load(12)
+      district.load(12)
       landmarkStream.load(p.x,p.z,landmarkReach(Math.max(71,cam.fov)),4,250)
       freezeLandmarks()
       requestAnimationFrame(render);return

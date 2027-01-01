@@ -26,7 +26,8 @@
   "live",
   "lobbyCars",
   "run",
-  "sobornyiPassages"
+  "sobornyiPassages",
+  "telemetrySql"
  ],
  "scripts": {
   "welcome": {},

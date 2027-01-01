@@ -1,0 +1,206 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {stripTypeScriptTypes} from 'node:module'
+import {runInNewContext} from 'node:vm'
+import {commonBlobs,commonDoubles,dataset,decode,events,maxEvents,path,slot,slots,type EventName} from '../src/telemetryWire.ts'
+import relay from '../relay/public.js'
+import {queries,query} from './telemetrySql.mjs'
+
+const run='0b9d4f2e-1111-4222-8333-444455556666',distinct_id='1b9d4f2e-1111-4222-8333-444455556666'
+const common={run,distinct_id,build:'index-abc_1',device:'phone',os:'ios',webview:'no',dpr:3,probe:'no',automation:'no'}
+const body=(event:string,data:Record<string,unknown>={},extra={})=>({common:{...common,...extra},events:[{event,run_ms:1200,data}]})
+const names=Object.keys(events) as EventName[]
+function read(event:EventName,point:{blobs:string[],doubles:number[]}){
+  return Object.fromEntries(slots(event).map(({field,column})=>{
+    const [,kind,n]=column.match(/^(blob|double)(\d+)$/)!
+    return [field,(kind==='blob'?point.blobs:point.doubles)[+n-1]]
+  }))
+}
+
+test('every event fits twenty text and twenty number columns without a repeated field',()=>{
+  for(const event of names){
+    const list=slots(event)
+    assert.equal(new Set(list.map(s=>s.field)).size,list.length,event)
+    assert.ok(list.filter(s=>s.column.startsWith('blob')).length<=20,event)
+    assert.ok(list.filter(s=>s.column.startsWith('double')).length<=20,event)
+  }
+  assert.deepEqual(commonBlobs.map(f=>slot('zp_fault',f)),['blob1','blob2','blob3','blob4','blob5','blob6','blob7'])
+  assert.deepEqual(commonDoubles.map(f=>slot('zp_play',f)),['double1','double2','double3'])
+  assert.throws(()=>slot('zp_play','sceonds'),/zp_play has no field sceonds/)
+})
+
+test('a point keeps known fields in their columns and marks the kind of traffic',()=>{
+  const [point]=decode(body('zp_fault',{issue:'webgl',detail:'TypeError 12:34',resource:'IMG',near:4,extra:'dropped'}))!
+  assert.deepEqual(point.indexes,['zp_fault'])
+  const fault=read('zp_fault',point)
+  assert.deepEqual([fault.issue,fault.detail,fault.resource,fault.near,fault.run_ms,fault.dpr,fault.weight],['webgl','TypeError 12:34','IMG',4,1200,3,1])
+  assert.ok(!JSON.stringify(point).includes('dropped'))
+  const traffic=(extra:object)=>read('zp_open',decode(body('zp_open',{},extra))![0]).traffic
+  assert.deepEqual([traffic({}),traffic({probe:'yes'}),traffic({probe:'yes',automation:'yes'})],['player','probe','automation'])
+  // A batch cannot pass an event off as somebody else's.
+  assert.equal(read('zp_open',decode(body('zp_open',{distinct_id:'x',run:'y'}))![0]).run,run)
+})
+
+test('values the game never sends are not stored',()=>{
+  const fault=(data:object)=>read('zp_fault',decode(body('zp_fault',data as Record<string,unknown>))![0])
+  for(const detail of ['https://example.com/?key=1','привіт','<b>','x'.repeat(81),{},5])assert.equal(fault({detail}).detail,'other')
+  assert.equal(fault({}).detail,'')
+  for(const near of [NaN,Infinity,'5',null,1e13])assert.equal(fault({near}).near,0)
+  const lag=(weight:unknown)=>read('zp_lag',decode(body('zp_lag',{weight}))![0]).weight
+  assert.deepEqual([lag(10),lag(0),lag(-4),lag(1e6),lag('10')],[10,1,1,1,1])
+  const opened=read('zp_open',decode(body('zp_open',{utm_source:'лист\u0000'+'x'.repeat(200)},{os:'Windows NT 10.0'}))![0])
+  assert.equal(opened.utm_source,'лист '+'x'.repeat(95))
+  assert.equal(opened.os,'other')
+})
+
+test('a malformed batch is refused, and an unknown event is skipped beside a known one',()=>{
+  for(const bad of [null,[],'x',{},{common},{common,events:{}},{common,events:[]},body('zp_unknown'),body('constructor'),
+    body('zp_open',{},{run:'short'}),body('zp_open',{},{distinct_id:undefined}),
+    {common,events:Array(maxEvents+1).fill({event:'zp_open'})}])assert.equal(decode(bad),undefined,JSON.stringify(bad)?.slice(0,80))
+  assert.equal(decode({common,events:[{event:'zp_unknown'},null,{event:'zp_idle'}]})!.length,1)
+})
+
+test('the largest batch stays within the dataset text limit per point',()=>{
+  const long='a '.repeat(2250),point=decode(body('zp_use',{used:long,shown:long}))![0]
+  assert.ok(point.blobs.reduce((n,b)=>n+Buffer.byteLength(b),0)<=16384)
+  assert.equal(read('zp_use',point).used,long)
+})
+
+test('the relay endpoint answers each kind of request and writes only valid batches',async()=>{
+  const written:any[]=[],keys:string[]=[]
+  let success=true
+  const env:any={ORIGINS:'https://www.vltansky.com,https://vltansky.com',ZP_EVENTS:{writeDataPoint:(p:unknown)=>written.push(p)},
+    ZP_EVENTS_RATE:{limit:async({key}:{key:string})=>{keys.push(key);return {success}}}}
+  const call=(init:RequestInit={},origin:string|undefined='https://www.vltansky.com',use=env)=>relay.fetch(new Request('https://relay.example'+path,
+    {method:'POST',...init,headers:{...origin&&{Origin:origin},'CF-Connecting-IP':'203.0.113.7'}}),use)
+  const good=JSON.stringify(body('zp_ready',{load_ms:900}))
+  const ok=await call({body:good})
+  assert.deepEqual([ok.status,ok.headers.get('access-control-allow-origin')],[204,'https://www.vltansky.com'])
+  assert.equal(written.length,1)
+  assert.deepEqual(keys,['203.0.113.7'])
+  assert.ok(!JSON.stringify(written).includes('203.0.113.7'),'the address is never stored')
+  assert.equal((await call({body:good},'https://evil.example')).status,403)
+  assert.equal((await call({body:good},'')).status,403)
+  assert.equal((await call({method:'OPTIONS'})).status,204)
+  assert.equal((await call({method:'GET'})).status,405)
+  assert.equal((await call({body:'{'})).status,400)
+  assert.equal((await call({body:JSON.stringify(body('zp_unknown'))})).status,400)
+  assert.equal((await call({body:'я'.repeat(20000)})).status,413)
+  assert.equal((await call({body:good},undefined,{...env,ZP_EVENTS:undefined})).status,503)
+  success=false
+  assert.equal((await call({body:good})).status,429)
+  assert.equal(written.length,1)
+  // The rest of the relay stays closed.
+  assert.equal((await relay.fetch(new Request('https://relay.example/other'),env)).status,404)
+})
+
+// The page's sender alone, with Cloudflare on whichever sink ships today.
+const sender=(stripTypeScriptTypes(readFileSync('src/telemetryDelivery.ts','utf8')).replace(/^import .*$/gm,'').replaceAll('export ',''))
+  .replace(/cloudflare:(true|false)/,'cloudflare:true').replace(/posthog:(true|false)/,'posthog:false')
+function browser(){
+  const store=new Map<string,string>()
+  const clock={now:1e12}
+  return {store,clock,load(persist=true){
+    const requests:{url:string,body:any}[]=[],time={ms:500}
+    const deliver=runInNewContext(sender+'\ndelivery',{Date:{now:()=>clock.now},performance:{now:()=>time.ms},
+      localStorage:{getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>{store.set(k,v)}},
+      fetch:async(url:string,{body}:{body:string})=>{requests.push({url,body:JSON.parse(body)})}})(common,persist)
+    return {deliver,time,requests,sent:()=>requests.flatMap(r=>r.body.events.map((e:any)=>e.event)),opens:()=>requests.flatMap(r=>r.body.events).filter((e:any)=>e.event==='zp_open')}
+  }}
+}
+
+test('the page posts to the path the relay serves, in a form it accepts, without the referring address',()=>{
+  const {deliver,requests}=browser().load()
+  deliver.send('zp_open',{nav:'reload',referrer:'https://news.example/story',referring_domain:'news.example'})
+  assert.equal(new URL(requests[0].url).pathname,path)
+  assert.ok(!JSON.stringify(requests).includes('/story'))
+  const open=read('zp_open',decode(requests[0].body)![0])
+  assert.deepEqual([open.nav,open.referring_domain,open.build,open.run_ms],['reload','news.example',common.build,500])
+})
+
+test('a hiding page sends its last events in one request',()=>{
+  const {deliver,requests}=browser().load()
+  deliver.together(()=>{deliver.send('zp_play',{seconds:4});deliver.send('zp_use',{used:'map'});deliver.send('zp_leave')})
+  assert.deepEqual(requests.map(r=>r.body.events.length),[3])
+  deliver.together(()=>{})
+  assert.equal(requests.length,1)
+})
+
+test('a reload loop sends one open a minute and the next one carries the count',()=>{
+  const b=browser()
+  const visit=()=>{const page=b.load();page.deliver.send('zp_open');page.deliver.send('zp_stage',{stage:'net'});page.deliver.send('zp_fault',{issue:'webgl'});return page}
+  assert.deepEqual(visit().sent(),['zp_open','zp_stage','zp_fault'])
+  for(let i=0;i<30;i++){b.clock.now+=1000;assert.deepEqual(visit().sent(),['zp_fault'],'faults are never held')}
+  b.clock.now+=60000
+  const next=visit()
+  assert.equal(next.opens()[0].data.repeats,30)
+  // Opens in total: every load is either sent or counted once.
+  b.clock.now+=60000
+  assert.equal(visit().opens()[0].data.repeats,undefined)
+})
+
+test('a quick reload that becomes a real visit reports its whole funnel once',()=>{
+  const b=browser()
+  b.load().deliver.send('zp_open')
+  b.clock.now+=5000
+  const again=b.load()
+  again.deliver.send('zp_open');again.deliver.send('zp_stage',{stage:'net'})
+  assert.deepEqual(again.sent(),[])
+  again.deliver.send('zp_ready')
+  assert.deepEqual(again.sent(),['zp_open','zp_stage','zp_ready'])
+  b.clock.now+=60000
+  const later=b.load()
+  later.deliver.send('zp_open')
+  assert.equal(later.opens()[0].data.repeats,undefined)
+  // So does one that only loads slowly.
+  b.clock.now+=1000
+  const slow=b.load()
+  slow.deliver.send('zp_open')
+  slow.time.ms=10000
+  slow.deliver.send('zp_stage',{stage:'net'})
+  assert.deepEqual(slow.sent(),['zp_open','zp_stage'])
+})
+
+test('without storage, and for checks, every open is sent',()=>{
+  const b=browser()
+  for(let i=0;i<2;i++){const page=b.load(false);page.deliver.send('zp_open');assert.equal(page.opens().length,1)}
+  assert.equal(b.store.size,0)
+})
+
+// Literal field names at the call sites must all have a column, or they vanish silently.
+test('the fields the client writes by name have columns',()=>{
+  const files=['telemetry','telemetrySummaries'].map(name=>readFileSync(`src/${name}.ts`,'utf8')).join('\n')
+  const left=new Set<string>()
+  for(const [,event,data] of files.matchAll(/send\('(zp_\w+)',\{([^}\n]*)/g)){
+    assert.ok(Object.hasOwn(events,event),event)
+    const fields=new Set(slots(event as EventName).map(s=>s.field))
+    for(const [,field] of data.matchAll(/(?:^|,)(\w+)(?=[:,]|$)/g))if(!fields.has(field))left.add(event+'.'+field)
+  }
+  assert.deepEqual([...left],[])
+  for(const field of ['place','peers_10s','programs_10s','peer_age_s'])assert.ok(slot('zp_fault',field))
+})
+
+test('ready queries weigh samples and read existing columns of player traffic',()=>{
+  for(const [name,{sql}] of Object.entries(queries)){
+    const text=sql(24)
+    assert.match(text,new RegExp('FROM '+dataset),name)
+    assert.match(text,/_sample_interval/,name)
+    // Volume counts everything that is billed, checks included.
+    if(name!=='volume')assert.match(text,/blob7='player'/,name)
+    assert.doesNotMatch(text,/undefined|NaN|;/,name)
+    assert.doesNotMatch(text,/\b(JOIN|UNION)\b/,name)
+  }
+  assert.match(queries.opens.sql(24),new RegExp('1\\+'+slot('zp_open','repeats')))
+})
+
+test('the query runner posts the SQL with the token in a header and shows what the service refused',async()=>{
+  const seen:any[]=[]
+  const access={account:'acc',token:'secret',request:async(url:string,init:any)=>{seen.push([url,init]);return Response.json({data:[{event:'zp_open',points:3}]})}}
+  assert.deepEqual(await query('SELECT 1',access as any),[{event:'zp_open',points:3}])
+  const [[url,init]]=seen
+  assert.equal(url,'https://api.cloudflare.com/client/v4/accounts/acc/analytics_engine/sql')
+  assert.deepEqual([init.method,init.headers.Authorization,init.body],['POST','Bearer secret','SELECT 1\nFORMAT JSON'])
+  await assert.rejects(query('SELECT 1',{account:'acc',token:'secret',request:async()=>new Response('no such column',{status:422})} as any),(error:Error)=>/422: no such column/.test(error.message)&&!error.message.includes('secret'))
+  await assert.rejects(query('SELECT 1',{account:'',token:''} as any),/Account Analytics > Read/)
+})

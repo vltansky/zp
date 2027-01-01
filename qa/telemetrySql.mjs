@@ -1,0 +1,101 @@
+// Runs SQL against the game statistics in Cloudflare Workers Analytics Engine.
+//   node qa/telemetrySql.mjs                      list ready queries
+//   node qa/telemetrySql.mjs opens --hours 48     run one
+//   node qa/telemetrySql.mjs slots zp_play        which column holds which field
+//   node qa/telemetrySql.mjs sql "SELECT ..."     run your own
+// Add --json for raw rows, --print to see the SQL without running it.
+import {pathToFileURL} from 'node:url'
+import {dataset,events,slot,slots} from '../src/telemetryWire.ts'
+
+// A busy dataset keeps one row out of several and says how many it stands for.
+const rows='_sample_interval'
+const count=where=>`sumIf(${rows},${where})`
+const is=event=>`index1='${event}'`
+const from=(hours,names)=>`FROM ${dataset}
+WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR AND ${slot('zp_open','traffic')}='player'
+  AND index1 IN (${names.map(name=>`'${name}'`).join(',')})`
+const open=field=>slot('zp_open',field),play=field=>slot('zp_play',field),fault=field=>slot('zp_fault',field)
+// Loads held back in a reload loop arrive as a number on the next open.
+const opens=`sumIf(${rows}*(1+${open('repeats')}),${is('zp_open')})`
+const city=count(`${is('zp_ready')} AND ${slot('zp_ready','stage')}='city'`)
+const played=`sumIf(${rows}*${play('seconds')},${is('zp_play')})`
+const lost=count(`${is('zp_fault')} AND ${fault('issue')}='webgl'`)
+const weighed=field=>`quantileExactWeighted(0.5)(${field},${rows})`
+
+export const queries={
+  opens:{about:'page loads and the share that reached the city, by hour, device and build',sql:hours=>`SELECT intDiv(toUInt32(timestamp),3600)*3600 AS hour, ${open('device')} AS device, ${open('build')} AS build,
+  ${opens} AS opens, ${city} AS reached_city, round(100*${city}/${opens},1) AS reached_pct
+${from(hours,['zp_open','zp_ready'])}
+GROUP BY hour, device, build
+HAVING opens > 0
+ORDER BY hour DESC, opens DESC
+LIMIT 500`},
+  faults:{about:'faults by issue and detail',sql:hours=>`SELECT ${fault('issue')} AS issue, ${fault('detail')} AS detail,
+  SUM(${rows}) AS faults, count(DISTINCT ${fault('distinct_id')}) AS visitors, max(timestamp) AS last_seen
+${from(hours,['zp_fault'])}
+GROUP BY issue, detail
+ORDER BY faults DESC
+LIMIT 100`},
+  webgl:{about:'pictures taken away by the browser per 100 minutes of play, by device and system',sql:hours=>`SELECT ${play('device')} AS device, ${play('os')} AS os,
+  ${lost} AS losses, round(${played}/60) AS minutes, round(6000*${lost}/${played},2) AS losses_per_100_min
+${from(hours,['zp_play','zp_fault'])}
+GROUP BY device, os
+HAVING minutes > 0
+ORDER BY minutes DESC
+LIMIT 100`},
+  fps:{about:'frame rate while playing, by device and system; the average is weighed by time',sql:hours=>`SELECT ${play('device')} AS device, ${play('os')} AS os,
+  round(SUM(${rows}*${play('seconds')})/3600,1) AS hours_played,
+  round(SUM(${rows}*${play('seconds')}*${play('fps')})/SUM(${rows}*${play('seconds')}),1) AS fps_avg,
+  ${weighed(play('fps'))} AS fps_median, ${weighed(play('script_ms'))} AS script_ms_median,
+  round(100*SUM(${rows}*${play('slow_s')})/SUM(${rows}*${play('seconds')}),1) AS slow_pct
+${from(hours,['zp_play'])} AND ${play('fps')} > 0 AND ${play('seconds')} > 0
+GROUP BY device, os
+ORDER BY hours_played DESC
+LIMIT 100`},
+  loops:{about:'visitors whose page keeps reloading without reaching the city',sql:hours=>`SELECT ${open('distinct_id')} AS visitor, ${open('device')} AS device, ${open('os')} AS os, ${open('build')} AS build,
+  ${opens} AS opens, ${city} AS reached_city, ${count(is('zp_fault'))} AS faults
+${from(hours,['zp_open','zp_ready','zp_fault'])}
+GROUP BY visitor, device, os, build
+HAVING opens >= 10
+ORDER BY opens DESC
+LIMIT 50`},
+  volume:{about:'points written per event, to compare with the plan limits',sql:hours=>`SELECT index1 AS event, SUM(${rows}) AS points
+FROM ${dataset}
+WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR
+GROUP BY event
+ORDER BY points DESC
+LIMIT 100`}
+}
+
+export async function query(sql,{account=process.env.CLOUDFLARE_ACCOUNT_ID,token=process.env.CLOUDFLARE_API_TOKEN,request=fetch}={}){
+  if(!account||!token)throw Error('Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN (permission: Account > Account Analytics > Read).')
+  const response=await request(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/analytics_engine/sql`,
+    {method:'POST',headers:{Authorization:`Bearer ${token}`},body:sql+'\nFORMAT JSON'})
+  const text=await response.text()
+  if(!response.ok)throw Error(`Analytics Engine answered ${response.status}: ${text.slice(0,500)}`)
+  return JSON.parse(text).data
+}
+
+async function main(args){
+  const flag=name=>{const at=args.indexOf(name);return at>=0&&args.splice(at,1).length>0}
+  const json=flag('--json'),print=flag('--print'),at=args.indexOf('--hours')
+  const hours=at<0?24:Number(args.splice(at,2)[1])
+  if(!Number.isInteger(hours)||hours<1)throw Error('--hours takes a whole number, for example --hours 48')
+  const [name,rest]=args
+  if(!name){for(const [key,{about}] of Object.entries(queries))console.log(key.padEnd(8),about);return}
+  if(name==='slots'){
+    const chosen=rest?[rest]:Object.keys(events)
+    if(rest&&!Object.hasOwn(events,rest))throw Error(`No event ${rest}. Events: ${Object.keys(events).join(', ')}`)
+    for(const event of chosen)console.log(event+'\n  '+slots(event).map(s=>s.column+' '+s.field).join('\n  '))
+    return
+  }
+  if(name==='sql'&&!rest)throw Error('Pass the SQL text after sql.')
+  if(name!=='sql'&&!Object.hasOwn(queries,name))throw Error(`No query ${name}. Ready ones: ${Object.keys(queries).join(', ')}, or use sql "SELECT ..."`)
+  const sql=name==='sql'?rest:queries[name].sql(hours)
+  if(print)return console.log(sql)
+  const found=await query(sql)
+  if(json)return console.log(JSON.stringify(found,null,1))
+  if(!found.length)return console.log('No rows.')
+  console.table(found.map(row=>'hour' in row?{...row,hour:new Date(row.hour*1000).toISOString().slice(0,13)+'h'}:row))
+}
+if(import.meta.url===pathToFileURL(process.argv[1]??'').href)main(process.argv.slice(2)).catch(error=>{console.error(error.message);process.exitCode=1})

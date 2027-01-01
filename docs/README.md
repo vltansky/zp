@@ -30,7 +30,7 @@
 - [Флаги на ветру](flags.md)
 - [Зимняя версия: снег, ёлки, переключение сезона](winter.md)
 - [Машины: модели, номера и колёса](vehicles.md)
-- [Игра и возвраты в PostHog](play-metrics.md)
+- [Статистика игры: Cloudflare и PostHog](play-metrics.md)
 
 ## Планы и обзоры
 
