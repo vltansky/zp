@@ -1,4 +1,5 @@
 import {icon} from './controlIcons.ts'
+import {referralStep} from './referralFunnel.ts'
 import {rewards} from './referralRewards.ts'
 import {tr} from './i18n.ts'
 
@@ -114,8 +115,10 @@ export function showReferrals(panel:HTMLElement,data:Referrals,load:()=>Promise<
   const copy=async(post:boolean)=>{
     try{
       await navigator.clipboard.writeText(post?text+'\n'+link.value:link.value)
+      referralStep('share','copied',post?'post':'link')
       feedback.textContent=post?tr('Допис із посиланням скопійовано.'):tr('Посилання скопійовано.')
     }catch{
+      referralStep('share','failed',post?'post':'link')
       link.focus()
       feedback.textContent=tr('Не вдалося скопіювати. Виділіть посилання й скопіюйте вручну.')
     }
@@ -123,8 +126,9 @@ export function showReferrals(panel:HTMLElement,data:Referrals,load:()=>Promise<
   share.hidden=typeof navigator.share!=='function'
   share.onclick=async()=>{
     feedback.textContent=''
-    try{await navigator.share({text,url:link.value})}
+    try{await navigator.share({text,url:link.value});referralStep('share','handoff','native')}
     catch(error){
+      referralStep('share',(error as Error).name==='AbortError'?'cancel':'failed','native')
       if((error as Error).name!=='AbortError')feedback.textContent=tr('Не вдалося поділитися. Скопіюйте допис.')
     }
   }

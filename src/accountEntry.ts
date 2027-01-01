@@ -2,6 +2,8 @@ import type {Visit} from './lastVisit.ts'
 import type {SpawnChoice} from './spawnChoice.ts'
 import type {Home} from './homeSave.ts'
 import {accountsEnabled,hostedAccounts,saveScope} from './playerSave.ts'
+import {referral} from './referral.ts'
+import {markLogin,referralStep} from './referralFunnel.ts'
 import {telemetry} from './telemetry.ts'
 
 export type AccountEntry='menu'|'album'|'connect'|'delete'|'vip'
@@ -18,6 +20,17 @@ export const wixSocialUrl=(provider:'google'|'facebook')=>'/api/auth/login?'+new
 
 let currentProfile=():AccountProfile=>({nickname:'',car:''})
 
+export function loginOffer(surface:'arrival'|'lobby'){
+  if(hostedAccounts&&referral())referralStep('guest','shown',surface)
+}
+
+export function startLogin(way:string){
+  const code=referral()
+  if(telemetry)markLogin(code)
+  if(code)referralStep('start','present',way)
+  telemetry?.account('start',way)
+}
+
 export function prepareHostedSignIn(entry:AccountEntry,provider?:string){
   const current=currentProfile()
   try{
@@ -27,7 +40,7 @@ export function prepareHostedSignIn(entry:AccountEntry,provider?:string){
   if(provider!==undefined){
     const way=provider==='google'||provider==='facebook'?provider:'wix'
     try{sessionStorage.setItem('zp-account-way',way)}catch{/* The return then counts as wix. */}
-    telemetry?.account('start',way)
+    startLogin(way)
   }
   return current
 }

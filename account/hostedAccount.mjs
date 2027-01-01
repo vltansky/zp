@@ -216,8 +216,14 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
         const created = await store.insertIfAbsent(owner, {kind: 'profile', memberId: owner, profile: profile(body)})
         if (!created) await refuseClosed(owner)
         // A lost referral must not stop a new player from signing in.
-        if (created && store.referrals) await join(store, owner, body.ref).catch(error => console.error('Referral failed', error?.name))
-        return json({})
+        if (!body.ref) return json({})
+        if (!created) return json({referral: 'existing'})
+        if (!store.referrals) return json({referral: 'disabled'})
+        const referral = await join(store, owner, body.ref).catch(error => {
+          console.error('Referral failed', error?.name)
+          return 'failed'
+        })
+        return json({referral})
       }
       if (method === 'POST' && route === '/save') {
         const change = await readJson(request)
@@ -261,9 +267,9 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
         const {seconds} = await readJson(request)
         if (!Number.isFinite(seconds) || seconds <= 0) return fail(400, 'Invalid time')
         await refuseClosed(owner)
-        const done = await play(store, owner, seconds)
+        const {done, referral} = await play(store, owner, seconds)
         const remaining = await spend(store, owner, seconds, Date.now(), async () => !!(await role(owner)).role)
-        return json({done: done && !remaining, remaining})
+        return json({done: done && !remaining, remaining, referral})
       }
       if (method === 'GET' && route === '/photos') {
         const rows = await store.photos(owner)

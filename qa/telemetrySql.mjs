@@ -353,10 +353,15 @@ ${from(hours,['zp_play'])} AND ${play('os')}='android' AND ${play('fps')} > 0 AN
 GROUP BY gpu, device, view
 ORDER BY hours_played DESC
 LIMIT 100`},
+  referrals:{about:'Referral steps, login retention and server credit by provider and webview',sql:hours=>`SELECT blob8 AS step, blob9 AS way, blob10 AS reason, blob6 AS webview,
+  SUM(${rows}) AS events, count(DISTINCT blob2) AS visitors
+${from(hours,['zp_account'])} AND blob8 LIKE 'ref%'
+GROUP BY step, way, reason, webview
+ORDER BY step, events DESC`},
   accounts:{about:'sign-in and sign-up steps by hour, step, way, reason, build and device (needs the relay update)',sql:hours=>`SELECT intDiv(toUInt32(timestamp),3600)*3600 AS hour,
   blob8 AS step, blob9 AS way, blob10 AS reason, blob3 AS build, blob4 AS device, blob5 AS os,
   SUM(${rows}) AS events, count(DISTINCT blob2) AS visitors
-${from(hours,['zp_account'])}
+${from(hours,['zp_account'])} AND blob8 IN ('start','ok','fail')
 GROUP BY hour, step, way, reason, build, device, os
 ORDER BY hour DESC, events DESC
 LIMIT 500`},

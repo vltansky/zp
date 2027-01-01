@@ -572,7 +572,7 @@ function connect(){
     confirmed:()=>send('zp_chat_confirmed',{sequence:++message}),
     // Sign-up and sign-in, one point per step. A failure also goes out as zp_fault, which
     // the relay already stores, so it shows even before the relay learns zp_account.
-    account(step:'start'|'ok'|'fail',way:string,reason=''){
+    account(step:'start'|'ok'|'fail'|`ref_${string}`,way:string,reason=''){
       send('zp_account',{step,way,reason})
       if(step==='fail')fault('account',undefined,'',(way+' '+reason).trim())
     },
