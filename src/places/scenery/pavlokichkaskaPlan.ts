@@ -30,6 +30,13 @@ export function withPavlokichkaska(city:City):City{
       buildings[i]={...b,type:'house',...estimate?{guess:1}:{}}
       continue
     }
+    // Symchycha 63 and 68. Both rows of windows are visible on 18 August
+    // 2016. Discard only the two-metre import so a future survey can win.
+    if((b.id===311086272||b.id===311086791)&&b.type==='apartments'&&b.height===2&&b.levels==null){
+      if(buildings===city.buildings)buildings=buildings.slice()
+      buildings[i]={...b,levels:2,height:undefined,roof:'hipped',colour:b.id===311086791?'#c2b180':'#bab3a2'}
+      continue
+    }
     // Nasosna 17, #789. Estimated from the neighbouring shop's shadow.
     if(b.id===311086766&&b.type==='yes'&&!b.height&&!b.levels&&!b.guess){
       if(buildings===city.buildings)buildings=buildings.slice()
