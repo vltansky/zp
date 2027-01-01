@@ -8,6 +8,7 @@ import {lotBlocked} from './lotFence.ts'
 import {climbs,type Climb} from './fenceClimb.ts'
 import {barrierHeight} from './barrierStyle.ts'
 import {withLine8} from './places/traffic/tram8.ts'
+import {withoutWires} from './places/traffic/unwired.ts'
 import {expandEnvelopes} from './districtBuildings.ts'
 import {withSerednia} from './places/terrain/serednia.ts'
 import {seatVelycharaDeck,velycharaBanks} from './places/terrain/velychara.ts'
@@ -312,7 +313,7 @@ export class World {
   }
   static *prepare(city:City,changes?:SurveyIndex['tracks'],surveyOnly=false){
     yield* expandEnvelopes(city)
-    city=withLine8(city)
+    city=withoutWires(withLine8(city))
     const index=city.surveyIndex
     if(city.buildings.some(b=>b.id===164372305)&&!city.roads.some(r=>r.id===courtDrive.id)){
       city={...city,places:city.places.map(destination),buildings:city.buildings.map(alignNeighbour),roads:[...city.roads.map(schoolAlignment),courtDrive]}

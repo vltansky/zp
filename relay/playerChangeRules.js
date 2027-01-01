@@ -5,6 +5,8 @@ export const limits={files:20,text:200000,photo:600000,total:2000000,title:100,a
 // Places, their words, notes, observations and the changelog. Nothing here runs in CI or changes how the game is built.
 const text=[/^src\/places\/(?:[\w-]+\/){0,2}[\w-]+\.ts$/,/^src\/en\/[\w-]+\.ts$/,/^docs\/places\/[\w-]+\.md$/,/^qa\/(?:gapDecisions|seen)\/[\w-]+\.json$/,
   /^changes\/\d{4}-\d\d-\d\d-[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\.(?:md|json)$/]
+// Routes, stops and their names. Data only: each must stay valid JSON.
+const transport=/^data\/(?:tramLines|tramShelters|trolleyLines|trolleybusLines|busLines)\.json$/
 const photo=/^changes\/\d{4}-\d\d-\d\d-[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\.jpg$/
 // Houses, shops and yards also live straight in src. The files that start the game, load it, keep accounts or talk
 // to servers stay closed by name, and so does any other file that touches the page, the network or the player's storage.
@@ -12,7 +14,7 @@ const photo=/^changes\/\d{4}-\d\d-\d\d-[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\
 const source=/^src\/(?:[\w-]+\/){0,3}[\w-]+\.ts$/
 const core=/(?:^|\/)(?:main|index|control\w*|standalone\w*|stream\w*|start\w*|launch\w*|rendering|account\w*|player\w*|chat\w*|multiplayer|moderation|telemetry\w*|cityServers|\w*(?:Worker|Cache|Renderer|Shaders?|Stream))\.ts$/
 const reach=/\b(?:fetch|XMLHttpRequest|WebSocket|WebTransport|EventSource|RTCPeerConnection|sendBeacon|eval|Function|importScripts|Worker|SharedWorker|localStorage|sessionStorage|indexedDB|cookieStore|innerHTML|outerHTML|insertAdjacentHTML|globalThis)\b|\bimport\s*\(\s*(?!'\.)|\b(?:window|navigator|location)\s*(?:\.|\[|\?\.)|\.\s*(?:cookie|defaultView|ownerDocument)\b|https?:\/\/(?!www\.openstreetmap\.org\/)[^\s]*['"`]/
-const named=path=>photo.test(path)||text.some(rule=>rule.test(path))
+const named=path=>photo.test(path)||transport.test(path)||text.some(rule=>rule.test(path))
 const allowed=path=>typeof path==='string'&&(named(path)||source.test(path)&&!core.test(path))
 export const isPhoto=path=>photo.test(path)
 
@@ -37,7 +39,7 @@ export function checkChange(body){
   let total=0
   for(const file of body.files){
     const path=file?.path
-    if(!allowed(path))return fail(`This file cannot be changed this way: ${plainLine(String(path),150)}. Only places (src/places), houses and yards (src), translations (src/en), notes (docs/places, qa/gapDecisions, qa/seen) and new files from "pnpm change" are accepted.`)
+    if(!allowed(path))return fail(`This file cannot be changed this way: ${plainLine(String(path),150)}. Only places (src/places), houses and yards (src), routes and stops (data/tramLines, tramShelters, trolleyLines, trolleybusLines, busLines .json), translations (src/en), notes (docs/places, qa/gapDecisions, qa/seen) and new files from "pnpm change" are accepted.`)
     if(seen.has(path))return fail(`${path} is there twice.`)
     seen.add(path)
     if(typeof file.content!=='string'||!file.content)return fail(`${path} is empty. Deleting files is not accepted.`)
@@ -50,6 +52,7 @@ export function checkChange(body){
       if(size>limits.photo)return fail(`${path} is larger than ${limits.photo/1000} KB.`)
     }else{
       if(hidden.test(file.content))return fail(`${path} has invisible characters. Remove them.`)
+      if(transport.test(path))try{JSON.parse(file.content)}catch{return fail(`${path} is not valid JSON.`)}
       const far=!named(path)&&reach.exec(file.content)?.[0]
       if(far)return fail(`${path} uses "${plainLine(far,40)}", so only the maintainers change it. Put your part into a file in src/places, or tell the player that the maintainers have to make this change.`)
       size=new TextEncoder().encode(file.content).length

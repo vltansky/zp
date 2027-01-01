@@ -49,6 +49,14 @@ test('a house file may change, but not the files that start the game or reach th
   assert.ok(one('src/mayak.ts','// https://www.openstreetmap.org/way/1 and a window in the wall\nexport const windows=3').change)
 })
 
+test('routes and stops may change as valid JSON, but no other data',()=>{
+  const one=(path:string,content:string)=>checkChange({...change,files:[...files,{path,content}]})
+  for(const name of ['tramLines','tramShelters','trolleyLines','trolleybusLines','busLines'])assert.ok(one(`data/${name}.json`,readFileSync(`data/${name}.json`,'utf8')).change,name)
+  assert.ok(one('src/places/traffic/unwired.ts',readFileSync('src/places/traffic/unwired.ts','utf8')).change)
+  assert.match(one('data/tramLines.json','{"lines":[').error!,/not valid JSON/)
+  for(const path of ['data/city.json','data/trees.json','data/tram_lines.py','data/makeTram.mjs','data/x/tramLines.json'])assert.match(one(path,'{}').error!,/cannot be changed this way/,path)
+})
+
 test('reports are counted for the change, carry no contacts and stop at the limit',async()=>{
   const {call,code,send,points}=setup(),key=(await code()).json.code
   const tell=(data:unknown,who=key)=>call('POST','/progress',data,{Authorization:'Bearer '+who})

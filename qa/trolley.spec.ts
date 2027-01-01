@@ -3,6 +3,7 @@ import {Traffic,hits} from '../src/traffic.ts'
 import {pickup} from '../src/trolleyBus.ts'
 import {wiredLane} from '../src/trolley.ts'
 import {lanesFor} from '../src/trafficLanes.ts'
+import {unwired,withoutWires} from '../src/places/traffic/unwired.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {type Edge} from '../src/geography.ts'
@@ -22,6 +23,15 @@ test('city retains mapped wire directions independently of road class',()=>{
   assert.equal(first(29498349).r.trolley,'both')
   assert.equal(first(226883157).wires,undefined)
   assert.ok(edges.every(e=>e.r.name!==damName||!e.wires))
+})
+test('a street listed as unwired loses its wire and nothing else',()=>{
+  const roads=new Map(city.roads.map(r=>[r.id,r]))
+  for(const id of unwired)assert.ok(roads.has(id),`way ${id} is not on the map`)
+  const bare=withoutWires(city,[82394610])
+  const changed=bare.roads.filter((r,i)=>r!==city.roads[i])
+  assert.deepEqual(changed.map(r=>[r.id,r.trolley]),[[82394610,undefined]])
+  assert.deepEqual({...changed[0],trolley:'both'},roads.get(82394610))
+  assert.equal(withoutWires(city,[]),city)
 })
 test('one conductor pair per travel direction on Peremohy and Portova',()=>{
   assert.equal(first(873413978).wires?.length,1)
