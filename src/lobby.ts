@@ -96,6 +96,8 @@ export function openLobby(tips:()=>void):Lobby{
   let open=panels.findIndex(p=>p.id===read(()=>localStorage.getItem(placeKey)))
   if(open<0||open===own&&!choice)open=choice?own:0
   let stopCounting=()=>{},settleServer=()=>{}
+  // The last answer of the relay, so the number is there at once on the next step.
+  let known:Cities|undefined
   let weather=weathers[0]
 
   function element<K extends keyof HTMLElementTagNameMap>(parent:Element,tag:K,className='',text=''){
@@ -110,6 +112,7 @@ export function openLobby(tips:()=>void):Lobby{
     return b
   }
   function phase(name:'place'|'sky'|'garage'|'wait'){
+    stopCounting()
     root.replaceChildren()
     loading.dataset.lobby=name
   }
@@ -141,13 +144,14 @@ export function openLobby(tips:()=>void):Lobby{
     dialog.showModal()
   }
   // Everybody online, and which server to join. Without a choice it is the first one with people and a free seat.
-  function count(parent:Element){
+  // Later steps show the number only, as the server is settled by then.
+  function count(parent:Element,choosing=false){
     const line=element(parent,'div','online'),total=element(line,'span')
     const open=button(line,'server','',()=>toggle(list.hidden===true)),list=element(line,'div','servers')
     const host=document.querySelector<HTMLMetaElement>('meta[name="zp-relay"]')?.content??''
     const url=new URL(location.href),address=endpoint(url,configuredCity(url,host))
     const linked=cityNumber(url.searchParams),kept=keptCity()
-    let cities:Cities={seats:0,online:[]},mine=linked??kept
+    let cities:Cities=known??{seats:0,online:[]},mine=linked??kept
     line.hidden=list.hidden=true
     list.setAttribute('role','menu')
     open.setAttribute('aria-haspopup','menu')
@@ -160,7 +164,7 @@ export function openLobby(tips:()=>void):Lobby{
     function draw(){
       const now=startCity(cities,mine),servers=shownCities(cities.online),had=list.contains(document.activeElement)
       total.textContent=players(cities.online.reduce((n,k)=>n+k,0))+' '+tr('онлайн')
-      open.hidden=servers.length<2
+      open.hidden=!choosing||servers.length<2
       if(open.hidden)toggle(false)
       open.textContent=now?title(now):tr('Сервер')
       list.replaceChildren(...servers.map(n=>{
@@ -188,12 +192,13 @@ export function openLobby(tips:()=>void):Lobby{
       if(document.hidden)return
       const reply=address?await askCities(address):undefined
       line.hidden=!reply?.online.some(Boolean)
-      if(reply){cities=reply;draw()}
+      if(reply){known=cities=reply;draw()}
     }
+    if(known){line.hidden=!known.online.some(Boolean);draw()}
     void ask()
     const timer=setInterval(()=>void ask(),20000)
     // The relay reads the choice from the address, like an invitation's. A kept seat gives the same name back by itself.
-    settleServer=()=>{
+    if(choosing)settleServer=()=>{
       const now=startCity(cities,mine)
       if(!now||now===(linked??kept??1))return
       const at=new URL(location.href)
@@ -219,7 +224,9 @@ export function openLobby(tips:()=>void):Lobby{
     const view=element(root,'div','view')
     view.style.backgroundImage=`url(${picture(panels[open].id+'-'+season)})`
     element(root,'div','falling')
-    element(element(root,'header'),'h1','',tr('Яка погода?'))
+    const head=element(root,'header')
+    element(head,'h1','',tr('Яка погода?'))
+    count(head)
     const foot=element(root,'div','skyFoot')
     element(foot,'p','',panels[open].title)
     const name=element(foot,'h2')
@@ -270,7 +277,7 @@ export function openLobby(tips:()=>void):Lobby{
     const head=element(root,'header')
     const title=element(head,'div','title')
     element(title,'h1','',tr('Звідки почнемо?'))
-    count(title)
+    count(title,true)
     const tools=element(head,'div','tools')
     account(tools)
     const languages=element(tools,'div','languages')
@@ -348,7 +355,6 @@ export function openLobby(tips:()=>void):Lobby{
       read(()=>localStorage.setItem(placeKey,panel.id))
       read(()=>sessionStorage.setItem('zp-solo',solo?'1':'0'))
       if(!solo)settleServer()
-      stopCounting()
       const start:Start=open===own?ownStart():{at:panel.at&&{id:panel.id,name:panel.title,current:panel.title,note:'',p:panel.at[0],target:panel.at[1]}}
       settlePlace(start)
       sky(start)
@@ -378,6 +384,7 @@ export function openLobby(tips:()=>void):Lobby{
     // Without a ride the player drives the car. The car stays theirs either way.
     let ride:Ride|undefined=rides.find(r=>r.id===read(()=>localStorage.getItem(rideKey)))?.id
     element(root,'div','yard').style.backgroundImage=`url(${picture(panels[open].id+'-'+season)})`
+    count(element(root,'header'))
     const stage=element(root,'div','stage')
     // The picture holds the place until the worker has drawn the same car.
     const poster=element(stage,'img')
@@ -461,11 +468,11 @@ export function openLobby(tips:()=>void):Lobby{
     // The button fills up while the city loads, and can be pressed all the while.
     const load=element(go,'small'),percent=loading.querySelector('.loadTrack span')
     load.ariaHidden='true'
-    const count=()=>{load.textContent='ready' in loading.dataset?tr('Місто готове'):tr('Завантаження')+' '+(percent?.textContent??'')}
-    const meter=new MutationObserver(count)
+    const tell=()=>{load.textContent='ready' in loading.dataset?tr('Місто готове'):tr('Завантаження')+' '+(percent?.textContent??'')}
+    const meter=new MutationObserver(tell)
     if(percent)meter.observe(percent,{childList:true,characterData:true,subtree:true})
     meter.observe(loading,{attributeFilter:['data-ready']})
-    count()
+    tell()
     const watching=new AbortController()
     watchVip(lock,watching.signal)
     function lock(){
