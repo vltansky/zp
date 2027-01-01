@@ -10,22 +10,22 @@ function tyre(angle:number,peak:number){
 export class Axles{
   yaw=0
   step(dt:number,speed:number,side:number,steer:number,base:number,grip:number,
-    acceleration:number,pedal:number,slide:number,target:number,gripBias=0,locked=0){
+    acceleration:number,pedal:number,slide:number,target:number,gripBias=0,locked=0,hold=21){
     const front=.45*base,rear=.55*base
     const transfer=clamp(acceleration*.005,-.09,.07)
     const lateral=Math.atan2(side,speed)
     const catchAngle=clamp(lateral*.45,-.09,.09)
     const frontSlip=steer+catchAngle-Math.atan2(side+front*this.yaw,speed)
     const rearSlip=-Math.atan2(side-rear*this.yaw,speed)
-    const capacity=21*grip
-    const a=(capacity+21*gripBias)*(.55-transfer)*tyre(frontSlip,.105)*(1-.16*pedal**2)
+    const capacity=hold*grip
+    const a=(capacity+hold*gripBias)*(.55-transfer)*tyre(frontSlip,.105)*(1-.16*pedal**2)
     // Extra rotation for a loaded corner, only once the handbrake has set a
     // slide. Ungated it breaks the rear away in every ordinary bend.
     const corner=clamp(slide/.3,0,1)*clamp((Math.abs(steer)*speed*speed/base/capacity-.55)*1.35,0,1)
     const rolling=tyre(rearSlip,.085)*(1-.55*slide)*(1-.32*corner)
     // A locked wheel only drags against its own travel, so sideways hold is
     // the sine of the slip angle: almost none until the tail is already out.
-    const b=(capacity-21*gripBias)*(.45+transfer)*(rolling+(.76*Math.sin(rearSlip)-rolling)*locked)
+    const b=(capacity-hold*gripBias)*(.45+transfer)*(rolling+(.76*Math.sin(rearSlip)-rolling)*locked)
     // Torque per unit mass divided by squared radius of gyration.
     // Assist tracks the driver's intended arc and damps excess rotation.
     const torque=(front*a-rear*b)/(.26*base**2)

@@ -47,7 +47,7 @@ export function createDesk(stage:Stage){
   dlg.id='gameDesk';dlg.setAttribute('aria-labelledby','gameDeskTitle')
   stage.root.append(dlg)
   let run:{mission:Job;game:Game;play:Run;hud:ReturnType<typeof gameHud>}|undefined
-  let finished=false,priorSport=stage.player.sport
+  let finished=false,priorSport=stage.player.sport,priorNatural=stage.player.natural
   let back=()=>dlg.close(),starting=false,x=0,z=0
 
   const page=(o:{eyebrow:string;title:string;lead?:string;body:string;foot:[string,()=>void][];back:()=>void;focus?:string})=>{
@@ -159,8 +159,10 @@ export function createDesk(stage:Stage){
     if(run)report(run.mission.id,'restart')
     stop()
     try{
-      priorSport=stage.player.sport
+      priorSport=stage.player.sport;priorNatural=stage.player.natural
       stage.player.sport=m.kind==='race'||m.kind==='taxi'
+      // Goals and rivals were set against the older, grippier car.
+      stage.player.natural=false
       const play=game.create(stage,m.level)
       run={mission:m,game,play,hud:gameHud(stage.root,play,game.help(stage.touch,m.level),stage.touch,pause,play.restart?restart:undefined)}
       document.body.classList.add('gaming');document.body.classList.toggle('operating',play.captures)
@@ -178,7 +180,7 @@ export function createDesk(stage:Stage){
     const {play,hud}=run
     run=undefined
     hud.dispose();play.dispose()
-    stage.player.sport=priorSport;finished=false
+    stage.player.sport=priorSport;stage.player.natural=priorNatural;finished=false
     document.body.classList.remove('gaming','operating')
     stage.operate(false)
   }
