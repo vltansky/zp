@@ -1,5 +1,6 @@
 import {fromJob} from './githubJob.js'
 import {checkChange,checkReport,plainLine} from './playerChangeRules.js'
+import {sourceOf} from './rules.js'
 
 // Takes changes that players made with ChatGPT, so they need no GitHub account. A Worker of its own: updating it
 // disconnects nobody, and it holds no key to GitHub. A job in the repository collects the changes and opens draft
@@ -11,9 +12,6 @@ const uuid=/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i
 const random=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>b.toString(16).padStart(2,'0')).join('')
 const digest=async text=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))].map(b=>b.toString(16).padStart(2,'0')).join('')
 const reply=(body,status=200,headers={})=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...headers}})
-
-// One home network shares an IPv6 /64.
-const network=ip=>ip.includes(':')?ip.split(':').slice(0,4).join(':'):ip
 
 /** The JSON body, or undefined when it is too large or broken. Counts bytes as they come: the length header can lie. */
 async function read(request,max){
@@ -43,7 +41,7 @@ export default {
       if(env.OPEN!=='on')return reply({ok:false,error:'closed'},503,cors)
       const body=await read(request,2000)
       if(!body||typeof body!=='object')return reply({ok:false},400,cors)
-      const answer=await ask('code',{who:network(request.headers.get('CF-Connecting-IP')??''),request:uuid.test(body.request)?body.request.toLowerCase():'',nick:plainLine(body.nick,40)})
+      const answer=await ask('code',{who:sourceOf(request.headers.get('CF-Connecting-IP')),request:uuid.test(body.request)?body.request.toLowerCase():'',nick:plainLine(body.nick,40)})
       return reply(await answer.json(),answer.status,cors)
     }
     if(url.pathname==='/change'){

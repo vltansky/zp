@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {DatabaseSync} from 'node:sqlite'
-import worker,{Notes} from '../relay/notes.js'
+import worker,{daily,Notes} from '../relay/notes.js'
 import {claimRequest,getRequest,listRequests,notesApi,removeRequest,setStatus} from '../skills/zp-change-requests/fetch.mjs'
 import {payload,relaySink,requestsDestination,spot,submit} from '../src/changeRequests.ts'
 
@@ -64,4 +64,24 @@ test('an import keeps ids, dates and statuses and never overwrites',async()=>{
   const list=await listRequests({limit:5},io)
   assert.deepEqual(list.map((r:{id:string,status:string,createdDate:string})=>[r.id,r.status,r.createdDate]),[['a2','reviewed','2026-12-20T10:00:00.000Z'],['a1','done','2026-12-19T10:00:00.000Z']])
   assert.equal((await load([{id:'b',created:'never',data:{}}])).added,0)
+})
+
+test('a home network counts as one sender, and a day has an end',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.UTC(2027,0,2,0,1)})
+  t.mock.method(console,'log',()=>{})
+  const {agent,db}=setup()
+  const post=async(ip:string)=>(await agent(notesApi+'/api/change-requests',{method:'POST',headers:{Origin:origin,'CF-Connecting-IP':ip},body:JSON.stringify(body)})).status
+  const many=async(n:number,ip:(i:number)=>string)=>{let ok=0;for(let i=0;i<n;i++)if(await post(ip(i))===201)ok++;return ok}
+  assert.equal(await many(30,i=>'2001:db8:1:2::'+i.toString(16)),10)
+  assert.equal(await post('2001:db8:1:3::1'),201,'the neighbours still write')
+  let total=10
+  for(let i=0;i<9;i++){t.mock.timers.tick(600001);total+=await many(12,i=>'2001:db8:1:2::'+i)}
+  assert.equal(total,daily.each)
+  db.exec('UPDATE today SET n='+daily.all)
+  assert.equal(await post('9.9.9.9'),429)
+  db.exec('UPDATE today SET n=0,bytes='+daily.bytes)
+  assert.equal(await post('9.9.9.9'),429)
+  t.mock.timers.tick(86400000)
+  assert.equal(await post('9.9.9.9'),201,'a new day starts from zero')
+  assert.equal(await post('2001:db8:1:2::1'),201)
 })

@@ -45,13 +45,19 @@ export function parseArgs(argv,env=process.env){
 // with UNSUPPORTED_FILE_FORMAT, so those are converted to mp3 first.
 const wixAudio=new Set(['audio/mpeg','audio/mp3','audio/wav','audio/x-wav','audio/wave','audio/aac','audio/flac','audio/mp4','audio/x-m4a'])
 
+// What browsers record, each with the one ffmpeg reader it needs. Left to guess, ffmpeg would also open
+// playlists and scripts that point at other files and sites. It gets no keys from our environment either.
+const readers=new Map([['audio/webm','matroska'],['audio/ogg','ogg'],['audio/opus','ogg']])
+
 // ffmpeg reads files, not a pipe: mp4/m4a input needs seeking to find its index.
 export async function toMp3(bytes,type){
+  const reader=readers.get(type)
+  if(!reader)throw new Error('This audio type is not converted: '+type)
   const dir=await mkdtemp(join(tmpdir(),'zp-voice-'))
   try{
     const input=join(dir,'in.'+extensionFor(type)),output=join(dir,'out.mp3')
     await writeFile(input,bytes)
-    await promisify(execFile)('ffmpeg',['-hide_banner','-loglevel','error','-nostdin','-i',input,'-vn','-ac','1','-c:a','libmp3lame','-q:a','5',output])
+    await promisify(execFile)('ffmpeg',['-hide_banner','-loglevel','error','-nostdin','-protocol_whitelist','file','-f',reader,'-i',input,'-vn','-ac','1','-c:a','libmp3lame','-q:a','5',output],{env:{PATH:process.env.PATH},timeout:60000})
     return await readFile(output)
   }catch(e){
     throw new Error(e.code==='ENOENT'?'ffmpeg is not installed, and Wix does not accept '+type:'ffmpeg: '+String(e.stderr||e.message).trim().slice(0,120))

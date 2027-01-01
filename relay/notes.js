@@ -1,10 +1,13 @@
 import {fromJob} from './githubJob.js'
 import {normalize,path} from './requests.js'
+import {sourceOf} from './rules.js'
 
 // Players' notes from the I form. They were in the Wix CMS until it ran out of room on 1 January 2027.
 // Players can only add. Reading and changing needs the owner's NOTES_TOKEN or the job that files issues.
 // The private part answers like Wix Data (/items), so the scripts in skills/zp-change-requests kept their shape.
-const maxBody=524288,maxImport=30e6,period=600000,perWindow=10,maxPage=40e6
+const maxBody=524288,maxImport=30e6,period=600000,perWindow=10,day=86400000,maxPage=40e6
+// A day's share of one address, and of everyone together: the store must not fill up (Cloudflare allows 10 GB).
+export const daily={each:60,all:3000,bytes:300e6}
 const reply=(body,status=200,headers={})=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...headers}})
 const digest=async text=>new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))
 const hex=bytes=>[...bytes].map(b=>b.toString(16).padStart(2,'0')).join('')
@@ -36,7 +39,7 @@ export default {
       if(error)return reply({ok:false,error},400,cors)
       row.user_agent??=request.headers.get('User-Agent')?.slice(0,300)
       const data=Object.fromEntries(Object.entries(row).filter(([,v])=>v!==null&&v!==undefined).map(([k,v])=>[camel(k),v]))
-      const answer=await ask('add',{who:request.headers.get('CF-Connecting-IP')??'',data})
+      const answer=await ask('add',{who:sourceOf(request.headers.get('CF-Connecting-IP')),data})
       return reply(await answer.json(),answer.status,cors)
     }
     if(!url.pathname.startsWith('/items'))return reply({message:'Not found'},404)
@@ -63,16 +66,29 @@ export class Notes{
     this.sql.exec('CREATE TABLE IF NOT EXISTS notes(id TEXT PRIMARY KEY,created TEXT NOT NULL,status TEXT NOT NULL,data TEXT NOT NULL)')
     this.sql.exec('CREATE INDEX IF NOT EXISTS notes_status ON notes(status,created)')
     this.sql.exec('CREATE TABLE IF NOT EXISTS rate(who TEXT NOT NULL,at INTEGER NOT NULL)')
+    this.sql.exec('CREATE TABLE IF NOT EXISTS today(one INTEGER PRIMARY KEY,day INTEGER NOT NULL,salt TEXT NOT NULL,n INTEGER NOT NULL,bytes INTEGER NOT NULL)')
   }
   rows(query,...args){return this.sql.exec(query,...args).toArray()}
   item({id,created,data}){return {id,data:{...JSON.parse(data),_id:id,_createdDate:{$date:created}}}}
   async fetch(request,now=Date.now()){
     const action=new URL(request.url).pathname.slice(1),q=await request.json()
     if(action==='add'){
-      const who=hex(await digest('zp-notes:'+q.who))
-      this.sql.exec('DELETE FROM rate WHERE at<=?',now-period)
-      if(this.rows('SELECT count(*) n FROM rate WHERE who=?',who)[0].n>=perWindow)return reply({ok:false,error:'Забагато запитів. Спробуйте пізніше'},429)
+      const date=Math.floor(now/day)
+      // Addresses are kept only as hashes with a salt that changes every day, so yesterday's cannot be matched.
+      if(this.rows('SELECT day FROM today')[0]?.day!==date){
+        this.sql.exec('INSERT OR REPLACE INTO today VALUES(1,?,?,0,0)',date,hex(crypto.getRandomValues(new Uint8Array(16))))
+        this.sql.exec('DELETE FROM rate')
+      }
+      const who=hex(await digest(this.rows('SELECT salt FROM today')[0].salt+q.who))
+      const mine=this.rows('SELECT count(*) n,coalesce(sum(at>?),0) lately FROM rate WHERE who=?',now-period,who)[0]
+      const all=this.rows('SELECT n,bytes FROM today')[0],size=JSON.stringify(q.data).length
+      const why=mine.lately>=perWindow?'window':mine.n>=daily.each?'day':all.n>=daily.all||all.bytes+size>daily.bytes?'everyone':''
+      if(why){
+        console.log(JSON.stringify({note:'refused',why,today:all.n,bytes:all.bytes}))
+        return reply({ok:false,error:'Забагато запитів. Спробуйте пізніше'},429)
+      }
       const id=crypto.randomUUID()
+      this.sql.exec('UPDATE today SET n=n+1,bytes=bytes+?',size)
       this.sql.exec('INSERT INTO rate VALUES(?,?)',who,now)
       this.sql.exec('INSERT INTO notes VALUES(?,?,?,?)',id,new Date(now).toISOString(),'new',JSON.stringify({...q.data,status:'new'}))
       return reply({ok:true,id},201)

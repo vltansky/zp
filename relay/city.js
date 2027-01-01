@@ -8,7 +8,7 @@ import {spawnPath,spawnStreets} from '../src/spawnStreets.ts'
 import {blockedChat,blockedMessage,sharesContact} from '../src/chatFilter.ts'
 import {approvedNick,reportMessage,reviewChat} from './luna.js'
 import {assignHosts} from './hosts.js'
-import {banTime,focus,nearHost,plausible,repeated,reportAge,reports,sourceOf,spawnPicker} from './rules.js'
+import {banTime,focus,greedy,nearHost,perSource,plausible,repeated,reportAge,reports,sourceOf,spawnPicker} from './rules.js'
 import {tintOf,vipRim} from '../src/tuning.ts'
 import {badgeCheck} from './badge.js'
 import {changeRequests,path} from './requests.js'
@@ -252,7 +252,11 @@ export class City {
     const now=Date.now(),url=new URL(request.url),params=url.searchParams
     // Asked without a number, as in unit tests, it is the only city there is.
     const [,number,how]=/^(\d+)(?:-(return|last))?$/.exec(request.headers.get('X-City'))??[,1,'last']
-    const known=this.names.get(params.get('resume')),full=this.peers.size-(known?.socket?1:0)>=seats
+    const known=this.names.get(params.get('resume')),crowd=this.peers.size-(known?.socket?1:0)>=seats
+    // Cloudflare always names the address. Only a local server does not.
+    let held=0
+    if(address!=='local')for(const [s,p] of this.peers)if(p.address===address&&s!==known?.socket)held++
+    const crammed=held>=perSource,full=crowd||crammed
     if(url.pathname==='/'+spawnPath){
       if(full&&how!=='last')return new Response(null,{status:503})
       const poses=Array.from(this.peers.values(),p=>p.pose).filter(Boolean)
@@ -267,16 +271,16 @@ export class City {
     for(const [key,entry] of this.joins)if(entry.until<=now)this.joins.delete(key)
     const entry=this.joins.get(source)??{count:0,until:now+60000}
     // Free the seat of the same player's dead connection before counting seats.
-    const held=params.get('v')===revision&&!this.reports.banned(source,now)?known:undefined
-    if(held?.socket)this.drop(held.socket,dropReason.replaced)
+    const back=params.get('v')===revision&&!this.reports.banned(source,now)?known:undefined
+    if(back?.socket)this.drop(back.socket,dropReason.replaced)
     if(params.get('v')!==revision)socket.close(4001,'version')
     else if(this.reports.banned(source,now))socket.close(4005,'banned')
     else if(this.peers.size>=seats)socket.close(4002,'full')
-    else if(++entry.count>20||this.joins.size>=1000)socket.close(4003,'busy')
+    else if(crammed||++entry.count>20||this.joins.size>=1000)socket.close(4003,'busy')
     else{
       this.joins.set(source,entry)
       const city=this.city=Number(number)
-      const {name,key}=this.identify(held,socket,now,prefixOf(city))
+      const {name,key}=this.identify(back,socket,now,prefixOf(city))
       const peer={name,key,source,address,cityNumber:city,entryColo:request.headers.get('X-Entry-Colo'),since:now,voiceV2:this.chat&&params.get('voice')==='2',managed:params.get('host')==='1',leaps:[],fakes:[],reported:new Set(),stream:params.get('stream')==='1',fireworks:params.get('fireworks')==='1',rally:params.get('rally')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
       for(const [key,until] of this.mutes)if(until<=now)this.mutes.delete(key)
       peer.quiet=this.mutes.get(source)
@@ -433,7 +437,10 @@ export class City {
     // Streaming supports 20 poses/s, 5 separate traffic snapshots/s, chat and ping.
     // The peer limit is an average over 10 s: a phone that lost signal delivers its backlog at once.
     if(!allow(p.frames,p.stream?320:240,10000))return this.drop(socket,dropReason.peer_rate)
-    if(++room.count>seats*32)return this.drop(socket,dropReason.room_rate)
+    if(p.second!==room.start){p.second=room.start;p.sent=0}
+    p.sent++
+    // Whoever floods the city leaves it, not whoever happens to speak next.
+    if(++room.count>seats*32&&p.sent>greedy)return this.drop(socket,dropReason.room_rate)
     if(this.chat&&voiceControl(this,socket,p,raw))return
     if(raw==='ping')return this.send(socket,'pong')
     // Only one pose followed by one NPC snapshot may share a frame. Decode

@@ -58,6 +58,12 @@ export function sourceOf(ip){
   return full.slice(0,4).map(g=>g.replace(/^0+(?=.)/,'')).join(':')+'::/64'
 }
 
+// Mobile operators and schools put many players behind one address, so it may hold this many places in a city.
+// The next one from there goes to another city.
+export const perSource=30
+// With the whole city over its budget, only a connection this far above steady driving (24 messages a second) is cut.
+export const greedy=64
+
 // Three different sources within ten minutes remove a player for half an hour.
 // The caller saves the ban (relay/memory.js). Votes live in memory only, without
 // message text, and do not survive a restart.

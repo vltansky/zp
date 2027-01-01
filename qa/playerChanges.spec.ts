@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {readdirSync,readFileSync} from 'node:fs'
 import {DatabaseSync} from 'node:sqlite'
 import worker,{Changes,quota} from '../relay/playerChanges.js'
 import {checkChange,checkReport,limits} from '../relay/playerChangeRules.js'
@@ -52,6 +52,13 @@ test('a house file may change, but not the files that start the game or reach th
 test('routes and stops may change as valid JSON, but no other data',()=>{
   const one=(path:string,content:string)=>checkChange({...change,files:[...files,{path,content}]})
   for(const name of ['tramLines','tramShelters','trolleyLines','trolleybusLines','busLines'])assert.ok(one(`data/${name}.json`,readFileSync(`data/${name}.json`,'utf8')).change,name)
+  // Places and translations get the same check, and a comment cannot hide code from it.
+  for(const path of ['src/places/bench.ts','src/places/scenery/bench.ts','src/en/bench.ts'])assert.match(one(path.replace('bench','bench2'),"fetch('/x')").error!,/only the maintainers/,path)
+  for(const code of ["/*\n// */ fetch('/x')","const a='\\\n// ';fetch('/x')",'const a=`\n// ${fetch(b)}\n`','window.\nopen(a)','// a\u2028fetch(b)'])assert.match(one('src/places/bench2.ts',code).error!,/only the maintainers/,code)
+  assert.ok(one('src/en/bench2.ts',"// A worker has its own location. Here\nexport const en={'а':'The starting location.'}\n").change)
+  const closed=['src/places','src/en'].flatMap(dir=>readdirSync(dir,{recursive:true}).map(f=>dir+'/'+f).filter(f=>f.endsWith('.ts')))
+    .filter(path=>/only the maintainers/.test(one(path,readFileSync(path,'utf8')).error??''))
+  assert.deepEqual(closed,['src/places/scenery/facadeVersion.ts'],'ordinary places and translations stay open to players')
   assert.ok(one('src/places/traffic/unwired.ts',readFileSync('src/places/traffic/unwired.ts','utf8')).change)
   assert.match(one('data/tramLines.json','{"lines":[').error!,/not valid JSON/)
   for(const path of ['data/city.json','data/trees.json','data/tram_lines.py','data/makeTram.mjs','data/x/tramLines.json'])assert.match(one(path,'{}').error!,/cannot be changed this way/,path)
