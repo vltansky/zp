@@ -8,13 +8,15 @@ import {askCities,shownCities,startCity,type Cities} from './cityList.ts'
 import {keptCity} from './citySeat.ts'
 import {cityNumber,configuredCity,endpoint} from './cityWire.ts'
 import {commitName,savedNick} from './playerProfile.ts'
-import {colours,coloursKey,factory,readColours} from './palette.ts'
+import {activeSeconds} from './playRewards.ts'
+import {paintCount,colours,coloursKey,factory,readColours} from './palette.ts'
 import {accountsEnabled,chosenCarKey,hostedAccounts,playerStore,saveScope} from './playerSave.ts'
 import {rides,type Ride} from './rides.ts'
 import {telemetry} from './telemetry.ts'
 import {season,switchSeason,type Season} from './season.ts'
 import {icon} from './controlIcons.ts'
 import {vipCar} from './carChoice.ts'
+import {poweredBy} from './poweredBy.ts'
 import {driveNote,locked,vipNote,watchVip} from './vipCars.ts'
 import {savedSpawnChoice,saveSpawnChoice,type SpawnChoice} from './spawnChoice.ts'
 import {savedVisit,type Visit} from './lastVisit.ts'
@@ -318,6 +320,7 @@ export function openLobby(tips:()=>void):Lobby{
       b.dataset.short=short
       b.setAttribute('aria-pressed',String((id==='en')===english))
     }
+    tools.insertAdjacentHTML('beforeend',poweredBy)
     const row=element(root,'div','places'+(last?' returning':''))
     const items=panels.map((p,i)=>{
       const item=element(row,'section')
@@ -414,7 +417,7 @@ export function openLobby(tips:()=>void):Lobby{
     wait()
     settlePlace({last})
     telemetry?.lobby('go')
-    settleReady({car:Math.max(0,cars.findIndex(c=>c[0]===car)),colour:colours.findIndex(c=>c.id===colour)+1,
+    settleReady({car:Math.max(0,cars.findIndex(c=>c[0]===car)),colour:colours.slice(0,paintCount(activeSeconds())).findIndex(c=>c.id===colour)+1,
       nick:savedNick(),ride:foot?undefined:ride,weather,hour})
   }
   function highlighted():Start{
@@ -447,7 +450,8 @@ export function openLobby(tips:()=>void):Lobby{
     // Colours stay on the device. A new one knows only that of the last car, from the account.
     const mine=cars.findIndex(c=>c[0]===last?.car)
     if(mine>=0&&last?.colour&&read(()=>localStorage.getItem(coloursKey))===null)paints[factory[mine][0]]=last.colour
-    const colourOf=(i:number)=>colours.findIndex(c=>c.id===paints[factory[i][0]])+1
+    const unlocked=paintCount(activeSeconds())
+    const colourOf=(i:number)=>colours.slice(0,unlocked).findIndex(c=>c.id===paints[factory[i][0]])+1
     const saved=cars.findIndex(([name])=>name===read(()=>playerStore.getItem(chosenCarKey)))
     // The last ones first. Somebody new gets our advice instead.
     const recent=(last?.recent??[]).map(name=>rides.find(r=>r.id===name)?.id??cars.findIndex(c=>c[0]===name))
@@ -487,7 +491,7 @@ export function openLobby(tips:()=>void):Lobby{
     const name=element(card,'h2'),about=element(card,'p','about')
     const swatches=element(card,'div','paints')
     swatches.setAttribute('role','group');swatches.setAttribute('aria-label',tr('Колір авто'))
-    const paint=[tr('Заводський колір'),...colours.map(c=>c.name)].map((title,n)=>{
+    const paint=[tr('Заводський колір'),...colours.slice(0,unlocked).map(c=>c.name)].map((title,n)=>{
       const b=button(swatches,n?'':'stock','',()=>{colour=n;draw()})
       b.title=title;b.setAttribute('aria-label',title)
       if(n)b.style.setProperty('--paint','#'+colours[n-1].hex.toString(16).padStart(6,'0'))

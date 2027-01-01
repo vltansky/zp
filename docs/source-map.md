@@ -17,7 +17,7 @@
 | Высота, поиск по карте, индекс города | `src/geography.ts` |
 | Загрузка и выгрузка ячеек | `src/stream.ts`, `src/streamPolicy.ts` |
 | Столкновения | `src/motion.ts`, `src/collisionIndex.ts`, `src/landmark-collision.ts` |
-| Ходьба и персонаж | `src/motion.ts`, `src/stride.ts`, `src/standing.ts`, `src/walker.ts`, вид игрока — `src/playerScan.ts`, взмах и танец — `src/gesturePose.ts` |
+| Ходьба и персонаж | `src/motion.ts`, `src/stride.ts`, `src/standing.ts`, `src/walker.ts`, вид игрока — `src/playerScan.ts`, взмах и танец — `src/gesturePose.ts`, корпус и руки по записям — `src/recordedGait.ts` (данные — `data/recorded_gait.mjs`, чтение BVH — `data/bvh.mjs`) |
 | Машина игрока | `src/vehicle.ts`, `src/handling.ts`, `src/suspension.ts` |
 | Цвет машины игрока | `src/carPaint.ts`, `src/colourRow.ts`, [car-paint.md](car-paint.md) |
 | Лодки и вертолёт | `src/craft.ts` |
@@ -26,7 +26,7 @@
 | Двери, домофоны, подъезд и магазины внутри | `src/doorPlay.ts`, `src/doorways.ts`, `src/indoors/plan.ts`, [doors.md](doors.md) |
 | Плавание | `src/swimming.ts`, `src/swimPose.ts`, `src/swimFoam.ts` |
 | Поток машин, автобусы, трамваи | `src/traffic.ts`, уклонение от игрока — `src/dodge.ts`, наглые маршрутки — `src/boldVans.ts`, `src/streetFleet.ts`, `src/busNetwork.ts`, `src/trams.ts`, двери трамвая изнутри — `src/tramLeaves.ts`, посадка людей — `src/riders.ts`, `src/trolleyBus.ts` |
-| Прохожие | `src/crowd.ts`, `src/footTraffic.ts`, `src/realPeople.ts`, одежда — `src/wardrobe.ts`, `src/scanCloth.ts`, `src/packStraps.ts`, скамейки — `src/manners.ts`, ступени у дверей — `src/doorsteps.ts`, переходы — `src/zebras.ts` |
+| Прохожие | `src/crowd.ts`, `src/footTraffic.ts`, `src/realPeople.ts`, глаза и улыбка — `src/scanFace.ts` (замер — `data/scan_eyes.py`), одежда — `src/wardrobe.ts`, `src/scanCloth.ts`, `src/packStraps.ts`, скамейки — `src/manners.ts`, ступени у дверей — `src/doorsteps.ts`, переходы — `src/zebras.ts` |
 | Птицы | `src/birds.ts`, `src/birdFlight.ts` |
 | «Запоріжсталь» на горизонте | `src/works/skyline.ts`, `src/works/plan.ts` |
 | Детская железная дорога | `src/childRail/plan.ts`, `src/childRail/train.ts` |
@@ -52,7 +52,7 @@
 | Качество на телефоне и слабых картах | `src/deviceProfile.ts`, `src/frameBudget.ts`, `src/textureCache.ts` |
 | Сетевая игра | `src/multiplayer.ts`, `src/cityWire.ts`, `src/peerCrowd.ts`, `src/peerWarmup.ts`, `src/peerDrive.ts`, `src/heldPeers.ts`, `src/npcSync.ts`, `src/citySeat.ts`, `src/cityList.ts`, `src/cityServers.ts`, `src/idleSeat.ts`, `src/awayNote.ts`, `src/spawnStreets.ts`, `relay/` |
 | Поездки вместе с другими игроками | `src/sharedRide.ts`, `src/ridePlay.ts`, [ride-together.md](ride-together.md) |
-| Запросы игроков из игры | `src/changeRequests.ts`, `src/changeRequestPanel.ts`, `relay/requests.js` |
+| Запросы игроков из игры | `src/changeRequests.ts`, `src/changeRequestPanel.ts`, `relay/notes.js`, `relay/requests.js` |
 
 ## Запуск игры
 

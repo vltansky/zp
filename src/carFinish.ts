@@ -725,6 +725,7 @@ export function plate(number:string,kind:PlateKind='private'){
   const mesh=new T.Mesh(new T.BoxGeometry(.48,.104,.012),new T.MeshStandardMaterial({map,roughness:.44}))
   // Named so the occlusion bake leaves the number legible in its recess.
   mesh.name='Plate'
+  if(kind==='private')mesh.material.userData.registration=number
   mesh.position.set(.009,.62,1.935)
   return mesh
 }

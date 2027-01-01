@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Turns new player change requests from the Wix CMS into public GitHub issues, so any agent can pick them up
+// Turns new player change requests from the zp-player-notes Worker into public GitHub issues, so any agent can pick them up
 // with `gh` alone. Voice notes and screenshots go to the Wix Media Manager and the issue links their public URLs.
 // The nickname the player chose in the game is published, the user agent never. Node built-ins only.
 //
-//   WIX_API_KEY=... GITHUB_TOKEN=... node skills/zp-change-requests/sync.mjs --repo vltansky/zp
-//   WIX_API_KEY=... node skills/zp-change-requests/sync.mjs --dry-run      print the issues, upload and write nothing
+//   ZP_NOTES_TOKEN=... WIX_API_KEY=... GITHUB_TOKEN=... node skills/zp-change-requests/sync.mjs --repo vltansky/zp
+//   ZP_NOTES_TOKEN=... node skills/zp-change-requests/sync.mjs --dry-run      print the issues, upload and write nothing
 //
 // Runs on a schedule in .github/workflows/change-requests.yml.
 import {execFile} from 'node:child_process'
@@ -13,7 +13,7 @@ import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {promisify} from 'node:util'
-import {call,decodeDataUrl,extensionFor,fieldsPatch,getRequest,listRequests} from './fetch.mjs'
+import {call,decodeDataUrl,extensionFor,fieldsPatch,getRequest,jobToken,listRequests} from './fetch.mjs'
 import {sensitive} from './sensitive.mjs'
 
 export const label='player-request'
@@ -24,7 +24,7 @@ export const marker=id=>`<!-- zp-request:${id} -->`
 const markerPattern=/<!-- zp-request:([\w-]+) -->/
 
 const usage=`Usage: sync.mjs [--repo <owner/name>] [--limit <n>] [--dry-run]
-Needs WIX_API_KEY; GITHUB_TOKEN unless --dry-run. --repo defaults to $GITHUB_REPOSITORY.`
+Needs WIX_API_KEY for media and ZP_NOTES_TOKEN, or a workflow run with id-token: write; GITHUB_TOKEN unless --dry-run. --repo defaults to $GITHUB_REPOSITORY.`
 
 export function parseArgs(argv,env=process.env){
   const o={repo:env.GITHUB_REPOSITORY,limit:20,dryRun:false}
@@ -152,11 +152,11 @@ async function ensureLabel(repo,{token,send}){
 
 // One request → media uploads → issue → CMS marked reviewed with the issue URL.
 // The CMS write comes last: if it fails, the marker still prevents a duplicate on the next run.
-export async function syncOne(r,{repo,token,key,send=fetch,transcode,dryRun=false,filed=new Map()}){
+export async function syncOne(r,{repo,token,key,mediaKey,send=fetch,transcode,dryRun=false,filed=new Map()}){
   // Filed before but the CMS write failed: finish it now instead of filing again.
   if(filed.has(r.id))return markReviewed(r.id,filed.get(r.id),{key,send},'already filed')
   if(sensitive(r.text))return hold(r.id,{key,send,dryRun})
-  const media=dryRun?{}:await uploadAll(r,{},{key,send,transcode})
+  const media=dryRun?{}:await uploadAll(r,{},{mediaKey,send,transcode})
   const issue={title:issueTitle(r),body:issueBody(r,media),labels:[label]}
   if(dryRun)return {id:r.id,issue}
   const created=await github(send,token,'POST',`/repos/${repo}/issues`,issue)
@@ -168,10 +168,10 @@ export async function syncOne(r,{repo,token,key,send=fetch,transcode,dryRun=fals
 
 const mediaFields=[['audioDataUrl','audioMime','audioUrl','audioError','-voice'],['screenshotDataUrl','screenshotMime','screenshotUrl','screenshotError','-view']]
 // Uploads each medium of the request that has no URL in `media` yet; a failure becomes an error line in the issue.
-async function uploadAll(r,media,{key,send,transcode}){
+async function uploadAll(r,media,{mediaKey,send,transcode}){
   for(const [field,mime,urlKey,errKey,suffix] of mediaFields){
     if(!r[field]||media[urlKey])continue
-    try{media[urlKey]=await uploadMedia(r[field],r[mime],'zp-'+r.id+suffix,{key,send,transcode})}
+    try{media[urlKey]=await uploadMedia(r[field],r[mime],'zp-'+r.id+suffix,{key:mediaKey,send,transcode})}
     catch(e){media[errKey]=e.message.slice(0,200)}
   }
   return media
@@ -182,11 +182,11 @@ async function uploadAll(r,media,{key,send,transcode}){
 const failedMedia=/(?:Voice note|Screenshot) not uploaded \(/
 const linkedMedia={audioUrl:/\[Voice note[^\]]*\]\((https:\/\/[^)\s]+)\)/,screenshotUrl:/!\[View when the request was sent\]\((https:\/\/[^)\s]+)\)/}
 export const needsRepair=issue=>failedMedia.test(issue.body??'')
-export async function repairOne(issue,{repo,token,key,send=fetch,transcode}){
+export async function repairOne(issue,{repo,token,key,mediaKey,send=fetch,transcode}){
   const r=await getRequest(issue.id,{key,send})
   const media={}
   for(const [k,pattern] of Object.entries(linkedMedia)){const m=pattern.exec(issue.body);if(m)media[k]=m[1]}
-  await uploadAll(r,media,{key,send,transcode})
+  await uploadAll(r,media,{mediaKey,send,transcode})
   const body=issueBody(r,media)
   const still=media.audioError||media.screenshotError
   if(body!==issue.body){
@@ -210,7 +210,7 @@ async function markReviewed(id,url,{key,send},skipped){
   return {id,url,skipped}
 }
 
-export async function sync(o,{key=process.env.WIX_API_KEY,token=process.env.GITHUB_TOKEN,send=fetch,transcode=toMp3}={}){
+export async function sync(o,{key=process.env.ZP_NOTES_TOKEN||jobToken,mediaKey=process.env.WIX_API_KEY,token=process.env.GITHUB_TOKEN,send=fetch,transcode=toMp3}={}){
   if(!o.dryRun&&!token)throw new Error('Set GITHUB_TOKEN (issues: write on '+o.repo+'), or pass --dry-run')
   const items=await listRequests({status:'new',limit:o.limit,audio:false,screenshot:false},{key,send})
   // Oldest first, so issue numbers follow the order players sent them.
@@ -221,11 +221,11 @@ export async function sync(o,{key=process.env.WIX_API_KEY,token=process.env.GITH
   const filed=new Map(issues.map(i=>[i.id,i.url]))
   const results=[]
   for(const r of items){
-    try{results.push(await syncOne(r,{repo:o.repo,token,key,send,transcode,filed}))}
+    try{results.push(await syncOne(r,{repo:o.repo,token,key,mediaKey,send,transcode,filed}))}
     catch(e){results.push({id:r.id,error:e.message})}
   }
   for(const issue of issues.filter(needsRepair).slice(0,o.limit)){
-    try{results.push(await repairOne(issue,{repo:o.repo,token,key,send,transcode}))}
+    try{results.push(await repairOne(issue,{repo:o.repo,token,key,mediaKey,send,transcode}))}
     catch(e){results.push({id:issue.id,url:issue.url,warning:'repair failed: '+e.message})}
   }
   return results

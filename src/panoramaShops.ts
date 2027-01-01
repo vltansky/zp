@@ -8,6 +8,11 @@ import type {PhotographedShop,ShopPin} from './eraShops.ts'
 // one to three metres. The order along a wall is reliable, the tones are
 // estimates. Method and list: docs/places/sobornyi-shopfronts.md.
 export const panoramaShops:PhotographedShop[]=[
+  // August 2016, docs/places/summer-retail.md. WINETIME faces the boulevard.
+  {building:115330952,from:1,to:0,at:15,name:'WINETIME',retail:'beverages',fascia:{width:22,tone:0x25303d}},
+  {building:60908595,from:0,to:3,at:21,name:'Вина мира',retail:'alcohol',fascia:{width:5.3,tone:0x9a392e}},
+  {building:1116646805,from:0,to:3,at:71.2,name:'Брусничка',retail:'supermarket',fascia:{width:12,tone:0x437936}},
+  {building:1116646805,from:0,to:3,at:113.1,name:'Продукти',retail:'convenience',fascia:{width:5.5,tone:0xe2b137,ink:0x213245}},
   // Charivna 145-Г. Distances from the south-west corner, 2016.
   {building:381107273,from:12,to:11,at:15,name:'Взуття та сумки',retail:'shoes',fascia:{width:14,tone:0xc23829}},
   {building:381107273,from:12,to:11,at:27,name:'Аптека Благодать',retail:'pharmacy',fascia:{width:8,tone:0x234987}},
@@ -99,6 +104,11 @@ export const panoramaShops:PhotographedShop[]=[
 // Mapped points that the same panoramas confirm, or whose bay another tenant
 // held in 2016. A new trade is given only where it changed. A wall is given where the point sits on the wrong bay.
 export const panoramaPins=new Map<number,ShopPin>([
+  // Keep current pin identities for the approaches, with the 2016 tenants and street walls.
+  [617815966,['Сільпо',8,0x25428f,{building:51014118,from:1,to:0,at:136},'supermarket']],
+  [7812964860,['Брусничка',11.7,0x437936,{building:6630257,from:5,to:4,at:6.9},'supermarket']],
+  [3868914967,['Брусничка',9,0xf4efe4,{building:424071849,from:0,to:3,at:24.9},'supermarket',0xa52332]],
+  [11093489899,['АТБ',8.3,0x204981,{building:5674894,from:5,to:4,at:21.7},'supermarket']],
   [4384886140,['Стоматологія',3.7,0x28488c,{building:164033452,from:4,to:5,at:19.35},'dentist']],
   [4384886142,['Лотос',12.6,0x2f8a4e,{building:164033423,from:3,to:2,at:17.2},'chemist']],
   [4233401991,['Торгівельний',18.4,0x7f9484,{building:164033423,from:3,to:2,at:33.4},'convenience']],

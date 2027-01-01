@@ -8,7 +8,8 @@ import {rematrix} from './instanceTint.ts'
 import {loadModel} from './models.ts'
 import {winter} from './season.ts'
 import {ownSnow} from './snowCover.ts'
-import {scanCloth,type ClothMeans} from './scanCloth.ts'
+import {overFlecks,scanCloth,type ClothMeans} from './scanCloth.ts'
+import {turnOf,type ScanFace} from './scanFace.ts'
 import {stockScans} from './playerScan.ts'
 import {coatOf,hairOf,hatOf,trousersOf} from './wardrobe.ts'
 
@@ -26,7 +27,8 @@ function headTurn(s:T.WebGLProgramParametersWithUniforms){
   s.vertexShader='attribute vec4 gaze;\n'+s.vertexShader
     .replace('#include <beginnormal_vertex>',`
       float turning=dot(skinWeight,step(abs(skinIndex-51.),vec4(.5)))+.45*dot(skinWeight,step(abs(skinIndex-50.),vec4(.5)));
-      mat2 turn=mat2(mix(1.,gaze.y,turning),gaze.x*turning,-gaze.x*turning,mix(1.,gaze.y,turning));
+      vec2 ahead=${turnOf};
+      mat2 turn=mat2(mix(1.,ahead.y,turning),ahead.x*turning,-ahead.x*turning,mix(1.,ahead.y,turning));
       #include <beginnormal_vertex>
       objectNormal.xz=turn*objectNormal.xz;
     `)
@@ -69,7 +71,7 @@ export function realPeople(group:T.Group,pose:(m:T.MeshStandardMaterial|T.MeshDe
       node.traverse(o=>{
         if(!(o instanceof T.Mesh))return
         const loaded=o.material as T.MeshStandardMaterial
-        const {shirt,legs,hair,hat,sex,tags}=loaded.userData as {shirt:number[];legs:number[];hair:number[];hat:boolean;sex:string;tags:string[]}
+        const {shirt,legs,hair,hat,sex,tags,face}=loaded.userData as {shirt:number[];legs:number[];hair:number[];hat:boolean;sex:string;tags:string[];face:ScanFace}
         look??={shirt:new T.Color(...shirt),legs:new T.Color(...legs),hair:new T.Color(...hair),female:sex==='female',
           rare:tags.includes('rare'),dyed:tags.includes('shirt')||tags.includes('coat'),grey:tags.includes('hair'),trousers:tags.includes('trousers'),hat}
         const map=loaded.map!
@@ -83,6 +85,7 @@ export function realPeople(group:T.Group,pose:(m:T.MeshStandardMaterial|T.MeshDe
         m.userData.legsMean=.2126*legs[0]+.7152*legs[1]+.0722*legs[2]
         // Read by the ?matchday fans, which dress the same scans.
         m.userData.look=look
+        m.userData.face=face
         bend(m,'real-person')
         const g=new T.BufferGeometry()
         for(const [key,a] of Object.entries(o.geometry.attributes))g.setAttribute(key,a as T.BufferAttribute)
@@ -98,6 +101,7 @@ export function realPeople(group:T.Group,pose:(m:T.MeshStandardMaterial|T.MeshDe
         mesh.count=0
         mesh.visible=false
         mesh.castShadow=mesh.receiveShadow=true
+        mesh.renderOrder=overFlecks
         mesh.boundingSphere=new T.Sphere()
         mesh.matrixAutoUpdate=false
         mesh.matrixWorldAutoUpdate=false
@@ -138,13 +142,13 @@ export function realPeople(group:T.Group,pose:(m:T.MeshStandardMaterial|T.MeshDe
         pool.room.makeEmpty()
       }
     },
-    add(kind:number,distance:number,root:T.Matrix4,t:number,blend:number,rest:number,swing:number,grade:T.Vector2,yaw:number,shirt:T.Color|undefined,hair:T.Color|undefined,legs:T.Color|undefined){
+    add(kind:number,distance:number,root:T.Matrix4,t:number,blend:number,rest:number,swing:number,grade:T.Vector2,yaw:number,eyes:number,shirt:T.Color|undefined,hair:T.Color|undefined,legs:T.Color|undefined){
       const pool=distance<realNear?kinds[kind].near:kinds[kind].far,i=pool.mesh.count++
       rematrix(pool.mesh.instanceMatrix,i,root)
       pool.room.expandByPoint(spot.setFromMatrixPosition(root))
       pool.phases.setXYZW(i,t,blend,rest,swing)
       pool.slopes.setXYZW(i,grade.x,grade.y,legs?.r??0,legs?.g??0)
-      pool.gaze.setXYZW(i,Math.sin(yaw),Math.cos(yaw),legs?.b??0,legs?1:0)
+      pool.gaze.setXYZW(i,Math.sin(yaw)*eyes,Math.cos(yaw)*eyes,legs?.b??0,legs?1:0)
       pool.dyes.setXYZW(i,shirt?.r??0,shirt?.g??0,shirt?.b??0,shirt?1:0)
       pool.crowns.setXYZW(i,hair?.r??0,hair?.g??0,hair?.b??0,hair?1:0)
     },

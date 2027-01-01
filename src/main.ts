@@ -25,7 +25,7 @@ import {drawnDoors} from './doorsteps.ts'
 import {basinReflections} from './poolMirror.ts'
 import {advanceWind,leafArraysReady,startLeafNormals} from './foliage.ts'
 import {telemetry} from './telemetry.ts'
-import {trackPlayerStats} from './playerStats.ts'
+import {trackPlayRewards} from './playerBadges.ts'
 import {tourOf} from './routeChoice.ts'
 import {keepVisit} from './lastVisit.ts'
 import {coatOf,colours} from './carCoat.ts'
@@ -942,7 +942,7 @@ async function start(){
   const lifePatience=10_000
   // The frame that opens the city. While life is pending only two are drawn.
   let opens=life?Infinity:2
-  if(!params.has('qa')&&!reference)trackPlayerStats(()=>{
+  if(!params.has('qa')&&!reference)trackPlayRewards((text,ms)=>ui.toast(text,ms),()=>{
     if(frames<opens||menu.open||ui.paused||ui.overlook.active||ui.photo.active||ui.away?.()||lost())return
     const driving=player.drive&&!player.trip&&!player.borrowed?.bus&&!vessels.active&&!ui.rides?.seat
     return {x:player.x,z:player.z,cut:cameraCut,car:driving?garageNames[carIndex(player)]??'':''}

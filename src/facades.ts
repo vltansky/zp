@@ -330,7 +330,8 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
     const count=w-.26>25.5?3:1,span=(w-.26)/count
     for(let i=0;i<count;i++)displayGlass(f,x+(i-(count-1)/2)*span,bottom,span,height,index,undefined,film,undefined,dress.hours)
   }
-  const design='fascia' in front.source?front.source.fascia?.design:undefined
+  const panel='fascia' in front.source?front.source.fascia:undefined
+  const design=panel?.design,ink=panel?.ink??(wood?0xffde99:0xfff6e5)
   function pharmacySign(){
     if(design==='lowPrices153')lowPrices153(f,x,y+lintel,w,h,d,near)
     else pharmacy149(f,x,y+lintel,w,h,d,near,design==='discount149')
@@ -352,7 +353,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
     shopGlow(f,dress,x,y+lintel,w,h,d,tone)
     if(!cafeSign()){
       const size=Math.min(h*.92,(w-.31)/(name.length*.56))
-      f.text(name,x,y+lintel+(h-size)*.5,size,d+.024,wood?0xffde99:0xfff6e5,true)
+      f.text(name,x,y+lintel+(h-size)*.5,size,d+.024,ink,true)
     }
     if(awning)cafeAwning(f,name,left,right,y,colors,false,venue?.id,lintel,shopDoor(front))
     return
@@ -445,7 +446,7 @@ export function storefront(f:Face,front:Frontage,y:number,seed:number,clearance:
   const textX=x+(cross?.29:0),textY=y+lintel+(h-font)*.5
   if(!cafeSign()){
     f.text(name,textX+.009,textY-.013,font,d+.006,0x1d1b18)
-    f.text(name,textX,textY,font,d+.016,wood?0xffde99:0xfff6e5,true)
+    f.text(name,textX,textY,font,d+.016,ink,true)
   }
   if(cross){
     const cx=left+.32,cy=y+lintel+h/2

@@ -12,7 +12,7 @@ const silver=0xbfc3c1,steel=0x43474b,white=0xf2f1e9,red=0xd92922,gold=0xe9cd87
 const dark=0x27262a,blue=0x43647f,brown=0x502d25
 
 const logos=new Map<string,Mark>([
-  ['EVA','eva'],['СІЛЬПО','silpo'],['ALLO','allo'],['АМСТОР','amstor'],['ФОКСТРОТ','foxtrot'],
+  ['EVA','eva'],['СІЛЬПО','silpo'],
   ['БУДИНОК ІГРАШОК','toys'],['COMFY','comfy'],['JYSK','jysk'],['АШАН','auchan'],
   ['COLINS','colins'],['VARUS','varus']
 ])
@@ -58,8 +58,8 @@ function amstor(f:Face,y:number,top:number,lod:number){
     f.box(support,top,.075,2.32,.12,.15,steel)
     if(!lod)f.poly([support,top,-1.6],[support,top,-1.47],[support,top+2,.08],[support,top+2,-.05],steel)
   }
-  letters(f,'АМСТОР',wing/2,top+.42,wing*.97,3.02,.24,0xb32726)
-  letters(f,'ФОКСТРОТ',wing*.55,top-2.29,wing*.86,1.93,.53,0xef4924)
+  // Bare metal wall below the red rooftop letters in August 2016.
+  letters(f,'АМСТОР',wing/2,top+.17,wing*.9,2.73,.24,0xb32726)
   curtain(f,x,y+.14,span,top-y-.25,.18,27,lod,0x64767a)
   const bay=span/9
   f.box(x,top-.29,span+.7,.24,4.3,.26,white)
@@ -79,7 +79,7 @@ function amstor(f:Face,y:number,top:number,lod:number){
     f.panel(c,y+2.46,bay-.2,.09,.235,silver)
   }
   const shops:[string,number,number,number][]=[
-    ['Будинок іграшок',1.25,2.28,0xee4240],['ALLO',3,1.05,0xfc3a27],
+    ['Будинок іграшок',1.25,2.28,0xee4240],['EVA',3.25,1.05,0xf77921],
     ['Сільпо',4.61,1.76,0xff6724],['COMFY',6.51,1.89,0x83d315],['UA',8.26,1.18,0x7ec929]]
   for(const [name,i,width,c] of shops)
     letters(f,name,wing+bay*i,top-3.34,bay*width,2.57,.79,c)
@@ -149,8 +149,13 @@ function aurora(f:Face,y:number,top:number,lod:number,left:boolean){
         f.panel(m-w*.08,a+.56,w*.156,1.86,.45,[0x77776c,0x324358,0x913d36][i])
         f.panel(m+w*.08,a+.56,w*.156,1.86,.45,[0x65605a,0x36495e,0x80403d][i])
       }
-      letters(f,['КІНО','СПОРТ','ЗНИЖКИ'][i],w*.75,a+.65,w*.38,1.75,.36,[0x6c4055,0x614734,0x913630][i])
     }
+    // The single-line toy sign on the 2016 panel differs from the stacked shop logo.
+    const x=w*.75
+    f.panel(x,y+5.67,w*.37,1.64,.36,0xc11f49)
+    f.text('БУДИНОК ІГРАШОК',x,y+5.82,Math.min(1.31,w*.36/(15*.56)),.4,white,true)
+    letters(f,'СПОРТ',x,y+9.3,w*.38,1.75,.36,0x913630)
+    letters(f,'МУЛЬТИПЛЕКС',x,y+12.82,w*.38,1.75,.36,0xb51e28)
     return
   }
   curtain(f,w/2,y+12,w,top-y-12,.28,Math.round(w/1.8),lod,0x6793ba)

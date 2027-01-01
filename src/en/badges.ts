@@ -1,4 +1,18 @@
 export default {
+  'Гість міста':'City guest',
+  '5 хв · Титул':'5 min · Title',
+  'Свій у дворі':'One of the neighbours',
+  '15 хв · М’ятна фарба':'15 min · Mint paint',
+  'Місцевий':'Local',
+  '30 хв · Темно-фіолетова фарба':'30 min · Deep purple paint',
+  'Старожил':'Longtime resident',
+  '1 год · Власний номер авто':'1 hr · Custom plate',
+  'Корінний запоріжець':'Zaporizhzhia native',
+  '2 год · Золотиста фарба':'2 hr · Gold paint',
+  '5 год · Рамка ніку в таблиці гравців':'5 hr · Name frame on the scoreboard',
+  'Почесний громадянин':'Honorary citizen',
+  '10 год · Перлинна фарба':'10 hr · Pearl paint',
+
   'Слідопит':'Trailblazer',
   'Відкрийте перше цікаве місце.':'Discover your first place of interest.',
   'Екскурсовод':'Tour guide',

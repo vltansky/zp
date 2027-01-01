@@ -1,6 +1,6 @@
 ---
 name: zp-change-requests
-description: Work on player change requests for the Zaporizhzhia map, filed as GitHub issues labelled player-request (no key needed) or still in the Wix CMS collection ZpChangeRequests. Use when asked to list, triage, claim, fix or close what players asked to change, or to run the CMS sync.
+description: Work on player change requests for the Zaporizhzhia map, filed as GitHub issues labelled player-request (no key needed) or still in the zp-player-notes Worker. Use when asked to list, triage, claim, fix or close what players asked to change, or to run the CMS sync.
 ---
 
 # ZP change requests
@@ -56,7 +56,7 @@ gh workflow run change-requests.yml -f dry_run=true   # print only; drop the fla
 
 ## CMS
 
-Read these only for requests the sync has not filed, failed uploads or admin triage. They need `$WIX_API_KEY`; without it, use the issues above.
+Read these only for requests the sync has not filed, failed uploads or admin triage. They need `$ZP_NOTES_TOKEN`; without it, use the issues above.
 
 - [references/cms.md](references/cms.md): claim, status and close with `fetch.mjs`, the local board.
 - [references/data-and-api.md](references/data-and-api.md): fields, size limits, raw API, relay.

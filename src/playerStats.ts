@@ -105,7 +105,7 @@ let flush=()=>{},trip:ReturnType<typeof journey>|undefined
 export const unsavedTrip=()=>({seconds:trip?.seconds??0,metres:trip?.metres??0})
 export function flushPlayerStats(){flush()}
 
-export function trackPlayerStats(position:()=>Position|undefined){
+export function trackPlayerStats(position:()=>Position|undefined,onSaved?:(before:number,after:number)=>void){
   const current=trip=journey()
   flush=()=>{
     // A brief guest frame while Wix restores the member must not create an import.
@@ -116,8 +116,12 @@ export function trackPlayerStats(position:()=>Position|undefined){
         id=Array.from(crypto.getRandomValues(new Uint32Array(3)),n=>n.toString(36)).join('-')
         writeSave(sourceKey,id)
       }
-      playerStore.setItem(key,current.append(readSave(key)??undefined,id))
+      const saved=current.append(readSave(key)??undefined,id),elapsed=current.seconds
+      playerStore.setItem(key,saved)
       current.saved()
+      // Only a newly played interval can announce an award. Imports unlock silently.
+      const seconds=statsSummary(saved).seconds
+      onSaved?.(seconds-elapsed,seconds)
     }catch{/* Keep the batch in memory and retry on the next save. */}
   }
   // Sample only four times a second outside the renderer. Flush before the

@@ -102,7 +102,9 @@ import type {cafeDrink} from './cafeDrink.ts'
 import {noSmoking,type Smoking} from './smoking.ts'
 import type {Deed,Pastimes} from './pastimes/index.ts'
 import {ranking,type Score} from './playerScore.ts'
-import {ownScore,scoreCells,scoreColumns} from './scoreboard.ts'
+import {showReward} from './profileMilestones.ts'
+import {playSeconds} from './playRewards.ts'
+import {ownScore,scoreCells,scoreHeader} from './scoreboard.ts'
 import type {Atmosphere} from './light.ts'
 import type {Place,Point} from './types.ts'
 type View={arrival?:boolean;id:string;x:number;z:number;yaw:number;pitch:number;fov:number;source:string;credit:string}
@@ -179,23 +181,16 @@ export class Controls{
     const {status,tone,names,name,roles,away}=this.roomView
     // Alone, the list still shows the player's own results.
     const me=names.length?name:this.nick||tr('Ви'),scores=new Map(this.roomView.scores).set(me,ownScore())
+    showReward(el('roomReward'),scores.get(me)![0])
     const title=el('roomTitle')
     title.textContent=!names.length&&this.nick?status+' · '+this.nick:status
     title.dataset.tone=tone
     const list=el('roomNames'),scroll=list.scrollTop
-    const head=document.createElement('li')
-    head.className='head'
-    head.setAttribute('aria-hidden','true')
-    head.append(document.createElement('span'),...scoreColumns().map(([kind,title])=>{
-      const cell=document.createElement('span')
-      cell.className=kind
-      cell.textContent=title
-      return cell
-    }))
-    list.replaceChildren(head,...ranking(names.length?names:[me],scores).map(player=>{
+    list.replaceChildren(scoreHeader(),...ranking(names.length?names:[me],scores).map(player=>{
       const row=document.createElement('li')
       const label=document.createElement('bdi')
       label.textContent=player
+      if((scores.get(player)?.[0]??0)>=playSeconds.frame)label.classList.add('veteran')
       markRole(label,roles?.get(player))
       const who=document.createElement('span')
       who.append(label)
@@ -380,7 +375,7 @@ export class Controls{
     const os=platform(navigator,this.touch),hint=shortcutHint(os),fullKeys=hint&&hint.split(' · ').map(k=>'<kbd>'+k+'</kbd>').join(' · ')
     el('ui').innerHTML=`
     <div id="stick" class="touch" aria-hidden="true"><div id="base"><div id="knob"></div></div></div>
-    <section id="roomList" hidden aria-labelledby="roomTitle"><strong id="roomTitle" role="status"></strong><ul id="roomNames"></ul></section>
+    <section id="roomList" hidden aria-labelledby="roomTitle"><strong id="roomTitle" role="status"></strong><ul id="roomNames"></ul><div id="roomReward" data-reward></div></section>
     <div id="place"><div id="name"></div><div id="addr"></div></div>
     <div id="bar"><button id="requestHud" title="${tr('Запросити зміни')}${this.touch?'':' (I)'}">${icon('pencil')}<span>${tr('Запросити зміни')}</span><kbd>I</kbd></button><button id="menuBtn" title="${tr('Меню')}" aria-label="${tr('Меню')}">${icon('menu')}<kbd>Esc</kbd></button></div>
     <button id="gamesBtn" class="touch" title="${tr('Перегони й завдання')}" aria-label="${tr('Перегони й завдання')}">${icon('star')}</button><button id="find" class="touch" title="${tr('Пошук адреси (/)')}" aria-label="${tr('Пошук адреси (/)')}">${icon('search')}</button>

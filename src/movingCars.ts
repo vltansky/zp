@@ -35,6 +35,8 @@ import {released,type Loose} from './looseCars.ts'
 import {flashing,winking,indicator,lampFits,reversing,trafficLamps} from './trafficLamps.ts'
 import {device} from './deviceProfile.ts'
 import {standIns,type StandInCar} from './peerCrowd.ts'
+import {personalPlate} from './plateMaterial.ts'
+import {plateDigits} from './personalPlate.ts'
 import {coatOf,hexOf} from './carCoat.ts'
 
 // Zaporizhzhia street mix around 2015: white and silver dominate, then dark
@@ -166,9 +168,21 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
   const beamMaterial=dippedFootprint()
   const beams=pool(new T.PlaneGeometry(14,4.7).rotateX(-Math.PI/2),beamMaterial,2,false)
   let wear=0
-  // A car has about thirty parts and all but the paint stay white. Only
-  // changed colours, wear and matrices go to the GPU, sparing uploads per pool.
+  // The player's selected street model shares its geometry with traffic.
+  // Give just its plates a separate instance pool, once per model.
+  let custom=false
+  const plates=new Map<T.InstancedMesh,T.InstancedMesh>()
+  // Only changed colours, wear and matrices go to the GPU, sparing uploads per pool.
   const stage=(batch:T.InstancedMesh,m:T.Matrix4,color:T.Color)=>{
+    if(custom&&!Array.isArray(batch.material)&&batch.material.userData.registration){
+      const material=personalPlate(batch.material.userData.registration)
+      let own=plates.get(batch)
+      if(!own){
+        own=pool(batch.geometry.clone(),material,1,false,false)
+        plates.set(batch,own)
+      }
+      batch=own
+    }
     const s=poolState.get(batch)!
     const i=batch.count++
     if(s.wearAttr&&rewear(s.wearAttr,i,wear)){
@@ -391,9 +405,11 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       if(model===12)approach(model)
       const close=model===12?detailed[model]:null
       const draw=close??fleet[model]
+      custom=!!body.selected&&!!plateDigits()
       draw(pose,chosen===undefined?weathered(tint,paintOf(body.model,paint),wear):ownPaint.setHex(chosen),body.metres,0,
         driving?Math.tan(player.steer)/player.wheelbase:0,0,support.twist,blurAmount(speed),false,
         body.parked?hash(seed,paint+37):hash(paint,seed+37))
+      custom=false
       wear=0
       if(model===12&&driving&&!hit)beacon(pose,model,clock,seed,Boolean(close))
       stamp(pose,0,.03,0,5.5,2.9,blob)

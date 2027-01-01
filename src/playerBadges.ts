@@ -1,9 +1,27 @@
+import {playSeconds} from './playRewards.ts'
+import {statsSummary,trackPlayerStats} from './playerStats.ts'
 import {discoveryIds,discoveryList,type AccountProgress} from './accountProgress.ts'
 import {parse} from './games/progress.ts'
 import {tr} from './i18n.ts'
 
 const score=(raw:string|undefined)=>Number.isFinite(Number(raw))&&Number(raw)>0
 const badge=(id:string,icon:string,title:string,hint:string,earned:boolean)=>({id,icon,title,hint,earned})
+
+export function timeAwards(seconds:number){
+  const award=(key:keyof typeof playSeconds,icon:string,title:string,hint:string)=>{
+    const target=playSeconds[key]
+    return {...badge('time-'+key,icon,title,hint,seconds>=target),target}
+  }
+  return [
+    award('guest','map',tr('Гість міста'),tr('5 хв · Титул')),
+    award('mint','car',tr('Свій у дворі'),tr('15 хв · М’ятна фарба')),
+    award('purple','car',tr('Місцевий'),tr('30 хв · Темно-фіолетова фарба')),
+    award('plate','keys',tr('Старожил'),tr('1 год · Власний номер авто')),
+    award('gold','car',tr('Корінний запоріжець'),tr('2 год · Золотиста фарба')),
+    award('frame','star',tr('Легенда міста'),tr('5 год · Рамка ніку в таблиці гравців')),
+    award('pearl','car',tr('Почесний громадянин'),tr('10 год · Перлинна фарба')),
+  ]
+}
 
 // The account stores only the selected ID. Recompute eligibility from merged
 // records so earlier trips count and importing a save cannot duplicate awards.
@@ -14,6 +32,7 @@ export function badges(data:AccountProgress){
   const tasks=Object.values(parse(data['zp-games']).best).filter(b=>b.stars>0)
   const races=parse(data['zp-racing']).best
   return [
+    ...timeAwards(statsSummary(data['zp-stats']).seconds),
     badge('scout','map',tr('Слідопит'),tr('Відкрийте перше цікаве місце.'),places.size>0),
     badge('guide','history',tr('Екскурсовод'),tr('Відкрийте 20 цікавих місць.'),places.size>=20),
     badge('romantic','heart',tr('Романтик'),tr('Знайдіть Годинник закоханих і Сходи закоханих.'),found('clock','lovers-stairs')),
@@ -30,4 +49,11 @@ export function badges(data:AccountProgress){
     badge('taxi','turn',tr('За викликом'),tr('Заробіть перші гроші в режимі «Таксі».'),score(data['zp-taxi-best'])),
     badge('turbo','nitro',tr('Турбоводій'),tr('Заробіть перші гроші в режимі «Турбо Таксі».'),score(data['zp-turbo-taxi-best'])),
   ]
+}
+
+export function trackPlayRewards(toast:(text:string,ms:number)=>void,position:Parameters<typeof trackPlayerStats>[0]){
+  trackPlayerStats(position,(before,after)=>{
+    const award=timeAwards(after).find(b=>b.earned&&before<b.target)
+    if(award)toast(award.title+' · '+award.hint,5000)
+  })
 }

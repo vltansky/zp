@@ -1,7 +1,7 @@
 name: Player change requests to issues
 
-# New requests from the game's I form (Wix CMS ZpChangeRequests) become issues labelled player-request.
-# Only this job holds WIX_API_KEY; agents work on the issues with gh. See skills/zp-change-requests/SKILL.md.
+# New requests from the game's I form (zp-player-notes Worker, relay/notes.js) become issues labelled player-request.
+# Only this job holds WIX_API_KEY, for the media; agents work on the issues with gh. See skills/zp-change-requests/SKILL.md.
 on:
   schedule:
     - cron: '*/30 * * * *'
@@ -25,8 +25,10 @@ jobs:
     permissions:
       contents: read
       issues: write
+      # Proves to the Worker that this job asks.
+      id-token: write
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,6 +40,13 @@ jobs:
       # Browsers record voice notes as webm/Opus, which the Wix Media Manager refuses; sync.mjs converts them to mp3.
       - name: Ensure ffmpeg
         run: command -v ffmpeg || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+      # One copy of the full Wix collection. Delete this step and import.mjs once a run says there is nothing to copy.
+      - name: Copy old notes from Wix
+        if: '!inputs.dry_run'
+        continue-on-error: true
+        env:
+          WIX_API_KEY: ${{ secrets.WIX_API_KEY }}
+        run: node skills/zp-change-requests/import.mjs --if-missing
       - name: File new requests
         env:
           WIX_API_KEY: ${{ secrets.WIX_API_KEY }}
@@ -45,7 +54,7 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           if [[ -z "$WIX_API_KEY" ]]; then
-            echo "::error::Add the WIX_API_KEY repository secret (Wix API key with Wix Data and Media Manager permissions)"
+            echo "::error::Add the WIX_API_KEY repository secret (Wix API key with Media Manager permissions)"
             exit 1
           fi
           args=()

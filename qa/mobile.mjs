@@ -62,7 +62,18 @@ const fingers=async(page,session,plan,steps=8,hold=0)=>{
   await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:at(0)})
   try{
     for(let i=1;i<=steps;i++)await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:at(i/steps)})
-    if(hold)await frames(page,hold)
+    if(hold&&await page.evaluate(()=>sim.replay?.hold)){
+      // Count simulation frames only while the gesture is held. CDP can take
+      // many more frames to deliver the next event under parallel browser load.
+      await page.evaluate(n=>{
+        const replay=sim.replay
+        replay.pose=()=>{
+          if(--n===0){replay.hold=true;delete replay.pose}
+        }
+        replay.hold=false
+      },hold)
+      await page.waitForFunction(()=>sim.replay.hold)
+    }else if(hold)await frames(page,hold)
   }finally{await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})}
 }
 // 1-3 digit speeds and the unit stay inside the gauge arc with room to spare.
@@ -102,7 +113,7 @@ try{
         await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
         // On software WebGL a 30-frame turn can cover 42 m before nitro.
         // Use the game's replay clock for both gestures on the same stretch.
-        await page.evaluate(()=>{sim.replay.step=1000/60})
+        await page.evaluate(()=>{sim.replay.step=1000/60;sim.replay.hold=true})
         assert.ok(await gasVisible(),'release restores the throttle label')
         await fingers(page,session,[[1,await centre(page),[0,0]]],1,12)
         const straight=await state(page)
@@ -116,7 +127,7 @@ try{
         await fingers(page,session,[[1,await centre(page),[-50,0]],[2,pedal,[0,0]]],3,8)
         assert.ok((await state(page)).speed>drove.speed,'nitro accelerates while steering sideways')
         assert.equal(await page.evaluate(()=>sim.ui.keys.has('Nitro')),false)
-        await page.evaluate(()=>{sim.player.speed=0})
+        await page.evaluate(()=>{sim.replay.hold=false;sim.player.speed=0})
         // Read the speed under the thumb: the car coasts to a stop after release.
         const [px,py]=await centre(page),pull=dy=>[{id:1,x:px,y:py+dy}]
         await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:pull(0)})

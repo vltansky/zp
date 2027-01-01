@@ -137,7 +137,7 @@ const september:PhotographedShop[]=[
 // The pin for Technostok is inside the corner, nearest the return.
 // Frame 77 locates its blue sign on the avenue beside the pawn shop.
 type ShopWall=Pick<PhotographedShop,'building'|'from'|'to'|'at'>
-export type ShopPin=[name:string,width:number,tone:number,wall?:ShopWall,retail?:string]
+export type ShopPin=[name:string,width:number,tone:number,wall?:ShopWall,retail?:string,ink?:number]
 const datedPins=new Map<number,ShopPin>([
   ...panoramaPins,
   // Чарівна, 163. The 2016 entrance beneath the balconies faces the street.
@@ -294,10 +294,10 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
     if(i.node===4384886151)return {...i,type:'basement',name:'Палітра смаку'}
     const pin=datedPins.get(i.node)
     if(pin){
-      const [name,width,tone,wall,retail=i.retail]=pin
+      const [name,width,tone,wall,retail=i.retail,ink]=pin
       const b=wall&&fronts.get(wall.building)
       const p=wall&&b&&b.p.length>Math.max(wall.from,wall.to)?wallPoint(b.p,wall.from,wall.to,wall.at):i.p
-      return {...i,name,retail,fascia:{width,tone},p}
+      return {...i,name,retail,fascia:{width,tone,ink},p}
     }
     if(cinema){
       if(i.node===13472915790&&i.name==='EVA')return {...i,p:wallPoint(cinema.p,2,1,83.4),fascia:{width:27,tone:0xf77921}}
