@@ -1,6 +1,6 @@
 import {apron71,campus71,court71,gate71,gateOpening71,gatePosts71,yard71} from './edu/threeSchoolPlans.ts'
 import {nurseryEntrance} from './places/scenery/krakivskaNursery.ts'
-import {polytechnicCampus,polytechnicGate} from './places/scenery/polytechnicGate.ts'
+import {universityGate} from './places/scenery/polytechnicGate.ts'
 import {academy226,academyAccess,academyCampus} from './academy226Plan.ts'
 import {fanatskaLibrary} from './damYards09LibraryPlan.ts'
 import {lyceum79,lyceum79Campus,lyceum79Gate,lyceum79Court,lyceum79RearPad,lyceum79FrontWalk,lyceum79YardWalk} from './quarter20.ts'
@@ -411,7 +411,7 @@ export function* planCampuses(city:City,bespoke:(id:number)=>boolean,surveyOnly=
   for(const c of open){
     yield
     const academy=c.id===academyCampus?members.get(c)?.find(({b})=>b.id===academy226)?.b:undefined
-    const gate=c.id===polytechnicCampus?polytechnicGate(plan):undefined
+    const gate=universityGate(c.id,plan)
     const runs=fence(c,gates,roads,walls,mapped,trunks,academy?academyAccess(academy):gate)
     for(const r of runs)mapped.add(r.p[0],r.p[1],r)
     plan.fences.push(...runs)
