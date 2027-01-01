@@ -20,6 +20,7 @@ import {inSlices,finish,resumeLater,runFor} from './startupWork.ts'
 import {completeWarmup,uniforms} from './warmScene.ts'
 import {startup,chosen,progress,failed,land} from './startup.ts'
 import {clubMemory} from './clubMemory.ts'
+import {decor} from './decor.ts'
 import {doorPlay} from './doorPlay.ts'
 import {drawnDoors} from './doorsteps.ts'
 import {basinReflections} from './poolMirror.ts'
@@ -335,7 +336,8 @@ async function start(){
     const top=world.height(x,z)
     return y<top-.1&&world.wet(x,z,y)?top:undefined
   }
-  const scenery=(x:number,z:number,r:number)=>fixed(x,z,r)||loose.obstacle(x,z,r)||player.carSolid(x,z,r)
+  let things:ReturnType<typeof decor>|undefined
+  const scenery=(x:number,z:number,r:number)=>fixed(x,z,r)||loose.obstacle(x,z,r)||player.carSolid(x,z,r)||!!things?.solid(x,z,r)
   // Both simulations are constructed before either seeds traffic. Their
   // shared clearance includes the extra 5 cm of a moving car's collision hull.
   if(gentle)await resumeLater()
@@ -495,7 +497,7 @@ async function start(){
   // Placement and walking still require an empty hull. Only actual driving
   // steps can trigger a pedestrian reaction after static clearance succeeds.
   if(drifts)player.drift=drifts.depth
-  player.obstacle=(x,z,r,moving,climb)=>district.playerObstacle(x,z,r,climb)||landmarkObstacle(x,z,r,player.y,climb)||!!newYear?.solid(x,z,r)||loose.obstacle(x,z,r)||(!(moving&&player.ghost)&&vehiclesAt(x,z,r))||!!player.craft?.solid(x,z,r)||player.carSolid(x,z,r)||(!moving&&foot.obstacle(x,z,r))
+  player.obstacle=(x,z,r,moving,climb)=>district.playerObstacle(x,z,r,climb)||!!things?.solid(x,z,r)||landmarkObstacle(x,z,r,player.y,climb)||!!newYear?.solid(x,z,r)||loose.obstacle(x,z,r)||(!(moving&&player.ghost)&&vehiclesAt(x,z,r))||!!player.craft?.solid(x,z,r)||player.carSolid(x,z,r)||(!moving&&foot.obstacle(x,z,r))
   await prepared
   progress(85)
   if(handoff)await resumeLater()
@@ -529,7 +531,7 @@ async function start(){
     // At road speed the 11 m crossfade can last only three frames. Keep
     // the layered shoots and branches through the entire drive instead of
     // trading the silhouette for individual leaf clusters at each kerb.
-    fineCrowns?.update(district.crowns,cam.position,!player.drive&&sky.quality>0&&!sky.reduced,dt)
+    fineCrowns?.update(things?.crowns(district.crowns)??district.crowns,cam.position,!player.drive&&sky.quality>0&&!sky.reduced,dt)
   }
   const optic=optics(renderer,cam,scene,glazing.road,params.has('taa'),params.has('qa')&&!params.has('eye'))
   optic.begin(sky.quality)
@@ -749,6 +751,9 @@ async function start(){
     party,fireworks:p=>fireworks?.deed(p)??party?.deed(p),traffic:(x,y,z)=>y-world.ground(x,z,y)<2.4&&(traffic.obstacle(x,z,.03,undefined,y)||trams.obstacle(x,z,.03))})
   pastimes.group.add(fairThings)
   scene.add(pastimes.group)
+  things=decor(ui,world,player,{scenery,moving:(x,z,r)=>traffic.obstacle(x,z,r)||trams.obstacle(x,z,r)||foot.obstacle(x,z,r),
+    doors:()=>district.doors(),busy:()=>ui.photo.active||games.running||ui.overlook.active,compile:g=>optic.compileAsync(g,sky.quality)})
+  scene.add(things.group)
   const hintFair=fairHint(ui,()=>ui.paused||ui.photo.active||games.running||ui.overlook.active||document.body.classList.contains('clean')||!!document.getElementById('loading'))
   // Everything else in the scene is static between streaming updates.
   // Boats follow the wall clock, so everyone sees the same river. Fixed
@@ -1221,6 +1226,7 @@ async function start(){
     const stone=ui.pebble
     if(!ui.paused)stone.tick(dt)
     if(!ui.paused)pastimes.frame(dt,now,cam)
+    things?.frame()
     const inHand=pastimes.inHand??party?.inHand
     if((inHand||stone.holding!==undefined||stone.gesture<.48)&&pedestrian&&!overlook&&!photo.active&&!p.drive&&!p.swim&&!p.seat&&smokes.state.stage==='out'){
       throwing??=stoneArm(pedestrian.body,pedestrian.arms,armsGroup)
