@@ -30,6 +30,13 @@ export const troya:Building={
     [-7506.01,1433.77],[-7503.02,1438],[-7519.34,1449.42]]
 }
 
+// Peremohy 57. Two August 2016 camera positions fix the shop line.
+// The rear wall is estimated, see docs/places/lotos.md.
+export const lotos:Building={
+  id:-3423852351,type:'retail',levels:1,height:3.65,roof:'flat',
+  p:[[688.3,1039.5],[694,1032.55],[707.9,1044],[702.2,1050.95]]
+}
+
 // A low bar between the two gabled houses on Persha Lyvarna. The frontage
 // faces south-east. The depth is estimated (docs/places/pidrizka.md).
 const pidrizka:Building={
@@ -58,6 +65,7 @@ export function withSingleStoreyServices(city:City):City{
   let corner=false,market=false,west=false,east=false,bar=false,opposite=false,row=false
   let zavodska=false,hasStalls=false
   let fitHaus=false,hasHall=false
+  let stalevariv=false,hasLotos=false
   let kalnyshevskoho=false,hasTroya=false
   let ridingYard=-1,store=-1,hasTower=false
   let areas=city.areas
@@ -67,6 +75,8 @@ export function withSingleStoreyServices(city:City):City{
     if(b.id===supermarket&&b.type==='industrial'&&b.p.length===12&&b.p[0][0]===5660.1&&b.p[0][1]===2170.1)store=i
     if(b.id===384278920)fitHaus=true
     if(b.id===380134493)hasHall=true
+    if(b.id===47497162)stalevariv=true
+    if(b.id===lotos.id)hasLotos=true
     if(b.id===124790380)kalnyshevskoho=true
     if(b.id===troya.id)hasTroya=true
     // Keep the eaves in profiles.ts and reserve the dome above them for flight.
@@ -148,6 +158,11 @@ export function withSingleStoreyServices(city:City):City{
   if(fitHaus&&!hasHall&&!areas.some(a=>a.id===-380134493))
     areas=[...areas,{id:-380134493,type:'pedestrian',use:'forecourt',surface:'asphalt',
       p:[[-7722.37,1807.89],[-7705.1,1802.3],[-7717.77,1766.91],[-7734.42,1773.81]]}]
+  if(stalevariv&&!hasLotos&&city.items.some(i=>i.node===3423852351)){
+    buildings.push({...lotos})
+    areas=[...areas,{id:-lotos.id,type:'pedestrian',use:'forecourt',surface:'paving_stones',
+      p:[lotos.p[1],lotos.p[0],lotos.p[3],[700.7,1052.78],[683.7,1038.41],[691.36,1029.48]]}]
+  }
   if(kalnyshevskoho&&!hasTroya){
     buildings.push({...troya})
     areas=[...areas,{id:-troya.id,type:'pedestrian',use:'forecourt',surface:'asphalt',

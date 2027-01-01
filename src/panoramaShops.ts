@@ -34,7 +34,7 @@ export const panoramaShops:PhotographedShop[]=[
   // The corner of Перемоги and Сталеварів, issue #128.
   {building:47497174,from:3,to:0,at:6.6,name:'PROSTOR',retail:'cosmetics',fascia:{width:12.4,tone:0xc83065}},
   {building:47497174,from:3,to:2,at:4.4,name:'Домовичок',retail:'hardware',fascia:{width:7.4,tone:0xd98a2b}},
-  {building:47497162,from:0,to:4,at:6.6,name:'Для тебе',retail:'cosmetics',fascia:{width:10.4,tone:0xc2407f}},
+  {building:-3423852351,from:1,to:0,at:4.8,name:'Для тебе',retail:'cosmetics',fascia:{width:7.96,tone:0xc2407f}},
   {building:163552839,from:11,to:0,at:57,name:'Салон Обои',retail:'hardware',fascia:{width:9.8,tone:0xe0b52a}},
   {building:163552839,from:11,to:0,at:39.3,name:'SHARA.ZP.UA',retail:'electronics',fascia:{width:5,tone:0x2465ad}},
   {building:163552839,from:11,to:0,at:13.9,name:'VSESVIT.BIZ',retail:'yes',fascia:{width:6.4,tone:0xe58226}},
@@ -104,6 +104,7 @@ export const panoramaShops:PhotographedShop[]=[
 // Mapped points that the same panoramas confirm, or whose bay another tenant
 // held in 2016. A new trade is given only where it changed. A wall is given where the point sits on the wrong bay.
 export const panoramaPins=new Map<number,ShopPin>([
+  [3423852351,['Лотос',5.6,0x287749,{building:-3423852351,from:0,to:3,at:10.98},'cosmetics']],
   // Keep current pin identities for the approaches, with the 2016 tenants and street walls.
   [617815966,['Сільпо',8,0x25428f,{building:51014118,from:1,to:0,at:136},'supermarket']],
   [7812964860,['Брусничка',11.7,0x437936,{building:6630257,from:5,to:4,at:6.9},'supermarket']],

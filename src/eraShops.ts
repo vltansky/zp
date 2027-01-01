@@ -23,6 +23,7 @@ import renames from '../data/eraRenames.json' with {type:'json'}
 // follow the same rule from way id 4.65e8 (2017-01-10).
 const eraLimit=4.6e9,wayLimit=4.65e8
 const eraBuildings=new Set([
+  -3423852351, // The later EVA pin lies in the 2016 Лотос pavilion.
   -9430357520, // South side of Pavlo-Kichkas stop. EVA came in 2019, see docs/places/kichkas-stop.md.
   311086678, // Tenisna, see docs/places/tenisna-retail.md. No 2016 evidence for the later variety store.
   82500382, // Two street shops are signed from the November 2016 view in places/hlazovoho.ts.
