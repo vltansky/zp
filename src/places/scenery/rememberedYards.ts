@@ -39,8 +39,15 @@ const doorWalks:Road[]=[
   {id:-11858761202,type:'footway',surface:'asphalt',w:1.6,p:[[29.13,-209.68],[34.3,-216.6]]},
 ]
 
+// The walk at No. 16 leaves Avramenka on the left of the service lane.
+// The strip with the lighting columns stays between the two paved bands.
+const avramenkaWalk:Road={id:-132637283,type:'footway',surface:'asphalt',w:1.6,
+  p:[[9199.7,-284.85],[9207.08,-292.36],[9277.7,-345.94],[9283.2,-347.3]]}
+
 export function rememberedYards(city:City){
   city=withCharivnaParking(withSkelnaParking(practiceCourse(city)))
+  if(city.roads.some(r=>r.id===132637283)&&!city.roads.some(r=>r.id===avramenkaWalk.id))
+    city={...city,roads:[...city.roads,avramenkaWalk]}
   const additions:MapDetail[]=[]
   // The August 2016 panoramas on 12 Квітня replace the recalled railing by
   // 173 with low concrete walls on both sides of the yard drive, issue #192.
