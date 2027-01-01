@@ -21,6 +21,7 @@
 - [Публикация на сайте](deploy.md)
 - [Приложение для Android](android.md)
 - [Приложение для iPhone и iPad](ios.md)
+- [Приложение для Windows и Mac](desktop.md)
 - [Публикация в Google Play и App Store](publishing.md)
 - [Политика конфиденциальности: черновик](privacy-policy.md)
 - [Удаление аккаунта](account-deletion.md)

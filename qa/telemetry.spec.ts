@@ -738,6 +738,7 @@ test('the Android app is told apart, its first start counts once and downloads n
   assert.deepEqual(open('',store(),store(),'',undefined,true),[['zp_open','standalone']])
   assert.equal(open(app,store(),store(),'',undefined,true)[0][1],'android')
   assert.deepEqual(open('',store(),store(),'',undefined,true,1,'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile/15E148 ZaporizhzhiaApp/1.0.0'),[['zp_open','ios']])
+  assert.deepEqual(open('',store(),store(),'',undefined,false,1,'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/156.0.0.0 Safari/537.36 ZaporizhzhiaDesktop/1.0.0'),[['zp_open','desktop']])
   // Chrome on the same phone, and other apps that open the link.
   for(const other of ['','https://t.me/','android-app://org.telegram.messenger/','android-app://com.vltansky.zpfake/'])
     assert.deepEqual(open(other,store()),[['zp_open','none']],other)
