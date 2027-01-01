@@ -2,12 +2,14 @@ import {stele,fittings,squarePoint} from './places/scenery/metalurhivPlan.ts'
 import {excludedMonuments} from './genericMonumentPlan.ts'
 import type {Point} from './types.ts'
 
-type Form='khmelnytsky'|'trio'|'champion'|'mourning'|'winter'|'voliStone'|'eternalBowl'|'memoryFrames'|'metalTree'|'university'|'liquidator'|'paratroop'|'borderGuard'|'kombat'|'friendship'|'nativity'|'industry'|'prince'|'steel'|'aviators'|'ladle'|'holodomor'|'bust'|'obelisk'|'stele'|'cross'|'egg'|'stone'
-interface Monument {node:number|'maps:11f333p1l0';p:Point;form:Form;yaw:number;width:number;depth:number}
+type Form='orikhiv'|'khmelnytsky'|'trio'|'champion'|'mourning'|'winter'|'voliStone'|'eternalBowl'|'memoryFrames'|'metalTree'|'university'|'liquidator'|'paratroop'|'borderGuard'|'kombat'|'friendship'|'nativity'|'industry'|'prince'|'steel'|'aviators'|'ladle'|'holodomor'|'bust'|'obelisk'|'stele'|'cross'|'egg'|'stone'
+interface Monument {node:number|'commons:Cosmic_Street_in_Zaporizhia'|'maps:11f333p1l0';p:Point;form:Form;yaw:number;width:number;depth:number}
 
 // The OSM node fixes the centre. The estimated lower step sets both the
 // rendered footprint and the collision capsule, independent of streaming.
 const bespokeMonuments:Monument[]=[
+  // Object coordinates, not the camera marker. docs/places/orikhiv-stele.md
+  {node:'commons:Cosmic_Street_in_Zaporizhia',p:[9427.79,7115.52],form:'orikhiv',yaw:1.34,width:3.2,depth:2.8},
   // The weightlifter is a separate Maps marker, absent from the OSM extract.
   {node:'maps:11f333p1l0',p:[576.94,-12.14],form:'champion',yaw:2.37,width:3.66,depth:2.84},
   {node:1013655370,p:[532.38,1.69],form:'trio',yaw:2.45,width:10.4,depth:3.84},
