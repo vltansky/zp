@@ -161,13 +161,16 @@ if(!isMainThread){
     assert.ok(targets.some(t=>t.id===id&&t.name==='АТБ-Маркет'&&t.mark),String(id))
   assert.ok(targets.some(t=>t.id===112049990&&t.node===1277150132&&t.name==='АТБ'&&t.mark))
   assert.ok(targets.some(t=>t.id===1159882933&&t.node===4612122591&&t.name==='АТБ-Маркет'&&t.mark))
-  assert.equal(mappedTargets.filter(t=>t.mark).length,203)
+  assert.equal(mappedTargets.filter(t=>t.mark).length,205)
   const annex=targets.find(t=>t.id===154151525&&t.name==='Varus')
   assert.ok(annex?.surveyed&&!annex.mark)
   assert.ok(mappedTargets.some(t=>t.id===200028071&&t.node===358040350&&t.mark))
   assert.deepEqual(targets.filter(t=>t.id===200028071||t.id===300601884)
     .map(t=>[t.name,t.surveyed,!!t.mark]).sort(),[['Soho',true,false],['Амстор',true,false],['Сільпо',true,false]])
-  assert.equal(report.brands,201)
+  assert.ok(targets.some(t=>t.id===99858309&&t.name==='УкрСиббанк'&&!t.mark))
+  for(const [id,name] of [[310856409,'ПриватБанк'],[378128358,'Ощадбанк']])
+    assert.ok(targets.some(t=>t.id===id&&t.name===name&&t.mark),name+' '+id)
+  assert.equal(report.brands,203)
   assert.deepEqual(targets.filter(t=>t.id===516781902).map(t=>interiors[t.cell]),
     ['general','bake','bank','bank','pharmacy'])
   // Verify each claimed atlas cell against its tenant before wall placement.

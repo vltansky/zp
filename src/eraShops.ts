@@ -177,6 +177,14 @@ const datedPins=new Map<number,ShopPin>([
 export const photographed:readonly PhotographedShop[]=[
   ...september,
   ...panoramaShops,
+  // Summer 2016 branch addresses and estimated bays, docs/places/summer-services.md.
+  {building:309260899,from:0,to:3,at:9.4,name:'Нова Пошта №7',retail:'post_office',fascia:{width:6.2,tone:0xce2e2c}},
+  {building:310856409,from:5,to:4,at:5.37,name:'ПриватБанк',retail:'bank',fascia:{width:5,tone:0x539a36}},
+  {building:99858309,from:2,to:1,at:38.62,name:'УкрСиббанк',retail:'bank',fascia:{width:5,tone:0x1e5486,textOnly:true}},
+  {building:293584941,from:0,to:5,at:30.14,name:'Нова Пошта №22',retail:'post_office',fascia:{width:4.3,tone:0xce2e2c}},
+  {building:378128358,from:4,to:3,at:17.3,name:'Ощадбанк',retail:'bank',fascia:{width:4.2,tone:0x197358}},
+  {building:200241784,from:7,to:6,at:13.71,name:'А-Банк',retail:'bank',fascia:{width:3.3,tone:0x449733}},
+  {building:1498754240,from:8,to:7,at:58.13,name:'Platinum Bank',retail:'bank',fascia:{width:6.2,tone:0x633275}},
   // Budynku Vidpochynku 42. Restaurant confirmed in April and September
   // 2016. West entrance and sign width estimated, docs/places/khortytsia-club.md.
   {building:553318911,from:0,to:11,at:2.74,name:'Запорізька Січ',retail:'restaurant'},
