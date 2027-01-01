@@ -62,7 +62,11 @@ async function check(label,viewport,touch){
   await shot('offer')
   const edge=await offer.boundingBox()
   assert.ok(edge.x>=0&&edge.x+edge.width<=viewport.width,label+': the line fits')
+  // The card of a race or a match stands in the same place on a phone.
+  const news=()=>page.evaluate(()=>{const n=document.getElementById('news');return n&&getComputedStyle(n).visibility})
+  assert.equal(await news(),touch?'hidden':'visible',label+': the event card waits for the line')
   await offer.waitFor({state:'hidden',timeout:12000})
+  assert.equal(await news(),'visible',label+': the event card is back')
   await page.keyboard.press('l')
   assert.equal(await open(),false,'L means nothing once the line is gone')
   await write(note)
