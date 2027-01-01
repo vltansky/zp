@@ -28,6 +28,12 @@ export async function record(env,message){
   }catch(error){console.error('Chat history:',error?.message)}
 }
 
+// The owner's token, shared by /chat-history and the moderation routes.
+export async function ownerAllowed(request,env){
+  const token=/^Bearer (.+)$/.exec(request.headers.get('Authorization')??'')?.[1]
+  return !!token&&await sha256(token)===env.CHAT_READ_HASH
+}
+
 async function sha256(text){
   const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))
   return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')
@@ -39,8 +45,7 @@ async function sha256(text){
 export async function chatHistory(request,env){
   if(request.method!=='GET')return json({ok:false,error:'Method not allowed'},405)
   if(!env.HISTORY||!env.CHAT_READ_HASH)return json({ok:false,error:'Reading is not configured'},503)
-  const token=/^Bearer (.+)$/.exec(request.headers.get('Authorization')??'')?.[1]
-  if(!token||await sha256(token)!==env.CHAT_READ_HASH)return json({ok:false,error:'Unauthorized'},401)
+  if(!await ownerAllowed(request,env))return json({ok:false,error:'Unauthorized'},401)
   return stub(env).fetch('https://history/'+new URL(request.url).search)
 }
 
