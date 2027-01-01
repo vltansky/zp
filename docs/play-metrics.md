@@ -15,7 +15,7 @@ node qa/telemetrySql.mjs slots zp_play       # в какой колонке ка
 node qa/telemetrySql.mjs sql "SELECT ..."    # свой запрос
 ```
 
-Готовые запросы: `accounts`, `accountfaults`, `players`, `retention`, `retentionaccounts`, `match`, `login`, `opens`, `faults`, `webgl`, `fps`, `lobby`, `loops`, `android`, `restarts`, `voice`, `funnel`, `builds`, `details`, `ioswebgl`, `androidfps`, `volume`. `--print` показывает SQL без отправки, `--json` отдаёт строки целиком. Данные хранятся три месяца.
+Готовые запросы: `accounts`, `accountfaults`, `players`, `retention`, `retentionaccounts`, `match`, `login`, `opens`, `faults`, `webgl`, `fps`, `perfdiag`, `lobby`, `loops`, `android`, `idle`, `restarts`, `voice`, `funnel`, `builds`, `details`, `ioswebgl`, `androidfps`, `volume`. `--print` показывает SQL без отправки, `--json` отдаёт строки целиком. Данные хранятся три месяца.
 Запрос `login` считает по сборке и устройству отметки `zp_use` при уходе со страницы: `login:authenticated` — Wix подтвердил вход после возврата, `login:ready` — профиль доступен, `login:panel` — открылась карточка, `login:recovered` — помог автоматический повтор. Карточку можно открыть и без нового входа. В `zp_fault` отделены `wix_session`, `wix_profile` и `wix_photos`. Для сеанса и профиля `resource` содержит этап и длительность в секундах.
 
 
@@ -34,7 +34,7 @@ node qa/telemetrySql.mjs sql "SELECT ..."    # свой запрос
 - `detail` у ошибок JavaScript: класс ошибки и файл исходников, например `TypeError src.radio.ts`. Позиция в сжатом файле меняется с каждой сборкой, а файл исходников остаётся. Путь записан через точки, потому что сервер хранит только буквы, цифры, пробел, точку, двоеточие и дефис. Если указатель ещё не загрузился или у строки нет соответствия, остаётся имя части сборки, например `main`. У ошибки без объекта остаётся прежний текст `blank ...`, а имя файла добавляется в конец.
 - Указатель `assets/faults-<хеш>.txt` собирает `faultMap.mjs` из скрытых source map, сами карты не публикуются. Страница получает его адрес в `meta[name=zp-faults]` и загружает указатель только после первой ошибки с позицией, около 30 КБ в сжатом виде. Ошибка ждёт указатель не дольше 1,5 с и уходит при закрытии страницы.
 - `resource`: у ошибки загрузки файла там по-прежнему тег. В `detail` теперь вид файла ссылки и имя нашего файла без хеша сборки, например `modulepreload main.js`. Чужой адрес записывается словом `foreign`.
-- `radio`: почему прямой эфир не заиграл и какая станция, например `error 4 live-2`, `waiting live-0`, `ended live-1`, `offline live-3`.
+- `radio`: прямой эфир не заиграл ни на одной из трёх станций подряд. В `detail` причина последней попытки и станция, которую выбрал игрок: `error 4 live-2`, `error NotSupportedError live-10`, `waiting live-10`, `ended live-1`, `offline live-3`. ` hidden` в конце — вкладка была в фоне. В сборках до 1 января 2027, 21:00 UTC вместо выбранной станции записана последняя: `live-1` там почти всегда означает станцию по умолчанию `live-10`.
 - `webgl`: `canvas` или `other`, смотря где пропала картинка, и `shown`: `visible` или `hidden`.
 - `wix_sign_in_return` без ошибки: `no member`, если после входа сервер не вернул участника.
 - `gpu` у `zp_fault` и `zp_play`: семейство видеочипа, `apple`, `adreno`, `mali`, `powervr`, `nvidia`, `amd`, `intel`, `software`, `other`, `none` или `unknown`. Полная строка видеочипа не отправляется.
@@ -49,6 +49,7 @@ node qa/telemetrySql.mjs sql "SELECT ..."    # свой запрос
 - `details` — ошибки по виду, подробности, файлу, этапу, системе и видеочипу, с медианой времени с открытия.
 - `ioswebgl` — потери картинки на iOS по устройству, видеочипу, этапу и тому, была ли страница скрыта.
 - `androidfps` — частота кадров на Android по видеочипу и качеству картинки.
+- `perfdiag` — разбор тормозов по сборке, системе, видеочипу, пресету (`preset`: реальный `low`/`medium`/`high` даже при `view='reduced'`) и режиму: средний и медианный FPS, доля `< 20 FPS`, `script_ms`, `render_ms` (время внутри `draw()`), `update_ms` (`script_ms - render_ms`), средние `draws`, `tris_k` и частота подвисаний `hitches_per_min` (кадров `≥ 250 мс` по `stutter_n`). Новые поля записываются после обновления relay.
 
 ## Что изменилось в событиях
 
@@ -57,7 +58,7 @@ node qa/telemetrySql.mjs sql "SELECT ..."    # свой запрос
 - `zp_play` — сводка раз в 5 минут и при уходе, отдельно для одиночного и общего города и для каждого качества картинки (`view`). `vehicle` — транспорт, в котором прошла большая часть отрезка, поэтому время по транспорту приблизительное. `near` — среднее за весь отрезок. Вкладка, закрытая системой без события ухода, теряет до 5 минут.
 - `zp_lag` — одна загрузка из десяти, сводка раз в 5 минут и при уходе. Умножайте на `weight`.
 - `node qa/telemetrySql.mjs rewards --hours 24` — сводки `zp_use` по сборке с поправкой на выборку, не число игроков. В `used` ищите `reward-seen:summary`, `reward-open:list`, `reward-preview:mint`, `reward-equip:time-mint`, `reward-drive:mint` и `reward-restored:mint`. Последнее — сохранённый выбор на старте. Поездка отмечается при сохранении активного времени, короткие поездки могут не попасть. Для номера и района передаётся только категория, без цифр и названия.
-- `zp_use` — один список использованного (`used`) и показанного (`shown`) при уходе. `zp_exposed` больше нет. Порядок «увидел, потом открыл» неизвестен, раздел 4 работает только для старых сборок. Радио: `radio-volume:0`…`radio-volume:100` — до какой четверти игрок сдвинул ползунок, `radio-dip` — музыка хоть раз притихла под чужой голос.
+- `zp_use` — один список использованного (`used`) и показанного (`shown`) при уходе. `zp_exposed` больше нет. Порядок «увидел, потом открыл» неизвестен, раздел 4 работает только для старых сборок. Радио: `radio-volume:0`…`radio-volume:100` — до какой четверти игрок сдвинул ползунок, `radio-dip` — музыка хоть раз притихла под чужой голос, `radio-skip:live-13` — эта станция не заиграла и радио ушло на следующую.
 - `zp_open`: повторная загрузка в том же браузере в течение минуты не отправляется, если она не дошла до улицы или города и не прожила 10 секунд. Её число приходит в `repeats` следующего открытия. Все открытия — `SUM(_sample_interval*(1+repeats))`. Если браузер не вернулся, последние повторы потеряны. Вместе с открытием придерживаются его `zp_stage` и `zp_leave`, ошибки — никогда.
 
 ## Аккаунты, время по игроку, возвращения и матч
@@ -66,7 +67,7 @@ node qa/telemetrySql.mjs sql "SELECT ..."    # свой запрос
 
 **Аккаунты.** `zp_account` — один пункт на шаг входа или регистрации, без почты и ника.
 - `step`: `start` — игрок начал вход (Google, Facebook, почта или страница Wix), `ok` — вернулся и вошёл, `fail` — не вышло.
-- `way`: `google`, `facebook`, `email`, `wix`. У ошибки окна аккаунта, открытого не после входа, `way='window'`.
+- `way`: `google`, `facebook`, `email`, `wix`. У ошибки окна аккаунта, открытого не после входа, `way='window'`. Удаление аккаунта — `way='delete'`, только `ok` и `fail`.
 - `reason` у `ok`: `new` — профиль только что создан (регистрация), `member` — профиль уже был. У `fail`: код ответа сервера (`502`), `no member` — после входа сервер не вернул участника, `error` — вход вернулся с ошибкой, `refused`, `approval`, `captcha`, `timeout` или класс ошибки. У ошибки загрузки окна причина начинается с `load `, у ошибки возвращения после входа — с `return `. Успех считается только после того, как профиль создан, поэтому сбой создания профиля 1 января был бы виден как `fail`.
 - Запросы: `accounts` — шаги по часу, шагу, способу, причине, сборке и устройству; `accountfaults` — ошибки аккаунта и входа из `zp_fault` (`wix_save`, `wix_sign_in_start`, `wix_sign_in_return`, `account`), они есть и до обновления relay.
 
@@ -104,7 +105,7 @@ const key = async id => [...new Uint8Array(await crypto.subtle.digest('SHA-256',
 | `zp_started` | 8 `referring_domain`, 9 `utm_source`, 10 `utm_medium`, 11 `utm_campaign`, 12 `utm_content`, 13 `utm_term`, 14 `photo_source`, 15 `photo_visitor`, 16 `app` | — |
 | `zp_first_move` | 8 `stage`, 9 `mode`, 10 `photo_source`, 11 `photo_visitor` | — |
 | `zp_first_drive` | 8 `stage`, 9 `mode` | — |
-| `zp_play` | 8 `referring_domain`, 9 `utm_source`, 10 `utm_medium`, 11 `utm_campaign`, 12 `utm_content`, 13 `utm_term`, 14 `vehicle`, 15 `view`, 16 `city`, 17 `app`, 18 `gpu`, 19 `account` | 4 `seconds`, 5 `walk_m`, 6 `drive_m`, 7 `ride_m`, 8 `fps`, 9 `slow_s`, 10 `worst_ms`, 11 `script_ms`, 12 `pixel_step`, 13 `relief`, 14 `near`, 15 `near_full`, 16 `online` |
+| `zp_play` | 8 `referring_domain`, 9 `utm_source`, 10 `utm_medium`, 11 `utm_campaign`, 12 `utm_content`, 13 `utm_term`, 14 `vehicle`, 15 `view`, 16 `city`, 17 `app`, 18 `gpu`, 19 `account`, 20 `preset` | 4 `seconds`, 5 `walk_m`, 6 `drive_m`, 7 `ride_m`, 8 `fps`, 9 `slow_s`, 10 `worst_ms`, 11 `script_ms`, 12 `pixel_step`, 13 `relief`, 14 `near`, 15 `near_full`, 16 `online`, 17 `render_ms`, 18 `draws`, 19 `tris_k`, 20 `stutter_n` |
 | `zp_lag` | — | 4 `pongs`, 5 `gaps`, 6 `late`, 7 `expired`, 8 `browser_stalls`, 9 `stalled_pongs`, 10 `network_pongs`, 11 `browser_stall_max_ms`, 12 `stalled_rtt_max_ms`, 13 `network_rtt_avg_ms`, 14 `network_rtt_max_ms`, 15 `rtt_avg_ms`, 16 `rtt_max_ms`, 17 `gap_avg_ms`, 18 `gap_max_ms` |
 | `zp_use` | 8 `used`, 9 `shown` | — |
 | `zp_fault` | 8 `issue`, 9 `detail`, 10 `resource`, 11 `stage`, 12 `graphics`, 13 `place`, 14 `city`, 15 `app`, 16 `gpu`, 17 `shown` | 4 `percent`, 5 `starter`, 6 `retry`, 7 `shader_needed_ms`, 8 `shader_other_ms`, 9 `shader_draw_ms`, 10 `shader_left`, 11 `shader_redraws`, 12 `near`, 13 `near_full`, 14 `online`, 15 `peers_10s`, 16 `programs_10s`, 17 `peer_age_s` |
@@ -224,7 +225,7 @@ FROM events WHERE event IN ('zp_ready','zp_leave') AND properties.device='phone'
 GROUP BY os,webview,event ORDER BY os,webview,event
 ```
 
-`zp_idle` описывает бездействующих на почти полном сервере: `ask` — вопрос «Ви ще тут?», `away` — перевод на сервер ожидания, `back` — возвращение. На любом сервере `leave` — выход из общего города через 15 минут без действий, `return` — возвращение по нажатию. Каждый перевод и каждое возвращение дают ещё одно `zp_connected`, поэтому вычитайте их из числа входов.
+`zp_idle` описывает бездействующих на почти полном сервере: `ask` — вопрос «Ви ще тут?», `away` — перевод на сервер ожидания, `back` — возвращение. На любом сервере `leave` — выход из общего города через 15 минут без действий, `return` — возвращение по нажатию. `still-N` — игрок в сети и не трогал игру N минут, первая отметка через 3 минуты, следующие раз в 5 минут. `ride-N` — то же в движущейся общей поездке. `still-18` и больше означает, что место не освободилось. Готовый запрос: `idle`. Каждый перевод и каждое возвращение дают ещё одно `zp_connected`, поэтому вычитайте их из числа входов.
 
 ## 3. Ресурсы и чат
 

@@ -15,7 +15,7 @@ test('Sobornyi 111-А has five office floors and keeps the bank entrance between
     assert.deepEqual(b.p,city.buildings.find(a=>a.id===b.id)!.p)
     const roof=roofTop(w,b)
     assert.equal(roof.style.levels,5)
-    assert.equal(roofDeck(b,roof),roof.eaves)
+    assert.equal(roofDeck(b,roof),undefined,'the circular cap rises above the eaves')
     const faces=visibleFronts(b)!
     assert.equal(faces.size,1)
     const [bank,...rest]=faces.get(b.p[2])!

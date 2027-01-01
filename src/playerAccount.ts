@@ -349,9 +349,11 @@ async function deleteAccount(member:string){
     const session=await request<Session>('/session').catch(()=>undefined)
     if(!session||session.member){
       pauseSync(false)
+      telemetry?.account('fail','delete',failReason(error))
       throw error
     }
   }
+  telemetry?.account('ok','delete')
   for(const key of [entryKey,pendingProfile,googleLoginKey])sessionStorage.removeItem(key)
   forgetMember(member)
   signOut('/zp/?account=deleted')

@@ -345,6 +345,13 @@ async function steppedAway(browser){
   assert.deepEqual([await c.page.locator('#awayNote[open]').count(),await c.page.evaluate(()=>ui.paused),(await c.seen()).cars.length],[1,true,0])
   await c.page.clock.runFor(60000)
   assert.equal(await c.sockets(),1,'nothing reconnects by itself')
+  // Leaving the page under the note and coming back by the browser's arrow.
+  await c.page.evaluate(()=>{
+    window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+    window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+  })
+  await c.page.clock.runFor(60000)
+  assert.deepEqual([await c.sockets(),await c.page.locator('#awayNote[open]').count()],[1,1],'the note alone leads back')
   await c.page.evaluate(()=>{window.leaked=0;window.addEventListener('keydown',()=>leaked++)})
   await c.page.keyboard.press('KeyF')
   await c.page.locator('#awayNote').waitFor({state:'detached'})

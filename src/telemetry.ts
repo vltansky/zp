@@ -1,3 +1,4 @@
+import type {IdleStep} from './idleSeat.ts'
 import {insideDesktopApp,insideIosApp} from './appShell.ts'
 import {clockPeriod,lagMeter,meter,usageMeter,type Send} from './telemetrySummaries.ts'
 import {delivery} from './telemetryDelivery.ts'
@@ -566,7 +567,7 @@ function connect(){
     photoShare:(action:'attempt'|'handoff'|'cancel'|'failed'|'copy_link'|'copy_caption'|'copy_image'|'download'|'publish',
       format:'original'|'post'|'story'|'reel',surface:'gallery'|'card'|'telegram'|'instagram',link:'photo'|'published'|'none'='none')=>
       send('zp_photo_share',{action,format,surface,link}),
-    idle:(action:'ask'|'away'|'back'|'leave'|'return')=>send('zp_idle',{action}),
+    idle:(action:IdleStep)=>send('zp_idle',{action}),
     voice:(data:Record<string,string|number>)=>send('zp_voice',data),
     confirmed:()=>send('zp_chat_confirmed',{sequence:++message}),
     // Sign-up and sign-in, one point per step. A failure also goes out as zp_fault, which

@@ -155,7 +155,9 @@ test('the Charivna 115 dome clears the aircraft and excludes a flat landing',()=
 })
 
 test('district roof plant, hips and stepped halls are not flat landing decks',()=>{
-  for(const id of [420159663,402132689,420164323,309261931,195056875,87141213,22206015,154159415,
+  // Split canopy at Amstor, raised round cap at Sobornyi 111a and
+  // Shkilna 7's raised slab all miss the generic deck elevation.
+  for(const id of [113418389,300601889,52500968,420159663,402132689,420164323,309261931,195056875,87141213,22206015,154159415,
     154157904,99250334,91462310,725956111,385354803,300505633,195056869,195056695,195056699,
     195056858,195056859,195056866,195056867,195056868,195056870,195056698]){
     const block=w.city.buildings.find((b:Building)=>b.id===id)!

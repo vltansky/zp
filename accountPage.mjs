@@ -3,7 +3,8 @@ import {cleanAddress} from './changelog.mjs'
 
 // Google Play needs a public page where a player can delete the account without the app, and
 // both stores need the privacy policy at a public address. The two values are shown to
-// everyone. Neither page is built until they are filled in.
+// everyone. Until they are filled in, the first page points to the private form and the policy
+// is not built.
 export const contact = {developer: '', email: ''}
 
 const file = 'account-deletion/index.html'
@@ -11,6 +12,14 @@ const safe = text => text.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '
 
 export function render({developer, email}) {
   const name = safe(developer), mail = `<a href="mailto:${safe(email)}">${safe(email)}</a>`
+  // The form cannot prove whose account it is, so the answer goes to the account's own address.
+  const ask = email ? {
+    uk: `Напишіть на ${mail} з адреси облікового запису й попросіть видалити його.`,
+    en: `Write to ${mail} from the account's address and ask us to delete it.`,
+  } : {
+    uk: 'Напишіть через <a href="/zp/security/">приватну форму</a> й залиште пошту облікового запису. Перед видаленням ми напишемо на цю адресу, щоб переконатися, що запис ваш.',
+    en: 'Use the <a href="/zp/security/">private form</a> and leave the email of the account. Before deleting it we write to that address to make sure the account is yours.',
+  }
   return `<!doctype html><html lang="uk"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 ${cleanAddress}<title>Видалення облікового запису · Запоріжжя</title>
@@ -23,28 +32,30 @@ article+article{border-top:1px solid #bdc9c5;margin-top:48px}
 .go{display:inline-block;padding:14px 22px;border-radius:10px;background:#12655c;color:#fff;font-weight:700;text-decoration:none}
 </style><nav><a href="/zp/">← Запоріжжя</a> · <a href="#en" lang="en">English</a></nav>
 <main><article><h1>Видалення облікового запису</h1>
-<p>Гра «Запоріжжя». Розробник: ${name}.</p>
+<p>Гра «Запоріжжя».${name && ` Розробник: ${name}.`}</p>
 <p><a class="go" href="/zp/?account=delete">Видалити обліковий запис</a></p>
 <p>Гра відкриється в браузері. Увійдіть, якщо ще не ввійшли, і підтвердьте видалення. Застосунок для цього не потрібен. У самій грі та сама кнопка є у вікні «Обліковий запис».</p>
 <h2>Не можете ввійти?</h2>
-<p>Напишіть на ${mail} з адреси облікового запису й попросіть видалити його.</p>
+<p>${ask.uk}</p>
 <h2>Що буде видалено</h2>
-<ul><li>вхід у гру, електронна пошта, нікнейм і аватар</li><li>прогрес, досягнення й точка старту</li><li>фото в хмарі та публічні посилання на них</li><li>ваше посилання для друзів і лічильники запрошень</li></ul>
+<ul><li>вхід у гру, електронна пошта, нікнейм і аватар</li><li>прогрес, досягнення й точка старту</li><li>фото в хмарі та публічні посилання на них</li><li>ваше посилання для друзів, лічильники запрошень і години VIP</li></ul>
 <h2>Що залишиться</h2>
 <ul><li>Запити на зміни. Вони не пов'язані з обліковим записом. Щоб прибрати свій запит, напишіть нам його номер або посилання на GitHub.</li>
+<li>Статистика гри без імені й пошти. У ній є шифрований ключ облікового запису, але після видалення його вже не можна пов'язати з вами.</li>
 <li>Дані на вашому пристрої: гостьовий прогрес і фото. Очистьте дані сайту в налаштуваннях браузера.</li></ul>
 <h2>Лише окремі дані</h2>
 <p>Фото з хмари можна видаляти по одному у вікні «Обліковий запис», не видаляючи весь запис.</p></article>
 <article id="en" lang="en"><h1>Delete your account</h1>
-<p>The game “Запоріжжя” (Zaporizhzhia). Developer: ${name}.</p>
+<p>The game “Запоріжжя” (Zaporizhzhia).${name && ` Developer: ${name}.`}</p>
 <p><a class="go" href="/zp/?account=delete&amp;lang=en">Delete account</a></p>
 <p>The game opens in your browser. Sign in if you have not already, then confirm. You do not need the app. In the game itself the same button is in the Account window.</p>
 <h2>Cannot sign in?</h2>
-<p>Write to ${mail} from the account's address and ask us to delete it.</p>
+<p>${ask.en}</p>
 <h2>What is deleted</h2>
-<ul><li>your sign-in, email, nickname and avatar</li><li>progress, achievements and start point</li><li>cloud photos and their public links</li><li>your invite link and invitation totals</li></ul>
+<ul><li>your sign-in, email, nickname and avatar</li><li>progress, achievements and start point</li><li>cloud photos and their public links</li><li>your invite link, invitation totals and VIP hours</li></ul>
 <h2>What stays</h2>
 <ul><li>Change requests. They are not linked to an account. To remove yours, send us its number or GitHub link.</li>
+<li>Play statistics without a name or email. They hold a scrambled account key, which can no longer be linked to you after the deletion.</li>
 <li>Data on your device: guest progress and photos. Clear site data in your browser settings.</li></ul>
 <h2>Only some data</h2>
 <p>You can delete cloud photos one by one in the Account window and keep the account.</p></article></main></html>`
@@ -110,8 +121,8 @@ export function accountPage(who = contact) {
     generateBundle() {
       // The game asks players to accept the terms, so the page is always there.
       this.emitFile({type: 'asset', fileName: termsFile, source: terms(who)})
-      if (!ready) return
       this.emitFile({type: 'asset', fileName: file, source: render(who)})
+      if (!ready) return
       const {open, page} = policy(who)
       // A missing policy must not stop a release of the game.
       if (open.length) console.warn('The privacy policy is not published. Decide in docs/privacy-policy.md: ' + open.join(', '))
@@ -120,7 +131,7 @@ export function accountPage(who = contact) {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const [, page] = /^\/zp\/(terms|account-deletion)(?:\/|\/index\.html)?$/.exec(req.url.split('?')[0]) ?? []
-        if (!page || page !== 'terms' && !ready) return next()
+        if (!page) return next()
         res.setHeader('Content-Type', 'text/html; charset=utf-8')
         res.end(page === 'terms' ? terms(who) : render(who))
       })
