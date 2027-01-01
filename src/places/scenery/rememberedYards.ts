@@ -1,6 +1,7 @@
 import type {City,Item,Point,Road} from '../../types.ts'
 import type {MapDetail,PlayUnit} from '../../mapDetail.ts'
 import {panelCentre} from '../../labourRecreationPlan.ts'
+import {practiceCourse} from './practiceCourse.ts'
 import {streetFridges} from '../../fridgePlan.ts'
 
 function ground(id:string,x:number,z:number,w:number,d:number,play:PlayUnit[]):MapDetail{
@@ -37,6 +38,7 @@ const doorWalks:Road[]=[
 ]
 
 export function rememberedYards(city:City){
+  city=practiceCourse(city)
   const additions:MapDetail[]=[]
   // The August 2016 panoramas on 12 Квітня replace the recalled railing by
   // 173 with low concrete walls on both sides of the yard drive, issue #192.

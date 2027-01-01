@@ -14,3 +14,24 @@
 python3 data/edge_extension.py "$baseline" "$pbf" "$dem" "$tiles" "$candidate"
 node --test qa/zavodskyi.spec.ts qa/edgeScenery.spec.ts qa/coverage.spec.ts
 ```
+
+## Навчальний майданчик (#747)
+
+У [запиті](https://github.com/vltansky/zp/issues/747) гравець над точкою
+(2804, −4099). У грі були дві зовнішні колії:
+[1095855760](https://www.openstreetmap.org/way/1095855760) та
+[1095855762](https://www.openstreetmap.org/way/1095855762)
+(© учасники OpenStreetMap, ODbL). Усередині залишалася лише трава.
+
+На архівному виді Esri Wayback, випуск 2017 року, помітні
+[кільце на півночі](https://wayback.maptiles.arcgis.com/arcgis/rest/services/world_imagery/mapserver/tile/4756/18/91247/156665)
+і [змійка південніше](https://wayback.maptiles.arcgis.com/arcgis/rest/services/world_imagery/mapserver/tile/4756/18/91248/156665).
+[Вид без листя](https://wayback.maptiles.arcgis.com/arcgis/rest/services/world_imagery/mapserver/tile/20753/18/91248/156665)
+з випуску 2020 року допоміг відрізнити траву від покриття. Дати зйомки
+невідомі, права у постачальників, зображення лише для звірки.
+
+За масштабу близько 0,4 м на піксель оцінили межі острівців та радіус
+центральної клумби 6–7 м. Відновлено тверде покриття в межах наявних
+колій без додаткових доріг для міського руху. Повороти й край під
+кронами наближені, тип покриття умовний. Призначення за спогадом гравця.
+Наявність знаків, розмітки й машин улітку 2016 року не підтверджено.
