@@ -63,6 +63,25 @@ export function fuelFixtureBlocked(canopy:FuelCanopy,x:number,z:number,radius:nu
   })
 }
 
+// Zrazkova 2-Б. The short arm covers the drive, the opposite end
+// contains a 64 m² cashier. Pump spacing estimated, docs/places/zrazkova.md.
+function zrazkovaStation(station:Building){
+  const [a,p,r,t,,q]=station.p
+  const angle=Math.atan2(r[1]-p[1],r[0]-p[0])
+  const c=Math.cos(angle),s=Math.sin(angle)
+  const at=(u:number,v:number):Point=>[p[0]+c*u-s*v,p[1]+s*u+c*v]
+  const depth=Math.hypot(a[0]-p[0],a[1]-p[1]),width=Math.hypot(q[0]-a[0],q[1]-a[1])
+  const roof:FuelCanopy={p,angle,width,depth,
+    fixtures:[2,8.1,15].map(v=>({kind:'pump',p:at(width/2,v),width:2.25,depth:1.16}))}
+  const paving:Area={type:'pedestrian',use:'forecourt',surface:'asphalt',
+    p:[at(-15,0),at(31,0),at(34,22),at(27,26),at(-17,25)]}
+  const length=Math.hypot(r[0]-p[0],r[1]-p[1]),span=Math.hypot(r[0]-t[0],r[1]-t[1])
+  const start=length-64/span
+  const building={...station,p:[at(start,0),r,t,at(start,span)],type:'commercial',height:3.65,levels:1,roof:'flat'}
+  return {building,annex:undefined,paving,
+    detail:{id:'fuel/'+station.id,kind:'fuel_canopy',p:[p,at(width,0),q,a],fuel:roof}}
+}
+
 // Startova 56. Keep the service lane across the canopy between the
 // islands. The shop occupies the southern end (docs/places/startova.md).
 function startovaStation(station:Building){
@@ -133,6 +152,10 @@ export function avenueForecourts(buildings:Building[]){
   if(first)plans.push({...first,annex:undefined})
   for(const b of buildings){
     if(b.amenity!=='fuel')continue
+    if(b.id===1366618236&&b.p.length===6&&b.p[0][0]===2697.12&&b.p[5][1]===-3226.03){
+      plans.push(zrazkovaStation(b))
+      continue
+    }
     if(b.id===1366547789&&b.p.length===8&&b.p[0][0]===3466.92&&b.p[2][0]===3477.46&&b.p[6][0]===3482.5){
       plans.push(shkilnaStation(b))
       continue

@@ -1,7 +1,7 @@
 import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {inArea} from '../src/geography.ts'
+import {inArea,inside} from '../src/geography.ts'
 import {visibleFronts,shopDoor} from '../src/storefronts.ts'
 import {Player} from '../src/motion.ts'
 import type {Point} from '../src/types.ts'
@@ -32,13 +32,14 @@ test('canopy belongs to one cell and only the shop and fixtures block movement',
   // The two on Charivna are at 54 and 64-А.
   // Eighth beside the taxi depot on Shkilna.
   // Ninth on Startova, by Virazhna.
-  assert.equal(details.length,9)
+  // Tenth on Zrazkova beside Demokratychna.
+  assert.equal(details.length,10)
   const roof=details.find(d=>d.id==='fuel/'+stationId)!.fuel!
   assert.equal(roof.fixtures.filter(f=>f.kind==='pump').length,3)
   for(const f of roof.fixtures)assert.ok(world.wall(...f.p,.32))
   assert.ok(world.wall(5508,5037,.32),'the attendant shop remains solid')
   assert.equal(world.city.buildings.filter(b=>b.id===stationId).length,1)
-  for(const b of city.buildings.filter(b=>![stationId,162950535,354362946,450210520,516995485,1366547789,450211578].includes(b.id)&&['fuel','car_wash'].includes(b.amenity??''))){
+  for(const b of city.buildings.filter(b=>![stationId,162950535,354362946,450210520,516995485,1366547789,450211578,1366618236].includes(b.id)&&['fuel','car_wash'].includes(b.amenity??''))){
     assert.deepEqual(world.city.buildings.find(a=>a.id===b.id)?.p,b.p,`unexpected change to ${b.id}`)
   }
 })
@@ -141,4 +142,31 @@ test('Startova WOG keeps the access lane open under its roof and the cashier acc
       if(Math.hypot(x-10114,z-158)<14)assert.ok(player.free(x,z,true,yaw),'service lane at '+x+','+z)
     }
   }
+})
+
+test('Zrazkova 2-Б keeps the cashier clear of the drive under the short arm',()=>{
+  const lane=world.city.roads.find(r=>r.id===304061163)!
+  const shop=world.city.buildings.find(b=>b.id===1366618236)!
+  assert.equal(shop.levels,1)
+  const [[x,z],[a,b],[c,d]]=shop.p
+  assert.ok(Math.abs(Math.hypot(a-x,b-z)*Math.hypot(c-a,d-b)-64)<.1)
+  assert.ok(world.wall((x+c)/2,(z+d)/2,.3))
+  const details=[...world.cells.values()].flatMap(cell=>cell.details).filter(f=>f.id==='fuel/'+shop.id)
+  assert.equal(details.length,1)
+  for(const pump of details[0].fuel!.fixtures)assert.ok(world.wall(...pump.p,.25))
+  const player=new Player(world)
+  const apron=world.city.areas.find(f=>f.use==='forecourt'&&inArea(...lane.p[2],f))!
+  let covered=false
+  for(let i=1;i<=4;i++){
+    const [u,v]=lane.p[i-1],[r,t]=lane.p[i],yaw=Math.atan2(r-u,v-t)
+    const n=Math.ceil(Math.hypot(r-u,t-v)*4)
+    for(let j=0;j<=n;j++){
+      const px=u+(r-u)*j/n,pz=v+(t-v)*j/n
+      if(i===2||i===3)assert.ok(inArea(px,pz,apron))
+      if(inside(px,pz,details[0].p))covered=true
+      assert.ok(player.free(px,pz,true,yaw),`car blocked at ${px},${pz}`)
+      assert.ok(player.free(px,pz,false,yaw),`foot blocked at ${px},${pz}`)
+    }
+  }
+  assert.ok(covered)
 })
