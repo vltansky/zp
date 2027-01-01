@@ -14,7 +14,7 @@
 
 ## Сборка
 
-Нужен Mac с Xcode 26. Без него собирает GitHub Actions, процесс `iOS app` (`.github/workflows/ios.yml`). При каждой правке `ios/` он запускает приложение на симуляторах iPhone и iPad и складывает снимки экрана и неподписанный архив в артефакт `ios`. На настоящий телефон неподписанный архив не установить.
+Нужен Mac с Xcode 26. Без него собирает GitHub Actions, процесс `iOS app` (`.github/workflows/ios.yml`). При каждой правке `ios/` он запускает приложение на симуляторах iPhone и iPad и складывает снимки экрана в артефакты `ios-iphone` и `ios-ipad`, а неподписанный архив — в `ios`. Для сравнения ту же страницу открывает Safari. На настоящий телефон неподписанный архив не установить.
 
 ```sh
 xcodebuild -project ios/Zaporizhzhia.xcodeproj -scheme Zaporizhzhia -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
