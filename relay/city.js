@@ -14,6 +14,7 @@ import {changeRequests,path} from './requests.js'
 import {chatHistory,chatLocation,historyPath,record} from './history.js'
 import {modPaths,moderate} from './mod.js'
 import {recall} from './memory.js'
+import {isMeetup,Meetups} from './meetups.js'
 import {defaultWatch,watched} from './watch.js'
 export {Requests} from './requests.js'
 export {ChatHistory} from './history.js'
@@ -98,6 +99,7 @@ const near=300,farTicks=2000/poseTick,crowdReach=260
 const midTicks=200/poseTick,choiceTicks=500/poseTick,scoreTicks=10000/poseTick
 // A name outlives its connection this long, so a dropped player returns as themselves.
 const nameTime=600000,nameLimit=2000,recentChat=1800000
+const keyOfPeer=p=>p.source??p.address??p.name
 const close=(a,b,reach)=>!!a&&!!b&&Math.hypot(a.x-b.x,a.z-b.z)<reach
 
 // One in-memory roster. After a restart everyone reconnects, and CityMemory
@@ -123,6 +125,7 @@ export class City {
   city=1
   serial=0
   reports=reports()
+  meetups=new Meetups()
   watch=defaultWatch
   watchRevision=0
   // Sources an admin silenced. Applied when they return, not to others already here.
@@ -152,6 +155,7 @@ export class City {
     }
     for(const {act,source,until} of penalties)this.apply(act,source,until)
     if(memory.past.watch){this.watch=memory.past.watch;this.watchRevision=memory.past.revision??0}
+    this.meetups.restore(memory.past.meetups)
   }
   setWatch(watch,revision){
     if(revision<this.watchRevision)return 0
@@ -236,9 +240,10 @@ export class City {
       peer.nonick=this.nonicks?.get(source)
       const roster=this.roster(now)
       // Only clients that opt in may send paired frames. Keep older clients at 100 ms.
-      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,voice:this.chat,...peer.voiceV2&&{voiceV2:true},rate:100,resume:key,reports:true,scores:true,styles:true,...this.proven&&{badges:true,moderation:true},cities:true,...city>1&&{city},...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
+      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,voice:this.chat,...peer.voiceV2&&{voiceV2:true},rate:100,resume:key,reports:true,scores:true,meetups:true,styles:true,...this.proven&&{badges:true,moderation:true},cities:true,...city>1&&{city},...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
       this.broadcast({type:'join',name})
       this.peers.set(socket,peer)
+      if(this.meetups.list.length)this.send(socket,JSON.stringify({type:'meetups',now:Date.now(),list:this.meetups.view(peer)}))
       // Stop the timer with the last socket so an empty room can be evicted.
       this.timer??=setInterval(()=>this.flush(),City.tick)
       socket.addEventListener('message',event=>this.receive(socket,event.data))
@@ -281,6 +286,7 @@ export class City {
   // Poses that changed since the last tick, each serialised once and shared by every recipient.
   flush(){
     const now=Date.now(),wide=++this.ticks%farTicks===0
+    if(this.ticks%40===0&&this.meetups.list.length&&this.meetups.prune(now))this.tellMeetups(now)
     if(this.ticks%scoreTicks===0)this.tally()
     for(const [s,p] of this.peers)if(now-p.last>30000)this.drop(s,dropReason.idle_timeout)
     if(wide&&this.damage.size){
@@ -315,6 +321,28 @@ export class City {
       for(const p of far)if(p!==me&&!close(p.pose,me.pose,near))list.push(p.raw)
       if(list.length)this.send(socket,'{"type":"poses","list":['+list.join(',')+']}')
     }
+  }
+  // Meetups («Збори»), see relay/meetups.js.
+  tellMeetups(now=Date.now()){
+    this.meetups.prune(now)
+    for(const [socket,q] of [...this.peers])this.send(socket,JSON.stringify({type:'meetups',now,list:this.meetups.view(q)}))
+    const packed=this.meetups.pack()
+    if(packed!==this.meetups.saved){
+      this.meetups.saved=packed
+      void this.memory?.save({op:'meetups',list:JSON.parse(packed)})
+    }
+  }
+  meetup(socket,p,event,now){
+    const admin=p.role==='admin'&&p.proven>now
+    const result=event.type==='meetup'?this.meetups.create(p,event,now)
+      :event.type==='meetup-join'?this.meetups.join(p,event,now)
+      :this.meetups.drop(p,event,admin)
+    if(!result.ok){
+      this.send(socket,JSON.stringify({type:'meetup-no',why:result.why,...result.until&&{until:result.until},now}))
+      this.send(socket,JSON.stringify({type:'meetups',now,list:this.meetups.view(p)}))
+      return
+    }
+    this.tellMeetups(now)
   }
   // One message with every changed score, so a full room costs a send per player, not per pair.
   tally(){
@@ -433,6 +461,8 @@ export class City {
       if(parent)parent.spent=true
       this.damage.set(key,{hit:event,start:event.work?old.start:now,driver:p.name})
       this.damageEvent(event)
+    }else if(isMeetup(event.type)){
+      this.meetup(socket,p,event,now)
     }else if(event.type==='badge'){
       void this.crown(p,event.badge)
     }else if(event.type==='score'){
@@ -503,6 +533,19 @@ export class City {
   ownerMod(op){
     const now=Date.now(),players=[...this.peers]
     if(op.op==='watch')return {city:this.city,changed:this.setWatch(op.watch,op.revision)}
+    if(op.op==='meetups'){this.meetups.prune(now);return {city:this.city,meetups:this.meetups.summary()}}
+    if(op.op==='unmeetup'){
+      this.meetups.prune(now)
+      let gone=[]
+      if(op.id!==undefined){const m=this.meetups.remove(op.id);if(m)gone=[m]}
+      else{
+        const same=(a,b)=>typeof a==='string'&&a.trim().toLowerCase()===b.toLowerCase()
+        const keys=new Set(players.filter(([,p])=>same(p.name,op.name)||same(p.pose?.nick,op.name)).map(([,p])=>keyOfPeer(p)))
+        gone=this.meetups.removeOwner(keys)
+      }
+      if(gone.length)this.tellMeetups(now)
+      return {city:this.city,removed:gone.map(m=>({id:m.id,kind:m.kind,by:m.by}))}
+    }
     if(op.op==='sentence-source'){
       if(!this.memory)throw new Error('city '+this.city+' has no saved address key')
       const hit=players.filter(([,p])=>p.source===op.source)
