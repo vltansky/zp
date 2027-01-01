@@ -118,3 +118,15 @@ body:not(.driving) #radioBtn,.photograph #radioBtn,#action:has(#viewSeat[hidden]
 #driveStart :is(input,textarea){
   touch-action:auto;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;-webkit-tap-highlight-color:initial
 }
+
+/* In portrait the map and three buttons leave too little room for a
+   street and district. Leave the top row available when chat opens. */
+@media (orientation:portrait) and (max-width:480px){
+  .touchUi #ui:not(:has(#cityChat [aria-expanded=true])) #place{
+    top:calc(var(--top) + 106px);
+    left:calc(var(--pad) + var(--safeL));
+    right:calc(var(--pad) + var(--safeR));
+    text-align:center;
+    pointer-events:none
+  }
+}

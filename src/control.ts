@@ -78,6 +78,7 @@ import {drivingPrompt,hintMode,keyHints} from './keyHints.ts'
 import {bindings,escapeAction,forecasts,gestures,links,lookScale,presets,savedLook,saveLook,seasons,sensitivity,tabs,winterNames,winterPresets,type Tab} from './pauseMenu.ts'
 import {cityDay} from './cityDay/mode.ts'
 import {keepSpot,leaveFair,openFair,season,switchSeason,winter,type Season} from './season.ts'
+import {cityDistrict} from './cityDistrict.ts'
 import {clamp,distance} from './geography.ts'
 import type {Operator} from './games/types.ts'
 import {fullscreenLabel,fullscreenSupported,platform,shortcutHint,showFullscreenButton,toggleFullscreen} from './fullscreen.ts'
@@ -2414,7 +2415,7 @@ export class Controls{
     const nearHome=Math.hypot(p.x-5,p.z+146)<45&&p.x<30
     const road=p.world.street(p.x,p.z,true,true).edge?.r.name,street=road&&placeName(road)
     let title=atStop?tr('Площа ім. О.В. Поляка'):(place&&placeName(place.name))||(nearHome?tr('Правди, 6'):street||tr('Запоріжжя'))
-    let detail=atStop?tr('Зупинка · Соборний проспект'):(place&&placeName(place.current))||(nearHome?placeName(atlas.city.places[0].current):street?tr('Запоріжжя'):'')
+    let detail=atStop?tr('Зупинка · Соборний проспект'):(place&&placeName(place.current))||(nearHome?placeName(atlas.city.places[0].current):street?cityDistrict(p.x,p.z)??tr('Запоріжжя'):'')
     if(p.trip){
       const service=p.trip.car.service!
       title=serviceName(service)
@@ -2455,8 +2456,9 @@ export class Controls{
     }
     this.shown.text('name',title);this.shown.text('addr',detail)
     this.touchExit()
-    if(title&&title!==this.lastLocation){
-      this.lastLocation=title
+    const locationKey=street&&title===street?street+'|'+detail:title
+    if(title&&locationKey!==this.lastLocation){
+      this.lastLocation=locationKey
       const place=el('place')
       place.classList.remove('arrived')
       void place.offsetWidth
