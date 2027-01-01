@@ -4,11 +4,13 @@
 //   node qa/ciShard.mjs --all-sweeps
 import {execFileSync} from 'node:child_process'
 import {globSync,readFileSync} from 'node:fs'
+import {availableParallelism,loadavg} from 'node:os'
 import {dirname,join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {changedFiles,importGraph,selectSpecs} from './affectedSpecs.mjs'
 import {browserPlan,runtimeFiles} from './browserSelection.mjs'
 import {classifyRisk} from './gatePlan.mjs'
+import {queueSnapshot} from './schedule.mjs'
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..')
 
@@ -132,6 +134,29 @@ export function resolveScriptsOverride(override,scripts){
   const unknown=list.filter(name=>!scripts.has(name)||scripts.get(name)?.manual)
   if(unknown.length)throw Error(`Unknown or manual script(s) in --scripts: ${unknown.join(', ')}`)
   return list
+}
+
+export function liveMachineState(){
+  const cores=Math.max(1,availableParallelism())
+  return {queue:queueSnapshot(),loadRatio:+(loadavg()[0]/cores).toFixed(2),cores}
+}
+
+// Decides whether local execution (fast Metal GPU + 12 cores when idle) or
+// GitHub Actions offload (parallel Linux SwiftShader, 0% Mac load) is faster.
+export function recommendExecution({tier,specCount=0,scriptCount=0,guardMode='none',runMobile=false,queue={running:0,waiting:0,busyCpu:false,busyBrowser:false,hasExclusive:false},loadRatio=0}){
+  if(tier==='T0'&&guardMode==='none'&&!runMobile&&scriptCount<=1){
+    return {target:'local',reason:'T0 lightweight check — seconds locally, CI setup overhead not worth it'}
+  }
+  if(queue.hasExclusive||queue.waiting>0||queue.busyBrowser||loadRatio>=0.75){
+    return {target:'ci',reason:`local host busy (queue running=${queue.running}, waiting=${queue.waiting}, load=${loadRatio}) — CI avoids local contention`}
+  }
+  if(guardMode==='full'||runMobile||specCount>80||scriptCount>=4){
+    return {target:'ci',reason:'heavy multi-check workload — parallel GitHub Actions runners finish faster and leave Mac idle'}
+  }
+  if(guardMode==='none'&&!runMobile&&specCount<=80&&scriptCount<=2){
+    return {target:'local',reason:'idle Mac + small workload — local GPU/CPU beats CI startup overhead'}
+  }
+  return {target:'ci',reason:'offload guard/browser checks to CI so parallel agents keep the Mac free'}
 }
 
 export async function buildCiPlan({base='origin/main',maxShards=10,includeSweeps=false,scriptsOverride=null,guardOverride='auto',mobileOverride='auto',reason=''}={}){

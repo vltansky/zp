@@ -1,0 +1,94 @@
+name: Baseline QA compare
+
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Base commit SHA or ref (e.g. origin/main)
+        type: string
+        required: true
+      scripts:
+        description: Space-separated QA script names from qa/scripts.json
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: Baseline (${{ matrix.side }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        side:
+          - base
+          - head
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select ${{ matrix.side }} revision
+        id: rev
+        env:
+          SIDE: ${{ matrix.side }}
+          BASE_REF: ${{ inputs.base }}
+        run: |
+          if [ "$SIDE" = "base" ]; then
+            git fetch --no-tags origin main 2>/dev/null || true
+            git checkout --detach --force "$BASE_REF"
+          fi
+          sha=$(git rev-parse HEAD)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Comparing $SIDE at $sha"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.22.1'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Restore cached dist for ${{ steps.rev.outputs.sha }}
+        id: cache-dist
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist
+          key: zp-dist-${{ steps.rev.outputs.sha }}
+      - name: Build bundle if not cached
+        if: steps.cache-dist.outputs.cache-hit != 'true'
+        run: |
+          node node_modules/vite/bin/vite.js build
+          node build.mjs
+      - name: Save dist cache for reuse
+        if: steps.cache-dist.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist
+          key: zp-dist-${{ steps.rev.outputs.sha }}
+      - name: Run baseline scripts (${{ matrix.side }})
+        env:
+          SCRIPTS: ${{ inputs.scripts }}
+        run: |
+          touch dist/index.html dist/Zaporizhzhia.html 2>/dev/null || true
+          mkdir -p dist/qa
+          set +e
+          # shellcheck disable=SC2086
+          ZP_NO_REBUILD=1 ZP_BROWSER_LIMIT=1 ZP_HEADLESS_WORKERS=2 node qa/run.mjs --fresh $SCRIPTS
+          code=$?
+          set -e
+          echo "$code" > dist/qa/exit.txt
+          echo "${{ steps.rev.outputs.sha }}" > dist/qa/sha.txt
+      - name: Upload baseline logs
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: baseline-${{ matrix.side }}
+          path: |
+            dist/qa/*.log
+            dist/qa/summary.json
+            dist/qa/exit.txt
+            dist/qa/sha.txt
+          if-no-files-found: ignore
+          retention-days: 1

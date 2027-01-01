@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {test} from 'node:test'
-import {listSweeps,needsGuardCheck,needsMobileCheck,packShards,planSpecShards,resolveGuardMode,resolveScriptsOverride} from './ciShard.mjs'
+import {listSweeps,needsGuardCheck,needsMobileCheck,packShards,planSpecShards,recommendExecution,resolveGuardMode,resolveScriptsOverride} from './ciShard.mjs'
 
 test('packShards balances heaviest scripts across bounded buckets deterministically',()=>{
   assert.deepEqual(packShards([],6),[])
@@ -90,6 +90,18 @@ test('resolveScriptsOverride validates names and supports none',()=>{
   assert.deepEqual(resolveScriptsOverride('chatDelivery,peerCrowd,chatDelivery',scripts),['chatDelivery','peerCrowd'])
   assert.throws(()=>resolveScriptsOverride('chatDelivery,nonexistent',scripts),/Unknown or manual/)
   assert.throws(()=>resolveScriptsOverride('manualOnly',scripts),/Unknown or manual/)
+})
+
+test('recommendExecution routes idle small checks locally and busy or heavy workloads to CI',()=>{
+  const idle={running:0,waiting:0,busyCpu:false,busyBrowser:false,hasExclusive:false}
+  const busy={running:2,waiting:1,busyCpu:true,busyBrowser:false,hasExclusive:true}
+  assert.equal(recommendExecution({tier:'T0',specCount:5,scriptCount:1,guardMode:'none',runMobile:false,queue:busy,loadRatio:1.2}).target,'local')
+  assert.equal(recommendExecution({tier:'T1',specCount:12,scriptCount:1,guardMode:'none',runMobile:false,queue:idle,loadRatio:0.2}).target,'local')
+  assert.equal(recommendExecution({tier:'T1',specCount:12,scriptCount:1,guardMode:'none',runMobile:false,queue:busy,loadRatio:0.2}).target,'ci')
+  assert.equal(recommendExecution({tier:'T1',specCount:12,scriptCount:1,guardMode:'none',runMobile:false,queue:idle,loadRatio:0.9}).target,'ci')
+  assert.equal(recommendExecution({tier:'T1',specCount:300,scriptCount:1,guardMode:'none',runMobile:false,queue:idle,loadRatio:0.2}).target,'ci')
+  assert.equal(recommendExecution({tier:'T1',specCount:10,scriptCount:1,guardMode:'smoke',runMobile:false,queue:idle,loadRatio:0.2}).target,'ci')
+  assert.equal(recommendExecution({tier:'T2',specCount:10,scriptCount:1,guardMode:'full',runMobile:true,queue:idle,loadRatio:0.2}).target,'ci')
 })
 
 test('ciShard CLI prints valid JSON for --all-sweeps',()=>{

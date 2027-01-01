@@ -23,6 +23,7 @@ export const domLimit=envInt('ZP_DOM_LIMIT',cores>=8?3:2)
 // single jobs still drain all cpu slots and tree locks serialize same-worktree builds.
 export const cpuLimit=envInt('ZP_CPU_LIMIT',cores>=12&&memGiB>=32?2:1)
 export const quickLimit=envInt('ZP_QUICK_LIMIT',cores>=8?2:1)
+const exclusiveBarrierMs=envInt('ZP_EXCLUSIVE_BARRIER_MS',60_000)
 
 const root=resolve(import.meta.dirname,'..')
 const daemonSrc=join(root,'qa/scheduler/main.go')
@@ -178,7 +179,11 @@ function describe(row){
 }
 
 function blockers(job,rows){
-  const others=rows.filter(r=>r.id!==job.id&&(r.running||r.id<job.id))
+  const now=Date.now()
+  // A waiting exclusive/measured benchmark holds a drain barrier briefly so it gets
+  // a turn, then yields to unrelated work instead of starving builds for 15 minutes.
+  const staleExclusiveWaiter=r=>!r.running&&exclusiveTiming.has(r.kind)&&now-r.since>exclusiveBarrierMs
+  const others=rows.filter(r=>r.id!==job.id&&(r.running||(r.id<job.id&&!staleExclusiveWaiter(r))))
   const conflicts=[]
   if(job.kind==='quick'){
     const quicks=others.filter(r=>r.kind==='quick')
@@ -236,8 +241,25 @@ async function sqliteAcquire(kind,label,tree,limit){
 }
 
 let localChromeWaiters=0
+export function queueSnapshot(){
+  try{
+    const rows=transaction(r=>r)
+    const running=rows.filter(r=>r.running)
+    const waiting=rows.filter(r=>!r.running)
+    return {
+      running:running.length,
+      waiting:waiting.length,
+      busyCpu:running.filter(r=>cpu.has(r.kind)).length>=cpuLimit,
+      busyBrowser:running.filter(r=>chrome.has(r.kind)).length>=browserLimit,
+      hasExclusive:rows.some(r=>exclusiveTiming.has(r.kind)),
+    }
+  }catch{
+    return {running:0,waiting:0,busyCpu:false,busyBrowser:false,hasExclusive:false}
+  }
+}
+
 export async function acquire(kind,label){
-  const tree=process.cwd(),limit=Number(process.env.ZP_WAIT??900)
+  const tree=process.cwd(),limit=Number(process.env.ZP_WAIT??(exclusiveTiming.has(kind)?120:900))
   if(!Number.isFinite(limit)||limit<0)throw Error('ZP_WAIT must be nonnegative seconds')
   if(kind!=='quick'&&kind!=='dom'&&!dist.has(kind)&&!chrome.has(kind)&&!cpu.has(kind))throw Error('Unknown QA resource '+kind)
   const isChrome=chrome.has(kind)
