@@ -84,7 +84,9 @@ export function withPravdyYards(city:City):City{
   return {...city,
     buildings:[...city.buildings.filter(b=>b.id!==summerhouseOutline),shed],
     areas:[...city.areas,...gardenAreas],
-    items:[...city.items,...planted.map(p=>({type:'tree',p}))],
+    items:[...city.items,...planted.map(p=>({type:'tree',p})),
+      // Правди, 6. Під вікном праворуч від входу. Місце приблизне, джерела немає.
+      {type:'bench',p:[3.24,-155.14],angle:-.672,seat:{seats:3,backrest:true}}],
     ...city.trees&&{trees:{...city.trees,nodes:[...nodes,...planted.map(([x,z])=>{
       const id=Math.abs(Math.round(x*917+z*311))
       return [x,z,'unknown',id,7.5+id%8*.55] as [number,number,string,number,number]
