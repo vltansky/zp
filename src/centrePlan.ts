@@ -12,6 +12,8 @@ export const centres=new Map<number,readonly [start:number,fraction:number,heigh
   [300598215,[2,.253,23]],
   [112577418,[2,.58,8.6]],
   [785827982,[1,.66,8.4]],
+  [164033390,[1,.55,11.1]], // Fortechna and Serhiienka, docs/places/silpo-halls.md
+  [231018582,[2,.5,12.2]],
   [432338037,[0,.5,10.6]] // Parking side, closing edge. See docs/places/silpoKhortytske.md.
 ])
 
