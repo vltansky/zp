@@ -1,7 +1,7 @@
 import {browserTarget} from './browserTarget.mjs'
 import {wixAccount} from './account/viteAccount.mjs'
 import {districtPayload} from './districtPayload.mjs'
-import {mobileModel} from './mobileModels.mjs'
+import {compactModel,mobileModel} from './mobileModels.mjs'
 import {previewScript} from './aerialPreview.mjs'
 import {createHash} from 'node:crypto'
 import {openingCity,sharedDistricts} from './openingCity.mjs'
@@ -144,11 +144,11 @@ const packedModels={
   async load(id) {
     if (!id.endsWith('.glb')) return
     const raw = readFileSync(id)
-    const source = await cachedBuffer('glb-gz', raw, () => gzipSync(raw))
+    const source = await cachedBuffer('glb-gz-v2', raw, async () => gzipSync(await compactModel(raw)))
     const ref = this.emitFile({type:'asset', name:basename(id)+'.bin', source})
-    const packed = await cachedBuffer('glb-mobile-gz-v1', raw, async () => {
+    const packed = await cachedBuffer('glb-mobile-gz-v2', raw, async () => {
       const variant = await mobileModel(id)
-      return variant ? gzipSync(variant) : Buffer.alloc(0)
+      return variant ? gzipSync(await compactModel(variant)) : Buffer.alloc(0)
     })
     if(!packed.length||packed.length>=source.length)return 'export default import.meta.ROLLUP_FILE_URL_' + ref
     const mobile=this.emitFile({type:'asset',name:basename(id,'.glb')+'.mobile.glb.bin',source:packed})
