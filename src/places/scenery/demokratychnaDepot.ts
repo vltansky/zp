@@ -11,6 +11,18 @@ export const depotSidings:Road[]=[
 ].map(([a,start,end],i)=>({id:-31108624201-i,type:'tram',w:2.65,gauge:1524,tramPower:'no',yard:true,
   p:[at(a,start),at(a,end)]}))
 
+// The disused single track crosses the westbound lanes, then runs in the
+// median to the northern rail at the loop. The 2016 street view resolves
+// the crossing but not the switches inside the yard. Radius is estimated.
+const curve=Array.from({length:19},(_,i)=>{
+  const angle=i*Math.PI/36
+  return at(-6-24*Math.cos(angle),126+24*Math.sin(angle))
+})
+export const depotApproach:Road={
+  id:-31108624213,type:'tram',w:2.65,gauge:1524,tramPower:'no',yard:true,
+  p:[at(-30,118),...curve,at(185,150),at(242,149.7),[2775.4,-4887.25]]
+}
+
 export function withDemokratychnaDepot(city:City):City{
   if(!city.buildings.some(b=>b.id===hall&&b.p.length===12)||city.roads.some(r=>r.id===depotSidings[0].id))return city
   const buildings=city.buildings.map(b=>{
@@ -19,5 +31,5 @@ export function withDemokratychnaDepot(city:City):City{
     if(b.id===shed&&b.p.length===6)return {...b,type:'industrial',levels:1,height:4.6,roof:'flat'}
     return b
   })
-  return {...city,buildings,roads:[...city.roads,...depotSidings]}
+  return {...city,buildings,roads:[...city.roads,...depotSidings,depotApproach]}
 }
