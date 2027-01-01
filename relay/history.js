@@ -20,6 +20,16 @@ function json(body,status=200){
 const stub=env=>env.HISTORY.get(env.HISTORY.idFromName('history'))
 
 // Never rejects: a failed write loses the record, not the conversation.
+// Resolves to the deleted rows, or undefined when the history does not answer.
+export async function forget(env,op){
+  if(!env?.HISTORY)return
+  try{
+    const reply=await stub(env).fetch('https://history/',{method:'PUT',body:JSON.stringify(op)})
+    if(!reply.ok)throw new Error('status '+reply.status)
+    return (await reply.json()).rows
+  }catch(error){console.error('Chat history, deleting:',error?.message)}
+}
+
 export async function record(env,message){
   if(!env?.HISTORY)return
   try{
@@ -64,6 +74,18 @@ export class ChatHistory{
       this.sql.exec('INSERT INTO messages(at,city,room,name,nick,text,x,y,z,yaw,pitch) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
         at,city,room,name,nick??null,text,x??null,y??null,z??null,yaw??null,pitch??null)
       return json({ok:true},201)
+    }
+    if(request.method==='PUT'){
+      // Owner moderation: forget one message by id, or a player's messages (by guest name or nick).
+      const op=await request.json()
+      let rows
+      if(op.op==='delete')rows=this.sql.exec('SELECT id,at,name,nick,text FROM messages WHERE id=?',op.id).toArray()
+      else{
+        const since=op.since??0
+        rows=this.sql.exec('SELECT id,at,name,nick,text FROM messages WHERE (lower(name)=lower(?) OR lower(nick)=lower(?)) AND at>=? ORDER BY id',op.name,op.name,since).toArray()
+      }
+      for(const r of rows)this.sql.exec('DELETE FROM messages WHERE id=?',r.id)
+      return json({ok:true,rows})
     }
     // Oldest first. Pass next back as ?after= until it is null.
     const after=Math.max(0,Math.floor(Number(new URL(request.url).searchParams.get('after')))||0)

@@ -380,6 +380,15 @@ function receive(raw:string){
       if(p&&nick!==undefined&&p.nick!==nick){p.nick=nick;changed=true}
     }
     if(changed)renderPeople()
+  }else if(type==='chat-erase'){
+    const items:{name:string,text:string}[]=Array.isArray(event.items)?event.items:[]
+    const names:string[]=Array.isArray(event.names)?event.names:[]
+    const gone=(name:unknown,text:unknown)=>typeof name==='string'&&(names.includes(name)||items.some(i=>i?.name===name&&i?.text===text))
+    for(const l of [...live])if(gone(l.name,l.text)){l.row.remove();live.splice(live.indexOf(l),1)}
+    for(const row of [...document.querySelectorAll<HTMLElement>('[data-sender]')]){
+      const body=row.querySelector('bdi')
+      if(body&&gone(row.dataset.sender,body.textContent))row.remove()
+    }
   }else if(type==='chat'||type==='reject'){
     const id=Number(event.id)
     if(waiting&&id===waiting&&(type==='reject'||event.name===self)){
