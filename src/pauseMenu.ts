@@ -58,6 +58,9 @@ export const links=[
   ...policy
 ] as const
 
+// Whose game this is and on what terms. ownership.mjs says the same in the built files.
+export const ownership=`<small id="ownership">© 2026 Vlad Tansky ${tr('та учасники ZP')} · <a target="_blank" rel="noopener" href="https://github.com/vltansky/zp/blob/main/LICENSE">AGPL-3.0</a> · <a target="_blank" rel="noopener" href="https://github.com/vltansky/zp">${tr('Початковий код')}</a><br>${tr('Публікуєте змінену версію гри — відкрийте її код за тією самою ліцензією.')}</small>`
+
 // Mouse look turns 0.0034 rad per pixel at the default sensitivity.
 export const sensitivity={min:.4,max:2.5,initial:1}
 export const lookScale=(value:number)=>Math.min(sensitivity.max,Math.max(sensitivity.min,value))||sensitivity.initial
