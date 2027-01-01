@@ -497,10 +497,12 @@ function connect(){
       timer=window.setInterval(check,clockPeriod)
     }
   }
+  const flushes:(()=>void)[]=[]
   function away(){
     watch()
     deliver.together(()=>{
       lag.reset();lag.flush();play.flush();usage.flush()
+      for(const fn of flushes)fn()
       loading.leave(performance.now())
     })
   }
@@ -576,7 +578,10 @@ function connect(){
       send('zp_account',{step,way,reason})
       if(step==='fail')fault('account',undefined,'',(way+' '+reason).trim())
     },
-    match:(data:Record<string,string|number>)=>send('zp_match',data),lag,ping:check,pong,connection,
+    match:(data:Record<string,string|number>)=>send('zp_match',data),
+    perf:(data:Record<string,string|number>)=>send('zp_perf',{gpu:gpu(),...data}),
+    onFlush:(fn:()=>void)=>{flushes.push(fn)},
+    lag,ping:check,pong,connection,
     loading:stage,street:loading.street,boot:loading.boot,holding:loading.holding,navigating:loading.navigating,used:usage.used,mission:missionMeter(send),
     killed:(stage:string,seconds:number,sure:boolean,low:boolean)=>send('zp_killed',{stage,seconds,sure:Number(sure),graphics:low?'low':'normal'}),
     ready(began=0){

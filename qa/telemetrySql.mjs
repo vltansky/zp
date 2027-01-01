@@ -209,12 +209,12 @@ export function perfCheckSummary(rows){
   }
   const latest=[...byBuild.values()].filter(b=>b.playS>=60).sort((a,b)=>b.first.localeCompare(a.first))[0]?.build
   if(!latest)return []
-  const fresh=()=>({playS:0,fpsW:0,slowS:0,scriptW:0,renderW:0,drawsW:0,trisW:0,stutter:0,
+  const fresh=()=>({playS:0,fpsW:0,slowS:0,scriptW:0,renderW:0,drawsS:0,drawsW:0,trisW:0,stutter:0,
     perfS:0,p95W:0,p10W:0,gpuS:0,gpuW:0,shadowW:0,probeW:0,progW:0,heapS:0,heapW:0,webgl:0})
   const merge=(acc,r)=>{
     acc.playS+=Number(r.play_s||0);acc.fpsW+=Number(r.fps_w||0);acc.slowS+=Number(r.slow_s||0)
     acc.scriptW+=Number(r.script_w||0);acc.renderW+=Number(r.render_w||0)
-    acc.drawsW+=Number(r.draws_w||0);acc.trisW+=Number(r.tris_w||0);acc.stutter+=Number(r.stutter||0)
+    acc.drawsS+=Number(r.draws_s||0);acc.drawsW+=Number(r.draws_w||0);acc.trisW+=Number(r.tris_w||0);acc.stutter+=Number(r.stutter||0)
     acc.perfS+=Number(r.perf_s||0);acc.p95W+=Number(r.p95_w||0);acc.p10W+=Number(r.p10_w||0)
     acc.gpuS+=Number(r.gpu_s||0);acc.gpuW+=Number(r.gpu_w||0);acc.shadowW+=Number(r.shadow_w||0)
     acc.probeW+=Number(r.probe_w||0);acc.progW+=Number(r.prog_w||0)
@@ -238,9 +238,9 @@ export function perfCheckSummary(rows){
     const p95=cur.perfS>0?r1(cur.p95W/cur.perfS):null,baseP95=base.perfS>0?r1(base.p95W/base.perfS):null
     const gpuMs=cur.gpuS>0?r1(cur.gpuW/cur.gpuS):null
     const shadowMs=cur.perfS>0?r1(cur.shadowW/cur.perfS):null
-    const draws=cur.playS>0&&cur.drawsW>0?Math.round(cur.drawsW/cur.playS):null
-    const baseDraws=base.playS>0&&base.drawsW>0?Math.round(base.drawsW/base.playS):null
-    const trisK=cur.playS>0&&cur.trisW>0?Math.round(cur.trisW/cur.playS):null
+    const draws=cur.drawsS>0?Math.round(cur.drawsW/cur.drawsS):null
+    const baseDraws=base.drawsS>0?Math.round(base.drawsW/base.drawsS):null
+    const trisK=cur.drawsS>0?Math.round(cur.trisW/cur.drawsS):null
     const hitches=cur.playS>0?+(60*cur.stutter/cur.playS).toFixed(2):null
     const webgl100=cur.playS>0?+(6000*cur.webgl/cur.playS).toFixed(2):null
     const baseWebgl100=base.playS>0?+(6000*base.webgl/base.playS).toFixed(2):null
@@ -250,7 +250,7 @@ export function perfCheckSummary(rows){
       if(fps!==null&&baseFps!==null&&(fps<baseFps*.9||baseFps-fps>=3))reasons.push('fps_drop')
       if(slow!==null&&baseSlow!==null&&slow-baseSlow>=4)reasons.push('slow_up')
       if(p95!==null&&baseP95!==null&&p95>baseP95*1.2)reasons.push('p95_up')
-      if(draws!==null&&baseDraws!==null&&draws>baseDraws*1.12)reasons.push('draws_up')
+      if(draws!==null&&baseDraws!==null&&cur.drawsS>=300&&base.drawsS>=300&&draws>baseDraws*1.12)reasons.push('draws_up')
       if(webgl100!==null&&baseWebgl100!==null&&webgl100>Math.max(1,baseWebgl100*1.5))reasons.push('webgl_up')
     }
     const improved=!lowSample&&!reasons.length&&((fps!==null&&baseFps!==null&&fps-baseFps>=2)||(slow!==null&&baseSlow!==null&&baseSlow-slow>=3))
@@ -367,6 +367,7 @@ LIMIT 120`},
   sumIf(${rows}*${play('slow_s')},${is('zp_play')} AND ${play('fps')} > 0) AS slow_s,
   sumIf(${rows}*${play('seconds')}*${play('script_ms')},${is('zp_play')} AND ${play('fps')} > 0) AS script_w,
   sumIf(${rows}*${play('seconds')}*${play('render_ms')},${is('zp_play')} AND ${play('fps')} > 0) AS render_w,
+  sumIf(${rows}*${play('seconds')},${is('zp_play')} AND ${play('draws')} > 0) AS draws_s,
   sumIf(${rows}*${play('seconds')}*${play('draws')},${is('zp_play')} AND ${play('draws')} > 0) AS draws_w,
   sumIf(${rows}*${play('seconds')}*${play('tris_k')},${is('zp_play')} AND ${play('tris_k')} > 0) AS tris_w,
   sumIf(${rows}*${play('stutter_n')},${is('zp_play')} AND ${play('fps')} > 0) AS stutter,

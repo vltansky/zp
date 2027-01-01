@@ -176,6 +176,7 @@ export class Atmosphere {
   private actorsShown=false
   private lastBreeze=0
   private shadowCache=new ShadowCache()
+  takeShadowMs(){return this.shadowCache.takeMs()}
   private readonly maxShadowMapSize:number
   headlights=new T.SpotLight(0xffefdb,0,dipped.reach,dipped.angle,dipped.penumbra,dipped.decay)
   lights=Array.from({length:4},()=>new T.PointLight(0xffc074,0,20,1.72))
@@ -406,12 +407,13 @@ export class Atmosphere {
     // follow the breeze at a lower cadence than the actors.
     const sway=breeze&&!this.reduced&&t-this.lastBreeze>=.125
     const moved=nearRevision!==this.nearShadowRevision||x!==target.x||y!==target.y||z!==target.z
+    this.shadowCache.gradualNear=!this.steady
     this.shadowCache.nearRevision=nearRevision
     if(moved)this.shadowCache.dirty=true
     if(moved||sway){this.shadowCache.stirred=true;this.lastBreeze=t}
     // Reduced mode must not skip actor frames either: the car moves every
     // frame, and a shadow one step behind it flickers at driving speed.
-    if(actorVisible||this.actorsShown||moved||sway)
+    if(actorVisible||this.actorsShown||moved||sway||this.shadowCache.pending)
       this.sun.shadow.needsUpdate=this.sun.castShadow&&(this.light>0||!this.sun.shadow.map)
     this.actorsShown=actorVisible
     this.shadowRevision=streamRevision

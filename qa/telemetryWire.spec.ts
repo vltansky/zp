@@ -50,10 +50,10 @@ test('a point keeps known fields in their columns and marks the kind of traffic'
   assert.deepEqual([perfPoint.tier,perfPoint.dt_p95_ms,perfPoint.gpu_ms,perfPoint.shadow_ms,perfPoint.stutter_500,perfPoint.weight],['light',32.4,14.1,1.2,1,4])
   assert.equal(read('zp_perf',decode(body('zp_perf',{tier:'bogus'}))![0]).tier,'other')
   const diff=perfCheckSummary([
-    {build:'new1',os:'android',gpu:'mali',last_seen:'2027-01-02 01:00:00',play_s:600,fps_w:600*18,slow_s:360,draws_w:600*420,perf_s:600,p95_w:600*70,webgl:0},
-    {build:'old1',os:'android',gpu:'mali',last_seen:'2027-01-02 00:00:00',play_s:600,fps_w:600*28,slow_s:180,draws_w:600*320,perf_s:600,p95_w:600*45,webgl:0},
-    {build:'new1',os:'win',gpu:'intel',last_seen:'2027-01-02 01:00:00',play_s:600,fps_w:600*36,slow_s:90,draws_w:600*300,perf_s:600,p95_w:600*28,webgl:0},
-    {build:'old1',os:'win',gpu:'intel',last_seen:'2027-01-02 00:00:00',play_s:600,fps_w:600*24,slow_s:240,draws_w:600*310,perf_s:600,p95_w:600*42,webgl:0},
+    {build:'new1',os:'android',gpu:'mali',last_seen:'2027-01-02 01:00:00',play_s:600,fps_w:600*18,slow_s:360,draws_s:600,draws_w:600*420,perf_s:600,p95_w:600*70,webgl:0},
+    {build:'old1',os:'android',gpu:'mali',last_seen:'2027-01-02 00:00:00',play_s:600,fps_w:600*28,slow_s:180,draws_s:600,draws_w:600*320,perf_s:600,p95_w:600*45,webgl:0},
+    {build:'new1',os:'win',gpu:'intel',last_seen:'2027-01-02 01:00:00',play_s:600,fps_w:600*36,slow_s:90,draws_s:600,draws_w:600*300,perf_s:600,p95_w:600*28,webgl:0},
+    {build:'old1',os:'win',gpu:'intel',last_seen:'2027-01-02 00:00:00',play_s:600,fps_w:600*24,slow_s:240,draws_s:0,draws_w:0,perf_s:600,p95_w:600*42,webgl:0},
   ])
   assert.match(diff[0].status,/^REGRESSION:.*fps_drop.*slow_up.*p95_up.*draws_up/)
   assert.equal(diff[1].status,'IMPROVED')

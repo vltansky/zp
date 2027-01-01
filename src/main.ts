@@ -56,6 +56,7 @@ import {directStart,firstVisit,openingId,menu,menuReady} from './menu.ts'
 import {FrameBudget,presentationRatio,ProMotionPacer,RetinaBudget} from './frameBudget.ts'
 import {applyGpuTier} from './gpuTier.ts'
 import {applyAdaptiveLoad} from './adaptiveLoad.ts'
+import {connectPerf} from './perfMonitor.ts'
 import {lawns} from './lawns.ts'
 import {litter} from './litter.ts'
 import {prepareAerial,preloadAerial} from './aerial.ts'
@@ -241,8 +242,7 @@ async function start(){
     const pv=renderer.getContext().getExtension('WEBGL_provoking_vertex')
     pv?.provokingVertexWEBGL(pv.FIRST_VERTEX_CONVENTION_WEBGL)
   }
-  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
-  filmCurve(renderer)
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;filmCurve(renderer)
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.065,1580)
   // The scene stays at the origin. An automatic matrix here would make Three
   // multiply the world matrix of every object again on every frame.
@@ -265,7 +265,7 @@ async function start(){
   const pacer=new ProMotionPacer()
   const glInfo=glContext.getExtension('WEBGL_debug_renderer_info')
   const rendererName=glInfo?String(glContext.getParameter(glInfo.UNMASKED_RENDERER_WEBGL)??''):''
-  applyGpuTier(rendererName,device.mobile,!params.has('qa')&&!params.has('graphics'),!!drive?.player.drive||flying,{sky,budget,scene,district})
+  const gpuTier=applyGpuTier(rendererName,device.mobile,!params.has('qa')&&!params.has('graphics'),!!drive?.player.drive||flying,{sky,budget,scene,district})
   // A hidden tab may receive no animation callbacks until it resumes.
   document.addEventListener('visibilitychange',()=>{budget.pause();pacer.pause()})
   // Three downsamples larger images on upload, e.g. the 4096 sky on a phone.
@@ -521,6 +521,7 @@ async function start(){
   const fineCrowns=device.mobile?undefined:new FineCrowns()
   if(fineCrowns)scene.add(fineCrowns.group)
   const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[bodyGroup,armsGroup,drink.group,garageFleet.car,birds.group,sky.drops,fleetGroup,passersGroup,troupes,grass.mesh,rubbish.mesh,tracks.mesh,effects.mesh,...(fluff?[fluff.group]:[]),...(fineCrowns?[fineCrowns.group]:[])],vehicleGlass,displays)
+  const perf=connectPerf(telemetry,renderer,gpuTier,()=>sky.takeShadowMs(),()=>glazing.takeProbeMs())
   const frameCabin=cabinView(garageFleet.choices,glazing.road,still,renderer)
   if(pedestrian)frameCabin.hands(pedestrian)
   reflectCars(glazing.road)
@@ -1163,11 +1164,11 @@ async function start(){
       else if(!followTram(p,trams.trams))ui.mode()
       else if(p.trip.tram.passenger)ui.checkExit()
     }
-    const qualityPreset=(['low','medium','high'] as const)[sky.quality??1]
-    telemetry?.frame(elapsed,frames>=opens&&!menu.open&&!ui.paused&&!document.hidden&&!referenceCapture,
-      Math.hypot(p.x-x,p.z-z),p.trip||vessels.active?'ride':p.drive?'drive':'walk',
+    const qualityPreset=(['low','medium','high'] as const)[sky.quality??1],playView=budget.reduced?'reduced':qualityPreset,playing=frames>=opens&&!menu.open&&!ui.paused&&!document.hidden&&!referenceCapture
+    telemetry?.frame(elapsed,playing,Math.hypot(p.x-x,p.z-z),p.trip||vessels.active?'ride':p.drive?'drive':'walk',
       p.trip?p.trip.tram?'tram':'bus':vessels.active??(p.drive?garageFleet.choices[p.model]?.name:'foot'),
-      budget.reduced?'reduced':qualityPreset,{script,steps:budget.steps,render:renderSec,draws:stats.draws,tris:stats.triangles,preset:qualityPreset})
+      playView,{script,steps:budget.steps,render:renderSec,draws:stats.draws,tris:stats.triangles,preset:qualityPreset})
+    perf.frame(elapsed,playing,qualityPreset,playView,stats.draws,stats.triangles)
     // Keep the same phase clock when traffic is disabled. Paused and
     // reference frames remain frozen, including newly streamed signals.
     // The clock uses real elapsed time, not the 0.1 s physics clamp, so slow
@@ -1346,14 +1347,9 @@ async function start(){
       ambient.color.lerp(pulse.colour,pulse.strength*.41)
       ambient.intensity+=pulse.strength*.58
     }
-    const drawStart=performance.now()
-    try{
-      draw(frames>=2&&!turnCompiling&&district.queue.length<=10&&!ui.paused&&!document.hidden?prepareTurn:undefined,temporalFrame)
-    }finally{
-      renderSec=(performance.now()-drawStart)/1000
-      restoreLight?.()
-      if(pulse?.strength){ambient.color.copy(ambientBefore);ambient.intensity=power}
-    }
+    const drawStart=performance.now();perf.beginDraw()
+    try{draw(frames>=2&&!turnCompiling&&district.queue.length<=10&&!ui.paused&&!document.hidden?prepareTurn:undefined,temporalFrame)}
+    finally{perf.endDraw();renderSec=(performance.now()-drawStart)/1000;restoreLight?.();if(pulse?.strength){ambient.color.copy(ambientBefore);ambient.intensity=power}}
     const spent=performance.now()-frameStart
     script=spent/1000
     if(active&&frames>=opens)pacer.record(spent,elapsed*1000)
