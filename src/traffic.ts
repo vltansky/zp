@@ -22,7 +22,7 @@ import {longBody,coachDiscs,coachRadius,shuttleDiscs,shuttleRadius,trolleyDiscs,
 import {awake,bustle,outdoors} from './bustle.ts'
 import {device} from './deviceProfile.ts'
 import {choose,danger,reaction,type Dodge,type Threat} from './dodge.ts'
-import {bold,calm,linesOf,weave,type Neighbour,type Weave} from './boldVans.ts'
+import {bold,calm,linesOf,pace as vanPace,weave,type Neighbour,type Weave} from './boldVans.ts'
 
 // Subdividing a bend must not re-roll traffic on every subsequent street.
 // Keep the original spacing trials in source order, then project successful
@@ -98,8 +98,9 @@ export type Motorist=Start&Body&{
   knock?:Knock
   // A car in a chase: runs the lights along the crown of the road. `pace` is
   // its top speed. Others pull over for it by `drift` metres to the right.
-  // `way` names the streets it takes, in order, each once.
-  dash?:{pace:number;siren?:boolean;way?:readonly string[]}
+  // `way` names the streets it takes, in order, each once. A racer picks gaps
+  // between the lines itself and nobody pulls over for it.
+  dash?:{pace:number;siren?:boolean;way?:readonly string[];racer?:boolean}
   drift?:number
   // Getting out of the way of a player's car, see dodge.ts. `startled` lasts a
   // moment: the horn and the flashed headlamps.
@@ -197,8 +198,9 @@ function exit(lane:Lane,seed:number,service?:Service,way?:readonly string[]){
   if(service)return through(lane,service)
   if(way){
     // Turn off at the first corner with the next street, else keep straight.
-    const i=way.indexOf(lane.road.name??'')
-    return i>=0&&lane.next.find(l=>l.road.name===way[i+1])||lane.next[0]
+    // After the last one there is no next: unnamed links must not match it.
+    const i=way.indexOf(lane.road.name??''),then=i>=0?way[i+1]:undefined
+    return then&&lane.next.find(l=>l.road.name===then)||lane.next[0]
   }
   const preferred=lane.next[0],other=lane.next[1]
   // Branch occasionally at a genuine junction. A fixed choice per car
@@ -924,14 +926,14 @@ export class Traffic {
   }
   // Put a chase car on the lane nearest to a point, or undefined when none is
   // free there. The farthest ordinary car makes room for it.
-  dash(x:number,z:number,u:number,v:number,pace:number,shape:number,paint:number,seed:number,way?:readonly string[]){
+  dash(x:number,z:number,u:number,v:number,pace:number,shape:number,paint:number,seed:number,way?:readonly string[],racer?:boolean){
     let best=30,found:Motorist|undefined
     for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const {lane,at} of this.bins.get(key(Math.floor(x/size)+i,Math.floor(z/size)+j))??[]){
       const on=clamp(at+(x-lane.a[0]-lane.u*at)*lane.u+(z-lane.a[1]-lane.v*at)*lane.v,0,lane.len)
       const pt=position(lane,on,seed),d=Math.hypot(pt.x-x,pt.z-z)
       if(d>=best||lane.u*u+lane.v*v<.5)continue
       best=d
-      found=motorist({lane,at:on,seed,...pt,u:lane.u,v:lane.v,speed:0,cruise:1,exit:exit(lane,seed,undefined,way),paint,shape,metres:0,braking:false,dash:{pace,way}})
+      found=motorist({lane,at:on,seed,...pt,u:lane.u,v:lane.v,speed:0,cruise:1,exit:exit(lane,seed,undefined,way),paint,shape,metres:0,braking:false,dash:{pace,way,racer}})
     }
     if(!found)return
     const car=found
@@ -1073,11 +1075,11 @@ export class Traffic {
   private wide(c:Motorist,lines:number,reach:number){
     let l=c.lane,d=-c.at
     for(let hop=0;d<reach&&hop<24;hop++){
-      if(l.merge||median(l)||linesOf(l.road)?.length!==lines||
+      if(l.merge||median(l)||linesOf(l.road)?.length!==lines||!c.dash&&(
         Math.abs(lateral(l,c.seed,c.service)-busOffset(l))>.01||
-        Math.abs(lateral(l,c.seed,c.service,l.len)-busOffset(l,l.len))>.01)return Math.max(0,d)
+        Math.abs(lateral(l,c.seed,c.service,l.len)-busOffset(l,l.len))>.01))return Math.max(0,d)
       d+=l.len
-      const next=l===c.lane?c.exit:exit(l,c.seed,c.service)
+      const next=l===c.lane?c.exit:exit(l,c.seed,c.service,c.dash?.way)
       if(l.u*next.u+l.v*next.v<.9)return Math.max(0,d)
       l=next
     }
@@ -1098,15 +1100,17 @@ export class Traffic {
       const rival=({x,z,yaw,speed=0}:Pick<Observer,'x'|'z'|'yaw'|'speed'>)=>{
         const dx=x-c.x,dz=z-c.z,along=dx*c.u+dz*c.v,facing=Math.sin(yaw)*c.u-Math.cos(yaw)*c.v
         if(along>-75&&along<110&&Math.abs(dx*c.v-dz*c.u)<14&&facing>.7)
-          around.push({along,side:off(x,z,c.lane),speed:speed*facing,long:2.2,wide:1,player:true})
+          around.push({along,side:off(x,z,c.lane),speed:speed*facing,long:2.2,wide:1,player:!c.dash})
       }
       if(p.drive&&!p.ghost&&!p.trip&&!p.belowStreet&&!this.apart(c,p.y))rival(p)
       for(const g of this.guests)if(g.drive&&!this.apart(c,g.y))rival(g)
       const lines=linesOf(c.lane.road),room=lines?this.wide(c,lines.length,Math.max(45,c.speed*2.6+15)):0
       // Straight through a reserved junction nobody changes lines for a better one.
       if(junctionDistance(c)<28)w.keep=Math.max(w.keep,now+.5)
-      weave(w,{own:off(c.x,c.z,c.lane),speed:c.speed,long:discs[discs.length-1]+radius(c),wide:radius(c),limit:c.lane.limit},
-        around,room>18?lines:undefined,berth<Infinity||room<Infinity,now)
+      weave(w,{own:off(c.x,c.z,c.lane),speed:c.speed,long:discs[discs.length-1]+radius(c),wide:radius(c),limit:c.dash?c.dash.pace/vanPace:c.lane.limit},
+        around,room>18?lines:undefined,berth<Infinity||room<Infinity&&!c.dash,now)
+      // A racer changes its mind sooner than a bus driver.
+      if(c.dash)w.keep=Math.min(w.keep,now+.7)
     }
     if(now<w.honk)c.startled=true
     else if(!c.dodge)c.startled=false
@@ -1182,7 +1186,7 @@ export class Traffic {
     for(let i=0;i<cars.length;i++){
       const c=cars[i]
       replan(c,paths,spans,corners,i,this.planned[i])
-      if(c.dash)chase.push(c)
+      if(c.dash&&!c.dash.racer)chase.push(c)
     }
     this.threaten(p)
     const now=this.wave+this.clock
@@ -1195,7 +1199,8 @@ export class Traffic {
       if(berth===0){c.speed=0;c.braking=true;c.waiting=undefined;c.stalled=false;continue}
       if((this.threats.length||c.dodge)&&!c.dash)this.avoid(c,now)
       const dodge=c.dodge&&now>=c.dodge.act?c.dodge:undefined,way=dodge?.way
-      const rude=bold(c.service)&&!chase.length?this.barge(c,now,p,berth):undefined,path=way??rude?.way
+      const rude=bold(c.service)&&!chase.length?this.barge(c,now,p,berth):undefined
+      const path=way??(c.dash?.racer?this.barge(c,now,p,berth):rude)?.way
       if(chase.length||c.drift||path!==undefined){
         const usual=path===undefined?0:lateral(c.lane,c.seed,c.service,c.at)
         const drift=path===undefined?sidestep(c,chase,p,cars):path-usual,step=dt*(c.dash?5.5:way!==undefined?4.6:rude?Math.min(3.4,c.speed*.45):1.9)
@@ -1393,7 +1398,7 @@ export class Traffic {
       const hardest=slot===line?firm:brake
       if(hard<c.speed)c.speed=Math.max(hard,c.speed-dt*brake*1.75)
       else if(slot===line&&need>brake&&need<=firm)c.speed-=dt*need
-      else c.speed+=Math.max(-dt*brake,Math.min(dt*(c.dash?6.5:evading?4.2:rude?3.6:2.34),target-c.speed))
+      else c.speed+=Math.max(-dt*brake,Math.min(dt*(c.dash?.racer?10:c.dash?6.5:evading?4.2:rude?3.6:2.34),target-c.speed))
       c.gated=junctionDistance(c)<28&&!junctionCommitted(c)?c.gated??this.wave+this.clock:undefined
       // Freezing at a line that appeared too late looked like a stutter. Red
       // lights and the Sich ring, too narrow for a bus and a car, still hold.

@@ -20,7 +20,8 @@ export const calm=(way?:number):Weave=>({way,next:0,spare:0,keep:0,want:undefine
 export type Neighbour={along:number;side:number;speed:number;long:number;wide:number;player?:boolean}
 type Van={own:number;speed:number;long:number;wide:number;limit:number}
 
-const pace=1.32,topPace=1.85
+export const pace=1.32
+const topPace=1.85
 // Metres left between bumpers when squeezing in, and seconds of closing speed.
 const squeeze=1.1,margin=.55
 const think=.3

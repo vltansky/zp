@@ -8,7 +8,7 @@ import type {Place,Point} from '../types.ts'
 // Raw axes from Controls while a game has the controls. `keys` are held codes.
 export interface Operator{(input:{f:number;s:number;lift:number;act:boolean;keys:ReadonlySet<string>}):void}
 
-export type Kind='race'|'delivery'|'valet'|'crane'|'kiosk'|'chase'|'shift'|'search'
+export type Kind='race'|'delivery'|'valet'|'crane'|'kiosk'|'chase'|'shift'|'search'|'duel'
 
 // One frame of input for a game that takes the controls away from the
 // player. x is right, y is forward, both -1..1. `act` is true only on the

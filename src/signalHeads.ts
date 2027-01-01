@@ -3,7 +3,7 @@ import {slope} from './groundShade.ts'
 import {nightPower} from './lampGlow.ts'
 import {damp} from './wetness.ts'
 import {detailFrame,round} from './detailPlay.ts'
-import {amberEnd,greenEnd,period,readyAt,type Approach} from './signalPlan.ts'
+import {amberEnd,greenEnd,greenWave,period,readyAt,waveGreen,waveRed,type Approach} from './signalPlan.ts'
 import type {Batch} from './street.ts'
 import type {Elevation,Point} from './types.ts'
 
@@ -13,14 +13,14 @@ export const signalTime={value:0}
 // One draw per page, independent of the number of active directions.
 // The instance colour stores phase offset and lens index as linear data.
 export const lensMaterial=new T.ShaderMaterial({
-  uniforms:{clock:signalTime,nightPower,damp},
+  uniforms:{clock:signalTime,greenWave,nightPower,damp},
   // Preserve the surface mask for wet-road shading. The streak adds light
   // with zero source alpha, while the lenses still cover their housings.
   blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
   blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,
   transparent:true,depthWrite:false,
   vertexShader:`
-    uniform float clock,nightPower,damp;
+    uniform float clock,greenWave,nightPower,damp;
     varying vec2 lens;
     varying vec3 tint;
     varying float lit;
@@ -28,6 +28,7 @@ export const lensMaterial=new T.ShaderMaterial({
     void main(){
       vec4 pos=modelViewMatrix*instanceMatrix*vec4(position,1.);
       float t=mod(clock+instanceColor.x,${period}.);
+      if(greenWave>.5&&instanceColor.x>=${period}.)t=instanceColor.x<${2*period}.?${waveGreen}.:${waveRed}.;
       float index=instanceColor.y;
       bool red=t>=${amberEnd}.;
       bool green=t<${greenEnd}.;

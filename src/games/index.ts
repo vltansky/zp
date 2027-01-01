@@ -21,7 +21,7 @@ const taxi:Job={id:'taxi',kind:'taxi',level:0,title:tr('Таксі')}
 const load:{[k in Kind]:()=>Promise<{game:Game}>}={
   race:()=>import('./raceRun.ts'),delivery:()=>import('./deliveryRun.ts'),valet:()=>import('./valetRun.ts'),
   crane:()=>import('./craneRun.ts'),kiosk:()=>import('./kioskRun.ts'),chase:()=>import('./chaseRun.ts'),
-  shift:()=>import('./shiftRun.ts'),search:()=>import('./searchRun.ts')
+  shift:()=>import('./shiftRun.ts'),search:()=>import('./searchRun.ts'),duel:()=>import('./duelRun.ts')
 }
 const cup={season:tr('Міські перегони'),title:tr('Кубок Запоріжжя'),lead:tr('Дві траси, три суперники. Фінішуйте на подіумі, щоб відкрити фінал.'),done:tr('Кубок ваш! Побийте власні рекорди на кожній трасі.')}
 const stars=(n:number)=>'<span class="stars" role="img" aria-label="'+n+' '+tr('з 3 зірок')+'">'+'★'.repeat(n)+'<i>'+'★'.repeat(3-n)+'</i></span>'
@@ -160,7 +160,7 @@ export function createDesk(stage:Stage){
     stop()
     try{
       priorSport=stage.player.sport
-      stage.player.sport=m.kind==='race'||m.kind==='taxi'
+      stage.player.sport=m.kind==='race'||m.kind==='duel'||m.kind==='taxi'
       const play=game.create(stage,m.level)
       run={mission:m,game,play,hud:gameHud(stage.root,play,game.help(stage.touch,m.level),stage.touch,pause,play.restart?restart:undefined)}
       document.body.classList.add('gaming');document.body.classList.toggle('operating',play.captures)
