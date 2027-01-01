@@ -22,9 +22,14 @@ const apron:Area={type:'parking',p:[shops(-33,6),shops(1,6),shops(1,19),shops(-3
 export function withCharivnaParking(city:City):City{
   const stripIndex=city.areas.findIndex(a=>a.type==='parking'&&!a.parking&&a.p[0]?.[0]===8378.53&&a.p[0][1]===1185.02)
   const add=city.roads.some(r=>r.id===1095905039)&&!city.areas.some(a=>a.parking?.id===apron.parking!.id)
-  if(stripIndex<0&&!add)return city
+  // At No. 62 the mapped access stops short of the wash bays.
+  const wash=city.roads.some(r=>r.id===476436606)&&!city.areas.some(a=>a.id===-476436607)
+    ?city.buildings.find(b=>b.id===476436607):undefined
+  if(stripIndex<0&&!add&&!wash)return city
   const areas=city.areas.slice()
   if(stripIndex>=0)areas[stripIndex]={...areas[stripIndex],parking:strip}
   if(add)areas.push(apron)
+  if(wash)areas.push({id:-wash.id,type:'pedestrian',use:'forecourt',surface:'asphalt',
+    p:[wash.p[0],wash.p[1],[8582.16,1050.16],[8551.87,1071.07]]})
   return {...city,areas}
 }
