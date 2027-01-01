@@ -60,6 +60,23 @@ export const place:Place={name:'sobornyi-september',buildings:[
   })],
   // 50, Voli. Sign on the corner of the brick branch.
   [353774274,wall(0,3,(f,grade)=>atm(f,21.75,grade(21.75)+2.86))],
+  // The 2016 view from the stop shows the other end of Intrade. The pink
+  // panels cover the upper storeys, leaving the small shop entrances below.
+  [1350643077,{facade:({b,building,y,top})=>{
+    const p=building.p,h=top-y-3.8
+    if(p.length!==4||h<=0)return false
+    for(const i of [1,2]){
+      const f=new Face(p[i],p[i-1],b),w=f.length
+      const span=i===1?w*.64:w*.53,x=i===1?span/2:w-span/2
+      f.box(w/2,y+3.5,w,h,.27,.3,0x34373b)
+      for(let u=1;u<w;u+=1.8)if(Math.abs(u-x)>span/2)
+        f.box(u,y+3.5,.17,h,.44,.17,0xb7b9b9)
+      // Extend to the outer corner so the upper windows cannot show through the joint.
+      f.box(x+(i===1?-.23:.23),y+3.5,span+.46,h,.48,.24,0xc45881)
+      f.text('ФОКСТРОТ',x,y+3.5+h*.33,Math.min(2.4,h*.34),.49,0xfff3e9,true)
+    }
+    return false
+  }}],
   // 60, Intrade. The athletic club wraps the tall glazed corner.
   [52500705,wall(2,1,(f,grade,previous)=>{
     const y=grade(8)

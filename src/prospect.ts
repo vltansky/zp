@@ -206,8 +206,6 @@ function factory(f:Face,y:number,top:number,tall:boolean,lod:Lod){
   f.box(m,y+3,9.6,.5,1.9,2,0x64747b,true)
 }
 
-// The five white slab edges sit behind paired brick piers. The dark
-// infill represents the earlier occupied building before glazing was lost.
 // Соборний, 111. Continuous dark spandrels with slender aluminium mullions.
 // Only the street elevation is visible in 2016. Keep the short returns solid.
 function yuvileinyi(f:Face,y:number,top:number,lod:Lod){
