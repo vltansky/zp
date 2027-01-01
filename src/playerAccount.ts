@@ -394,7 +394,7 @@ function setup(){
       ${hostedAccounts?`
       <div data-wix-social>
         <a data-social-login="google" href="${wixSocialUrl('google').replaceAll('&','&amp;')}">${tr('Увійти через Google')}</a>
-        <a data-social-login href="${wixSocialUrl('facebook').replaceAll('&','&amp;')}">${tr('Увійти через Facebook')}</a>
+        <a data-social-login="facebook" href="${wixSocialUrl('facebook').replaceAll('&','&amp;')}">${tr('Увійти через Facebook')}</a>
       </div>
       <details data-email-options>
         <summary>${tr('Увійти за електронною поштою')}</summary>

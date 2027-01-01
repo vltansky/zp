@@ -86,6 +86,15 @@ await withBrowser(async browser=>{
     const {page,errors}=await open(null,{width:390,height:780},'x','')
     await page.evaluate(()=>window.account('vip'))
     await page.waitForSelector('[data-guest]')
+    for(const provider of ['google','facebook']){
+      const way=await page.evaluate(id=>{
+        const link=document.querySelector('[data-wix-social] a[href*="idp='+id+'"]')
+        link.addEventListener('click',event=>event.preventDefault(),{once:true})
+        link.click()
+        return sessionStorage.getItem('zp-account-way')
+      },provider)
+      assert.equal(way,provider)
+    }
     await page.evaluate(()=>document.querySelector('[data-wix-email]').dispatchEvent(new Event('submit',{cancelable:true})))
     assert.equal(await page.evaluate(()=>sessionStorage.getItem('zp-account-way')),'email')
     assert.match(await page.innerText('[data-vip-intro]'),/4 години VIP.*за 10 друзів.*Threads/s)
