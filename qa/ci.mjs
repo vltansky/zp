@@ -58,12 +58,10 @@ const branch=(git('rev-parse','--abbrev-ref','HEAD')||'head').replace(/^t3\//,''
 
 const plan=await buildCiPlan({base,maxShards:10,includeSweeps,scriptsOverride,guardOverride,mobileOverride,reason})
 const route=recommendExecution({...plan,...liveMachineState()})
-// Scoped runs dispatch explicitly via workflow_dispatch on qa-scoped/* so push on qa/**
-// does not double-trigger a second un-scoped run.
-const useDispatch=plan.scoped||base!=='origin/main'
-const remoteBranch=useDispatch
-  ?`qa-scoped/${branch}-${short}`
-  :`qa/${branch}-${short}${includeSweeps?'-sweeps':''}`
+// Always dispatch via workflow_dispatch on qa-scoped/* so gh workflow run returns
+// the exact run URL directly (0 gh run list polling calls) and never double-triggers
+// push on qa/**.
+const remoteBranch=`qa-scoped/${branch}-${short}${includeSweeps?'-sweeps':''}`
 
 const runners=plan.specShards.length+plan.guardParts.length+(plan.runMobile?4:0)+plan.shards.length
 console.log(
@@ -94,7 +92,7 @@ if(autoRoute&&route.target==='local'){
   process.exit(0)
 }
 if(dry){
-  console.log(`qa:ci: dry run — would push ${short} to origin/${remoteBranch}${useDispatch?' and dispatch qa-branch.yml':''}`)
+  console.log(`qa:ci: dry run — would push ${short} to origin/${remoteBranch} and dispatch qa-branch.yml`)
   process.exit(0)
 }
 if(plan.tier==='T0'&&!plan.hasShards&&!plan.runSpecs&&!plan.runGuard&&!plan.runMobile){
@@ -118,24 +116,21 @@ try{
   execFileSync('git',['push','--force','origin',`HEAD:refs/heads/${remoteBranch}`],{cwd:root,stdio:'inherit'})
   pushed=true
 
-  let dispatchOutput=''
-  if(useDispatch){
-    const dispatchArgs=[
-      'workflow','run','qa-branch.yml','--ref',remoteBranch,
-      '-f',`base=${base}`,
-      '-f',`include_sweeps=${includeSweeps?'true':'false'}`,
-      '-f',`scripts=${scriptsOverride??''}`,
-      '-f',`guard=${guardOverride}`,
-      '-f',`mobile=${mobileOverride}`,
-      '-f',`reason=${reason}`,
-    ]
-    console.log(`qa:ci: dispatching qa-branch.yml on ${remoteBranch}`)
-    const dispatched=spawnSync('gh',dispatchArgs,{cwd:root,encoding:'utf8'})
-    if(dispatched.stdout)process.stdout.write(dispatched.stdout)
-    if(dispatched.stderr)process.stderr.write(dispatched.stderr)
-    if(dispatched.status!==0)process.exit(dispatched.status??1)
-    dispatchOutput=`${dispatched.stdout||''}\n${dispatched.stderr||''}`
-  }
+  const dispatchArgs=[
+    'workflow','run','qa-branch.yml','--ref',remoteBranch,
+    '-f',`base=${base}`,
+    '-f',`include_sweeps=${includeSweeps?'true':'false'}`,
+    '-f',`scripts=${scriptsOverride??''}`,
+    '-f',`guard=${guardOverride}`,
+    '-f',`mobile=${mobileOverride}`,
+    '-f',`reason=${reason}`,
+  ]
+  console.log(`qa:ci: dispatching qa-branch.yml on ${remoteBranch}`)
+  const dispatched=spawnSync('gh',dispatchArgs,{cwd:root,encoding:'utf8'})
+  if(dispatched.stdout)process.stdout.write(dispatched.stdout)
+  if(dispatched.stderr)process.stderr.write(dispatched.stderr)
+  if(dispatched.status!==0)process.exit(dispatched.status??1)
+  const dispatchOutput=`${dispatched.stdout||''}\n${dispatched.stderr||''}`
 
   const {run,keepBranch,error}=await discoverWorkflowRun({
     workflow:'qa-branch.yml',remoteBranch,sha,cwd:root,prefix:'qa:ci',initialOutput:dispatchOutput,
@@ -154,7 +149,7 @@ try{
       console.log(`qa:ci: --no-watch set; delete origin/${remoteBranch} after it finishes.`)
       process.exit(0)
     }
-    const {code,rateLimited}=await watchWorkflowRun(run.databaseId,{cwd:root,prefix:'qa:ci',exitStatus:true,intervalSec:30})
+    const {code,rateLimited,jobs}=await watchWorkflowRun(run.databaseId,{cwd:root,prefix:'qa:ci',exitStatus:true,intervalSec:30})
     if(rateLimited){
       keepOnError=true
       console.error(`qa:ci: gh run watch stopped due to GitHub API rate limit (${run.url}). Kept origin/${remoteBranch}; check run status manually and delete the branch afterward.`)
@@ -167,7 +162,7 @@ try{
       // Check latest completed qa-sweeps.yml on main so agents spot pre-existing
       // main failures immediately instead of repeating redundant local baselines.
       try{
-        const thisJobs=JSON.parse(execFileSync('gh',['run','view',String(run.databaseId),'--json','jobs'],{cwd:root,encoding:'utf8'})).jobs??[]
+        const thisJobs=jobs??JSON.parse(execFileSync('gh',['run','view',String(run.databaseId),'--json','jobs'],{cwd:root,encoding:'utf8'})).jobs??[]
         const failedJobs=thisJobs.filter(j=>j.conclusion==='failure').map(j=>j.name)
         const mainRuns=JSON.parse(execFileSync('gh',['run','list','--workflow','qa-sweeps.yml','--branch','main','--status','completed','--limit','1','--json','databaseId,url,conclusion'],{cwd:root,encoding:'utf8'}))
         if(mainRuns[0]?.conclusion==='failure'){

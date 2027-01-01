@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {test} from 'node:test'
-import {discoverWorkflowRun,isRateLimitError,parseRunUrl,watchWorkflowRun} from './ghWatch.mjs'
+import {discoverWorkflowRun,isRateLimitError,parseGitHubRepo,parseRunUrl,watchWorkflowRun} from './ghWatch.mjs'
 
-test('parseRunUrl extracts run id directly from gh workflow run output',()=>{
+test('parseRunUrl and parseGitHubRepo extract ids and slugs cleanly',()=>{
   const out='✓ Created workflow_dispatch event for qa-branch.yml\nhttps://github.com/vltansky/zp/actions/runs/53199843472\n'
   assert.deepEqual(parseRunUrl(out),{databaseId:53199843472,url:'https://github.com/vltansky/zp/actions/runs/53199843472'})
   assert.equal(parseRunUrl('no url here'),null)
+  assert.equal(parseGitHubRepo('https://github.com/vltansky/zp.git'),'vltansky/zp')
+  assert.equal(parseGitHubRepo('git@github.com:vltansky/zp.git'),'vltansky/zp')
 })
 
 test('discoverWorkflowRun uses direct dispatch URL without calling gh run list',async()=>{
@@ -57,7 +59,42 @@ test('discoverWorkflowRun sets keepBranch=true when discovery times out due to 4
   assert.ok(isRateLimitError(res.error))
 })
 
-test('watchWorkflowRun retries when gh run watch fails with HTTP 403',async()=>{
+test('watchWorkflowRun sends If-None-Match ETag, handles 304 and Retry-After 403, and fetches jobs once at completion',async()=>{
+  const seenHeaders:Record<string,string>[]=[]
+  const waits:number[]=[]
+  let step=0
+  const makeRes=(status:number,body:any,headers:Record<string,string>={})=>({
+    status,
+    ok:status>=200&&status<300,
+    headers:new Headers(headers),
+    json:async()=>body,
+    text:async()=>JSON.stringify(body),
+  })
+  const fetchFn=async(url:string,init?:{headers?:Record<string,string>})=>{
+    seenHeaders.push(init?.headers??{})
+    if(url.endsWith('/jobs?per_page=100')){
+      return makeRes(200,{jobs:[{name:'Guard (files phone)',conclusion:'success',started_at:'2027-01-01T00:00:00Z',completed_at:'2027-01-01T00:02:30Z'}]})
+    }
+    step++
+    if(step===1)return makeRes(200,{status:'in_progress',conclusion:null},{etag:'"v1"','x-ratelimit-remaining':'4900'})
+    if(step===2)return makeRes(304,null)
+    if(step===3)return makeRes(403,{message:'secondary rate limit'},{'retry-after':'12'})
+    return makeRes(200,{status:'completed',conclusion:'success'},{etag:'"v2"','x-ratelimit-remaining':'4899'})
+  }
+  const res=await watchWorkflowRun(555,{
+    cwd:'.',repo:'vltansky/zp',token:'test-tok',exitStatus:true,intervalSec:30,
+    fetchFn:fetchFn as any,wait:async ms=>{waits.push(ms)},log:()=>{},
+  })
+  assert.equal(res.code,0)
+  assert.equal(res.rateLimited,false)
+  assert.equal(res.jobs?.length,1)
+  assert.equal(seenHeaders[0]['If-None-Match'],undefined)
+  assert.equal(seenHeaders[1]['If-None-Match'],'"v1"')
+  assert.equal(seenHeaders[2]['If-None-Match'],'"v1"')
+  assert.deepEqual(waits,[30_000,30_000,12_000])
+})
+
+test('watchWorkflowRun CLI fallback retries when gh run watch fails with HTTP 403',async()=>{
   let calls=0
   const waits:number[]=[]
   const spawnGh=()=>{
@@ -80,5 +117,5 @@ test('watchWorkflowRun retries when gh run watch fails with HTTP 403',async()=>{
   })
   assert.equal(calls,2)
   assert.deepEqual(waits,[1000])
-  assert.deepEqual(res,{code:0,rateLimited:false})
+  assert.deepEqual(res,{code:0,rateLimited:false,jobs:null})
 })
