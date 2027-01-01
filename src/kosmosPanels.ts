@@ -11,3 +11,11 @@ export const kosmosWalls=[
   // Kosmichna 102 and Pivnichno-Kiltseva 26 have only the material recorded.
   [195056699,'brick'],[118705982,'brick']
 ] as const
+
+// Visible panel joints on 16 August 2016. See qa/seen/kosmos-residential.json.
+export const kosmosPanoramaWalls=[
+  [109442848,'panel'],[109442851,'panel'],[109442877,'panel'],[118710345,'panel'],
+  [118710346,'panel'],[118710349,'panel'],[118710350,'panel'],[184470570,'panel'],
+  [195056772,'panel'],[195056781,'panel'],[195056796,'panel'],[195056841,'panel'],
+  [195056920,'panel'],
+] as const

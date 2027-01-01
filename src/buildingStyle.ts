@@ -1,4 +1,4 @@
-import {kosmosWalls} from './kosmosPanels.ts'
+import {kosmosPanoramaWalls,kosmosWalls} from './kosmosPanels.ts'
 import {borodynskyiPanels} from './borodynskyiPanels.ts'
 import {streetBlocks as stalevarivBlocks} from './stalevarivBlocks.ts'
 import {fanatskaLibrary,libraryFacade} from './damYards09LibraryPlan.ts'
@@ -104,6 +104,7 @@ const borodynskyiSeries=new Set(borodynskyiPanels)
 export const photographedWall=new Map<number,BlockWall>([
   [129559733,'render'], // Поштова, 43/15 (docs/places/poshtova-43.md)
   ...kosmosWalls,
+  ...kosmosPanoramaWalls,
   [129560735,'panel'],[129560675,'panel'],[311086690,'brick'], // qa/seen/workshop-glazing.json
   [161851491,'render'], // Моторобудівників, 64 (docs/places/motorobudivnykiv-64.md)
   [98942005,'brick'], // Запорізького Козацтва, 17-А (docs/places/baburka.md)
