@@ -1,4 +1,5 @@
 import {withPumpIslands} from './pumpIslands.ts'
+import {withDomakha} from './domakha.ts'
 import type {FuelCanopy} from '../../fuelForecourtPlan.ts'
 import type {MapDetail} from '../../mapDetail.ts'
 import type {Area,Building,City,Point} from '../../types.ts'
@@ -20,6 +21,7 @@ function reliefna(station:Building){
 
 export function withFuelRoofs(city:City):City{
   city=withPumpIslands(city)
+  city=withDomakha(city)
   const station=city.buildings.find(b=>b.id===339739541)
   if(!station||station.amenity!=='fuel'||station.p.length!==4||station.p[0][0]!==-3286.09||station.p[2][1]!==-2908.66)return city
   const {detail,paving}=reliefna(station)
