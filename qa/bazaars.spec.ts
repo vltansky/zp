@@ -170,10 +170,12 @@ test('Malyi keeps trading rows at the Zaporizka end and across the eastern squar
   const {bazaar,stalls,gate,aisles}=plans.find(p=>p.bazaar.osm==='w179278321')!
   assert.equal(stalls.length,110)
   assert.equal(gate?.sign,'maly')
-  for(const [x,z] of [[3951,2893],[3990,2830],[4070,2830]]){
+  for(const [x,z] of [[3951,2893],[3990,2830],[4070,2830],[4102,2814]]){
     assert.ok(stalls.filter(s=>Math.hypot(s.x-x,s.z-z)<28).length>=6)
     assert.ok(aisles.some(l=>l.some(([u,v])=>Math.hypot(u-x,v-z)<31)))
   }
+  assert.ok(stalls.filter(s=>Math.hypot(s.x-4102,s.z-2814)<12).length>=10)
+  assert.ok(aisles.some(l=>l.some(([x,z])=>Math.hypot(x-4116,z-2791)<18)))
   assert.ok(!stalls.some(s=>s.trade==='pets'))
   assert.equal(bazaarAt(4070,2830),bazaar)
 })

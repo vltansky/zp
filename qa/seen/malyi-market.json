@@ -1,0 +1,16 @@
+{
+ "batch": "malyi-market",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "Yandex, Поштова, 35.165172 47.825028, 207°, docs/places/malyi-market.md",
+ "captured": "2016",
+ "rights": "Тільки для звірки, права у власника.",
+ "items": [
+  {"way":235298721,"fact":"levels","value":1,"note":"Павільйон ліворуч від входу."},
+  {"way":235298721,"fact":"entrances","value":null,"note":"З тилу ряду не видно."},
+  {"way":235298721,"fact":"wall","value":null,"note":"Стовпи між вітринами, матеріал не визначено."},
+  {"way":235298723,"fact":"levels","value":1,"note":"Жовтий павільйон праворуч від входу."},
+  {"way":235298723,"fact":"entrances","value":null,"note":"З тилу ряду не видно."},
+  {"way":235298723,"fact":"wall","value":null,"note":"Стовпи між вітринами, матеріал не визначено."}
+ ]
+}
