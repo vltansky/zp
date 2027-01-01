@@ -349,9 +349,13 @@ function last<X>(list:X[],key:(x:X)=>number,t:number){
 }
 
 type Phase='first'|'halftime'|'second'|'fulltime'
-export type Figure={u:number;v:number;visible:boolean;number:number;kit:number;pose?:Pose;poseAt:number;roll:number;face?:Vec}
+export type Figure={u:number;v:number;visible:boolean;number:number;kit:number;pose?:Pose;poseAt:number;roll:number;face?:Vec;
+  /** Tilt back from the feet, radians. */
+  lean?:number}
 export type MatchState={phase:Phase;minute:number;half:0|1;clock:string;score:[number,number];lastGoal?:Goal;
-  ball:[number,number,number];figures:Figure[];mood:{home:number;away:number;roarHome:number;roarAway:number;north:number;south:number}}
+  ball:[number,number,number];
+  /** Drawn larger for somebody who has to play it. */
+  ballSize?:number;figures:Figure[];mood:{home:number;away:number;roarHome:number;roarAway:number;north:number;south:number}}
 
 export function createMatch(){
   const halvesPlan=[plan(0),plan(1)]

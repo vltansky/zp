@@ -18,7 +18,7 @@ import {telemetry} from '../telemetry.ts'
 import {giverMark} from './giverMark.ts'
 import {givers,waiting,type Giver} from './givers.ts'
 import {parse,storageKey} from './progress.ts'
-import type {Operator,Stage} from './types.ts'
+import type {Input,Operator,Stage} from './types.ts'
 
 // The only part of the games that ships with the start-up code. It lends
 // the city to them and loads the rest when the player first asks.
@@ -51,12 +51,13 @@ function guideTo(pos:Point,path:Point[]){
 const earshot=(drive:boolean)=>drive?8.5:3.6
 export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCamera,jump:(place:Place)=>void,traffic:Traffic,cast:Person[],compile:(group:Object3D)=>Promise<unknown>,alone:(on:boolean)=>void){
   let desk:ReturnType<typeof createDesk>|undefined,loading=false,saved:{hour:number;weather:string}|undefined,quiet=false
-  const input={x:0,y:0,lift:0,act:false}
+  const input:Input={x:0,y:0,lift:0,act:false}
   let down=false
   const operator:Operator=({f,s,lift,act,keys})=>{
     const has=(k:string)=>Number(keys.has(k))
     input.x=Math.max(-1,Math.min(1,s+has('ArrowRight')-has('ArrowLeft')));input.y=f
     input.lift=Math.max(-1,Math.min(1,lift+has('ArrowUp')-has('ArrowDown')))
+    input.keys=keys
     if(act&&!down)input.act=true
     down=act
   }
@@ -212,6 +213,16 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
   return {
     open:()=>open(),
     startTrial:()=>open(undefined,'lap','link'),
+    /** A game that is started at its own place and not from the list. */
+    async play(get:()=>Promise<Parameters<NonNullable<typeof desk>['begin']>[0]>){
+      if(loading||desk?.running||editor?.running)return
+      loading=true
+      try{
+        desk??=(await import('./index.ts')).createDesk(stage)
+        desk.begin(await get())
+      }catch(error){console.error('games',error);telemetry?.fault('games',error);ui.toast(tr('Не вдалося завантажити гру. Перевірте з’єднання'))}
+      finally{loading=false}
+    },
     get trial(){return !!desk?.trial},
     get desk(){return desk},
     get running(){return !!desk?.running||!!editor?.running},
