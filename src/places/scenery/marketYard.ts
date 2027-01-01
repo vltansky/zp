@@ -1,3 +1,4 @@
+import {withCentralVarus} from './varusCentral.ts'
 import {withLadozkaAtb} from './ladozkaAtb.ts'
 import {withZvenyhorodskaMarket} from './zvenyhorodskaMarket.ts'
 import {withAmstorApron} from './baburkaAmstor.ts'
@@ -57,6 +58,7 @@ export function withMarketYard(city:City):City{
   city=withSilpoPisky(withPisky(city))
   city=withBorodynskyiRetail(city)
   city=withLadozkaAtb(city)
+  city=withCentralVarus(city)
   city=withNovhorodskyiMarket(city)
   city=withZvenyhorodskaMarket(city)
   city=withSerhiienkaMarket(city)
