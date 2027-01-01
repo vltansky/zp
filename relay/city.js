@@ -231,7 +231,9 @@ export class City {
   }
   fetch(request){
     const asked=request.headers.get('X-City')
-    const modOp=new URL(request.url).searchParams.get('mod')
+    // The page's own address reaches this point as it was typed, so `?mod=` counts only from relay/mod.js.
+    // `X-City` is always set by the relay.
+    const modOp=asked==='mod'?new URL(request.url).searchParams.get('mod'):null
     if(modOp!==null)return Promise.resolve().then(()=>this.ownerMod(JSON.parse(modOp))).then(result=>Response.json(result),e=>Response.json({city:this.city,players:[],error:'mod: '+(e?.stack??e)}))
     if(asked==='count')return new Response(String(this.peers.size))
     if(asked==='mod')return Promise.resolve().then(()=>this.ownerMod(JSON.parse(decodeURIComponent(request.headers.get('X-Mod'))))).then(result=>Response.json(result),e=>Response.json({city:this.city,players:[],error:'mod: '+(e?.stack??e)}))
