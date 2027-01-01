@@ -91,7 +91,7 @@ export default {
   'Коло з початку':'Restart the lap',
   'Запросити зміни на карті':'Request a change to the map',
   'Гравці й рахунок (утримуйте)':'Players and scores (hold)',
-  'Перемикати станції · після останньої вимкнути радіо':'Switch stations · after the last one the radio turns off',
+  'Наступна станція · утримуйте, щоб вибрати за логотипом':'Next station · hold to pick by logo',
   'Сховати інтерфейс':'Hide the interface',
   'Геймпад':'Gamepad',
   'Лівий · правий стік':'Left · right stick',

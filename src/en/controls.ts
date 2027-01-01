@@ -28,9 +28,9 @@ export default {
   'Дім збережено.':'Home saved.',
   'Дім видалено.':'Home removed.',
   'Не вдалося зберегти зміни.':'Could not save changes.',
-  // radioWheel.ts
-  'Хіт FM':'Hit FM','Хіт UA':'Hit UA','Наше':'Nashe','Люкс':'Lux','Інді':'Indie','Гуляй':'Huliai',
-  'Шовковиця':'Mulberry','За проїзд':'Fare',
+  // radioLevel.ts
+  'Гучність радіо':'Radio volume',
+  'Гучність прямого ефіру на цьому пристрої змінюють його кнопки.':'On this device, live radio volume follows its own buttons.',
   // installGame.ts
   'Відкривайте гру в окремому вікні зі списку програм.':'Launch the game in its own window from your apps.',
   'Більше місця для гри':'More room to play',

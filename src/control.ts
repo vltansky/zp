@@ -447,6 +447,7 @@ export class Controls{
     <h4>${tr('Звук')}</h4>
     <label>${tr('Звук гри')}<span id="soundSlot"></span></label>
     <label>${tr('Музика й радіо')}<input type="checkbox" id="musicSound" checked></label>
+    <label>${tr('Гучність радіо')}<input type="range" id="radioVolume" min="0" max="100" step="5" value="100"></label>
     <label>${tr('Звук двигуна')}<input type="checkbox" id="sound" checked></label>
     <label>${tr('Звуки міста')}<input type="checkbox" id="citySound" checked></label>
     <label hidden>${tr('Голоси гравців поруч')}<input type="checkbox" id="voiceListen"></label>
@@ -1226,7 +1227,7 @@ export class Controls{
     el('chooseMenu').onclick=()=>{resume(false);chooser.open()}
     const music=this.radio=radio(menu,(message,ms)=>this.toast(message,ms),ownStations)
     el('music').onclick=music.toggle
-    if(this.touch)radioWheel(music,active=>{
+    const stationWheel=radioWheel(music,active=>{
       if(active)this.release()
       this.paused=active||!!document.querySelector('dialog[open]')
       this.last=0
@@ -1613,7 +1614,7 @@ export class Controls{
       // A focused field keeps its own arrows and letters.
       const target=e.target as HTMLElement|null
       if(target?.isContentEditable||target?.matches?.('input,textarea,select'))return
-      if(e.code==='KeyR'&&!e.repeat&&(!menu.open||settings.open)){music.cycle();return}
+      if(e.code==='KeyR'&&(!menu.open||settings.open)){stationWheel.press(e);return}
       if(e.code==='KeyN'&&!e.repeat&&(!menu.open||settings.open)){music.next();return}
       if(e.code==='KeyK'&&!e.repeat&&(!menu.open||settings.open)){pause('controls');return}
       if(e.code==='KeyU'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){void fullscreen();return}
@@ -2121,7 +2122,7 @@ export class Controls{
     this.last=now
     this.ambience?.frame(p,this.traffic?[...cars,...trams]:[],this.sky.hour,raining(this.sky.weather),
       audible,!this.touch&&p.drive)
-    this.radio.frame(p,{hour:this.sky.hour,weather:this.sky.weather,paused:this.paused})
+    this.radio.frame(p,{hour:this.sky.hour,weather:this.sky.weather,paused:this.paused,talking:this.atlas.talking.size>0})
     const ride=el('ride'),car=p.trip?.car??boardable(p,cars),free=p.nearbyCar?.(),tram=p.trip?.tram
     const rail=!car&&!p.byCar&&!free?p.nearbyTram?.():undefined
     const boarding=rail&&canRideTram(p,rail)
