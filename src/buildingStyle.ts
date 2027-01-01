@@ -92,6 +92,7 @@ const blockTones:Record<BlockWall,number[]>={
 }
 const wallTones=new Map([[122371491,0xaebfc0],[47497174,0xa9bcc2],[164356368,0xb9ae94],[91234927,0xbcc3cb],[91234924,0xb28d70],[60908532,0xb8a88f],[60908551,0xc6b491],[163559971,0xb4b1af],[60905928,0xc0ae92],
   [112577408,0xd2c5a9],[112577456,0xb2b2ae],[118587483,0xd2c6ac],[161851491,0xe2ada5],
+  [163207061,0xc3c0b7],
   [311086279,0xb6a18a],[893126049,0xb6a18a],
   [311086518,0xc6b499],[311086646,0xc6b499],[311086705,0xc9bba1],
   [734622855,0xbb8263],[112787644,0xdbc392]])
@@ -101,6 +102,7 @@ export const photographedWall=new Map<number,BlockWall>([
   [161851491,'render'], // Моторобудівників, 64 (docs/places/motorobudivnykiv-64.md)
   [98942005,'brick'], // Запорізького Козацтва, 17-А (docs/places/baburka.md)
   [115330947,'brick'], // Центральний, 22-А (docs/places/centralnyi-towers.md)
+  [163207061,'brick'], // Дитсадок на Краківській
   [163207059,'brick'], // Академіка Муравченка, 7, building record in docs/places/muravchenka.md
   [60908532,'brick'],[60908551,'brick'],[164033423,'brick'],[353755043,'brick'],[164372298,'brick'],
   [168892931,'brick'],[60905928,'brick'],[195056896,'brick'],[163559971,'render'],[335257865,'panel'],[154151739,'panel'],

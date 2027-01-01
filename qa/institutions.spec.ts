@@ -146,6 +146,14 @@ test('the archetype never claims a bespoke landmark', () => {
   assert.deepEqual(hallPlan?.front?.a,hall.p[2])
   assert.deepEqual(hallPlan?.front?.b,hall.p[1])
   assert.ok(literals.delete(hall.id))
+  // The Krakivska nursery retains the institutional shell. Its door faces
+  // the paved eastern yard instead of the western service drive.
+  const nursery=byId.get(163207061)!
+  const main=institutions.get(nursery)!
+  assert.equal(main.kind,'kindergarten')
+  assert.deepEqual(main.front?.a,nursery.p[3])
+  assert.deepEqual(main.front?.b,nursery.p[2])
+  assert.ok(literals.delete(nursery.id))
   // The sports school keeps its institutional entrance centred on the long south wall.
   const sports=institutions.get(byId.get(163207055)!)
   assert.equal(sports?.kind,'school')

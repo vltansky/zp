@@ -1,4 +1,5 @@
 import {apron71,campus71,court71,gate71,gateOpening71,gatePosts71,yard71} from './edu/threeSchoolPlans.ts'
+import {nurseryEntrance} from './places/scenery/krakivskaNursery.ts'
 import {polytechnicCampus,polytechnicGate} from './places/scenery/polytechnicGate.ts'
 import {academy226,academyAccess,academyCampus} from './academy226Plan.ts'
 import {fanatskaLibrary} from './damYards09LibraryPlan.ts'
@@ -420,7 +421,7 @@ export function* planCampuses(city:City,bespoke:(id:number)=>boolean,surveyOnly=
     if((bi&127)===127)yield
     const b=city.buildings[bi]
     const i=institutions.get(b)
-    if(i&&!i.campus&&!i.front)i.front=orient(b,i,roads)
+    if(i&&!i.campus&&!i.front)i.front=nurseryEntrance(b,plan)??orient(b,i,roads)
   }
   return publishCampus(plan)
 }
