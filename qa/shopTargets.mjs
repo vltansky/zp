@@ -100,7 +100,10 @@ for(const b of city.buildings){
     for(const shop of front.get(a)??[]){
       const {source}=shop
       // Ivanova 1A centres both the glass and the chain sign on the entrance.
-      const c=b.id===353906841&&source.node===10108749104?shopDoor(shop):shop.center
+      // Ladozka 26 has four sliding panes. Probe the inner right pane,
+      // just off the central seam under the projecting blue sign.
+      const ladozka=b.id===154151532&&source.node===4329050691
+      const c=ladozka?shopDoor(shop)+.47:b.id===353906841&&source.node===10108749104?shopDoor(shop):shop.center
       const {chain,index}=retailStyle(source,0)
       const owned=custom.get(source.node??source.id)===b.id
       const venue=cafeFor(source)
@@ -110,7 +113,7 @@ for(const b of city.buildings){
       // The building pin coincides with the middle of five podium bays (i % 4).
       const room=source.id===60908531?2:index
       // Espressio has a raised display at the front of the stair landing.
-      const depth=venue?.id==='espressio'?.39:.268
+      const depth=ladozka?.07:venue?.id==='espressio'?.39:.268
       const target={id:b.id,u,v,width:shop.width,doorOffset:shopDoor(shop)-c,name:shop.name,lettering,owned,surveyed:own,mark:venue?.mark?markCell(venue.mark):chain&&!owned&&!own?cell(chain):undefined,photo:!!source.fascia,depth,x:a[0]+u*c-v*depth,z:a[1]+v*c+u*depth,node:source.node,period:periodTowers.get(source.node)===b.id,cell:room}
       mappedTargets.push(target)
       if(platform)continue
