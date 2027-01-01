@@ -13,6 +13,7 @@ import {createReadStream,createWriteStream,existsSync,readFileSync} from 'node:f
 import {readFile,stat} from 'node:fs/promises'
 import {createServer} from 'node:http'
 import {once} from 'node:events'
+import {availableParallelism} from 'node:os'
 import {dirname,extname,join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {status as classify} from './failure.mjs'
@@ -354,13 +355,21 @@ try{
   const browserPending=pending.filter(n=>!isHeadlessNode(n)&&!isLightweightDom(n))
   const distServer=serve&&browserPending.some(usesHttp)?await startDistServer():undefined
   try{
-    // Run WebGL scenarios, lightweight DOM-only mount tests (up to domLimit
-    // parallel tabs on one shared Chrome server), and headless Node audits concurrently.
-    await Promise.all([
-      browserPending.length?pool(browserPending,jobs,browserPending.length>1,commit,distServer?.url,'scenario'):Promise.resolve(),
-      domPending.length?pool(domPending,domLimit,domPending.length>1,commit,undefined,'dom'):Promise.resolve(),
-      headlessPending.length?pool(headlessPending,1,false,commit,undefined,'cpu'):Promise.resolve(),
-    ])
+    const serialPools=Boolean(process.env.CI)||availableParallelism()<=4
+    if(serialPools){
+      // 4-core CI runners oversubscribe SwiftShader when Node workers and DOM tabs run alongside WebGL.
+      if(headlessPending.length)await pool(headlessPending,1,false,commit,undefined,'cpu')
+      if(domPending.length)await pool(domPending,1,domPending.length>1,commit,undefined,'dom')
+      if(browserPending.length)await pool(browserPending,jobs,browserPending.length>1,commit,distServer?.url,'scenario')
+    }else{
+      // Run WebGL scenarios, lightweight DOM-only mount tests (up to domLimit
+      // parallel tabs on one shared Chrome server), and headless Node audits concurrently.
+      await Promise.all([
+        browserPending.length?pool(browserPending,jobs,browserPending.length>1,commit,distServer?.url,'scenario'):Promise.resolve(),
+        domPending.length?pool(domPending,domLimit,domPending.length>1,commit,undefined,'dom'):Promise.resolve(),
+        headlessPending.length?pool(headlessPending,1,false,commit,undefined,'cpu'):Promise.resolve(),
+      ])
+    }
     await pool(timed,1,false,commit,undefined,'measured')
   }finally{await distServer?.close()}
 }catch(error){

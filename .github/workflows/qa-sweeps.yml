@@ -89,7 +89,7 @@ jobs:
       - name: Run ${{ matrix.name }}
         run: |
           touch dist/index.html dist/Zaporizhzhia.html
-          ZP_NO_REBUILD=1 ZP_BROWSER_LIMIT=1 node qa/run.mjs --fresh ${{ matrix.name }}
+          ZP_NO_REBUILD=1 ZP_BROWSER_LIMIT=1 ZP_HEADLESS_WORKERS=2 node qa/run.mjs --fresh ${{ matrix.name }}
       - name: Upload log on failure
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

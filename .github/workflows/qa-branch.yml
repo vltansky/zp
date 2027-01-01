@@ -53,7 +53,7 @@ jobs:
           FORCE_SWEEPS: ${{ inputs.include_sweeps == true || endsWith(github.ref, '-sweeps') }}
         run: |
           git fetch --no-tags origin main
-          flags=(--shards 6)
+          flags=(--shards 10)
           if [ "$FORCE_SWEEPS" = "true" ]; then flags+=(--sweeps); fi
           plan=$(node qa/ciShard.mjs "$BASE_REF" "${flags[@]}")
           echo "$plan"
@@ -200,7 +200,7 @@ jobs:
     needs: [plan, build]
     if: needs.plan.outputs.has_shards == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -227,7 +227,7 @@ jobs:
         run: |
           if [ -d dist ]; then touch dist/index.html dist/Zaporizhzhia.html 2>/dev/null || true; fi
           # shellcheck disable=SC2086
-          ZP_NO_REBUILD=1 ZP_BROWSER_LIMIT=1 node qa/run.mjs --fresh $SHARD_NAMES
+          ZP_NO_REBUILD=1 ZP_BROWSER_LIMIT=1 ZP_HEADLESS_WORKERS=2 node qa/run.mjs --fresh $SHARD_NAMES
       - name: Upload failure logs
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

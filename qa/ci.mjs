@@ -32,7 +32,7 @@ const short=sha.slice(0,8)
 const branch=(git('rev-parse','--abbrev-ref','HEAD')||'head').replace(/^t3\//,'').replace(/[^a-zA-Z0-9-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,28)||'work'
 const remoteBranch=`qa/${branch}-${short}${includeSweeps?'-sweeps':''}`
 
-const plan=await buildCiPlan({base,maxShards:6,includeSweeps})
+const plan=await buildCiPlan({base,maxShards:10,includeSweeps})
 console.log(`qa:ci: ${plan.tier} (${plan.changedCount} changed files) -> ${plan.specCount} specs, ${plan.scriptCount} browser scripts in ${plan.shards.length} shards, mobile=${plan.runMobile}, guard=${plan.runGuard}`)
 if(plan.skippedSweeps.length)console.log(`qa:ci: skipping ${plan.skippedSweeps.length} city-wide sweeps (pass --sweeps to include): ${plan.skippedSweeps.join(', ')}`)
 if(plan.skippedTiming.length)console.log(`qa:ci: timing scripts stay local (not run on Linux SwiftShader): ${plan.skippedTiming.join(', ')}`)

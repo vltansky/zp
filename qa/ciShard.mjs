@@ -14,17 +14,19 @@ const root=resolve(dirname(fileURLToPath(import.meta.url)),'..')
 // Approximate median seconds on 4-core Linux SwiftShader for LPT bin-packing.
 // Only affects shard balancing, never which checks run.
 export const scriptWeights=new Map([
-  ['retailSurvey',1500],['roam',1350],['radioRender',500],['bond',200],
-  ['plinthSurvey',200],['games',150],['porchSurvey',150],['lobby',110],
-  ['shopMovement',90],['balconies',85],['layerAudit',70],['people',70],
+  ['retailSurvey',1500],['roam',1350],['radioRender',500],['peerCrowd',360],
+  ['games',340],['realism',320],['polyakBoarding',300],['subwayCrowd',260],
+  ['islandCourt',230],['publicDrive',230],['bond',200],['plinthSurvey',200],
+  ['gate',190],['porchSurvey',150],['housing',115],['lobby',110],
+  ['plates',110],['shopCoverage',100],['arrivalSetup',100],['shopMovement',90],
+  ['polyakRoute',90],['balconies',85],['layerAudit',70],['people',70],
   ['peerArrival',65],['mobileMenu',65],['mobile',60],['launchGate',55],
-  ['radio',50],['shopWalkAudit',50],['arrival',45],['peerCrowd',45],
-  ['traffic',45],['heldCity',45],['canopyAudit',40],['archPassage',30],
-  ['arrivalSetup',40],['benches',40],['housing',115],['yardTrees',45],
-  ['roadsideTrees',45],['terraceSurvey',45],['lampSleeves',40],
+  ['radio',50],['shopWalkAudit',50],['arrival',45],['traffic',45],
+  ['heldCity',45],['yardTrees',45],['roadsideTrees',45],['terraceSurvey',45],
+  ['canopyAudit',40],['benches',40],['lampSleeves',40],['archPassage',30],
 ])
 
-export function packShards(names,maxShards=6,weights=scriptWeights){
+export function packShards(names,maxShards=10,weights=scriptWeights){
   const list=[...names]
   if(!list.length)return []
   const count=Math.max(1,Math.min(maxShards,list.length))
@@ -47,7 +49,7 @@ function isHeadlessOrMountOnly(name){
   return headless||mountOnly
 }
 
-export async function buildCiPlan({base='origin/main',maxShards=6,includeSweeps=false}={}){
+export async function buildCiPlan({base='origin/main',maxShards=10,includeSweeps=false}={}){
   const manifest=JSON.parse(readFileSync(join(root,'qa/scripts.json'),'utf8'))
   const scripts=new Map(Object.entries(manifest.scripts))
   const ref=execFileSync('git',['rev-parse','--verify','--end-of-options',base+'^{commit}'],{cwd:root,encoding:'utf8'}).trim()
@@ -113,7 +115,7 @@ if(import.meta.main){
   }
   const includeSweeps=argv.includes('--sweeps')
   const shardIdx=argv.indexOf('--shards')
-  const maxShards=shardIdx>=0?Number(argv[shardIdx+1]):6
+  const maxShards=shardIdx>=0?Number(argv[shardIdx+1]):10
   if(!Number.isSafeInteger(maxShards)||maxShards<1)throw Error('--shards needs a positive integer')
   const base=argv.find((a,i)=>!a.startsWith('--')&&argv[i-1]!=='--shards')??'origin/main'
   const plan=await buildCiPlan({base,maxShards,includeSweeps})
