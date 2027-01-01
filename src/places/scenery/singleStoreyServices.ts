@@ -41,6 +41,11 @@ export function withSingleStoreyServices(city:City):City{
     if(b.id===garages.id)row=true
     if(b.id===381107273)corner=true
     if(b.id===charivna.id)market=true
+    // Only standalone flower halls and rows seen in 2016 (docs/places/lakhtynska.md).
+    if(b.shop==='florist'&&b.levels==null&&b.height==null&&(b.type==='yes'||b.type==='retail')){
+      if(b.id===402132689||b.id===420164323)return {...b,type:'retail',levels:1,height:4.4}
+      if(b.id===387320198||b.id===1162062571)return {...b,type:'retail',levels:1,roof:'flat'}
+    }
     // Duplet shares the car-wash access. Only the main hall has two levels.
     // See docs/places/duplet.md for the unmeasured side extension.
     if(b.id===419708522&&b.type==='yes'&&b.levels==null&&b.height==null)
