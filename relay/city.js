@@ -6,7 +6,7 @@ import {accepts,needsWork,contactDistance,damageKey,mode,repairs,secondary} from
 import {cities,citiesPath,cityNumber,decode,revision,dropReason} from '../src/cityWire.ts'
 import {spawnPath,spawnStreets} from '../src/spawnStreets.ts'
 import {blockedChat,sharesContact} from '../src/chatFilter.ts'
-import {approvedNick,reviewChat} from './luna.js'
+import {approvedNick,reportMessage,reviewChat} from './luna.js'
 import {assignHosts} from './hosts.js'
 import {banTime,focus,nearHost,plausible,repeated,reportAge,reports,sourceOf,spawnPicker} from './rules.js'
 import {badgeCheck} from './badge.js'
@@ -442,14 +442,17 @@ export class City {
     }else if(event.type==='moderate'){
       this.moderate(socket,p,event,now,allow)
     }else if(event.type==='report'){
+      const review=event.reportId&&reportMessage(this,p,event,now,recentChat)
+      if(review===false)return
       const [target,q]=[...this.peers].find(([,q])=>q.name===event.name)??[]
       // One vote per target and source. A fresh connection has not seen enough to judge.
-      if(!q||q===p||q.source===p.source||now-p.since<reportAge||p.reported.has(q.name)||p.reported.size>=10)return
+      if(!q||q===p||q.source===p.source||now-p.since<reportAge||p.reported.has(q.name)||p.reported.size>=10)return review
       p.reported.add(q.name)
       if(this.reports.add(q.source,p.source,now)){
         this.sentence('ban',q,now)
         this.drop(target,'banned',4005)
       }
+      return review
     }else if(event.type==='npc'){
       this.traffic(socket,p,event,allow)
     }else if(this.chat&&event.id===p.id&&event.text===p.lastText){
@@ -471,10 +474,12 @@ export class City {
         p.lastText=event.text
         ;(p.said??=[]).push(now)
         this.recent??=[]
-        this.recent.push({at:now,name:p.name,nick:p.pose?.nick,text:event.text})
+        // Client message counters restart on reconnect. Never use them to select moderation evidence.
+        const reportId=this.env.ZP_LUNA_API_KEY?crypto.randomUUID():undefined
+        this.recent.push({at:now,name:p.name,nick:p.pose?.nick,text:event.text,reportId})
         if(this.recent.length>500)this.recent.shift()
         const {view,...message}=event
-        this.broadcast({...message,name:p.name})
+        this.broadcast({...message,name:p.name,reportId})
         void record(this.env,{at:now,city:this.city,room:this.roomId,name:p.name,...this.memory&&p.source&&p.source!==p.address&&{source:p.source},nick:p.pose?.nick,text:event.text,...chatLocation(view,p.pose)})
       }
       if(this.env.ZP_LUNA_API_KEY)return reviewChat(this,socket,p,event,publish)

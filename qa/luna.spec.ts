@@ -37,7 +37,9 @@ test('Luna gates chat in send order, deduplicates retries and sees only text',as
   first.resolve(answer())
   await tick()
   assert.deepEqual(calls,['I hate Russia','I hate Ukraine'])
-  assert.deepEqual(received,[{type:'chat',id:1,text:calls[0],name:'a'},{type:'reject',id:2,reason:'moderation'}])
+  const {reportId}=received[0] as {reportId:string}
+  assert.ok(reportId)
+  assert.deepEqual(received,[{type:'chat',id:1,text:calls[0],name:'a',reportId},{type:'reject',id:2,reason:'moderation'}])
   assert.equal(points.length,2)
   assert.doesNotMatch(JSON.stringify(points),/hate Russia|hate Ukraine/)
 })

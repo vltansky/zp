@@ -39,7 +39,7 @@ const readLag=(v:unknown)=>Number.isInteger(v)&&(v as number)>=0&&(v as number)<
 export type Pose={type:'pose',seq:number,sent?:number,x:number,y:number,z:number,yaw:number,model:number,jump:boolean,ghost?:true,braking?:boolean,steer?:number,go?:Go,lag?:number,skid?:number,host?:true,nick?:string,seat?:number,sip?:number,cheer?:number}
 const tally=(v:unknown)=>Number.isInteger(v)&&(v as number)>=0&&(v as number)<1000
 // Asks the relay to act on a guest. It carries no message text.
-export type Report={type:'report',name:string}
+export type Report={type:'report',name:string,reportId?:string}
 // Carries the signed pass from the site. Only the relay sees it.
 type Badge={type:'badge',badge:string}
 // Totals for the scoreboard on Tab. The relay passes them on in batches.
@@ -91,7 +91,13 @@ export function decode(raw:string):Pose|Chat|Npc|Strike|Fireworks|Report|Badge|M
   if(raw.length>2048||size(raw)>2048)return null
   if(type==='fireworks-request')return {type}
   if(type==='fireworks')return readFireworks(data)??null
-  if(type==='report')return guest(data.name)?{type,name:data.name}:null
+  if(type==='report'){
+    if(!guest(data.name))return null
+    const {reportId}=data
+    // Voice and older clients report a player without selecting a chat message.
+    if(reportId===undefined)return {type,name:data.name}
+    return typeof reportId==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(reportId)?{type,name:data.name,reportId}:null
+  }
   if(type==='moderate')return guest(data.name)&&(data.act==='mute'||data.act==='remove')?{type,name:data.name,act:data.act}:null
   if(type==='badge'){
     const badge=readBadge(data.badge)
