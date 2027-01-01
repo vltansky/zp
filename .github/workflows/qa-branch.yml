@@ -130,7 +130,8 @@ jobs:
       fail-fast: false
       matrix:
         phases:
-          - portrait,desktop
+          - portrait:car,portrait:move
+          - portrait:multi,desktop
           - landscape:car,landscape:move
           - landscape:multi,drag
     steps:
@@ -164,7 +165,8 @@ jobs:
       matrix:
         part:
           - files phone
-          - day
+          - day:courtyard,avenue
+          - day:car
           - dark
           - winter
     steps:

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {test} from 'node:test'
-import {listSweeps,packShards} from './ciShard.mjs'
+import {listSweeps,needsMobileCheck,packShards} from './ciShard.mjs'
 
 test('packShards balances heaviest scripts across bounded buckets deterministically',()=>{
   assert.deepEqual(packShards([],6),[])
@@ -23,6 +23,19 @@ test('listSweeps returns all non-manual sweep scripts sorted',()=>{
   assert.ok(sweeps.includes('bond'))
   assert.ok(sweeps.includes('benches'))
   assert.deepEqual(sweeps,[...sweeps].sort())
+})
+
+test('needsMobileCheck runs on T2 and UI/input T1 edits, skips non-UI T1 edits',()=>{
+  assert.equal(needsMobileCheck('T2',['src/renderer.ts']),true)
+  assert.equal(needsMobileCheck('T0',['src/styles/touch.css']),false)
+  assert.equal(needsMobileCheck('T1',['src/multiplayer.ts','relay/worker.ts']),false)
+  assert.equal(needsMobileCheck('T1',['src/radio.ts','src/places/mayak.ts','src/places/ukraina.ts']),false)
+  assert.equal(needsMobileCheck('T1',['src/control.ts']),true)
+  assert.equal(needsMobileCheck('T1',['src/joystick.ts']),true)
+  assert.equal(needsMobileCheck('T1',['src/speedView.ts']),true)
+  assert.equal(needsMobileCheck('T1',['src/motion.ts']),true)
+  assert.equal(needsMobileCheck('T1',['src/styles/hud.css']),true)
+  assert.equal(needsMobileCheck('T1',['package.json']),true)
 })
 
 test('ciShard CLI prints valid JSON for --all-sweeps',()=>{

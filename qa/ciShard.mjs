@@ -49,6 +49,24 @@ function isHeadlessOrMountOnly(name){
   return headless||mountOnly
 }
 
+// Files that can affect touch controls, mobile HUD layout, speedometer clearance,
+// driving/walking input, or desktop/touch mode switching checked by qa/mobile.mjs.
+const MOBILE_PATHS=new RegExp([
+  '^(?:index\\.html|package\\.json|pnpm-lock\\.yaml)$',
+  '^src/(?:game\\.css|styles/)',
+  '^src/(?:main|control|controlIcons|appShell|launch|launchPolicy|i18n|oldSafari|mobileModelUrl)\\.ts$',
+  '^src/(?:joystick|touchGuard|padMenu|gamepad|hudText|cityHud|speedView|keyHints)\\.ts$',
+  '^src/(?:menu|menuTheme|pauseMenu|driveMenu|lobby|welcome|installPrompt|androidApp)\\.ts$',
+  '^src/(?:motion|keyboardDrive|nitro|takeCar|playerLook|walker|walkerView|firstDrive|driverSeat)\\.ts$',
+  '^qa/(?:mobile|speedometer|placeMenu)\\.mjs$',
+].join('|'))
+
+export function needsMobileCheck(tier,changed){
+  if(tier==='T2')return true
+  if(tier==='T0')return false
+  return changed.some(file=>MOBILE_PATHS.test(file.replace(/^\.\//,'')))
+}
+
 export async function buildCiPlan({base='origin/main',maxShards=10,includeSweeps=false}={}){
   const manifest=JSON.parse(readFileSync(join(root,'qa/scripts.json'),'utf8'))
   const scripts=new Map(Object.entries(manifest.scripts))
@@ -73,14 +91,22 @@ export async function buildCiPlan({base='origin/main',maxShards=10,includeSweeps
   const skipped=new Map()
   const plan=changed.length?browserPlan(scripts,changed,inputs,sources,{includeSweeps,skipped}):new Map()
 
+  const runSpecs=specPlan.files.length>0||Boolean(specPlan.bench)
+  const runGuard=risk.tier!=='T0'
+  // Run the parallel Mobile matrix on T2, on UI/touch/input edits, or whenever
+  // browserPlan selected `mobile` directly (e.g. a T0 CSS edit in src/styles/).
+  const runMobile=needsMobileCheck(risk.tier,changed)||plan.has('mobile')
+
   // Timing scripts rely on wall-clock FPS and are noisy on shared Linux SwiftShader runners.
-  const selected=[...plan.keys()].filter(n=>!scripts.get(n)?.timing)
+  // Skip `mobile` and `guard` inside browser shards when their parallel matrices already run.
+  const selected=[...plan.keys()].filter(n=>
+    !scripts.get(n)?.timing&&
+    !(runMobile&&n==='mobile')&&
+    !(runGuard&&n==='guard')
+  )
   const skippedTiming=[...plan.keys()].filter(n=>scripts.get(n)?.timing)
   const shards=packShards(selected,maxShards)
 
-  const runSpecs=specPlan.files.length>0||Boolean(specPlan.bench)
-  const runGuard=risk.tier!=='T0'
-  const runMobile=risk.tier!=='T0'
   const selectedNeedsBuild=selected.some(n=>!isHeadlessOrMountOnly(n))
   const needsBuild=runGuard||runMobile||selectedNeedsBuild
 

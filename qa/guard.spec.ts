@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {compareGuard,comparePicture,growth,pictureStats} from './guardRules.mjs'
+import {compareGuard,comparePicture,growth,guardReportName,parseGuardPart,pictureStats} from './guardRules.mjs'
 
 const saved=JSON.parse(readFileSync(new URL('guard.json',import.meta.url),'utf8'))
 
@@ -43,4 +43,30 @@ test('a picture may drift a little but not blur, darken, fade or lose a part',()
   assert.match(comparePicture(want,paint(()=>[120,90,70])).join(),/detail/)
   assert.match(comparePicture(want,paint(c=>[90,90,90].map(v=>v+(c[0]-120)*.7))).join(),/colour/)
   assert.match(comparePicture(want,paint((c,x)=>x<80?[10,10,10]:c)).join(),/looks different/)
+})
+
+test('parseGuardPart supports full parts, view subsets with original indices, and safe report names',()=>{
+  const views={day:[{id:'courtyard'},{id:'avenue'},{id:'car'}],dark:[{id:'rain'},{id:'night'}]}
+  assert.deepEqual(parseGuardPart('files',views),{part:'files',selected:[],runShaderStops:false})
+  const full=parseGuardPart('day',views)
+  assert.equal(full.part,'day')
+  assert.equal(full.runShaderStops,true)
+  assert.deepEqual(full.selected.map(s=>[s.v.id,s.index]),[['courtyard',0],['avenue',1],['car',2]])
+
+  const head=parseGuardPart('day:courtyard,avenue',views)
+  assert.equal(head.part,'day')
+  assert.equal(head.runShaderStops,true)
+  assert.deepEqual(head.selected.map(s=>[s.v.id,s.index]),[['courtyard',0],['avenue',1]])
+
+  const tail=parseGuardPart('day:car',views)
+  assert.equal(tail.part,'day')
+  assert.equal(tail.runShaderStops,false)
+  assert.deepEqual(tail.selected.map(s=>[s.v.id,s.index]),[['car',2]])
+
+  assert.throws(()=>parseGuardPart('unknown',views),/Unknown part/)
+  assert.throws(()=>parseGuardPart('day:',views),/Unknown view filter/)
+  assert.throws(()=>parseGuardPart('day:missing',views),/Unknown view "missing"/)
+
+  assert.equal(guardReportName(['files','phone','day']),'report-files-phone-day.json')
+  assert.equal(guardReportName(['day:courtyard,avenue']),'report-day_courtyard_avenue.json')
 })

@@ -58,6 +58,30 @@ export function comparePicture(want,got){
 
 const percent=v=>(v>0?'+':'')+(v*100).toFixed(1)+'%'
 
+// Parses a guard CLI part like "day", "files", or "day:courtyard,avenue".
+// Preserves each view's original index in views[part] so held-clock timestamps
+// match a full part run, and runs shaderStops once (on the full part or the
+// shard that includes the part's first view, keeping day:car balanced in CI).
+export function parseGuardPart(spec,views){
+  if(spec==='files')return {part:'files',selected:[],runShaderStops:false}
+  const sep=spec.indexOf(':')
+  const part=sep<0?spec:spec.slice(0,sep)
+  const list=views[part]
+  if(!list)throw Error('Unknown part '+spec)
+  if(sep<0)return {part,selected:list.map((v,index)=>({v,index})),runShaderStops:true}
+  const wanted=new Set(spec.slice(sep+1).split(',').filter(Boolean))
+  if(!wanted.size)throw Error('Unknown view filter in '+spec)
+  const valid=new Set(list.map(v=>v.id))
+  for(const id of wanted)if(!valid.has(id))throw Error(`Unknown view "${id}" in part ${part}`)
+  const selected=list.map((v,index)=>({v,index})).filter(({v})=>wanted.has(v.id))
+  const runShaderStops=selected.some(({index})=>index===0)
+  return {part,selected,runShaderStops}
+}
+
+export function guardReportName(parts){
+  return `report-${parts.map(p=>p.replace(/[^a-z0-9_-]+/gi,'_')).join('-')}.json`
+}
+
 // Returns failures, and gains large enough that the recorded limit should follow them down.
 export function compareGuard(limits,report){
   const failures=[],gains=[]
