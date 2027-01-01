@@ -1,4 +1,4 @@
-import {tr} from './i18n.ts'
+import {english,tr} from './i18n.ts'
 import {guideUrl} from './aiAssistants.ts'
 import {outbound} from './gameUrl.ts'
 // The pause menu groups controls by purpose. Settings keeps only technical
@@ -53,6 +53,7 @@ export const links=[
   {icon:'code',label:tr('Зробити зміну з ChatGPT'),href:guideUrl,id:'aiMenu'},
   {icon:'news',label:tr('Що нового'),href:'https://www.vltansky.com/zp/changelog/',about:true},
   {icon:'send',label:tr('Спільнота в Telegram'),href:'https://t.me/gta_zp',highlighted:true},
+  {icon:'news',label:tr('Безпека та прозорість'),href:'https://www.vltansky.com/zp/security/'+(english?'?lang=en':'?lang=uk'),about:true},
   {icon:'code',label:tr('Код гри на GitHub'),href:'https://github.com/vltansky/zp',about:true},
   ...policy
 ] as const

@@ -107,6 +107,7 @@ export default {
   'Швидкі дії':'Quick actions',
   'Розділи меню':'Menu sections',
   'Про гру':'About',
+  'Безпека та прозорість':'Security & Transparency',
   'Гравці в місті бачать час у грі, шлях, зірки й місця одне одного.':'Players in the city see each other’s play time, distance, stars and places.',
   'Чат зберігається на сервері, його можуть читати автор гри й адміністратори.':'Chat is stored on the server and the game\'s author and admins can read it.',
   'Сезон, погода й час':'Season, weather & time',
