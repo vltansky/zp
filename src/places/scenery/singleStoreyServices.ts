@@ -1,3 +1,4 @@
+import {court,foodRow,stalls,west as marketWest} from './zavodskaMarket.ts'
 import type {Building,City} from '../../types.ts'
 
 // A shop node alone need not occupy an entire building. Supply the use
@@ -33,6 +34,7 @@ const garages:Building={id:-10944286301,type:'garages',levels:1,height:2.85,gara
 
 export function withSingleStoreyServices(city:City):City{
   let corner=false,market=false,west=false,east=false,bar=false,opposite=false,row=false
+  let zavodska=false,hasStalls=false
   let ridingYard=-1
   let areas=city.areas
   const buildings=city.buildings.map((b,i)=>{
@@ -50,6 +52,11 @@ export function withSingleStoreyServices(city:City):City{
     // Dniprovski Porohy 29-А. All three cooperative rows carry building=yes.
     if((b.id===475887378||b.id===475887380||b.id===475887381)&&b.type==='yes'&&!b.levels&&!b.height)
       return {...b,type:'garages',levels:1,height:2.85,roof:'flat'}
+    if(b.id===marketWest)hasStalls=true
+    if(b.id===foodRow&&b.p.length===20&&b.type==='retail'){
+      zavodska=true
+      if(!b.levels&&!b.height)return {...b,levels:1,height:3.75,roof:'flat'}
+    }
     if(b.id===355344463)west=true
     if(b.id===355344458)east=true
     if(b.id===pidrizka.id)bar=true
@@ -86,6 +93,10 @@ export function withSingleStoreyServices(city:City):City{
     const type=uses.get(b.id)
     return type?{...b,type}:b
   })
+  if(zavodska&&!hasStalls){
+    buildings.push(...stalls)
+    areas=[...areas,court]
+  }
   if(ridingYard>=0)buildings.splice(ridingYard,1)
   if(corner&&!market)buildings.push({...charivna})
   if(west&&east&&!bar)buildings.push({...pidrizka})
