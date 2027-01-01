@@ -5,7 +5,7 @@ import {cooldown,countdown,galaWindow,launchReach,launchStand,launcherCooldown,o
 import {accepts,needsWork,contactDistance,damageKey,mode,repairs,secondary} from '../src/streetDamage.ts'
 import {cities,citiesPath,cityNumber,decode,revision,dropReason} from '../src/cityWire.ts'
 import {spawnPath,spawnStreets} from '../src/spawnStreets.ts'
-import {blockedChat,sharesContact} from '../src/chatFilter.ts'
+import {blockedChat,blockedMessage,sharesContact} from '../src/chatFilter.ts'
 import {approvedNick,reportMessage,reviewChat} from './luna.js'
 import {assignHosts} from './hosts.js'
 import {banTime,focus,nearHost,plausible,repeated,reportAge,reports,sourceOf,spawnPicker} from './rules.js'
@@ -32,6 +32,8 @@ async function admit(request,env){
   const ask=(n,how='')=>{
     const forwarded=new Request(request)
     forwarded.headers.set('X-City',n+how)
+    // Only the ingress Worker can supply this code. It is not the Durable Object location.
+    forwarded.headers.set('X-Entry-Colo',request.cf?.colo??'')
     return cityOf(env,n).fetch(forwarded)
   }
   const params=new URL(request.url).searchParams
@@ -254,7 +256,7 @@ export class City {
       this.joins.set(source,entry)
       const city=this.city=Number(number)
       const {name,key}=this.identify(held,socket,now,prefixOf(city))
-      const peer={name,key,source,address,since:now,voiceV2:this.chat&&params.get('voice')==='2',managed:params.get('host')==='1',leaps:[],fakes:[],reported:new Set(),stream:params.get('stream')==='1',fireworks:params.get('fireworks')==='1',rally:params.get('rally')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
+      const peer={name,key,source,address,cityNumber:city,entryColo:request.headers.get('X-Entry-Colo'),since:now,voiceV2:this.chat&&params.get('voice')==='2',managed:params.get('host')==='1',leaps:[],fakes:[],reported:new Set(),stream:params.get('stream')==='1',fireworks:params.get('fireworks')==='1',rally:params.get('rally')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
       for(const [key,until] of this.mutes)if(until<=now)this.mutes.delete(key)
       peer.quiet=this.mutes.get(source)
       peer.nonick=this.nonicks?.get(source)
@@ -496,7 +498,7 @@ export class City {
       if(p.pendingChat.get(event.id)!==event.text)this.send(socket,JSON.stringify({type:'reject',id:event.id}))
     }else if(!this.chat||event.id<=p.id||!allow(p.chats,3,5000)){
       this.send(socket,JSON.stringify({type:'reject',id:event.id}))
-    }else if(blockedChat(event.text)||sharesContact(event.text)||watched(this.watch,'text',event.text)){
+    }else if((this.env.ZP_LUNA_API_KEY?blockedMessage:blockedChat)(event.text)||sharesContact(event.text)||watched(this.watch,'text',event.text)){
       this.send(socket,JSON.stringify({type:'reject',id:event.id,reason:'moderation'}))
     }else{
       const publish=()=>{

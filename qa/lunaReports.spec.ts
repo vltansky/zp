@@ -4,6 +4,7 @@ import {City} from '../relay/city.js'
 import {decode} from '../src/cityWire.ts'
 
 const answer=(hate=0)=>Response.json({answers:[
+  {type:'predicate',name:'sexual_solicitation',probability:0},
   {type:'predicate',name:'ethnic_harassment',probability:0},
   {type:'predicate',name:'profanity',probability:0},
   {type:'predicate',name:'ukraine_hate',probability:hate}
@@ -93,10 +94,42 @@ test('a confirmed ethnic harassment report removes the selected line',async t=>{
   const {a,b,chat,fetch}=setup(t)
   const report=await chat(1,'selected')
   fetch.mock.mockImplementation(async()=>Response.json({answers:[
+  {type:'predicate',name:'sexual_solicitation',probability:0},
     {type:'predicate',name:'ethnic_harassment',probability:.98},
     {type:'predicate',name:'profanity',probability:0},
     {type:'predicate',name:'ukraine_hate',probability:0}
   ]}))
   await a.send(report)
   assert.deepEqual(b.events.at(-1),{type:'chat-erase',items:[],reportId:report.reportId})
+})
+
+test('a sexual solicitation report erases only the flagged line',async t=>{
+  const {a,b,chat,fetch}=setup(t)
+  const report=await chat(1,'selected')
+  await chat(2,'later')
+  fetch.mock.mockImplementation(async()=>Response.json({answers:[
+    {type:'predicate',name:'sexual_solicitation',probability:.98},
+    {type:'predicate',name:'ethnic_harassment',probability:0},
+    {type:'predicate',name:'profanity',probability:.54},
+    {type:'predicate',name:'ukraine_hate',probability:0}
+  ]}))
+  await a.send(report)
+  assert.deepEqual(b.events.at(-1),{type:'chat-erase',items:[],reportId:report.reportId})
+})
+
+if(process.env.ZP_LUNA_LIVE==='1')test('live reports retain the interjection exception and distinguish solicitation from refusal',async()=>{
+  const {reportMessage}=await import('../relay/luna.js')
+  const examples=[
+    ['сук тут маршрутка заскриптована чтобы подрезать','allow'],
+    ['сука, как красиво','allow'],['бля','allow'],['ты сука','profanity'],
+    ['пацаны а на украине есть дающие?','sexual_solicitation'],
+    ['не присылай мне нюдсы','allow'],['дай мне машину','allow']
+  ]
+  for(const [text,expected] of examples){
+    const recent=[{name:'a',text:'Їдемо разом',at:1},{name:'a',text,reportId:'probe',at:2}]
+    let result=''
+    const env={ZP_LUNA_API_KEY:process.env.OPENAI_API_KEY,ZP_EVENTS:{writeDataPoint:({blobs}:{blobs:string[]})=>{result=blobs[1]}}}
+    await reportMessage({env,recent,broadcast(){}},{name:'b'},{name:'a',reportId:'probe'},3,100)
+    assert.equal(result,expected,text)
+  }
 })
