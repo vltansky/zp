@@ -194,8 +194,11 @@ try{
       assert.equal(ui.touchUi,expect)
       assert.equal(ui.mine.length>0,expect,expect?'?touch=1 forces the stick':'desktop shows no stick')
       if(!expect){
-        assert.ok(await page.locator('#speed > svg').isHidden())
+        // Both desktop layouts have the dial. Full HUD adds the forward gear.
+        assert.ok(await page.locator('#speed > svg').isVisible())
+        assert.ok(await page.locator('#gear').isHidden())
         await page.evaluate(()=>document.getElementById('fullHud').click())
+        assert.ok(await page.locator('#gear').isVisible())
         await dialFits(page,result.viewports['desktop'+query])
         await page.evaluate(()=>document.getElementById('fullHud').click())
       }
