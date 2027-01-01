@@ -54,6 +54,14 @@ test('named retail footprints keep one entrance even without a shop tag',()=>{
   // index uses the rendered building, including the low Термінал cashier.
   const rendered=new Map(world.city.buildings.map(b=>[b.id,b]))
   for(const raw of named){
+    if(raw.id===782601947){
+      // The old west frontage ran right across the open pump lane.
+      const cashier=rendered.get(raw.id)!
+      assert.deepEqual(cashier.p,raw.p.slice(1,8))
+      assert.equal(cashier.name,raw.name)
+      assert.ok(!shopfronts.has(cashier))
+      continue
+    }
     if(raw.id===82487561){
       assert.equal(raw.amenity,'marketplace')
       assert.equal(raw.name,'Заводський ринок')

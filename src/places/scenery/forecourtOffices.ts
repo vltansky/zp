@@ -3,6 +3,7 @@ import type {MapDetail} from '../../mapDetail.ts'
 import type {Area,Building,City,Point} from '../../types.ts'
 
 export const khortytske=112067854,bratska=224259727,portova=213867038,peremohy=162942166
+export const preobrazhenskoho=782601947
 const bay=224764724,summerNode=2330779060
 const pump=(p:Point)=>({kind:'pump' as const,p,width:2.25,depth:1.16})
 function frame([x,z]:Point,[a,b]:Point){
@@ -31,8 +32,10 @@ export const peremohyClearance=5
 export const peremohyBoard:Point=[1871.6,2235.5]
 
 export function withForecourtOffices(city:City):City{
+  let svitla:Building|undefined
   let red:Building|undefined,blue:Building|undefined,curve:Building|undefined,corner:Building|undefined,fan:Building|undefined
   for(const b of city.buildings){
+    if(b.id===preobrazhenskoho&&b.p.length===10&&b.p[0][0]===-3566.61)svitla=b
     if(b.id===peremohy&&b.p.length===13&&b.p[0][0]===1879.66)fan=b
     if(b.id===khortytske&&b.p.length===4&&b.p[0][0]===-6158.4)red=b
     if(b.id===bratska&&b.p.length===4&&b.p[0][0]===-6168.17)blue=b
@@ -91,6 +94,17 @@ export function withForecourtOffices(city:City):City{
         {kind:'pylon',p:peremohyBoard,width:.55,depth:1.7}]},
       [[1858,2227],[1862,2225],[1894,2252],[1937,2287],[1948,2290],[1942,2299],
         [1914,2307],[1888,2303],[1872,2284],[1868,2248]],'Shell')
+  }
+  if(svitla&&!made(preobrazhenskoho)){
+    // The narrow SW wing is the blue canopy seen from the west on
+    // 15 August. Keep the north end and its recessed west wall solid.
+    const {at,angle}=frame(svitla.p[0],svitla.p[1])
+    const outline=[at(0,8.4),at(0,0),at(26,0),at(26,8.4)]
+    add(svitla,svitla.p.slice(1,8),preobrazhenskoho,outline,
+      {p:outline[0],angle:angle-Math.PI/2,width:8.4,depth:26,livery:'ukrnafta',
+        clearance:3.85,fixtures:[3.4,15,22.5].map(u=>pump(at(u,4.2)))},
+      [[-3584,3823],[-3564,3806],[-3563,3792],[-3547,3792],[-3534,3803],
+        [-3528,3837],[-3555,3849],[-3569,3847],[-3583,3836]],'Укрнафта')
   }
   if(!details.length)return city
   const avias=blue&&offices.has(blue)

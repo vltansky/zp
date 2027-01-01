@@ -1,7 +1,9 @@
+import {floorAboveStairToe,riser,tread} from '../entrances.ts'
+import {svitlaStair} from './entrances/svitlaFuel.ts'
 import {Face} from '../masonry.ts'
 import type {BuildingHooks,Place} from './place.ts'
 import {bratska,khortytske,peremohy,peremohyBoard,peremohyClearance,peremohyOutline,
-  portova,portovaClearance,portovaOutline,priceBoard} from './scenery/forecourtOffices.ts'
+  portova,portovaClearance,portovaOutline,preobrazhenskoho,priceBoard} from './scenery/forecourtOffices.ts'
 
 const yellow=0xf1c030
 const red=0xc03627,blue=0x2b508b,white=0xe0e3e1,frame=0x475358
@@ -76,6 +78,35 @@ const office:BuildingHooks={facade({building,b,ring,bottom,top,elevation,cap,lod
   return true
 }}
 
+// The yellow door faces north toward Світла. No legible lettering on
+// this wall. The blue cornice and low rust-coloured plinth run round it.
+const svitla:BuildingHooks={facade({building,b,ring,bottom,top,elevation,lod}){
+  if(building.levels!==1||ring.length!==7)return false
+  for(const [i,a] of ring.entries()){
+    const next=ring[(i+1)%ring.length],f=new Face(a,next,b),w=f.length,x=w/2
+    const y=elevation(f.x+x*f.u,f.z+x*f.v)
+    f.panel(x,bottom,w,top-bottom,0,0xe2ded3)
+    f.panel(x,bottom,w,y-bottom+.31,.015,0x965448)
+    f.box(x,top-.68,w+.08,.68,.085,.14,blue,true)
+    if(a!==building.p[svitlaStair.edge+1]||next!==building.p[svitlaStair.edge])continue
+    const door=w*svitlaStair.center
+    const floor=floorAboveStairToe(f.x+door*f.u,f.z+door*f.v,f.u,f.v,elevation,svitlaStair)
+    for(let j=0;j<svitlaStair.count;j++){
+      const d=svitlaStair.landing+tread*j
+      f.box(door,floor-j*riser-.6,svitlaStair.width,.6,d,j?tread:d,0x898581,true)
+    }
+    f.panel(door,floor,1.26,2.36,.026,0xc89b38)
+    f.panel(door,floor+.07,1.03,2.15,.04,0x9f9988)
+    f.panel(w*.25,y+1.54,1.18,.91,.022,frame)
+    if(lod<2){
+      f.pane(w*.25,y+1.6,1.06,.79,.044,5,0x839596)
+      f.panel(w*.25,y+1.98,1.18,.06,.055,white)
+      f.panel(w*.25,y+1.54,.06,.91,.056,white)
+    }
+  }
+  return true
+}}
+
 export const place:Place={name:'forecourt-offices',buildings:[
-  [khortytske,office],[bratska,office],[portova,office],[peremohy,office]
+  [khortytske,office],[bratska,office],[portova,office],[peremohy,office],[preobrazhenskoho,svitla]
 ]}

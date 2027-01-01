@@ -6,7 +6,7 @@ import {Player} from '../src/motion.ts'
 import {inArea} from '../src/planar.ts'
 import {roofTop} from '../src/roofTops.ts'
 import {visibleFronts} from '../src/storefronts.ts'
-import {bratska,khortytske,peremohy,portova,withForecourtOffices} from '../src/places/scenery/forecourtOffices.ts'
+import {bratska,khortytske,peremohy,portova,preobrazhenskoho,withForecourtOffices} from '../src/places/scenery/forecourtOffices.ts'
 import type {Point} from '../src/types.ts'
 import {packedWorld} from './packedWorld.ts'
 import {surveyWorld} from './surveyWorld.ts'
@@ -16,6 +16,7 @@ const plans:[number,number,number,Point[][]][]=[
   [khortytske,khortytske,4,[[[-4,-2],[-4,29]],[[10,-2],[10,28]],[[-2,6.4],[10,6.4]]]],
   [bratska,224764725,2,[[[-6,1],[18,1]],[[-8,8.25],[21,8.55]]]],
   [peremohy,peremohy,3,[]],
+  [preobrazhenskoho,preobrazhenskoho,3,[[[-2,9],[11,9]],[[-2,18.7],[11,18.7]]]],
   [portova,213867037,2,[[[-4,-2],[20,-2]]]]
 ]
 for(const [source,{world}] of [['packed',packedWorld],['survey',surveyWorld]] as const){
@@ -86,6 +87,27 @@ for(const [source,{world}] of [['packed',packedWorld],['survey',surveyWorld]] as
         car.tick(1/60,car.speed<5?1:0,steer,false,false,false)
       }
       assert.ok(remaining()<=.6,'drive blocked at '+[car.x,car.z])
+    }
+  })
+
+  test(source+' Svitla cashier faces north and cars can cross the former wall from either side',()=>{
+    const b=city.buildings.find(o=>o.id===preobrazhenskoho)!
+    assert.equal(b.name,'Укрнафта')
+    const [[ax,az],[bx,bz]]=b.p.slice(3,5)
+    assert.ok(ax<bx&&Math.abs(az-bz)<.5)
+    const doorX=ax*.71+bx*.29,doorZ=az*.71+bz*.29
+    for(let d=.6;d<6;d+=.2)assert.ok(!world.wall(doorX,doorZ-d,.32))
+    assert.ok(world.ground(doorX,doorZ-.6)-world.height(doorX,doorZ-.6)>.2)
+    const line=city.roads.find(r=>r.id===782601948)!.p
+    const [a,c]=line.slice(2,4)
+    for(const [[x,z],[u,v]] of [[a,c],[c,a]]){
+      const length=Math.hypot(u-x,v-z),dx=(u-x)/length,dz=(v-z)/length
+      const car=new Player(world)
+      car.board(0)
+      car.x=x;car.z=z;car.yaw=Math.atan2(dx,-dz);car.y=world.ground(x,z)
+      const progress=()=>(car.x-x)*dx+(car.z-z)*dz
+      for(let t=0;t<420&&progress()<length;t++)car.tick(1/60,1,0,false,false,false)
+      assert.ok(progress()>=length,'Svitla blocked at '+[car.x,car.z])
     }
   })
 
