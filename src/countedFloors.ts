@@ -38,6 +38,7 @@ export const countedFloors=new Map<number,number>([
   [530772047,9],[311086423,9],[1384451691,9], // Аматорська, 52, 50 та Компресорна, 28-А (docs/places/amatorska.md)
   // One shop row and three residential wings behind it, docs/places/charivna-44.md.
   [476437850,1],[476437853,9],[476437854,9],[476437852,9],
+  [293586308,1], // Чарівна, 129 (docs/places/charivna-44.md)
   [476437856,14], // Чарівна, 52 (docs/places/charivna-52.md)
   [355061496,3],  // Червона, 22 (docs/places/chervona-22.md)
   [163207059,4],  // Академіка Муравченка, 7 (docs/places/muravchenka.md)

@@ -31,14 +31,15 @@ test('Radystiv 54 has a single auto parts storefront on the recessed street wall
   }
 })
 
-test('Charivna 119-A has one ATB entrance on the projecting street bay',()=>{
-  const hall=world.city.buildings.find(b=>b.id===295806833)!
+for(const [building,from,to,chain] of [[295806833,7,6,'atb'],[293586308,3,2,'eva']] as const)
+test(`Charivna ${building} has one ${chain} entrance on its surveyed street bay`,()=>{
+  const hall=world.city.buildings.find(b=>b.id===building)!
   const fronts=visibleFronts(hall)!
-  assert.deepEqual([...fronts.keys()],[hall.p[7]])
-  const shops=fronts.get(hall.p[7])!
+  assert.deepEqual([...fronts.keys()],[hall.p[from]])
+  const shops=fronts.get(hall.p[from])!
   assert.equal(shops.length,1)
-  assert.equal(chainFor(shops[0].source)?.id,'atb')
-  const [x,z]=hall.p[7],[u,v]=hall.p[6],length=Math.hypot(u-x,v-z)
+  assert.equal(chainFor(shops[0].source)?.id,chain)
+  const [x,z]=hall.p[from],[u,v]=hall.p[to],length=Math.hypot(u-x,v-z)
   const door=shopDoor(shops[0])
   for(let d=.6;d<10;d+=.25){
     assert.ok(!world.wall(x+((u-x)*door-(v-z)*d)/length,z+((v-z)*door+(u-x)*d)/length,.32))
