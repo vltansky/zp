@@ -201,6 +201,22 @@ function pace(){
 }
 const paced=new WeakSet()
 
+// A slow check on a runner looks the same as a stuck one. Every 15 s the page logs how
+// many frames it drew, how long they took and what the city still waits for.
+function trace(){
+  let slow=0,worst=0,last=performance.now(),drawn=0
+  setInterval(()=>{const now=performance.now(),d=now-last;last=now;if(d>100)slow+=d;worst=Math.max(worst,d)},50)
+  setInterval(()=>{
+    const sim=window.sim
+    console.info('QA trace '+JSON.stringify(sim?{at:Math.round(performance.now()/1000),frames:sim.stats.frames-drawn,
+      blocked:Math.round(slow),worst:Math.round(worst),queued:sim.district?.queue.length,building:!!sim.district?.pending,
+      glazing:!!sim.glazing?.busy,bounce:!!sim.bounce?.busy,hold:sim.replay?.hold,paused:sim.ui?.paused,
+      x:Math.round(sim.player?.x),z:Math.round(sim.player?.z)}:{at:Math.round(performance.now()/1000),blocked:Math.round(slow),worst:Math.round(worst)}))
+    slow=worst=0;drawn=sim?.stats.frames??0
+  },15_000)
+}
+const traced=new WeakSet()
+
 // Navigates an existing page to the game and waits for its first frames.
 // Pass `file` to test a prepared copy (for example a control build); it is
 // then never rebuilt. Without `timeout` the start wait uses the page's
@@ -213,6 +229,10 @@ const paced=new WeakSet()
 export async function loadGame(page,{file,base,query,hash,init,frames=2,idle=false,drain=false,noRaster=false,paced:keepPace=true,timeout,waitUntil}={}){
   timeout=atLeast(timeout)
   if(software&&keepPace&&!paced.has(page)){paced.add(page);await page.addInitScript(pace)}
+  if(process.env.CI&&!traced.has(page)){
+    traced.add(page);await page.addInitScript(trace)
+    page.on('console',m=>{if(m.text().startsWith('QA trace'))console.log(m.text())})
+  }
   // When qa/run.mjs serves fresh unpacked dist/ over local HTTP, use it unless
   // the script explicitly requested a standalone HTML file or custom base URL.
   if(!base&&!file&&process.env.ZP_QA_DIST_URL)base=process.env.ZP_QA_DIST_URL
