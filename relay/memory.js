@@ -16,6 +16,7 @@ export class CityMemory{
     // until is 0 while the guest is connected.
     this.sql.exec('CREATE TABLE IF NOT EXISTS guests(city TEXT NOT NULL,key TEXT NOT NULL,name TEXT NOT NULL,until INTEGER NOT NULL,PRIMARY KEY(city,key))')
     this.sql.exec('CREATE TABLE IF NOT EXISTS penalties(city TEXT NOT NULL,act TEXT NOT NULL,source TEXT NOT NULL,until INTEGER NOT NULL,PRIMARY KEY(city,act,source))')
+    this.sql.exec('CREATE TABLE IF NOT EXISTS meetups(city TEXT PRIMARY KEY,list TEXT NOT NULL)')
     this.sql.exec('CREATE TABLE IF NOT EXISTS mask(id INTEGER PRIMARY KEY CHECK(id=1),key TEXT NOT NULL)')
     this.sql.exec("CREATE TABLE IF NOT EXISTS watch(id INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT NOT NULL,pattern TEXT NOT NULL,UNIQUE(kind,pattern))")
     this.sql.exec('CREATE TABLE IF NOT EXISTS watchMeta(id INTEGER PRIMARY KEY CHECK(id=1),revision INTEGER NOT NULL)')
@@ -65,6 +66,7 @@ export class CityMemory{
       for(const o of ops){
         if(o.op==='guest')this.sql.exec('INSERT OR REPLACE INTO guests VALUES(?,?,?,?)',city,o.key,o.name,o.until)
         else if(o.op==='forget')this.sql.exec('DELETE FROM guests WHERE city=? AND key=?',city,o.key)
+        else if(o.op==='meetups')this.sql.exec('INSERT OR REPLACE INTO meetups VALUES(?,?)',city,JSON.stringify(o.list))
         else this.sql.exec('INSERT OR REPLACE INTO penalties VALUES(?,?,?,?)',city,o.act,o.source,o.until)
       }
       const now=Date.now()
@@ -80,7 +82,8 @@ export class CityMemory{
     return new Response(JSON.stringify({cut,...this.watch(),
       mask:this.sql.exec('SELECT key FROM mask').toArray()[0].key,
       guests:this.sql.exec('SELECT key,name,until FROM guests WHERE city=? ORDER BY rowid DESC LIMIT ?',city,guestLimit).toArray().reverse(),
-      penalties:this.sql.exec('SELECT act,source,until FROM penalties WHERE city=?',city).toArray()}))
+      penalties:this.sql.exec('SELECT act,source,until FROM penalties WHERE city=?',city).toArray(),
+      meetups:JSON.parse(this.sql.exec('SELECT list FROM meetups WHERE city=?',city).toArray()[0]?.list??'[]')}))
   }
 }
 

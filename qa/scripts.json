@@ -664,6 +664,11 @@
   "loginRecovery": {},
   "controlsGuide": {},
   "cardKeys": {},
-  "carTuning": {}
+  "carTuning": {},
+  "meetups": {
+   "args": [
+    "{out}"
+   ]
+  }
  }
 }

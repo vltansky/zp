@@ -13,6 +13,9 @@
 //   node qa/mod.mjs rename <name> [minutes] strip the nick and keep it off
 //   node qa/mod.mjs delete <id>            delete one stored message
 //   node qa/mod.mjs purge <name> [minutes] delete a player's messages (default: all)
+//   node qa/mod.mjs meetups               player meetups («Збори») in each city
+//   node qa/mod.mjs unmeetup <id>         remove one meetup (ids from meetups)
+//   node qa/mod.mjs unmeetup <name>       remove the meetups of a player online
 //
 // --msg works only for messages sent after the offline moderation deploy.
 // <name> is the guest name («Гість 12») or the nick. Add --city N to look in one city.
@@ -28,7 +31,11 @@ if(!cmd||['help','--help','-h'].includes(cmd))usage()
 if(!token){console.error('No token in ZP_CHAT_HISTORY_TOKEN');process.exit(1)}
 if(!cmd)usage()
 let path='/mod',init={method:'POST',headers:{Authorization:'Bearer '+token,'content-type':'application/json'}}
-if(cmd==='online'){path='/mod/online';init={headers:init.headers}}
+if(cmd==='online'||cmd==='meetups'){path='/mod/'+cmd;init={headers:init.headers}}
+else if(cmd==='unmeetup'){
+  if(!target)usage()
+  init.body=JSON.stringify({act:'unmeetup',.../^\d+$/.test(target)?{id:Number(target)}:{name:target},...city!==undefined&&{city}})
+}
 else if((cmd==='ban'||cmd==='mute')&&target==='--msg'){
   if(!minutes||city!==undefined||args.length>4)usage()
   const duration=args[3]
@@ -57,6 +64,13 @@ if(cmd==='online'&&reply.ok){
     if(!c.players.length&&!c.error)continue
     console.log('city '+c.city+(c.error?' error '+c.error:''))
     for(const p of c.players)console.log('  '+p.name+(p.nick?' ('+p.nick+')':'')+(p.role?' ['+p.role+']':'')+(p.muted?' [muted]':'')+' chats30m='+p.chats)
+  }
+}else if(cmd==='meetups'&&reply.ok){
+  const data=JSON.parse(text)
+  for(const c of data.cities){
+    if(!c.meetups?.length&&!c.error)continue
+    console.log('city '+c.city+(c.error?' error '+c.error:''))
+    for(const m of c.meetups??[])console.log('  #'+m.id+'  '+m.kind+'  '+m.by+(m.nick?' ('+m.nick+')':'')+'  '+m.x+','+m.z+'  start '+m.start+'  going '+m.going)
   }
 }else if(cmd==='watch'&&reply.ok){
   const data=JSON.parse(text)

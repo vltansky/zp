@@ -12,7 +12,7 @@ export default {
     // counts are public here. Chat history needs the owner's token. Feedback remains on the site.
     const {pathname}=new URL(request.url)
     // Moderation by the owner uses POST /mod and GET /mod/online, both with the owner's token.
-    if(pathname==='/mod'||pathname==='/mod/online')return city.fetch(request,env)
+    if(pathname==='/mod'||pathname==='/mod/online'||pathname==='/mod/meetups')return city.fetch(request,env)
     if(!['/','/'+spawnPath,'/'+citiesPath,historyPath].includes(pathname)||request.method!=='GET')return new Response(null,{status:404})
     return city.fetch(request,env)
   }

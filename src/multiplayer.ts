@@ -1,5 +1,7 @@
 import {tuningOf} from './carTuning.ts'
 import {carIndex} from './carChoice.ts'
+import {meetups} from './meetups.ts'
+import type {MeetupList,MeetupNo,MeetupRequest} from './meetupWire.ts'
 import {voiceChat} from './voiceChat.ts'
 import {countdown,launchStand,type Fireworks} from './newYear/showPlan.ts'
 import {tr} from './i18n.ts'
@@ -49,7 +51,7 @@ type Peer={name:string,pose?:Pose,role?:Role,score?:Score}
 type Event=
   |Strike|Repair|Fireworks
   |{type:'fireworks-wait',until:number}
-  |{type:'welcome',voiceV2?:boolean,voice?:boolean,city?:number,cities?:true,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,badges?:true,scores?:true,styles?:true,moderation?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks,release?:string}
+  |{type:'welcome',voiceV2?:boolean,voice?:boolean,city?:number,cities?:true,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,meetups?:true,badges?:true,scores?:true,styles?:true,moderation?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks,release?:string}
   |{type:'release',script:string}
   |{type:'chat',name:string,text:string,id:number,reportId?:string}
   |{type:'chat-erase',reportId?:string,items:{name:string,text:string}[],names?:string[]}
@@ -59,6 +61,7 @@ type Event=
   |{type:'moderated',name:string,act:Act,ok:boolean}
   |{type:'muted'}
   |{type:'host',name?:string}
+  |MeetupList|MeetupNo
   |{type:'reject',id:number,reason?:'moderation'|'muted'}
   |Pose&{name:string}
   // The public relay batches nearby poses once per tick.
@@ -327,6 +330,17 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     return true
   })
   const servers=address?cityServers(address,()=>ui.city,move):undefined
+  // Player meetups («Збори»): only a relay that announced them gets meetup messages.
+  let meetupRelay=false
+  const board=meetups(ui,{
+    send(event:MeetupRequest){
+      if(!meetupRelay||!socket||socket.readyState!==WebSocket.OPEN)return false
+      post(socket,JSON.stringify(event))
+      return true
+    },
+    admin:()=>moderated&&roles.get(self)==='admin',
+    display
+  })
   // Everyone else changes, the player stays where they are.
   function move(city:number){
     // The list can still be open while a lost connection waits for its next try.
@@ -521,6 +535,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   const left:Parameters<NonNullable<Controls['player']['craft']>['park']>[0][]=[]
   function receive(event:Event){
     if(event.type==='release'&&typeof event.script==='string')return void globalThis.dispatchEvent?.(new CustomEvent('zp-release',{detail:{script:event.script,relay:true}}))
+    if(event.type==='meetups')return board.receive(event)
+    if(event.type==='meetup-no')return board.refused(event)
     if(event.type==='fireworks')return ui.onFireworks?.(event,event.name===self,!!tabs)
     if(event.type==='fireworks-wait')return ui.onFireworksWait?.(event.until)
     if(event.type==='strike')return void damage?.apply(event,event.work==='up')
@@ -557,6 +573,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       roles.clear()
       styled=event.styles===true
       scored=event.scores===true
+      board.support(meetupRelay=event.meetups===true)
       told='';tellAt=0
       scores.clear()
       for(const peer of event.roster)if(peer.score)scores.set(peer.name,peer.score)
