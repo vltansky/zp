@@ -50,15 +50,28 @@ test('named retail footprints keep one entrance even without a shop tag',()=>{
   // A mapped tenant takes priority over the less specific outline.
   const tenants=new Map([[413658746,4471778489],[476436604,4163211991],
     [112569922,4550934953],[224730852,2335222341],[224731381,9430357503]])
-  for(const b of named){
-    const fronts=shopfronts.get(b)
-    const signs=[...fronts?.values()??[]].flat()
-    if(b.id===82487561){
-      assert.equal(b.amenity,'marketplace')
-      assert.equal(b.name,'Заводський ринок')
-      assert.equal(signs.length,0)
+  // Height corrections can replace the imported object. The frontage
+  // index uses the rendered building, including the low Термінал cashier.
+  const rendered=new Map(world.city.buildings.map(b=>[b.id,b]))
+  for(const raw of named){
+    if(raw.id===782601947){
+      // The old west frontage ran right across the open pump lane.
+      const cashier=rendered.get(raw.id)!
+      assert.deepEqual(cashier.p,raw.p.slice(1,8))
+      assert.equal(cashier.name,raw.name)
+      assert.ok(!shopfronts.has(cashier))
       continue
     }
+    if(raw.id===82487561){
+      assert.equal(raw.amenity,'marketplace')
+      assert.equal(raw.name,'Заводський ринок')
+      assert.ok(!rendered.has(raw.id)&&!shopfronts.has(raw))
+      continue
+    }
+    const b=rendered.get(raw.id)!
+    assert.deepEqual(b.p,raw.p)
+    const fronts=shopfronts.get(b)
+    const signs=[...fronts?.values()??[]].flat()
     assert.equal(signs.length,1,String(b.name))
     const source=signs[0].source
     if(tenants.has(b.id))assert.equal('node' in source&&source.node,tenants.get(b.id))
@@ -283,14 +296,14 @@ test('August 2016 shop rows follow the Sobornyi walls without spanning a carriag
   }
 })
 
-test('September 2015 avenue signs keep their wall and their order between mapped doors',()=>{
+test('September 2015 and summer 2016 avenue signs keep their wall and their order between mapped doors',()=>{
   const walls:[number,number,string[]][]=[
     [214177913,0,['Економ Продукти']],
     [279454653,0,['Алло','Аптека','EVA']],
     [353774274,0,['otpbank']],
     [60905849,6,['Техносток','Ломбард 24']],
     [353755043,2,['Зірка','Мебельный салон','Кінотеатр']],
-    [1498754240,8,['Unex Bank']],
+    [1498754240,8,['Platinum Bank','Unex Bank']],
     [428986870,0,['Банк Хрещатик']],
     [164362728,2,['Аптека','JOOP!']],
     [430218954,2,['Алло','Page','Київстар']]

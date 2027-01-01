@@ -25,7 +25,7 @@ import {drawnDoors} from './doorsteps.ts'
 import {basinReflections} from './poolMirror.ts'
 import {advanceWind,leafArraysReady,startLeafNormals} from './foliage.ts'
 import {telemetry} from './telemetry.ts'
-import {trackPlayerStats} from './playerStats.ts'
+import {trackPlayRewards} from './playerBadges.ts'
 import {tourOf} from './routeChoice.ts'
 import {keepVisit} from './lastVisit.ts'
 import {coatOf,colours} from './carCoat.ts'
@@ -942,7 +942,7 @@ async function start(){
   const lifePatience=10_000
   // The frame that opens the city. While life is pending only two are drawn.
   let opens=life?Infinity:2
-  if(!params.has('qa')&&!reference)trackPlayerStats(()=>{
+  if(!params.has('qa')&&!reference)trackPlayRewards((text,ms)=>ui.toast(text,ms),()=>{
     if(frames<opens||menu.open||ui.paused||ui.overlook.active||ui.photo.active||ui.away?.()||lost())return
     const driving=player.drive&&!player.trip&&!player.borrowed?.bus&&!vessels.active&&!ui.rides?.seat
     return {x:player.x,z:player.z,cut:cameraCut,car:driving?garageNames[carIndex(player)]??'':''}
@@ -1009,14 +1009,13 @@ async function start(){
     const rehearsal=frames<opens&&(now<buildingEnds||mobileFast&&shaders.finished),incomplete=leftOut(renderer)
     if(rehearsal)shaders.active=true
     shaders.share=rehearsal&&choosing?40:Infinity
-    // Release at most one newly linked program per frame so macOS Metal
+    // In play release at most one newly linked program per frame so macOS Metal
     // never stacks multiple synchronous PSO compiles into one GPU flush.
-    // Behind the loading screen or right after a jump nobody minds that flush.
-    // Take them all: while one is missing, the full shadow map is drawn again.
+    // Right after a jump nobody minds that flush: while one is missing, the full shadow map is drawn again.
     if(whole)settling=10
-    // Metal builds a pipeline at the first draw. All the city's at once blocked
-    // an iPhone for 10-20 s, so its loading screen starts a few per frame.
-    if(rehearsal||settling-->0)shaders.frame(Infinity,rehearsal&&mobileFast?4:Infinity)
+    // Loading starts them in time-limited batches, smaller while the lobby takes presses.
+    if(rehearsal)shaders.rehearse(choosing,mobileFast)
+    else if(settling-->0)shaders.frame(Infinity)
     else shaders.frame(1.5,1)
     const p=player,dt=clamp(elapsed,0,.10),x=p.x,z=p.z
     ui.frame(dt,now,traffic.cars,trams.heard)
@@ -1363,7 +1362,8 @@ async function start(){
     if(active&&frames>=opens)pacer.record(spent,elapsed*1000)
     if(aerialFog)aerialFog.density=streetHaze
     if(rehearsal&&incomplete()){
-      progress(94)
+      // Statistics keep the 94 % step; the screen moves from 92 to 97 as shaders start.
+      progress(94,92+Math.floor(5*shaders.released))
       // Stop polling on context loss or past buildingEnds so a stalled
       // KHR_parallel_shader_compile driver cannot freeze #loading forever.
       const again=()=>{

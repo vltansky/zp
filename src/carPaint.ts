@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {coat} from './carFinish.ts'
+import {personalPlate} from './plateMaterial.ts'
 
 export {coatOf,colours,factory,hexOf,readColours,setCoat} from './carCoat.ts'
 
@@ -27,13 +28,22 @@ function painted(base:T.MeshStandardMaterial,hex:number){
   }
   return m
 }
+const personalised=new WeakMap<T.Object3D,string>()
 /** Paints one car, or returns it to the factory colour. Cheap when nothing changed. */
-export function paintCar(car:T.Object3D,hex?:number){
-  if(last.has(car)&&last.get(car)===hex)return
+export function paintCar(car:T.Object3D,hex?:number,personal=''){
+  if(last.has(car)&&last.get(car)===hex&&(personalised.get(car)??'')===personal)return
+  if(personal)personalised.set(car,personal)
+  else personalised.delete(car)
   last.set(car,hex)
   car.traverse(o=>{
     if(!(o instanceof T.Mesh)||!(o.material instanceof T.MeshStandardMaterial))return
     const base=factoryPaint(o.material)
+    // Traffic snapshots and peer clones must always recover the original plate.
+    if(base.userData.registration){
+      o.material=personal?personalPlate(base.userData.registration):base
+      if(personal)origin.set(o.material,base)
+      return
+    }
     if(o.userData.enamel===undefined&&!base.userData.enamel&&!enamelNames.has(base.name))return
     o.material=hex===undefined?base:painted(base,hex)
   })

@@ -1,3 +1,4 @@
+import {activeSeconds} from './playRewards.ts'
 import {carIndex} from './carChoice.ts'
 import {colours,coloursKey,factory,readColours} from './palette.ts'
 import type {StreetCar} from './takeCar.ts'
@@ -10,7 +11,12 @@ type Driver={model:number;borrowed?:StreetCar;coat?:number}
 let kept:{[car:string]:string}|undefined
 const saved=()=>{
   if(kept)return kept
-  try{kept=readColours(localStorage.getItem(coloursKey),localStorage.getItem('zp-purse'))}catch{kept={}}// Blocked storage: lives until the page closes.
+  try{
+    kept=readColours(localStorage.getItem(coloursKey),localStorage.getItem('zp-purse'))
+    // Paint preferences are device-wide, but unlocks belong to the active save.
+    const seconds=activeSeconds()
+    for(const [key,id] of Object.entries(kept))if((colours.find(c=>c.id===id)?.seconds??0)>seconds)delete kept[key]
+  }catch{kept={}}// Blocked storage: lives until the page closes.
   return kept
 }
 /** The colour of the car at hand as a place in `colours` from one, 0 for the factory's. */
@@ -22,6 +28,7 @@ export function coatOf(p:Driver){
 }
 export const hexOf=(n:number)=>colours[n-1]?.hex
 export function setCoat(p:Driver,n:number){
+  if((colours[n-1]?.seconds??0)>activeSeconds())return
   // A car taken in the street keeps its colour until it is left behind.
   if(p.borrowed&&!p.borrowed.selected){p.borrowed.coat=n;return}
   p.coat=undefined

@@ -1,0 +1,4 @@
+"CFBundleDisplayName" = "Запоріжжя";
+"NSMicrophoneUsageDescription" = "Ваш голос чують гравці поруч, або він додається до запиту на зміни. Лише після того, як ви ввімкнете мікрофон.";
+"NSCameraUsageDescription" = "Ви можете додати фото місця до запиту на зміни.";
+"NSPhotoLibraryAddUsageDescription" = "Гра зберігає знімки, які ви вибрали в її альбомі.";

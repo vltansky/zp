@@ -1,6 +1,11 @@
 // English for the texts used before the city loads: everything launch.ts imports
 // at once. Each player downloads it, so keep the rest in en.ts.
 export default {
+  'М’ятна':'Mint',
+  'Темно-фіолетова':'Deep purple',
+  'Золотиста':'Gold',
+  'Перлинна':'Pearl',
+
   // playerProfile.ts
   'Без лайки, будь ласка':'No swearing, please',
   // changeRequestPanel.ts
@@ -157,6 +162,9 @@ export default {
   'Передній привід':'Front-wheel drive',
   'Повний привід':'All-wheel drive',
   'VIP · запросіть 10 друзів':'VIP · invite 10 friends',
+  'год':'h',
+  'хв':'min',
+  'Відкрити VIP':'Unlock VIP',
   'Лише для VIP':'VIP only',
   'Авто чекатиме поруч':'Your car waits beside you',
   'Автобус':'Bus',
@@ -180,6 +188,7 @@ export default {
   // menu.ts
   'Грати':'Play',
   'Код гри на GitHub':'Game code on GitHub',
+  'Політика конфіденційності':'Privacy policy',
   // portal/gates.ts
   'Львів':'Lviv',
   'Одеса':'Odesa',
@@ -223,5 +232,9 @@ export default {
   'Чекаємо на дані мапи. Перевірте з’єднання.':'Waiting for map data. Check your connection.',
   'Підготовка графіки може зайняти кілька хвилин.':'Preparing the graphics can take a few minutes.',
   'Гра обробляє дані міста. Залиште вкладку відкритою.':'The game is processing city data. Keep this tab open.',
-  'Не вдалося завантажити місто. Перевірте з’єднання й спробуйте ще раз.':'Could not load the city. Check your connection and try again.'
+  'Не вдалося завантажити місто. Перевірте з’єднання й спробуйте ще раз.':'Could not load the city. Check your connection and try again.',
+  // autoReload.ts
+  'Не вдалося відкрити обліковий запис. Натисніть, щоб перезавантажити сторінку.':'Could not open your account. Press to reload the page.',
+  'Завантажити місто':'Load the city',
+  'Сторінка кілька разів відкрилася сама, а місто так і не завантажилося. Натисніть, щоб завантажити його.':'The page opened by itself several times and the city never loaded. Press to load it.'
 } as Readonly<Record<string,string>>

@@ -67,6 +67,8 @@ for(const chain of [...profiles,...mallSigns]){
 export const tenantTag=(source:Building|Item)=>'id' in source?source.shop??source.amenity??(source.tourism==='hotel'?'hotel':undefined):source.retail
 
 export function chainFor(source:Building|Item){
+  // Period lettering can predate the chain panel in the shared atlas.
+  if('fascia' in source&&source.fascia?.textOnly)return
   const tag=tenantTag(source)??('id' in source&&source.id===300567274?'supermarket':undefined)
   const chain=source.name&&byName.get(normalize(source.name))
   // The two documented long pharmacy signs predate the short АНЦ logo.

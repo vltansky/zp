@@ -57,7 +57,7 @@ export function transportChooser(ui:Controls,city:City,{models,colour,takeCar,to
   const swatches=colour.buttons(chooser)
   const card=(i:number)=>(cards.children[i]??swatches[i-cards.children.length]) as HTMLButtonElement
   const shut=(i:number)=>list[i].model!==undefined&&locked(list[i].model)
-  const reach=()=>[...list.map((_,i)=>!shut(i)),...colour.available()?swatches.map(()=>true):[]]
+  const reach=()=>[...list.map((_,i)=>!shut(i)),...colour.available()?swatches.map(b=>!b.hidden):[]]
   let focus=0,enabled:boolean[]=[]
   list.forEach((t,i)=>{
     const b=document.createElement('button')

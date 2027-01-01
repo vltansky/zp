@@ -66,6 +66,18 @@
 
 Запитайте власника лише тоді, коли оновлення видаляє чи переносить дані Durable Object або змінює `revision`: після зміни `revision` старі вкладки не повертаються самі й бачать «оновіть гру».
 
+## Перевірка ніків і чату
+
+Секрет Worker `ZP_LUNA_API_KEY` вмикає [OpenAI Decisions](https://developers.openai.com/api/reference/resources/decisions/methods/create) після місцевого фільтра. Без секрету працює місцевий фільтр. Сервер передає лише текст одного повідомлення або нік. Не додавайте ключ до клієнта чи файлів конфігурації в Git.
+
+`gpt-6-luna` окремо оцінює лайку незалежно від адресата та ненависть до України й українців. Поріг кожного рішення 0,5. До схвалення інші гравці бачать гостьове ім’я. На одне з’єднання дозволено три перевірки ніку за 30 с. За помилки або після 2,5 с очікування повідомлення можна повторити, а нік сервер перевірить знову через 10 с. Відхилений текст не потрапляє до історії.
+
+Серверна подія `zp_luna` містить лише тип вводу, результат і тривалість у мілісекундах. Перевірка за годину:
+
+```sh
+node qa/telemetrySql.mjs sql "SELECT blob1,blob2,SUM(_sample_interval),AVG(double1) FROM zp_events WHERE index1='zp_luna' AND timestamp > NOW() - INTERVAL '1' HOUR GROUP BY blob1,blob2"
+```
+
 ## Історія чату
 
 Сервер зберігає кожне доставлене повідомлення: час, місто (від 1 до 10), «Гість N», нік, текст і `room`, бо номери гостей можуть повторюватися. IP-адрес і відхилених повідомлень там немає. Термін зберігання не обмежений. Записує окремий Durable Object `ChatHistory` (`relay/history.js`): запис на диск усередині `City` затримував би пози всіх гравців. Якщо запис не вдався, чат працює далі, а помилка потрапляє до журналу Worker.
@@ -126,21 +138,21 @@ I, кнопка «Запросити зміни» вгорі екрана, в м
 
 Запис: Opus у WebM (Chrome, Firefox, Android) або AAC у MP4 (Safari, iOS) з 24 кбіт/с, до 60 с і до 300 КБ аудіо, з таймером, прослуховуванням, видаленням і перезаписом. Мікрофон і адреса прослуховування звільняються після зупинки, видалення, закриття форми та надсилання. У Safari та будь-якому браузері на iOS диктування вимикається на час запису, бо обидва ділять мікрофон. Код: `src/voiceRecorder.ts`. Гра додає місце: вулицю чи район, режим (пішки чи авто), x і z, широту й довготу.
 
-### Типове сховище: Wix CMS
+### Сховище: Worker `zp-player-notes`
 
-Без адреси relay гра зберігає запити в CMS сайту Vltansky Com (vltansky.com, siteId ed87627d-f31f-4105-85d2-f001ac93cb0a), колекція `ZpChangeRequests` («ZP change requests»). Клієнт отримує анонімний токен відвідувача (`POST https://www.wixapis.com/oauth2/token` з публічним clientId сайту, не секрет), тримає його в пам’яті до хвилини перед завершенням і один раз оновлює після 401. Потім додає запис через `POST https://www.wixapis.com/wix-data/v2/items`. Поля: text, inputMethod, lang, x, z, lat, lng, heading, mode, vehicleModel, placeLabel (вулиця · район), playerName, status (`new`), userAgent, clientVersion, а з голосовим записом також audioDataUrl (`data:<mime>;base64,...`), audioMime, audioDurationSec, audioSizeBytes, зі знімком кадру screenshotDataUrl (`data:image/jpeg;base64,...`), screenshotMime, screenshotSizeBytes. Увесь запис гра тримає до 450 КБ. Код: `src/wixRequests.ts`.
+Гра надсилає запит на `POST /api/change-requests` окремого Worker (`relay/notes.js`, `wrangler.notes.toml`), його адреса — у метатегу `zp-requests` в `index.html`. Оновлення не від’єднує гравців: `npx wrangler@4.59.2 deploy --config relay/wrangler.notes.toml`. Гравці можуть лише додавати: з `ORIGINS`, до 10 запитів за 10 хв з однієї адреси (зберігається лише хеш), перевірка полів — `normalize` у `requests.js`. Запит завжди стає `new` і отримує UUID, за яким пошук на GitHub знаходить issue.
 
-Wix відхиляє елемент від 500 КБ (`WDE0009: Document is too large`). Запис до 300 КБ у base64 займає близько 400 КБ, тому вміщується. Якщо запис не вміщується в localStorage без мережі, форма зберігає текст і запис у пам’яті та пропонує повторити.
+Читати й змінювати можуть двоє: власник із секретом `NOTES_TOKEN` і завдання `change-requests.yml`, яке підтверджує себе підписаним токеном GitHub (`githubJob.js`). Відповіді `/items` мають форму Wix Data, тож скрипти в `skills/zp-change-requests/` працюють так само, лише з `$ZP_NOTES_TOKEN`. Поля: text, inputMethod, lang, x, z, lat, lng, heading, mode, vehicleModel, placeLabel (вулиця · район), playerName, status, userAgent, clientVersion, audio\* і screenshot\* (`data:<mime>;base64,...`). Голос і знімки для issue завдання, як і раніше, кладе у Wix Media. Перевірка: `node --test qa/notesStore.spec.ts`.
 
-Права колекції: додавати може будь-хто, читати, змінювати й видаляти лише адміністратор. Анонімний запит читання отримує 403. Агенти позначають взятий запит: status `in_progress`, claimedBy (хто взяв) і claimedAt (час ISO-8601), а після завершення resolution (коміт чи коротка примітка). Статуси: `new` → `in_progress` → `done`, `reviewed` або `archived`; `--release` повертає `new`. Гра завжди надсилає лише `new`.
+До 1 січня 2027 року запити зберігала колекція Wix `ZpChangeRequests`. Вона досягла межі кількості записів (`WDE0195`) і відмовляла кожному новому. Усі 844 старі записи скопійовано того ж дня з тими самими id, у Wix вони лишаються. Без метатегу гра й далі надсилає у Wix (`src/wixRequests.ts`).
 
-Читання: панель Wix → сайт Vltansky Com → CMS → «ZP change requests». Там же змінюйте `status` (наприклад, `done`) і видаляйте тестові записи. Для агентів: `node skills/zp-change-requests/fetch.mjs` з `$WIX_API_KEY` показує нові (ще не взяті) запити, зберігає голосові записи у файли, бере запит (`--claim <id> --by <agent>`), повертає його (`--release <id>`) і закриває (`--mark-done <id> --note "<коміт>"`), див. `skills/zp-change-requests/SKILL.md`.
+Агенти позначають взятий запит: status `in_progress`, claimedBy (хто взяв) і claimedAt (час ISO-8601), а після завершення resolution (коміт чи коротка примітка). Статуси: `new` → `in_progress` → `done`, `reviewed` або `archived`; `--release` повертає `new`. Команди: `skills/zp-change-requests/SKILL.md`.
 
-Мережева помилка, 5xx, 429 або повторний 401 лишають запит у localStorage. Гра повторює надсилання при завантаженні та при відкритті форми. Інші відмови (400, 403) лишають текст у формі з причиною.
+Мережева помилка або 5xx лишають запит у localStorage. Гра повторює надсилання при завантаженні та при відкритті форми. Інші відмови (400, 403, 429) лишають текст у формі з причиною.
 
-Гра не надсилає нічого з `?qa`, `?reference`, `?requests=off` та автономного файлу (`file:`): запит лишається на пристрої. Локальна розробка надсилає в ту саму колекцію. Явний `?requests=<url>` працює й у QA, тому `node qa/changeRequestPanel.mjs` перевіряє форму на підставному relay.
+Гра не надсилає нічого з `?qa`, `?reference`, `?requests=off` та автономного файлу (`file:`): запит лишається на пристрої. Локальна розробка на порту 5173 надсилає в те саме сховище. Явний `?requests=<url>` працює й у QA, тому `node qa/changeRequestPanel.mjs` перевіряє форму на підставному relay.
 
-### Relay (не розгорнуто)
+### Сховище локального relay (не розгорнуто)
 
 Worker приймає `POST /api/change-requests` лише з https://www.vltansky.com, https://vltansky.com і локальних адрес з ORIGINS, з CORS і preflight. Правило Origin для WebSocket не змінилося. Записи зберігає Durable Object `Requests` у SQLite (міграція v2): id, created_at, text, input_method, lang, x, z, lat, lng, heading, mode, vehicle_model, place_label, player_name, status, user_agent, client_version, audio_data_url, audio_mime, audio_duration_sec, audio_size_bytes, screenshot_data_url, screenshot_mime, screenshot_size_bytes, claimed_by, claimed_at, resolution (наявна таблиця отримує нові стовпці під час запуску). Статуси: new, in_progress, reviewed, done, archived. Гравець не може задати статус чи поля взяття: POST завжди зберігає `new`. Текст до 2000 символів або порожній з голосовим записом, запис до 255 КБ, знімок JPEG, WebP або PNG до 100 КБ, тіло до 512 КБ, до 10 запитів з однієї IP за 10 хв (зберігається лише хеш IP).
 
@@ -187,3 +199,13 @@ Worker приймає `POST /api/change-requests` лише з https://www.vltans
 Нові клієнти надсилають `voice=2` в URL. Лише у відповідь на `voiceV2:true` гра використовує додаткові команди. Якщо прослуховування ще не почалося і гравець не відмовився, після початкових підказок `voice:watch` підписує на одноразове сповіщення `voice-near` без імені й аудіо після щонайменше 400 мс активності. Кнопка × відмовляється від наступних запрошень. `voice:mute:<номер>` та `voice:unmute:<номер>` керують фільтром слухача. `voice:quiet` позначає зупинку джерела. `voice-ready` підтверджує підписку, `voice-forwarded` — першу пересилку іншому гравцю. Старий сервер підтримує кнопки та локальне вимкнення голосу, але не запрошення й нову статистику.
 
 Публікація сервера окрема від Wix. Перевірити `node --test qa/voiceChat.spec.ts`, `pnpm build`, `node qa/voiceChat.mjs`, тоді `npx wrangler@4 deploy --config relay/wrangler.public.toml`. Звірити `voiceV2:true` у новому welcome, отримання запрошення між двома клієнтами та [статистику](../docs/play-metrics.md).
+
+## Зміни від гравців
+
+Worker `zp-player-changes` (`playerChanges.js`, `wrangler.changes.toml`) приймає зміни, які гравці зробили з ChatGPT. Оновлення не від’єднує гравців: `npx wrangler@4.59.2 deploy --config relay/wrangler.changes.toml`. Секретів і ключа GitHub у нього немає.
+
+1. Гра бере одноразовий код: `POST /code`, лише з `ORIGINS`, до 10 на добу з однієї мережі.
+2. ChatGPT надсилає файли: `POST /change` з кодом, через `tools/sendChange.mjs`. Дозволені файли й розміри — у `playerChangeRules.js`. До 3 змін на добу від гравця, до 40 на добу від усіх, до 60 у черзі. Відмова код не витрачає.
+3. Завдання `player-changes.yml` забирає чергу (`/queue`) і відкриває чернетки pull request. Воно підтверджує себе підписаним токеном GitHub: Worker приймає лише цей файл на `main` цього репозиторію. У налаштуваннях репозиторію має бути дозволено «Allow GitHub Actions to create and approve pull requests».
+
+Щоб зупинити прийом, поставте `OPEN = "off"` і оновіть Worker: гра скаже, що зміну зараз не приймають. Адреси мереж зберігаються лише як хеші з сіллю, яка щодня інша. Файли видаляються, коли pull request відкрито. Перевірка: `node --test qa/playerChanges.spec.ts`.

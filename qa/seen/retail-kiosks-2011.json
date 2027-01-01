@@ -1,0 +1,20 @@
+{
+ "batch": "retail-kiosks-2011",
+ "date": "2027-01-01",
+ "pick": "survey",
+ "source": "Панорами Yandex, docs/places/retail-kiosks.md",
+ "captured": "2011",
+ "rights": "Для звірки, права у власників панорам. Без поширення.",
+ "items": [
+  {"way":357792376,"fact":"levels","value":1,"note":"Малий кіоск під козирком поруч із відкритою зупинкою «Арочна».","captured":"2011-11","source":"Панорама Yandex 2011-11-02, 1283513398_749617336_23_1320232516, -45.1°, docs/places/retail-kiosks.md"},
+  {"way":357792376,"fact":"entrances","value":null,"note":"Не видно всіх боків, число входів не визначено.","captured":"2011-11","source":"Панорама Yandex 2011-11-02, 1283513398_749617336_23_1320232516, -45.1°, docs/places/retail-kiosks.md"},
+  {"way":378211363,"fact":"levels","value":1,"note":"Окремий малий павільйон з вікном під козирком біля лінії електропередачі.","captured":"2011-11","source":"Панорама Yandex 2011-11-01, 1283889349_749845470_23_1320140495, -16.0°, docs/places/retail-kiosks.md"},
+  {"way":378211363,"fact":"entrances","value":null,"note":"Не видно всіх боків, число входів не визначено.","captured":"2011-11","source":"Панорама Yandex 2011-11-01, 1283889349_749845470_23_1320140495, -16.0°, docs/places/retail-kiosks.md"},
+  {"way":378838164,"fact":"levels","value":1,"note":"Павільйон за коліями зі скошеним верхом та вікнами вздовж платформи.","captured":"2011-11","source":"Панорама Yandex 2011-11-01, 1283846077_749728221_23_1320141216, 8.0°, docs/places/retail-kiosks.md"},
+  {"way":378838164,"fact":"entrances","value":null,"note":"Не видно всіх боків, число входів не визначено.","captured":"2011-11","source":"Панорама Yandex 2011-11-01, 1283846077_749728221_23_1320141216, 8.0°, docs/places/retail-kiosks.md"},
+  {"way":386800950,"fact":"levels","value":1,"note":"На розі видно низьку закриту ролету.","captured":"2011-10","source":"Панорама Yandex 2011-10-27, 1283974869_749863285_23_1319732696, -129.1°, docs/places/retail-kiosks.md"},
+  {"way":386800950,"fact":"entrances","value":null,"note":"Не видно всіх боків, число входів не визначено.","captured":"2011-10","source":"Панорама Yandex 2011-10-27, 1283974869_749863285_23_1319732696, -129.1°, docs/places/retail-kiosks.md"},
+  {"way":386800952,"fact":"levels","value":1,"note":"Вузький кіоск під виступним козирком на іншому боці проїзду.","captured":"2011-10","source":"Панорама Yandex 2011-10-27, 1283976184_749866985_23_1319732700, 57.4°, docs/places/retail-kiosks.md"},
+  {"way":386800952,"fact":"entrances","value":null,"note":"Не видно всіх боків, число входів не визначено.","captured":"2011-10","source":"Панорама Yandex 2011-10-27, 1283976184_749866985_23_1319732700, 57.4°, docs/places/retail-kiosks.md"}
+ ]
+}

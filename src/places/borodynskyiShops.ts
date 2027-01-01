@@ -16,7 +16,7 @@ const silpo=162870687,annex=154151525,strip=890594707,atb=154151544,market=15415
 type Plan={edges:number;front:number;door:number;wall:number;label?:string}
 const shops=new Map<number,Plan>([
   [kontynent,{edges:8,front:6,door:stair.center,wall:cream,label:'Континент'}],
-  [annex,{edges:4,front:2,door:.47,wall:tin}],
+  [annex,{edges:4,front:2,door:.47,wall:tin,label:'VARUS'}],
   [silpo,{edges:8,front:7,door:.19,wall:amber,label:'Сільпо'}],
   [strip,{edges:4,front:1,door:.22,wall:cream}],
   [atb,{edges:6,front:5,door:.51,wall:tin,label:'АТБ'}],
@@ -90,6 +90,25 @@ function shoppingCentre(f:Face,x:number,y:number,lod:number){
   }
 }
 
+// In August 2016 the annex had pale raised letters, not the orange atlas sign.
+function varus(f:Face,top:number,lod:number){
+  const w=f.length,x=w/2,y=top+.55,u=x-4.4
+  f.box(x,top-.56,w,.19,.25,.22,0xe97729,true)
+  f.box(x,top-.37,w,1.1,.23,.3,white,true)
+  if(lod<2){
+    f.box(x,y+.3,12.2,.07,.08,.08,steel,true)
+    f.box(u,y,.07,1.55,.07,.1,steel,true)
+  }
+  f.poly([u-1.35,y+1.47,.34],[u+1.35,y+1.47,.34],[u+.77,y+2.41,.34],[u-.77,y+2.41,.34],0xee5d1b)
+  f.poly([u-.76,y+.38,.34],[u+.76,y+.38,.34],[u+1.35,y+1.43,.34],[u-1.35,y+1.43,.34],0x72ad24)
+  for(const [i,c] of [...'VARUS'].entries()){
+    const a=x-1.83+i*1.83
+    if(lod<2)f.box(a,y,.065,1.45,.07,.1,steel,true)
+    f.text(c,a+.06,y,2.82,.29,0x542638)
+    f.text(c,a,y+.15,2.6,.34,0xfff6eb,true)
+  }
+}
+
 function grocery(f:Face,x:number,y:number,lod:number){
   const w=f.length
   f.box(x,y-.62,2*x,10.3,.05,.12,white,true)
@@ -151,6 +170,7 @@ const model:BuildingHooks={replace({building,b,elevation,lod,cap}){
         glass(f,w/2,y+2.95,w-1.08,2.48,13,lod)
         glass(f,w/2,y+.21,w-1.38,2.54,12,lod)
         f.box(x,y+2.7,7,.24,1.65,1.7,coal,true)
+        varus(f,top,lod)
       }else toloka(f,id,x,y,lod)
       entrance(f,x,y,lod,plan.label)
     }else if(id===silpo&&i===0){

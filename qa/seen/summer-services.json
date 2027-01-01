@@ -1,0 +1,16 @@
+{
+ "batch": "summer-services",
+ "date": "2027-01-01",
+ "pick": "survey",
+ "captured": "2016-08",
+ "source": "Панорами Яндекса 15–18 серпня 2016 року, камери й напрямки в docs/places/summer-services.md",
+ "rights": "Лише для звірки, не поширюються",
+ "items": [
+  {"way":309260899,"fact":"entrances","value":null,"note":"Червоний щит на складі, двері затуляють машини."},
+  {"way":310856409,"fact":"entrances","value":null,"note":"Листя закрило вхід з вулиці."},
+  {"way":99858309,"fact":"entrances","value":null,"note":"Видно синю смугу на першому поверсі, текст нечіткий."},
+  {"way":293584941,"fact":"entrances","value":null,"note":"Частково видно червону смугу, входи затулені."},
+  {"way":200241784,"fact":"entrances","value":null,"note":"Перший поверх у тіні, дрібний текст не читається."},
+  {"way":1498754240,"fact":"entrances","value":null,"note":"Вітрини проспекту за деревами, напис банку не читається."}
+ ]
+}

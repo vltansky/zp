@@ -26,7 +26,7 @@ export function playedTime(seconds:number){
 const travelled=(metres:number)=>
   (metres/1000).toLocaleString(locale,{maximumFractionDigits:metres<10000?1:0})+tr(' км')
 
-export const scoreColumns=():[string,string][]=>
+const scoreColumns=():[string,string][]=>
   [['time',tr('Час у грі')],['way',tr('Шлях')],['stars',tr('Зірки')],['places',tr('Місця')]]
 /** One cell per column. Without a score the cells stay empty, never zero. */
 export function scoreCells(score?:Score){
@@ -38,4 +38,17 @@ export function scoreCells(score?:Score){
     if(score)cell.setAttribute('aria-label',title+': '+text[i])
     return cell
   })
+}
+
+export function scoreHeader(){
+  const head=document.createElement('li')
+  head.className='head'
+  head.setAttribute('aria-hidden','true')
+  head.append(document.createElement('span'),...scoreColumns().map(([kind,title])=>{
+    const cell=document.createElement('span')
+    cell.className=kind
+    cell.textContent=title
+    return cell
+  }))
+  return head
 }

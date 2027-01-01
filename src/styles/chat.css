@@ -450,3 +450,5 @@ body:not(.touchUi) .cityBar{width:max-content;max-width:calc(100vw - 2 * var(--p
 .cityTag.speaking{background:#14171ce6;border-radius:7px;padding:3px 6px}
 .cityTag.speaking:before{content:"▮▏▮";letter-spacing:-1px;color:var(--accent);margin-right:6px}
 #voiceStop{position:fixed;z-index:30;bottom:calc(var(--pad) + var(--safeB,0px));left:50%;transform:translateX(-50%);border-radius:22px;min-height:44px;padding:0 16px;background:#a32239;color:white;pointer-events:auto}
+.plateDigits[hidden]{display:none}
+.plateDigits input{width:5em;min-height:40px;border-radius:6px;border:1px solid var(--line);text-align:center;letter-spacing:.15em;font:600 16px monospace;user-select:text}

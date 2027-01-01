@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Lists player change requests from the Wix CMS collection ZpChangeRequests, saves their voice notes
-// and screenshots to local files, claims them for one agent and updates their status. Node built-ins only. Needs WIX_API_KEY in the environment.
+// Lists player change requests from the zp-player-notes Worker (relay/notes.js), saves their voice notes
+// and screenshots to local files, claims them for one agent and updates their status. Node built-ins only. Needs ZP_NOTES_TOKEN in the environment.
 //
 //   node skills/zp-change-requests/fetch.mjs                  new requests, audio and screenshots to /tmp/zp-change-requests
 //   node skills/zp-change-requests/fetch.mjs --all --limit 20 every status
@@ -14,6 +14,8 @@ import {mkdir,writeFile} from 'node:fs/promises'
 import {join,resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 
+export const notesApi='https://zp-player-notes.vl-tansky.workers.dev'
+// Voice notes and pictures in issues are still served by Wix Media. The collection is the old store, kept as a copy.
 export const wixSite={siteId:'ed87627d-f31f-4105-85d2-f001ac93cb0a',collection:'ZpChangeRequests',api:'https://www.wixapis.com/wix-data/v2'}
 export const statuses=['new','in_progress','reviewed','done','archived']
 // Statuses that close a request: claiming or releasing one needs --force.
@@ -45,7 +47,7 @@ export function decodeDataUrl(url){
   return {mime:match[1]||'application/octet-stream',bytes:Buffer.from(base64,'base64')}
 }
 
-// Item ids come from Wix (UUIDs); anything else is reduced to a safe file name.
+// Item ids are UUIDs; anything else is reduced to a safe file name.
 export const audioPath=(dir,id,mime)=>join(dir,String(id).replace(/[^\w.-]/g,'_')+'.'+extensionFor(mime))
 
 async function saveData(url,claimed,dir,id){
@@ -109,11 +111,11 @@ export function parseArgs(argv){
 
 // Newest first; no status means every item.
 export function queryBody({status,limit}){
-  return {dataCollectionId:wixSite.collection,query:{...(status?{filter:{status}}:{}),sort:[{fieldName:'_createdDate',order:'DESC'}],paging:{limit}}}
+  return {query:{...(status?{filter:{status}}:{}),sort:[{fieldName:'_createdDate',order:'DESC'}],paging:{limit}}}
 }
 // SET_FIELD for each given field; others, the audio included, stay as stored. '' clears a field.
 export function fieldsPatch(id,fields){
-  return {dataCollectionId:wixSite.collection,patch:{dataItemId:id,fieldModifications:Object.entries(fields)
+  return {patch:{dataItemId:id,fieldModifications:Object.entries(fields)
     .map(([fieldPath,value])=>({fieldPath,action:'SET_FIELD',setFieldOptions:{value}}))}}
 }
 export const statusPatch=(id,status)=>fieldsPatch(id,{status})
@@ -134,7 +136,7 @@ export function releaseRefusal(r,by,force){
   if(finished.includes(r.status))return `${r.id} is already ${r.status}. Pass --force to reopen it`
 }
 
-// A Wix data item flattened to the fields a reviewer needs.
+// A stored note flattened to the fields a reviewer needs.
 export function flatten(dataItem){
   const d=dataItem.data??{}
   return {id:dataItem.id??d._id,createdDate:d._createdDate?.$date??d._createdDate,status:d.status,text:d.text??'',placeLabel:d.placeLabel,
@@ -167,19 +169,34 @@ export function describe(r,saved,shot){
     ...claimLine(r)?['  '+claimLine(r)]:[]].join('\n')
 }
 
-function headers(key){
-  if(!key)throw new Error('Set WIX_API_KEY in the environment (an API key with Wix Data permissions for the vltansky.com site)')
-  return {authorization:key,'wix-site-id':wixSite.siteId,'content-type':'application/json'}
+// In the workflow GitHub vouches for the run (relay/githubJob.js), so the Worker needs no shared secret.
+export async function jobToken(){
+  const {ACTIONS_ID_TOKEN_REQUEST_URL:url,ACTIONS_ID_TOKEN_REQUEST_TOKEN:token}=process.env
+  if(!url)return
+  const response=await fetch(url+'&audience=zp-player-notes',{headers:{authorization:'Bearer '+token}})
+  if(!response.ok)throw new Error('Job token → '+response.status)
+  return (await response.json()).value
 }
-export async function call(send,key,method,path,body,base=wixSite.api){
-  const response=await send(base+path,{method,headers:headers(key),...(body?{body:JSON.stringify(body)}:{})})
+
+// `key` may be a function: a job's token lives for minutes, so it asks for a fresh one.
+async function headers(key,base){
+  const value=typeof key==='function'?await key():key
+  if(base===notesApi){
+    if(!value)throw new Error('Set ZP_NOTES_TOKEN in the environment (the NOTES_TOKEN secret of the zp-player-notes Worker)')
+    return {authorization:'Bearer '+value,'content-type':'application/json'}
+  }
+  if(!value)throw new Error('Set WIX_API_KEY in the environment (an API key with Wix Data and Media permissions for the vltansky.com site)')
+  return {authorization:value,'wix-site-id':wixSite.siteId,'content-type':'application/json'}
+}
+export async function call(send,key,method,path,body,base=notesApi){
+  const response=await send(base+path,{method,headers:await headers(key,base),...(body?{body:JSON.stringify(body)}:{})})
   const data=await response.json().catch(()=>({}))
-  // Only the status and Wix's message: never the request headers.
+  // Only the status and the server's message: never the request headers.
   if(!response.ok)throw new Error(method+' '+path+' → '+response.status+' '+(data.message||data.details?.applicationError?.code||''))
   return data
 }
 
-export async function listRequests(o,{key=process.env.WIX_API_KEY,send=fetch}={}){
+export async function listRequests(o,{key=process.env.ZP_NOTES_TOKEN,send=fetch}={}){
   const data=await call(send,key,'POST','/items/query',queryBody(o))
   const items=(data.dataItems??[]).map(flatten)
   for(const item of items){
@@ -194,11 +211,11 @@ export async function listRequests(o,{key=process.env.WIX_API_KEY,send=fetch}={}
   return items
 }
 
-export async function getRequest(id,{key=process.env.WIX_API_KEY,send=fetch}={}){
-  const data=await call(send,key,'GET','/items/'+encodeURIComponent(id)+'?dataCollectionId='+wixSite.collection)
+export async function getRequest(id,{key=process.env.ZP_NOTES_TOKEN,send=fetch}={}){
+  const data=await call(send,key,'GET','/items/'+encodeURIComponent(id))
   return flatten(data.dataItem??{id,data:{}})
 }
-async function patch(id,fields,{key=process.env.WIX_API_KEY,send=fetch}={}){
+async function patch(id,fields,{key=process.env.ZP_NOTES_TOKEN,send=fetch}={}){
   const data=await call(send,key,'PATCH','/items/'+encodeURIComponent(id),fieldsPatch(id,fields))
   return flatten(data.dataItem??{id,data:fields})
 }
@@ -225,8 +242,8 @@ export async function releaseRequest(id,{by=agentName(),force=false,...io}={}){
   return patch(id,{status:'new',claimedBy:'',claimedAt:''},io)
 }
 
-export async function removeRequest(id,{key=process.env.WIX_API_KEY,send=fetch}={}){
-  await call(send,key,'DELETE','/items/'+encodeURIComponent(id)+'?dataCollectionId='+wixSite.collection)
+export async function removeRequest(id,{key=process.env.ZP_NOTES_TOKEN,send=fetch}={}){
+  await call(send,key,'DELETE','/items/'+encodeURIComponent(id))
 }
 
 async function main(argv){

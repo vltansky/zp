@@ -1,8 +1,10 @@
+// Own process: the paint cache and the active player save bind to browser storage at first use.
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {coatOf,colours,enamelNames,factory,factoryPaint,hexOf,paintCar,readColours,setCoat} from '../src/carPaint.ts'
 import {carNames,selectCar} from '../src/carChoice.ts'
+import {writeSave} from '../src/playerSave.ts'
 import {coat} from '../src/carFinish.ts'
 import {playerFleet} from '../src/vehiclePose.ts'
 import type {StreetCar} from '../src/takeCar.ts'
@@ -54,4 +56,20 @@ test('a colour goes on a copy of the paint, so the street and other players keep
   paintCar(other);assert.equal(on(other,0),body);assert.equal(on(other,1),atlas)
   paintCar(other,hexOf(8));assert.equal(on(other,0),on(car,0),'one material for one colour')
   paintCar(car,hexOf(2));paintCar(car);assert.equal(on(car,0),body)
+})
+
+test('reward paints respect saved time without changing existing colour indices',()=>{
+  const p:Driver={model:2}
+  for(const [index,seconds] of [900,1800,7200,36000].entries()){
+    const n=15+index
+    assert.equal(colours[n-1].seconds,seconds)
+    writeSave('zp-stats',JSON.stringify([['phone',seconds-1,0,[],1]]))
+    setCoat(p,n)
+    assert.notEqual(coatOf(p),n)
+    writeSave('zp-stats',JSON.stringify([['phone',seconds,0,[],1]]))
+    setCoat(p,n)
+    assert.equal(coatOf(p),n)
+  }
+  writeSave('zp-stats','[]')
+  setCoat(p,0)
 })

@@ -8,7 +8,7 @@ Draft of 31.12.2026, not published and not legal advice. It describes what the c
 
 Чинна з: `[дата]`
 
-Гра «Запоріжжя» — це сайт https://www.vltansky.com/zp/ і застосунок для Android, який відкриває цей сайт. Відповідає за дані `[ім'я розробника, як у Google Play]`. Питання та запити щодо даних: `[електронна пошта]`.
+Гра «Запоріжжя» — це сайт https://www.vltansky.com/zp/ і застосунки для Android, iPhone та iPad, які відкривають цей сайт. Відповідає за дані `[ім'я розробника, як у Google Play]`. Питання та запити щодо даних: `[електронна пошта]`.
 
 ## Коротко
 
@@ -22,7 +22,7 @@ Draft of 31.12.2026, not published and not legal advice. It describes what the c
 
 **Гра без облікового запису.** Прогрес, налаштування, нікнейм, фото й чернетки зберігаються у вашому браузері. Ми їх не бачимо, доки ви самі щось не надішлете.
 
-**Обліковий запис (за бажанням).** Вхід через Google, Facebook або електронну пошту забезпечує Wix. Wix зберігає вашу пошту, дані входу та, якщо їх передав Google чи Facebook, ім'я й фото профілю. Ми зберігаємо нікнейм, аватар, вибране авто, точку старту на ігровій мапі, останнє місце, погоду й транспорт у грі, досягнення та ігровий прогрес: відкриті місця, відстань і час у грі. Якщо ви входите через Google і ще не маєте нікнейму чи аватара, гра автоматично візьме ваше ім'я та фото з Google. **Нікнейм бачать інші гравці.** Нікнейм і аватар можна змінити будь-коли.
+**Обліковий запис (за бажанням).** У застосунку для iPhone та iPad входу немає. Вхід через Google, Facebook або електронну пошту забезпечує Wix. Wix зберігає вашу пошту, дані входу та, якщо їх передав Google чи Facebook, ім'я й фото профілю. Ми зберігаємо нікнейм, аватар, вибране авто, точку старту на ігровій мапі, останнє місце, погоду й транспорт у грі, досягнення та ігровий прогрес: відкриті місця, відстань і час у грі. Якщо ви входите через Google і ще не маєте нікнейму чи аватара, гра автоматично візьме ваше ім'я та фото з Google. **Нікнейм бачать інші гравці.** Нікнейм і аватар можна змінити будь-коли.
 
 **Фото в хмарі.** Ми зберігаємо лише знімки гри, які ви самі вибрали для копіювання. Якщо ви створили публічне посилання, знімок побачить кожен, хто його має. Посилання можна вимкнути, але копії, які вже зберегли інші, ми прибрати не можемо.
 
@@ -49,9 +49,9 @@ Draft of 31.12.2026, not published and not legal advice. It describes what the c
 
 | Сервіс | Для чого |
 | --- | --- |
-| Wix | сайт, вхід, облікові записи, фото, запити |
+| Wix | сайт, вхід, облікові записи, фото, голосові й знімки із запитів |
 | Google, Facebook | вхід, якщо ви його вибрали |
-| Cloudflare | сервер мультиплеєра, статистика |
+| Cloudflare | сервер мультиплеєра, статистика, запити змін |
 | GitHub | публічні запити на зміни |
 
 Як і будь-який сайт, ці сервіси отримують вашу IP-адресу під час з'єднання. Дані можуть оброблятися за межами вашої країни, зокрема в США. Ми також можемо розкрити дані, якщо цього вимагає закон.
@@ -62,6 +62,7 @@ Draft of 31.12.2026, not published and not legal advice. It describes what the c
 | --- | --- |
 | Обліковий запис, прогрес, фото в хмарі | доки ви їх не видалите |
 | Статистика | 3 місяці |
+| Історія текстового чату з позицією в грі | без обмеження строку |
 | Запити у нашій базі | `[пропозиція: 12 місяців]` |
 | Запити на GitHub | доки їх не видалять на ваш запит |
 | Скарги й тимчасові обмеження | до 30 хвилин після обмеження або до перезапуску сервера |
@@ -72,7 +73,7 @@ Draft of 31.12.2026, not published and not legal advice. It describes what the c
 - **Обліковий запис:** у грі «Обліковий запис» → «Видалити обліковий запис» або на сторінці https://www.vltansky.com/zp/account-deletion/. Окреме фото з хмари можна видалити в тому самому вікні. Ми видалимо вхід, пошту, профіль, прогрес, фото в хмарі, публічні посилання й дані запрошень.
 - **Не можете увійти:** напишіть на `[електронна пошта]` з адреси облікового запису. Ми відповімо протягом `[30 днів]`.
 - **Запит на зміни:** напишіть нам і вкажіть номер або посилання на GitHub. Запити не пов'язані з обліковим записом, тому самі ми їх не знайдемо. Видалення облікового запису не прибирає нікнейм із надісланих запитів.
-- **Дані в браузері:** очистьте дані сайту vltansky.com у налаштуваннях браузера. Застосунок для Android використовує дані Chrome, тому його видалення їх не очищує.
+- **Дані в браузері:** очистьте дані сайту vltansky.com у налаштуваннях браузера. Застосунок для Android використовує дані Chrome, тому його видалення їх не очищує. Застосунок для iPhone та iPad зберігає дані в собі: вони зникнуть разом із ним.
 
 ## Ваші права
 
@@ -96,7 +97,7 @@ Draft of 31.12.2026, not published and not legal advice. It describes what the c
 
 Effective: `[date]`
 
-“Запоріжжя” is the website https://www.vltansky.com/zp/ and an Android app that opens it. The party responsible for your data is `[developer name as shown on Google Play]`. For questions and data requests: `[email]`.
+“Запоріжжя” is the website https://www.vltansky.com/zp/ and the Android, iPhone and iPad apps that open it. The party responsible for your data is `[developer name as shown on Google Play]`. For questions and data requests: `[email]`.
 
 ## In short
 
@@ -110,7 +111,7 @@ Effective: `[date]`
 
 **Playing without an account.** Progress, settings, nickname, photos and drafts stay in your browser. We do not see them unless you send something yourself.
 
-**Account (optional).** Wix handles sign-in with Google, Facebook or email. Wix stores your email, sign-in details and, if Google or Facebook provides them, your name and profile photo. We store your nickname, avatar, chosen car, start point on the game map, last place, weather and vehicles in the game, achievements and game progress: places found, distance and play time. If you sign in with Google and have no nickname or avatar yet, the game automatically takes your first name and photo from Google. **Other players see your nickname.** You can change both at any time.
+**Account (optional).** The iPhone and iPad app has no sign-in. Wix handles sign-in with Google, Facebook or email. Wix stores your email, sign-in details and, if Google or Facebook provides them, your name and profile photo. We store your nickname, avatar, chosen car, start point on the game map, last place, weather and vehicles in the game, achievements and game progress: places found, distance and play time. If you sign in with Google and have no nickname or avatar yet, the game automatically takes your first name and photo from Google. **Other players see your nickname.** You can change both at any time.
 
 **Cloud photos.** We store only the game pictures you choose to copy. If you create a public link, anyone with it can see that picture. You can turn the link off, but we cannot remove copies others have already saved.
 
@@ -137,9 +138,9 @@ The game does not ask for your real location, contacts or files. We receive a fi
 
 | Service | Purpose |
 | --- | --- |
-| Wix | website, sign-in, accounts, photos, requests |
+| Wix | website, sign-in, accounts, photos, voice notes and pictures from requests |
 | Google, Facebook | sign-in, if you choose it |
-| Cloudflare | multiplayer server, statistics |
+| Cloudflare | multiplayer server, statistics, change requests |
 | GitHub | public change requests |
 
 Like any website, these services receive your IP address when you connect. Data may be processed outside your country, including in the USA. We may also disclose data when the law requires it.
@@ -150,6 +151,7 @@ Like any website, these services receive your IP address when you connect. Data 
 | --- | --- |
 | Account, progress, cloud photos | until you delete them |
 | Statistics | 3 months |
+| Text chat history with the position in the game | no fixed limit |
 | Requests in our database | `[proposal: 12 months]` |
 | Requests on GitHub | until removed at your request |
 | Reports and temporary limits | up to 30 minutes after a limit starts, or until the server restarts |
@@ -160,7 +162,7 @@ Like any website, these services receive your IP address when you connect. Data 
 - **Account:** in the game, open “Обліковий запис” (Account) → “Видалити обліковий запис” (Delete account), or go to https://www.vltansky.com/zp/account-deletion/. You can delete a single cloud photo in the same window. We delete your sign-in, email, profile, progress, cloud photos, public links and invitation data.
 - **Cannot sign in:** write to `[email]` from the account's address. We reply within `[30 days]`.
 - **Change request:** write to us with its GitHub number or link. Requests are not tied to accounts, so we cannot find them ourselves. Deleting your account does not remove your nickname from requests you sent.
-- **Browser data:** clear site data for vltansky.com in your browser settings. The Android app uses Chrome's data, so uninstalling it does not clear it.
+- **Browser data:** clear site data for vltansky.com in your browser settings. The Android app uses Chrome's data, so uninstalling it does not clear it. The iPhone and iPad app keeps its data inside: deleting the app deletes it.
 
 ## Your rights
 

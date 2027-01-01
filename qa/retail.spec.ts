@@ -235,7 +235,12 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Coffeelab at Myru 14 reused the current pin but was already open in February 2016.
   assert.equal(shops.filter(s=>s.name==='Coffeelab').length,1)
   assert.ok(!shops.some(s=>'id' in s.source&&s.source.id===82487561))
-  assert.equal(shops.length,1266)
+  assert.equal(shops.filter(s=>s.name==='ТЦ «Рекордний»').length,1)
+  assert.deepEqual(shops.filter(s=>['Dnipro-M','Rozetka','Hop Hey'].includes(s.name)).map(s=>s.name),[])
+  assert.ok(!shops.some(s=>'node' in s.source&&[12105418276,12105418257].includes(s.source.node)))
+  // Preobrazhenskoho 1-А has a blue cornice and a solid cashier beside the open canopy.
+  assert.ok(!shops.some(s=>'node' in s.source&&[5869034290,14102660403].includes(s.source.node)))
+  assert.equal(shops.length,1265)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!
@@ -475,7 +480,7 @@ test('the unnamed grocery on Stalevariv 25 has a solid projecting bay and a clea
   }
 })
 
-test('the September 2015 BILLA banner stays above the mapped door at every distance',async()=>{
+test('the August 2016 BILLA and clothing signs stay on their respective bays at every distance',async()=>{
   const {place,batches,Face,index}=await importSource(`
     export {place} from './src/places/billa.ts'
     export {batches,Face} from './src/masonry.ts'
@@ -491,11 +496,20 @@ test('the September 2015 BILLA banner stays above the mapped door at every dista
   for(const lod of [0,1,2]){
     const b=batches(),top=y+8.6
     assert.equal(facade({building,ring,b,top,lod,elevation}),false)
-    assert.ok(b.sign.positions.length>5*12)
+    let entrance=0,clothes=0
     for(let i=0;i<b.sign.positions.length;i+=3){
       const [u,v,w]=b.sign.positions.slice(i,i+3)
-      assert.ok(v>y+2.9&&v<y+4.3&&Math.hypot(u-x,w-z)<5)
+      const along=(u-x)*f.u+(w-z)*f.v
+      if(along<-5){
+        assert.ok(along>-22.2&&along<-7.6&&v>y+3.2&&v<y+5.3)
+        clothes++
+      }else{
+        assert.ok(v>y+2.9&&v<y+4.3&&Math.hypot(u-x,w-z)<5)
+        entrance++
+      }
     }
+    assert.equal(entrance,5*4)
+    assert.equal(clothes,11*4)
     assert.ok(Math.max(...b.plain.positions.filter((_:number,i:number)=>i%3===1))>top+3)
   }
 })

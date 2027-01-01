@@ -1,6 +1,6 @@
 # CMS workflow
 
-For a maintainer with `$WIX_API_KEY` in the environment: requests the sync has not filed as issues yet, failed media uploads, and triage. Everyone else works from [GitHub issues](../SKILL.md). Never print, log or commit the key. Fields, limits and raw API calls: [data-and-api.md](data-and-api.md).
+For a maintainer with `$ZP_NOTES_TOKEN` in the environment: requests the sync has not filed as issues yet, failed media uploads, and triage. Everyone else works from [GitHub issues](../SKILL.md). Never print, log or commit the key. Fields, limits and raw API calls: [data-and-api.md](data-and-api.md).
 
 ## Claim before working
 
@@ -9,7 +9,7 @@ Several agents work on zp in parallel. **Before starting work on any request, cl
 - The default listing shows only `new` requests, that is unclaimed work. `--status in_progress` shows what other agents hold and since when.
 - Use one stable agent name per worker (`zp-bot`, `claude-ws2`, `vlad`) via `--by` or `export ZP_AGENT=<agent>`; without either, `$USER` is used.
 - A refused claim or release exits with code 2 and names the holder. Do not work on that request. `--force` takes over another agent's claim or reopens a finished request: use it only when the owner asked or the claim is clearly stale (hours old, no commit).
-- Wix has no conditional write. `--claim` reads the item back after writing and refuses if another agent's write landed in between, so a lost race is reported, not silent.
+- There is no conditional write. `--claim` reads the item back after writing and refuses if another agent's write landed in between, so a lost race is reported, not silent.
 
 ## Status lifecycle
 
@@ -29,7 +29,7 @@ new ──--claim──▶ in_progress ──--mark-done --note──▶ done
 
 ## Script
 
-`skills/zp-change-requests/fetch.mjs` uses only Node built-ins and reads `process.env.WIX_API_KEY`.
+`skills/zp-change-requests/fetch.mjs` uses only Node built-ins and reads `process.env.ZP_NOTES_TOKEN`.
 
 ```bash
 # New requests, newest first. Voice notes are saved to /tmp/zp-change-requests/<id>.<ext>,
@@ -74,7 +74,7 @@ Tests: `node --test qa/changeRequestsFetch.spec.ts qa/changeRequestsBoard.spec.t
 `skills/zp-change-requests/board.mjs` serves a local browser UI on `http://127.0.0.1:4399/` to review requests, play voice notes, inspect screenshots, and check off completed items directly against Wix CMS (`ZpChangeRequests`):
 
 ```bash
-WIX_API_KEY=... node skills/zp-change-requests/board.mjs
+ZP_NOTES_TOKEN=... node skills/zp-change-requests/board.mjs
 # Optional: custom port, limit, actor name, or offline JSON snapshot
 node skills/zp-change-requests/board.mjs --port 4399 --limit 100 --by vlad
 node skills/zp-change-requests/board.mjs --file /tmp/requests.json

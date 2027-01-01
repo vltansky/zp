@@ -28,9 +28,11 @@ test('Borodynskyi retail entrances face the public frontage and keep their landi
       const roof=roofTop(world,b)
       assert.ok(Math.abs(roof.eaves-view.roofs[0])<.001,String(id))
       if(id===162870687)assert.equal(roofDeck(b,roof),undefined)
-      if(id!==154151525&&id!==890594707)assert.ok(view.sign>0)
+      if(id!==890594707)assert.ok(view.sign>0)
       assert.equal(view.doors.length,lod?0:1)
+      if(id===154151525)assert.equal(view.sign,5*2*4*3,'VARUS letters and their edges')
       for(const d of view.doors){
+        if(id===154151525)assert.deepEqual([d.kind,d.name],['shop','VARUS'])
         assert.ok(Math.abs(d.nx-(v-z)/w)<.001&&Math.abs(d.nz+(u-x)/w)<.001)
         assert.ok(world.wall(d.x-d.nx,d.z-d.nz,.25),String(id))
         for(let s=.35;s<4;s+=.25)assert.ok(!world.wall(d.x+s*d.nx,d.z+s*d.nz,.28),id+' '+s)

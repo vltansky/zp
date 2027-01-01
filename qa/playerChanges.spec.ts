@@ -1,0 +1,131 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {DatabaseSync} from 'node:sqlite'
+import worker,{Changes,quota} from '../relay/playerChanges.js'
+import {checkChange,limits} from '../relay/playerChangeRules.js'
+import {describe as body,open} from '../relay/openPlayerChanges.mjs'
+
+const base='a'.repeat(40),id='2af74f10-241b-4e78-ba5b-96e99eb6d6c2',entry='changes/2027-01-01-'+id
+const files=[{path:'src/places/bench.ts',content:'export const place={}\n'},{path:entry+'.md',content:'- Нова лавка.\n'}]
+const change={title:'Лавка біля входу',about:'Added a bench. Source: a photo.',base,files}
+const workflow='vltansky/zp/.github/workflows/player-changes.yml@refs/heads/main'
+
+function setup(vars={}){
+  const db=new DatabaseSync(':memory:')
+  const store=new Changes({storage:{sql:{exec(query:string,...args:unknown[]){const rows=db.prepare(query).all(...(args as never[])).map(r=>({...r}));return {toArray:()=>rows}}}}})
+  const env={OPEN:'on',ORIGINS:'https://www.vltansky.com',AUDIENCE:'zp-player-changes',REPOSITORY_ID:'1500256953',WORKFLOW:workflow,...vars,
+    CHANGES:{idFromName:(n:string)=>n,get:()=>({fetch:(url:string,init?:RequestInit)=>store.fetch(new Request(url,init))})}}
+  const call=async(method:string,path:string,data?:unknown,headers:Record<string,string>={})=>{
+    const reply=await worker.fetch(new Request('https://changes.example'+path,{method,headers,body:data===undefined?undefined:JSON.stringify(data)}),env as never)
+    return {status:reply.status,json:await reply.json().catch(()=>null)}
+  }
+  const code=async(ip='1.1.1.1',data:unknown={request:id,nick:'Козак @1'})=>call('POST','/code',data,{Origin:'https://www.vltansky.com','CF-Connecting-IP':ip})
+  const send=(key:string,data:unknown=change)=>call('POST','/change',data,{Authorization:'Bearer '+key})
+  return {db,env,call,code,send}
+}
+
+test('only places, words, notes and changelog files are accepted, and nothing can hide in them',()=>{
+  assert.deepEqual(checkChange(change).change,change)
+  const refuses=(path:string,content='x')=>assert.ok(checkChange({...change,files:[...files,{path,content}]}).error,path)
+  for(const path of ['package.json','.github/workflows/site.yml','src/main.ts','src/places/../main.ts','src/places/a.mjs','/src/places/a.ts','relay/public.js','qa/a.spec.ts','changes/locations.json','changes/x.md','AGENTS.md','src/places/a/b/c/d.ts','src/places/a.ts\n'])refuses(path)
+  refuses('src/places/a.ts','if(x\u202e)y()')
+  refuses('src/places/a.ts','')
+  refuses('src/places/bench.ts')
+  refuses('src/places/a.ts','x'.repeat(limits.text+1))
+  refuses(entry+'.jpg',btoa('<svg>'))
+  assert.ok(checkChange({...change,files:[...files,{path:entry+'.jpg',content:btoa('\xff\xd8\xff\xe0')}]}).change)
+  assert.match(checkChange({...change,files:[files[0]]}).error!,/pnpm change/)
+  assert.ok(checkChange({...change,base:'main'}).error)
+  assert.equal(checkChange({...change,title:'Fixes #1 @vltansky\nx'}).change!.title,'Fixes 1 vltansky x')
+})
+
+test('a code sends one change; a refusal does not use it up',async()=>{
+  const {db,call,code,send}=setup()
+  assert.equal((await call('POST','/code',{},{Origin:'https://evil.example'})).status,403)
+  const {status,json:{code:key}}=await code()
+  assert.equal(status,201)
+  assert.equal((await send('0'.repeat(32))).status,401)
+  const refused=await send(key,{...change,files:[{path:'package.json',content:'{}'}]})
+  assert.equal(refused.status,422)
+  assert.match(refused.json.error,/package\.json/)
+  assert.equal((await send(key)).status,202)
+  assert.equal((await send(key)).status,409)
+  assert.equal((await call('GET','/change',undefined,{Authorization:'Bearer '+key})).json.state,'waiting')
+  const stored=JSON.stringify(db.prepare('SELECT * FROM codes').all())
+  assert.ok(!stored.includes(key)&&!stored.includes('1.1.1.1'),'neither the code nor the address is kept as is')
+})
+
+test('codes and changes are limited for one player and for everyone, and can be switched off',async()=>{
+  const {db,code,send}=setup()
+  const keys=[]
+  for(let i=0;i<quota.codesPerPlayer;i++)keys.push((await code()).json.code)
+  assert.equal((await code()).status,429)
+  assert.equal((await code('2.2.2.2')).status,201)
+  for(let i=0;i<quota.sentPerPlayer;i++)assert.equal((await send(keys[i])).status,202)
+  assert.equal((await send(keys.at(-1))).status,429)
+  const other=(await code('3.3.3.3')).json.code
+  for(let i=0;i<quota.sentPerDay;i++)db.prepare('INSERT INTO codes(code,id,created,sent,pr) VALUES(?,?,?,?,1)').run('c'+i,'i'+i,Date.now(),Date.now())
+  assert.equal((await send(other)).status,429)
+  db.prepare("DELETE FROM codes WHERE code LIKE 'c%' AND pr=1").run()
+  db.prepare('UPDATE codes SET created=created-? WHERE sent IS NULL').run(quota.codeLife+1000)
+  assert.equal((await send(other)).status,401,'an old code is over')
+  const off=setup({OPEN:'off'})
+  assert.equal((await off.code()).status,503)
+  assert.equal((await off.send('0'.repeat(32))).status,503)
+})
+
+test('only the collecting job on main reads the queue',async t=>{
+  const rsa={name:'RSASSA-PKCS1-v1_5',hash:'SHA-256',modulusLength:2048,publicExponent:new Uint8Array([1,0,1])}
+  const pair=await crypto.subtle.generateKey(rsa,true,['sign','verify']),jwk={...await crypto.subtle.exportKey('jwk',pair.publicKey),kid:'k'}
+  t.mock.method(globalThis,'fetch',async()=>new Response(JSON.stringify({keys:[jwk]})))
+  const b64=(data:string|ArrayBuffer)=>Buffer.from(data as string).toString('base64url')
+  const token=async(extra={},head={})=>{
+    const text=b64(JSON.stringify({alg:'RS256',kid:'k',...head}))+'.'+b64(JSON.stringify({iss:'https://token.actions.githubusercontent.com',aud:'zp-player-changes',repository_id:'1500256953',
+      ref:'refs/heads/main',workflow_ref:workflow,exp:Date.now()/1000+300,...extra}))
+    return text+'.'+b64(await crypto.subtle.sign(rsa.name,pair.privateKey,new TextEncoder().encode(text)))
+  }
+  const {call,code,send}=setup(),queue=(key:string,path='',data?:unknown)=>call(data?'POST':'GET','/queue'+path,data,{Authorization:'Bearer '+key})
+  const key=(await code()).json.code
+  await send(key)
+  const good=await token()
+  for(const bad of ['',good.slice(0,-8)+'AAAAAAAA',await token({repository_id:'1'}),await token({ref:'refs/heads/x'}),await token({aud:'x'}),await token({exp:1}),await token({iss:'https://x'}),
+    await token({workflow_ref:workflow.replace('player-changes','x')}),await token({},{alg:'none'}),await token({},{kid:'other'})])assert.equal((await queue(bad)).status,401)
+  const {ids}=(await queue(good)).json
+  assert.equal(ids.length,1)
+  const waiting=(await queue(good,'/'+ids[0])).json
+  assert.equal(waiting.nick,'Козак 1')
+  assert.equal(waiting.request,id)
+  assert.deepEqual(waiting.files,[files[1],files[0]])
+  assert.equal((await queue(good,'/'+ids[0],{pr:5})).status,200)
+  assert.deepEqual((await queue(good)).json.ids,[])
+  assert.deepEqual((await queue(good,'/'+ids[0])).json.files,[],'the files are gone')
+  assert.equal((await call('GET','/change',undefined,{Authorization:'Bearer '+key})).json.url,'https://github.com/vltansky/zp/pull/5')
+})
+
+test('the job opens one draft from main and repeats the check',async()=>{
+  const calls:[string,string,any][]=[]
+  let status='ahead',made:unknown[]=[]
+  const github=async(method:string,path:string,data?:any)=>{
+    calls.push([method,path,data])
+    if(path.startsWith('/pulls?'))return made
+    if(path.startsWith('/compare/'))return {status}
+    if(path.startsWith('/git/commits/'))return {tree:{sha:'old'}}
+    return {sha:'new',number:7}
+  }
+  const waiting={...change,id:'0123456789ab',request:id,nick:'Козак'}
+  assert.deepEqual(await open(waiting,github),{pr:7})
+  const sent=calls.find(c=>c[0]==='POST'&&c[1]==='/pulls')![2]
+  assert.equal(sent.draft,true)
+  assert.equal(sent.head,'player/0123456789ab')
+  assert.match(sent.body,new RegExp('zp-request: '+id+'\nPlayer: `Козак`'))
+  assert.deepEqual(calls.find(c=>c[1]==='/git/commits'&&c[0]==='POST')![2].parents,[base])
+  const writes=()=>calls.filter(c=>c[0]!=='GET').length
+  calls.length=0;status='diverged'
+  assert.ok((await open(waiting,github)).refused)
+  assert.ok((await open({...waiting,files:[{path:'package.json',content:'{}'}]},github)).refused)
+  made=[{number:3}]
+  assert.deepEqual(await open(waiting,github),{pr:3})
+  assert.equal(writes(),0)
+  // The description cannot leave its fence.
+  assert.match(body({about:'x\n```\n@vltansky Fixes #1',request:'',nick:''}),/\n````text\nx\n```\n@vltansky Fixes #1\n````\n/)
+})

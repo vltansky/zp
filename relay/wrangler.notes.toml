@@ -1,0 +1,23 @@
+# Players' notes from the I form. Deploying it does not touch the game relay.
+# One secret, for reading by hand: npx wrangler secret put NOTES_TOKEN --config relay/wrangler.notes.toml
+name = "zp-player-notes"
+main = "notes.js"
+compatibility_date = "2026-01-01"
+workers_dev = true
+preview_urls = false
+[observability]
+enabled = true
+[observability.logs]
+enabled = true
+invocation_logs = false
+[vars]
+ORIGINS = "https://www.vltansky.com,https://vltansky.com,http://localhost:5173,http://127.0.0.1:5173"
+AUDIENCE = "zp-player-notes"
+REPOSITORY_ID = "1500256953"
+WORKFLOW = "vltansky/zp/.github/workflows/change-requests.yml@refs/heads/main"
+[[durable_objects.bindings]]
+name = "NOTES"
+class_name = "Notes"
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Notes"]

@@ -6,12 +6,15 @@ import {accepts,needsWork,contactDistance,damageKey,mode,repairs,secondary} from
 import {cities,citiesPath,cityNumber,decode,revision,dropReason} from '../src/cityWire.ts'
 import {spawnPath,spawnStreets} from '../src/spawnStreets.ts'
 import {blockedChat,sharesContact} from '../src/chatFilter.ts'
+import {approvedNick,reviewChat} from './luna.js'
 import {assignHosts} from './hosts.js'
 import {banTime,focus,nearHost,plausible,repeated,reportAge,reports,sourceOf,spawnPicker} from './rules.js'
 import {badgeCheck} from './badge.js'
 import {changeRequests,path} from './requests.js'
 import {chatHistory,chatLocation,historyPath,record} from './history.js'
+import {modPaths,moderate} from './mod.js'
 import {recall} from './memory.js'
+import {defaultWatch,watched} from './watch.js'
 export {Requests} from './requests.js'
 export {ChatHistory} from './history.js'
 export {CityMemory} from './memory.js'
@@ -70,6 +73,7 @@ export default {
     // Plain HTTP with CORS for the static site. The socket rule below stays exact.
     if(new URL(request.url).pathname===path)return changeRequests(request,env)
     if(new URL(request.url).pathname===historyPath)return chatHistory(request,env)
+    if(modPaths.includes(new URL(request.url).pathname))return moderate(request,env)
     if(!env.ORIGINS.split(',').includes(request.headers.get('Origin')))return new Response(null,{status:403})
     if(new URL(request.url).pathname==='/'+spawnPath)return spawn(request,env)
     if(new URL(request.url).pathname==='/'+citiesPath)return list(request,env)
@@ -93,7 +97,7 @@ const poseTick=25
 const near=300,farTicks=2000/poseTick,crowdReach=260
 const midTicks=200/poseTick,choiceTicks=500/poseTick,scoreTicks=10000/poseTick
 // A name outlives its connection this long, so a dropped player returns as themselves.
-const nameTime=600000,nameLimit=2000
+const nameTime=600000,nameLimit=2000,recentChat=1800000
 const close=(a,b,reach)=>!!a&&!!b&&Math.hypot(a.x-b.x,a.z-b.z)<reach
 
 // One in-memory roster. After a restart everyone reconnects, and CityMemory
@@ -119,6 +123,8 @@ export class City {
   city=1
   serial=0
   reports=reports()
+  watch=defaultWatch
+  watchRevision=0
   // Sources an admin silenced. Applied when they return, not to others already here.
   mutes=new Map()
   pickSpawn=spawnPicker()
@@ -145,15 +151,28 @@ export class City {
       this.serial=Math.max(this.serial,Number(name.split(' ')[1])||0)
     }
     for(const {act,source,until} of penalties)this.apply(act,source,until)
+    if(memory.past.watch){this.watch=memory.past.watch;this.watchRevision=memory.past.revision??0}
+  }
+  setWatch(watch,revision){
+    if(revision<this.watchRevision)return 0
+    this.watch=watch
+    this.watchRevision=revision
+    let changed=0
+    for(const q of this.peers.values())if(q.pose?.nick&&watched(this.watch,'nick',q.pose.nick)){
+      delete q.pose.nick
+      q.raw=JSON.stringify({...q.pose,name:q.name})
+      q.fresh=q.stale=true
+      changed++
+    }
+    return changed
   }
   apply(act,source,until){
     if(act==='mute')this.mutes.set(source,until)
     else this.reports.ban(source,until)
   }
-  punish(act,source,now){
-    const until=now+banTime
+  punish(act,source,now,until=now+banTime){
     this.apply(act,source,until)
-    void this.memory?.save({op:'penalty',act,source,until})
+    return this.memory?.save({op:'penalty',act,source,until})
   }
   forget(key){
     this.names.delete(key)
@@ -167,7 +186,10 @@ export class City {
   }
   fetch(request){
     const asked=request.headers.get('X-City')
+    const modOp=new URL(request.url).searchParams.get('mod')
+    if(modOp!==null)return Promise.resolve().then(()=>this.ownerMod(JSON.parse(modOp))).then(result=>Response.json(result),e=>Response.json({city:this.city,players:[],error:'mod: '+(e?.stack??e)}))
     if(asked==='count')return new Response(String(this.peers.size))
+    if(asked==='mod')return Promise.resolve().then(()=>this.ownerMod(JSON.parse(decodeURIComponent(request.headers.get('X-Mod'))))).then(result=>Response.json(result),e=>Response.json({city:this.city,players:[],error:'mod: '+(e?.stack??e)}))
     // An address travels between cities as it is, because each city marks it
     // by itself, or cannot when its storage did not answer. It is never stored.
     const told=asked==='ban'||asked==='mute'
@@ -211,6 +233,7 @@ export class City {
       const peer={name,key,source,address,since:now,voiceV2:this.chat&&params.get('voice')==='2',managed:params.get('host')==='1',leaps:[],fakes:[],reported:new Set(),stream:params.get('stream')==='1',fireworks:params.get('fireworks')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
       for(const [key,until] of this.mutes)if(until<=now)this.mutes.delete(key)
       peer.quiet=this.mutes.get(source)
+      peer.nonick=this.nonicks?.get(source)
       const roster=this.roster(now)
       // Only clients that opt in may send paired frames. Keep older clients at 100 ms.
       socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,voice:this.chat,...peer.voiceV2&&{voiceV2:true},rate:100,resume:key,reports:true,scores:true,...this.proven&&{badges:true,moderation:true},cities:true,...city>1&&{city},...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
@@ -350,7 +373,7 @@ export class City {
       // A jump overwritten before the tick must still make receivers snap.
       const jump=event.jump||p.fresh&&p.pose.jump
       p.seq=event.seq
-      if(!this.chat||p.quiet>now||event.nick&&blockedChat(event.nick))delete event.nick
+      if(!this.chat||p.quiet>now||p.nonick>now||event.nick&&(blockedChat(event.nick)||watched(this.watch,'nick',event.nick)||this.env.ZP_LUNA_API_KEY&&!approvedNick(this.env,p,event.nick,now,allow)))delete event.nick
       // Bound the claimed normal impulse by recent displacement. Never use
       // the jump to a map destination as evidence of driving speed.
       if(p.pose&&!event.jump&&now-p.sample<1500){
@@ -435,16 +458,27 @@ export class City {
       this.send(socket,JSON.stringify({...message,name:p.name}))
     }else if(p.quiet>now){
       this.send(socket,JSON.stringify({type:'reject',id:event.id,reason:'muted'}))
+    }else if(p.pendingChat?.has(event.id)){
+      if(p.pendingChat.get(event.id)!==event.text)this.send(socket,JSON.stringify({type:'reject',id:event.id}))
     }else if(!this.chat||event.id<=p.id||!allow(p.chats,3,5000)){
       this.send(socket,JSON.stringify({type:'reject',id:event.id}))
-    }else if(blockedChat(event.text)||sharesContact(event.text)){
+    }else if(blockedChat(event.text)||sharesContact(event.text)||watched(this.watch,'text',event.text)){
       this.send(socket,JSON.stringify({type:'reject',id:event.id,reason:'moderation'}))
     }else{
-      p.id=event.id
-      p.lastText=event.text
-      const {view,...message}=event
-      this.broadcast({...message,name:p.name})
-      void record(this.env,{at:now,city:this.city,room:this.roomId,name:p.name,nick:p.pose?.nick,text:event.text,...chatLocation(view,p.pose)})
+      const publish=()=>{
+        if(watched(this.watch,'text',event.text))return this.send(socket,JSON.stringify({type:'reject',id:event.id,reason:'moderation'}))
+        p.id=event.id
+        p.lastText=event.text
+        ;(p.said??=[]).push(now)
+        this.recent??=[]
+        this.recent.push({at:now,name:p.name,nick:p.pose?.nick,text:event.text})
+        if(this.recent.length>500)this.recent.shift()
+        const {view,...message}=event
+        this.broadcast({...message,name:p.name})
+        void record(this.env,{at:now,city:this.city,room:this.roomId,name:p.name,...this.memory&&p.source&&p.source!==p.address&&{source:p.source},nick:p.pose?.nick,text:event.text,...chatLocation(view,p.pose)})
+      }
+      if(this.env.ZP_LUNA_API_KEY)return reviewChat(this,socket,p,event,publish)
+      publish()
     }
   }
   // Everyone learns who holds a role only after the site's signature checks out.
@@ -459,6 +493,70 @@ export class City {
     if(p.role===role)return
     p.role=role
     this.broadcast({type:'role',name:p.name,role})
+  }
+  // The owner's moderation (relay/mod.js). Addresses stay inside the relay.
+  ownerMod(op){
+    const now=Date.now(),players=[...this.peers]
+    if(op.op==='watch')return {city:this.city,changed:this.setWatch(op.watch,op.revision)}
+    if(op.op==='sentence-source'){
+      if(!this.memory)throw new Error('city '+this.city+' has no saved address key')
+      const hit=players.filter(([,p])=>p.source===op.source)
+      const saved=this.punish(op.act,op.source,now,op.until)
+      for(const [s,q] of hit){
+        if(op.act==='ban')this.drop(s,'banned',4005)
+        else{
+          q.quiet=op.until
+          if(q.pose?.nick){delete q.pose.nick;q.raw=JSON.stringify({...q.pose,name:q.name});q.fresh=q.stale=true}
+          this.send(s,JSON.stringify({type:'muted'}))
+        }
+      }
+      return Promise.resolve(saved).then(()=>({city:this.city,hit:hit.map(([,p])=>p.name),changed:true}))
+    }
+    if(op.op==='erase'){
+      // Recent messages live here only so a purge by nick finds the guest name behind it.
+      const gone=m=>op.items.some(i=>i.name===m.name&&i.text===m.text)||op.names.some(n=>n.toLowerCase()===m.name.toLowerCase()||typeof m.nick==='string'&&n.toLowerCase()===m.nick.toLowerCase())
+      const erased=(this.recent??[]).filter(gone)
+      this.recent=(this.recent??[]).filter(m=>!gone(m))
+      const names=[...new Set([...op.names,...op.names.length?erased.map(m=>m.name):[]])]
+      this.broadcast({type:'chat-erase',items:op.items,...names.length&&{names}})
+      return {city:this.city,erased:erased.length}
+    }
+    if(op.op==='online')return {city:this.city,players:players.map(([,p])=>({name:p.name,...p.pose?.nick&&{nick:p.pose.nick},
+      ...p.role&&{role:p.role},...p.quiet>now&&{muted:true},chats:(p.said??[]).filter(t=>t>now-recentChat).length}))}
+    const same=(a,b)=>typeof a==='string'&&a.trim().toLowerCase()===b.toLowerCase()
+    if(op.op==='find')return {found:players.filter(([,p])=>same(p.name,op.name)||same(p.pose?.nick,op.name))
+      .map(([,p])=>({name:p.name,...p.pose?.nick&&{nick:p.pose.nick},address:p.address??''}))}
+    const hit=players.filter(([,p])=>(p.address??'')===op.address&&(op.address!==''||same(p.name,op.name)||same(p.pose?.nick,op.name)))
+    const out={city:this.city,hit:hit.map(([,p])=>p.name),changed:false}
+    if(op.op==='ban'||op.op==='mute'){
+      // Mark the address the way this city marks it, as a forwarded sentence does.
+      const mark=hit[0]?.[1].source
+      const apply=source=>{
+        this.punish(op.op,source,now,op.until)
+        if(op.op==='mute')for(const [s,q] of hit){
+          q.quiet=op.until
+          if(q.pose?.nick){delete q.pose.nick;q.raw=JSON.stringify({...q.pose,name:q.name});q.fresh=q.stale=true}
+          this.send(s,JSON.stringify({type:'muted'}))
+        }
+      }
+      const dropBanned=()=>{if(op.op==='ban')for(const [s] of hit)this.drop(s,'banned',4005)}
+      if(mark!==undefined)apply(mark)
+      else if(op.address&&this.memory)return this.memory.mark(op.address).then(source=>{apply(source);dropBanned();return {...out,changed:true}})
+      else apply(op.address||'local')
+      out.changed=true
+      dropBanned()
+    }else if(op.op==='kick'){
+      for(const [s] of hit)this.drop(s,'kicked')
+    }else if(op.op==='rename'){
+      // The nick goes and stays off until the given time; the guest name is the relay's own.
+      for(const [,q] of hit){
+        q.nonick=op.until
+        if(q.pose?.nick){delete q.pose.nick;q.raw=JSON.stringify({...q.pose,name:q.name});q.fresh=q.stale=true}
+      }
+      if(hit.length){this.nonicks??=new Map();this.nonicks.set(hit[0][1].source,op.until)}
+      out.changed=hit.length>0
+    }
+    return out
   }
   // An admin acts alone, unlike three reports, so the pass must still be fresh.
   // Admins cannot act on each other or on someone who shares their own network:

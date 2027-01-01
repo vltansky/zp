@@ -1,0 +1,11 @@
+{
+ "places": [
+  {"id": 51014118, "name": "Сільпо на Рубана, 27", "p": [-7192, 1801], "status": "drawn", "why": "Вхід із синім порталом виходить до дороги. docs/places/summer-retail.md"},
+  {"id": 6630257, "name": "Брусничка на Чарівній, 107", "p": [7124, 1442], "status": "drawn", "why": "Кутовий вхід на південь, вивіску видно з двох точок. docs/places/summer-retail.md"},
+  {"id": 424071849, "name": "Брусничка на Незалежної України, 57-В", "p": [2132, 797], "status": "drawn", "why": "Вхід зі світлим щитом перед площею. docs/places/summer-retail.md"},
+  {"id": 5674894, "name": "АТБ на Перемоги, 115-Б", "p": [2422, 2190], "status": "drawn", "why": "Синій пояс і логотип на першому поверсі. docs/places/summer-retail.md"},
+  {"id": 115330952, "name": "WINETIME на Центральному бульварі, 3", "p": [2250, 1442], "status": "drawn", "why": "Чорна вітрина поруч із торцем. docs/places/summer-retail.md"},
+  {"id": 60908595, "name": "Вина мира на Незалежної України, 61", "p": [2192, 843], "status": "drawn", "why": "Точка 2016 року на лінії фасаду, напис за деревами. docs/places/summer-retail.md"},
+  {"id": 1116646805, "name": "Крамниці на Чумаченка, 34", "p": [7782, 7793], "status": "drawn", "why": "Брусничка, Продукти, Лотос, аптека та Ощадбанк. Див. також docs/places/pharmacy-fronts.md. docs/places/summer-retail.md"}
+ ]
+}

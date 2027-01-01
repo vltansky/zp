@@ -2,8 +2,9 @@ import type {Visit} from './lastVisit.ts'
 import type {SpawnChoice} from './spawnChoice.ts'
 import type {Home} from './homeSave.ts'
 import {accountsEnabled,hostedAccounts,saveScope} from './playerSave.ts'
+import {telemetry} from './telemetry.ts'
 
-export type AccountEntry='menu'|'album'|'connect'|'delete'
+export type AccountEntry='menu'|'album'|'connect'|'delete'|'vip'
 export type AccountProfile={nickname:string;car:string;avatar?:string;title?:string;home?:Home|null;spawn?:SpawnChoice|null;last?:Visit}
 export const accountEntryKey='zp-account-entry'
 export const pendingProfileKey='zp-account-pending-profile'
@@ -17,12 +18,17 @@ export const wixSocialUrl=(provider:'google'|'facebook')=>'/api/auth/login?'+new
 
 let currentProfile=():AccountProfile=>({nickname:'',car:''})
 
-export function prepareHostedSignIn(entry:AccountEntry){
+export function prepareHostedSignIn(entry:AccountEntry,provider?:string){
   const current=currentProfile()
   try{
     sessionStorage.setItem(accountEntryKey,entry)
     if(hostedAccounts)sessionStorage.setItem(pendingProfileKey,JSON.stringify(current))
   }catch{/* Storage may be unavailable; sign-in still proceeds. */}
+  if(provider!==undefined){
+    const way=provider==='google'||provider==='facebook'?provider:'wix'
+    try{sessionStorage.setItem('zp-account-way',way)}catch{/* The return then counts as wix. */}
+    telemetry?.account('start',way)
+  }
   return current
 }
 

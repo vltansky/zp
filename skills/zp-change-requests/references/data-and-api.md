@@ -1,5 +1,7 @@
 # Data and API
 
+Since 1 January 2027 notes live in the `zp-player-notes` Worker ([relay/README.md](../../../relay/README.md#сховище-worker-zp-player-notes)) with the same fields and `/items` calls: send `Authorization: Bearer $ZP_NOTES_TOKEN` to `https://zp-player-notes.vl-tansky.workers.dev`. The rest of this page describes the old Wix collection, which is full and only kept as a copy.
+
 Reference for the `ZpChangeRequests` collection and the optional relay. Workflow: [cms.md](cms.md).
 
 ## Where the data lives

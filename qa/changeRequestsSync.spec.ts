@@ -94,11 +94,11 @@ test('webm Opus from the browser becomes mp3',{skip:!hasFfmpeg&&'ffmpeg not inst
 function world({failCms=false,rejectAudio=true,existing=[] as any[]}={}){
   const issues:any[]=[...existing]
   return server(c=>{
-    if(c.url.endsWith('/wix-data/v2/items/query'))return [200,{dataItems:[{id:'new2',data:{...request,_id:'new2',text:'second',audioDataUrl:undefined}},{id:'a1b2',data:request}]}]
+    if(c.url.endsWith('/items/query'))return [200,{dataItems:[{id:'new2',data:{...request,_id:'new2',text:'second',audioDataUrl:undefined}},{id:'a1b2',data:request}]}]
     if(c.url.endsWith('/generate-upload-url'))return c.body.mimeType==='audio/mpeg'&&rejectAudio?[400,{details:{applicationError:{code:'UNSUPPORTED_FILE_FORMAT'}}}]:[200,{uploadUrl:'https://up/x?t='+c.body.mimeType}]
     if(c.url.startsWith('https://up/x?t=image/jpeg&filename='))return [200,{file:{url:'https://static.wixstatic.com/media/shot.jpg'}}]
     if(c.url.startsWith('https://up/x?t=audio/mpeg&filename='))return [200,{file:{url:'https://static.wixstatic.com/mp3/voice.mp3'}}]
-    if(c.method==='GET'&&c.url.includes('/wix-data/v2/items/'))return [200,{dataItem:{id:'a1b2',data:request}}]
+    if(c.method==='GET'&&c.url.includes('/items/'))return [200,{dataItem:{id:'a1b2',data:request}}]
     if(c.method==='PATCH'&&/\/repos\/o\/r\/issues\/\d+$/.test(c.url)){
       const issue=issues[Number(c.url.split('/').pop())-1];issue.body=c.body.body;return [200,issue]
     }
@@ -108,13 +108,13 @@ function world({failCms=false,rejectAudio=true,existing=[] as any[]}={}){
       const issue={...c.body,number:issues.length+1,html_url:'https://github.com/o/r/issues/'+(issues.length+1)}
       issues.push(issue);return [201,issue]
     }
-    if(c.method==='PATCH'&&c.url.includes('/wix-data/v2/items/'))return failCms?[500,{message:'down'}]:[200,{dataItem:{id:'x',data:{}}}]
+    if(c.method==='PATCH'&&c.url.includes('/items/'))return failCms?[500,{message:'down'}]:[200,{dataItem:{id:'x',data:{}}}]
   })
 }
 
 test('sync files oldest first, survives a failed audio upload and marks the CMS item reviewed',async()=>{
   const {send,calls}=world()
-  const results=await sync({repo:'o/r',limit:20,dryRun:false},{key:'k',token:'t',send,transcode:fakeMp3})
+  const results=await sync({repo:'o/r',limit:20,dryRun:false},{key:'k',mediaKey:'m',token:'t',send,transcode:fakeMp3})
   assert.deepEqual(results.map(r=>[r.id,r.url]),[['a1b2','https://github.com/o/r/issues/1'],['new2','https://github.com/o/r/issues/2']])
   const first=calls.find(c=>c.method==='POST'&&c.url.endsWith('/issues'))!
   assert.deepEqual(first.body.labels,[label])
@@ -129,7 +129,7 @@ test('sync files oldest first, survives a failed audio upload and marks the CMS 
 
 test('a request already filed is not filed again, and its CMS status is finished instead',async()=>{
   const {send,calls}=world({existing:[{body:'x\n'+marker('a1b2'),html_url:'https://github.com/o/r/issues/7'}]})
-  const results=await sync({repo:'o/r',limit:20,dryRun:false},{key:'k',token:'t',send,transcode:fakeMp3})
+  const results=await sync({repo:'o/r',limit:20,dryRun:false},{key:'k',mediaKey:'m',token:'t',send,transcode:fakeMp3})
   assert.deepEqual(results[0],{id:'a1b2',url:'https://github.com/o/r/issues/7',skipped:'already filed'})
   assert.equal(calls.filter(c=>c.method==='POST'&&c.url.endsWith('/issues')).length,1)
   assert.equal(calls.filter(c=>c.url.endsWith('/generate-upload-url')).length,1,'only the new request uploads media')
@@ -137,7 +137,7 @@ test('a request already filed is not filed again, and its CMS status is finished
 
 test('a failed CMS write keeps the issue and reports a warning',async()=>{
   const {send}=world({failCms:true})
-  const [r]=await sync({repo:'o/r',limit:20,dryRun:false},{key:'k',token:'t',send,transcode:fakeMp3})
+  const [r]=await sync({repo:'o/r',limit:20,dryRun:false},{key:'k',mediaKey:'m',token:'t',send,transcode:fakeMp3})
   assert.equal(r.url,'https://github.com/o/r/issues/1')
   assert.match(r.warning,/CMS not updated: PATCH .* 500 down/)
 })
@@ -173,11 +173,11 @@ test('syncOne without a token never reaches GitHub in a dry run',async()=>{
 
 test('an issue whose voice note failed gets it on the next run, without re-uploading the screenshot',async()=>{
   const first=world()
-  await sync({repo:'o/r',limit:20,dryRun:false},{key:'k',token:'t',send:first.send,transcode:fakeMp3})
+  await sync({repo:'o/r',limit:20,dryRun:false},{key:'k',mediaKey:'m',token:'t',send:first.send,transcode:fakeMp3})
   const filed=first.calls.find(c=>c.method==='POST'&&c.url.endsWith('/issues'))!.body
   assert.ok(needsRepair(filed))
   const {send,calls}=world({rejectAudio:false,existing:[{...filed,number:1,html_url:'https://github.com/o/r/issues/1'}]})
-  const r=await repairOne({id:'a1b2',number:1,url:'https://github.com/o/r/issues/1',body:filed.body},{repo:'o/r',token:'t',key:'k',send,transcode:fakeMp3})
+  const r=await repairOne({id:'a1b2',number:1,url:'https://github.com/o/r/issues/1',body:filed.body},{repo:'o/r',token:'t',key:'k',mediaKey:'m',send,transcode:fakeMp3})
   assert.deepEqual(r,{id:'a1b2',url:'https://github.com/o/r/issues/1',repaired:true})
   const update=calls.find(c=>c.method==='PATCH'&&c.url.endsWith('/repos/o/r/issues/1'))!
   assert.ok(update.body.body.includes('[Voice note, 12 s](https://static.wixstatic.com/mp3/voice.mp3)'))
@@ -189,7 +189,7 @@ test('an issue whose voice note failed gets it on the next run, without re-uploa
 test('sync retries failed media on filed issues and reports what is still missing',async()=>{
   const body='x\nVoice note not uploaded (POST → 400 ); it is in the CMS item.\n'+marker('a1b2')
   const {send}=world({existing:[{body,number:1,html_url:'https://github.com/o/r/issues/1'}]})
-  const results=await sync({repo:'o/r',limit:20,dryRun:false},{key:'k',token:'t',send,transcode:fakeMp3})
+  const results=await sync({repo:'o/r',limit:20,dryRun:false},{key:'k',mediaKey:'m',token:'t',send,transcode:fakeMp3})
   const retry=results.find(r=>'repaired' in r)!
   assert.equal(retry.repaired,false)
   assert.match(retry.warning,/UNSUPPORTED_FILE_FORMAT/)
@@ -200,10 +200,10 @@ test('a note about infrastructure, the city today or the war is not published',a
   for(const text of ['Тут не хватает подстанции','где тут укрытие?','здание разрушено после обстрела','у 2023 тут інакше','под\u00adстанция'])assert.ok(sensitive(text),text)
   for(const text of ['Тут бракує кіоску','сейчас скамейка смотрит на здание','тут был двор в 2015','космічна перед мостом'])assert.ok(!sensitive(text),text)
   const {send,calls}=server(c=>c.method==='PATCH'?[200,{}]:undefined)
-  const io={repo:'o/r',token:'t',key:'k',send,transcode:fakeMp3},secret={...request,text:'Тут стоїть підстанція'}
+  const io={repo:'o/r',token:'t',key:'k',mediaKey:'m',send,transcode:fakeMp3},secret={...request,text:'Тут стоїть підстанція'}
   assert.deepEqual(await syncOne(secret,io),{id:'a1b2',held:true})
   assert.equal(calls.length,1)
-  assert.ok(calls[0].url.includes('wixapis.com')&&!JSON.stringify(calls[0].body).includes('підстанція'))
+  assert.ok(calls[0].url.includes('zp-player-notes')&&!JSON.stringify(calls[0].body).includes('підстанція'))
   assert.deepEqual(await syncOne(secret,{...io,dryRun:true}),{id:'a1b2',held:true})
   assert.equal(calls.length,1)
 })
