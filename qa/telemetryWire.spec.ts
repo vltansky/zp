@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {stripTypeScriptTypes} from 'node:module'
 import {runInNewContext} from 'node:vm'
-import {commonBlobs,commonDoubles,dataset,decode,events,maxEvents,path,slot,slots,type EventName} from '../src/telemetryWire.ts'
+import {districtCodes,commonBlobs,commonDoubles,dataset,decode,events,maxEvents,path,slot,slots,type EventName} from '../src/telemetryWire.ts'
 import relay from '../relay/public.js'
-import {aiSummary,playerPulls,queries,query} from './telemetrySql.mjs'
+import {districtsSummary,aiSummary,playerPulls,queries,query} from './telemetrySql.mjs'
 
 const run='0b9d4f2e-1111-4222-8333-444455556666',distinct_id='1b9d4f2e-1111-4222-8333-444455556666'
 const common={run,distinct_id,build:'index-abc_1',device:'phone',os:'ios',webview:'no',dpr:3,probe:'no',automation:'no'}
@@ -187,6 +187,26 @@ test('the fields the client writes by name have columns',()=>{
   }
   assert.deepEqual([...left],[])
   for(const field of ['place','peers_10s','programs_10s','peer_age_s'])assert.ok(slot('zp_fault',field))
+})
+
+test('only district codes with fixed-width seconds reach the dataset, in zp_use',()=>{
+  const common={run:'a'.repeat(36),distinct_id:'b'.repeat(36)}
+  const column=slot('zp_use','districts'),at=Number(column.slice(4))-1
+  assert.equal(column,'blob10')
+  const stored=(districts:string)=>decode({common,events:[{event:'zp_use',data:{districts}}]})![0].blobs[at]
+  const all=' '+districtCodes.map(code=>code+':0300:0000:0012').join(' ')+' '
+  for(const good of [' voz:0120:0030:0000 ',all])assert.equal(stored(good),good)
+  for(const bad of [' voz:120:30:0 ','voz:0120:0030:0000',' abc:0120:0030:0000 ',' voz:0120:0030:0000 2224:1222 '])assert.equal(stored(bad),'other')
+})
+
+test('district time adds up over devices and sorts by minutes',()=>{
+  const row=(device:string,own:Record<string,number>)=>({device,...Object.fromEntries(districtCodes.flatMap(c=>['visitors','walk','drive','ride'].map(f=>[c+'_'+f,0]))),...own})
+  const found=districtsSummary([row('desktop',{voz_visitors:2,voz_walk:60,voz_drive:60}),row('phone',{voz_visitors:1,voz_walk:120,dni_visitors:3,dni_ride:720})])
+  assert.deepEqual(found.filter(r=>r.device==='all').map(r=>[r.district,r.minutes,r.time_pct,r.visitors,r.minutes_each,r.walk_pct,r.drive_pct,r.ride_pct]),
+    [['Dniprovskyi',12,75,3,4,0,0,100],['Voznesenivskyi',4,25,3,1.3,75,25,0]])
+  assert.deepEqual(found.filter(r=>r.device==='desktop').map(r=>r.district),['Voznesenivskyi'])
+  // Analytics Engine refuses longer text.
+  assert.ok(queries.districts.sql(9999).length<10000)
 })
 
 test('ready queries weigh samples and read existing columns of player traffic',()=>{
