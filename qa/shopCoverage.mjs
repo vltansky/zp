@@ -141,11 +141,11 @@ if(!isMainThread){
   assert.ok(targets.some(t=>t.id===164372298&&t.name==='Продовольча крамниця'&&!t.mark))
   const silpo=targets.filter(t=>t.name==='Сільпо')
   assert.deepEqual(silpo.filter(t=>t.mark).map(t=>t.id).sort((a,b)=>a-b),[
-    92417267,113194755,119505544,119895677,162870687,195056824,200028071,224731164,296930077,353906841,432338037
+    92417267,113194755,119505544,119895677,162870687,195056824,224731164,296930077,353906841,432338037
   ])
-  // Ukraina and Kyiashka own their signs. A second generic mark would cover them.
+  // Ukraina, Charivna and Kyiashka own their signs. A second generic mark would cover them.
   assert.deepEqual(silpo.filter(t=>!t.mark).map(t=>[t.id,t.owned,t.surveyed]).sort((a,b)=>a[0]-b[0]),[
-    [60908531,true,false],[102131678,false,true]
+    [60908531,true,false],[102131678,false,true],[200028071,false,true]
   ])
   // Check the actual dated branches too, since the total includes off-avenue extensions.
   for(const [id,name] of [[162775568,'Народная аптека'],[162775560,'Аптека Жива Вода'],[163553678,'Копійка'],[49046997,'Апельмон'],[300567274,'Апельмон'],[163553701,'Мед-Сервіс'],[164367169,'Vodafone']])
@@ -162,7 +162,10 @@ if(!isMainThread){
   assert.equal(mappedTargets.filter(t=>t.mark).length,200)
   const annex=targets.find(t=>t.id===154151525&&t.name==='Varus')
   assert.ok(annex?.surveyed&&!annex.mark)
-  assert.equal(report.brands,199)
+  assert.ok(mappedTargets.some(t=>t.id===200028071&&t.node===358040350&&t.mark))
+  assert.deepEqual(targets.filter(t=>t.id===200028071||t.id===300601884)
+    .map(t=>[t.name,t.surveyed,!!t.mark]).sort(),[['Soho',true,false],['Амстор',true,false],['Сільпо',true,false]])
+  assert.equal(report.brands,198)
   assert.deepEqual(targets.filter(t=>t.id===516781902).map(t=>interiors[t.cell]),
     ['general','bake','bank','bank','pharmacy'])
   // Verify each claimed atlas cell against its tenant before wall placement.

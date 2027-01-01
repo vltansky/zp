@@ -50,7 +50,8 @@ const ownFront=b=>b.id===9298377||b.id===1464310031||buildingStyle(b).stall
 // The two beach cafes use the pavilion shell and its own glazed bays (centralBeach.ts).
 // At Kosmichna 119 the centre replaces the entire shell, including the mapped
 // car shop. Its glazed entrance is checked at all three distances in kosmos.spec.ts.
-const bespoke=new Map([[442483737,1434634361],[442483760,1434634368],[4314526192,49046997],[428980449,428980449],[91234451,91234451],
+// Soho draws its curved glazing and door at the stop (soho.spec.ts).
+const bespoke=new Map([[300601884,300601884],[442483737,1434634361],[442483760,1434634368],[4314526192,49046997],[428980449,428980449],[91234451,91234451],
   [5549746193,300505633],
   // The two Amstor buildings and the Vavilon corner have their own complete
   // facades (baburka.spec.ts and pisky.spec.ts), including the two tenant pins.
@@ -65,7 +66,9 @@ const cafeFronts=new Map([['kinto',49046997],['virnyi',488736974]])
 // renderer has different tenants. Mesh checks need the visible bays.
 // The market and shopping centres use custom glazing. Their doors,
 // landings and glass are covered by borodynskyi{,Shops}.spec.ts.
-const surveyedCentres=new Set([154151550,154157904,154151544,154151525,162870687,154151528,195056680])
+// The 2016 Amstor entrance spans the modern Silpo pin. Its parking-facing
+// sign and both door approaches are checked in charivnaShops.spec.ts.
+const surveyedCentres=new Set([200028071,154151550,154157904,154151544,154151525,162870687,154151528,195056680])
 // Kosmichna 96 uses a custom shop door and a blue ATB sign on reversed edge 1.
 const grocerySigns=new Map([[195056680,[1,.4]],[162870687,[7,.19]],[154151544,[5,.51]]])
 const targets=[],mappedTargets=[]
