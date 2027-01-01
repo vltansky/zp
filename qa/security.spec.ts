@@ -44,3 +44,30 @@ test('missing secrets and provider failures fail closed',async()=>{
   assert.equal(await post(valid),503)
   assert.deepEqual(sent,[])
 })
+
+test('mail adapter keeps the approved recipient fixed and user text out of headers',async()=>{
+  const {registerHooks}=await import('node:module')
+  const hooks=registerHooks({
+    resolve(id,context,next){
+      if(id!=='cloudflare:email')return next(id,context)
+      const mock='export class EmailMessage { constructor(from,to,raw){Object.assign(this,{from,to,raw})} }'
+      return {shortCircuit:true,url:'data:text/javascript,'+encodeURIComponent(mock)}
+    }
+  })
+  const worker=await import('../relay/securityMail.js').finally(()=>hooks.deregister())
+  const {env,sent}=setup()
+  env.MAIL={send:async message=>sent.push(message)}
+  const data={...valid,description:'Перевірка доставки\nSubject: test',contact:'other@example.org'}
+  const url='https://example.org/report'
+  const headers={Origin:origin,'CF-Connecting-IP':'192.0.2.1','Content-Type':'application/json'}
+  const preflight=await worker.default.fetch(new Request(url,{headers,method:'OPTIONS'}),env)
+  assert.equal(preflight.status,204)
+  assert.equal(preflight.headers.get('Access-Control-Allow-Origin'),origin)
+  const response=await worker.default.fetch(new Request(url,{headers,method:'POST',body:JSON.stringify(data)}),env)
+  assert.equal(response.status,204)
+  assert.equal(sent.length,1)
+  assert.equal(sent[0].to,env.REPORT_TO)
+  const [head,body]=sent[0].raw.split('\r\n\r\n')
+  assert.equal(head.match(/Subject:/g).length,1)
+  assert.equal(Buffer.from(body,'base64').toString(),[data.category,data.description,data.contact].join('\n\n'))
+})
