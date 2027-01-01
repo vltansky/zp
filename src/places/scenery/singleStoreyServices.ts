@@ -34,6 +34,7 @@ const garages:Building={id:-10944286301,type:'garages',levels:1,height:2.85,gara
 export function withSingleStoreyServices(city:City):City{
   let corner=false,market=false,west=false,east=false,bar=false,opposite=false,row=false
   let ridingYard=-1
+  let areas=city.areas
   const buildings=city.buildings.map((b,i)=>{
     // Two low ranges flanked the open court in 2016 (khortytsia-stables.md).
     if(b.id===553319175)ridingYard=i
@@ -68,6 +69,12 @@ export function withSingleStoreyServices(city:City):City{
     // See docs/places/duplet.md for the unmeasured side extension.
     if(b.id===419708522&&b.type==='yes'&&b.levels==null&&b.height==null)
       return {...b,type:'commercial',levels:2,roof:b.roof??'hipped',colour:b.colour??'#d2a68c'}
+    // Low ridge over the end bay precludes a flat landing on the yard.
+    if(b.id===93_000_024_949&&b.type==='industrial'&&b.p.length===4){
+      if(!areas.some(a=>a.id===-b.id))areas=[...areas,{id:-b.id,type:'pedestrian',use:'forecourt',surface:'asphalt',
+        p:[[5730.6,2120.5],b.p[0],[5737,2127.6],[5730.5,2127.5]]}]
+      return {...b,roof:'gabled'}
+    }
     // Workshop facing the taxi depot lot. See docs/places/shkilna-depot.md.
     if(b.id===1311378343&&b.type==='yes'&&b.levels==null&&b.height==null)
       return {...b,type:'industrial',levels:1,height:5,roof:'gabled'}
@@ -83,5 +90,5 @@ export function withSingleStoreyServices(city:City):City{
   if(corner&&!market)buildings.push({...charivna})
   if(west&&east&&!bar)buildings.push({...pidrizka})
   if(opposite&&!row&&city.roads.some(r=>r.id===109442863))buildings.push({...garages})
-  return {...city,buildings}
+  return {...city,buildings,areas}
 }
