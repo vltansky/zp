@@ -6,6 +6,7 @@ import {accepts,needsWork,contactDistance,damageKey,mode,repairs,secondary} from
 import {cities,citiesPath,cityNumber,decode,revision,dropReason} from '../src/cityWire.ts'
 import {spawnPath,spawnStreets} from '../src/spawnStreets.ts'
 import {blockedChat,sharesContact} from '../src/chatFilter.ts'
+import {approvedNick,reviewChat} from './luna.js'
 import {assignHosts} from './hosts.js'
 import {banTime,focus,nearHost,plausible,repeated,reportAge,reports,sourceOf,spawnPicker} from './rules.js'
 import {badgeCheck} from './badge.js'
@@ -350,7 +351,7 @@ export class City {
       // A jump overwritten before the tick must still make receivers snap.
       const jump=event.jump||p.fresh&&p.pose.jump
       p.seq=event.seq
-      if(!this.chat||p.quiet>now||event.nick&&blockedChat(event.nick))delete event.nick
+      if(!this.chat||p.quiet>now||event.nick&&(blockedChat(event.nick)||this.env.ZP_LUNA_API_KEY&&!approvedNick(this.env,p,event.nick,now,allow)))delete event.nick
       // Bound the claimed normal impulse by recent displacement. Never use
       // the jump to a map destination as evidence of driving speed.
       if(p.pose&&!event.jump&&now-p.sample<1500){
@@ -435,16 +436,22 @@ export class City {
       this.send(socket,JSON.stringify({...message,name:p.name}))
     }else if(p.quiet>now){
       this.send(socket,JSON.stringify({type:'reject',id:event.id,reason:'muted'}))
+    }else if(p.pendingChat?.has(event.id)){
+      if(p.pendingChat.get(event.id)!==event.text)this.send(socket,JSON.stringify({type:'reject',id:event.id}))
     }else if(!this.chat||event.id<=p.id||!allow(p.chats,3,5000)){
       this.send(socket,JSON.stringify({type:'reject',id:event.id}))
     }else if(blockedChat(event.text)||sharesContact(event.text)){
       this.send(socket,JSON.stringify({type:'reject',id:event.id,reason:'moderation'}))
     }else{
-      p.id=event.id
-      p.lastText=event.text
-      const {view,...message}=event
-      this.broadcast({...message,name:p.name})
-      void record(this.env,{at:now,city:this.city,room:this.roomId,name:p.name,nick:p.pose?.nick,text:event.text,...chatLocation(view,p.pose)})
+      const publish=()=>{
+        p.id=event.id
+        p.lastText=event.text
+        const {view,...message}=event
+        this.broadcast({...message,name:p.name})
+        void record(this.env,{at:now,city:this.city,room:this.roomId,name:p.name,nick:p.pose?.nick,text:event.text,...chatLocation(view,p.pose)})
+      }
+      if(this.env.ZP_LUNA_API_KEY)return reviewChat(this,socket,p,event,publish)
+      publish()
     }
   }
   // Everyone learns who holds a role only after the site's signature checks out.
