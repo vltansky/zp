@@ -1,4 +1,5 @@
 import {tr} from './i18n.ts'
+import {guideUrl} from './aiAssistants.ts'
 import {outbound} from './gameUrl.ts'
 // The pause menu groups controls by purpose. Settings keeps only technical
 // preferences. Weather, places and vehicles each have their own tab.
@@ -44,6 +45,8 @@ export const bindings:[string,[string,string][]][]=[
 // against look-alikes such as savelife.net.ua. The game takes no money itself.
 export const links=[
   {icon:'heart',label:tr('Донат фонду «Повернись живим»'),href:outbound('https://savelife.in.ua/donate/')},
+  // aiContribute.ts opens its sheet instead; the address is the same story in words.
+  {icon:'code',label:tr('Зробити зміну з ChatGPT'),href:guideUrl,id:'aiMenu'},
   {icon:'news',label:tr('Що нового'),href:'https://www.vltansky.com/zp/changelog/',about:true},
   {icon:'send',label:tr('Спільнота в Telegram'),href:'https://t.me/gta_zp',highlighted:true},
   {icon:'code',label:tr('Код гри на GitHub'),href:'https://github.com/vltansky/zp',about:true}

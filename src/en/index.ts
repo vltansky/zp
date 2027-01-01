@@ -3,6 +3,7 @@
 export {default as account} from './account.ts'
 export {default as activities} from './activities.ts'
 export {default as addresses} from './addresses.ts'
+export {default as ai} from './ai.ts'
 export {default as album} from './album.ts'
 export {default as badges} from './badges.ts'
 export {default as controls} from './controls.ts'
