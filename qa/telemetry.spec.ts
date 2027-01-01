@@ -119,6 +119,18 @@ test('a load says how long each step was on screen and keeps background time apa
   assert.equal(events.length,1)
 })
 
+test('the time a player spends in the lobby is no step of loading',()=>{
+  const load=loadingMeter(()=>{})
+  load.at('city',95,0,1000)
+  load.choosing(true,2000)
+  load.choosing(true,3000)
+  load.choosing(false,9000)
+  load.choosing(false,9500)
+  load.at('city',98,0,10000)
+  const {choice_ms,arrivals_ms,reveal_ms}=load.steps(10500)
+  assert.deepEqual([choice_ms,arrivals_ms,reveal_ms],[7000,2000,500])
+})
+
 test('a choice counts once per visit and cannot carry typed text',()=>{
   const events:any[]=[]
   const usage=usageMeter((event,data)=>events.push({event,...data}))

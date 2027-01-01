@@ -48,7 +48,7 @@ export function loadingMeter(send:Send){
   let done=false, stage='open', percent=0, began=0, starter=0
   let graphics='normal',retry=0
   const spent=new Map<string,number>()
-  let step='',mark=0,away=false,hidden=0
+  let step='',before='',mark=0,away=false,hidden=0
   let held:()=>Record<string,number>=()=>({})
   // Once the game runs, its faults have nothing to do with the loading wait.
   const status=()=>({stage,percent,starter,graphics,retry,...stage!=='ready'&&held()})
@@ -76,6 +76,12 @@ export function loadingMeter(send:Send){
       stage=next;percent=n;began=since
     },
     status,steps,
+    // The player is still choosing in the lobby. That time is no step of loading.
+    choosing(on:boolean,now=performance.now()){
+      if(on===(step==='choice'))return
+      charge(now)
+      if(on){before=step;step='choice'}else step=before
+    },
     holding(fields:typeof held){held=fields},
     held:()=>held(),
     back(now:number){charge(now);away=false},
@@ -407,7 +413,25 @@ function connect(){
     stages.add(next)
     send('zp_stage',{stage:next})
   }
-  return {...play,fault,clues:(report:typeof clues)=>{clues=report},asset,move:movementMeter(send),expose:controls.expose,
+  // Steps of the lobby, each once, under the name of a stage: run_ms tells when.
+  // The longest wait for a press goes along as one of four words.
+  let slowest=0
+  const presses=typeof PerformanceObserver==='undefined'||!PerformanceObserver.supportedEntryTypes?.includes('event')?undefined:
+    new PerformanceObserver(list=>{for(const e of list.getEntries())if(/^(pointer|key|click)/.test(e.name))slowest=Math.max(slowest,e.duration)})
+  try{presses?.observe({type:'event',durationThreshold:104} as PerformanceObserverInit)}catch{/* Only the press delays are missing then. */}
+  function lobbyStep(step:'open'|'place'|'weather'|'ready'|'go'){
+    const name='lobby-'+step
+    if(stages.has(name))return
+    stages.add(name)
+    send('zp_stage',{stage:name})
+    if(step!=='go'||!presses)return
+    // The last press is still on its way to the observer.
+    setTimeout(()=>{
+      presses.disconnect()
+      send('zp_stage',{stage:'lobby-press-'+(slowest<300?'fast':slowest<1000?'300':slowest<3000?'1000':'3000')})
+    },1000)
+  }
+  return {...play,lobby:lobbyStep,choosing:loading.choosing,fault,clues:(report:typeof clues)=>{clues=report},asset,move:movementMeter(send),expose:controls.expose,
     photoShare:(action:'attempt'|'handoff'|'cancel'|'failed'|'copy_link'|'copy_caption'|'copy_image'|'download'|'publish',
       format:'original'|'post'|'story'|'reel',surface:'gallery'|'card'|'telegram'|'instagram',link:'photo'|'published'|'none'='none')=>
       send('zp_photo_share',{action,format,surface,link}),

@@ -83,10 +83,14 @@ body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
 }
 .touchUi #pad.pedals #Nitro{
   width:var(--pedal);height:var(--pedal);margin:0;gap:0;
-  background:#123f41a8;color:#a7ffef;border:2px solid #71e4d6cc;
+  background:var(--glass);color:white;border:1.5px solid #ffffff80;
 }
 .touchUi #pad.pedals #Nitro svg{width:23px;height:23px}
-.touchUi #pad #FootBrake{background:#482427a8;border:2px solid #ff9788cc;color:white}
+.touchUi #pad #FootBrake{background:var(--glass);border:1.5px solid #ffffff80;color:white}
+/* What is left of the nitro, in a race only. */
+#pad #Nitro.limited{position:relative}
+#pad #Nitro.limited::before{content:"";position:absolute;inset:-7px;border-radius:50%;padding:5px;background:conic-gradient(var(--accent) calc(var(--nitro,1)*360deg),#ffffff40 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+#pad #Nitro.low::before{--accent:oklch(.74 .17 45)}
 .touchUi #pad.pedals button:is(.pressed,.on){filter:brightness(1.35);transform:scale(.94)}
 /* Both the starter and the full HUD switch the pad out of pedal mode on foot.
    Keep the cue inside the existing target so it never blocks a second touch. */
@@ -121,7 +125,7 @@ body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
 
 /* Only shown during a desktop free-drive skill chain. */
 #drivingSkills{
-  position:absolute;left:calc(100% + 12px);top:50%;transform:translateY(-50%);
+  position:absolute;right:8px;bottom:calc(100% + 4px);
   display:flex;align-items:center;gap:5px;color:white;white-space:nowrap;
   font:700 15px/1 system-ui;font-variant-numeric:tabular-nums;
   filter:drop-shadow(0 1px 2px #000b);text-shadow:0 1px 3px #0009
@@ -137,10 +141,6 @@ body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
 #drivingSkills.record span{color:#ffd167}
 #drivingSkills.lost span{color:#edac9b}
 #drivingSkills :empty:is(strong,b){display:none}
-.compactHud #drivingSkills{left:0;top:auto;bottom:calc(100% + 6px);transform:none}
-@media(max-width:560px){
-  body:not(.compactHud) #drivingSkills{left:auto;right:0;top:calc(100% + 6px);transform:none}
-}
 
 #stoneScore{position:absolute;left:50%;top:22%;transform:translateX(-50%);pointer-events:none;background:var(--panel);color:var(--ink);border-radius:12px;padding:9px 16px;overflow:hidden;white-space:nowrap;font-size:.87rem;font-variant-numeric:tabular-nums}
 #stoneScore i{position:absolute;bottom:0;left:0;height:3px;background:var(--accent);transition:width .1s linear}

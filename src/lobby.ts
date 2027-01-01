@@ -11,6 +11,7 @@ import {commitName,savedNick} from './playerProfile.ts'
 import {colours,coloursKey,factory,readColours} from './palette.ts'
 import {accountsEnabled,chosenCarKey,hostedAccounts,playerStore,saveScope} from './playerSave.ts'
 import {rides,type Ride} from './rides.ts'
+import {telemetry} from './telemetry.ts'
 import {season,switchSeason,type Season} from './season.ts'
 import {icon} from './controlIcons.ts'
 import {vipCar} from './carChoice.ts'
@@ -24,7 +25,7 @@ import type {Place,Point} from './types.ts'
 // behind the pictures. Nothing here needs Three.js, so it answers at once. The
 // car itself is drawn by a worker, see carStage.ts.
 type Pick={car:number;colour:number;nick:string;ride?:Ride;weather:string;hour?:number}
-type Start={
+export type Start={
   /** The pose of a picture. */
   at?:Place
   /** The player's own start: home, an address, a random place. */
@@ -37,6 +38,9 @@ type Start={
 export type Lobby={
   /** The start of this visit. An empty one is the usual start on the avenue. */
   place:Promise<Start>
+  /** What is highlighted until then: the city builds there while the player looks around. */
+  likely:()=>Start
+  picked?:Start
   ready:Promise<Pick>
   /** The city waits only for the player now. */
   loaded:()=>void
@@ -89,8 +93,9 @@ export function openLobby(tips:()=>void):Lobby{
   const root=document.createElement('div')
   root.id='lobby'
   loading.append(root)
-  let settlePlace!:(p:Start)=>void,settleReady!:(p:Pick)=>void
-  const lobby:Lobby={place:new Promise(r=>settlePlace=r),ready:new Promise(r=>settleReady=r),leave,loaded:()=>{loading.dataset.ready=''}}
+  let settle!:(p:Start)=>void,settleReady!:(p:Pick)=>void
+  const settlePlace=(p:Start)=>{lobby.picked=p;telemetry?.lobby('place');settle(p)}
+  const lobby:Lobby={place:new Promise(r=>settle=r),likely:highlighted,ready:new Promise(r=>settleReady=r),leave,loaded:()=>{loading.dataset.ready='';telemetry?.lobby('ready')}}
   // An account may bring its home and last start a moment later.
   let choice:SpawnChoice|{kind:'home'}|{kind:'map'}|undefined,label='',asHome=false,home=savedHome()
   const kept=()=>{
@@ -383,7 +388,8 @@ export function openLobby(tips:()=>void):Lobby{
       read(()=>sessionStorage.setItem('zp-solo',solo?'1':'0'))
       if(!solo)settleServer()
       if(panel.id==='last')return goOn()
-      const start:Start=open===own?ownStart():{at:panel.at&&{id:panel.id,name:panel.title,current:panel.title,note:'',p:panel.at[0],target:panel.at[1]}}
+      if(open===own)keepOwn()
+      const start=highlighted()
       settlePlace(start)
       sky(start)
     }
@@ -402,25 +408,34 @@ export function openLobby(tips:()=>void):Lobby{
     }
     wait()
     settlePlace({last})
+    telemetry?.lobby('go')
     settleReady({car:Math.max(0,cars.findIndex(c=>c[0]===car)),colour:colours.findIndex(c=>c.id===colour)+1,
       nick:savedNick(),ride:foot?undefined:ride,weather,hour})
   }
-  function ownStart():Start{
-    if(!choice||choice.kind==='map')return {map:true}
-    if(choice.kind==='home')return {own:{home}}
-    const {kind}=choice
+  function highlighted():Start{
+    const {id,title,at}=panels[open]
+    // The other season opens a new page, so this one may as well build the avenue.
+    if(id==='last')return last!.season===season?{last}:{}
+    if(open!==own)return {at:at&&{id,name:title,current:title,note:'',p:at[0],target:at[1]}}
+    if(!choice)return {}
+    if(choice.kind==='map')return {map:true}
+    return {own:choice.kind==='home'?{home}:{choice}}
+  }
+  function keepOwn(){
+    if(!choice||choice.kind==='map'||choice.kind==='home')return
+    const saved=choice
     read(()=>{
-      if(kind==='point'&&asHome&&choice?.kind==='point'){
-        const [x,z]=choice.p
+      if(saved.kind==='point'&&asHome){
+        const [x,z]=saved.p
         saveHome({p:[x,z],target:[x,z-1]})
         saveSpawnChoice(null)
-      }else saveSpawnChoice(choice as SpawnChoice)
+      }else saveSpawnChoice(saved)
     })
-    return {own:{choice}}
   }
 
   function garage(){
     phase('garage')
+    telemetry?.lobby('weather')
     const paints=readColours(read(()=>localStorage.getItem(coloursKey)),read(()=>localStorage.getItem('zp-purse')))
     // Colours stay on the device. A new one knows only that of the last car, from the account.
     const mine=cars.findIndex(c=>c[0]===last?.car)
@@ -516,6 +531,7 @@ export function openLobby(tips:()=>void):Lobby{
       watching.abort()
       live?.stop()
       wait()
+      telemetry?.lobby('go')
       settleReady(pick)
     })
     // The button fills up while the city loads, and can be pressed all the while.
@@ -598,5 +614,6 @@ export function openLobby(tips:()=>void):Lobby{
     settlePlace(again.start)
     sky(again.start)
   }else choosePlace()
+  telemetry?.lobby('open')
   return lobby
 }

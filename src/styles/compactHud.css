@@ -1,58 +1,35 @@
-/* Compact desktop HUD. Keep route and interaction prompts independent of the instruments. */
-.touchUi #hudOption,.compactHud.looking #cityChat:not(.writing) .cityBar{display:none}
-.compactHud #ui{background:linear-gradient(0deg,#0003,transparent 16%)}
-/* The full desktop HUD already keeps the location visible. */
-body:not(.compactHud,.touchUi) #streetOption{display:none}
-.compactHud:not(.passenger,.keepStreet) #place.arrived{animation:streetName 3s both}
-.compactHud #place{max-width:min(38vw,440px);text-shadow:0 1px 4px #000,0 1px 10px #0009}
-.compactHud #name{font-size:1.1rem}
-.compactHud #addr{font-size:.83rem}
-.compactHud #radar{width:156px;height:156px;border:1px solid #fffa;box-shadow:0 2px 10px #0005}
-.compactHud:not(.photograph) #speed{left:calc(var(--pad) + 170px);bottom:calc(var(--pad) + 6px);transform:none;display:flex;align-items:baseline;gap:6px;background:none;border:0;box-shadow:none;padding:0;text-shadow:0 1px 4px #000,0 1px 10px #0009}
-.compactHud #speed>:is(svg,#nitro,#gear:not(.reverse)){display:none}
-.compactHud #kmh{font-size:2rem;margin:0;line-height:1}
-.compactHud #speed small{font-size:.76rem;font-weight:600;color:var(--ink);margin:0}
-.compactHud #gear.reverse{border:0;width:auto;height:auto;font-size:.95rem}
-.compactHud #speed:has(#nitro.on) #kmh{color:oklch(.9 .12 195)}
-.compactHud #hint{bottom:var(--pad)}
+/* The usual desktop HUD. «Повний інтерфейс» adds the key line, the gear and a larger map. */
+.touchUi #hudOption,body:not(.touchUi) #streetOption{display:none}
+.compactHud #ui{background:linear-gradient(0deg,#0004,transparent 18%)}
+body:not(.compactHud,.touchUi) #place{max-width:clamp(110px,50vw - 300px - var(--pad) - 188px,440px)}
+.compactHud #place{left:calc(var(--pad) + 176px)}
+.compactHud #radar{width:156px;height:156px;box-shadow:0 2px 10px #0005}
+.compactHud #gear:not(.reverse){display:none}
+/* Each key is written on its own thing, so the line shows only a lesson or a warning. */
+.compactHud #hint:not(:has(.lesson)) .shortcuts,.compactHud #hint :is([data-key=P],[data-key=T],[data-key=Tab],[data-key=M]){display:none}
+.compactHud #hint{max-width:min(560px,100vw - 2 * var(--pad) - 430px)}
+:is(.compactHud #ui:has(#hint .lesson),.compactHud.gaming #ui) #place{max-width:clamp(100px,50vw - 300px - var(--pad) - 176px,440px)}
+.compactHud #ui:has(#hint .lesson) #toast{bottom:calc(var(--pad) + 112px)}
+/* The chat's own row waits for the pointer or the keyboard. Out of the city it stays: it is the way back. */
+body:not(.touchUi) #cityChat:not(.writing):has([data-tone=online]) .cityBar:not(:hover,:focus-within){opacity:0}
+body.looking:not(.touchUi) #cityChat:not(.writing) .cityBar{display:none}
 body:has(#loading,#cityMenu[open]) #hint{display:none!important}
 .compactHud #toast{bottom:calc(var(--pad) + 74px)}
+@media(max-width:790px){body:not(.touchUi) #cityChat:not(.writing){max-width:calc(50vw - 64px - var(--pad))}}
 @media(max-width:850px){
   .compactHud #radar{width:128px;height:128px}
-  .compactHud:not(.photograph) #speed{left:calc(var(--pad) + 142px)}
-  .compactHud.driving #toast{bottom:calc(var(--pad) + 86px)}
+  .compactHud #place{left:calc(var(--pad) + 146px);max-width:26vw}
 }
 @media(max-width:650px){
   .compactHud #radar{width:108px;height:108px}
-  .compactHud:not(.photograph) #speed{left:calc(var(--pad) + 120px)}
-  .compactHud #toast{bottom:calc(var(--pad) + 120px)}
-}
-
-@media(max-width:560px){
-  body.driving:not(.touchUi) #hint{bottom:var(--pad)}
-  body.compactHud.driving:not(.touchUi) #hint{bottom:calc(var(--pad) + 46px)}
+  .compactHud #place{left:calc(var(--pad) + 126px)}
   #hint{max-width:calc(100vw - 150px);gap:4px}
   #hint .shortcuts{gap:4px 8px}
-  #hint kbd{min-width:20px;height:20px;padding:0 4px}
-  #hint [data-key]>span{margin-left:1px}
-}
-
-@media(max-width:460px){
-  #hint [data-key=Shift]{border:0;padding:0}
-  #hint [data-key=Shift]>span{display:none}
+  body:not(.touchUi) #speed{scale:.72;transform-origin:100% 100%}
 }
 @media(max-width:400px){
   #hint [data-key=K]>span{display:none}
   #hint .shortcuts{padding:4px 6px}
-}
-
-/* Leave room for the raised prompt even with a two-line shortcut bar. */
-body.driving:not(.touchUi) #hint:has(.prompt)~#toast{bottom:calc(var(--pad) + 176px)}
-body.compactHud.driving:not(.touchUi) #hint:has(.prompt)~#toast{bottom:calc(var(--pad) + 92px)}
-@media(max-width:560px){
-  body.compactHud.driving:not(.touchUi) #hint:has(.prompt)~#toast{bottom:calc(var(--pad) + 148px)}
-  body.driving:not(.touchUi,.compactHud) #speed{bottom:calc(var(--pad) + 98px)}
-  body.driving:not(.touchUi,.compactHud) #toast{bottom:calc(var(--pad) + 168px)}
 }
 
 /* Hold Tab to check the room and the scores without taking focus from the game. */
@@ -89,5 +66,6 @@ body.compactHud.driving:not(.touchUi) #hint:has(.prompt)~#toast{bottom:calc(var(
 .sailing #toast{bottom:calc(var(--pad) + 118px)}
 .touchUi #craftHud{bottom:auto;top:calc(var(--top) + 94px);padding:5px 12px;background:var(--glass)}
 .touchUi #craftHud #craftKeys{display:none}
+@media(orientation:portrait){.touchUi #craftHud{top:calc(var(--top) + 142px)}.touchUi.sailing #ui #phoneChat{top:calc(var(--top) + 226px)}}
 @media(max-width:560px){#craftHud #craftKeys{display:none}}
 

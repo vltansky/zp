@@ -81,7 +81,7 @@ import {keepSpot,leaveFair,openFair,season,switchSeason,winter,type Season} from
 import {cityDistrict} from './cityDistrict.ts'
 import {clamp,distance} from './planar.ts'
 import type {Operator} from './games/types.ts'
-import {fullscreenLabel,fullscreenSupported,platform,shortcutHint,showFullscreenButton,toggleFullscreen} from './fullscreen.ts'
+import {fullscreenLabel,fullscreenSupported,platform,shortcutHint,toggleFullscreen} from './fullscreen.ts'
 import type {Player} from './motion.ts'
 import {byFigure,leaveCoin} from './coins.ts'
 import {byOtaman,isCossack,rite} from './cossackRite.ts'
@@ -129,6 +129,7 @@ const finalStop=tr('Кінець маршруту · E — назад до по�
 const pinnedHint=2.5
 // Metres per second at which a phone offers the way out: a walking pace.
 const stepOut=1.5
+const plain=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;')
 // Turn icons are drawn to the right. The left turn is the same one mirrored.
 const signs:Record<Turn,[string,string]>={ahead:['up',''],right:['turn',''],left:['turn','scaleX(-1)'],back:['uturn','']}
 // «Маршрутка 93», or the bare word where the line has no number.
@@ -289,7 +290,7 @@ export class Controls{
   race?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string;wait?:boolean})=>void
   begin?:(route:{id:string;to:Point;drive:boolean;title:string})=>void
   // Someone nearby with a task.
-  talk?:{readonly offer:string|undefined;use():void}
+  talk?:{readonly offer:string|undefined;readonly card?:{note:string;title:string;go:string};use():void}
   // The door in front of a walker, or something to touch behind it.
   door?:{readonly offer:string|undefined;use():void}
   poplarFluff=true
@@ -381,12 +382,11 @@ export class Controls{
     <div id="stick" class="touch" aria-hidden="true"><div id="base"><div id="knob"></div></div></div>
     <section id="roomList" hidden aria-labelledby="roomTitle"><strong id="roomTitle" role="status"></strong><ul id="roomNames"></ul></section>
     <div id="place"><div id="name"></div><div id="addr"></div></div>
-    <button id="menuBtn" class="touch" title="${tr('Меню')}" aria-label="${tr('Меню')}">${icon('menu')}</button><button id="gamesBtn" class="touch" title="${tr('Перегони й завдання')}" aria-label="${tr('Перегони й завдання')}">${icon('star')}</button><button id="find" class="touch" title="${tr('Пошук адреси (/)')}" aria-label="${tr('Пошук адреси (/)')}">${icon('search')}</button>
-    <button id="fullBtn" hidden title="${fullscreenLabel(os)}" aria-label="${fullscreenLabel(os)}">${icon('full')}${hint&&'<kbd>U</kbd>'}<span>${tr('На весь екран')}</span></button>
-    <button id="requestHud" title="${tr('Запросити зміни')}${this.touch?'':' (I)'}">${icon('pencil')}<span>${tr('Запросити зміни')}</span><kbd>I</kbd></button>
+    <div id="bar"><button id="requestHud" title="${tr('Запросити зміни')}${this.touch?'':' (I)'}">${icon('pencil')}<span>${tr('Запросити зміни')}</span><kbd>I</kbd></button><button id="menuBtn" title="${tr('Меню')}" aria-label="${tr('Меню')}">${icon('menu')}<kbd>Esc</kbd></button></div>
+    <button id="gamesBtn" class="touch" title="${tr('Перегони й завдання')}" aria-label="${tr('Перегони й завдання')}">${icon('star')}</button><button id="find" class="touch" title="${tr('Пошук адреси (/)')}" aria-label="${tr('Пошук адреси (/)')}">${icon('search')}</button>
     <div id="action"><button id="ride" hidden></button><button id="sit" hidden></button><button id="alternate" hidden></button><button id="sip" hidden></button><button id="cheer" hidden></button><button id="puff" hidden></button><button id="stub" hidden></button><button id="viewSeat" hidden aria-label="${tr('Вид із салону')}" title="${tr('Вид із салону')}">${icon('camera')}</button><button id="horn" aria-label="${tr('Сигнал (G)')}" title="${tr('Сигнал (G)')}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h5l6-5v16l-6-5H3zM17 9q3 3 0 6m3-9q5 6 0 12"/></svg></button><button id="transport" title="${tr('Транспорт (V)')}" aria-label="${tr('Вибір транспорту (V)')}" aria-haspopup="dialog">${icon('swap')}<span>${tr('Транспорт')}</span><kbd>V</kbd></button><button id="mode"></button></div>
-    <div id="speed" hidden><svg aria-hidden="true" viewBox="0 0 100 54"><path pathLength="100" d="M7 50a43 43 0 0 1 86 0"/><path id="dial" pathLength="100" d="M7 50a43 43 0 0 1 86 0"/></svg><b id="kmh">0</b><small>${tr('км/год')}</small><span id="gear" title="${tr('Передача')}">N</span><span id="nitro" title="${tr('Нітро (Shift)')}"><i></i></span></div>
-    <button id="radar" title="${tr('Мапа місць (Shift+M)')}" aria-label="${tr('Відкрити мапу міста')}"><canvas id="mini"></canvas><span id="north">${tr('Пн')}</span></button>
+    <div id="speed" hidden><svg aria-hidden="true" viewBox="0 0 160 128"><path pathLength="100" d="M18.8 113.9A70 70 0 1 1 141.2 113.9"/><path id="dial" pathLength="100" d="M18.8 113.9A70 70 0 1 1 141.2 113.9"/><g id="nitro"><path pathLength="100" d="M29.3 108.1A58 58 0 1 1 130.7 108.1"/><path class="left" pathLength="100" d="M29.3 108.1A58 58 0 1 1 130.7 108.1"/></g></svg><b id="kmh">0</b><small>${tr('км/год')}</small><div><span id="gear" title="${tr('Передача')}">N</span><span id="boost"></span></div></div>
+    <button id="radar" title="${tr('Мапа місць (Shift+M)')}" aria-label="${tr('Відкрити мапу міста')}"><canvas id="mini"></canvas><span id="north">${tr('Пн')}</span><kbd>M</kbd></button>
     <div id="hint"></div>
     <button id="goal" title="${tr('Прибрати позначку')}" hidden></button><div id="stoneScore" hidden></div><div id="toast" role="status" hidden></div>
     <div id="chooser" role="dialog" aria-label="${tr('Вибір транспорту')}" hidden><div class="cards"></div><div class="colours"></div><p><kbd>1</kbd>–<kbd>9</kbd> <kbd>0</kbd> ${tr('або')} <kbd>←</kbd><kbd>→</kbd> <kbd>Enter</kbd> ${tr('Вибрати')} <kbd>C</kbd> ${tr('Наступний колір')} <kbd>Esc</kbd> ${tr('Закрити')}</p></div>
@@ -903,25 +903,14 @@ export class Controls{
       this.paused=active||!!document.querySelector('dialog[open]')
       this.last=0
     })
-    // The corner button offers fullscreen only where the page can take it,
-    // and steps aside once the game fills the screen, by this button or by
-    // the browser's own shortcut. Some browsers fire the change event late,
-    // so the toggle and resizes recheck it too.
-    const fullBtn=()=>{
-      const native=fullscreenSupported(document)
-      el('fullBtn').hidden=!showFullscreenButton(document)||matchMedia('(display-mode: fullscreen)').matches
-      el('fullOption').hidden=!native
-    }
-    const fullscreen=el('full').onclick=el('fullBtn').onclick=async()=>{
+    // The menu offers fullscreen only where the page can take it.
+    el('fullOption').hidden=!fullscreenSupported(document)
+    const fullscreen=el('full').onclick=async()=>{
       try{
         await toggleFullscreen()
         telemetry?.used('fullscreen')
       }catch{this.toast(tr('У цьому вікні повноекранний режим недоступний'))}
-      fullBtn()
     }
-    fullBtn()
-    for(const type of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(type,fullBtn)
-    window.addEventListener('resize',fullBtn)
     const group=el<HTMLSelectElement>('mapGroup')
     let leader:string|undefined
     const select=(p:Place,peer?:string)=>{
@@ -2118,13 +2107,15 @@ export class Controls{
     el('pad').classList.toggle('pedals',drive&&!photo)
     el('FootBrake').hidden=!drive||photo
     el('Nitro').hidden=!drive||photo
-    el('nitro').style.visibility=tram?'hidden':''
+    el('boost').innerHTML='<kbd>Shift</kbd> '+(tram?tr('Прискорення'):tr('Нітро'))
     this.touchExit()
     action('KeyQ',photo?'down':'rear',photo?tr('Нижче'):tr('Вид назад'))
     document.body.classList.toggle('passenger',!!this.player.trip&&!tram||!!ride)
   }
   private touchExit(){
     const p=this.player
+    // On the move a phone keeps only what the thumbs need.
+    if(this.touch)document.body.classList.toggle('moving',(p.drive||!!p.trip?.tram?.driver)&&Math.abs(p.speed)>stepOut)
     if(this.touch)el('mode').hidden=!p.trip&&!p.ride&&!p.craft?.active&&!p.clubAction&&!p.swim&&(!p.drive||Math.abs(p.speed)>stepOut)
     // The way back to the car stays in one place for the whole walk.
     const walking=!p.drive&&!p.trip&&!p.ride&&!p.craft?.active&&!p.swim&&!this.photo.active
@@ -2138,7 +2129,8 @@ export class Controls{
     for(const id of ['nitro','Nitro']){
       const e=el(id)
       e.style.setProperty('--nitro',String(fill))
-      e.classList.toggle('on',on);e.classList.toggle('low',low);e.classList.toggle('charging',charging)
+      // Free driving never runs out of nitro, so only a race shows what is left.
+      e.classList.toggle('limited',!!this.player.tank.limited);e.classList.toggle('on',on);e.classList.toggle('low',low);e.classList.toggle('charging',charging)
     }
   }
   stick(){
@@ -2343,7 +2335,10 @@ export class Controls{
     const own=!said&&!car&&!boarding&&(p.byCar||!!free||!!rail)
     const bus=(free?free.body:p.borrowed)?.bus
     const carKey=own||lift?.kind==='car'
-    if(said||own){ride.hidden=false;this.shown.html('ride',(said??(rail?tr('За кермо')+' · '+tramName(rail.line?.ref):bus?tr('За кермо')+' · '+serviceName(bus.service!):tr('Сісти в авто')))+' <kbd>'+(carKey?'F':'E')+'</kbd>')}
+    // A place with a story is a card with one button. Everything else is a line.
+    const card=said&&said===this.talk?.offer?this.talk.card:undefined
+    if(card){ride.hidden=false;this.shown.html('ride','<span class="what"><small>'+plain(card.note)+'</small><b>'+plain(card.title)+'</b></span><span class="go"><kbd>E</kbd>'+card.go+'</span>')}
+    else if(said||own){ride.hidden=false;this.shown.html('ride',(said??(rail?tr('За кермо')+' · '+tramName(rail.line?.ref):bus?tr('За кермо')+' · '+serviceName(bus.service!):tr('Сісти в авто')))+' <kbd>'+(carKey?'F':'E')+'</kbd>')}
     const electric=p.drive?p.borrowed?.bus?.service:undefined
     const stop=electric?.destination
     // Another offer on the same key goes first, except at a stop.
@@ -2478,7 +2473,7 @@ export class Controls{
       const {kmh,gear,dial}=speedReadout(p.speed,p.gear)
       this.shown.text('kmh',String(kmh));this.shown.text('gear',tram?'':gear)
       el('gear').classList.toggle('reverse',gear==='R')
-      el('dial').style.strokeDasharray=dial*100+' 100'
+      el('dial').style.strokeDasharray=dial*100+' 200'
       this.nitroGauge()
     }
     if(!this.paused&&!gaming&&this.trip.current()){

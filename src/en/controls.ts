@@ -63,7 +63,6 @@ export default {
   'Вибір транспорту (V)':'Choose transport (V)',
   'км/год':'km/h',
   'Передача':'Gear',
-  'Нітро (Shift)':'Nitro (Shift)',
   'Мапа місць (Shift+M)':'Map of places (Shift+M)',
   'Відкрити мапу міста':'Open the city map',
   'Пн':'N',

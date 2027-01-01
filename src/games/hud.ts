@@ -22,6 +22,9 @@ export function gameHud(root:HTMLElement,run:Run,tip:string,touch:boolean,quit:(
     top.append(retry)
   }
   top.append(leave);box.append(top,meters)
+  // The distance and the arrow join the task in one strip, then go back.
+  const goal=root.querySelector('#goal'),home=document.createComment('goal')
+  if(goal){goal.before(home);box.prepend(goal)}
   const help=make('p');help.id='gameTip';help.textContent=tip
   const held=new Map<number,TouchKey['id']>()
   let keys:HTMLElement|undefined,pressed=false,since=1,age=0
@@ -65,6 +68,6 @@ export function gameHud(root:HTMLElement,run:Run,tip:string,touch:boolean,quit:(
     lift:()=>[...held.values()].reduce((s,k)=>s+(k==='up'?1:k==='down'?-1:0),0),
     act(){const p=pressed;pressed=false;return p},
     release(){held.clear();pressed=false},
-    dispose(){box.remove();help.remove();keys?.remove();run.panel?.remove()}
+    dispose(){if(goal)home.replaceWith(goal);box.remove();help.remove();keys?.remove();run.panel?.remove()}
   }
 }

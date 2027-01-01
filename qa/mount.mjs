@@ -42,7 +42,7 @@ async function bundleOnce(source,globalName,name,models){
 }
 
 // Tests that stub Controls still need its player list for cityChat status and pointer events.
-export const chatShell='<canvas id="game"></canvas><div id="ui"><section id="roomList" hidden></section><div id="serverOption" hidden><button id="cityServer"></button></div></div>'
+export const chatShell='<canvas id="game"></canvas><div id="ui"><div id="bar"></div><section id="roomList" hidden></section><div id="serverOption" hidden><button id="cityServer"></button></div></div>'
 const shell='<canvas id="game"></canvas><div id="ui"></div>'
 
 // Serves the game's DOM shell and src/game.css at the game's own URL, then runs

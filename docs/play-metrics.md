@@ -13,7 +13,7 @@ node qa/telemetrySql.mjs slots zp_play       # в какой колонке ка
 node qa/telemetrySql.mjs sql "SELECT ..."    # свой запрос
 ```
 
-Готовые запросы: `opens`, `faults`, `webgl`, `fps`, `loops`, `android`, `restarts`, `voice`, `volume`. `--print` показывает SQL без отправки, `--json` отдаёт строки целиком. Данные хранятся три месяца.
+Готовые запросы: `opens`, `faults`, `webgl`, `fps`, `lobby`, `loops`, `android`, `restarts`, `voice`, `volume`. `--print` показывает SQL без отправки, `--json` отдаёт строки целиком. Данные хранятся три месяца.
 
 - База может хранить одну строку за несколько. Число событий — `SUM(_sample_interval)`, сумма поля — `SUM(_sample_interval*doubleN)`. `count()` занижает.
 - Игроков отбирает `blob7='player'`. Проверки — `probe`, автоматический браузер — `automation`.
@@ -131,7 +131,7 @@ SELECT device, if(ready,'ready',last_stage) AS bucket, count() AS runs,
  sum(played) AS street_players
 FROM (
  SELECT distinct_id, properties.run AS rid, properties.device AS device,
-   if(countIf(event='zp_stage')=0,'open',argMaxIf(properties.stage,toInt(properties.run_ms),event='zp_stage')) AS last_stage,
+   if(countIf(event='zp_stage')=0,'open',argMaxIf(properties.stage,toInt(properties.run_ms),event='zp_stage' AND properties.stage NOT LIKE 'lobby-%')) AS last_stage,
    max(event='zp_leave') AS hid, max(event='zp_ready') AS ready, max(event='zp_first_move' AND properties.stage='street') AS played
  FROM events WHERE timestamp>=today()-INTERVAL 8 DAY AND properties.coverage=1
    AND properties.probe='no' AND properties.automation='no'
@@ -148,6 +148,8 @@ FROM events WHERE event='zp_stage' AND properties.coverage=1
  AND timestamp>=today()-INTERVAL 8 DAY AND timestamp<now()-INTERVAL 1 DAY
 GROUP BY properties.device,properties.stage
 ```
+
+Стартовый экран отправляет `zp_stage` с именами `lobby-open`, `lobby-place` (место выбрано), `lobby-weather`, `lobby-ready` (город готов раньше игрока) и `lobby-go` (последняя кнопка). `lobby-press-fast`, `-300`, `-1000`, `-3000` — самый долгий ответ на нажатие в миллисекундах, где браузер умеет его мерить. Сводка: `node qa/telemetrySql.mjs lobby`. Ожидание после кнопки — `run_ms` у `zp_ready` минус `run_ms` у `lobby-go`. Время, пока игрок выбирает, с 1 января 2027 года не входит в поля `*_ms` ниже.
 
 Поля `files_ms` (до 72 %), `scene_ms` (72–91 %), `shaders_ms` (92–94 %), `arrivals_ms` (95–97 %) и `reveal_ms` (от 98 %) в `zp_ready` и `zp_leave` показывают, на что ушло время загрузки города. Считается только открытая страница, фон отдельно в `hidden_ms`. `load_ms` и `waited_ms` включают фон. Поля нет, если шаг не начался. В `zp_leave` последний шаг не закончен: его время — сколько игрок ждал, а не сколько шаг длится.
 
