@@ -3,16 +3,13 @@ import {beamLevel,headBeam,lightBlend,nightPower} from './lampGlow.ts'
 import {beamPitch} from './dippedBeam.ts'
 import {playerFleet} from './vehiclePose.ts'
 import type {Player} from './motion.ts'
-import {lampFits,lampSlots,trafficLamps} from './trafficLamps.ts'
+import {lampFits,lampSlots,reversing,trafficLamps} from './trafficLamps.ts'
 
 // The player's lenses and halos come from the traffic lamp pool, so the
 // glass, brake red and halo falloff match the street: 2107, 2109, Tavria,
 // Nexia, ZAZ-968, ZAZ-965 and Lanos. A soft pool rides on the same ground plane as the
 // shadow without adding scene lights.
 const fits=playerFleet
-// Reversing lamp centre (height, half-track) inside each rear cluster.
-// The ZAZ-965 has none.
-const reversing=[[.636,.41],[.582,.4],[.6705,.411],[.775,.47],[.57,.44],undefined,[.848,.49]] as const
 function bloom(){
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=96
@@ -37,29 +34,32 @@ export function driveLights(){
   const lamps=trafficLamps((g,m)=>{
     mesh=new T.InstancedMesh(g,m,lampSlots)
     mesh.frustumCulled=false
+    // The 2107's clear lens cover would otherwise draw over the lit lamps.
+    mesh.renderOrder=1
     return mesh
   },(batch,m,color)=>{batch.setMatrixAt(batch.count,m);batch.setColorAt(batch.count++,color)})
   group.add(mesh!)
   const pool=flare(0xff240a,1.56,2.7)
-  const reverse=flare(0xfff7e3,.37,.25)
+  const red=pool.mat.color.clone(),white=new T.Color(0xfff0d8)
   // Traffic poses face +X; the group faces -Z. Dive and lean pitch the body
   // about the group axes, so the lenses follow the shell.
   const pose=new T.Matrix4(),turn=new T.Matrix4().makeRotationY(Math.PI/2),sway=new T.Matrix4()
   return {group,frame(p:Player,tilt:number,bank:number){
-    const fit=lampFits[fits[p.model]],{head:[nose,y],tail:[[tail]]}=fit,back=reversing[p.model]
+    const fit=lampFits[fits[p.model]],{head:[nose,y],tail:[[tail]]}=fit,backing=reversing(p.speed)
     const night=nightPower.value
     group.position.set(p.x,p.y,p.z)
     group.rotation.set(tilt,-p.yaw,bank,'YXZ')
-    pool.mat.opacity=night*(p.braking?.2:.055)
-    reverse.mat.opacity=back&&p.speed<-.15?.96:0
+    // Reversing lamps outshine the tail lamps on the road behind the car.
+    const pale=backing&&!!fit.reverse&&!p.braking
+    pool.mat.color.copy(pale?white:red)
+    pool.mat.opacity=night*(p.braking?.2:pale?.09:.055)
     mesh!.count=0
     pose.makeRotationX(p.dive).multiply(sway.makeRotationZ(p.lean)).multiply(turn)
-    lamps(pose,fits[p.model],night,p.braking,0,false)
+    lamps(pose,fits[p.model],night,p.braking,0,false,false,backing)
     mesh!.instanceMatrix.needsUpdate=true
     if(mesh!.instanceColor)mesh!.instanceColor.needsUpdate=true
     for(const i of [0,1]){
       const s=i?1:-1
-      if(back)reverse.pair[i].position.set(s*back[1],back[0]+p.dive*tail,.055-tail)
       pool.pair[i].position.set(s*.54,.061,.24-tail)
       pool.pair[i].rotation.x=-Math.PI/2
     }

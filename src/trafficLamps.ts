@@ -10,30 +10,32 @@ import {beamLevel,headBeam,nightPower} from './lampGlow.ts'
 // the change of x per metre of height and per metre toward the wing. A flat
 // quad would dip behind the modelled lens and show only half of it lit.
 type Lens=readonly [x:number,y:number,z:number,w:number,h:number,round:number,rake?:number,sweep?:number]
-type Fit={head:Lens;tail:readonly Lens[];front:Lens;back:Lens;stop?:Lens}
+// The 2101, the ZAZ-965 and the motorcycle have no reversing lamp. The Prius
+// and the van never back up in the game.
+type Fit={head:Lens;tail:readonly Lens[];front:Lens;back:Lens;stop?:Lens;reverse?:Lens}
 export const lampFits:readonly Fit[]=[
   // VAZ-2107: ribbed headlamp block, red upper row of the rear cluster.
   {head:[2.034,.686,.532,.26,.13,7],front:[2.024,.686,.705,.055,.13,8],
-    tail:[[-2.018,.71,.498,.34,.064,8]],back:[-2.008,.636,.588,.17,.064,8]},
+    tail:[[-2.018,.71,.498,.34,.064,8]],back:[-2.008,.636,.588,.17,.064,8],reverse:[-2.0186,.631,.414,.17,.064,8,-.108,.073]},
   {head:[1.906,.608,.475,.24,.15,8],front:[1.908,.608,.632,.06,.15,8],
-    tail:[[-1.936,.66,.46,.27,.068,8]],back:[-1.924,.62,.635,.065,.15,8]},
+    tail:[[-1.936,.66,.46,.27,.068,8]],back:[-1.924,.62,.635,.065,.15,8],reverse:[-1.934,.583,.4,.14,.068,8]},
   // Tavria, as built by data/tavria.py. The tail glows in both red panes,
   // round the reversing lamp in the lower inner corner.
   {head:[1.7155,.664,.473,.2,.126,8,-.524,-.166],front:[1.687,.662,.611,.064,.12,8,-.524,-.21],
-    tail:[[-1.782,.69,.5005,.093,.134,8,0,.158],[-1.794,.731,.395,.115,.054,8,0,.12]],back:[-1.7615,.69,.622,.142,.134,8,0,.19]},
+    tail:[[-1.782,.69,.5005,.093,.134,8,0,.158],[-1.794,.731,.395,.115,.054,8,0,.12]],back:[-1.7615,.69,.622,.142,.134,8,0,.19],reverse:[-1.789,.6705,.411,.084,.057,8,0,.12]},
   // Nexia: shelf-mounted third stop lamp behind the rear glass.
   {head:[1.909,.62,.46,.27,.1,5,-.3,-.33],front:[1.81,.6,.66,.075,.085,6,-.3,-.9],
-    tail:[[-1.98,.666,.57,.37,.088,6]],back:[-1.963,.765,.63,.15,.05,6],stop:[-1.505,1.002,0,.22,.028,8]},
+    tail:[[-1.98,.666,.57,.37,.088,6]],back:[-1.963,.765,.63,.15,.05,6],reverse:[-1.9655,.785,.535,.15,.06,5,.12,.1],stop:[-1.505,1.002,0,.22,.028,8]},
   // VAZ-2104: vertical clusters and the bar above the tailgate plate.
   {head:[1.993,.71,.482,.26,.15,8,.1,-.1],front:[1.976,.71,.657,.08,.15,8],
-    tail:[[-1.893,.78,.558,.1,.23,8,.47]],back:[-1.888,.8,.65,.075,.12,8,.47],stop:[-1.888,.92,0,.36,.034,8]},
+    tail:[[-1.893,.78,.558,.1,.23,8,.47]],back:[-1.888,.8,.65,.075,.12,8,.47],reverse:[-1.9375,.704,.649,.075,.052,8,.47],stop:[-1.888,.92,0,.36,.034,8]},
   {head:[2.045,.63,.595,.19,.19,2],front:[2.014,.484,.607,.1,.04,8],
     tail:[[-2.039,.63,.484,.18,.076,8]],back:[-2.039,.63,.607,.065,.076,8]},
   // Octavia: two red bars per cluster and a stop lamp in the roof lip.
   {head:[2.048,.638,.49,.31,.12,6,-.3,-.25],front:[1.991,.638,.695,.085,.12,6,-.5,-1.4],
-    tail:[[-2.032,.747,.59,.18,.046,6,0,.5],[-2.054,.935,.6,.11,.04,6]],back:[-2.029,.853,.6,.14,.034,6,0,.5],stop:[-1.17,1.345,0,.3,.034,8]},
+    tail:[[-2.032,.747,.59,.18,.046,6,0,.5],[-2.054,.935,.6,.11,.04,6]],back:[-2.029,.853,.6,.14,.034,6,0,.5],reverse:[-2.03,.813,.59,.135,.034,5,0,.5],stop:[-1.17,1.345,0,.3,.034,8]},
   {head:[1.875,.61,.61,.19,.19,2],front:[1.851,.584,.377,.13,.056,8],
-    tail:[[-1.855,.598,.44,.26,.115,8]],back:[-1.849,.598,.618,.09,.115,8]},
+    tail:[[-1.855,.598,.44,.26,.115,8]],back:[-1.849,.598,.618,.09,.115,8],reverse:[-1.86,.579,.445,.085,.046,8]},
   // ZAZ-965, as built by data/zaz965.py: one tall red lens a side, the upper
   // third of which flashes.
   {head:[1.6465,.6645,.555,.178,.178,2],front:[1.5885,.498,.59,.064,.064,2],
@@ -41,11 +43,11 @@ export const lampFits:readonly Fit[]=[
   // Lanos, as built by data/lanos.py. The red pane wraps round the corner, so
   // two lenses follow it. The smoked pane above its outer end flashes.
   {head:[1.958,.65,.48,.17,.1,3,-.7,-.32],front:[1.846,.675,.66,.08,.085,3,-.81,-.94],
-    tail:[[-2.0065,.775,.455,.19,.084,8,0,.08],[-1.985,.775,.612,.12,.084,8,0,.36]],back:[-1.961,.858,.655,.1,.05,5,0,.6]},
+    tail:[[-2.0065,.775,.455,.19,.084,8,0,.08],[-1.985,.775,.612,.12,.084,8,0,.36]],back:[-1.961,.858,.655,.1,.05,5,0,.6],reverse:[-1.996,.856,.552,.082,.046,4,.05,.15]},
   // Aveo T250, as built by data/aveo.py. Two round lenses glow in the red
   // pane, the outer one on the turn of the corner.
   {head:[1.918,.737,.59,.165,.122,3,-.84,-.715],front:[1.762,.756,.726,.05,.05,2,-.88,-1.5],
-    tail:[[-1.996,.878,.6,.112,.112,2,.06,.34],[-1.95,.878,.721,.1,.112,2,.13,.98]],back:[-1.967,.979,.65,.13,.04,6,.03,.68],stop:[-1.553,1.196,0,.2,.024,8,1.6]},
+    tail:[[-1.996,.878,.6,.112,.112,2,.06,.34],[-1.95,.878,.721,.1,.112,2,.13,.98]],back:[-1.967,.979,.65,.13,.04,6,.03,.68],reverse:[-1.967,.979,.65,.13,.04,6,.03,.68],stop:[-1.553,1.196,0,.2,.024,8,1.6]},
   // Prius, then the short emergency van. Their roof bars use a separate pool.
   {head:[2.211,.631,.596,.252,.117,3,0,-.3],front:[2.177,.46,.724,.055,.107,3,0,-.3],
     tail:[[-2.174,.822,.746,.093,.226,4,0,.32]],back:[-2.174,.649,.746,.09,.073,4,0,.32]},
@@ -188,12 +190,15 @@ const material=new T.ShaderMaterial({
     }`
 })
 
-const head=new T.Color(1,.87,.66),red=new T.Color(1,.014,.005),amber=new T.Color(1,.16,0),dark=new T.Color(0,0,0)
+const head=new T.Color(1,.87,.66),white=new T.Color(1,.95,.86),red=new T.Color(1,.014,.005),amber=new T.Color(1,.16,0),dark=new T.Color(0,0,0)
 const local=new T.Matrix4(),tint=new T.Color()
 // Indicators blink at the 1.5 Hz of the regulations. The phase follows the
 // car seed so a queue at a junction does not flash in step.
 const blink=1.5
-// Unlit glass is staged too, at most 11 lenses and 9 halos per car.
+// Lamps come on once the car rolls back, not from a nudge at rest.
+export const reversing=(speed:number)=>speed<-.15
+// Unlit glass is staged too, at most 11 lenses and 9 halos per car, plus the
+// pair of reversing lamps, which is staged only while lit.
 export const lampSlots=24
 export function trafficLamps(pool:Pool,stage:Stage){
   const lamps=pool(new T.PlaneGeometry(),material,lampSlots,false)
@@ -216,7 +221,7 @@ export function trafficLamps(pool:Pool,stage:Stage){
     local.elements[3]=0;local.elements[7]=1;local.elements[11]=kind
     stage(lamps,local,tint.copy(color).multiplyScalar(power))
   }
-  return (pose:T.Matrix4,model:number,night:number,braking:boolean,turn:number,on:boolean,wink=false)=>{
+  return (pose:T.Matrix4,model:number,night:number,braking:boolean,turn:number,on:boolean,wink=false,backing=false)=>{
     const fit=lampFits[model],beam=beamLevel(night)
     for(const side of [-1,1]){
       if(fit.head[2]||side===1)put(pose,fit.head,side,Kind.head,head,wink?4.6:beam>.03?1.4+2*beam:0,wink?1.1:.45+.45*beam)
@@ -227,6 +232,8 @@ export function trafficLamps(pool:Pool,stage:Stage){
       put(pose,fit.front,side,Kind.amber,amber,flash,.3+.3*night)
       put(pose,fit.back,side,Kind.amber,amber,flash,.3+.3*night)
     }
+    // The headlamp kind keeps white light free of the red and amber correction.
+    if(backing&&fit.reverse)for(const side of [-1,1])put(pose,fit.reverse,side,Kind.head,white,1.7+.5*night,.5-.08*night)
     if(fit.stop)put(pose,fit.stop,1,Kind.stop,red,braking?1.8+1.2*night:0,.3+.25*night)
   }
 }

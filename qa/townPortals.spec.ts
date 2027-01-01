@@ -60,7 +60,7 @@ test('only web pages can be linked, and nothing personal is sent',()=>{
   for(const bad of ['javascript:alert(1)','http://town.example','data:text/html,x','https://user:pw@town.example','',undefined,'//x'])assert.equal(safeUrl(bad),undefined)
   assert.ok(safeUrl('http://localhost:5173/'))
   const url=new URL(travelUrl('https://town.example/play?day=1',{name:'Zaporizhzhia',url:'https://www.vltansky.com/zp/'})!)
-  assert.deepEqual([...url.searchParams],[['day','1'],['portal','1'],['from','https://www.vltansky.com/zp/'],['name','Zaporizhzhia']])
+  assert.deepEqual([...url.searchParams],[['day','1'],['portal','1'],['from','https://www.vltansky.com/zp/'],['name','Zaporizhzhia'],['utm_source','zp']])
 })
 
 test('the way back trusts our own list, never the name in the link',()=>{

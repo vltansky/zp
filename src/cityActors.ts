@@ -460,7 +460,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
           if(!h&&p.skid&&trace&&!a.unfade&&cam.position.distanceToSquared(a.position)<80*80)skidMark(a,p.model,p.skid)
         }
         lights??=peerLamps(scene)
-        lights.add(model,p.model,p.braking??now<(a.brakeUntil??0))
+        lights.add(model,p.model,p.braking??now<(a.brakeUntil??0),a.motion.vx*Math.sin(a.yaw)-a.motion.vz*Math.cos(a.yaw))
       }
       if(!whole){
         const spot=a.spot??=new T.Object3D()

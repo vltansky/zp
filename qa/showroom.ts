@@ -13,6 +13,7 @@ import type {Motorist,Traffic} from '../src/traffic.ts'
 import type {World} from '../src/geography.ts'
 import {Batch} from '../src/streetBatch.ts'
 import type {Player} from '../src/motion.ts'
+import {RoadContact} from '../src/roadContact.ts'
 import {hexOf,paintCar} from '../src/carPaint.ts'
 
 // A plain lot with the game's own sun, sky, tone mapping and car finishes.
@@ -20,7 +21,8 @@ import {hexOf,paintCar} from '../src/carPaint.ts'
 // compared quickly without streaming the city. See qa/showroom.mjs.
 //   ?mode=traffic|parked|player&model=0&variant=.5&view=front|rear|side|top|wheel
 //   &hour=14&dist=6.2&row=1
-//   &speed=60 rolls the cars in place at that many km/h (traffic and player)
+//   &speed=60 rolls the cars in place at that many km/h (traffic and player);
+//   a negative speed backs the player car up, lamps included
 //   &cabin looks from the driver's seat (player)
 //   &colour=8 paints the car, see carPaint.ts (player)
 //   &page adds the street page's own contact decals under parked rows
@@ -91,7 +93,7 @@ if(mode==='traffic'){
   }
 }else if(speed){
   // Drive the garage frame in place so the wheels roll as in the game.
-  const p={model,x:0,y:0,z:0,yaw:Math.PI/2,drive:true,speed,handbrake:false,braking:false,dive:0,lean:0,steer:0,tank:{boost:0}} as unknown as Player
+  const p={model,x:0,y:0,z:0,yaw:Math.PI/2,drive:true,speed,handbrake:false,braking:false,dive:0,lean:0,steer:0,tank:{boost:0},roadContact:new RoadContact()} as unknown as Player
   scene.add(fleet.car)
   let last=performance.now()
   addEventListener('frame',()=>{

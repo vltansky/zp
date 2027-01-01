@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {nightPower} from './lampGlow.ts'
-import {lampSlots,trafficLamps} from './trafficLamps.ts'
+import {lampSlots,reversing,trafficLamps} from './trafficLamps.ts'
 import {contact,contactStrength} from './contact.ts'
 import {markLift,playerFleet,tracks,WheelSupport,type Surface} from './vehiclePose.ts'
 import {restOf} from './restPose.ts'
@@ -21,10 +21,10 @@ export function peerLamps(scene:T.Scene){
   const pose=new T.Matrix4(),axis=new T.Matrix4().makeRotationY(Math.PI/2)
   return {
     reset(){mesh.visible=false;mesh.count=0;mesh.boundingSphere!.makeEmpty()},
-    add(body:T.Object3D,model:number,braking:boolean){
+    add(body:T.Object3D,model:number,braking:boolean,speed:number){
       if(mesh.count+lampSlots>mesh.instanceMatrix.count)return
       mesh.boundingSphere!.expandByPoint(body.position)
-      lamps(pose.makeRotationFromQuaternion(body.quaternion).multiply(axis).setPosition(body.position),playerFleet[model],nightPower.value,braking,0,false)
+      lamps(pose.makeRotationFromQuaternion(body.quaternion).multiply(axis).setPosition(body.position),playerFleet[model],nightPower.value,braking,0,false,false,reversing(speed))
     },
     flush(){
       mesh.visible=mesh.count>0
