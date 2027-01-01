@@ -11,7 +11,7 @@ import {smoke} from './smoke.ts'
 import {banners,boards,cafeBench,cafeTables,cafes,counter,gates,grills,pennants,signs,slide,spot,stalls,stands,type Side,type Stall,type Stand} from './plan.ts'
 
 const barrel=new T.CylinderGeometry(.5,.5,1,36)
-const round=new T.CylinderGeometry(.5,.5,1,10),ball=new T.SphereGeometry(.5,10,7),ring=new T.TorusGeometry(.5,.17,6,12)
+const round=new T.CylinderGeometry(.5,.5,1,10),ball=new T.SphereGeometry(.5,10,7),petal=new T.SphereGeometry(.5,6,3),ring=new T.TorusGeometry(.5,.17,6,12)
 const cloth=new T.MeshStandardMaterial({roughness:.93,side:T.DoubleSide})
 cloth.name='Fair pennants'
 const shiny=new T.MeshStandardMaterial({roughness:.32})
@@ -97,7 +97,7 @@ function balloons({s,r}:Tools,x:number,y:number,z:number,n:number,colours=bright
   }
 }
 function sunflower({s}:Tools,x:number,y:number,z:number,size=.34){
-  for(let i=0;i<8;i++){const a=i*Math.PI/4;s.put(x+Math.cos(a)*size*.36,y+Math.sin(a)*size*.36,z,size*.34,size*.34,.03,0xf0b41c,ball)}
+  for(let i=0;i<8;i++){const a=i*Math.PI/4;s.put(x+Math.cos(a)*size*.36,y+Math.sin(a)*size*.36,z,size*.34,size*.34,.03,0xf0b41c,petal)}
   s.put(x,y,z+.015,size*.5,size*.5,.05,0x3c2616,ball)
 }
 

@@ -193,6 +193,8 @@ class Counter{
   }
   /** A heap of round things, layer on layer. */
   heap(name:Scan,x:number,y:number,z:number,wide:number,deep:number,size:number,step:number,layers=2,colours=[0xffffff]){
+    // Fewer and larger from afar, as many as the eye can tell apart there.
+    if(this.far){size*=1.3;step*=1.35}
     for(let k=0;k<layers;k++){
       const w=wide-k*step*1.1,d=deep-k*step*1.1,a=Math.max(1,Math.round(w/step)),b=Math.max(1,Math.round(d/step))
       // The far copy shows only the top of the heap, the near one saves on
@@ -364,10 +366,12 @@ function motanka(c:Counter,x:number,y:number,z:number,dress:number,scarf:number,
   const part=(shape:Shape,u:number,h:number,v:number,a:number,b:number,d:number,colour:number,pitch=0,roll=0)=>{const [px,pz]=at(u,v);c.plain(shape,px,y+h,pz,a,b,d,colour,yaw,pitch,roll)}
   part(skirt,0,0,0,.14,.115,.12,dress)
   part(box,0,.052,.05,.05,.085,.004,linen,-.3)
-  part(box,0,.022,.0605,.05,.012,.004,0xb8322c,-.3)
   part(ball,0,.125,0,.06,.06,.048,linen)
-  part(tin,0,.104,0,.05,.012,.044,0xb8322c)
-  for(const u of [-1,1]){part(tin,u*.036,.125,.006,.02,.06,.02,linen,0,u*.75);part(tin,u*.055,.104,.006,.022,.008,.022,0xb8322c,0,u*.75)}
+  if(!c.far){
+    part(box,0,.022,.0605,.05,.012,.004,0xb8322c,-.3)
+    part(tin,0,.104,0,.05,.012,.044,0xb8322c)
+    for(const u of [-1,1]){part(tin,u*.036,.125,.006,.02,.06,.02,linen,0,u*.75);part(tin,u*.055,.104,.006,.022,.008,.022,0xb8322c,0,u*.75)}
+  }
   part(ball,0,.172,.004,.052,.058,.05,0xe8d3b0)
   if(!c.far){part(box,0,.172,.0295,.003,.05,.002,0xb8322c);part(box,0,.174,.0295,.042,.003,.002,0xb8322c)}
   part(ball,0,.179,-.007,.064,.066,.058,scarf)

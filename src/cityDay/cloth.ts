@@ -112,8 +112,8 @@ export function drape(row:number){
     for(let j=0;j<b;j++)for(let i=0;i<a;i++){const k=base+j*(a+1)+i;index.push(k,k+1,k+a+2,k,k+a+2,k+a+1)}
   }
   const fold=(x:number)=>.5+.3*Math.sin(x*23+row)+.2*Math.sin(x*41+1.3)
-  for(const side of [1,-1])grid(40,5,(i,j)=>{const x=(i-.5)*side,y=1-j,f=fold(i+(side>0?0:.4))*.17*j**.8;return [x*(1+.03*j),y+.03*j*Math.sin(i*17),side*(.5+f),i*2.4,y]})
-  for(const side of [1,-1])grid(10,5,(i,j)=>{const z=(.5-i)*side,y=1-j,f=fold(i*.3+.7)*.045*j**.8;return [side*(.5+f),y+.03*j*Math.sin(i*9),z*(1+.1*j),i*.6,y]})
+  for(const side of [1,-1])grid(28,3,(i,j)=>{const x=(i-.5)*side,y=1-j,f=fold(i+(side>0?0:.4))*.17*j**.8;return [x*(1+.03*j),y+.03*j*Math.sin(i*17),side*(.5+f),i*2.4,y]})
+  for(const side of [1,-1])grid(7,3,(i,j)=>{const z=(.5-i)*side,y=1-j,f=fold(i*.3+.7)*.045*j**.8;return [side*(.5+f),y+.03*j*Math.sin(i*9),z*(1+.1*j),i*.6,y]})
   grid(2,2,(i,j)=>[i-.5,1,j-.5,i*2.4,1-.4*j])
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
@@ -143,7 +143,7 @@ export function peak(faces:readonly number[],sag=1.5){
 }
 /** Hanging edge of a roof, one unit wide, y from 0 at the seam to -1. */
 const hanging=(arcs:number)=>{
-  const g=new T.PlaneGeometry(1,1,Math.max(8,arcs*4),3).translate(0,-.5,0),p=g.getAttribute('position')
+  const g=new T.PlaneGeometry(1,1,Math.max(6,arcs*4),2).translate(0,-.5,0),p=g.getAttribute('position')
   for(let i=0;i<p.count;i++){
     const y=p.getY(i),x=p.getX(i)
     p.setY(i,y*(1-.16*(1-Math.abs(Math.cos(x*Math.PI*arcs)))*-y));p.setZ(i,.012*Math.sin(x*29)*-y)
