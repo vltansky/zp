@@ -43,6 +43,7 @@ async function bundleOnce(source,globalName,name,models){
 
 // Tests that stub Controls still need its player list for cityChat status and pointer events.
 export const chatShell='<canvas id="game"></canvas><div id="ui"><div id="bar"></div><button id="requestHud"></button><div id="radar"></div><div id="news"></div><label hidden><input id="voiceListen" type="checkbox"></label><section id="roomList" hidden></section><div id="serverOption" hidden><button id="cityServer"></button></div></div>'
+export const acceptTerms=()=>{try{localStorage.setItem('zp-terms','1')}catch{/* A page without storage. */}}
 const shell='<canvas id="game"></canvas><div id="ui"></div>'
 
 // Serves the game's DOM shell and src/game.css at the game's own URL, then runs
@@ -50,7 +51,7 @@ const shell='<canvas id="game"></canvas><div id="ui"></div>'
 // returns a Playwright fulfill object for it, so nothing reaches the network.
 // The page's location matches the real game, so ?qa, &touch=1 and other
 // query flags behave as in play.
-export async function mount(browser,source,{query='qa',viewport={width:1280,height:800},route,init,css=true,html=shell,models=false,...context}={}){
+export async function mount(browser,source,{query='qa',viewport={width:1280,height:800},route,init,css=true,html=shell,models=false,terms=true,...context}={}){
   const script=await bundle(source,{models})
   const page=await browser.newPage({viewport,...context})
   const errors=[]
@@ -59,6 +60,8 @@ export async function mount(browser,source,{query='qa',viewport={width:1280,heig
     const answer=route&&await route(r.request())
     await r.fulfill(answer??{contentType:'text/html',body:html})
   })
+  // A player who accepted the terms of use: qa/playerTerms.mjs checks the question itself.
+  if(terms)await page.addInitScript(acceptTerms)
   for(const fn of [init].flat())if(fn)await page.addInitScript(fn)
   const load=async()=>{
     await page.goto('http://localhost/zp/?'+query)

@@ -1,6 +1,6 @@
 import {doesNotMatch,deepEqual,equal,match} from 'node:assert/strict'
 import {test} from 'node:test'
-import {accountPage,policy,render} from '../accountPage.mjs'
+import {accountPage,policy,render,terms} from '../accountPage.mjs'
 import {createHostedAccount} from '../account/hostedAccount.mjs'
 import {codeOf,open} from '../account/referrals.mjs'
 
@@ -158,8 +158,9 @@ test('the public page waits for a developer name and a contact',()=>{
     accountPage(who as never).generateBundle.call({emitFile:(f:never)=>files.push(f)} as never)
     return files
   }
-  deepEqual(built({developer:'',email:'a@example.com'}),[])
-  const [page]=built({developer:'A <b>',email:'a@example.com'})
+  // The game links to the terms from the first day.
+  deepEqual(built({developer:'',email:'a@example.com'}).map(f=>f.fileName),['terms/index.html'])
+  const [,page]=built({developer:'A <b>',email:'a@example.com'})
   equal(page.fileName,'account-deletion/index.html')
   equal(page.source,render({developer:'A <b>',email:'a@example.com'}))
   match(page.source,/A &lt;b&gt;/)
@@ -180,4 +181,18 @@ test('the privacy page shows both languages without notes, and waits for open ch
   const real=policy(who).page
   match(real,/Політика конфіденційності гри[\s\S]*id="en"[\s\S]*Privacy policy for the game/)
   doesNotMatch(real,/\*\*|<p>\||Open points/)
+})
+
+test('the terms page is complete before the contact is known, and names it afterwards',()=>{
+  const bare=terms({developer:'',email:''}),full=terms({developer:'A <b>',email:'a@example.com'})
+  for(const page of [bare,full]){
+    match(page,/Умови користування грою[\s\S]*id="en"[\s\S]*Terms of use for the game/)
+    match(page,/https:\/\/t\.me\/gta_zp/)
+    doesNotMatch(page,/`|\*\*|Where it is asked|Not legal advice/)
+  }
+  doesNotMatch(bare,/Пошта|Email/)
+  for(const text of ['Гру робить A &lt;b&gt;.','Email: a@example.com.'])match(full,new RegExp(text))
+  // Both languages forbid and promise the same number of things.
+  const [uk,en]=full.split('id="en"').map(part=>[part.match(/<li>/g)!.length,part.match(/<h2>/g)!.length])
+  deepEqual(uk[1],en[1])
 })

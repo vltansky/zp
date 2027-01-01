@@ -3,6 +3,7 @@ import {issueFromRequest} from './aiAssistants.ts'
 import {carIndex,carNames} from './carChoice.ts'
 import {placeName,tr} from './i18n.ts'
 import {savedNick} from './playerProfile.ts'
+import {withTerms} from './termsGate.ts'
 import {mapMemory,type MemoryMark} from './mapMemory.ts'
 import type {Controls} from './control.ts'
 import {telemetry} from './telemetry.ts'
@@ -273,6 +274,9 @@ export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCa
   }
   function open(mark?:MemoryMark){
     if(dlg.open||document.getElementById('loading'))return
+    withTerms('request',locked=>compose(locked,mark),ui)
+  }
+  function compose(locked:boolean,mark?:MemoryMark){
     snap(mark?.frame)
     // Capture where the player stands now, not where the car rolls to.
     here=mark?.place??place()
@@ -286,8 +290,8 @@ export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCa
     $('.signed').textContent=nick?tr('Запис, текст, кадр, фото, місце й ваш нікнейм з’являться відкрито на GitHub. Нікнейм: ')+nick+tr('. Не називайте справжніх імен.'):
       tr('Запис, текст, кадр, фото й місце з’являться відкрито на GitHub, без вашого імені. Не називайте себе та інших людей.')
     ui.release()
-    relock=!!document.pointerLockElement
-    if(relock)document.exitPointerLock()
+    relock=locked
+    if(document.pointerLockElement)document.exitPointerLock()
     wasPaused=ui.paused;ui.paused=true
     document.body.classList.remove('clean')
     say(sink?'':tr('Надсилання вимкнено: запит збережеться на цьому пристрої'));retry.hidden=true

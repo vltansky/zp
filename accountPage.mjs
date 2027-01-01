@@ -50,18 +50,18 @@ article+article{border-top:1px solid #bdc9c5;margin-top:48px}
 <p>You can delete cloud photos one by one in the Account window and keep the account.</p></article></main></html>`
 }
 
-const policyFile = 'privacy/index.html'
+const policyFile = 'privacy/index.html', termsFile = 'terms/index.html'
 const draft = new URL('./docs/privacy-policy.md', import.meta.url)
+const rules = new URL('./docs/terms.md', import.meta.url)
+const developerName = /`\[(?:ім'я розробника|developer name)[^\]]*\]`/g, mailbox = /`\[(?:електронна пошта|email)\]`/g
 const inline = text => safe(text)
   .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
   .replace(/https:\/\/[^\s<),]+[^\s<),.]/g, url => `<a href="${url}">${url}</a>`)
 
-/** The policy from docs/privacy-policy.md without the notes around it, or the choices still open in it. */
-export function policy({developer, email}, text = readFileSync(draft, 'utf8')) {
-  const parts = text.split(/^---$/m).slice(1, 3).map(part => part
-    .replace(/`\[(?:ім'я розробника|developer name)[^\]]*\]`/g, () => developer)
-    .replace(/`\[(?:електронна пошта|email)\]`/g, () => email))
-  const open = [...new Set(parts.join('').match(/`\[[^\]]*\]`/g))]
+/** The Ukrainian and English parts of a document in docs/, without the notes around them. */
+const languages = text => text.split(/^---$/m).slice(1, 3)
+
+function sheet(title, parts) {
   const html = part => part.trim().split(/\n{2,}/).map(block => {
     const lines = block.split('\n'), [, marks, title] = block.match(/^(#{1,2}) (.+)$/) ?? []
     if (marks) return `<h${marks.length}>${inline(title)}</h${marks.length}>`
@@ -72,9 +72,9 @@ export function policy({developer, email}, text = readFileSync(draft, 'utf8')) {
     }
     return `<p>${inline(lines.join(' '))}</p>`
   }).join('\n')
-  return {open, page: `<!doctype html><html lang="uk"><meta charset="utf-8">
+  return `<!doctype html><html lang="uk"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-${cleanAddress}<title>Політика конфіденційності · Запоріжжя</title>
+${cleanAddress}<title>${title} · Запоріжжя</title>
 <style>
 body{margin:0 auto;padding:clamp(20px,6vw,72px) 24px;max-width:760px;background:#f6f4ec;color:#192f35;font:18px/1.5 system-ui;overflow-wrap:anywhere}
 a{color:#12655c}
@@ -84,7 +84,21 @@ table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #bdc9c5;
 article+article{border-top:1px solid #bdc9c5;margin-top:48px}
 </style><nav><a href="/zp/">← Запоріжжя</a> · <a href="#en" lang="en">English</a></nav>
 <main><article>${html(parts[0])}</article>
-<article id="en" lang="en">${html(parts[1])}</article></main></html>`}
+<article id="en" lang="en">${html(parts[1])}</article></main></html>`
+}
+
+/** The policy from docs/privacy-policy.md, or the choices still open in it. */
+export function policy({developer, email}, text = readFileSync(draft, 'utf8')) {
+  const parts = languages(text).map(part => part.replace(developerName, () => developer).replace(mailbox, () => email))
+  return {open: [...new Set(parts.join('').match(/`\[[^\]]*\]`/g))], page: sheet('Політика конфіденційності', parts)}
+}
+
+/** The terms from docs/terms.md. A contact that is not filled in yet takes its line away. */
+export function terms({developer, email}, text = readFileSync(rules, 'utf8')) {
+  const fill = (line, pattern, value) => value ? line.replace(pattern, () => value) : line.search(pattern) < 0 ? line : undefined
+  return sheet('Умови користування', languages(text).map(part => part.split('\n')
+    .map(line => fill(line, developerName, developer)).filter(line => line !== undefined)
+    .map(line => fill(line, mailbox, email)).filter(line => line !== undefined).join('\n')))
 }
 
 export function accountPage(who = contact) {
@@ -94,6 +108,8 @@ export function accountPage(who = contact) {
     // The menu of the game links to the policy only when the page exists.
     config: () => ({define: {__ZP_POLICY__: JSON.stringify(ready && !policy(who).open.length)}}),
     generateBundle() {
+      // The game asks players to accept the terms, so the page is always there.
+      this.emitFile({type: 'asset', fileName: termsFile, source: terms(who)})
       if (!ready) return
       this.emitFile({type: 'asset', fileName: file, source: render(who)})
       const {open, page} = policy(who)
@@ -103,9 +119,10 @@ export function accountPage(who = contact) {
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        if (!ready || !/^\/zp\/account-deletion(?:\/|\/index\.html)?$/.test(req.url.split('?')[0])) return next()
+        const [, page] = /^\/zp\/(terms|account-deletion)(?:\/|\/index\.html)?$/.exec(req.url.split('?')[0]) ?? []
+        if (!page || page !== 'terms' && !ready) return next()
         res.setHeader('Content-Type', 'text/html; charset=utf-8')
-        res.end(render(who))
+        res.end(page === 'terms' ? terms(who) : render(who))
       })
     },
   }

@@ -94,6 +94,8 @@ export async function relayServer({port,origins=[]}={}){
 // openGame/loadGame `init`; the last socket to the relay is window.citySocket.
 export function relayInit(port){
   return {script:({from,port})=>{
+    // Players here chat and speak at once: qa/playerTerms.mjs checks the question before it.
+    try{localStorage.setItem('zp-terms','1')}catch{/* A page without storage. */}
     const Native=window.WebSocket
     window.WebSocket=class extends Native{
       constructor(address,...args){

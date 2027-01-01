@@ -452,3 +452,17 @@ body:not(.touchUi) .cityBar{width:max-content;max-width:calc(100vw - 2 * var(--p
 #voiceStop{position:fixed;z-index:30;bottom:calc(var(--pad) + var(--safeB,0px));left:50%;transform:translateX(-50%);border-radius:22px;min-height:44px;padding:0 16px;background:#a32239;color:white;pointer-events:auto}
 .plateDigits[hidden]{display:none}
 .plateDigits input{width:5em;min-height:40px;border-radius:6px;border:1px solid var(--line);text-align:center;letter-spacing:.15em;font:600 16px monospace;user-select:text}
+#playerTerms{width:min(440px,94vw);max-height:calc(100dvh - 16px);padding:24px;overflow:auto;font-size:16px;line-height:1.4}
+#playerTerms:focus-visible{outline:none}
+#playerTerms h2{margin:0;font-size:1.4rem}
+#playerTerms ul{margin:14px 0;padding-left:20px}
+#playerTerms li+li{margin-top:8px}
+#playerTerms li::marker{color:var(--accent)}
+#playerTerms p{margin:0 0 18px}
+#playerTerms button{width:100%;min-height:48px;border-radius:10px;font-size:1.05rem;font-weight:650}
+#playerTerms .yes{background:var(--accent);color:#22170b}
+#playerTerms .no{margin-top:6px;background:none;color:var(--muted)}
+:is(#playerTerms,.nickTerms,#lobby .terms) a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.nickTerms{display:block;color:var(--muted);font-size:.8rem;line-height:1.4}
+#lobby .signIn .terms{margin:12px 0 4px;font-size:13px}
+@media(max-height:430px){#playerTerms{padding:14px 20px}#playerTerms ul{margin:8px 0}#playerTerms li+li{margin-top:3px}#playerTerms p{margin-bottom:8px}#playerTerms button{width:calc(50% - 4px)}#playerTerms .no{margin:0 0 0 8px}}

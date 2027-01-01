@@ -8,6 +8,7 @@ import {askCities,shownCities,startCity,type Cities} from './cityList.ts'
 import {keptCity} from './citySeat.ts'
 import {cityNumber,configuredCity,endpoint} from './cityWire.ts'
 import {commitName,savedNick} from './playerProfile.ts'
+import {nickTerms,signInTerms} from './playerTerms.ts'
 import {activeSeconds} from './playRewards.ts'
 import {paintCount,colours,coloursKey,factory,readColours} from './palette.ts'
 import {accountsEnabled,chosenCarKey,hostedAccounts,playerStore,saveScope} from './playerSave.ts'
@@ -182,6 +183,7 @@ export function openLobby(tips:()=>void):Lobby{
       link.href=wixSocialUrl(id)
       link.onclick=()=>{prepareHostedSignIn('connect',id);rememberProvider(id)}
     }
+    element(dialog,'p','terms').innerHTML=signInTerms()
     button(dialog,'plain',tr('Інші способи входу'),()=>{dialog.close();openPlayerAccount('connect')})
     button(dialog,'quiet',tr('Закрити'),()=>dialog.close())
     dialog.onkeydown=e=>e.stopPropagation()
@@ -512,6 +514,7 @@ export function openLobby(tips:()=>void):Lobby{
     })
     const nickLabel=element(card,'label','',tr('Нік у грі')),nick=element(nickLabel,'input')
     nick.maxLength=20;nick.placeholder=tr('Гість');nick.autocomplete='off';nick.value=savedNick()
+    nickTerms(nick)
     const strip=element(root,'div','strip')
     strip.setAttribute('role','group');strip.setAttribute('aria-label',tr('Авто'))
     const tabs=element(root,'div','kinds')

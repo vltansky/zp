@@ -10,6 +10,7 @@ import {avatarKey} from './accountAvatar.ts'
 import {seedProfile,type Defaults} from './googleProfile.ts'
 import {pauseSync,RefusedSave,startSync,pendingKeys} from './accountSync.ts'
 import {nickname} from './playerProfile.ts'
+import {signInTerms} from './playerTerms.ts'
 import {flushPlayerStats} from './playerStats.ts'
 import {showCard} from './accountCard.ts'
 import {deletionSection,showDeletion} from './accountDeletion.ts'
@@ -396,6 +397,7 @@ function setup(){
         <button type="button" data-login data-wix-options>${tr('Створити обліковий запис або скинути пароль')}</button>
       </details>`:`
       <button type="button" data-login>${tr('Увійти через Wix')}</button>`}
+      <small class="nickTerms">${signInTerms()}</small>
       <button type="button" data-continue-guest>${tr('Продовжити як гість')}</button>
     </div>
     <section data-member hidden>

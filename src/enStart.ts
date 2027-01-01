@@ -8,6 +8,10 @@ export default {
 
   // playerProfile.ts
   'Без лайки, будь ласка':'No swearing, please',
+  // playerTerms.ts
+  'Нік бачать усі. Зберігаючи його, ви приймаєте ':'Everyone can see your name. By saving it you accept the ',
+  'Входячи, ви приймаєте ':'By signing in you accept the ',
+  'умови користування':'terms of use',
   // changeRequestPanel.ts
   'Запросити зміни':'Request a change',
   'Повторити':'Try again',

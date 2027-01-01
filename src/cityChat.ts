@@ -5,6 +5,7 @@ import type {Role} from './roleBadge.ts'
 import {markRole,type Hud} from './cityHud.ts'
 import {telemetry} from './telemetry.ts'
 import {tagPicker,writeTags,type Person} from './chatTags.ts'
+import {withTerms} from './termsGate.ts'
 
 export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,toggle:()=>void,report:(name:string,reportId?:string)=>boolean=()=>false,moderate:()=>void=()=>{},people:()=>Person[]=()=>[]){
   const panel=document.createElement('section')
@@ -98,10 +99,13 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     document.body.classList.remove('clean')
     if(!available){ui.toast(tr('Чат недоступний'));return}
     if(pending){ui.toast(tr('Очікуємо підтвердження'));return}
+    withTerms('chat',write,ui)
+  }
+  function write(locked:boolean){
     if(silent)button('silence').click()
     ui.release()
-    relock=!!document.pointerLockElement
-    if(relock)document.exitPointerLock()
+    relock=locked
+    if(document.pointerLockElement)document.exitPointerLock()
     chatToggle.setAttribute('aria-expanded','true')
     panel.classList.add('writing')
     form.hidden=false

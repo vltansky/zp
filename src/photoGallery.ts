@@ -6,6 +6,7 @@ import {viewPath} from './photoView.ts'
 import {accountsEnabled,hostedAccounts,saveScope} from './playerSave.ts'
 import {openPlayerAccount} from './accountEntry.ts'
 import {telemetry} from './telemetry.ts'
+import {withTerms} from './termsGate.ts'
 import {tr} from './i18n.ts'
 import {forecasts,winterNames} from './pauseMenu.ts'
 import {gameUrl} from './gameUrl.ts'
@@ -230,8 +231,10 @@ export class PhotoGallery{
     }
     this.get<HTMLButtonElement>('[data-publish]').onclick=()=>{
       if(!saveScope){openPlayerAccount('album');return}
-      if(window.confirm(this.published?tr('Вимкнути публічне посилання?'):tr('Зберегти копію у Wix? Кожен із посиланням зможе побачити фото.')))
-        void this.publication(this.published?'DELETE':'POST')
+      const ask=()=>{if(window.confirm(this.published?tr('Вимкнути публічне посилання?'):tr('Зберегти копію у Wix? Кожен із посиланням зможе побачити фото.')))
+        void this.publication(this.published?'DELETE':'POST')}
+      if(this.published)ask()
+      else withTerms('photo',ask)
     }
     const remove=this.get<HTMLButtonElement>('[data-delete]')
     remove.onclick=async()=>{
