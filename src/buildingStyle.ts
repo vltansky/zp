@@ -50,6 +50,7 @@ const avenueTones=new Map([
 // A storey count alone keeps the usual rise and the surveyed wall below.
 const photographed=new Map<number,[number,number,number]|[number]>([
   [303929126,[4]], // Пожежне депо, docs/places/fire-hall.md
+  [311086578,[2,3.44,0xd4d1c5]], // Історична, 49-А. See docs/places/istorychna-fok.md.
   [311086772,[1]], // Один високий торговий зал (docs/places/maiborody-shop.md)
   [311086360,[5]], // Республіканська, 88 (docs/places/respublikanska-88.md)
   // Shkilna 6 and Ukrainska 37. Twelve storeys each, estimated rise
