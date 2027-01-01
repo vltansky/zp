@@ -20,6 +20,8 @@
 - [Без российской рекламы и текстов](no-russian-content.md)
 - [Публикация на сайте](deploy.md)
 - [Приложение для Android](android.md)
+- [Приложение для iPhone и iPad](ios.md)
+- [Публикация в Google Play и App Store](publishing.md)
 - [Политика конфиденциальности: черновик](privacy-policy.md)
 - [Удаление аккаунта](account-deletion.md)
 - [Управление и режимы игры](controls.md)

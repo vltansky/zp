@@ -1,3 +1,4 @@
+import {insideIosApp} from './appShell.ts'
 import {clockPeriod,lagMeter,meter,usageMeter,type Send} from './telemetrySummaries.ts'
 import {delivery} from './telemetryDelivery.ts'
 
@@ -421,7 +422,7 @@ function connect(){
   const webview=/Instagram|Telegram|FBAN|FBAV|FB_IAB|TikTok|BytedanceWebview|musical_ly|Viber|\bLine\/|; wv\)|\bwv\b/i.test(agent)
     ||/iPhone|iPad|iPod/.test(agent)&&/AppleWebKit/.test(agent)&&!/Safari\/|CriOS|FxiOS|EdgiOS|OPiOS/.test(agent)?'yes':'no'
   // Any copy opened from its own icon, the app too if a phone hides the referrer.
-  const app=insideAndroidApp()?'android':globalThis.matchMedia?.('(display-mode: standalone)').matches?'standalone':'none'
+  const app=insideIosApp()?'ios':insideAndroidApp()?'android':globalThis.matchMedia?.('(display-mode: standalone)').matches?'standalone':'none'
   const rawDpr=window.devicePixelRatio
   const dpr=Math.min(3,Math.max(1,Math.round(Number.isFinite(rawDpr)&&rawDpr>0?rawDpr:1)))
   const deliver=delivery({distinct_id,run,build,device,os,webview,app,dpr,probe,automation},probe==='no')

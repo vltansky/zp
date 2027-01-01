@@ -185,6 +185,7 @@ export default {
   // menu.ts
   'Грати':'Play',
   'Код гри на GitHub':'Game code on GitHub',
+  'Політика конфіденційності':'Privacy policy',
   // portal/gates.ts
   'Львів':'Lviv',
   'Одеса':'Odesa',

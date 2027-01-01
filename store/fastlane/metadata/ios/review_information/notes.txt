@@ -1,0 +1,11 @@
+No account is needed and the app has no sign-in. Tap the start button and the city opens.
+
+How to play: the left circle walks or steers, swipe to look around, "Авто" (Car) gets into a car. The menu button is at the top right. To switch the game to English: menu, Settings, language.
+
+Other players: the game joins a shared city. The chat opens from the menu. Messages pass a word filter. Tap a player's name to mute them, or use the flag next to a message to report them. Several reports from different players restrict the reported player automatically. Voice chat: nearby players can be heard. The microphone is off until the player taps the microphone button and allows access. To leave the shared city, choose solo in the chat panel.
+
+Change requests: the pencil button sends text, a voice note or a photo about a place in the city. The form says that requests are public.
+
+The heart link in the menu opens the website of the Ukrainian charity Come Back Alive in Safari. The app itself collects no money.
+
+The game needs an internet connection: the city is streamed in parts as the player moves.
