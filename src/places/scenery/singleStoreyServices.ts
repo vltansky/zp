@@ -33,13 +33,27 @@ const pidrizka:Building={
 const garages:Building={id:-10944286301,type:'garages',levels:1,height:2.85,garageEdges:[0],
   p:[[7964,7357],[7988,7361.6],[7989.13,7355.7],[7965.13,7351.1]]}
 
+// The surveyed supermarket wraps a surviving water tower. Only the latter
+// stood on the plot in 2016. See docs/places/ivanova-water-tower.md.
+export const ivanovaTower=1550175785
+const supermarket=93_000_027_547
+const tower:Building={
+  id:ivanovaTower,type:'water_tower',material:'brick',height:20,levels:3,roof:'pyramidal',
+  p:Array.from({length:8},(_,i)=>{
+    const angle=(1-2*i)*Math.PI/8
+    return [5674+5.35*Math.cos(angle),2194+5.35*Math.sin(angle)]
+  })
+}
+
 export function withSingleStoreyServices(city:City):City{
   let corner=false,market=false,west=false,east=false,bar=false,opposite=false,row=false
   let zavodska=false,hasStalls=false
   let fitHaus=false,hasHall=false
-  let ridingYard=-1
+  let ridingYard=-1,store=-1,hasTower=false
   let areas=city.areas
   const buildings=city.buildings.map((b,i)=>{
+    if(b.id===ivanovaTower)hasTower=true
+    if(b.id===supermarket&&b.type==='industrial'&&b.p.length===12&&b.p[0][0]===5660.1&&b.p[0][1]===2170.1)store=i
     if(b.id===384278920)fitHaus=true
     if(b.id===380134493)hasHall=true
     // Keep the eaves in profiles.ts and reserve the dome above them for flight.
@@ -109,6 +123,7 @@ export function withSingleStoreyServices(city:City):City{
     buildings.push(...stalls)
     areas=[...areas,court]
   }
+  if(store>=0&&!hasTower)buildings[store]={...tower}
   if(ridingYard>=0)buildings.splice(ridingYard,1)
   // The 2015 mall outline beside FitHaus is missing from the building import.
   if(fitHaus&&!hasHall)buildings.push({
