@@ -24,6 +24,8 @@ import type {HiddenDraws} from './hiddenDraws.ts'
 import {growPool,recolor,rematrix,rewear,writeMatrix} from './instanceTint.ts'
 import {finish} from './startupWork.ts'
 import {fitFinish} from './carFinish.ts'
+import {buildFleet} from './vehicleLod.ts'
+import VehicleWorker from './vehicleWorker.ts?worker&inline'
 import {trafficModel} from './streetFleet.ts'
 import type {Motorist,Traffic} from './traffic.ts'
 import type {World} from './geography.ts'
@@ -119,7 +121,7 @@ type PoolState={mesh:T.InstancedMesh;wearAttr?:T.InstancedBufferAttribute;mStart
 // coated material sets USE_CLEARCOAT in `coat()` before any pool is created.
 const needsWear=(m:T.Material)=>Boolean((m as T.MeshStandardMaterial).defines&&'USE_CLEARCOAT' in (m as T.MeshStandardMaterial).defines!)
 export function movingCars(...args:Parameters<typeof fleetSteps>){return finish(fleetSteps(...args))}
-export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders,models:T.Group[],aveo:T.Group,buses:T.Group,road:Surface,trams:Trams,tram:T.Group,sharedGlass?:T.MeshStandardMaterial){
+export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders,models:T.Group[],aveo:T.Group,buses:T.Group,road:Surface,trams:Trams,tram:T.Group,sharedGlass?:T.MeshStandardMaterial,compile:(o:T.Object3D)=>Promise<void>=async()=>{}){
   const support=new WheelSupport(),resting=parkedSupport(road)
   const group=new T.Group()
   // Fleet pools live at identity; all vehicle transforms are in instanceMatrix.
@@ -261,15 +263,28 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
   fleet[bikeModel]=trafficModel(motorcycleBody(),pool,stage,riders.driver)
   const boot=supportLeg(pool,stage)
   yield
+  // A model that arrives on the road. Its far shapes took the main thread 350 ms
+  // and its shaders 100 ms: reduce in a worker, and show it once it can be drawn.
+  async function late(body:T.Group){
+    const fresh=new T.Group()
+    const draw=await buildFleet(VehicleWorker,async()=>{
+      const from=group.children.length,made=trafficModel(body,pool,stage,riders.driver)
+      // Borrowed for compiling only, the pools stay children of the fleet.
+      fresh.children=group.children.slice(from)
+      return made
+    })
+    await compile(fresh).catch(error=>console.warn('Late car shaders',error))
+    return draw
+  }
   // Keep the procedural car for distant traffic and while its GLB is loading.
   // Only request a model once a matching car is visible in this fleet.
   const detailed:Partial<Record<11|12,ReturnType<typeof trafficModel>|null>>={}
   function approach(id:11|12){
     if(detailed[id]!==undefined)return
     detailed[id]=null
-    responseDetail(id).then(body=>{
+    responseDetail(id).then(async body=>{
       fitFinish(body)
-      detailed[id]=trafficModel(body,pool,stage,riders.driver)
+      detailed[id]=await late(body)
     }).catch(error=>console.warn('Using standard emergency vehicle',id,error))
   }
   // The bodies of the VIP cars arrive when the player or someone in sight drives
@@ -279,8 +294,8 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
     if(!isVipModel(model))return model
     if(guests[model]===undefined){
       guests[model]=null
-      vipBody(model).then(body=>{
-        guests[model]=fleet[model]=trafficModel(body,pool,stage,riders.driver)
+      vipBody(model).then(async body=>{
+        guests[model]=fleet[model]=await late(body)
       }).catch(error=>{
         console.warn('Using an ordinary body for VIP car',model,error)
         setTimeout(()=>delete guests[model],15000)

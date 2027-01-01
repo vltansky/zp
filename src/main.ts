@@ -373,7 +373,7 @@ async function start(){
   const farSlots=farBudget(device,2,recovering).cars
   if(fullGarage&&pedestrian){
     if(gentle)await resumeLater()
-    const assembly=fleetSteps(world,traffic,fullGarage.classic,pedestrian.riders,fullGarage.models,fullGarage.aveo,fullGarage.buses,road,trams,fullGarage.tram,vehicleGlass)
+    const assembly=fleetSteps(world,traffic,fullGarage.classic,pedestrian.riders,fullGarage.models,fullGarage.aveo,fullGarage.buses,road,trams,fullGarage.tram,vehicleGlass,o=>optic.compileAsync(o,sky.quality))
     fleet=gentle?await buildFleet(VehicleWorker,async()=>handoff?inSlices(assembly):finish(assembly)):finish(assembly)
     if(farSlots)farCars=finish(farTraffic(world,traffic.lanes,farSlots))
     fleetGroup.add(fleet.group)
@@ -800,7 +800,7 @@ async function start(){
     await resumeLater()
     fitDriver(garageFleet.choices,ped.riders)
     if(mobileFast)await resumeLater()
-    const assembly=fleetSteps(world,traffic,rest.classic,ped.riders,rest.models,rest.aveo,rest.buses,road,trams,rest.tram,vehicleGlass)
+    const assembly=fleetSteps(world,traffic,rest.classic,ped.riders,rest.models,rest.aveo,rest.buses,road,trams,rest.tram,vehicleGlass,o=>optic.compileAsync(o,sky.quality))
     const built=await buildFleet(VehicleWorker,()=>inSlices(assembly))
     if(mobileFast)await resumeLater()
     const far=farSlots?await inSlices(farTraffic(world,traffic.lanes,farSlots)):undefined
