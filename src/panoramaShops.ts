@@ -152,6 +152,10 @@ export const panoramaPins=new Map<number,ShopPin>([
   [14197265811,['JOOP!',11.2,0x24211f,{building:164362728,from:1,to:2,at:57.6}]],
   [14197265802,['Vodafone',9.4,0xcf2630,{building:164367169,from:1,to:2,at:33}]],
   [14316498796,['Супер Печенюшка',4,0xe3bd35,{building:164367169,from:1,to:2,at:17.8}]],
+  // Sobornyi 151, 17 August. The two ATM points belong to separate branches.
+  // From the north-west corner towards the arch, see docs/places/sobornyi-151-banks.md.
+  [3423852341,['ПриватБанк',6.1,0xf8f8ed,{building:60908481,from:1,to:2,at:6.1},'bank']],
+  [3868629329,['УкрСиббанк',21.5,0xefede6,{building:60908481,from:1,to:2,at:40.1},'bank']],
   [13208100577,['Оптика',4.4,0xb92b2b,{building:60908461,from:1,to:2,at:44.2}]],
   [9430357505,['Eva',20,0xf77921,{building:112577443,from:4,to:0,at:14}]],
   [14155389409,['massa',6.6,0x5c9f2c,{building:112577456,from:2,to:3,at:10.6},'clothes']],

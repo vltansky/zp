@@ -247,7 +247,7 @@ export const photographed:readonly PhotographedShop[]=[
   {building:184431117,from:0,to:6,at:48.6,name:'Салон штор',retail:'curtain',fascia:{width:7.8,tone:0xb93b69}},
   {building:60908481,from:2,to:1,at:5.7,name:'Ювелирный Луидор',retail:'jewelry',fascia:{width:9,tone:0x243768}},
   {building:60908481,from:2,to:1,at:25.95,name:'Лексика',retail:'books',fascia:{width:30.5,tone:0x47382c}},
-  {building:60908481,from:2,to:1,at:116,name:'Лотерея Золотий кубок',retail:'lottery',fascia:{width:10,tone:0x224682}},
+  {building:60908481,from:1,to:2,at:19.6,name:'Лотерея Золотий кубок',retail:'lottery',fascia:{width:18.4,tone:0x224682,doorOffset:4.9}},
   {building:60908477,from:4,to:3,at:3.1,name:'IdeaBank',retail:'bank',fascia:{width:5.4,tone:0x204986}},
   {building:60908477,from:4,to:3,at:10.6,name:'Аптека низьких цін',retail:'pharmacy',fascia:{width:9,tone:0xebaf19,design:'lowPrices149'}},
   {building:60908477,from:4,to:3,at:22.1,name:'FLEX',retail:'clothes',fascia:{width:13.4,tone:0x6e2623}},
