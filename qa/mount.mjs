@@ -26,18 +26,21 @@ const stubAssets=models=>({name:'stub-assets',setup(b){
   b.onLoad({filter:/\.hdr$/},()=>({contents:'',loader:'text'}))
 }})
 
+const stubTelemetry=contents=>({name:'stub-telemetry',setup(b){b.onLoad({filter:/[\\/]src[\\/]telemetry\.ts$/},()=>({contents,loader:'ts'}))}})
+
 // Bundles `source` for the browser. `globalName` exposes its exports, as with format:'iife'.
 // `models` keeps the real GLB files instead of the stub.
+// `telemetry` is code to use instead of src/telemetry.ts, which is off outside the live site.
 // Cached per source, so a script that mounts several pages bundles once.
 const bundles=new Map()
-export function bundle(source,{globalName,name='qa-mount',models=false}={}){
-  const key=JSON.stringify([source,globalName,models])
-  if(!bundles.has(key))bundles.set(key,bundleOnce(source,globalName,name,models))
+export function bundle(source,{globalName,name='qa-mount',models=false,telemetry}={}){
+  const key=JSON.stringify([source,globalName,models,telemetry])
+  if(!bundles.has(key))bundles.set(key,bundleOnce(source,globalName,name,models,telemetry))
   return bundles.get(key)
 }
-async function bundleOnce(source,globalName,name,models){
+async function bundleOnce(source,globalName,name,models,telemetry){
   const result=await build({stdin:{contents:source,resolveDir:root,sourcefile:name+'.ts',loader:'ts'},
-    plugins:[inlineWorker,stubAssets(models)],bundle:true,write:false,format:'iife',globalName})
+    plugins:[inlineWorker,stubAssets(models),...telemetry?[stubTelemetry(telemetry)]:[]],bundle:true,write:false,format:'iife',globalName})
   return result.outputFiles[0].text
 }
 
@@ -51,8 +54,8 @@ const shell='<canvas id="game"></canvas><div id="ui"></div>'
 // returns a Playwright fulfill object for it, so nothing reaches the network.
 // The page's location matches the real game, so ?qa, &touch=1 and other
 // query flags behave as in play.
-export async function mount(browser,source,{query='qa',viewport={width:1280,height:800},route,init,css=true,html=shell,models=false,terms=true,...context}={}){
-  const script=await bundle(source,{models})
+export async function mount(browser,source,{query='qa',viewport={width:1280,height:800},route,init,css=true,html=shell,models=false,terms=true,telemetry,...context}={}){
+  const script=await bundle(source,{models,telemetry})
   const page=await browser.newPage({viewport,...context})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))

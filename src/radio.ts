@@ -213,7 +213,7 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
     stream=undefined
   }
   const silence=()=>{stop();own.stop();tuned='';now.textContent=''}
-  const tune=(attempt=0,dial=false,id=wanted())=>{
+  const tune=(attempt=0,dial=false,id=wanted(),asked=id)=>{
     stop()
     select.disabled=toggle.disabled=next.disabled=!musicOn
     loudness.enable(musicOn)
@@ -231,9 +231,12 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
     const failed=(why='error')=>{
       // Ignore late failures from a station the player already left.
       if(stream!==audio)return
+      telemetry?.used('radio-skip',id)
       if(attempt+1<liveTries){
-        tune(attempt+1,false,stations[(at+1)%stations.length][0])
-      }else fallBack(why+' '+id)
+        tune(attempt+1,false,stations[(at+1)%stations.length][0],asked)
+      // Name the station the player asked for: the last one tried is only the
+      // end of the line, and for the default it was always live-1.
+      }else fallBack(why+' '+asked+(document.hidden?' hidden':''))
     }
     audio.onerror=()=>failed('error '+(audio.error?.code??0))
     audio.onended=()=>failed('ended')
@@ -245,7 +248,7 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
     timer=window.setTimeout(()=>failed('waiting'),12000)
     void audio.play().catch(error=>{
       if(stream!==audio)return
-      if(error.name!=='NotAllowedError'){failed();return}
+      if(error.name!=='NotAllowedError'){failed('error '+error.name);return}
       stop()
       enabled=false
       status.textContent=tr('Увімкнути радіо')
