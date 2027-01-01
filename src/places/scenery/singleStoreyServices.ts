@@ -1,3 +1,4 @@
+import {withPiskyService} from './piskyService.ts'
 import {deer,emus,zooShelter} from './childrenZooPlan.ts'
 import {cafe,ekonom} from './ekonomPlus.ts'
 import {molochnaHome} from './molochnaHomes.ts'
@@ -186,5 +187,5 @@ export function withSingleStoreyServices(city:City):City{
       p:[ekonom.p[3],ekonom.p[2],[7969.34,1289.48],[7935.62,1293.52],[7932.18,1272.76],
         [7940.4,1267.31]]}]
   }
-  return {...city,buildings,areas}
+  return withPiskyService({...city,buildings,areas})
 }
