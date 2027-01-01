@@ -1,4 +1,5 @@
 import {withZvenyhorodskaMarket} from './zvenyhorodskaMarket.ts'
+import {withAmstorApron} from './baburkaAmstor.ts'
 import {kosmosAprons} from './kosmosPlan.ts'
 import {withRekordnyi} from './rekordnyi.ts'
 import {withPisky} from './piskyPlan.ts'
@@ -48,6 +49,7 @@ function cinemaPaving():Area{
 }
 
 export function withMarketYard(city:City):City{
+  city=withAmstorApron(city)
   city=withRekordnyi(city)
   city=withPisky(city)
   city=withBorodynskyiRetail(city)

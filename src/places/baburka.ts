@@ -1,8 +1,10 @@
+import {shopMark} from '../chains.ts'
+import {amstor,entry} from './scenery/baburkaAmstor.ts'
 import {steps} from '../facades.ts'
 import {stairs} from '../entrances.ts'
 import {baburkaPavilions} from '../baburkaMarkets.ts'
 import {markDoor} from '../doorways.ts'
-import {Face} from '../masonry.ts'
+import {Face,type Vertex} from '../masonry.ts'
 import {atbHall} from './metalurhivAtb.ts'
 import type {BuildingHooks,Place} from './place.ts'
 
@@ -66,13 +68,39 @@ const palace:BuildingHooks={shell({building:{p},ring,b,bottom,y,cap,elevation,lo
   return true
 }}
 
-// The long edge opposite the parking aisles, not the short service wall.
-// The name over this entrance changed. Keep the roofline clear.
+// Roof signs on open steel rails. Angles and letter spacing from the two
+// parking-lot views of 15 August, measured along the glass from p[2].
+function mallSigns(f:Face,top:number,lod:number){
+  const red=0xb6252e,steel=0x73777a
+  for(const [x,width] of [[entry,13.4],[87,14]]){
+    if(lod<2){
+      f.box(x,top+.28,width,.07,-.18,.12,steel,true)
+      for(let j=-2;j<=2;j++)f.box(x+width*j*.23,top-.12,.07,1.4,-.23,.08,steel,true)
+    }
+  }
+  for(const [j,c] of [...'АМСТОР'].entries())f.text(c,entry+(j-2.5)*2.23,top+.24,3.18,.1,red,true)
+  // Freestanding green letters with a two-colour separator, no backboard.
+  for(const [j,c] of [...'COMFY'].entries())f.text(c,80.9+j*1.89,top+.21,2.38,.12,0x18713a,true)
+  f.text('UA',93.08,top+.21,2.2,.13,0x18713a,true)
+  const edge=(x:number,a:number,d:number):Vertex=>[x+.63*Math.cos(a),top+1.34+.63*Math.sin(a),d]
+  for(const [x,d,col] of [[89.85,.13,0xababaf],[90.92,.15,0xe34a1d]]){
+    for(let j=0;j<6;j++){
+      const a=j*Math.PI/6,b=(j+1)*Math.PI/6
+      f.poly(edge(x,-a,d),edge(x,a,d),edge(x,b,d),edge(x,-b,d),col)
+    }
+  }
+  shopMark(f,'eva',76.3,top-2.31,5.38,2.3,.19)
+  shopMark(f,'silpo',entry,top-3.33,8.48,3.37,.23)
+  f.panel(46,top-2.24,10.2,2.19,.12,0x86385b)
+}
+
 const mall:BuildingHooks={facade({building:{p},b,bottom,top,elevation,lod}){
   if(p.length!==7)return false
   for(const [i,a] of p.entries()){
     const f=new Face(p[(i+1)%p.length],a,b),w=f.length,x=w/2
-    f.panel(x,bottom,w,top-bottom,0,0xd7dad6)
+    const side=i===2
+    f.panel(x,bottom,w,top-bottom,0,side?0xe1a425:0xd7dad6)
+    if(side)f.panel(x,top-2.3,w,2.3,.04,pale)
     f.box(x,top-.24,w,.24,.15,.18,frame)
     if(i!==1){
       if(lod<2)for(let j=4;j<w;j+=4)f.panel(j,bottom,.055,top-bottom,.025,frame)
@@ -80,11 +108,12 @@ const mall:BuildingHooks={facade({building:{p},b,bottom,top,elevation,lod}){
     }
     const g=elevation(f.x+x*f.u,f.z+x*f.v)
     ribbon(f,x,g-.12,w-.5,top-g-2.12,34,4,lod)
-    f.box(x,g+4.18,33,.8,4.1,4.22,0x9eaaa9,true)
-    f.box(x,g+4.98,33.26,.15,4.24,4.33,pale,true)
-    for(let j=-2;j<=2;j++)f.box(x+j*7.78,g-.4,.54,4.58,.26,.27,frame)
+    mallSigns(f,top,lod)
+    f.box(entry,g+4.18,33,.8,4.1,4.22,0x9eaaa9,true)
+    f.box(entry,g+4.98,33.26,.15,4.24,4.33,pale,true)
+    for(let j=-2;j<=2;j++)f.box(entry+j*7.78,g-.4,.54,4.58,.26,.27,frame)
     if(lod!==2)for(const s of [-1,1]){
-      const door=x+3.89*s
+      const door=entry+3.89*s
       if(!lod)markDoor(f,'shop',door,g,{span:[-2.9,2.9]})
       f.box(door,g-.02,5.8,3.31,.12,.16,glass)
       for(let j=-2;j<=2;j++)f.panel(door+j*1.41,g,.08,3.26,.15,frame)
@@ -216,6 +245,6 @@ export const place:Place={name:'baburka',buildings:[
   // Rubana receives the single shop door. Only glass on the highway side.
   [357563055,atbHall(4,3,0,false)],
   [98942006,library],[98942005,libraryTower],
-  [99250334,palace],[99009369,mall],[99982611,twins],[200241785,twins],
+  [99250334,palace],[amstor,mall],[99982611,twins],[200241785,twins],
   ...Array.from(baburkaPavilions.keys(),id=>[id,pavilion] as const)
 ]}
