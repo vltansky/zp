@@ -93,7 +93,7 @@ const blockTones:Record<BlockWall,number[]>={
 const wallTones=new Map([[122371491,0xaebfc0],[47497174,0xa9bcc2],[164356368,0xb9ae94],[91234927,0xbcc3cb],[91234924,0xb28d70],[60908532,0xb8a88f],[60908551,0xc6b491],[163559971,0xb4b1af],[60905928,0xc0ae92],
   [112577408,0xd2c5a9],[112577456,0xb2b2ae],[118587483,0xd2c6ac],[161851491,0xe2ada5],
   [311086518,0xc6b499],[311086646,0xc6b499],[311086705,0xc9bba1],
-  [112787644,0xdbc392]])
+  [734622855,0xbb8263],[112787644,0xdbc392]])
 const borodynskyiSeries=new Set(borodynskyiPanels)
 export const photographedWall=new Map<number,BlockWall>([
   ...kosmosWalls,
@@ -126,6 +126,7 @@ export const photographedWall=new Map<number,BlockWall>([
   [283632961,'render'], // Санктуарій на Заводській
   [163207055,'brick'], // Школа фізичної культури №18
   [311086360,'panel'], // Республіканська, 88
+  [734622855,'brick'], // Поштова, 119 (docs/places/poshtova-119.md)
   [112787644,'panel'], // Новокузнецька, 21 (docs/places/pisky.md)
   // Kosmichna 98 over the cellar cafe of issue #246, and its neighbour 100.
   [195056869,'brick'],[195056695,'brick']
