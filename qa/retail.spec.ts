@@ -239,7 +239,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   assert.deepEqual(shops.filter(s=>['Dnipro-M','Rozetka','Hop Hey'].includes(s.name)).map(s=>s.name),[])
   assert.ok(!shops.some(s=>'node' in s.source&&[12105418276,12105418257].includes(s.source.node)))
   // Preobrazhenskoho 1-А has a blue cornice and a solid cashier beside the open canopy.
-  assert.equal(shops.length,1267)
+  assert.ok(!shops.some(s=>'node' in s.source&&[5869034290,14102660403].includes(s.source.node)))
+  assert.equal(shops.length,1265)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!

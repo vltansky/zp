@@ -1,3 +1,4 @@
+import {withTradingHouse} from './borodynskyiTradingHouse.ts'
 import {renesansBlocks} from '../../borodynskyiPanels.ts'
 import type {MapDetail} from '../../mapDetail.ts'
 import type {City,Point} from '../../types.ts'
@@ -31,6 +32,7 @@ function school109(point:Point,length:number,width:number,sport:string):MapDetai
 const renesans=new Set(renesansBlocks)
 
 export function withBorodynskyiStreets(city:City):City{
+  city=withTradingHouse(city)
   if(city.buildings.some(b=>b.id===154159415)&&!city.details?.some(d=>d.id==='school109/soccer')){
     const courts=[school109([-2632.6,-5088.1],31,17,'soccer'),school109([-2631.6,-5113.7],21,11,'basketball')]
     // Terrain paints the detail, while ground vegetation reads the area.
