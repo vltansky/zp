@@ -30,6 +30,12 @@ export function withPavlokichkaska(city:City):City{
       buildings[i]={...b,type:'house',...estimate?{guess:1}:{}}
       continue
     }
+    // Nasosna 17, #789. Estimated from the neighbouring shop's shadow.
+    if(b.id===311086766&&b.type==='yes'&&!b.height&&!b.levels&&!b.guess){
+      if(buildings===city.buildings)buildings=buildings.slice()
+      buildings[i]={...b,type:'public',levels:1,height:4.8,roof:'hipped'}
+      continue
+    }
     // Nasosna corner, #790. Keep the one-storey shop out of slab massing.
     if(b.id===311086789&&b.type==='yes'&&!b.height&&!b.levels){
       if(buildings===city.buildings)buildings=buildings.slice()
