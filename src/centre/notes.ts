@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type {World} from '../geography.ts'
 import type {Site} from '../landmarks.ts'
+import {BirdRig,type BirdPose} from './birdMotion.ts'
 import {bars,cage,cages} from './notesPlan.ts'
 
 const round=new T.CylinderGeometry(.5,.5,1,8),ball=new T.SphereGeometry(.5,8,5),cone=new T.ConeGeometry(.5,1,8)
@@ -20,18 +21,21 @@ export function courtBars(w:World,s:Site){
 
 const blue=0x17408c,green=0x1f6b4a,bronze=0x6a6a34,brown=0x8a7352
 // One bird about 1.1 m long with its train. +x is forward.
-function bird(s:Site,x:number,z:number,yaw:number,pose:'stand'|'peck'|'fan',hen:boolean){
+function bird(s:Site,x:number,z:number,yaw:number,pose:BirdPose,hen:boolean){
   const base=s.local
   s.local=base.clone().multiply(new T.Matrix4().makeRotationY(yaw).setPosition(x,.08,z))
-  const coat=hen?brown:blue,y=.42
+  const coat=hen?brown:blue,y=.42,rig=new BirdRig(s.local,x*7+z*13+yaw,pose)
+  s.swing=rig.body
   s.put(0,y,0,.38,.23,.21,coat,ball,undefined,0,turn(0,0,.18))
   s.put(-.09,y+.05,0,.3,.17,.2,hen?0x9c8763:0xa9a58d,ball,undefined,0,turn(0,0,-.1))
   for(const d of [-.05,.05]){s.bar(.01,y-.07,d,.02,.02,d,.017,0x8b8270,round);s.put(.05,.01,d,.1,.015,.05,0x8b8270)}
+  s.swing=rig.head
   const head:[number,number]=pose==='peck'?[.38,.2]:[.25,.84]
   s.bar(.14,y+.05,0,.23,(y+head[1])/2+.02,0,.085,coat,round);s.bar(.23,(y+head[1])/2+.02,0,head[0],head[1],0,.06,coat,round)
   s.put(head[0]+.01,head[1]+.02,0,.095,.08,.07,coat,ball)
   s.put(head[0]+.08,head[1]+.012,0,.022,.06,.022,0xb5ab95,cone,undefined,0,turn(0,0,-Math.PI/2))
   for(let i=-2;i<3;i++)s.bar(head[0]-.01,head[1]+.05,0,head[0]-.03+i*.012,head[1]+.13,i*.012,.006,hen?brown:0x2f6fb0,round)
+  s.swing=rig.body
   if(hen)s.put(-.3,y,0,.34,.05,.13,0x7a6547,ball,undefined,0,turn(0,0,.12))
   else if(pose==='fan'){
     // The raised train faces forward. Rings of eyes sit just in front of it.
@@ -46,6 +50,7 @@ function bird(s:Site,x:number,z:number,yaw:number,pose:'stand'|'peck'|'fan',hen:
     for(let i=0;i<5;i++)s.put(-.66,y-.12-i*.012,(i-2)*.055,1.05,.045,.09,i%2?green:bronze,ball,undefined,0,turn(0,(i-2)*-.05,.17))
     for(let i=0;i<9;i++)s.put(-.62-i%3*.2,y-.07-i%3*.035,(Math.floor(i/3)-1)*.085,.05,.02,.045,i%2?0x1c4fae:0xb08a2c,ball)
   }
+  s.swing=undefined
   s.local=base
 }
 

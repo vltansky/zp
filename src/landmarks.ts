@@ -126,8 +126,9 @@ function mergeInstanced(a:T.InstancedMesh,b:T.InstancedMesh){
 // Each site has separate bounds for frustum culling. Decorative parts share
 // geometry, materials and one draw per combination even along the entire palisade.
 export class Site {
-  swing?:Swing
-  private moving?:Map<T.Matrix4,Swing>
+  // Whoever moves the parts put from now on: a swing or a caged bird.
+  swing?:Pick<Swing,'bind'>
+  private moving?:Map<T.Matrix4,Pick<Swing,'bind'>>
   bins=new Map<T.Material,Map<T.BufferGeometry,Stamp[]>>()
   coating:T.Material=mat
   // Thin railings and small props skip the shadow pass.
