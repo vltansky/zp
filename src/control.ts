@@ -402,7 +402,7 @@ export class Controls{
     <div role="tablist" aria-label="${tr('Розділи меню')}" aria-orientation="vertical">${tabs.map(t=>'<button role="tab" id="tab-'+t.id+'" data-tab="'+t.id+'" aria-label="'+t.label+'" aria-controls="pane-'+t.id+'">'+icon(t.icon)+'<span>'+t.label+'</span></button>').join('')}</div>
     <div class="extras">${accountsEnabled?`<button id="accountMenu" aria-haspopup="dialog">${tr('Обліковий запис')}</button>`:''}<button id="chatMenu" hidden>${icon('chat')}<span>${tr('Чат і гравці')}</span></button>
     <button id="requestBtn">${icon('pencil')}<span>${tr('Запросити зміни')}</span><kbd>I</kbd></button><button id="installMenu" hidden aria-label="${tr('Встановити гру')}" title="${tr('Встановити гру')}" aria-haspopup="dialog">${icon('install')}<span>${tr('Встановити гру')}</span></button></div>
-    <footer class="links">${androidDownload()}${links.filter(l=>!('about' in l)).map(l=>`<a href="${l.href}"${'highlighted' in l?' class="highlighted"':''} target="_blank" rel="noopener">${icon(l.icon)}${l.label}</a>`).join('')}<span class="credit">${poweredBy}</span></footer></nav>
+    <footer class="links">${androidDownload()}${links.filter(l=>!('about' in l)).map(l=>`<a href="${l.href}"${'id' in l?` id="${l.id}"`:''}${'highlighted' in l?' class="highlighted"':''} target="_blank" rel="noopener">${icon(l.icon)}${l.label}</a>`).join('')}<span class="credit">${poweredBy}</span></footer></nav>
     <div class="panes">
     <section role="tabpanel" id="pane-world" aria-labelledby="tab-world"><h3>${tr('Сезон, погода й час')}</h3>
     <div class="worldTop"><div class="clockPick"><output id="weatherClock"></output><input id="hour" type="time" aria-label="${tr('Точний час')}"></div>

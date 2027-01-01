@@ -1,0 +1,37 @@
+name: Player changes to draft pull requests
+
+# Changes that players made with ChatGPT wait in the zp-player-changes Worker (relay/README.md).
+# This job opens a draft pull request for each. It never runs what the players sent and needs no stored secret.
+on:
+  schedule:
+    - cron: '11,31,51 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: player-changes
+  cancel-in-progress: false
+
+jobs:
+  open:
+    if: github.repository == 'vltansky/zp' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+      pull-requests: write
+      # Proves to the Worker that this job asks.
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: relay
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Open draft pull requests
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node relay/openPlayerChanges.mjs

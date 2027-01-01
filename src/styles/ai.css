@@ -1,0 +1,33 @@
+/* «Do it with ChatGPT»: the sheet after a request or from the pause menu. */
+#aiSheet{width:min(460px,94vw);max-height:92dvh;padding:16px 18px;overscroll-behavior:contain}
+#aiSheet[open]{display:grid;gap:12px}
+#aiSheet [hidden]{display:none!important}
+#aiSheet>*{min-width:0;margin:0}
+#aiSheet header{padding:0;align-items:flex-start;gap:8px}
+#aiSheet h2{margin:0;font-size:1.15rem}
+#aiSheet .lead{margin:3px 0 0;font-size:.9rem;color:var(--muted)}
+#aiSheet a:not(.aiGo){color:var(--accent);text-underline-offset:3px}
+#aiSheet .aiNote{display:grid;gap:4px;padding:9px 12px;border-left:3px solid var(--accent);border-radius:4px 9px 9px 4px;background:oklch(.13 .008 265)}
+#aiSheet blockquote{margin:0;max-height:5.6em;overflow:auto;white-space:pre-line;overflow-wrap:anywhere;line-height:1.4}
+#aiSheet small,#aiSheet .aiNeeds,#aiSheet summary{font-size:.8rem;color:var(--muted);line-height:1.42}
+#aiSheet textarea{width:100%;padding:10px 12px;font:inherit;color:inherit;background:oklch(.13 .008 265);border:1px solid var(--line);border-radius:10px;user-select:text}
+#aiSheet textarea{margin-top:8px;font-size:.78rem;line-height:1.4;resize:vertical}
+#aiSheet ol{padding-left:1.3em;display:grid;gap:4px;font-size:.9rem;line-height:1.4}
+#aiSheet :is(.aiGo,.aiCopy){min-height:44px;border-radius:10px;font-weight:600;background:oklch(.29 .008 265)}
+#aiSheet .aiGo{display:grid;place-items:center;text-decoration:none;color:var(--bg);background:var(--accent)}
+#aiSheet .aiGo[aria-busy]{opacity:.6;cursor:progress}
+#aiSheet :is(a,button,input,textarea,summary):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#aiSheet output{font-size:.86rem;color:var(--accent);line-height:1.4}
+#aiSheet output:empty{display:none}
+#aiSheet output.error{color:oklch(.78 .14 40)}
+#aiSheet summary{cursor:pointer;width:max-content;min-height:24px}
+.touchUi #aiSheet .close{display:inline-flex!important;flex:none;width:44px;height:44px;border-radius:50%;background:oklch(.27 .008 265)}
+.touchUi #aiSheet summary{padding-block:6px}
+/* The line after a sent note, in the place of the toast. */
+#aiOffer{position:absolute;z-index:3;bottom:100px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;max-width:94vw;padding:7px 7px 7px 15px;border-radius:12px;background:var(--panel);font-size:.88rem}
+#aiOffer[hidden],:is(.photograph,.clean) #aiOffer{display:none}
+#aiOffer button{flex:none;display:flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border-radius:9px;background:oklch(1 0 0/.1);color:var(--accent);font-weight:600}
+#aiOffer kbd{min-width:20px;height:20px;padding:0 5px;display:inline-grid;place-items:center;border:0;border-radius:5px;background:#fffffff0;color:#16191e;font-size:12px;line-height:1;font-weight:700}
+.touchUi #aiOffer{bottom:auto;top:24%;flex-direction:column;gap:6px;padding:10px;text-align:center;width:max-content}
+.touchUi #aiOffer button{min-height:44px}
+.touchUi #aiOffer kbd{display:none}

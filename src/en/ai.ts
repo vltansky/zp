@@ -1,0 +1,23 @@
+export default {
+  // aiContribute.ts
+  'Зробіть це з ChatGPT':'Build it with ChatGPT',
+  'Знати код не треба: ChatGPT сам змінить гру за вашим описом.':'No coding needed: ChatGPT changes the game from your description.',
+  'Відкрийте ChatGPT. Текст для нього вже готовий.':'Open ChatGPT. The message for it is ready.',
+  'Надішліть його й відповідайте на запитання.':'Send it and answer the questions.',
+  'Ми перевіримо зміну й додамо її в гру.':'We check the change and add it to the game.',
+  'Відкрити ChatGPT':'Open ChatGPT',
+  'Скопіювати текст':'Copy the message',
+  'Що побачить ChatGPT?':'What will ChatGPT see?',
+  'Текст для ChatGPT':'Message for ChatGPT',
+  'Обліковий запис GitHub не потрібен: ChatGPT надішле зміну сам.':'No GitHub account needed: ChatGPT sends the change itself.',
+  'Готуємо текст…':'Preparing the message…',
+  'Спробувати ще раз':'Try again',
+  'Зараз не вдається прийняти зміну. Спробуйте пізніше.':'Changes can’t be accepted right now. Try again later.',
+  'Докладніше':'Learn more',
+  'Не вдалося скопіювати. Текст виділено: скопіюйте його вручну.':'Could not copy. The message is selected: copy it by hand.',
+  'Якщо в ChatGPT порожньо, вставте текст: ми його скопіювали.':'If ChatGPT is empty, paste the message: we copied it for you.',
+  'Скопійовано. Вставте текст у ChatGPT.':'Copied. Paste the message into ChatGPT.',
+  'Зробити самому з ChatGPT':'Build it yourself with ChatGPT',
+  // pauseMenu.ts
+  'Зробити зміну з ChatGPT':'Make a change with ChatGPT'
+}

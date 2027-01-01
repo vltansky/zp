@@ -187,3 +187,13 @@ Worker приймає `POST /api/change-requests` лише з https://www.vltans
 Нові клієнти надсилають `voice=2` в URL. Лише у відповідь на `voiceV2:true` гра використовує додаткові команди. Якщо прослуховування ще не почалося і гравець не відмовився, після початкових підказок `voice:watch` підписує на одноразове сповіщення `voice-near` без імені й аудіо після щонайменше 400 мс активності. Кнопка × відмовляється від наступних запрошень. `voice:mute:<номер>` та `voice:unmute:<номер>` керують фільтром слухача. `voice:quiet` позначає зупинку джерела. `voice-ready` підтверджує підписку, `voice-forwarded` — першу пересилку іншому гравцю. Старий сервер підтримує кнопки та локальне вимкнення голосу, але не запрошення й нову статистику.
 
 Публікація сервера окрема від Wix. Перевірити `node --test qa/voiceChat.spec.ts`, `pnpm build`, `node qa/voiceChat.mjs`, тоді `npx wrangler@4 deploy --config relay/wrangler.public.toml`. Звірити `voiceV2:true` у новому welcome, отримання запрошення між двома клієнтами та [статистику](../docs/play-metrics.md).
+
+## Зміни від гравців
+
+Worker `zp-player-changes` (`playerChanges.js`, `wrangler.changes.toml`) приймає зміни, які гравці зробили з ChatGPT. Оновлення не від’єднує гравців: `npx wrangler@4.59.2 deploy --config relay/wrangler.changes.toml`. Секретів і ключа GitHub у нього немає.
+
+1. Гра бере одноразовий код: `POST /code`, лише з `ORIGINS`, до 10 на добу з однієї мережі.
+2. ChatGPT надсилає файли: `POST /change` з кодом, через `tools/sendChange.mjs`. Дозволені файли й розміри — у `playerChangeRules.js`. До 3 змін на добу від гравця, до 40 на добу від усіх, до 60 у черзі. Відмова код не витрачає.
+3. Завдання `player-changes.yml` забирає чергу (`/queue`) і відкриває чернетки pull request. Воно підтверджує себе підписаним токеном GitHub: Worker приймає лише цей файл на `main` цього репозиторію. У налаштуваннях репозиторію має бути дозволено «Allow GitHub Actions to create and approve pull requests».
+
+Щоб зупинити прийом, поставте `OPEN = "off"` і оновіть Worker: гра скаже, що зміну зараз не приймають. Адреси мереж зберігаються лише як хеші з сіллю, яка щодня інша. Файли видаляються, коли pull request відкрито. Перевірка: `node --test qa/playerChanges.spec.ts`.
