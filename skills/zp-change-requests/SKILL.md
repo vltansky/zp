@@ -48,7 +48,7 @@ If you leave it open, release a claim you acquired in this run with `gh issue ed
 
 ## Sync
 
-`sync.mjs` turns a `new` CMS item into an issue, uploads its media, and marks the item `reviewed` with the issue URL. It never publishes the player name or user agent, does not publish text about infrastructure, the city as it is today or the war (`sensitive.mjs`; such a note becomes `archived` with "not published: owner to review"), and a hidden `<!-- zp-request:<id> -->` marker prevents duplicates: keep it when editing an issue body. "Voice note not uploaded" or "Screenshot not uploaded" in an issue is retried on every run.
+`sync.mjs` turns a `new` CMS item into an issue, uploads its media, and marks the item `reviewed` with the issue URL. It publishes the player's in-game nickname as `**Player:**` when the player has one (the form says so before sending), never the user agent. It does not publish text about infrastructure, the city as it is today or the war (`sensitive.mjs`; such a note becomes `archived` with "not published: owner to review"), and a hidden `<!-- zp-request:<id> -->` marker prevents duplicates: keep it when editing an issue body. "Voice note not uploaded" or "Screenshot not uploaded" in an issue is retried on every run.
 
 ```bash
 gh workflow run change-requests.yml -f dry_run=true   # print only; drop the flag to file issues

@@ -28,7 +28,7 @@ Draft of 31.12.2026, not published and not legal advice. It describes what the c
 
 **Гра з іншими.** Інші гравці бачать ваш нікнейм, положення й дії в грі, рахунок (час у грі, шлях, зірки, відкриті місця), повідомлення чату та позначку ролі, якщо вона є. Ми не зберігаємо історію чату. Сервер тимчасово використовує IP-адресу, щоб обмежувати порушників після скарг. Ці дані є лише в оперативній пам'яті.
 
-**Запити на зміни.** Коли ви надсилаєте запит, ми отримуємо текст, голосовий запис, кадр гри або додане фото, місце в грі, мову, версію гри й дані браузера. **Текст, запис, кадр, фото й місце в грі публікуються на GitHub.** Нікнейм і дані браузера не публікуються. Не називайте в запиті себе чи інших людей. Мікрофон працює лише під час запису, який ви почали самі. Запити можуть опрацьовувати автоматичні інструменти, зокрема для перетворення голосу на текст.
+**Запити на зміни.** Коли ви надсилаєте запит, ми отримуємо текст, голосовий запис, кадр гри або додане фото, місце в грі, мову, версію гри й дані браузера. **Текст, запис, кадр, фото, місце в грі й ваш нікнейм, якщо він є, публікуються на GitHub.** Форма показує нікнейм до надсилання. Дані браузера не публікуються. Не називайте в запиті себе чи інших людей. Мікрофон працює лише під час запису, який ви почали самі. Запити можуть опрацьовувати автоматичні інструменти, зокрема для перетворення голосу на текст.
 
 **Запрошення друзів.** Якщо ви створили обліковий запис за посиланням друга, ми зберігаємо, хто вас запросив, дату, загальний час гри й час останньої гри. Ми також рахуємо, скільки браузерів відкрило посилання. Друг бачить лише загальну кількість запрошених.
 
@@ -70,7 +70,7 @@ Draft of 31.12.2026, not published and not legal advice. It describes what the c
 
 - **Обліковий запис:** у грі «Обліковий запис» → «Видалити обліковий запис» або на сторінці https://www.vltansky.com/zp/account-deletion/. Окреме фото з хмари можна видалити в тому самому вікні. Ми видалимо вхід, пошту, профіль, прогрес, фото в хмарі, публічні посилання й дані запрошень.
 - **Не можете увійти:** напишіть на `[електронна пошта]` з адреси облікового запису. Ми відповімо протягом `[30 днів]`.
-- **Запит на зміни:** напишіть нам і вкажіть номер або посилання на GitHub. Запити не пов'язані з обліковим записом, тому самі ми їх не знайдемо.
+- **Запит на зміни:** напишіть нам і вкажіть номер або посилання на GitHub. Запити не пов'язані з обліковим записом, тому самі ми їх не знайдемо. Видалення облікового запису не прибирає нікнейм із надісланих запитів.
 - **Дані в браузері:** очистьте дані сайту vltansky.com у налаштуваннях браузера. Застосунок для Android використовує дані Chrome, тому його видалення їх не очищує.
 
 ## Ваші права
@@ -115,7 +115,7 @@ Effective: `[date]`
 
 **Playing with others.** Other players see your nickname, position and actions in the game, score (play time, distance, stars, places found), chat messages and a role badge if you have one. We do not keep chat history. The server briefly uses your IP address to limit abusers after reports. This is held in memory only.
 
-**Change requests.** When you send a request, we receive the text, voice recording, game screenshot or attached photo, place in the game, language, game version and browser details. **The text, recording, screenshot, photo and in-game place are published on GitHub.** Your nickname and browser details are not. Do not name yourself or other people. The microphone works only while you are making a recording you started. Automated tools may process requests, for example to turn speech into text.
+**Change requests.** When you send a request, we receive the text, voice recording, game screenshot or attached photo, place in the game, language, game version and browser details. **The text, recording, screenshot, photo, in-game place and your nickname, if you have one, are published on GitHub.** The form shows the nickname before you send. Browser details are not published. Do not name yourself or other people. The microphone works only while you are making a recording you started. Automated tools may process requests, for example to turn speech into text.
 
 **Inviting friends.** If you create an account through a friend's link, we store who invited you, the date, your total play time and when you last played. We also count how many browsers opened the link. Your friend sees only the total number of people invited.
 
@@ -157,7 +157,7 @@ Like any website, these services receive your IP address when you connect. Data 
 
 - **Account:** in the game, open “Обліковий запис” (Account) → “Видалити обліковий запис” (Delete account), or go to https://www.vltansky.com/zp/account-deletion/. You can delete a single cloud photo in the same window. We delete your sign-in, email, profile, progress, cloud photos, public links and invitation data.
 - **Cannot sign in:** write to `[email]` from the account's address. We reply within `[30 days]`.
-- **Change request:** write to us with its GitHub number or link. Requests are not tied to accounts, so we cannot find them ourselves.
+- **Change request:** write to us with its GitHub number or link. Requests are not tied to accounts, so we cannot find them ourselves. Deleting your account does not remove your nickname from requests you sent.
 - **Browser data:** clear site data for vltansky.com in your browser settings. The Android app uses Chrome's data, so uninstalling it does not clear it.
 
 ## Your rights
@@ -188,7 +188,7 @@ We will announce important changes in the game or on this page and update the da
 | Statistics: legitimate interest or consent | The game stores a browser number without asking. EU rules may require consent for that. A lawyer should decide |
 | Requests in the CMS | They hold the original voice, picture and browser details, and no code removes them. Pick a period, then add the cleanup |
 | Voice files | The transcript replaces the link in the issue, but the public mp3 stays in Wix Media. Delete it at the same time |
-| Google name as nickname | The game fills in the Google name without asking, and other players see it. Asking first would be safer |
+| Google name as nickname | The game fills in the Google name without asking, and other players see it. It is also published with change requests. Asking first would be safer |
 | Minimum age | Must match the target audience in Play Console |
 | Site-wide data | Check in the Wix dashboard what the site itself collects: cookies, visitor analytics, contacts |
 
