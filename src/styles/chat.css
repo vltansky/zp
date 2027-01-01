@@ -16,7 +16,12 @@
 #cityLog .report{padding:2px 6px;color:var(--muted);line-height:0}
 #cityChat:not(.writing) .report{display:none}
 #cityChat:not(.writing) #cityLog>:is(.old,:nth-last-child(n+6)){display:none}
-#cityChat.writing #cityLog{pointer-events:auto;overflow:auto;touch-action:pan-y}
+/* Only the open log takes the remaining height. Keep the composer and tags reachable. */
+#cityChat.writing{bottom:var(--pad);z-index:2;display:flex;flex-direction:column}
+#cityChat.writing :is(.cityBar,form,#tagList,#quickChat){flex:none}
+#cityChat.writing form{order:1}
+#cityChat.writing output{order:2}
+#cityChat.writing #cityLog{min-height:0;max-height:none;pointer-events:auto;overflow:auto;touch-action:pan-y}
 #cityChat output:not(:empty){display:block;background:var(--panel);padding:6px;border-radius:6px;margin-top:4px}
 /* Badges: over the head, in chat, in the Tab list and in the account window. Admin follows the name, VIP stands before a coloured one. */
 [data-role=admin]::after,[data-role=vip]::before{content:attr(data-badge);display:inline-block;padding:1px 6px;border-radius:5px;font:700 11px/1.4 system-ui;text-shadow:none;vertical-align:1px}
@@ -43,7 +48,6 @@
 .cityTag span:not(:empty){position:absolute;bottom:100%;left:50%;transform:translateX(-50%);width:max-content;max-width:min(245px,60vw);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;color:#13211f;background:#fffffff5;border-radius:12px;padding:6px 10px;text-shadow:none;box-shadow:0 2px 8px #0003}
 @media(max-width:650px),(max-height:520px){
   #cityChat{top:calc(var(--pad) + 54px)}
-  #cityChat.writing{z-index:2}
   #cityChat button{padding:0 6px}
   #cityStatus{padding:0 8px}
   #cityStatus small{display:none}
@@ -350,13 +354,13 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
 
 /* Open chat on a phone: a sheet on the bottom edge of the visible area, above the keyboard. */
 .touchUi #ui #cityChat.writing{position:fixed;z-index:6;left:calc(8px + var(--safeL));right:calc(8px + var(--safeR));width:auto;
-  top:auto;bottom:calc(var(--kb,0px) + 8px);display:flex;flex-direction:column;max-height:calc(var(--vvh,100dvh) - 16px);
+  top:auto;bottom:calc(var(--kb,0px) + 8px);max-height:calc(var(--vvh,100dvh) - 16px);
   padding:8px;border-radius:18px;background:#101722f2;border:1px solid #ffffff2e;box-shadow:0 8px 32px #0007}
 .touchUi #cityChat.writing .cityBar{width:100%;background:none;border-radius:0;flex-wrap:nowrap}
 .touchUi #cityChat.writing :is(#chatToggle,#silence,#connection){display:none!important}
 .touchUi #cityChat.writing #cityStatus{padding-left:6px;font-weight:650}
 .touchUi #cityChat.writing #speak{display:none!important}
-.touchUi #cityChat.writing #cityLog{flex:1 1 auto;min-height:0;max-height:34dvh;overflow:auto;pointer-events:auto;touch-action:pan-y;margin:4px 0 6px}
+.touchUi #cityChat.writing #cityLog{margin:4px 0 6px}
 .touchUi #cityChat.writing #cityLog>.old{display:block}
 .touchUi #cityChat.writing #quickChat:not([hidden]){display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0 6px;touch-action:pan-x}
 .touchUi #quickChat button{flex:none;min-height:38px;padding:0 13px;border-radius:19px;border:1px solid #ffffff3d;background:#ffffff12;font-size:14px;white-space:nowrap}
@@ -366,9 +370,7 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
 .touchUi #cityChat.writing #cancelChat{color:var(--muted)}
 .touchUi #cityChat.writing form>button#tagPlayer{background:none;color:var(--accent);font-size:18px}
 /* The names sit between the messages and the field, away from the keyboard. */
-.touchUi #cityChat.writing form{order:1}
-.touchUi #cityChat.writing output{order:2}
-.touchUi #cityChat.writing #tagList{max-height:min(26dvh,calc(var(--vvh,100dvh) * .4));flex:0 1 auto;width:100%;margin:0 0 6px;background:#1b2430}
+.touchUi #cityChat.writing #tagList{max-height:min(26dvh,calc(var(--vvh,100dvh) * .4));min-height:min(52px,calc(var(--vvh,100dvh) - 138px));flex:0 1 auto;width:100%;margin:0 0 6px;background:#1b2430}
 .touchUi #cityChat.writing #tagList button{min-height:44px;font-size:15px}
 .touchUi #cityChat.writing:has(#tagList:not([hidden])) #quickChat{display:none!important}
 .touchUi #roomList{top:calc(var(--top) + 136px);left:calc(var(--pad) + var(--safeL));transform:none;max-height:min(60dvh,calc(100dvh - var(--top) - 148px));z-index:5;background:#101722f5}
@@ -381,7 +383,6 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
   #phoneFeed>div:not(:last-child){display:none}
   .touchUi #ui:has(#phoneChat:not([hidden]) #phoneFeed:not(:empty)) #goal{top:var(--top)}
   .touchUi #cityChat.writing{left:max(8px,calc(var(--safeL) + 8px));right:max(8px,calc(var(--safeR) + 8px));bottom:calc(var(--kb,0px) + 6px);padding:6px 8px}
-  .touchUi #cityChat.writing #cityLog{max-height:calc(var(--vvh,100dvh) * .42)}
   .touchUi #cityChat.writing #quickChat:not([hidden]){padding-bottom:4px}
   .touchUi #quickChat button{min-height:34px}
   .touchUi #roomList{top:calc(var(--top) + 132px)}
