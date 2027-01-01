@@ -2,6 +2,8 @@
 
 С 1 января 2027 года игра отправляет события в Cloudflare Workers Analytics Engine: в PostHog кончился месячный лимит. Переключатель — `sinks` в `src/telemetryDelivery.ts`, PostHog можно включить обратно там же. Разделы с HogQL ниже годятся только для старых данных в PostHog. Открытые до переключения вкладки шлют события в PostHog, пока их не перезагрузят.
 
+Главные числа без командной строки — на странице [/zp-kpi](https://www.vltansky.com/zp-kpi/) для администраторов ([устройство](../relay/README.md#показники-для-адмінів)).
+
 ## Запросы к Cloudflare
 
 Нужны `CLOUDFLARE_ACCOUNT_ID` и `CLOUDFLARE_API_TOKEN` с правом Account › Account Analytics › Read. Скрипт читает их только из окружения.

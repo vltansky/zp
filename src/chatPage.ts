@@ -1,3 +1,4 @@
+import {admitAdmin} from '../src/adminGate.ts'
 import {addWords,english,locale,tr} from '../src/i18n.ts'
 import {blockedChat,sharesContact} from '../src/chatFilter.ts'
 import {markRole,players,shownName} from '../src/cityHud.ts'
@@ -479,47 +480,5 @@ async function words(){
 }
 await words()
 
-const back='/zp-chat'
-function loginUrl(provider?:string){
-  const q=new URLSearchParams({returnToUrl:back})
-  if(provider)q.set('idp',provider)
-  return '/api/auth/login?'+q
-}
-
-function gate(kind:'wait'|'guest'|'member'|'error'){
-  const signed=kind==='member'
-  app.innerHTML=`<section id="gate">
-    <b>${tr('Чат міста')}</b>
-    <p>${kind==='wait'?tr('Перевіряємо вхід…'):signed?tr('Цей обліковий запис не має доступу до чату.'):kind==='error'?tr('Не вдалося перевірити вхід.'):tr('Чат міста лише для адміністраторів.')}</p>
-    ${kind==='guest'||kind==='error'?`<div class="gateActions">
-      <a href="${loginUrl('google')}">${tr('Увійти через Google')}</a>
-      <a href="${loginUrl('facebook')}">${tr('Увійти через Facebook')}</a>
-      <form action="/api/auth/login" method="post">
-        <input type="hidden" name="returnToUrl" value="${back}">
-        <input name="email" type="email" autocomplete="username" required placeholder="${tr('Електронна пошта')}" aria-label="${tr('Електронна пошта')}">
-        <input name="password" type="password" autocomplete="current-password" required placeholder="${tr('Пароль')}" aria-label="${tr('Пароль')}">
-        <button type="submit">${tr('Увійти')}</button>
-      </form>
-    </div>`:''}
-    ${signed?`<a class="gateOut" href="/api/auth/logout?returnToUrl=${encodeURIComponent(back)}">${tr('Вийти з облікового запису')}</a>`:''}
-    <a class="gatePlay" href="/zp/">${tr('Грати')}</a>
-  </section>`
-}
-
-async function admit(){
-  gate('wait')
-  try{
-    const reply=await fetch('/api/zp/account/session',{credentials:'same-origin',cache:'no-store'})
-    if(!reply.ok)throw new Error('session')
-    const session=await reply.json() as {member?:string|null,role?:string}
-    if(session.member&&session.role==='admin'){
-      allowed=true
-      startChat()
-      return
-    }
-    gate(session.member?'member':'guest')
-  }catch{
-    gate('error')
-  }
-}
-void admit()
+void admitAdmin(app,{title:tr('Чат міста'),back:'/zp-chat',guest:tr('Чат міста лише для адміністраторів.'),
+  denied:tr('Цей обліковий запис не має доступу до чату.')},()=>{allowed=true;startChat()})

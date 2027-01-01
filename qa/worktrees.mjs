@@ -10,7 +10,7 @@ import {join,sep} from 'node:path'
 // Ignored files that a command builds again. `git worktree remove` deletes
 // every ignored file without a word, so any other one keeps the worktree:
 // references/ holds photos that exist nowhere else.
-const rebuilt=/^(node_modules|dist|chat-dist|\.wix|\.wrangler|\.vite|\.cache|\.qa-baseline|\.DS_Store)(\/|$)|(^|\/)(__pycache__|\.DS_Store|node_modules|\.wrangler)(\/|$)|\.(pyc|tsbuildinfo|log)$/
+const rebuilt=/^(node_modules|dist|chat-dist|kpi-dist|\.wix|\.wrangler|\.vite|\.cache|\.qa-baseline|\.DS_Store)(\/|$)|(^|\/)(__pycache__|\.DS_Store|node_modules|\.wrangler)(\/|$)|\.(pyc|tsbuildinfo|log)$/
 
 const git=(dir,...args)=>execFileSync('git',['-C',dir,...args],{encoding:'utf8',maxBuffer:1<<28,stdio:['ignore','pipe','pipe'],env:{...process.env,GIT_OPTIONAL_LOCKS:'0'}})
 const real=path=>{try{return realpathSync(path)}catch{return path}}
