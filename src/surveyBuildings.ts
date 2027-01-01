@@ -9,11 +9,12 @@ import type {Building,Place,Point} from './types.ts'
 // Counts may still drive the model when only a partial view exists.
 // Keep this distinction and the dates in sync with qa/seen/.
 // The model gets these storey counts from other inputs.
-const observedFloors=new Map([...countedFloors,[311086360,5] as const,[154244035,12] as const,[154244046,12] as const,[60905855,5] as const,[164041840,3] as const,[195056869,3] as const,[195056695,5] as const,[161851491,5] as const,[112787644,9] as const])
+const observedFloors=new Map([...countedFloors,[353915984,1] as const,[311086360,5] as const,[154244035,12] as const,[154244046,12] as const,[60905855,5] as const,[164041840,3] as const,[195056869,3] as const,[195056695,5] as const,[161851491,5] as const,[112787644,9] as const])
 // Text records and the undated Motorobudivnykiv photo date the lookup, not a photograph.
 const series=new Set(borodynskyiPanels)
 const records=new Set([...series,...kosmosWalls.map(([id])=>id),311086360,154244035,154244046,530772047,311086423,1384451691,191695960,476437856,355061496,115330946,115330947,115330955,117092384,117092411,163207059,161851491])
 const recordsJan2027=new Set([311086234,311086429,311086621])
+const yearOnly2011=new Set([475603812,214149935,353915984])
 const yearOnly2016=new Set([311086312,311086478,311086590,311086507,311086344,445049845,112787644,476437850,476437853,476437854,476437852,293586308])
 const estimates=new Map([
   [530772047,tr('Поверховість узято для всього будинку до поділу на секції.')],
@@ -33,7 +34,7 @@ const walls:Record<BlockWall,string>={brick:tr('Цегла'),panel:tr('Пане�
 export function observations(way:number){
   const wall=series.has(way)?'panel':photographedWall.get(way),levels=observedFloors.get(way)
   return {wall,levels:hidden.has(way)?null:levels,uncertain:estimates.has(way),
-    captured:recordsJan2027.has(way)?'2027-01':records.has(way)?'2026-12':yearOnly2016.has(way)?'2016':way===98942005?'2021-09':way===475603812?'2011':'2016-08'}
+    captured:recordsJan2027.has(way)?'2027-01':records.has(way)?'2026-12':yearOnly2016.has(way)?'2016':way===98942005?'2021-09':yearOnly2011.has(way)?'2011':'2016-08'}
 }
 
 export function surveyHouses(buildings:Building[],index:Pick<AddressData,'streets'|'addresses'>){

@@ -1,0 +1,16 @@
+{
+ "batch": "pryvokzalna-7",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "https://yandex.com/maps/?l=stv%2Csta&ll=35.174559%2C47.789261&panorama%5Bdirection%5D=336.000000%2C10.000000&panorama%5Bfull%5D=true&panorama%5Bpoint%5D=35.174487%2C47.789117&z=18",
+ "rights": "Panorama, measurements only. No image copied.",
+ "captured": "2011",
+ "items": [
+  {"way":214149935,"fact":"levels","value":9,"note":"Дев’ять рядів вікон без верхньої технічної смуги."},
+  {"way":214149935,"fact":"wall","value":null,"note":"За облицюванням матеріал стіни не видно."},
+  {"way":214149935,"fact":"entrances","value":null,"note":"Зворотного боку не видно."},
+  {"way":353915984,"fact":"levels","value":1,"note":"Один ряд вікон на схід від гуртожитку."},
+  {"way":353915984,"fact":"wall","value":null,"note":"За облицюванням матеріал стіни не видно."},
+  {"way":353915984,"fact":"entrances","value":null,"note":"Зворотного боку не видно."}
+ ]
+}

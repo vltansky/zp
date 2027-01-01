@@ -65,3 +65,13 @@ test('the flight over Pavlokichkaska 31 identifies the nine-storey slab',()=>{
   assert.equal(roofs[0].number,'31')
   assert.equal(buildingStyle(roofs[0]).levels,9)
 })
+
+test('Pryvokzalna 7 rises above the single-storey hall to its east',()=>{
+  const {buildings}=read()
+  applyFloorGuesses(buildings)
+  const dorm=buildings.find(b=>b.id===214149935)!
+  const hall=buildings.find(b=>b.id===353915984)!
+  assert.equal(dorm.number,'7')
+  assert.equal(buildingStyle(dorm).levels,9)
+  assert.equal(buildingStyle(hall).levels,1)
+})
