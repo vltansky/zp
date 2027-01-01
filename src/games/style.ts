@@ -176,11 +176,22 @@ export const style=`
 #gameDesk .lapStart span{flex:1}
 #gameDesk .lapStart small{display:block;color:#b9d6dc}
 #gameDesk .lapStart svg{width:38px;height:38px;color:#66f5fa;stroke-width:3}
+#gameDesk .meetStart{background:#3a2412;border-color:#ffb25c69;margin-top:10px}
+#gameDesk .meetStart:hover{background:#4b3019}
+#gameDesk .meetStart small{color:#e6cbb0}
+#gameDesk .meetStart svg{color:#ffb25c}
+#gameDesk .track path{fill:none;stroke:currentColor}
 .trial #gameHud{--accent:#66f5fa}
 .trial #gameHud .restart{width:auto;padding-inline:6px;font-size:.85em;color:var(--accent)}
 .trial #gameHud .meters>div:nth-child(2):not(.low) b{color:#81ffb6}
 .trial #gameHud .meters>div{display:flex;flex-direction:column;gap:0}
 .trial #gameHud .meters i{display:none}
+.meet #gameHud{--accent:#ffb25c;background:#15120eed!important}
+.meet :is(#fireworkHint,#fireworkStatus),.touchUi.meet #photoHud{display:none!important}
+.trial.meet #gameHud .meters>div:first-child i{display:block;width:100%}
+/* The meet starts without a card, so its tip stays. It keeps clear of the buttons under the menu. */
+.touchUi.meet #gameHud{padding:7px 10px 8px}
+.touchUi.gaming.trial.meet #gameTip{display:block;max-width:calc(100vw - 150px)}
 .trial #gameHud .meters b{font-size:1rem}
 .touchUi.trial #gameHud .restart{font-size:1.45rem;width:48px}
 @media(max-width:540px){.trial #gameHud .meters b{font-size:.8rem}.trial #gameHud .line{font-size:.9rem}.trial #gameHud .top{gap:4px}}

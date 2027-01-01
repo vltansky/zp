@@ -1,4 +1,4 @@
-import {isDrive,type Edge,type World} from './geography.ts'
+import {inside,isDrive,type Edge,type World} from './geography.ts'
 import {damName} from './damba.ts'
 import {lampSite} from './trolleySupports.ts'
 import type {Batch} from './street.ts'
@@ -13,7 +13,14 @@ interface Lamp {x:number;z:number;nx:number;nz:number;used?:boolean}
 export function* roadsideLights({a,b,r,start,len}:Edge):Generator<Lamp>{
   const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,o=r.w/2+2.3
   for(let d=Math.ceil(start/39)*39;d<start+len;d+=39){
-    const x=a[0]+dx*(d-start)-dz*o,z=a[1]+dz*(d-start)+dx*o
+    let x=a[0]+dx*(d-start)-dz*o,z=a[1]+dz*(d-start)+dx*o
+    // Cars use the whole open lot, so its lights stand just past the edge.
+    // Cells see a road up to 20 m away: a farther post would not be drawn,
+    // so one that cannot reach the edge is left out.
+    if(r.open){
+      for(let k=0;k<14&&inside(x,z,r.open);k+=.5){x-=dz*.5;z+=dx*.5}
+      if(inside(x,z,r.open))continue
+    }
     if((r.id===31960621||r.id===36577543)&&Math.hypot(x,z+156)<138)continue
     yield {x,z,nx:dz,nz:-dx}
   }

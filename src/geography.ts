@@ -176,8 +176,8 @@ import {profiles} from './profiles.ts'
 import type {Area,Building,City,Elevation,Item,Point,Road} from './types.ts'
 import {size,key} from './grid.ts'
 export {size,key}
-import {clamp,distance,random,nearest,distSegSq,within,inside,onDeck,inArea,waterRings,isRail,isDrive,type Deck} from './planar.ts'
-export {clamp,distance,random,nearest,distSegSq,within,inside,onDeck,inArea,isRail,isDrive,type Deck}
+import {clamp,distance,random,nearest,distSegSq,within,inside,onDeck,inArea,waterRings,isRail,isDrive,kerbless,type Deck} from './planar.ts'
+export {clamp,distance,random,nearest,distSegSq,within,inside,onDeck,inArea,isRail,isDrive,kerbless,type Deck}
 // street.ts reaches the lime rule here, under its import ceiling.
 export {limed} from './doorPlan.ts'
 function segmentsCross([ax,az]:Point,[bx,bz]:Point,[cx,cz]:Point,[dx,dz]:Point){

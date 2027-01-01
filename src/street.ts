@@ -718,7 +718,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
       }
     }
 
-    if(lod<2&&isDrive(r)&&!r.bridge&&r.w>=5.4&&!looseRoad(r)){
+    if(lod<2&&isDrive(r)&&!r.open&&!r.bridge&&r.w>=5.4&&!looseRoad(r)){
       const major=r.w>7,curb=r.w/2+.11,parkable=allowsKerbParking(r)
       const blocked=(x:number,z:number)=>!inside(x,z)||c.edges.some(o=>o.r!==r&&isDrive(o.r)&&distance(nearest(x,z,o.a,o.b),[x,z])<o.r.w*.5+.55)
       const cut=(x:number,z:number)=>c.crossings.some(cross=>inCrossing(cross,x,z,.84))||crossingCut(links,x,z)||railCrossingCut(c,r,x,z)

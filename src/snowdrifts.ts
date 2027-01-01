@@ -2,7 +2,7 @@ import * as T from 'three'
 import {device} from './deviceProfile.ts'
 import {inCrossing} from './crossings.ts'
 import {footPaths,publicPath,type FootEdge} from './footPaths.ts'
-import {distance,distSegSq,isDrive,isRail,key,size,type Edge,type World} from './geography.ts'
+import {distance,distSegSq,inArea,isDrive,isRail,key,size,type Edge,type World} from './geography.ts'
 import {kerbRun} from './kerbRun.ts'
 import {terrainStep,terrainY} from './lawnField.ts'
 import {frame,kioskSize} from './mapDetail.ts'
@@ -170,6 +170,8 @@ export function snowdrifts(world:World,taken:(x:number,z:number,r:number)=>boole
     const paths=nearby.filter(e=>e!==own&&!(own&&e.chain?.includes(own as FootEdge))&&
       distSegSq(mid[0],mid[1],e.a,e.b)<(far+16)**2)
     return (x,z,half)=>{
+      // Cars slide all over this lot, so the plough leaves no bank across it.
+      if(world.near(x,z).pavedLots?.some(a=>a.parking?.circles&&inArea(x,z,a)))return false
       for(const e of paths)if(distSegSq(x,z,e.a,e.b)<=(Math.min(.95,e.r.w/2)+half)**2)return false
       const c=world.near(x,z)
       for(const e of c.edges){

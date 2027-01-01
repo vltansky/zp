@@ -1,4 +1,4 @@
-import {distance,inArea,isDrive,isRail,nearest,random,size,type Cell,type Edge,type World} from './geography.ts'
+import {distance,inArea,isDrive,isRail,kerbless,nearest,random,size,type Cell,type Edge,type World} from './geography.ts'
 import {typed} from './doorPlan.ts'
 import {nearStem} from './stemClearance.ts'
 import type {Building,Point} from './types.ts'
@@ -17,7 +17,7 @@ const measuredReach=35
 const reserved=new Set(['parking','pitch','playground','water','flowerbed','sand','construction','garages'])
 const plans=new WeakMap<World,{paths:Desire[],candidates:Candidate[]}>()
 
-const pavement=(e:Edge)=>!isRail(e.r)&&!e.r.bridge&&e.r.type!=='steps'&&e.r.type!=='service'&&e.r.type!=='track'
+const pavement=(e:Edge)=>!isRail(e.r)&&!e.r.bridge&&e.r.type!=='steps'&&!kerbless(e.r)&&e.r.type!=='track'
 const node=([x,z]:Point)=>`${x.toFixed(1)},${z.toFixed(1)}`
 function around(w:World,[x,z]:Point,r=1){
   const out:Cell[]=[]

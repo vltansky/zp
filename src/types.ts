@@ -13,6 +13,8 @@ export interface Road {
   sidewalk?:'left'|'right'|'both'|'no'
   widthTagged?:boolean
   gauge?:number;tramPower?:string;yard?:boolean
+  // Outline of the open lot it runs across: traffic follows it, but it has no kerb, pavement, lines or poles there.
+  open?:Point[]
   id:number;p:Point[];type:string;name?:string;w:number;bridge?:boolean;lanes?:number;surface?:string;oneway?:boolean;trolley?:'forward'|'backward'|'both'}
 export interface Area {gradedChannel?:boolean;woodedShore?:boolean;id?:number;use?:'platform'|'footway'|'forecourt';surface?:string;parking?:Lot;type:string;p:Point[]; holes?:Point[][]}
 export interface StopFeatures {shelter?:boolean;bench?:boolean;bin?:boolean;trolleybus?:boolean;lit?:boolean;surface?:string;board?:'timetable'|'realtime'|'no'}
