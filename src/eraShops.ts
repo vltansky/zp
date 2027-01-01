@@ -42,10 +42,11 @@ renamed.set('w112577418','BILLA')
 // Verkhnia 7. Bank in 2016, anonymised under docs/no-russian-content.md.
 renamed.set('n1290307740','Банк')
 // Summer 2016 outline histories in docs/retail-footprints.md. One of
-// the three supermarkets had already changed hands by the winter cutoff.
+// these supermarkets had already changed hands by the winter cutoff.
 renamed.set('w113194755','Сільпо')
 renamed.set('w119505544','Сільпо')
 renamed.set('w119895677','Сільпо')
+renamed.set('w354412744','Сільпо')
 renamed.set('w112565554','Чайка')
 renamed.set('w154736072','Альпина')
 renamed.set('w375539801','СемьЯ')

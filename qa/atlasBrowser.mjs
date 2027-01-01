@@ -24,7 +24,10 @@ await withBrowser(async browser=>{
       Object.assign(a,{cx,cz,zoom})
       const ctx=c.getContext('2d'),original=ctx.fillText,labels=[]
       ctx.fillText=function(text,...args){labels.push(text);return original.call(this,text,...args)}
-      try{a.render()}finally{ctx.fillText=original}
+      // Discovery names are cached on small canvases and copied with drawImage.
+      const draw=a.sprites.draw
+      a.sprites.draw=function(g,text,...args){labels.push(text);return draw.call(this,g,text,...args)}
+      try{a.render()}finally{ctx.fillText=original;a.sprites.draw=draw}
       return labels
     },{cx,cz,zoom})
     const shot=name=>page.screenshot({path:resolve(output,phase+'-'+name+'.png')})
@@ -34,8 +37,8 @@ await withBrowser(async browser=>{
     })
     const dense=mobile?await frame(1435,580,1.24):await frame(1460,685,1.24)
     if(phase==='after'){
-      assert.ok(dense.includes('Фонтан життя'))
-      assert.ok(dense.includes('Нова Пошта №27'))
+      assert.ok(dense.includes('Фонтан життя'),JSON.stringify(dense))
+      assert.ok(dense.includes('Нова Пошта №27'),JSON.stringify(dense))
     }
     await shot(mobile?'mobile':'dense')
     if(!mobile){
@@ -80,6 +83,17 @@ await withBrowser(async browser=>{
     if(mobile)await canvas.tap({position:clicked})
     else await canvas.click({position:clicked})
     assert.equal(await page.evaluate(()=>sim.ui.atlas.selection.id),'dovzhenko')
+    const news=page.locator('#mapNews')
+    await news.click()
+    assert.equal(await news.getAttribute('aria-pressed'),'true')
+    await page.locator('#newsPanel select').selectOption('0')
+    await page.locator('.newsItem').first().click()
+    assert.ok(await page.locator('.newsGo').isVisible())
+    assert.equal(await page.locator('#newsPanel img').count(),0)
+    await page.locator('#newsPanel select').selectOption('1')
+    assert.equal(await page.locator('.newsGo').count(),0)
+    await news.click()
+    assert.ok(await page.locator('#mapGroup').isVisible())
     if(!mobile){
       await page.keyboard.press('Escape')
       await page.locator('#places').waitFor({state:'hidden'})

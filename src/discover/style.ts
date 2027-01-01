@@ -1,17 +1,10 @@
 // Loaded with the discoveries. Colours are the tokens of game.css.
 export const style=`
-#found{position:absolute;left:50%;translate:-50% 0;top:max(var(--pad),var(--matchday-below,0px));max-width:min(320px,60vw);min-height:0;justify-content:flex-start;gap:11px;padding:9px 15px 10px 12px;border:1px solid var(--line);border-radius:16px;background:var(--panel);text-align:left;box-shadow:0 2px 12px #0005}
-#ui:has(#goal:not([hidden]),#fireworkStatus:not([hidden])) #found{top:max(calc(var(--pad) + 54px),var(--matchday-below,0px))}
-#ui:has(#goal:not([hidden])):has(:is(#fairHint,#release)) #found{top:calc(var(--pad) + 140px)}
-@media(max-width:900px){#found{top:calc(var(--pad) + 54px)}}
+#found{max-width:min(320px,60vw);min-height:0;justify-content:flex-start;gap:11px;padding:9px 15px 10px 12px;border:1px solid var(--line);border-radius:16px;background:var(--panel);text-align:left;box-shadow:0 2px 12px #0005}
 #found[hidden]{display:none}
 #found svg{flex:none;width:22px;height:22px;color:var(--accent)}
 #found small{display:block;color:var(--muted);font-size:.78rem;font-variant-numeric:tabular-nums}
 #found b{font-weight:640;line-height:1.25}
-.touchUi #ui #found{top:calc(var(--top) + 142px);width:max-content;max-width:min(340px,92vw)}
-.touchUi #ui:has(#goal:not([hidden])) #found{top:calc(var(--top) + 158px)}
-.touchUi #ui:has(#phoneFeed:not(:empty)) #found{top:calc(var(--top) + 240px)}
-body:is(.clean,.photograph,.gaming,.learning) #found,body:has(dialog[open]) #found{visibility:hidden}
 #foundSaid{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #finds{width:min(560px,95vw);max-height:88dvh;border-radius:16px}
 #finds[open]{display:flex;flex-direction:column}

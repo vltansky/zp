@@ -32,7 +32,8 @@ export function playClock(){
   return {
     input(now:number){input=now},
     tick(dt:number,now:number,visible:boolean){if(visible&&now-input<60000)seconds+=dt},
-    due:()=>seconds>=report,
+    retry(dt:number){seconds+=dt},
+    due:(limit=report)=>seconds>=Math.min(report,limit),
     take(){const all=Math.round(seconds);seconds=0;return all},
   }
 }
@@ -41,26 +42,26 @@ function gamepadUsed(){
   try{return navigator.getGamepads().some(pad=>pad&&(pad.buttons.some(b=>b.pressed)||pad.axes.some(a=>Math.abs(a)>.3)))}catch{return false}
 }
 
-let counting=false
-/** Reports play time of an invited member while the page is open. */
-export function countPlay(send:(seconds:number)=>Promise<{done:boolean}>){
-  if(counting)return
-  counting=true
+/** Keep one clock per signed-in tab, including when the account dialog reopens. */
+export function countPlay(send:(seconds:number)=>Promise<void>,active:()=>boolean,limit:()=>number){
   const clock=playClock(),stop=new AbortController()
   const input=()=>clock.input(performance.now())
   for(const type of ['keydown','pointerdown','pointermove','touchmove'])window.addEventListener(type,input,{passive:true,signal:stop.signal})
+  let pending=Promise.resolve()
   function flush(){
     const seconds=clock.take()
-    if(seconds)send(seconds).then(({done})=>{
-      if(!done)return
-      stop.abort()
-      clearInterval(timer)
-    },error=>console.warn('Play time report:',error))
+    if(seconds)pending=pending.then(()=>send(seconds)).catch(error=>{
+      clock.retry(seconds)
+      console.warn('Play time report:',error)
+    })
+    return pending
   }
   const timer=setInterval(()=>{
     if(gamepadUsed())input()
-    clock.tick(5,performance.now(),!document.hidden)
-    if(clock.due())flush()
+    clock.tick(5,performance.now(),!document.hidden&&active())
+    if(clock.due(limit()))void flush()
   },5000)
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()},{signal:stop.signal})
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)void flush()},{signal:stop.signal})
+  window.addEventListener('pagehide',()=>void flush(),{signal:stop.signal})
+  return {flush,stop(){stop.abort();clearInterval(timer)}}
 }

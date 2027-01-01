@@ -1,3 +1,4 @@
+// Own process: the mock document loads the winter season into the shared lighting and driving modules.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'

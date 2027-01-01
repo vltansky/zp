@@ -54,6 +54,7 @@ export const panoramaShops:PhotographedShop[]=[
   {building:92417267,from:4,to:5,at:25.3,name:'Освіта',retail:'books',fascia:{width:4.6,tone:0x2f5f9b}},
   {building:92417267,from:8,to:9,at:56.6,name:'Unison Bank',retail:'bank',fascia:{width:5,tone:0x36506e}},
   {building:92417267,from:8,to:9,at:51,name:'Pietro Filipi',retail:'clothes',fascia:{width:5,tone:0x2a2725}},
+  {building:47497960,from:0,to:5,at:54,name:'ALIBI',retail:'clothes',fascia:{width:2.4,tone:0x282222}},
   {building:114432057,from:1,to:2,at:60.5,name:'Велоцентр',retail:'bicycle',fascia:{width:3.6,tone:0xb92b2b}},
   {building:164367169,from:1,to:2,at:44.4,name:'Аптека низьких цін',retail:'pharmacy',fascia:{width:11.6,tone:0xebaf19,design:'lowPrices153'}},
   {building:164367169,from:1,to:2,at:12.4,name:'Кулинария',retail:'deli',fascia:{width:5.8,tone:0xe3bd35}},

@@ -101,7 +101,7 @@ export function signals(source,{repo='vltansky/zp'}={}){
 export const speaker=(item,repo)=>{
   const login=item.user?.login
   return login===repo.split('/')[0]&&item.author_association==='OWNER'?((item.body??'').match(footer)?'agent on the owner account':'owner'):
-    login==='github-actions[bot]'?'player, filed by sync':'stranger'
+    login==='github-actions[bot]'?(item.labels??[]).some(l=>(l.name??l)==='live-monitor')?'hourly monitor':'player, filed by sync':'stranger'
 }
 
 export const fingerprint=(issue,comments)=>createHash('sha256')

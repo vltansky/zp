@@ -34,30 +34,68 @@ export async function makePhoto(files) {
     channels:3,background:'#fff'}}).composite(shots))
 }
 
-export function addChange(text, dir = 'changes', photo) {
+let city
+export function changePoints({building=[],place=[],at=[]}) {
+  if (!building.length && !place.length && !at.length) return []
+  city ??= JSON.parse(readFileSync(new URL('./data/city.json',import.meta.url),'utf8'))
+  const points = [
+    ...building.map(id => {
+      const ring = city.buildings.find(b => String(b.id) === id)?.p
+      if (!ring) throw new Error('Unknown building: ' + id)
+      return [0,1].map(axis => Math.round(ring.reduce((sum,p) => sum+p[axis],0)/ring.length*100)/100)
+    }),
+    ...place.map(id => {
+      const spot = city.places.find(p => p.id === id)
+      if (!spot) throw new Error('Unknown place: ' + id)
+      return spot.p
+    }),
+    ...at.map(pair => pair.split(',').map(n => n.trim() ? Number(n) : NaN))
+  ]
+  const [l,t,r,b] = city.bounds
+  for (const p of points) {
+    if (p.length !== 2 || !(p[0]>=l && p[0]<=r && p[1]>=t && p[1]<=b))
+      throw new Error('Expected city coordinates x,z: ' + p)
+  }
+  return [...new Map(points.map(p => [String(p),p])).values()]
+}
+
+export function addChange(text, dir = 'changes', photo, locations = {}) {
+  const points = changePoints(locations)
   const message = summary(text)
   // Date the change in game-local time even when agents run in different zones.
   const date = new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/Kyiv'}).format(new Date())
   mkdirSync(dir, {recursive:true})
   const path = join(dir, date + '-' + randomUUID() + '.md')
   writeFileSync(path, '- ' + message + '\n', {flag:'wx'})
+  if (points.length) writeFileSync(path.replace(/md$/,'json'),JSON.stringify(points)+'\n',{flag:'wx'})
   if (photo) writeFileSync(path.replace(/md$/,'jpg'), photo, {flag:'wx'})
   return path
 }
 
 if (import.meta.main) {
-  const {values:{photo,before,after},positionals} = parseArgs({allowPositionals:true,
-    options:{photo:{type:'string'},before:{type:'string'},after:{type:'string'}}})
+  const {values:{photo,before,after,...locations},positionals} = parseArgs({allowPositionals:true,
+    options:{building:{type:'string',multiple:true},place:{type:'string',multiple:true},at:{type:'string',multiple:true},photo:{type:'string'},before:{type:'string'},after:{type:'string'}}})
   if (!before !== !after || photo && before) throw new Error('Pass --before and --after together, or --photo alone')
   const files = photo ? [photo] : before ? [before,after] : []
-  console.log(addChange(positionals.join(' '),'changes',files.length ? await makePhoto(files) : undefined))
+  console.log(addChange(positionals.join(' '),'changes',files.length ? await makePhoto(files) : undefined,locations))
 }
 
 export function readChanges(dir = 'changes') {
   // UUID breaks same-day ties reproducibly across shallow checkouts and local builds.
   const names = readdirSync(dir).filter(name => !name.startsWith('.'))
   const photos = new Set(names.filter(name => name.endsWith('.jpg')))
-  const entries = names.filter(name => !photos.has(name)).sort().reverse().map(name => {
+  const locations = new Map()
+  const json = name => JSON.parse(readFileSync(join(dir,name),'utf8'))
+  for (const name of names.filter(name => name.endsWith('.json'))) {
+    const rows = name==='locations.json' ? json(name) : {[name.slice(0,-5)]:json(name)}
+    for (const [key,points] of Object.entries(rows)) {
+      if (locations.has(key) || !Array.isArray(points) || !points.length ||
+          points.some(p => !Array.isArray(p) || p.length!==2 || !p.every(Number.isFinite)))
+        throw new Error('Invalid map locations: '+key)
+      locations.set(key,points)
+    }
+  }
+  const entries = names.filter(name => !photos.has(name) && !name.endsWith('.json')).sort().reverse().map(name => {
     const match = filename.exec(name)
     if (match?.[3] !== 'md' || !Number.isFinite(Date.parse(match[1])) ||
         new Date(match[1]).toISOString().slice(0,10) !== match[1])
@@ -65,9 +103,15 @@ export function readChanges(dir = 'changes') {
     const line = readFileSync(join(dir,name),'utf8').trimEnd()
     if (!/^- \S[^\r\n]*$/.test(line)) throw new Error('Expected one Markdown bullet in ' + name)
     const entry = {date:match[1], id:match[2], text:line.slice(2)}
+    const key = name.slice(0,-3)
+    if (locations.has(key)) {
+      entry.points = locations.get(key)
+      locations.delete(key)
+    }
     if (photos.delete(name.replace(/md$/,'jpg'))) entry.photo = '/zp/changelog/' + entry.id + '.jpg'
     return entry
   })
+  if (locations.size) throw new Error('Location without a changelog entry: '+[...locations.keys()][0])
   if (photos.size) throw new Error('Photo without a changelog entry: ' + [...photos].join(', '))
   return entries
 }
@@ -101,9 +145,13 @@ img{display:block;width:100%;height:auto;aspect-ratio:auto 8/9;margin:12px 0 24p
 <main><h1>Що нового</h1>${sections.join('')}</main></html>`
 }
 
+export function mapChanges(entries = readChanges()) {
+  return entries.filter(entry => entry.points)
+}
+
 function assets() {
   const entries = readChanges()
-  return new Map([['changelog.json', JSON.stringify(entries)], ['changelog/index.html', render(entries)],
+  return new Map([['changelog/map.json',JSON.stringify(mapChanges(entries))],['changelog.json', JSON.stringify(entries)], ['changelog/index.html', render(entries)],
     ...entries.filter(entry => entry.photo).map(entry => ['changelog/' + entry.id + '.jpg', photoFile(entry)])])
 }
 
@@ -116,9 +164,13 @@ export const changelog = {
     // Serve fresh fragments before Vite's SPA fallback routes these URLs to the game.
     server.middlewares.use((req,res,next) => {
       const path = req.url.split('?')[0]
-      if (!/^\/zp\/changelog(?:\.json|\/?|\/index\.html|\/[\w-]+\.jpg)$/.test(path)) return next()
+      if (!/^\/zp\/changelog(?:\.json|\/?|\/index\.html|\/map\.json|\/[\w-]+\.jpg)$/.test(path)) return next()
       const name = /\.(?:json|jpg)$/.test(path) ? path.slice('/zp/'.length) : 'changelog/index.html'
-      const body = assets().get(name)
+      const entries = readChanges()
+      const photo = entries.find(entry => entry.photo==='/zp/'+name)
+      const body = name==='changelog/map.json' ? JSON.stringify(mapChanges(entries)) :
+        name==='changelog.json' ? JSON.stringify(entries) :
+        name==='changelog/index.html' ? render(entries) : photo && photoFile(photo)
       if (!body) return next()
       res.setHeader('Content-Type', name.endsWith('.jpg') ? 'image/jpeg' :
         (name.endsWith('.json') ? 'application/json' : 'text/html') + '; charset=utf-8')

@@ -1,4 +1,16 @@
 export default {
+  'Матч':'Match',
+  'Старт':'Start',
+  'Шахтар – Таврія':'Shakhtar – Tavriya',
+  'Матч на Славутич-Арені':'Match at Slavutych Arena',
+  'Гравці разом: ':'Players together: ',
+  'Гурт гравців':'A group of players',
+  'Зараз у місті':'In the city now',
+  'Дорога':'Show way',
+  'ви на місці':'you are there',
+  'за ':'in ',
+  'ще ':'+',
+  'Матч почався':'The match has started',
   // discover/
   'Історія':'History',
   'Архітектура':'Architecture',

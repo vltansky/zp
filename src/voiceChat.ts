@@ -1,4 +1,4 @@
-import {voiceControls} from './voiceControls.ts'
+import {micKey,plainKey,voiceControls} from './voiceControls.ts'
 import {voiceStats} from './voiceStats.ts'
 import {telemetry} from './telemetry.ts'
 import {Quaternion,Vector3,type Camera} from 'three'
@@ -95,7 +95,7 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
     if(!audio)return
     camera.getWorldQuaternion(rotation).invert()
     const time=audio.currentTime
-    let closest:string|undefined,distance=Infinity
+    const voices:{name:string;metres:number}[]=[]
     for(const [name,source] of sources){
       const b=position(name)
       if(!b||source.end<time-.25){
@@ -105,7 +105,7 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
       const p=ui.player
       direction.set(b.x-p.x,b.y-p.y,b.z-p.z).applyQuaternion(rotation)
       const metres=direction.length()
-      if(metres<distance){closest=name;distance=metres}
+      voices.push({name,metres})
       controls.heard(name,performance.now())
       speaking(name,true)
       const {pan,gain}=source
@@ -114,7 +114,7 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
       pan.positionY.setTargetAtTime(direction.y,time,.015)
       pan.positionZ.setTargetAtTime(direction.z,time,.015)
     }
-    controls.active(closest,distance,performance.now())
+    controls.active(voices.sort((a,b)=>a.metres-b.metres),performance.now())
     if(!sources.size){clearInterval(timer);timer=0}
   }
   function play(packet:ArrayBuffer){
@@ -208,9 +208,28 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
       ui.toast(tr('Голосовий чат недоступний'))
     }
   }
-  controls.listen.onclick=()=>{if(subscribed)disable();else start('listen')}
+  controls.listen.onchange=()=>{
+    if(subscribed)disable()
+    else start('listen')
+    // The box follows what really happened.
+    render()
+  }
   controls.dismiss.onclick=disable
   controls.join.onclick=()=>{start('hint')}
+  // A tap of the key switches the microphone, a long press talks while it is held.
+  let held=0
+  window.addEventListener('keydown',e=>{
+    if(!micKey(e)||!plainKey(e)||controls.mic.hidden||ui.paused)return
+    e.preventDefault()
+    held=waiting||stream?0:performance.now()
+    controls.mic.click()
+  })
+  window.addEventListener('keyup',e=>{
+    if(!micKey(e)||!held)return
+    const long=performance.now()-held>450
+    held=0
+    if(long&&(waiting||stream))mute()
+  })
   controls.mic.onclick=async()=>{
     if(waiting||stream)return mute()
     const context=start('talk')
@@ -257,7 +276,7 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
   }
   const visible=()=>!document.hidden&&!ui.paused&&!document.body.dataset.lesson&&
     !document.querySelector('dialog[open],#cityChat.writing,#loading')&&
-    (controls.listen.checkVisibility?.({visibilityProperty:true,opacityProperty:true})??true)
+    (controls.mic.checkVisibility?.({visibilityProperty:true,opacityProperty:true})??true)
   function tick(){
     if(!socket||document.hidden)return
     if(v2&&!ui.paused&&stats){
@@ -267,7 +286,7 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
       if(!data.shown&&visible())data.shown=1
       if(data.seconds%60===0)stats.flush()
     }
-    if(!sources.size&&subscribed)controls.active(undefined,0,performance.now())
+    if(!sources.size&&subscribed)controls.active([],performance.now())
     if(v2&&!subscribed&&!preference&&!watching&&!invited&&!sound.muted&&visible()){
       send('voice:watch')
       watching=true
@@ -289,8 +308,13 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
     }else return false
     return true
   }
+  // Play can precede the welcome, or the socket can open before any gesture.
+  // Only explicit choices persist. Restoring playback never requests capture.
+  let interacted=false
   function restore(){
-    if(socket&&preference==='on'&&!audio&&!document.hidden&&!sound.muted)start('saved')
+    interacted||=navigator.userActivation?.hasBeenActive??false
+    if(!socket||!interacted||preference==='off'||sound.muted||document.hidden||subscribed)return
+    if(!audio||audio.state==='suspended')start(preference==='on'?'saved':'')
   }
   function hide(){
     if(v2&&stats&&(stats.data.seconds||stats.data.attempt))stats.flush()
@@ -299,9 +323,16 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
   document.addEventListener('visibilitychange',()=>{if(document.hidden)hide();else restore()})
   window.addEventListener('pagehide',()=>{if(!document.hidden)hide()})
   window.addEventListener('blur',()=>{if(stream)mute()})
-  document.addEventListener('pointerdown',e=>{
-    if(e.isTrusted&&audio?.state==='suspended'&&preference==='on'&&!controls.listen.contains(e.target as Node))start('saved')
-  },true)
+  function gesture(e:Event){
+    if(!e.isTrusted)return
+    interacted=true
+    // These answer for themselves: playing first would turn their press into the opposite.
+    if(subscribed||preference==='off'||e instanceof KeyboardEvent&&micKey(e)||e.composedPath().some(target=>
+      target===controls.listen.closest('label')||target===controls.listen||target===controls.mic||target===controls.dismiss||target===controls.join))return
+    restore()
+  }
+  document.addEventListener('pointerup',gesture,true)
+  document.addEventListener('keydown',gesture,true)
   return {play,mute,signal,syncMute,connect(ws?:WebSocket,advanced=false,id?:string){
     if(socket)hide()
     clearInterval(clock)

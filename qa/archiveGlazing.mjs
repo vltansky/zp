@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {withBrowser,openGame,settle} from './harness.mjs'
 await withBrowser(async browser=>{
   for(const current of [false,true]){
-    const {page,errors}=await openGame(browser,{file:process.argv[2],query:'qa&reference'+(current?'&mcd=2019':''),hash:'sobornyi-mac-drive',viewport:{width:980,height:680}})
+    const {page,errors}=await openGame(browser,{file:process.argv[2],query:'qa&reference'+(current?'&mcd=2019':''),hash:'sobornyi-mac-drive',viewport:{width:980,height:680},noRaster:true})
     await settle(page,{glazing:false})
     assert.ok(await page.evaluate(()=>Math.hypot(sim.player.x+443,sim.player.z+920)<.01),'drive terrace link did not place camera')
     const report=await page.evaluate(()=>{

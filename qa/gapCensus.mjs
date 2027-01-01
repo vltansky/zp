@@ -4,7 +4,7 @@
 // missing from its table (lock gates, pylons, cemeteries) is never reported.
 // This census starts from the sources instead: every OSM tag value and every
 // place residents named on Wikimapia. A kind is settled only by a line in
-// gapDecisions.json. Anything else is printed and fails the run.
+// qa/gapDecisions/. Anything else is printed and fails the run.
 //
 //   node qa/gapCensus.mjs fetch <scratch dir>            download both sources, about 3 minutes
 //   node qa/gapCensus.mjs <scratch dir> [--top N] [--json]
@@ -16,6 +16,7 @@ import {pathToFileURL} from 'node:url'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {compare,runtime,summarize} from './coverageOsm.mjs'
+import {loadDecisions} from './gapDecisions.mjs'
 
 const root=new URL('../',import.meta.url)
 const read=path=>JSON.parse(readFileSync(new URL(path,root),'utf8'))
@@ -187,7 +188,7 @@ export function unmade(places,proof,decisions,[x0,z0,x1,z1]){
 }
 
 export async function census(dir){
-  const city=read('data/city.json'),decisions=read('qa/gapDecisions.json')
+  const city=read('data/city.json'),decisions=loadDecisions()
   const files=readdirSync(dir),elements=new Map(),places=new Map()
   for(const f of files.filter(f=>f.startsWith('osm-')))
     for(const e of JSON.parse(readFileSync(join(dir,f),'utf8')).elements)elements.set(e.type+e.id,e)

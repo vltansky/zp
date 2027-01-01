@@ -11,7 +11,7 @@ test('worktrees share CPU and browser capacity without blocking unrelated work',
   const dir=mkdtempSync(join(tmpdir(),'zp-schedule-'))
   t.after(()=>rmSync(dir,{force:true,recursive:true}))
   const runner=resolve('qa/schedule.mjs'),env={...process.env,TMPDIR:dir,TEMP:dir,TMP:dir,ZP_DAEMON_IDLE_MS:'2000'}
-  function start(name:string,kind:string,wait='60',code='setInterval(()=>{},1000)'){
+  function start(name:string,kind:string,wait='60',code='setTimeout(()=>{},60000)'){
     const cwd=join(dir,name)
     mkdirSync(cwd,{recursive:true})
     const p=spawn(process.execPath,[runner,kind,'-e',code],{cwd,env:{...env,ZP_WAIT:wait}})
@@ -70,7 +70,7 @@ test('worktrees share CPU and browser capacity without blocking unrelated work',
   guard.p.kill()
   await guard.done
   // exclusive drains dom jobs so timing benchmarks stay quiet.
-  const dom=start('one','dom','60','console.error("dom-ready");setInterval(()=>{},1000)')
+  const dom=start('one','dom','60','console.error("dom-ready");setTimeout(()=>{},60000)')
   await dom.see('dom-ready')
   assert.equal(await start('two','exclusive','0','process.exit(9)').done,75)
   dom.p.kill()
@@ -116,10 +116,10 @@ test('surveys finish a batch, close before yielding and resume in order only und
 test('default admission shares capacity with SQLite worktrees',{timeout:30000},async t=>{
   const dir=mkdtempSync(join(tmpdir(),'zp-mixed-'))
   t.after(()=>rmSync(dir,{force:true,recursive:true}))
-  const env:NodeJS.ProcessEnv={...process.env,TMPDIR:dir,TEMP:dir,TMP:dir,ZP_WAIT:'0',ZP_DAEMON_IDLE_MS:'1000'}
-  for(const key of ['ZP_CPU_LIMIT','ZP_SCHEDULE_SQLITE','ZP_SCHEDULE_GO'])delete env[key]
+  const env:NodeJS.ProcessEnv={...process.env,TMPDIR:dir,TEMP:dir,TMP:dir,ZP_CPU_LIMIT:'1',ZP_WAIT:'0',ZP_DAEMON_IDLE_MS:'1000'}
+  for(const key of ['ZP_SCHEDULE_SQLITE','ZP_SCHEDULE_GO'])delete env[key]
   const runner=resolve('qa/schedule.mjs')
-  const holder=spawn(process.execPath,[runner,'cpu','-e','setInterval(()=>{},1000)'],{
+  const holder=spawn(process.execPath,[runner,'cpu','-e','setTimeout(()=>{},30000)'],{
     env:{...env,ZP_SCHEDULE_SQLITE:'1'},cwd:dir,
   })
   t.after(()=>holder.kill())
@@ -130,4 +130,57 @@ test('default admission shares capacity with SQLite worktrees',{timeout:30000},a
     return
   }
   assert.fail('SQLite worker exited before admission')
+})
+
+test('ZP_CPU_LIMIT=2 runs two cpu jobs concurrently across worktrees while draining for exclusive/measured',{timeout:60000},async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'zp-cpu2-'))
+  t.after(()=>rmSync(dir,{force:true,recursive:true}))
+  const runner=resolve('qa/schedule.mjs')
+  const env:NodeJS.ProcessEnv={...process.env,TMPDIR:dir,TEMP:dir,TMP:dir,ZP_CPU_LIMIT:'2',ZP_DAEMON_IDLE_MS:'2000'}
+  function start(name:string,kind:string,wait='60',code='console.error("child-ready");setTimeout(()=>{},30000)'){
+    const cwd=join(dir,name)
+    mkdirSync(cwd,{recursive:true})
+    const p=spawn(process.execPath,[runner,kind,'-e',code],{cwd,env:{...env,ZP_WAIT:wait}})
+    t.after(()=>{if(p.exitCode===null&&p.signalCode===null)p.kill()})
+    let output=''
+    p.stderr.on('data',s=>output+=s)
+    const done=once(p,'close').then(([code])=>code)
+    async function see(text:string){
+      while(!output.includes(text)){
+        assert.ok(p.exitCode===null&&p.signalCode===null,output)
+        await new Promise(r=>setTimeout(r,20))
+      }
+    }
+    return {p,done,see}
+  }
+  const cpuA=start('tree-a','cpu')
+  const cpuB=start('tree-b','cpu')
+  await Promise.all([cpuA.see('child-ready'),cpuB.see('child-ready')])
+  assert.equal(await start('tree-c','cpu','0','process.exit(9)').done,75)
+  assert.equal(await start('tree-d','exclusive','0','process.exit(9)').done,75)
+  const measured=start('tree-c','measured','60','console.error("measured-ran");process.exit(0)')
+  await measured.see('waiting')
+  // Releasing only one cpu slot must not let measured start while the second is active.
+  cpuA.p.kill()
+  await cpuA.done
+  await new Promise(r=>setTimeout(r,350))
+  assert.equal(measured.p.exitCode,null)
+  const mid=spawnSync(process.execPath,[runner,'status'],{env,encoding:'utf8'})
+  assert.equal(mid.status,0)
+  assert.match(mid.stdout,/running.*tree-b/)
+  assert.match(mid.stdout,/waiting.*measured.*tree-c/)
+  cpuB.p.kill()
+  await cpuB.done
+  await measured.see('measured-ran')
+  assert.equal(await measured.done,0)
+  // Per-worktree tree locks still serialize two builds in one worktree even with a free cpu slot.
+  const buildA=start('tree-a','build')
+  const buildB=start('tree-b','build')
+  await Promise.all([buildA.see('child-ready'),buildB.see('child-ready')])
+  buildB.p.kill()
+  await buildB.done
+  assert.equal(await start('tree-a','build','0','process.exit(9)').done,75)
+  assert.equal(await start('tree-b','build','5','process.exit(0)').done,0)
+  buildA.p.kill()
+  await buildA.done
 })

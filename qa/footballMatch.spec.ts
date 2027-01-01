@@ -1,3 +1,4 @@
+// Own process: installs globalThis.document via installHeadlessDom(), which switches src/season.ts to winter.
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {world,player} from './passageGeometry.mjs'

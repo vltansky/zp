@@ -7,7 +7,7 @@ import {withBrowser,openGame,settle,shot} from './harness.mjs'
 const [out]=process.argv.slice(2)
 await withBrowser(async browser=>{
   // Live traffic (no `reference`), so trams are seeded and move.
-  const {page,errors}=await openGame(browser,{hash:'damba',query:'qa',viewport:{width:640,height:400},console:true,deviceScaleFactor:1})
+  const {page,errors}=await openGame(browser,{hash:'damba',query:'qa',viewport:{width:640,height:400},console:true,deviceScaleFactor:1,noRaster:!out})
   await settle(page,{timeout:600_000,glazing:false})
   await page.waitForFunction(()=>sim.trams.trams.length>0,undefined,{timeout:120_000})
   const first=await page.evaluate(()=>sim.trams.trams.map(t=>({seed:t.seed,metres:t.metres,line:t.line?.ref})))

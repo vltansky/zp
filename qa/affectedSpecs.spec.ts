@@ -42,7 +42,7 @@ test('qa helpers reach the specs that import, run or read them',async()=>{
   })))
   assert.deepEqual(await pick('qa/guardRules.mjs'),{files:['qa/guard.spec.ts'],bench:false})
   assert.ok((await pick('qa/publicInteriors.mjs')).files.includes('qa/exteriorViews.spec.ts'),'run as a child process')
-  const decisions=await pick('qa/gapDecisions.json')
+  const decisions=await pick('qa/gapDecisions/khortytskyi.json')
   assert.ok(decisions.files.includes('qa/gapCensus.spec.ts')&&!decisions.reason)
   assert.equal((await pick('qa/gapAudit.mjs')).bench,true)
 })

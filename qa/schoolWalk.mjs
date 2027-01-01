@@ -8,7 +8,7 @@ assert.ok(folder)
 await mkdir(folder,{recursive:true})
 const report=[]
 await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{file,viewport:{width:1120,height:680},frames:4})
+  const {page,errors}=await openGame(browser,{file,viewport:{width:1120,height:680},frames:4,noRaster:true})
   // Use the built game's route geometry. A stale standalone file must
   // fail instead of replaying doors from the current checkout.
   const routes=await page.evaluate(()=>[...sim.world.doors].flatMap(([building,doors])=>

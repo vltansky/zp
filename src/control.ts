@@ -1,3 +1,4 @@
+import {mapChanges} from './mapChanges.ts'
 import {Gesture,type Move} from './gesture.ts'
 import {afoot} from './pastimes/solid.ts'
 import {homePicker} from './homePicker.ts'
@@ -39,7 +40,7 @@ import {audioGestures} from './audioGestures.ts'
 import type {citySound} from './citySound.ts'
 import type {Vehicle} from './soundScene.ts'
 import {gameClock} from './gameClock.ts'
-import {clusters} from './canopy.ts'
+import {clusters} from './canopyClusters.ts'
 import type {Motorist,Traffic} from './traffic.ts'
 import {radio,sound} from './radio.ts'
 import {radioWheel} from './radioWheel.ts'
@@ -386,6 +387,7 @@ export class Controls{
     <button id="gamesBtn" class="touch" title="${tr('Перегони й завдання')}" aria-label="${tr('Перегони й завдання')}">${icon('star')}</button><button id="find" class="touch" title="${tr('Пошук адреси (/)')}" aria-label="${tr('Пошук адреси (/)')}">${icon('search')}</button>
     <div id="action"><button id="ride" hidden></button><button id="sit" hidden></button><button id="alternate" hidden></button><button id="sip" hidden></button><button id="cheer" hidden></button><button id="puff" hidden></button><button id="stub" hidden></button><button id="viewSeat" hidden aria-label="${tr('Вид із салону')}" title="${tr('Вид із салону')}">${icon('camera')}</button><button id="horn" aria-label="${tr('Сигнал (G)')}" title="${tr('Сигнал (G)')}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h5l6-5v16l-6-5H3zM17 9q3 3 0 6m3-9q5 6 0 12"/></svg></button><button id="transport" title="${tr('Транспорт (V)')}" aria-label="${tr('Вибір транспорту (V)')}" aria-haspopup="dialog">${icon('swap')}<span>${tr('Транспорт')}</span><kbd>V</kbd></button><button id="mode"></button></div>
     <div id="speed" hidden><svg aria-hidden="true" viewBox="0 0 160 128"><path pathLength="100" d="M18.8 113.9A70 70 0 1 1 141.2 113.9"/><path id="dial" pathLength="100" d="M18.8 113.9A70 70 0 1 1 141.2 113.9"/><g id="nitro"><path pathLength="100" d="M29.3 108.1A58 58 0 1 1 130.7 108.1"/><path class="left" pathLength="100" d="M29.3 108.1A58 58 0 1 1 130.7 108.1"/></g></svg><b id="kmh">0</b><small>${tr('км/год')}</small><div><span id="gear" title="${tr('Передача')}">N</span><span id="boost"></span></div></div>
+    <div id="news"></div>
     <button id="radar" title="${tr('Мапа місць (Shift+M)')}" aria-label="${tr('Відкрити мапу міста')}"><canvas id="mini"></canvas><span id="north">${tr('Пн')}</span><kbd>M</kbd></button>
     <div id="hint"></div>
     <button id="goal" title="${tr('Прибрати позначку')}" hidden></button><div id="stoneScore" hidden></div><div id="toast" role="status" hidden></div>
@@ -453,6 +455,7 @@ export class Controls{
     <label>${tr('Музика й радіо')}<input type="checkbox" id="musicSound" checked></label>
     <label>${tr('Звук двигуна')}<input type="checkbox" id="sound" checked></label>
     <label>${tr('Звуки міста')}<input type="checkbox" id="citySound" checked></label>
+    <label hidden>${tr('Голоси гравців поруч')}<input type="checkbox" id="voiceListen"></label>
     <h4>${tr('Чутливість')}</h4>
     <label>${tr('Чутливість')} ${this.touch?tr('огляду'):tr('миші')}<input id="sensitivity" type="range" min="${sensitivity.min}" max="${sensitivity.max}" step=".1" value="${this.sensitivity}"></label>
     <label class="touch">${tr('Чутливість керма')}<input id="steering" type="range" min="${steering.min}" max="${steering.max}" step=".1" value="${this.thumb.sensitivity}"></label>
@@ -527,6 +530,15 @@ export class Controls{
       }
       void ready.then(()=>settle(action),()=>settle(failure))
     }
+    const news=mapChanges(atlas,places,target=>{
+      afterDestination(target,places,()=>{
+        const hit={label:tr('Що нового'),detail:'',target}
+        const spot=arriveAt(player,jump,hit)??arriveAt(player,jump,hit,false)
+        telemetry?.used('map-news',spot?'travel':'blocked')
+        if(!spot){this.toast(tr('Немає вільного місця поруч'));return}
+        this.mode();atlas.goal=undefined;places.close();menu.close()
+      })
+    },()=>cancelArrival(places),action=>telemetry?.used('map-news',action))
     const search=addressPanel(el('ui'),[fireworkPlace,...player.world.city.places],()=>[player.x,player.z],hit=>{
       if(departure.point(hit.target,hit.label)){
         search.dialog.close()
@@ -555,6 +567,7 @@ export class Controls{
       telemetry?.used('open',dlg===search.dialog?'search':dlg===places?'map':dlg===intro.dialog?'welcome':dlg===connect.dialog?'arrival':'settings')
       if(dlg===search.dialog)search.opened()
       if(dlg===places){
+        void news.load()
         this.mapCompany()
         // The rows lead to the nearest things, and the player has moved since.
         if(group.value==='activities'){fillList();select(atlas.selection)}
@@ -1118,6 +1131,7 @@ export class Controls{
       const tap=atlas.point(e)
       // A memory can sit inside a building or on water. Navigation would snap it to a POI.
       if(this.memoryTap){this.memoryTap(tap);return}
+      if(news.tap(tap))return
       const place=atlas.hit(tap)??atlas.sight(tap),caller=atlas.caller(tap),who=atlas.person(tap)
       const p:Point=who?[who.x,who.z]:tap
       if(who?.peer){
@@ -1166,7 +1180,7 @@ export class Controls{
           this.paused=!!document.querySelector('dialog[open]')
           this.last=0
         },{once:true})
-      })
+      },()=>!this.paused&&!document.getElementById('loading')&&!document.querySelector('dialog[open]'))
       el('accountMenu').onclick=()=>openPlayerAccount('menu')
     }
     const rememberCar=()=>{
@@ -1191,7 +1205,13 @@ export class Controls{
       colour.show()
     }
     unlock()
-    watchVip(unlock)
+    watchVip(()=>{
+      if(!player.ride&&locked(carIndex(player))){
+        selectCar(player,model.selectedIndex=0)
+        colour.show()
+      }
+      unlock()
+    })
     model.onchange=()=>{
       if(player.ride||locked(model.selectedIndex))model.selectedIndex=carIndex(player)
       else {

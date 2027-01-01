@@ -34,6 +34,7 @@ export const countedFloors=new Map<number,number>([
   [60905914,3],   // Жуковського, 57
   [164425767,3],  // Олександрівська, 65
   [353766678,3],  // Дніпровська, 45
+  [129559733,1],  // Поштова, 43/15, docs/places/poshtova-43.md
   [353774286,2],  // 73, the hall with the domed turret
   [279454653,5],  // Соборний, 42/24
   [445049845,1],  // Підкова, Павло-Кічкас (docs/places/kichkas-stop.md)

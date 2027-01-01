@@ -93,7 +93,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     return [...bodies].filter(([,b])=>seatAtPose(seats,b)?.table===me.table).map(([name])=>display(name))
   }
   // Where everyone else is, for the maps. The relay covers the whole city.
-  ui.others=()=>[...bodies].map(([name,{x,y,z,yaw,model,hull,ride}])=>({peer:name,name:display(name),x,y,z,yaw,drive:model>=0||!!hull||!!ride}))
+  ui.others=()=>[...bodies].map(([name,{x,y,z,yaw,model,hull,ride,away}])=>({peer:name,away:!!away,name:display(name),x,y,z,yaw,drive:model>=0||!!hull||!!ride}))
   const peers=new Map<string,number>(),roles=new Map<string,Role>(),scores=new Map<string,Score>()
   // A short outage: the timer that ends it, and who was here when it began.
   let gap=0,was='',known:string[]=[]
@@ -306,7 +306,11 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   }
   const chat=cityChat(ui,send,toggle,report,()=>admin.open(),
     ()=>[...peers.keys()].map(name=>({name,label:display(name),me:name===self})))
-  const voice=voiceChat(ui,args[1],bodies,chat.muted,display,actors.speaking,name=>reports&&report(name))
+  const voice=voiceChat(ui,args[1],bodies,chat.muted,display,(name,on)=>{
+    actors.speaking(name,on)
+    if(on)ui.atlas.talking.add(name)
+    else ui.atlas.talking.delete(name)
+  },name=>reports&&report(name))
   chat.onMute=voice.syncMute
   const admin=moderation(ui,()=>[...peers.keys()].filter(name=>name!==self).map(name=>{
     const b=bodies.get(name)
@@ -762,6 +766,14 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     if(link==='reconnecting')scheduleRetry(50+Math.random()*200)
   }
   document.addEventListener('visibilitychange',availability)
+  // The relay binds a verified badge to the connection. Rejoin without
+  // it when the last paid second is spent, keeping the current city.
+  window.addEventListener('zp-badge',()=>{
+    if(!own.badge&&passed&&socket){
+      stop('reconnecting',true)
+      availability()
+    }
+  })
   window.addEventListener('online',availability)
   window.addEventListener('offline',availability)
   // Clock runs independently of rendering, including when the menu covers the city

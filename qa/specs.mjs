@@ -42,10 +42,11 @@ async function execute(selected,verbose,first,finished,seed){
   isolated.sort((a,b)=>early(a)-early(b))
   if(seed!==undefined)for(const list of [queues,...queues.map(q=>q.files)])shuffle(list,seed)
   const pooled=queues.flatMap(q=>q.files)
-  // Packed city fixtures are memory-heavy even with one suite per host.
-  // Scale down when host 1m load is already high so parallel agents don't thrash.
+  // Packed city fixtures are memory-heavy, and 12+ core hosts may run two cpu
+  // slots concurrently; cap per-slot workers so two suites leave Chrome/UI headroom.
   const cores=availableParallelism()
-  const defaultCap=loadavg()[0]>=cores*0.85?3:Math.min(6,Math.max(4,Math.floor(cores/2)))
+  const perSlot=cores>=12?Math.min(4,Math.max(3,Math.floor(cores/3))):Math.min(6,Math.max(4,Math.floor(cores/2)))
+  const defaultCap=loadavg()[0]>=cores*0.85?(cores>=12?2:3):perSlot
   const cap=Number(process.env.ZP_TEST_JOBS)||defaultCap
   const jobs=Math.min(cap,cores)
   const files=[...isolated,...Array(Math.min(jobs,pooled.length)).fill('qa/pool.suite.mjs')]

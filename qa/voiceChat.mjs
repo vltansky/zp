@@ -7,12 +7,24 @@ import {previewServer,relayServer,relayInit} from './servers.mjs'
 const browser=await launch()
 const errors=[]
 let dev,relay
-async function player(){
-  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+async function player(activated,desktop=false){
+  const page=await browser.newPage(desktop?{viewport:{width:1366,height:800}}:{viewport:{width:390,height:844},isMobile:true,hasTouch:true})
   page.on('pageerror',error=>errors.push(error.message))
   const {script,arg}=relayInit(relay.port)
   await page.addInitScript(script,arg)
-  await page.goto(dev.game+'?qa&multiplayer=local&traffic=off')
+  // Playwright evaluation can itself grant activation. Exercise both possible
+  // orders of the Play gesture and server welcome deterministically.
+  await page.addInitScript(active=>{
+    Object.defineProperty(navigator,'userActivation',{value:{hasBeenActive:active}})
+    navigator.mediaDevices.getUserMedia=async()=>{window.unexpectedMic=true;throw new Error('Unexpected mic request')}
+  },activated)
+  // A software renderer blocks the page for most of a second a frame, and the
+  // relay needs steady speech. VOICE_NO_DRAW=1 keeps the game and skips the drawing.
+  if(process.env.VOICE_NO_DRAW)await page.addInitScript(()=>{
+    const gl=WebGL2RenderingContext.prototype
+    for(const key of Object.getOwnPropertyNames(gl))if(/^(draw(Arrays|Elements|RangeElements)|multiDraw)/.test(key))gl[key]=()=>{}
+  })
+  await page.goto(dev.game+'?qa&multiplayer=local&traffic=off'+(desktop?'&lang=en':''))
   await page.waitForFunction(()=>window.sim?.stats.frames>2&&window.citySocket?.readyState===1,null,{timeout:180000})
   await page.evaluate(()=>{
     navigator.mediaDevices.getUserMedia=async()=>{
@@ -30,26 +42,32 @@ async function player(){
     }
   })
   await page.locator('#voiceMic').waitFor()
-  assert.equal(await page.evaluate(()=>!!window.track),false)
+  assert.equal(await page.evaluate(()=>!!window.track||!!window.unexpectedMic),false)
   return page
 }
 try{
   dev=await previewServer()
   relay=await relayServer({origins:[dev.url]})
-  const a=await player(),b=await player()
+  const a=await player(true),b=await player(false)
+  await a.waitForFunction(()=>document.querySelector('#voiceListen').checked)
+  assert.equal(await a.locator('#voiceMic').getAttribute('aria-pressed'),'false')
   const mic=a.locator('#voiceMic')
+  const listen=b.locator('#voiceListen')
+  // The box lives in the settings, behind the menu.
+  const toggle=()=>b.evaluate(()=>document.querySelector('#voiceListen').click())
+  assert.equal(await listen.isChecked(),false)
+  await b.touchscreen.tap(180,405)
+  await b.waitForFunction(()=>document.querySelector('#voiceListen').checked)
+  assert.equal(await b.locator('#voiceMic').getAttribute('aria-pressed'),'false')
+  assert.equal(await b.evaluate(()=>localStorage.getItem('zp-listen')),null)
   if(process.env.VOICE_SHOTS)await b.screenshot({path:process.env.VOICE_SHOTS+'-after.png'})
   await a.waitForFunction(()=>citySocket.readyState===1)
   await mic.tap()
-  const hint=b.locator('#voiceHint')
-  await hint.waitFor({timeout:20000})
-  if(process.env.VOICE_SHOTS)await b.screenshot({path:process.env.VOICE_SHOTS+'-hint.png'})
   assert.ok(await b.evaluate(()=>document.querySelector('#place').getBoundingClientRect().bottom<=
-    document.querySelector('#phoneChat').getBoundingClientRect().top),'voice buttons cover street or district')
-  assert.equal(await b.evaluate(()=>window.played),0)
-  await hint.locator('button').first().tap()
-  assert.equal(await b.evaluate(()=>!!window.track),false)
+    document.querySelector('#news').getBoundingClientRect().top),'the news covers street or district')
   await b.waitForFunction(()=>window.played>=3)
+  assert.equal(await b.evaluate(()=>!!window.track||!!window.unexpectedMic),false)
+  assert.equal(await b.locator('#voiceHint').isVisible(),false)
   await b.locator('#voiceSpeaker.talking').waitFor()
   if(process.env.VOICE_SHOTS)await b.screenshot({path:process.env.VOICE_SHOTS+'-speaker.png'})
   await b.locator('#voiceSpeaker').tap()
@@ -64,23 +82,58 @@ try{
   await b.evaluate(()=>{navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('Denied','NotAllowedError')}})
   await b.locator('#voiceMic').tap()
   await b.waitForFunction(()=>document.querySelector('#voiceMic').textContent.includes('Говорити'))
-  assert.equal(await b.locator('#voiceListen').getAttribute('aria-pressed'),'true')
-  assert.equal(await b.evaluate(()=>localStorage.getItem('zp-listen')),'on')
-  await b.addInitScript(()=>{
-    navigator.mediaDevices.getUserMedia=async()=>{window.unexpectedMic=true;throw new Error('Unexpected mic request')}
-  })
+  assert.equal(await listen.isChecked(),true)
+  await toggle()
+  assert.equal(await b.evaluate(()=>localStorage.getItem('zp-listen')),'off')
   await b.reload()
-  await b.locator('#voiceListen').waitFor()
+  await b.locator('#voiceMic').waitFor({timeout:180000})
   await b.touchscreen.tap(180,405)
-  await b.locator('#voiceListen[aria-pressed=true]').waitFor()
+  await b.waitForTimeout(1300)
+  assert.equal(await listen.isChecked(),false)
   assert.equal(await b.evaluate(()=>!!window.unexpectedMic),false)
-  await b.locator('#voiceListen').tap()
+  await toggle()
+  await b.waitForFunction(()=>document.querySelector('#voiceListen').checked)
+  assert.equal(await b.evaluate(()=>localStorage.getItem('zp-listen')),'on')
+  await b.reload()
+  await b.locator('#voiceMic').waitFor({timeout:180000})
+  await b.touchscreen.tap(180,405)
+  await b.waitForFunction(()=>document.querySelector('#voiceListen').checked)
+  assert.equal(await b.evaluate(()=>!!window.unexpectedMic),false)
+  await toggle()
   assert.equal(await b.evaluate(()=>localStorage.getItem('zp-listen')),'off')
   await mic.tap()
   await a.waitForFunction(()=>window.track.readyState==='ended')
   assert.equal(await a.evaluate(()=>window.played),0)
+  await a.close()
+  await b.close()
+
+  const desktop=await player(true,true)
+  const key='Backquote',button=desktop.locator('#voiceMic')
+  await desktop.waitForFunction(()=>document.querySelector('#voiceListen').checked)
+  if(process.env.VOICE_SHOTS)await desktop.screenshot({path:process.env.VOICE_SHOTS+'-desktop.png'})
+  await desktop.keyboard.press('KeyT')
+  await desktop.locator('#message').waitFor()
+  await desktop.keyboard.press(key)
+  await desktop.keyboard.press('Escape')
+  await desktop.keyboard.press('Control+Backquote')
+  assert.equal(await desktop.evaluate(()=>!!window.track),false)
+  // A tap stays live after release. A second tap stops capture.
+  await desktop.keyboard.press(key)
+  await desktop.locator('#voiceMic[aria-pressed=true]').waitFor()
+  await desktop.keyboard.press(key)
+  await desktop.waitForFunction(()=>window.track.readyState==='ended')
+  // Key repeat must not toggle a held mic. Release ends capture after 450 ms.
+  await desktop.keyboard.down(key)
+  await desktop.locator('#voiceMic[aria-pressed=true]').waitFor()
+  await desktop.waitForTimeout(550)
+  await desktop.keyboard.down(key)
+  assert.equal(await button.getAttribute('aria-pressed'),'true')
+  await desktop.keyboard.up(key)
+  await desktop.waitForFunction(()=>window.track.readyState==='ended')
+  assert.equal(await button.getAttribute('aria-pressed'),'false')
+  assert.equal(await desktop.locator('#voiceListen').isChecked(),true)
   assert.deepEqual(errors,[])
-  console.log('Nearby speech played in the built mobile game and the microphone stopped')
+  console.log('Nearby playback, saved listening, mobile mic, desktop toggle and push-to-talk passed')
 }finally{
   await browser.close()
   await relay?.stop()

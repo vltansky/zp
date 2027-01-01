@@ -1,4 +1,13 @@
 export default {
+  'Період оновлень':'Update period',
+  'Від останнього візиту':'Since last visit',
+  '7 днів':'7 days',
+  '30 днів':'30 days',
+  'Усі оновлення':'All updates',
+  'Фото оновлення':'Update photo',
+  'Не вдалося завантажити оновлення':'Could not load updates',
+  'Оновлені місця':'Updated places',
+  'За цей період оновлень немає':'No updates for this period',
   'Наступний старт':'Next start',
   'Місце старту збережено.':'Starting point saved.',
   'Почати тут':'Start here',
