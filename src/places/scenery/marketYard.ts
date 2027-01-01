@@ -1,6 +1,7 @@
 import {withChumachenkaAtb} from './chumachenkaAtb.ts'
 import {withCentralVarus} from './varusCentral.ts'
 import {withLadozkaAtb} from './ladozkaAtb.ts'
+import {withOleksandrivskyiMarket} from './oleksandrivskyiMarket.ts'
 import {withZvenyhorodskaMarket} from './zvenyhorodskaMarket.ts'
 import {withAmstorApron} from './baburkaAmstor.ts'
 import {kosmosAprons} from './kosmosPlan.ts'
@@ -64,6 +65,7 @@ export function withMarketYard(city:City):City{
   city=withCentralVarus(city)
   city=withChumachenkaAtb(city)
   city=withNovhorodskyiMarket(city)
+  city=withOleksandrivskyiMarket(city)
   city=withZvenyhorodskaMarket(city)
   city=withSerhiienkaMarket(city)
   const buildings:Building[]=[],areas:Area[]=kosmosAprons(city),details:MapDetail[]=[]
