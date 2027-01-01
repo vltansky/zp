@@ -181,7 +181,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Cafe on Charivna 145-В (#865).
   // Cafe on Charivna 52-А (#894).
   // Grocery next to Chumachenka 124 (#836).
-  assert.equal(shops.length,1244)
+  // Cashier at Charivna 54 (#895).
+  assert.equal(shops.length,1245)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!

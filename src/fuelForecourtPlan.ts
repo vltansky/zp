@@ -13,7 +13,7 @@ export interface FuelCanopy {
   width:number
   depth:number
   fixtures:FuelFixture[]
-  livery?:'grey'
+  livery?:'grey'|'blue'
 }
 
 const stationId=1366547400
@@ -78,6 +78,22 @@ function charivnaStation(station:Building){
     detail:{id:'fuel/'+station.id,kind:'fuel_canopy',p:[p[0],p[1],at(width,depth),at(0,depth)],fuel:roof}}
 }
 
+// Charivna 54. The mapped rectangle is an open canopy over road 861227462.
+// The small sales office is on the south side, see docs/places/charivna-44.md.
+function charivna54(station:Building){
+  const p=station.p,[x,z]=p[0],[u,v]=p[1]
+  const angle=Math.atan2(v-z,u-x),width=Math.hypot(u-x,v-z),depth=Math.hypot(p[3][0]-x,p[3][1]-z)
+  const c=Math.cos(angle),s=Math.sin(angle)
+  const at=(a:number,d:number):Point=>[x+c*a-s*d,z+s*a+c*d]
+  const roof:FuelCanopy={p:p[0],angle,width,depth,livery:'blue',
+    fixtures:[3.3,12.6].map(d=>({kind:'pump',p:at(width/2,d),width:2.25,depth:1.16}))}
+  const paving:Area={type:'pedestrian',use:'forecourt',surface:'asphalt',
+    p:[at(-5,-1),at(26,-1),at(26,24),at(-8,24),at(-8,10)]}
+  const shop=[at(1,17),at(11,17),at(11,23),at(1,23)]
+  return {building:{...station,p:shop,type:'retail',height:3.65,levels:1,roof:'flat',colour:'#babbba'},annex:undefined,paving,
+    detail:{id:'fuel/'+station.id,kind:'fuel_canopy',p,fuel:roof}}
+}
+
 // Two additional composite outlines on the avenue. Keep the enclosed
 // footprints solid and use the intervening roof as overhead geometry.
 // Pump positions and apron margins are estimates, clear of the lane.
@@ -87,6 +103,10 @@ export function avenueForecourts(buildings:Building[]){
   if(first)plans.push({...first,annex:undefined})
   for(const b of buildings){
     if(b.amenity!=='fuel')continue
+    if(b.id===516995485&&b.p.length===4&&b.p[0][0]===8083.25&&b.p[2][1]===1344.09){
+      plans.push(charivna54(b))
+      continue
+    }
     if(b.id===450210520&&b.p.length===14&&b.p[0][0]===8860.2&&b.p[5][0]===8885.16){
       plans.push(charivnaStation(b))
       continue

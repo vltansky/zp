@@ -29,14 +29,14 @@ test('Sobornyi 17-V service lane is open to a car between both avenueside cuts',
 test('canopy belongs to one cell and only the shop and fixtures block movement',()=>{
   const details=[...world.cells.values()].flatMap(c=>c.details).filter(d=>d.kind==='fuel_canopy')
   // The fifth stands by the dealer on Рекордна, from src/centre/worksPlan.ts.
-  // The sixth is across from Silpo on Charivna.
-  assert.equal(details.length,6)
+  // The two on Charivna are at 54 and 64-А.
+  assert.equal(details.length,7)
   const roof=details.find(d=>d.id==='fuel/'+stationId)!.fuel!
   assert.equal(roof.fixtures.filter(f=>f.kind==='pump').length,3)
   for(const f of roof.fixtures)assert.ok(world.wall(...f.p,.32))
   assert.ok(world.wall(5508,5037,.32),'the attendant shop remains solid')
   assert.equal(world.city.buildings.filter(b=>b.id===stationId).length,1)
-  for(const b of city.buildings.filter(b=>![stationId,162950535,354362946,450210520].includes(b.id)&&['fuel','car_wash'].includes(b.amenity??''))){
+  for(const b of city.buildings.filter(b=>![stationId,162950535,354362946,450210520,516995485].includes(b.id)&&['fuel','car_wash'].includes(b.amenity??''))){
     assert.deepEqual(world.city.buildings.find(a=>a.id===b.id)?.p,b.p,`unexpected change to ${b.id}`)
   }
 })
@@ -70,11 +70,27 @@ test('additional canopies leave the service lane clear between solid pumps',()=>
     assert.equal(roofs.length,1)
     for(const f of roofs[0].fuel!.fixtures)assert.ok(world.wall(...f.p,.32))
   }
-  for(const id of [162950536,763057089,763057090,989314744,989314745,989314746,763156086,763156085,450208437]){
+  for(const id of [162950536,763057089,763057090,989314744,989314745,989314746,763156086,763156085,450208437,861227462,861227461]){
     const p=world.city.roads.find(r=>r.id===id)!.p
     for(let i=1;i<p.length;i++){
       const [x,z]=p[i-1],dx=p[i][0]-x,dz=p[i][1]-z,n=Math.ceil(Math.hypot(dx,dz)*4)
       for(let k=0;k<=n;k++)assert.ok(player.free(x+dx*k/n,z+dz*k/n,true,Math.atan2(dx,-dz)),`${id} at ${i}/${k}`)
     }
   }
+})
+
+test('Charivna 54 has a separate cashier facing two islands across the service lane',()=>{
+  const store=world.city.buildings.find(b=>b.id===516995485)!
+  const [front]=visibleFronts(store)!.get(store.p[1])!
+  assert.equal(front.name,'Укрнафта')
+  const [[x,z],[u,v],,[a,b]]=store.p
+  assert.ok(world.wall((x+a)/2,(z+b)/2,.32))
+  const door=shopDoor(front)
+  for(let d=.6;d<3;d+=.2)assert.ok(!world.wall(u+((x-u)*door-(z-v)*d)/10,v+((z-v)*door+(x-u)*d)/10,.32))
+  const roofs=[...world.cells.values()].flatMap(c=>c.details).filter(d=>d.id==='fuel/'+store.id)
+  assert.equal(roofs.length,1)
+  assert.equal(roofs[0].fuel!.fixtures.length,2)
+  for(const f of roofs[0].fuel!.fixtures)assert.ok(world.wall(...f.p,.32))
+  const lane=world.city.roads.find(r=>r.id===861227462)!
+  assert.ok(world.city.areas.some(a=>a.use==='forecourt'&&lane.p.every(p=>inArea(...p,a))))
 })
