@@ -26,6 +26,7 @@
   {"match": "amenity=(parcel_locker|charging_station|bicycle_rental|recycling)|advertising=(poster_box|billboard|totem)|amenity=post_box", "status": "later", "why": "Почтоматы и зарядки появились после 2016 года. Реклама ведётся по реестру 2016 года, docs/places/roadside-advertising.md"}
  ],
  "places": [
+  {"id": 161851495, "name": "Прохідна Мотор Січ", "p": [6589, 2458], "status": "drawn", "why": "Сині панелі, дві групи ялин і навіс трамвайної зупинки. #446, docs/places/motor-sich.md"},
   {"id": 127596501, "name": "Театр Магара", "p": [5311, 4114], "status": "drawn", "why": "Сходи за бордюром, прапори та оздоблення вікон. #627, docs/places/mahar.md"},
   {"id": 235264257, "name": "Соборний, 43", "p": [5245, 4042], "status": "drawn", "why": "Вітрини за межами проїзної частини. #627, docs/places/mahar.md"},
   {"id": 523524844, "name": "АТБ «Шайба» на Жаботинського, 52-А", "p": [1785, 1388], "status": "drawn", "why": "Округла зала, вітрини до трамвая, двері під вивіскою. #721, docs/places/zhabotynskoho-atb.md"},

@@ -12,7 +12,7 @@ const stops=[...world.cells.values()].flatMap(c=>c.details).filter(r=>r.kind==='
 
 test('platform material selection respects mapped asphalt, dirt shoulders and separate directions',()=>{
   assert.equal(stops.filter(s=>s.kind==='bus_stop').length,500)
-  assert.equal(stops.filter(s=>s.kind==='shelter').length,32)
+  assert.equal(stops.filter(s=>s.kind==='shelter').length,33)
   // The 54th Shop has a separate shelter on the asphalt forecourt, not another bus stop.
   const charivna=stops.filter(s=>s.id==='charivna/54')
   assert.equal(charivna.length,1)

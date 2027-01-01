@@ -32,6 +32,7 @@ import {withSingleStoreyServices} from './places/scenery/singleStoreyServices.ts
 import {withZalkSquare} from './places/scenery/zalkSquare.ts'
 import {withTenisna} from './places/scenery/tenisnaPlan.ts'
 import {withUkrndiogaz} from './places/scenery/ukrndiogazPlan.ts'
+import {withMotorSich} from './places/scenery/motorSichPlan.ts'
 import {withHydroCollege} from './places/scenery/hydroCollegePlan.ts'
 import {withDiagonalCafe} from './places/scenery/diagonalPlan.ts'
 import {withSobornyiWorks} from './places/scenery/sobornyiWorksPlan.ts'
@@ -368,6 +369,7 @@ export class World {
     city=withSerednia(withIslandBanks(withLanes(city)))
     city=withVictoryStream(city)
     city=withUkrndiogaz(city)
+    city=withMotorSich(city)
     city=withHydroCollege(city)
     city=withDiagonalCafe(city)
     city=withSobornyiWorks(city)
