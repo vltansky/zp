@@ -40,7 +40,8 @@ test('canopy belongs to one cell and only the shop and fixtures block movement',
   // Bratska, Portova and Khortytske shose.
   // The curved Shell canopy on Peremohy, 74.
   // Preobrazhenskoho 1-А, by Svitla.
-  assert.equal(details.length,27)
+  // Separate riverside office and tall green drum.
+  assert.equal(details.length,28)
   const roof=details.find(d=>d.id==='fuel/'+stationId)!.fuel!
   assert.equal(roof.fixtures.filter(f=>f.kind==='pump').length,3)
   for(const f of roof.fixtures)assert.ok(world.wall(...f.p,.32))

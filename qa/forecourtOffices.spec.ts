@@ -6,7 +6,7 @@ import {Player} from '../src/motion.ts'
 import {inArea} from '../src/planar.ts'
 import {roofTop} from '../src/roofTops.ts'
 import {visibleFronts} from '../src/storefronts.ts'
-import {bratska,khortytske,peremohy,portova,preobrazhenskoho,withForecourtOffices} from '../src/places/scenery/forecourtOffices.ts'
+import {bratska,khortytske,peremohy,portova,preobrazhenskoho,riverRoof,riverShop,withForecourtOffices} from '../src/places/scenery/forecourtOffices.ts'
 import type {Point} from '../src/types.ts'
 import {packedWorld} from './packedWorld.ts'
 import {surveyWorld} from './surveyWorld.ts'
@@ -17,6 +17,7 @@ const plans:[number,number,number,Point[][]][]=[
   [bratska,224764725,2,[[[-6,1],[18,1]],[[-8,8.25],[21,8.55]]]],
   [peremohy,peremohy,3,[]],
   [preobrazhenskoho,preobrazhenskoho,3,[[[-2,9],[11,9]],[[-2,18.7],[11,18.7]]]],
+  [riverShop,riverRoof,3,[[[0,-2],[36,-2]],[[0,-10],[36,-10]]]],
   [portova,213867037,2,[[[-4,-2],[20,-2]]]]
 ]
 for(const [source,{world}] of [['packed',packedWorld],['survey',surveyWorld]] as const){
@@ -90,6 +91,25 @@ for(const [source,{world}] of [['packed',packedWorld],['survey',surveyWorld]] as
     }
   })
 
+  function crossing([a,c]:Point[]){
+    for(const [[x,z],[u,v]] of [[a,c],[c,a]]){
+      const length=Math.hypot(u-x,v-z),dx=(u-x)/length,dz=(v-z)/length
+      const car=new Player(world)
+      car.board(0)
+      car.x=x;car.z=z;car.yaw=Math.atan2(dx,-dz);car.y=world.ground(x,z)
+      const progress=()=>(car.x-x)*dx+(car.z-z)*dz
+      for(let t=0;t<420&&progress()<length;t++)car.tick(1/60,1,0,false,false,false)
+      assert.ok(progress()>=length,'lane blocked at '+[car.x,car.z])
+    }
+  }
+  test(source+' southern riverside forecourt leaves the three access lanes clear',()=>{
+    assert.ok(!city.buildings.some(o=>o.id===riverRoof))
+    assert.equal(city.buildings.find(o=>o.id===riverShop)?.name,undefined)
+    crossing(city.roads.find(r=>r.id===162965436)!.p.slice(-2))
+    crossing(city.roads.find(r=>r.id===354023888)!.p.slice(0,2))
+    crossing(city.roads.find(r=>r.id===354023890)!.p.slice(-2))
+  })
+
   test(source+' Svitla cashier faces north and cars can cross the former wall from either side',()=>{
     const b=city.buildings.find(o=>o.id===preobrazhenskoho)!
     assert.equal(b.name,'Укрнафта')
@@ -99,16 +119,7 @@ for(const [source,{world}] of [['packed',packedWorld],['survey',surveyWorld]] as
     for(let d=.6;d<6;d+=.2)assert.ok(!world.wall(doorX,doorZ-d,.32))
     assert.ok(world.ground(doorX,doorZ-.6)-world.height(doorX,doorZ-.6)>.2)
     const line=city.roads.find(r=>r.id===782601948)!.p
-    const [a,c]=line.slice(2,4)
-    for(const [[x,z],[u,v]] of [[a,c],[c,a]]){
-      const length=Math.hypot(u-x,v-z),dx=(u-x)/length,dz=(v-z)/length
-      const car=new Player(world)
-      car.board(0)
-      car.x=x;car.z=z;car.yaw=Math.atan2(dx,-dz);car.y=world.ground(x,z)
-      const progress=()=>(car.x-x)*dx+(car.z-z)*dz
-      for(let t=0;t<420&&progress()<length;t++)car.tick(1/60,1,0,false,false,false)
-      assert.ok(progress()>=length,'Svitla blocked at '+[car.x,car.z])
-    }
+    crossing(line.slice(2,4))
   })
 
   test(source+' Bratska keeps the whole mapped truck lane clear in both directions',()=>{

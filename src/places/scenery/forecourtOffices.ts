@@ -4,6 +4,7 @@ import type {Area,Building,City,Point} from '../../types.ts'
 
 export const khortytske=112067854,bratska=224259727,portova=213867038,peremohy=162942166
 export const preobrazhenskoho=782601947
+export const riverShop=354023894,riverRoof=354023892
 const bay=224764724,summerNode=2330779060
 const pump=(p:Point)=>({kind:'pump' as const,p,width:2.25,depth:1.16})
 function frame([x,z]:Point,[a,b]:Point){
@@ -31,10 +32,21 @@ export const peremohyOutline:Point[]=[
 export const peremohyClearance=5
 export const peremohyBoard:Point=[1871.6,2235.5]
 
+// The southern riverside station had its cashier on the other side
+// of the aisle. The western end of the roof is wider than the east.
+export const riverOutline:Point[]=[
+  [4631.07,5255.41],[4632.1,5248.27],[4634.39,5243.93],[4637.76,5241.3],
+  [4645.37,5246.04],[4663.79,5254.78],[4668.77,5258.26],[4665.1,5266.77],
+  [4653.04,5261.4],[4644.92,5258.66]
+]
+export const riverClearance=4.65
+
 export function withForecourtOffices(city:City):City{
-  let svitla:Building|undefined
+  let svitla:Building|undefined,shop:Building|undefined,canopy:Building|undefined
   let red:Building|undefined,blue:Building|undefined,curve:Building|undefined,corner:Building|undefined,fan:Building|undefined
   for(const b of city.buildings){
+    if(b.id===riverShop&&b.p.length===8&&b.p[0][0]===4614.08)shop=b
+    if(b.id===riverRoof&&b.p.length===13&&b.p[0][0]===4626.69)canopy=b
     if(b.id===preobrazhenskoho&&b.p.length===10&&b.p[0][0]===-3566.61)svitla=b
     if(b.id===peremohy&&b.p.length===13&&b.p[0][0]===1879.66)fan=b
     if(b.id===khortytske&&b.p.length===4&&b.p[0][0]===-6158.4)red=b
@@ -106,11 +118,18 @@ export function withForecourtOffices(city:City):City{
       [[-3584,3823],[-3564,3806],[-3563,3792],[-3547,3792],[-3534,3803],
         [-3528,3837],[-3555,3849],[-3569,3847],[-3583,3836]],'Укрнафта')
   }
+  if(shop&&canopy&&!made(riverRoof)){
+    add(shop,shop.p,riverRoof,riverOutline,
+      {p:riverOutline[0],angle:.37,width:36,depth:11,integrated:true,
+        clearance:riverClearance,fixtures:[pump([4640,5252]),pump([4651,5255.8]),pump([4662,5260.8])]},
+      [[4613,5249],[4635,5224],[4675,5245],[4679,5269],[4661,5285],[4632,5280],[4614,5271]])
+  }
   if(!details.length)return city
   const avias=blue&&offices.has(blue)
   const buildings=city.buildings.slice()
   for(const [before,after] of offices)buildings[buildings.indexOf(before)]=after
   if(avias&&curve)buildings.splice(buildings.indexOf(curve),1)
+  if(shop&&canopy&&offices.has(shop))buildings.splice(buildings.indexOf(canopy),1)
   const items=avias?city.items.filter(i=>i.node!==summerNode):city.items
   return {...city,buildings,items,details:[...city.details??[],...details],areas:[...city.areas,...areas]}
 }

@@ -1,12 +1,25 @@
 import {floorAboveStairToe,riser,tread} from '../entrances.ts'
 import {svitlaStair} from './entrances/svitlaFuel.ts'
 import {Face} from '../masonry.ts'
+import type {Point} from '../types.ts'
 import type {BuildingHooks,Place} from './place.ts'
 import {bratska,khortytske,peremohy,peremohyBoard,peremohyClearance,peremohyOutline,
-  portova,portovaClearance,portovaOutline,preobrazhenskoho,priceBoard} from './scenery/forecourtOffices.ts'
+  portova,portovaClearance,portovaOutline,preobrazhenskoho,priceBoard,riverClearance,riverOutline,riverShop} from './scenery/forecourtOffices.ts'
 
 const yellow=0xf1c030
 const red=0xc03627,blue=0x2b508b,white=0xe0e3e1,frame=0x475358
+
+type Facade=Parameters<NonNullable<BuildingHooks['facade']>>[0]
+function ceiling(b:Facade['b'],cap:Facade['cap'],outline:Point[],h:number,thickness:number){
+  cap(b,outline,h+thickness,0x8b908b)
+  // The soffit faces down into the driving lane.
+  const indices=b.plain.indices,n=indices.length
+  cap(b,outline,h,white)
+  for(let i=n;i<indices.length;i+=3){
+    const first=indices[i]
+    indices[i]=indices[i+2];indices[i+2]=first
+  }
+}
 
 // The two August views show a yellow fan in a white field. The fuel
 // prices are too small to read, so their rows carry no figures.
@@ -51,14 +64,7 @@ const office:BuildingHooks={facade({building,b,ring,bottom,top,elevation,cap,lod
   if(fan){
     const outline=curved?peremohyOutline:portovaOutline
     const h=elevation(...outline[0])+(curved?peremohyClearance:portovaClearance)
-    cap(b,outline,h+1.13,0x8b908b)
-    // The soffit faces down into the driving lane.
-    const indices=b.plain.indices,n=indices.length
-    cap(b,outline,h,white)
-    for(let i=n;i<indices.length;i+=3){
-      const first=indices[i]
-      indices[i]=indices[i+2];indices[i+2]=first
-    }
+    ceiling(b,cap,outline,h,1.13)
     for(const [i,a] of outline.entries()){
       const f=new Face(outline[(i+1)%outline.length],a,b),x=f.length/2
       f.panel(x,h,f.length,1.13,0,white)
@@ -107,6 +113,46 @@ const svitla:BuildingHooks={facade({building,b,ring,bottom,top,elevation,lod}){
   return true
 }}
 
+// Two August views show the large green drum above the broad end of
+// the canopy. Leave its dark band blank as the prices cannot be read.
+const river:BuildingHooks={facade({building,b,ring,bottom,top,elevation,cap,lod}){
+  if(building.levels!==1||building.amenity!=='fuel'||ring.length!==8)return false
+  const green=0x43842c,light=0x88b233
+  for(const [i,a] of ring.entries()){
+    const f=new Face(a,ring[(i+1)%ring.length],b),w=f.length,x=w/2
+    const base=elevation(f.x+x*f.u,f.z+x*f.v)
+    f.panel(x,bottom,w,top-bottom,0,green)
+    f.panel(x,bottom,w,base-bottom+.29,.014,frame)
+    f.box(x,top-.63,w+.04,.63,.12,.14,0xd9bc38,true)
+    if(a!==building.p[5]&&a!==building.p[7])continue
+    f.panel(x,base+.31,w-.65,top-base-1.08,.03,frame)
+    if(lod<2){
+      const count=Math.max(1,Math.round((w-1)/1.6)),step=(w-.84)/count
+      for(let j=0;j<count;j++)f.pane(.42+step*(j+.5),base+.42,step-.09,top-base-1.32,.05,5,0x65777a)
+    }
+  }
+  const h=elevation(...riverOutline[0])+riverClearance
+  ceiling(b,cap,riverOutline,h,.96)
+  for(const [i,a] of riverOutline.entries()){
+    const f=new Face(riverOutline[(i+1)%riverOutline.length],a,b)
+    f.panel(f.length/2,h,f.length,.96,0,white)
+    f.panel(f.length/2,h+.17,f.length,.61,.015,green)
+  }
+  const drum:Point[]=[],n=lod===2?12:24
+  for(let i=0;i<n;i++){
+    const a=i*2*Math.PI/n
+    drum.push([4641+4.1*Math.cos(a),5252+4.1*Math.sin(a)])
+  }
+  for(const [i,a] of drum.entries()){
+    const f=new Face(drum[(i+1)%n],a,b),x=f.length/2
+    f.panel(x,h+.96,f.length,6.8,0,green)
+    f.panel(x,h+1.58,f.length,2.64,.016,0x343c39)
+    f.panel(x,h+4.22,f.length,.12,.016,light)
+  }
+  cap(b,drum,h+7.76,0x939d90)
+  return true
+}}
+
 export const place:Place={name:'forecourt-offices',buildings:[
-  [khortytske,office],[bratska,office],[portova,office],[peremohy,office],[preobrazhenskoho,svitla]
+  [khortytske,office],[bratska,office],[portova,office],[peremohy,office],[preobrazhenskoho,svitla],[riverShop,river]
 ]}
