@@ -240,6 +240,7 @@ export default {
   'WASD — плисти, Shift — кролем. Виходьте на берег де завгодно':'WASD to swim, Shift for front crawl. Climb out anywhere on the shore',
   'Тут не вилізти. Пливіть уздовж або натисніть кнопку з людиною':'You can’t climb out here. Swim along, or tap the button with a person',
   'Тут не вилізти. Пливіть уздовж або натисніть E':'You can’t climb out here. Swim along, or press E',
+  'У салоні ':'On board ',
   'Немає контакту з дротами':'Off the overhead wires',
   'Вихід замовлено':'Next stop requested',
   'Сила':'Power',

@@ -314,6 +314,10 @@ export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
       outgoing=outgoing.filter(o=>o!==c)
       for(const t of cars.values())if(t.item===c)t.taken=true
     },
+    // Somebody who gets on a tram here. Only this player's copy is hidden.
+    hide(w:Person,hidden:boolean){
+      for(const t of people.values())if(t.item===w)t.taken=hidden
+    },
     guests(list:readonly Guest[]){
       traffic.guests=list
       foot.guests=list
@@ -344,7 +348,8 @@ export function npcSync(world:World,traffic:Traffic,foot:FootTraffic){
       fleet(dt)
       hosts??=allGiverPosts().map(post=>standing(world,post))
       const seen=new Set<number>()
-      foot.people=[...people.values()].map(t=>{seen.add(t.item.seed);return t.item})
+      foot.people=[]
+      for(const t of people.values()){seen.add(t.item.seed);if(!t.taken)foot.people.push(t.item)}
       for(const w of hosts)if(!seen.has(w.seed))foot.people.push(w)
       foot.seconds+=dt
       if(world.signals)world.signals.time=((time+(now-received)/1000)%period+period)%period

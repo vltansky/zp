@@ -5,6 +5,7 @@ import {tr} from './i18n.ts'
 import {carIndex,carNames} from './carChoice.ts'
 import {nearbyCar} from './takeCar.ts'
 import {takenBus} from './takenBus.ts'
+import {Riders,busStand,tramStand} from './riders.ts'
 import {followTram,nearbyTram} from './tramDrive.ts'
 import {drivingHud} from './drivingSkills.ts'
 import {poplarFluff} from './poplarFluff.ts'
@@ -735,6 +736,7 @@ async function start(){
   const games=gameHost(ui,world,scene,cam,jump,traffic,foot.cast,group=>optic.compileAsync(group,sky.quality),on=>crowd.alone(on))
   player.nearbyCar=()=>fleet&&!games.running?nearbyCar(player,traffic,fleet.nearby,loose,crowd.drop):undefined
   const frameBus=takenBus()
+  const riders=new Riders(world,(x,z,r)=>scenery(x,z,r)||traffic.obstacle(x,z,r)||trams.obstacle(x,z,r))
   player.nearbyTram=()=>fleet&&!games.running?nearbyTram(player,trams.trams):undefined
   ui.routeFleet=()=>fleet&&!games.running?trams:undefined
   ui.orderTram=(x,z)=>trams.order(x,z)
@@ -1150,6 +1152,12 @@ async function start(){
     }
     skills?.(p,traffic,dt,driving&&!games.running&&!traffic.worn&&!p.trip&&!referenceCapture&&!reference,
       ui.paused||document.hidden)
+    const street={people:foot.people,riders:foot.riders,following:crowd.following,hide:crowd.hide}
+    if(!ui.traffic)riders.clear(street)
+    else if(fleet&&pedestrian&&!referenceCapture&&!ui.paused){
+      const mine=p.drive&&p.borrowed?.bus
+      riders.frame(seen,[mine?busStand(mine,true):undefined,...traffic.cars.map(c=>busStand(c)),...trams.trams.map(tramStand)],street,dt)
+    }
     if(p.trip&&!ui.paused){
       if(!p.trip.tram){followService(p);ui.checkExit()}
       else if(!followTram(p,trams.trams))ui.mode()

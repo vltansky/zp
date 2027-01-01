@@ -4,6 +4,7 @@ import {homePicker} from './homePicker.ts'
 import {homeDestination} from './homePosition.ts'
 import {savedHome} from './homeSave.ts'
 import {trolleyDoors} from './takenBus.ts'
+import {ridersIn} from './riders.ts'
 import {offerSharing} from './shareGame.ts'
 import {installGame} from './installGame.ts'
 import {androidDownload} from './androidApp.ts'
@@ -1540,7 +1541,7 @@ export class Controls{
     el('ride').onclick=()=>{
       if(this.paused||this.rides?.leave()||this.rides?.board()||this.vessels?.use())return
       const service=player.drive?player.borrowed?.bus?.service:undefined
-      if(service?.destination?.at&&Math.abs(player.speed)<=.1){
+      if(service?.destination&&Math.abs(player.speed)<=.1){
         trolleyDoors(service)
         this.last=0
         return
@@ -2344,7 +2345,8 @@ export class Controls{
     if(said||own){ride.hidden=false;this.shown.html('ride',(said??(rail?tr('За кермо')+' · '+tramName(rail.line?.ref):bus?tr('За кермо')+' · '+serviceName(bus.service!):tr('Сісти в авто')))+' <kbd>'+(carKey?'F':'E')+'</kbd>')}
     const electric=p.drive?p.borrowed?.bus?.service:undefined
     const stop=electric?.destination
-    if(stop?.at&&Math.abs(p.speed)<=.1){
+    // Another offer on the same key goes first, except at a stop.
+    if(stop&&(stop.at||stop.open||ride.hidden)&&Math.abs(p.speed)<=.1){
       ride.hidden=false
       this.shown.html('ride',(stop.open?tr('Зачинити двері'):tr('Відчинити двері'))+' <kbd>E</kbd>')
     }
@@ -2489,9 +2491,9 @@ export class Controls{
     const disconnected=(electric?.unwired??0)>=1
     el('goal').hidden=!atlas.goal&&!tram?.driver&&!stop?.id&&!disconnected
     if(tram?.driver)this.tramBoard(tram)
-    else if(!atlas.goal&&stop&&(stop.id||disconnected)){
+    else if(!atlas.goal&&stop&&(stop.id||stop.open||disconnected)){
       const name=stop.id?placeName(this.stopName(stop.id)):''
-      const header=disconnected?tr('Немає контакту з дротами'):stop.at?tr('Зупинка'):tr('Далі')+' · '+metres(stop.gap)
+      const header=disconnected?tr('Немає контакту з дротами'):stop.open?tr('У салоні ')+ridersIn(electric!):stop.at?tr('Зупинка'):tr('Далі')+' · '+metres(stop.gap)
       this.shown.html('goal','<strong>'+header+'</strong>'+(name?'<span style="white-space:normal">'+name.replaceAll('&','&amp;').replaceAll('<','&lt;')+'</span>':''))
     }else if(atlas.goal){
       const mission=this.trip.label(distance(pos,atlas.goal)<(p.drive||p.craft?.active?55:9)||!!way?.arrived,p.seat?.venue==='Думка',p.drive||!!p.craft?.active)
