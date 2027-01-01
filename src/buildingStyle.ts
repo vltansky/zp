@@ -92,6 +92,7 @@ const blockTones:Record<BlockWall,number[]>={
 }
 const wallTones=new Map([[122371491,0xaebfc0],[47497174,0xa9bcc2],[164356368,0xb9ae94],[91234927,0xbcc3cb],[91234924,0xb28d70],[60908532,0xb8a88f],[60908551,0xc6b491],[163559971,0xb4b1af],[60905928,0xc0ae92],
   [112577408,0xd2c5a9],[112577456,0xb2b2ae],[118587483,0xd2c6ac],[161851491,0xe2ada5],
+  [311086279,0xb6a18a],[893126049,0xb6a18a],
   [311086518,0xc6b499],[311086646,0xc6b499],[311086705,0xc9bba1],
   [734622855,0xbb8263],[112787644,0xdbc392]])
 const borodynskyiSeries=new Set(borodynskyiPanels)
@@ -113,6 +114,7 @@ export const photographedWall=new Map<number,BlockWall>([
   [303929126,'brick'], // Високий корпус над депо
   [112049990,'render'], // АТБ біля бульвару Будівельників
   [311086772,'brick'], // Крамниця біля Вроцлавської
+  [311086279,'brick'],[893126049,'brick'], // Історична, 40 (docs/places/istorychna-40.md)
   [311086781,'panel'],[311086518,'brick'],[311086646,'brick'],[311086705,'brick'], // Платона Майбороди
   [91234924,'brick'],[91234927,'panel'],
   // Blocks from countedFloors.ts, bare brick on the same panoramas.

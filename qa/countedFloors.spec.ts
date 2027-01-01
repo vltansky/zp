@@ -33,6 +33,21 @@ test('the roof under the helicopter and the staggered block ahead on Istorychna 
   assert.equal(buildingStyle(next).levels,9)
 })
 
+test('both parts of Istorychna 40 meet along one five-storey brick wall',()=>{
+  const {buildings}=read()
+  applyFloorGuesses(buildings)
+  const west=buildings.find(b=>b.id===311086279)!
+  const east=buildings.find(b=>inside(3764,-4546,b.p))!
+  assert.equal(east.id,893126049)
+  assert.deepEqual(west.p.slice(1,3),[east.p[0],east.p[3]])
+  const a=buildingStyle(west),b=buildingStyle(east)
+  assert.equal(a.levels,5)
+  assert.equal(b.levels,5)
+  assert.ok(a.brick&&b.brick)
+  assert.equal(a.rise,b.rise)
+  assert.equal(a.tint,b.tint)
+})
+
 test('counts leave the neighbours guesses alone',()=>{
   const city=read(),before=floorGuesses(read().buildings)
   applyFloorGuesses(city.buildings)

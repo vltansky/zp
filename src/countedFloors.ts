@@ -9,6 +9,7 @@ export const countedFloors=new Map<number,number>([
   [300598215,5], // ТРЦ Аврора, public floors excluding the plant level (docs/places/aurora.md)
   [117092392,13], // Патріотична, 82 (docs/places/patriotychna-82.md)
   [1453778289,4], // Жаботинського, 20
+  [311086279,5],[893126049,5], // Історична, 40, one roof (docs/places/istorychna-40.md)
   [311086484,9], // Історична, 38-А (docs/places/istorychna-38.md)
   [311086781,9],[311086518,10],[311086646,10],[311086705,1], // Платона Майбороди (docs/places/maiborody.md)
   [515730679,4],  // 19, in the yard behind Жаботинського, 17 and 21
