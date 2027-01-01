@@ -1,4 +1,5 @@
 import {withCharivnaParking} from './charivnaParking.ts'
+import {withIntradeParking} from './intradeParking.ts'
 import type {City,Item,Point,Road} from '../../types.ts'
 import type {MapDetail,PlayUnit} from '../../mapDetail.ts'
 import {panelCentre} from '../../labourRecreationPlan.ts'
@@ -45,7 +46,7 @@ const avramenkaWalk:Road={id:-132637283,type:'footway',surface:'asphalt',w:1.6,
   p:[[9199.7,-284.85],[9207.08,-292.36],[9277.7,-345.94],[9283.2,-347.3]]}
 
 export function rememberedYards(city:City){
-  city=withCharivnaParking(withSkelnaParking(practiceCourse(city)))
+  city=withIntradeParking(withCharivnaParking(withSkelnaParking(practiceCourse(city))))
   if(city.roads.some(r=>r.id===132637283)&&!city.roads.some(r=>r.id===avramenkaWalk.id))
     city={...city,roads:[...city.roads,avramenkaWalk]}
   const additions:MapDetail[]=[]
