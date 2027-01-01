@@ -43,8 +43,10 @@ jobs:
             xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/Zaporizhzhia.app
             # The test address keeps this visit out of the player statistics.
             xcrun simctl launch "$id" com.vltansky.zp -ZPStartURL 'https://www.vltansky.com/zp/?telemetry=automation'
-            sleep 20; xcrun simctl io "$id" screenshot "shots/$2-20s.png"
-            sleep 60; xcrun simctl io "$id" screenshot "shots/$2-80s.png"
+            sleep 20; xcrun simctl io "$id" screenshot "shots/$2-start.png"
+            # A place in the address skips the start screen, and ?qa stays out of the shared city.
+            xcrun simctl launch --terminate-running-process "$id" com.vltansky.zp -ZPStartURL 'https://www.vltansky.com/zp/?qa&telemetry=automation#festival'
+            sleep 90; xcrun simctl io "$id" screenshot "shots/$2-city.png"
             # The app must still be running, not only have started.
             xcrun simctl spawn "$id" launchctl list | grep com.vltansky.zp
             xcrun simctl shutdown "$id"
