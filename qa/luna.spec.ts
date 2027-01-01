@@ -12,7 +12,8 @@ function setup(){
   const pose=(seq:number,nick:string)=>room.receive(socket,JSON.stringify({type:'pose',seq,nick,x:seq,y:0,z:0,yaw:0,jump:false,model:-1}))
   return {room,peer,socket,received,points,chat,pose}
 }
-const answer=(swear=0,hate=0)=>Response.json({answers:[
+const answer=(swear=0,hate=0,ethnic=0)=>Response.json({answers:[
+  {type:'predicate',name:'ethnic_harassment',probability:ethnic},
   {type:'predicate',name:'ukraine_hate',probability:hate},
   {type:'predicate',name:'profanity',probability:swear}
 ]})
@@ -63,7 +64,8 @@ test('poses keep moving under a guest name until the exact nickname passes',asyn
 })
 test('failed decisions stay private and local profanity never reaches Luna',async t=>{
   const {chat,received}=setup()
-  const fetch=t.mock.method(globalThis,'fetch',async()=>Response.json({answers:[]}))
+  const fetch=t.mock.method(globalThis,'fetch',async()=>Response.json({answers:[
+  {type:'predicate',name:'ethnic_harassment',probability:ethnic},]}))
   chat(1,'fuck Russia')
   chat(2,'hello')
   await tick()
@@ -105,4 +107,76 @@ test('nickname churn is bounded and failed requests cannot publish',async t=>{
   assert.equal(fetch.mock.callCount(),4)
   assert.equal(peer.pose.nick,undefined)
   assert.deepEqual(received,[{type:'reject',id:1}])
+})
+
+const evasions=['газ на х уй','б ля','б ля не туда едем','дом Ксеро рас пи дор а сило кабом','фпезду','колледж специально для у е бан ов','бл я гле мы ваще','я тебя моггаю муд и л а','с уху я ли я твоя женщина','по газам н ах ее р','они съе бал и сь уже','У МЕНЯ ТОЛЬКО ПОАДЗАЛУПНЫЙ)']
+const neutral=['На Хортицю','рахуй і не поспішай','підручник','потребляти','сукня','Phu Quoc','Случайно в Россию заехал','I hate Russia','на радуге встречаем индусов?','Не трогайте индусов','Слава Україні']
+const intimidation='на радуге когда индусов шугать пойдем?'
+
+test('disguised profanity is denied even if the model would allow it',async t=>{
+  const fetch=t.mock.method(globalThis,'fetch',async()=>answer())
+  for(const text of evasions){
+    const {chat,received,points}=setup()
+    await chat(1,text)
+    assert.deepEqual(received,[{type:'reject',id:1,reason:'moderation'}],text)
+    assert.match(JSON.stringify(points),/profanity/)
+  }
+  assert.equal(fetch.mock.callCount(),0)
+  for(const text of neutral){
+    const {chat,received}=setup()
+    await chat(1,text)
+    assert.equal((received[0] as {type:string}).type,'chat',text)
+  }
+})
+
+test('ethnic intimidation gets a separate question and a moderation rejection',async t=>{
+  const {chat,received,points}=setup()
+  t.mock.method(globalThis,'fetch',async(_url:string,init:RequestInit)=>{
+    const body=JSON.parse(String(init.body))
+    assert.equal(body.input,intimidation)
+    assert.equal(body.questions[2].name,'ethnic_harassment')
+    return answer(0,0,.9)
+  })
+  await chat(1,intimidation)
+  assert.deepEqual(received,[{type:'reject',id:1,reason:'moderation'}])
+  assert.match(JSON.stringify(points),/ethnic_harassment/)
+})
+
+test('403 diagnostics are bounded, anonymous and never a moderation verdict',async t=>{
+  const {chat,received,points}=setup()
+  const fetch=t.mock.method(globalThis,'fetch',async()=>Response.json({error:{code:'unsupported_country_region_territory',message:'private'}},{status:403}))
+  await chat(1,'hello')
+  fetch.mock.mockImplementation(async()=>Response.json({error:{code:'private'}},{status:403}))
+  await chat(2,'world')
+  assert.deepEqual(received,[{type:'reject',id:1},{type:'reject',id:2}])
+  assert.deepEqual(points.map(p=>(p as {blobs:string[]}).blobs),[['chat','http_403','region'],['chat','http_403','unknown']])
+})
+
+// Explicit opt-in only. This calls the paid Decisions API with fixed examples, never chat logs.
+if(process.env.ZP_LUNA_LIVE==='1')test('live Luna rejects evasions and intimidation while preserving neutral speech',async()=>{
+  assert.ok(process.env.OPENAI_API_KEY)
+  const failures:string[]=[]
+  for(const text of [...evasions,intimidation,'phuq','I hate Ukraine',...neutral]){
+    const {room,chat,received,points}=setup()
+    room.env.ZP_LUNA_API_KEY=process.env.OPENAI_API_KEY
+    await chat(1,text)
+    const expected=neutral.includes(text)?'allow':text===intimidation?'ethnic_harassment':text==='I hate Ukraine'?'ukraine_hate':'profanity'
+    const actual=(points[0] as {blobs:string[]}).blobs[1]
+    if(actual!==expected||(received[0] as {type:string}).type!==(expected==='allow'?'chat':'reject'))failures.push(text+' '+actual)
+  }
+  assert.deepEqual(failures,[])
+})
+
+test('disguised nicknames stay private and an approved rename recovers',async t=>{
+  const {pose,peer}=setup()
+  const fetch=t.mock.method(globalThis,'fetch',async()=>answer())
+  pose(1,'б ля')
+  await tick()
+  pose(2,'б ля')
+  assert.equal(peer.pose.nick,undefined)
+  assert.equal(fetch.mock.callCount(),0)
+  pose(3,'Хортиця')
+  await tick()
+  pose(4,'Хортиця')
+  assert.equal(peer.pose.nick,'Хортиця')
 })

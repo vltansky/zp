@@ -4,6 +4,7 @@ import {City} from '../relay/city.js'
 import {decode} from '../src/cityWire.ts'
 
 const answer=(hate=0)=>Response.json({answers:[
+  {type:'predicate',name:'ethnic_harassment',probability:0},
   {type:'predicate',name:'profanity',probability:0},
   {type:'predicate',name:'ukraine_hate',probability:hate}
 ]})
@@ -86,4 +87,16 @@ test('a failed review keeps the line and allows a different reporter to retry',a
   await b.send(report)
   assert.equal(fetch.mock.callCount(),3)
   assert.equal(b.events.length,1)
+})
+
+test('a confirmed ethnic harassment report removes the selected line',async t=>{
+  const {a,b,chat,fetch}=setup(t)
+  const report=await chat(1,'selected')
+  fetch.mock.mockImplementation(async()=>Response.json({answers:[
+    {type:'predicate',name:'ethnic_harassment',probability:.98},
+    {type:'predicate',name:'profanity',probability:0},
+    {type:'predicate',name:'ukraine_hate',probability:0}
+  ]}))
+  await a.send(report)
+  assert.deepEqual(b.events.at(-1),{type:'chat-erase',items:[],reportId:report.reportId})
 })
