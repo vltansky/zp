@@ -4,6 +4,8 @@ import {distance,isDrive} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {rounds,Trip} from '../src/games/delivery.ts'
 import {Drive,shifts} from '../src/games/shift.ts'
+import {calls} from '../src/games/taxi.ts'
+import {rides} from '../src/games/turbo.ts'
 import {busLine} from '../src/busNetwork.ts'
 import {Traffic} from '../src/traffic.ts'
 import {length,route} from '../src/games/route.ts'
@@ -136,4 +138,15 @@ test('the counter stands at a kiosk of the register with room for a queue',()=>{
   assert.ok(kiosk)
   assert.ok(distance(kiosk.p[0],[booth.x,booth.z])<.01&&Math.abs(kiosk.angle!-booth.angle)<1e-4)
   for(const u of [-1,0,1])for(const v of [2.35,3.4,4.4,5.5])assert.ok(!world.wall(...boothPoint(u,v),.32),u+','+v)
+})
+
+test('route 93 and both taxi games name Poliak Square at the same mapped stop',()=>{
+  const stop=shifts[0].halts[1]
+  assert.equal(stop.name,'Площа ім. О.В. Поляка')
+  assert.ok(distance(stop.at,[167.26,-381.61])<15)
+  for(const ride of [calls[0],rides[0],rides[rides.length-1]]){
+    assert.ok(distance(stop.at,ride.to)<75)
+    assert.equal(ride.destination,stop.name)
+  }
+  assert.match(calls[0].request,/Поляка/)
 })

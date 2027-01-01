@@ -9,7 +9,7 @@ interface Call{
 export const start:Point=[-375,-830]
 export const calls:Call[]=[
   {name:tr('Ірина'),woman:true,waiting:[-312.4,-776.8],from:[-311.13,-778.35],pickup:tr('Проспект Металургів'),
-    to:[172.39,-388.13],destination:tr('Площа Маяковського'),request:tr('До фонтану на Маяковського, будь ласка!')},
+    to:[172.39,-388.13],destination:tr('Площа ім. О.В. Поляка'),request:tr('На площу Поляка, будь ласка!')},
   {name:tr('Роман'),woman:false,waiting:[531.2,-91.4],from:[532.4,-93.02],pickup:tr('Бульвар Шевченка'),
     to:[360.5,5.8],destination:tr('ДК «Дніпроспецсталь»'),request:tr('До палацу культури. Сьогодні репетиція!')},
   {name:tr('Ольга'),woman:true,waiting:[24.7,-165.4],from:[26.9,-168.1],pickup:tr('Правди, 6'),
