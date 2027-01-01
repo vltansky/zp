@@ -58,3 +58,12 @@ test('the relay sends changed scores together and gives them to a later guest',t
   assert.deepEqual(a.of('scores').map(e=>e.list),[[[one,[60,900,3,2]],[two,[90,0,0,0]]]])
   assert.deepEqual(join(room).of('welcome')[0].roster.map(p=>p.score),[[60,900,3,2],[90,0,0,0]])
 })
+
+test('public cosmetics preserve leading zeroes, reject free text and respect time gates',()=>{
+  const value=[3600,42,0,0,{title:'time-mint',plate:'0123',district:'kosmos'}]
+  assert.deepEqual(readScore(value),value)
+  for(const bad of [null,{},'hello',{title:'admin'},{plate:'123'},{district:'here'},{title:'time-gold'},{plate:'0123',name:'x'}]){
+    assert.equal(readScore([3600,0,0,0,bad]),undefined)
+  }
+  assert.equal(readScore([3599,0,0,0,{plate:'1234'}]),undefined)
+})
