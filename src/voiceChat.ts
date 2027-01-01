@@ -289,8 +289,13 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
     }else return false
     return true
   }
+  // Play can precede the welcome, or the socket can open before any gesture.
+  // Only explicit choices persist. Restoring playback never requests capture.
+  let interacted=false
   function restore(){
-    if(socket&&preference==='on'&&!audio&&!document.hidden&&!sound.muted)start('saved')
+    interacted||=navigator.userActivation?.hasBeenActive??false
+    if(!socket||!interacted||preference==='off'||sound.muted||document.hidden||subscribed)return
+    if(!audio||audio.state==='suspended')start(preference==='on'?'saved':'')
   }
   function hide(){
     if(v2&&stats&&(stats.data.seconds||stats.data.attempt))stats.flush()
@@ -299,9 +304,15 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
   document.addEventListener('visibilitychange',()=>{if(document.hidden)hide();else restore()})
   window.addEventListener('pagehide',()=>{if(!document.hidden)hide()})
   window.addEventListener('blur',()=>{if(stream)mute()})
-  document.addEventListener('pointerdown',e=>{
-    if(e.isTrusted&&audio?.state==='suspended'&&preference==='on'&&!controls.listen.contains(e.target as Node))start('saved')
-  },true)
+  function gesture(e:Event){
+    if(!e.isTrusted)return
+    interacted=true
+    if(subscribed||preference==='off'||e.composedPath().some(target=>
+      target===controls.listen||target===controls.mic||target===controls.dismiss||target===controls.join))return
+    restore()
+  }
+  document.addEventListener('pointerup',gesture,true)
+  document.addEventListener('keydown',gesture,true)
   return {play,mute,signal,syncMute,connect(ws?:WebSocket,advanced=false,id?:string){
     if(socket)hide()
     clearInterval(clock)
