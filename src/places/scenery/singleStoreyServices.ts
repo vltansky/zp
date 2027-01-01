@@ -41,6 +41,10 @@ export function withSingleStoreyServices(city:City):City{
     if(b.id===garages.id)row=true
     if(b.id===381107273)corner=true
     if(b.id===charivna.id)market=true
+    // Duplet shares the car-wash access. Only the main hall has two levels.
+    // See docs/places/duplet.md for the unmeasured side extension.
+    if(b.id===419708522&&b.type==='yes'&&b.levels==null&&b.height==null)
+      return {...b,type:'commercial',levels:2,roof:b.roof??'hipped',colour:b.colour??'#d2a68c'}
     // Workshop facing the taxi depot lot. See docs/places/shkilna-depot.md.
     if(b.id===1311378343&&b.type==='yes'&&b.levels==null&&b.height==null)
       return {...b,type:'industrial',levels:1,height:5,roof:'gabled'}
