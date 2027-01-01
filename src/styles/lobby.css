@@ -18,6 +18,7 @@
 #lobby .servers [aria-checked=true]{background:#ffffff1f}
 #lobby .servers small{color:#ffffffb3;font:500 14px/1 system-ui;font-variant-numeric:tabular-nums}
 #lobby .servers button:disabled{color:#ffffff73;cursor:default}
+[data-lobby=garage] #lobby header{justify-content:flex-end}
 #lobby .tools{display:flex;gap:8px}
 #lobby .account{max-width:190px;min-height:44px;padding:0 18px;border:0;border-radius:12px;background:#10131899;color:#fff;font:600 14px/1 system-ui;text-shadow:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #lobby .account:hover{background:#101318d9}
@@ -222,3 +223,6 @@
 #lobby .weathers button{gap:4px;font-size:12px}
 #lobby .skyFoot .go{min-width:120px;padding:0 20px}
 }
+/* Beside the card on low screens, under the loading line on narrow ones. */
+@media(orientation:landscape) and (max-height:560px){[data-lobby=garage] #lobby header{padding-right:calc(var(--edge) + min(300px,30vw) + 20px)}}
+@media(max-width:700px){[data-lobby=garage] #lobby header{justify-content:flex-start;margin-top:26px}}

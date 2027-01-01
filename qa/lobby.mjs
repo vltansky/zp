@@ -65,6 +65,8 @@ try{
           assert.equal(await page.locator('#lobby h2').innerText(),'Ясно','the other season opens this step again')
           await weather.getByRole('button',{name:'Хмарно',exact:true}).click()
         }
+        const number=counts&&new RegExp('^'+counts.reduce((a,b)=>a+b)+' .* онлайн$'),online=page.locator('#lobby .online:visible')
+        if(counts)assert.match(await online.innerText(),number,'the number stays on the weather step')
         await shot(page,out,name+'-weather')
         await page.locator('#lobby .skyFoot .go').click()
         const thumbs=page.locator('#lobby .strip button'),pressed=page.locator('#lobby .kinds [aria-pressed=true]')
@@ -87,6 +89,7 @@ try{
           assert.equal(await page.locator('#lobby .stage.live').count(),0,'an iPhone draws no second 3D view')
           assert.ok(await page.locator('#lobby .stage img').evaluate(i=>i.naturalWidth>0),'it shows the picture of the car')
         }
+        if(counts)assert.match(await online.innerText(),number,'and beside the transport')
         await shot(page,out,name+'-garage')
         await page.locator('#lobby>.go').click()
         await page.locator('body>#loading').waitFor({state:'detached',timeout:240000})
