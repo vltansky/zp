@@ -10,9 +10,11 @@ const chrome='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTM
 const read=(userAgent:string)=>runInNewContext(code('appShell')+code('playerSave')+'\n;[insideDesktopApp(),insideIosApp(),accountsEnabled].join()',
   {navigator:{userAgent},location:new URL('https://www.vltansky.com/zp/'),URLSearchParams,__ZP_WIX_ACCOUNT__:true,__ZP_WIX_HOSTED__:true})
 
-test('the Windows and Mac app plays as a guest, while the browser keeps sign-in',()=>{
+test('the app signs in since 1.1, the first release stays a guest and the browser is unchanged',()=>{
   const name=main.match(/' (Zaporizhzhia\w+\/)'\+app\.getVersion/)![1]
   equal(read(chrome+' '+name+'1.0.0'),'true,false,false')
+  for(const version of ['1.1.0','1.10.0','2.0.0'])equal(read(chrome+' '+name+version),'true,false,true')
+  equal(read(chrome+' ZaporizhzhiaApp/1.1.0'),'false,true,false')
   equal(read(chrome),'false,false,true')
 })
 
@@ -30,4 +32,5 @@ test('the desktop app shares the name of the phone apps and packs every file it 
   equal(build.appId,'com.vltansky.zp')
   for(const [,file] of main.matchAll(/loadFile\('([^']+)'/g))ok(build.files.includes(file),file)
   ok(build.files.includes('main.mjs'))
+  for(const [,file] of main.matchAll(/from '\.\/([^']+)'/g))ok(build.files.includes(file),file)
 })

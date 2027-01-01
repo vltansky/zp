@@ -1,7 +1,7 @@
 {
   "name": "zaporizhzhia-desktop",
   "productName": "Zaporizhzhia",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Запоріжжя для Windows і Mac",
@@ -20,6 +20,7 @@
     "publish": null,
     "files": [
       "main.mjs",
+      "login.mjs",
       "offline.html"
     ],
     "artifactName": "Zaporizhzhia-${version}-${os}.${ext}",
@@ -30,6 +31,7 @@
     ],
     "electronFuses": {
       "runAsNode": false,
+      "enableCookieEncryption": true,
       "enableNodeOptionsEnvironmentVariable": false,
       "enableNodeCliInspectArguments": false,
       "onlyLoadAppFromAsar": true

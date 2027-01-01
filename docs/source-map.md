@@ -100,6 +100,7 @@
 | `browserTarget.mjs` | Самые старые поддерживаемые браузеры |
 | `changelog.mjs` | `pnpm change` и страница журнала |
 | `accountPage.mjs` | Публичная страница удаления аккаунта, имя разработчика и контакт |
+| `appLoginPage.mjs` | Страница входа из приложения для Windows и Mac, вторая половина — `desktop/login.mjs` |
 
 ## Данные
 

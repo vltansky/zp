@@ -10,6 +10,7 @@ import sharp from 'sharp'
 import {basename} from 'node:path'
 import {changelog} from './changelog.mjs'
 import {accountPage} from './accountPage.mjs'
+import {appLoginPage} from './appLoginPage.mjs'
 import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync, globSync, statSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -182,7 +183,7 @@ export default {
   build: { target: browserTarget, reportCompressedSize: false, sourcemap: 'hidden' },
   assetsInclude: ['**/*.glb','**/*.hdr'],
   worker: { plugins: () => [packedModels, workerTextures, shaderComments] },
-  plugins: [faultMap(), gameCode, wixAccount(), changelog, accountPage(), assetCache, retainRelease, shaderComments, streetTextures, packedModels, {
+  plugins: [faultMap(), gameCode, wixAccount(), changelog, accountPage(), appLoginPage(), assetCache, retainRelease, shaderComments, streetTextures, packedModels, {
     name: 'city-survey',
     async buildStart() {
       if (this.meta.watchMode) return

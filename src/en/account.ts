@@ -129,6 +129,7 @@ export default {
   'Увійти через Google':'Continue with Google',
   'Увійти через Facebook':'Continue with Facebook',
   'Увійти за електронною поштою':'Sign in with email',
+  'Завершіть вхід у браузері. Гра продовжиться сама.':'Finish signing in in your browser. The game will continue by itself.',
   'Створити обліковий запис або скинути пароль':'Create an account or reset your password',
   'Відкриваємо Wix…':'Opening Wix…',
   'Продовжити як гість':'Continue as guest',
