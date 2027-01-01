@@ -26,7 +26,7 @@ import {World,size} from './geography.ts'
 import {winter} from './season.ts'
 import {groundSnow,holidaySnow,ownSnow} from './snowCover.ts'
 import {trailShader,trailUniforms} from './snowTrail.ts'
-import {yardPages,ashShader,ashOrigin,ashes,fluffGround,groundFluff,quietGrid} from './yardFluff.ts'
+import {yardPages,ashShader,plainAshShader,ashOrigin,ashes,fluffGround,groundFluff,quietGrid} from './yardFluff.ts'
 import grass from '../assets/grass_diffuse.png'
 import tarmac from '../assets/asphalt_wear.webp'
 import normal from '../assets/asphalt_normal.png'
@@ -64,6 +64,9 @@ const vert='varying vec3 terrainPosition; varying float lightingPool;\n'
 // all ground tiles share one uniform array layout and WebGL program.
 const emptyPads=new Float32Array(18*4)
 const emptyCuts=new Float32Array(4*8)
+// The summer ground with its burnt fluff takes about 300 uniform vectors.
+// WebGL2 promises 224, and a shader over the limit draws nothing at all.
+const roomyUniforms=320
 // Smooth value noise for metre-scale variation that no texture repeat shares.
 // Ends with a line break: whatever follows may open with a #define, which must
 // start its own line or the whole program is refused without a word.
@@ -239,7 +242,7 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
     &&!cell.walls?.some(b=>w.rooms.has(b))
   const key=powder?'ground-snow':'ground'
   m.customProgramCacheKey=()=>padCap===18&&cutCap===4?key:`${key}-${padCap}-${cutCap}`
-  m.onBeforeCompile=shader=>{
+  m.onBeforeCompile=(shader,renderer)=>{
     const names=['sod','asphalt','paver','soil','grit','waves','stonePath','aerial']
     // Snow hides the asphalt grain. Its sampler carries the trail, because
     // this shader already uses all 16 that WebGL2 promises.
@@ -278,7 +281,7 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
     shader.uniforms.uGroundB={value:new T.Vector4(+near,Number(!!wear),+festival,+aprilFinish)}
     shader.uniforms.uLodNear={value:lod<2?1:0}
     shader.vertexShader='uniform vec4 uGroundA;\nuniform float uLodNear;\nattribute float mineral;\nvarying float stoneCover;\nattribute float pool;\n'+(winter?'':'attribute float quiet;\nvarying float quietGround;\n')+vert+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nterrainPosition = position; '+(winter?'':'quietGround=quiet; ')+'lightingPool = pool; stoneCover = uGroundA.x>.5?mineral:0.;')
-    shader.fragmentShader='uniform vec4 uGroundA,uGroundB;\nuniform float uLodNear;\nvarying float stoneCover;\n'+(winter?'':ashShader+'uniform float groundFluff,holidaySnow;\nvarying float quietGround;\n')+vert+read.map(n=>'uniform sampler2D '+n+';').join('\n')+`
+    shader.fragmentShader='uniform vec4 uGroundA,uGroundB;\nuniform float uLodNear;\nvarying float stoneCover;\n'+(winter?'':(renderer.capabilities.maxFragmentUniforms<roomyUniforms?plainAshShader:ashShader)+'uniform float groundFluff,holidaySnow;\nvarying float quietGround;\n')+vert+read.map(n=>'uniform sampler2D '+n+';').join('\n')+`
 ${scanSampling}
 uniform int padCount; uniform vec4 padRows[${padCap}];
 uniform int cutCount; uniform vec4 cutRows[${2*cutCap}];
