@@ -271,7 +271,6 @@ async function start(){
   // Three downsamples larger images on upload, e.g. the 4096 sky on a phone.
   renderer.capabilities.maxTextureSize=Math.min(renderer.capabilities.maxTextureSize,device.textureSize)
   sky.drawSky(renderer)
-  watchReleases(()=>({x:player.x,z:player.z,yaw:player.yaw}))
   const handoff=device.mobile&&!!drive
   let streetOwnsSize=!!drive?.shared
   const hdr=renderer.extensions.has('EXT_color_buffer_float')
@@ -733,6 +732,7 @@ async function start(){
   if(pedestrian)session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery,surface,tracks.trace,peerShaders)
   // A change request draws one extra frame on I and copies it before the buffer is discarded.
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})
+  watchReleases(()=>({x:player.x,z:player.z,yaw:player.yaw,foot:!player.drive}),ui)
   const skills=ui.touch?undefined:drivingHud()
   const games=gameHost(ui,world,scene,cam,jump,traffic,foot.cast,group=>optic.compileAsync(group,sky.quality),on=>crowd.alone(on))
   player.nearbyCar=()=>fleet&&!games.running?nearbyCar(player,traffic,fleet.nearby,loose,crowd.drop):undefined

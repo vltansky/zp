@@ -292,6 +292,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     ack=window.setTimeout(()=>chat.finish(tr('Доставку не підтверджено'),true),5000)
   }
   function toggle(){
+    if(link==='outdated'){globalThis.dispatchEvent?.(new Event('zp-reload-requested'));return}
     solo=!!tabs||!!socket||link==='reconnecting'
     idle?.forget()
     try{sessionStorage.setItem('zp-solo',solo?'1':'0')}catch{/* The choice then lasts until a reload. */}
@@ -742,7 +743,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     const now=performance.now()
     telemetry?.connection.close(code,reason,now)
     telemetry?.fault('multiplayer',code)
-    if(code===4001)return stop('outdated')
+    if(code===4001){globalThis.dispatchEvent?.(new Event('zp-outdated'));return stop('outdated')}
     if(code===4005){
       stop('banned')
       return ui.toast(tr('Вас прибрали з міста через скарги або рішення адміна. Спробуйте за пів години.'),6500)
