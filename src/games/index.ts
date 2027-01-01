@@ -277,6 +277,8 @@ export function createDesk(stage:Stage){
       input.lift=Math.max(-1,Math.min(1,input.lift+hud.lift()))
       if(hud.act())input.act=true
       const result=play.frame(play.restart?elapsed:dt,input)
+      // The game may put the car back at the start itself. That is no jump.
+      ;({x,z}=p)
       hud.frame(dt)
       if(result&&play.restart){
         const n=starsOf(result)
