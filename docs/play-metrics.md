@@ -13,7 +13,7 @@ node qa/telemetrySql.mjs slots zp_play       # в какой колонке ка
 node qa/telemetrySql.mjs sql "SELECT ..."    # свой запрос
 ```
 
-Готовые запросы: `opens`, `faults`, `webgl`, `fps`, `loops`, `android`, `volume`. `--print` показывает SQL без отправки, `--json` отдаёт строки целиком. Данные хранятся три месяца.
+Готовые запросы: `opens`, `faults`, `webgl`, `fps`, `loops`, `android`, `restarts`, `volume`. `--print` показывает SQL без отправки, `--json` отдаёт строки целиком. Данные хранятся три месяца.
 
 - База может хранить одну строку за несколько. Число событий — `SUM(_sample_interval)`, сумма поля — `SUM(_sample_interval*doubleN)`. `count()` занижает.
 - Игроков отбирает `blob7='player'`. Проверки — `probe`, автоматический браузер — `automation`.

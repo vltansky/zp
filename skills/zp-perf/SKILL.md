@@ -27,6 +27,10 @@ Never optimize from intuition alone. Measure before and after every batch, keep 
 - Resize hygiene: zero oversized `>512px` texture resize warnings (`pnpm perf:audit phone --strict`)
 - Verified by: `pnpm guard phone`, `pnpm perf:audit phone --strict`, `pnpm perf:mobile --throttle --cpu --strict`
 
+## Start and finish with production
+
+Before picking a target, run `node qa/telemetrySql.mjs fps` and `webgl` ([access](../zp-telemetry/SKILL.md)) to see which devices are slow for players. After release, compare the new build with the previous one on the same devices. Local runs prove the mechanism; only production shows whether players gained anything.
+
 ## Keep measurements comparable
 
 Record commit and bundle hash, browser, actual renderer when available, preset, viewport, DPR, throttle, camera and sample length. On macOS `qa/perf.mjs` uses Chrome’s default backend. Elsewhere it forces SwiftShader. Use `--swiftshader` or `--default-gl` consistently on both runs. A report marked `default` alone does not identify the GPU. Repeat mismatched runs before drawing timing conclusions.

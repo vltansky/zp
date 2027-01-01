@@ -20,6 +20,10 @@ const opens=`sumIf(${rows}*(1+${open('repeats')}),${is('zp_open')})`
 const city=count(`${is('zp_ready')} AND ${slot('zp_ready','stage')}='city'`)
 const played=`sumIf(${rows}*${play('seconds')},${is('zp_play')})`
 const lost=count(`${is('zp_fault')} AND ${fault('issue')}='webgl'`)
+// A new room id means the relay itself restarted, not one player's network. Other
+// reconnects get weight 0 below so they cannot skew the recovery time.
+const back=field=>slot('zp_reconnect',field)
+const restarted=`${is('zp_reconnect')} AND ${back('room_changed')}=1`
 const weighed=field=>`quantileExactWeighted(0.5)(${field},${rows})`
 
 export const queries={
@@ -65,6 +69,15 @@ ${from(hours,['zp_app_download','zp_app_first_start','zp_started'])} AND (index1
 GROUP BY day, event
 ORDER BY day DESC, event
 LIMIT 300`},
+  restarts:{about:'minutes when 10 or more players lost the city together, and how fast they came back',sql:hours=>`SELECT formatDateTime(timestamp,'%Y-%m-%d %H:%i') AS minute,
+  ${count(is('zp_disconnect'))} AS disconnects, ${count(is('zp_reconnect'))} AS reconnects, ${count(restarted)} AS restarts,
+  quantileExactWeighted(0.5)(${back('duration_ms')},if(${restarted},${rows},0)) AS p50_ms,
+  quantileExactWeighted(0.95)(${back('duration_ms')},if(${restarted},${rows},0)) AS p95_ms
+${from(hours,['zp_disconnect','zp_reconnect'])}
+GROUP BY minute
+HAVING disconnects >= 10
+ORDER BY minute DESC
+LIMIT 100`},
   volume:{about:'points written per event, to compare with the plan limits',sql:hours=>`SELECT index1 AS event, SUM(${rows}) AS points
 FROM ${dataset}
 WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR
