@@ -23,8 +23,6 @@ const onFoot=new Map([
   [532082993,'Sich bell tower, a 2.3 m museum gate'],
   [163559972,'narrow 2.8 m Lavrov exit at Sobornyi 177'],
   [115330957,'2.8 m mapped footway under Tsentralnyi 26'],
-  [162775560,'3.3 m mapped footway under Sobornyi 230'],
-  [60905879,'3.2 m mapped footway under Sobornyi 152-V'],
   [200241864,'path through Starodniprovska 30'],
   [6152833,'footway below the raised section of Kozaka Babury 10'],
   [200241932,'oblique footway 759537782'],
@@ -67,7 +65,7 @@ function run(a:CourtArch,model:number,dir:1|-1,shift:number){
 test('every car drives cleanly through each open passage in both directions',()=>{
   assert.equal(defaultModel,2)
   const open=arches.filter(({a})=>!a.walkOnly)
-  assert.equal(open.length,39)
+  assert.equal(open.length,41)
   for(const {id,a} of open){
     // Sweep off the axis while keeping the full car body inside the jambs.
     // Every car on the axis, then the Tavria and the Nexia along either jamb.

@@ -7,11 +7,11 @@ import {courtArches} from '../src/courtyardArchPlan.ts'
 
 const {world:w}=packedWorld
 const block=(id:number)=>w.city.buildings.find(b=>b.id===id)!
-test('the Vernadskyi office block rises above its shops and retains its pedestrian passage',()=>{
+test('the Vernadskyi office block rises above its shops and keeps its passage open',()=>{
   assert.equal(buildingStyle(block(60905886)).levels,5)
   const wing=block(60905879)
   assert.equal(buildingStyle(wing).levels,5)
-  assert.ok(courtArches.get(wing)?.walkOnly)
+  assert.equal(courtArches.get(wing)?.walkOnly,false)
   assert.equal(shopfronts.get(wing)?.get(wing.p[0])?.length,2)
 })
 
