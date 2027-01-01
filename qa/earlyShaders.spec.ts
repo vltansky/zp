@@ -8,9 +8,10 @@ class Picture{addEventListener(){}removeEventListener(){}decode(){return new Pro
 const element=()=>({width:1,height:1,style:{},addEventListener(){},removeEventListener(){},
   getContext:()=>({fillRect(){},drawImage(){},createImageData:(w:number,h:number)=>({data:new Uint8ClampedArray(4*w*h)}),putImageData(){}})})
 Object.assign(globalThis,{Image:Picture,document:{createElement:element,createElementNS:element}})
+Object.assign(globalThis,{location:{search:'?shaders=early'}})
 sourceHooks()
 
-const {earlyShaders}=await import('../src/earlyShaders.ts')
+const {chosen,earlyShaders}=await import('../src/earlyShaders.ts')
 
 const box=(x:number,z:number)=>{
   const mesh=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial())
@@ -18,7 +19,7 @@ const box=(x:number,z:number)=>{
   return mesh
 }
 function stage(){
-  const asked:T.Object3D[][]=[],targets:unknown[]=[]
+  const reports:string[]=[],asked:T.Object3D[][]=[],targets:unknown[]=[]
   let target:unknown=null,flushed=0
   const renderer={
     getRenderTarget:()=>target,
@@ -29,7 +30,7 @@ function stage(){
   const cell={i:0,j:0,stone:undefined,covers:[],walls:[],areas:[],water:[],roads:[]}
   const world={at:()=>cell,rooms:new Map()} as unknown as Parameters<typeof earlyShaders>[3]
   const scene=new T.Scene()
-  return {asked,targets,scene,renderer,early:earlyShaders(renderer,scene,new T.PerspectiveCamera(62,1.7,.1,1000),world),
+  return {asked,targets,scene,renderer,early:earlyShaders(renderer,scene,new T.PerspectiveCamera(62,1.7,.1,1000),world,name=>reports.push(name))!,reports,
     get target(){return target},get flushed(){return flushed}}
 }
 
@@ -54,4 +55,9 @@ test('the ground is asked for in the linear buffer, shadowed like a page',()=>{
   assert.ok((s.targets[0] as T.WebGLRenderTarget).isWebGLRenderTarget)
   assert.equal(s.target,null)
   assert.equal(s.flushed,1)
+})
+
+test('half of the loads keep the old order, and the choice is reported',()=>{
+  assert.deepEqual(stage().reports,['shaders-early'])
+  assert.deepEqual([chosen('',.2),chosen('',.7),chosen('?qa',.7),chosen('?shaders=late',.2),chosen('?shaders=early',.7)],[true,false,true,false,true])
 })

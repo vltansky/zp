@@ -325,7 +325,7 @@ async function start(){
   const street=preferred?undefined:await spawnTask
   const assigned=street&&facing(street)
   const destination=flying&&(preferred??assigned??city.places.find(p=>p.id===openingId))
-  const early=device.mobile?undefined:earlyShaders(renderer,scene,cam,world);if(destination)early?.ground(destination.p)
+  const early=device.mobile?undefined:earlyShaders(renderer,scene,cam,world,telemetry?.trial);if(destination)early?.ground(destination.p)
   if(destination)district.prime(...destination.p,heading(destination),sky.quality)
   const referenceCapture=params.has('qa')&&params.has('reference')
   const landmarkObstacle=buildLandmarkObstacles(world.city)

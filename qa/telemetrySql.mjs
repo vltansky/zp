@@ -108,6 +108,20 @@ WHERE seen = 1
 GROUP BY device, build
 ORDER BY lobbies DESC
 LIMIT 100`},
+  shaders:{about:'computers that ask for shaders early against those that keep the old order, src/earlyShaders.ts',sql:hours=>`SELECT os, build, arm, sum(w) AS loads, round(100*sum(if(ready_ms>0,w,0))/sum(w),1) AS reached_pct,
+  quantileExactWeighted(0.5)(if(ready_ms>0,ready_ms-asked_ms,600000.0),toUInt32(w))/1000 AS median_s, quantileExactWeighted(0.8)(if(ready_ms>0,ready_ms-asked_ms,600000.0),toUInt32(w))/1000 AS p80_s,
+  round(sum(w*shaders_ms)/sum(if(ready_ms>0,w,0))/1000,1) AS shaders_avg_s, sum(w*broken) AS lost_graphics
+FROM (SELECT ${open('run')} AS run, ${open('os')} AS os, ${open('build')} AS build, max(${rows}) AS w,
+  if(max(if(${is('zp_stage')} AND ${slot('zp_stage','stage')}='shaders-early',1,0))=1,'early','late') AS arm,
+  max(if(${is('zp_stage')} AND ${slot('zp_stage','stage')} LIKE 'shaders-%',${open('run_ms')},0.0)) AS asked_ms,
+  max(if(${is('zp_ready')},${open('run_ms')},0.0)) AS ready_ms, max(if(${is('zp_ready')},${slot('zp_ready','shaders_ms')},0.0)) AS shaders_ms,
+  max(if(${is('zp_fault')} AND ${fault('issue')}='webgl',1,0)) AS broken
+${from(hours,['zp_stage','zp_ready','zp_fault'])}
+GROUP BY run, os, build)
+WHERE asked_ms > 0
+GROUP BY os, build, arm
+ORDER BY build, os, arm
+LIMIT 100`},
   loops:{about:'visitors whose page keeps reloading without reaching the city',sql:hours=>`SELECT ${open('distinct_id')} AS visitor, ${open('device')} AS device, ${open('os')} AS os, ${open('build')} AS build,
   ${opens} AS opens, ${city} AS reached_city, ${count(is('zp_fault'))} AS faults
 ${from(hours,['zp_open','zp_ready','zp_fault'])}

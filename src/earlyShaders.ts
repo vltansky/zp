@@ -28,11 +28,23 @@ function* inView(scene:T.Scene,eye:T.PerspectiveCamera){
   }
 }
 
+// A Mac opens the city sooner this way. A Windows machine without a graphics
+// card did not clearly, so every second load keeps the old order and the two
+// are compared at real players: node qa/telemetrySql.mjs shaders.
+// ?shaders=early and ?shaders=late fix the choice, checks always load early.
+export function chosen(search:string,chance=Math.random()){
+  const params=new URLSearchParams(search),fixed=params.get('shaders')
+  return fixed?fixed!=='late':params.has('qa')||chance<.5
+}
+
 // A driver builds programs on its own threads, but the city used to ask for all
 // of them in its first picture, after everything else was ready. Asked earlier,
 // they are built while the main thread still assembles the streets.
 // Computers only: an iPhone that builds while it uploads loses graphics, ADR 0002.
-export function earlyShaders(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.PerspectiveCamera,world:World){
+export function earlyShaders(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.PerspectiveCamera,world:World,report?:(name:string)=>void){
+  const early=chosen(location.search)
+  report?.(early?'shaders-early':'shaders-late')
+  if(!early)return
   // The key of a program covers the linear HDR buffer that the city is drawn into.
   const buffer=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
   const ask=(objects:Iterable<T.Object3D>)=>{
