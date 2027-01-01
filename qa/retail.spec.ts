@@ -51,13 +51,14 @@ test(`Building ${building} has one ${chain} entrance on its surveyed street bay`
   }
 })
 
-test('Charivna 145-В has one shopfront facing the pavement',()=>{
-  const cafe=world.city.buildings.find(b=>b.id===840153305)!
+for(const [building,from,to,name] of [[840153305,3,2,'Кафе'],[516995484,4,3,'Гюлістан']] as const)
+test(`Charivna cafe ${building} has one shopfront facing the pavement`,()=>{
+  const cafe=world.city.buildings.find(b=>b.id===building)!
   const fronts=visibleFronts(cafe)!
-  assert.deepEqual([...fronts.keys()],[cafe.p[3]])
-  assert.deepEqual(fronts.get(cafe.p[3])!.map(s=>s.name),['Кафе'])
-  const [x,z]=cafe.p[3],[u,v]=cafe.p[2],length=Math.hypot(u-x,v-z)
-  const door=shopDoor(fronts.get(cafe.p[3])![0])
+  assert.deepEqual([...fronts.keys()],[cafe.p[from]])
+  assert.deepEqual(fronts.get(cafe.p[from])!.map(s=>s.name),[name])
+  const [x,z]=cafe.p[from],[u,v]=cafe.p[to],length=Math.hypot(u-x,v-z)
+  const door=shopDoor(fronts.get(cafe.p[from])![0])
   for(let d=.6;d<6;d+=.25)assert.ok(!world.wall(x+((u-x)*door-(v-z)*d)/length,z+((v-z)*door+(u-x)*d)/length,.32))
 })
 
@@ -161,7 +162,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Nova Poshta 28 on Zaporizka 2 (#841).
   // One bar on Persha Lyvarna, seen from three player positions.
   // Cafe on Charivna 145-В (#865).
-  assert.equal(shops.length,1242)
+  // Cafe on Charivna 52-А (#894).
+  assert.equal(shops.length,1243)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!

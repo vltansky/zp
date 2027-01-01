@@ -44,6 +44,7 @@ export const countedFloors=new Map<number,number>([
   [476437850,1],[476437853,9],[476437854,9],[476437852,9],
   [840153305,1], // Чарівна, 145-В (docs/places/charivna-44.md)
   [293586308,1], // Чарівна, 129 (docs/places/charivna-44.md)
+  [516995484,2], // Чарівна, 52-А (docs/places/charivna-44.md)
   [476437856,14], // Чарівна, 52 (docs/places/charivna-52.md)
   [355061496,3],  // Червона, 22 (docs/places/chervona-22.md)
   [163207059,4],  // Академіка Муравченка, 7 (docs/places/muravchenka.md)
