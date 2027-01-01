@@ -17,7 +17,7 @@ WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR AND ${slot('zp_open','traffic
 const open=field=>slot('zp_open',field),play=field=>slot('zp_play',field),fault=field=>slot('zp_fault',field)
 // Loads held back in a reload loop arrive as a number on the next open.
 const opens=`sumIf(${rows}*(1+${open('repeats')}),${is('zp_open')})`
-const city=count(`${is('zp_ready')} AND ${slot('zp_ready','stage')}='city'`)
+const city=count(is('zp_ready'))
 const played=`sumIf(${rows}*${play('seconds')},${is('zp_play')})`
 const lost=count(`${is('zp_fault')} AND ${fault('issue')}='webgl'`)
 const step=name=>`(${is('zp_stage')} AND ${slot('zp_stage','stage')}='lobby-${name}')`
@@ -64,10 +64,10 @@ GROUP BY hour, device, build
 HAVING opens > 0
 ORDER BY hour DESC, opens DESC
 LIMIT 500`},
-  faults:{about:'faults by issue and detail',sql:hours=>`SELECT ${fault('issue')} AS issue, ${fault('detail')} AS detail,
+  faults:{about:'faults by issue, detail and failed file',sql:hours=>`SELECT ${fault('issue')} AS issue, ${fault('detail')} AS detail, ${fault('resource')} AS resource,
   SUM(${rows}) AS faults, count(DISTINCT ${fault('distinct_id')}) AS visitors, max(timestamp) AS last_seen
 ${from(hours,['zp_fault'])}
-GROUP BY issue, detail
+GROUP BY issue, detail, resource
 ORDER BY faults DESC
 LIMIT 100`},
   webgl:{about:'pictures taken away by the browser per 100 minutes of play, by device and system',sql:hours=>`SELECT ${play('device')} AS device, ${play('os')} AS os,
@@ -121,6 +121,44 @@ ${from(hours,['zp_disconnect','zp_reconnect'])}
 GROUP BY minute
 HAVING disconnects >= 10
 ORDER BY minute DESC
+LIMIT 100`},
+  funnel:{about:'load funnel by build and device: opens, reached the city, first move, active for a minute',sql:hours=>`SELECT ${open('build')} AS build, ${open('device')} AS device, ${open('os')} AS os,
+  ${opens} AS opens, ${city} AS reached_city, ${count(is('zp_first_move'))} AS first_move, ${count(is('zp_active60'))} AS active60,
+  round(100*${city}/${opens},1) AS reached_pct, round(100*${count(is('zp_first_move'))}/${city},1) AS moved_pct
+${from(hours,['zp_open','zp_ready','zp_first_move','zp_active60'])}
+GROUP BY build, device, os
+HAVING opens > 0
+ORDER BY opens DESC
+LIMIT 200`},
+  builds:{about:'faults per build and issue, latest fault first; compare builds with funnel for their opens',sql:hours=>`SELECT ${open('build')} AS build, ${fault('issue')} AS issue,
+  SUM(${rows}) AS faults, count(DISTINCT ${fault('distinct_id')}) AS visitors, min(timestamp) AS first_seen, max(timestamp) AS last_seen
+${from(hours,['zp_fault'])}
+GROUP BY build, issue
+ORDER BY last_seen DESC, faults DESC
+LIMIT 300`},
+  details:{about:'faults by issue, detail, failed file, stage, system and graphics chip',sql:hours=>`SELECT ${fault('issue')} AS issue, ${fault('detail')} AS detail, ${fault('resource')} AS resource,
+  ${fault('stage')} AS stage, ${fault('os')} AS os, ${fault('graphics')} AS graphics, ${fault('gpu')} AS gpu, ${fault('shown')} AS shown,
+  SUM(${rows}) AS faults, count(DISTINCT ${fault('distinct_id')}) AS visitors,
+  round(quantileExactWeighted(0.5)(${fault('run_ms')},${rows})/1000) AS since_open_s, max(timestamp) AS last_seen
+${from(hours,['zp_fault'])}
+GROUP BY issue, detail, resource, stage, os, graphics, gpu, shown
+ORDER BY issue, faults DESC
+LIMIT 300`},
+  ioswebgl:{about:'pictures lost on iOS and iPadOS, by device, graphics chip, stage and whether the page was hidden',sql:hours=>`SELECT ${fault('device')} AS device, ${fault('gpu')} AS gpu, ${fault('stage')} AS stage, ${fault('graphics')} AS graphics,
+  ${fault('shown')} AS shown, ${fault('place')} AS place, SUM(${rows}) AS losses, count(DISTINCT ${fault('distinct_id')}) AS visitors,
+  round(quantileExactWeighted(0.5)(${fault('run_ms')},${rows})/1000) AS since_open_s
+${from(hours,['zp_fault'])} AND ${fault('issue')}='webgl' AND ${fault('os')}='ios'
+GROUP BY device, gpu, stage, graphics, shown, place
+ORDER BY losses DESC
+LIMIT 100`},
+  androidfps:{about:'Android frame rate while playing, by graphics chip and picture quality',sql:hours=>`SELECT ${play('gpu')} AS gpu, ${play('device')} AS device, ${play('view')} AS view,
+  round(SUM(${rows}*${play('seconds')})/3600,1) AS hours_played,
+  ${weighed(play('fps'))} AS fps_median,
+  round(100*SUM(${rows}*${play('slow_s')})/SUM(${rows}*${play('seconds')}),1) AS slow_pct,
+  count(DISTINCT ${play('distinct_id')}) AS visitors
+${from(hours,['zp_play'])} AND ${play('os')}='android' AND ${play('fps')} > 0 AND ${play('seconds')} > 0
+GROUP BY gpu, device, view
+ORDER BY hours_played DESC
 LIMIT 100`},
   volume:{about:'points written per event, to compare with the plan limits',sql:hours=>`SELECT index1 AS event, SUM(${rows}) AS points
 FROM ${dataset}

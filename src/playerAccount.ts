@@ -189,7 +189,7 @@ export async function resume(read:()=>AccountProfile,state:string|null,onReady?:
   history.replaceState(history.state,'',accountURL())
   const storedEntry=sessionStorage.getItem(entryKey)
   const entry:AccountEntry=storedEntry==='album'?'album':storedEntry==='connect'?'connect':storedEntry==='delete'?'delete':'menu'
-  if(hostedAccounts&&state==='error')telemetry?.fault('wix_sign_in_return')
+  if(hostedAccounts&&state==='error')telemetry?.fault('wix_sign_in_return',undefined,'','no member')
   // Returning from arrival sign-in with no guest progress to import drops straight into the car.
   if(state==='ready'&&entry==='connect'&&saveScope){
     const current=readProgress(saveScope)
@@ -471,7 +471,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     if(!currentView())return
     if(session.member&&session.deleting)entry='delete'
     if(!session.member){
-      if(checkingSignIn)telemetry?.fault('wix_sign_in_return')
+      if(checkingSignIn)telemetry?.fault('wix_sign_in_return',undefined,'','no member')
       if(saveScope){
         if(entry==='delete')sessionStorage.setItem(entryKey,entry)
         nextSaveScope(null)

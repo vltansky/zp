@@ -183,6 +183,97 @@ function observe(shown:(feature:string)=>void){
   return {reveal,expose}
 }
 
+// Bundle positions move with every build. The index written by faultMap.mjs turns
+// a chunk and position into the source file, which stays the same across builds.
+// It is fetched only after the first error that has a position.
+type FaultIndex={names:string[],chunks:Map<string,string[][]>}
+let faultIndex:FaultIndex|undefined,faultIndexAsked=false,faultIndexDone=false
+const waitingForIndex=new Set<()=>void>()
+function readFaultIndex(text:string):FaultIndex{
+  const split=text.indexOf('\n\n')
+  const names=text.slice(0,split).split('\n')
+  const chunks=new Map<string,string[][]>()
+  for(const row of text.slice(split+2).split('\n')){
+    const bar=row.indexOf('|')
+    if(bar>0)chunks.set(row.slice(0,bar),row.slice(bar+1).split(';').map(line=>line?line.split(' '):[]))
+  }
+  return {names,chunks}
+}
+// True when an index exists and is still on its way.
+function askFaultIndex(){
+  const url=document.querySelector<HTMLMetaElement>('meta[name=zp-faults]')?.content
+  if(!url||faultIndex||faultIndexDone)return false
+  if(faultIndexAsked)return true
+  faultIndexAsked=true
+  fetch(url,{credentials:'omit'}).then(r=>r.ok?r.text():'').then(text=>{if(text)faultIndex=readFaultIndex(text)})
+    .catch(()=>{}).finally(()=>{faultIndexDone=true;for(const send of waitingForIndex)send();waitingForIndex.clear()})
+  return true
+}
+// The file at a generated line and column, or nothing.
+function sourceAt(index:FaultIndex,chunk:string,line:number,column:number){
+  const segments=index.chunks.get(chunk)?.[line-1]
+  if(!segments?.length)return
+  let at=0,found:string|undefined
+  for(const segment of segments){
+    const [col,file]=segment.split(',')
+    at+=parseInt(col,36)
+    if(at>column)break
+    found=index.names[parseInt(file,36)]
+  }
+  return found??index.names[parseInt(segments[0].split(',')[1],36)]
+}
+// assets/transport--YV0uQqR.js -> transport
+const chunkOf=(file:string)=>file.replace(/\.js$/,'').replace(/-[\w-]{8}$/,'')
+type Place={chunk:string,line:number,column:number}
+// Our own published file in a stack frame or error address, never a foreign script.
+function placeOf(text:string|undefined,page:string):Place|undefined{
+  if(!text)return
+  for(const m of text.matchAll(/(https?:\/\/[^\s()]+\/)?assets\/([\w.-]+\.js):(\d+):(\d+)/g)){
+    if(m[1])try{if(new URL(m[1]).origin!==new URL(page).origin)continue}catch{continue}
+    return {chunk:m[2].replace(/\.js$/,''),line:Number(m[3]),column:Number(m[4])-1}
+  }
+}
+// Dots keep the path inside the characters the relay stores.
+const dotted=(file:string)=>file.replace(/[^\w.-]/g,'.').slice(0,60)
+function locate(at:Place|undefined){
+  if(!at)return ''
+  const source=faultIndex&&sourceAt(faultIndex,at.chunk,at.line,at.column)
+  return source?dotted(source):chunkOf(at.chunk)
+}
+
+// A failed file: its link kind and its own file name without the build hash, never a foreign address.
+function resourceName(target:Element|null){
+  const element=target as (HTMLLinkElement&HTMLScriptElement)|null
+  const address=element?.src||element?.href||''
+  const rel=target?.tagName==='LINK'?(element?.rel??'').split(/\s+/).find(Boolean)??'':''
+  let file=''
+  try{
+    const url=new URL(address,location.href)
+    const base=url.pathname.split('/').pop()??''
+    file=url.origin!==location.origin?'foreign':url.protocol!=='https:'&&url.protocol!=='http:'?'local':chunkOf(base)+(base.match(/\.\w{1,5}$/)?.[0]??'')
+  }catch{/* No address, no name. */}
+  return [rel,file].filter(Boolean).join(' ').slice(0,80)
+}
+
+// The graphics chip family only, never the full renderer string.
+let gpuTier:string|undefined
+function gpu(){
+  if(gpuTier!==undefined)return gpuTier
+  gpuTier='unknown'
+  try{
+    const gl=document.createElement('canvas').getContext('webgl')
+    if(!gl)return gpuTier='none'
+    const info=gl.getExtension('WEBGL_debug_renderer_info')
+    const name=String(info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)??'')
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    gpuTier=/swiftshader|llvmpipe|softpipe|software/i.test(name)?'software':
+      /apple/i.test(name)?'apple':/adreno/i.test(name)?'adreno':/mali/i.test(name)?'mali':
+      /powervr|imagination/i.test(name)?'powervr':/nvidia|geforce/i.test(name)?'nvidia':
+      /\bamd\b|radeon/i.test(name)?'amd':/intel/i.test(name)?'intel':name?'other':'unknown'
+  }catch{/* The tier stays unknown. */}
+  return gpuTier
+}
+
 // In-app browsers throw into the page, often as it closes, without an error object.
 // Send a fixed word for the message and the script, never their text or address.
 export function blankError(e:{message?:string,filename?:string,lineno?:number,colno?:number},page:string){
@@ -338,24 +429,38 @@ function connect(){
     ...photoSource&&(event==='zp_open'||event==='zp_started'||event==='zp_first_move')&&{
       photo_source:photoSource,photo_visitor:id_storage==='created'?'new':
         id_storage==='reused'||id_storage==='rotated'?'returning':'unknown'},
-    ...(event==='zp_open'||event==='zp_started'||event==='zp_play'?referral:{}),...data})
+    ...(event==='zp_open'||event==='zp_started'||event==='zp_play'?referral:{}),...event==='zp_play'&&{gpu:gpu()},...data})
   // One load in ten describes the network well enough. The weight restores the total.
   const weight=probe==='yes'?1:10,measured=weight===1||parseInt(run.slice(0,4),16)%10===0
   const play=meter(send),lag=lagMeter((event,data)=>{if(measured)send(event,{...data,weight})})
   const loading=loadingMeter(send),usage=usageMeter(send),seen=new Set<string>()
   let clues:(()=>Record<string,string|number>)|undefined
-  function fault(issue:string,error?:unknown,resource='',hint=''){
+  function fault(issue:string,error?:unknown,resource='',hint='',place?:Place){
     if(seen.size>=12)return
-    // Keep the bundle position for debugging without arbitrary messages, chat or URLs.
-    const detail=error instanceof Error?
-      (error.constructor.name.match(/^[a-zA-Z]{1,32}$/)?.[0]??'Error')+' '+(error.stack?.match(/\.js:(\d+:\d+)/)?.[1]??''):
-      typeof error==='number'?String(error):hint
-    const key=issue+detail+resource
+    // The error class, never its message, and where it came from: the source file
+    // once the index is here, otherwise the chunk, which keeps its name across builds.
+    const kind=error instanceof Error?(error.name.match(/^[a-zA-Z]{1,32}$/)?.[0]??'Error'):''
+    const at=place??placeOf(error instanceof Error?error.stack:undefined,location.href)
+    const detail=(where:string)=>kind?(kind+(where?' '+where:'')).trim():
+      typeof error==='number'?String(error)+(hint?' '+hint:''):[hint,where].filter(Boolean).join(' ')
+    const key=issue+kind+(typeof error==='number'?String(error):'')+hint+resource+(at?at.chunk+at.line+':'+at.column:'')
     if(seen.has(key))return
     seen.add(key)
-    send('zp_fault',{issue,detail,...loading.status(),...play.company(),...issue==='webgl'&&clues?.(),...resource&&{resource}})
-    // A lost picture often ends the visit. Its losses divide by play time, so send both.
-    if(issue==='webgl'){play.flush();usage.flush()}
+    const report=()=>{
+      send('zp_fault',{issue,detail:detail(locate(at)),gpu:gpu(),...loading.status(),...play.company(),
+        ...issue==='webgl'&&{shown:document.hidden?'hidden':'visible'},...issue==='webgl'&&clues?.(),...resource&&{resource}})
+      // A lost picture often ends the visit. Its losses divide by play time, so send both.
+      if(issue==='webgl'){play.flush();usage.flush()}
+    }
+    // Give the index a moment, so the first error already names its source file.
+    if(at&&askFaultIndex()){
+      let sent=false
+      const once=()=>{if(!sent){sent=true;report()}}
+      waitingForIndex.add(once)
+      setTimeout(once,1500)
+      return
+    }
+    report()
   }
   let visibleSince=0,online=false,timer:number|undefined
   function check(){if(!document.hidden)lag.check(performance.now())}
@@ -379,20 +484,24 @@ function connect(){
   // Page-lifetime listeners register before game initialization and survive bfcache restores.
   const asset=assetMeter(send)
   window.addEventListener('error',e=>{
-    if(e.target===window)return fault('runtime',e.error,'',blankError(e,location.href))
-    // Never send asset paths, user text or arbitrary custom element names.
-    const tag=(e.target as Element|null)?.tagName??''
+    if(e.target===window){
+      if(e.error)return fault('runtime',e.error)
+      const blank=blankError(e,location.href)
+      return fault('runtime',undefined,'',blank,e.filename?placeOf(e.filename+':'+e.lineno+':'+e.colno,location.href):undefined)
+    }
+    // The tag and our own file name, never user text, arbitrary custom element names or foreign addresses.
+    const target=e.target as Element|null,tag=target?.tagName??''
     asset(tag==='SCRIPT'?'script':tag==='IMG'?'image':tag==='LINK'?'link':tag==='AUDIO'||tag==='VIDEO'?'media':'other','load',(e.target as HTMLLinkElement|null)?.rel)
-    fault('resource',undefined,/^(IMG|SCRIPT|LINK|AUDIO|VIDEO|SOURCE)$/.test(tag)?tag:'other')
+    fault('resource',undefined,/^(IMG|SCRIPT|LINK|AUDIO|VIDEO|SOURCE)$/.test(tag)?tag:'other',resourceName(target))
   },true)
   window.addEventListener('unhandledrejection',e=>fault('promise',e.reason))
-  document.addEventListener('webglcontextlost',()=>fault('webgl'),true)
+  document.addEventListener('webglcontextlost',e=>fault('webgl',undefined,'',(e.target as Element|null)?.tagName==='CANVAS'?'canvas':'other'),true)
   for(const type of ['keydown','pointerdown','touchstart'])window.addEventListener(type,play.input,{passive:true})
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden)away()
     else{visibleSince=performance.now();loading.back(visibleSince);watch()}
   })
-  window.addEventListener('pagehide',()=>{online=false;away()})
+  window.addEventListener('pagehide',()=>{online=false;for(const send of waitingForIndex)send();waitingForIndex.clear();away()})
   send('zp_open',{...opened,browser:browserFamily(agent),...id_storage&&{id_storage}})
   if(app==='android'&&probe==='no'&&firstAppStart())send('zp_app_first_start')
   document.addEventListener('click',e=>{
