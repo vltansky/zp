@@ -4,7 +4,7 @@ import {fleetPlates} from './regPlates.ts'
 
 const name='BMW M5'
 // Axles ahead of and behind the origin, and half the track.
-export const bmwAxles=[1.533,1.297,.76] as const
+const bmwAxles=[1.533,1.297,.76] as const
 
 // The saloon for VIP members, see docs/car-bmwm5.md.
 export async function bmwM5(url:string){

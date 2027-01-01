@@ -10,8 +10,8 @@ import type {Openings} from './cabinLight.ts'
 // taken by eye or invented is listed in docs/car-cabins.md.
 const mix=T.MathUtils.lerp
 // Wing mirror as x, y, z, width, height and turn; `glow` lights the dials.
-export type Own={sheet:Sheet;wing:readonly [number,number,number,number,number,number];glow:number;needle:number}
-export const faceOf=(c:Cabin):Face=>c.own?.sheet??faces[c.style!]
+type Own={sheet:Sheet;wing:readonly [number,number,number,number,number,number];glow:number;needle:number}
+const faceOf=(c:Cabin):Face=>c.own?.sheet??faces[c.style!]
 export type Cabin={
   // A garage car names its dials; a car with a module of its own brings them.
   style?:FaceStyle;own?:Own;cloth:ClothStyle;tub:Tub
@@ -29,7 +29,7 @@ export const put=(prints:T.BufferGeometry[],w:number,h:number,region:readonly nu
 
 // The box that shades the dials: a hood, two cheeks and a lower lip around an
 // opening that leans from `top` [z, y] to `low`.
-export function binnacle(k:Kit,finish:Finish,{x0,x1,top,low,back,wall=.02,hood=.018,over=0}:{x0:number;x1:number;top:Point;low:Point;back:number;wall?:number;hood?:number;over?:number}){
+function binnacle(k:Kit,finish:Finish,{x0,x1,top,low,back,wall=.02,hood=.018,over=0}:{x0:number;x1:number;top:Point;low:Point;back:number;wall?:number;hood?:number;over?:number}){
   const [zt,yt]=top,[zl,yl]=low
   k.add(finish,pull([[back,yt-.03],[back+.05,yt+hood-.004],[zt-.05,yt+hood+.004],[zt+over,yt+hood-.004],[zt+over,yt-.004],[zt-.03,yt],[back+.04,yt-.03]],x0,x1,{radius:.016,edge:.012}))
   for(const [a,b] of [[x0,x0+wall],[x1-wall,x1]])
@@ -38,14 +38,14 @@ export function binnacle(k:Kit,finish:Finish,{x0,x1,top,low,back,wall=.02,hood=.
   k.add(satin,box(x1-x0-wall,yt-yl+.03,.004).translate((x0+x1)/2,(yt+yl)/2,back+.02))
 }
 // A dashboard pad stops at the box with the dials and goes on behind it.
-export function around(k:Kit,finish:Finish,line:readonly Point[],[a,b,c,d]:readonly [number,number,number,number],back:number,shape:Parameters<typeof pull>[3]){
+function around(k:Kit,finish:Finish,line:readonly Point[],[a,b,c,d]:readonly [number,number,number,number],back:number,shape:Parameters<typeof pull>[3]){
   k.add(finish,pull(line,a,b,shape)).add(finish,pull(line,c,d,shape))
   const top=Math.max(...line.map(([,y])=>y)),z=line[0][0]
   k.add(finish,box(c-b,.05,back+.05-z).translate((b+c)/2,top-.032,(back+.05+z)/2))
 }
 // The mean slope of an opening, for whatever is set into it.
 export const slope=([zt,yt]:Point,[zl,yl]:Point)=>-Math.atan2(zl-zt,yt-yl)
-export const button=(k:Kit,w:number,h:number,at:Placed)=>{k.add(satin,frame(w+.006,h+.006,.004,.005,.003),at);k.add(black,pad(w-.002,h-.002,.012,.003,.02),at)}
+const button=(k:Kit,w:number,h:number,at:Placed)=>{k.add(satin,frame(w+.006,h+.006,.004,.005,.003),at);k.add(black,pad(w-.002,h-.002,.012,.003,.02),at)}
 export const roofline=(crown:number,o:Openings,drop=.05,rise=.62)=>(x:number,z:number)=>{
   const front=o.screen[2]+.006+(z-o.screen[3])*rise,back=o.rear[2]+.01+(o.rear[3]-z)*.42
   return Math.min(crown,front,back)-drop*Math.pow(Math.abs(x)/o.side[2],2.6)

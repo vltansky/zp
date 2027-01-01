@@ -4,7 +4,7 @@ import {fleetPlates} from './regPlates.ts'
 
 const name='Audi RS6'
 // Axles ahead of and behind the origin, and half the track.
-export const audiAxles=[1.48,1.366,.812] as const
+const audiAxles=[1.48,1.366,.812] as const
 
 // The saloon for VIP members, see docs/car-audirs6.md.
 export async function audiRS6(url:string){

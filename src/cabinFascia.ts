@@ -11,7 +11,6 @@ import {frame,Kit,knob,pad,pipe,pull,ring,sheetOf,type P3,type Placed,type Point
 const mix=T.MathUtils.lerp,smooth=T.MathUtils.smoothstep
 export const hide:Finish=[0x2e2e2f,.5,0,.85],gloss:Finish=[0x0b0b0c,.14,0,0]
 type Line=(x:number)=>number
-export type Fascia=ReturnType<typeof fascia>
 export function fascia(k:Kit,skin:Finish,{w,glass:[gy,gz],curve,brow,edge,down}:{w:number;glass:Point;curve:number;brow:Line;edge:Line;down:readonly Point[]}){
   const top=(x:number,t:number):P3=>[x,mix(gy,brow(x),smooth(t,.35,1))-.012*Math.sin(Math.min(1,t/.8)*Math.PI),mix(gz+curve*x*x,edge(x),t)]
   k.add(skin,sheetOf((u,v)=>top(mix(-w,w,u),1-v),60,13))

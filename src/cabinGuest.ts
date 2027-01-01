@@ -9,7 +9,7 @@ export type Guest={key:number;body:T.Object3D;car:T.Group;cockpit:Cockpit}
 type Driver=Parameters<typeof coatOf>[0]
 const plans:Record<VipModel,()=>Promise<{cockpit:Cockpit}>>={14:()=>import('./cabinBmw.ts'),15:()=>import('./cabinAudi.ts')}
 // An Object3D, because the garage spins every Group on its cars as a wheel.
-export function guestOf(key:number,made:T.Group,cockpit:Cockpit):Guest{
+function guestOf(key:number,made:T.Group,cockpit:Cockpit):Guest{
   const body=new T.Object3D(),car=made.clone()
   body.name='Guest body';body.add(car)
   car.position.set(0,0,0);car.quaternion.identity();car.visible=true

@@ -17,7 +17,7 @@ const first=7
 export const vipCar=(index:number)=>!!extra[index-first]?.vip
 type Car={model:number;borrowed?:StreetCar;coat?:number}
 export const carNames=(garage:string[])=>[...garage,...extra.map(c=>c.name)]
-export const profileFor=(index:number)=>streetHandling[extra[index-first]?.model]??index
+const profileFor=(index:number)=>streetHandling[extra[index-first]?.model]??index
 export const drivenBy=(index:number)=>tuneOf(profileFor(index),extra[index-first]?.model)?.drive??'front'
 export function carIndex({model,borrowed}:Car){
   const i=borrowed&&!borrowed.bus?extra.findIndex(c=>c.model===borrowed.model):-1
