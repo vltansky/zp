@@ -177,7 +177,7 @@ const photographed:PhotographedShop[]=[
   // Чарівна, 155-Б. Front bay under the blue canopy, docs/places/charivna-44.md.
   {building:296930077,from:5,to:4,at:4.39,name:'Сільпо',retail:'supermarket',fascia:{width:8.2,tone:0x25428f}},
   // Запорізька, 4. The cafe screens most of the supermarket except this bay.
-  {building:164033378,from:1,to:0,at:4.7,name:'АТБ-Маркет',retail:'supermarket',fascia:{width:8.8,tone:0x204981}},
+  {building:164033378,from:1,to:0,at:6.88,name:'АТБ-Маркет',retail:'supermarket',fascia:{width:6,tone:0x204981}},
   // Чарівна, 44. West end of the shop row, docs/places/charivna-44.md.
   {building:476437850,from:2,to:1,at:10,name:'Золота Осінь',retail:'convenience',fascia:{width:13,tone:0x864127}},
   // Inspection plan of 30 November 2016, row 135. The doorway comes from #334.
