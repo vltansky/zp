@@ -23,6 +23,13 @@ test('the expanded map can find period landmarks, waiting areas and signed shops
 })
 
 
+test('the basement shop remains on the atlas at the Profspilok stair',()=>{
+  const [label]=pois.filter(p=>p.id==='n4384886151')
+  assert.equal(label.label,'Палітра смаку')
+  assert.equal(label.kind,'service')
+  assert.ok(Math.hypot(label.p[0]-2379.35,label.p[1]-934.29)<.1)
+})
+
 test('all reviewed services and registry kiosks resolve once to loaded geometry',()=>{
   const ids=new Set(pois.map(p=>p.id))
   for(const [id,host,name] of evidence.services)
