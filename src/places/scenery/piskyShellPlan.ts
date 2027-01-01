@@ -19,7 +19,10 @@ const outline:Point[]=[
 
 export function withPiskyShell(city:City):City{
   if(!city.buildings.some(b=>b.id===113194763)||city.buildings.some(b=>b.id===shellId))return city
-  return {...city,buildings:[...city.buildings,{
+  // No. 7 stood on the fenced lot only later. Keep the eastern shell
+  // visible through that gap as in the August 2016 panoramas.
+  const buildings=city.buildings.filter(b=>b.id!==499204183)
+  return {...city,buildings:[...buildings,{
     id:shellId,p:outline,type:'construction',levels:8,height:24,roof:'flat',abandoned:true
   }]}
 }

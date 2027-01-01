@@ -9,6 +9,8 @@ test('both unfinished sections on Pisky block entry and leave the northern path 
   for(const {world:w} of [packedWorld,surveyWorld]){
     const shells=w.city.buildings.filter(b=>b.id===shellId)
     assert.equal(shells.length,1)
+    assert.ok(!w.city.buildings.some(b=>b.id===499204183))
+    for(const x of [5312,5324,5336])assert.ok(!w.wall(x,7372,.32))
     assert.equal(withPiskyShell(w.city),w.city)
     assert.ok(w.wall(5388,7378,.35)&&w.wall(5417,7378,.35))
     assert.ok(!w.wall(5402.3,7383,.32))
