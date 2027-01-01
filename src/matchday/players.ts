@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {arenaCentre,arenaLevel,arenaPoint,arenaTilt} from '../arenaPlan.ts'
+import {arenaCentre,arenaGrass,arenaLevel,arenaPoint,arenaTilt} from '../arenaPlan.ts'
 import {device} from '../deviceProfile.ts'
 import type {Scan} from './fans.ts'
 import {shirtNumbers,type MatchState} from './match.ts'
@@ -24,14 +24,16 @@ const kits:[number,number,number,number,number,number][]=[
 ]
 
 /** Share of each vertex on the legs and, below the waist, the pelvis: shorts,
- * socks and boots go there whatever the scanned person wore. */
+ * socks and boots go there whatever the scanned person wore. The head is negative:
+ * there the scan marks the hair the way it marks the shirt below. */
 function withLegs(g:T.BufferGeometry,baked:Baked){
-  const legs=new Set(baked.names.flatMap((n,i)=>/^(thigh|calf|foot|ball)/.test(n)?[i]:[])),pelvis=baked.names.indexOf('pelvis')
+  const legs=new Set(baked.names.flatMap((n,i)=>/^(thigh|calf|foot|ball)/.test(n)?[i]:[])),pelvis=baked.names.indexOf('pelvis'),head=baked.names.indexOf('head')
   const index=g.getAttribute('skinIndex'),weight=g.getAttribute('skinWeight'),position=g.getAttribute('position')
   const share=new Float32Array(index.count)
   for(let i=0;i<index.count;i++)for(let c=0;c<4;c++){
     const bone=index.getComponent(i,c)
-    if(legs.has(bone)||bone===pelvis&&position.getY(i)*unit<.98)share[i]+=weight.getComponent(i,c)
+    if(bone===head)share[i]-=weight.getComponent(i,c)
+    else if(legs.has(bone)||bone===pelvis&&position.getY(i)*unit<.98)share[i]+=weight.getComponent(i,c)
   }
   const out=new T.BufferGeometry()
   for(const [key,a] of Object.entries(g.attributes))out.setAttribute(key,a)
@@ -53,6 +55,7 @@ function kitMaterial(scan:Scan,baked:Baked,numbers:T.Texture){
     s.uniforms.playerNumbers={value:numbers}
     s.uniforms.playerKits={value:table}
     s.uniforms.shirtMean={value:scan.shirtMean}
+    s.uniforms.hairMean={value:scan.hairMean}
     s.vertexShader=`
       #define USE_SKINNING
       attribute vec4 skinIndex;
@@ -90,7 +93,7 @@ function kitMaterial(scan:Scan,baked:Baked,numbers:T.Texture){
     s.fragmentShader=`
       uniform sampler2D playerNumbers;
       uniform vec4 playerKits[${kits.length*5}];
-      uniform float shirtMean;
+      uniform float shirtMean,hairMean;
       flat varying vec4 vKit;
       varying vec3 vBody;
       varying float vLeg;
@@ -101,7 +104,13 @@ function kitMaterial(scan:Scan,baked:Baked,numbers:T.Texture){
         int k=int(vKit.x+.5)*5;
         vec4 shirt=playerKits[k];
         vec3 trim=playerKits[k+1].rgb,shorts=playerKits[k+2].rgb,socks=playerKits[k+3].rgb,ink=playerKits[k+4].rgb,b=vBody;
-        if(vLeg>.5){
+        // Hair and complexion differ from man to man; 0 is the scan as it is.
+        bool skin=diffuseColor.r>diffuseColor.b*1.25&&marked<.5;
+        if(skin)diffuseColor.rgb*=mix(vec3(1.),vec3(.8,.74,.7),vKit.w);
+        if(vLeg<-.4){
+          vec3 hair=vKit.z<.5?vec3(.035,.025,.02):vKit.z<1.5?vec3(.1,.055,.03):vKit.z<2.5?vec3(.33,.2,.09):vec3(.16,.14,.13);
+          diffuseColor.rgb=mix(diffuseColor.rgb,hair*min(value/hairMean,2.6),marked);
+        }else if(vLeg>.5){
           // Boots, socks with a band at the top, shorts with a hem.
           vec3 c=b.y<.1?vec3(.025):b.y<.5?mix(socks,trim,step(.45,b.y)):mix(shorts,trim,step(b.y,.56));
           diffuseColor.rgb=c*(.82+.36*clamp(value*2.2,0.,1.));
@@ -171,7 +180,7 @@ export function players(scans:Scan[],baked:Baked){
   blobs.renderOrder=1
   group.add(far.mesh,blobs,ball,...near?[near.mesh]:[])
   const motion:Motion[]=Array.from({length:size},()=>({u:0,v:0,speed:0,yaw:0,cycle:0,row:poseRow('idle'),was:poseRow('idle'),fade:0}))
-  const matrix=new T.Matrix4(),q=new T.Quaternion(),roll=new T.Quaternion(),up=new T.Vector3(0,1,0),ahead=new T.Vector3(0,0,1)
+  const matrix=new T.Matrix4(),q=new T.Quaternion(),roll=new T.Quaternion(),up=new T.Vector3(0,1,0),ahead=new T.Vector3(0,0,1),across=new T.Vector3(1,0,0)
   const at=new T.Vector3(),scale=new T.Vector3(),flat=new T.Matrix4()
   const cos=Math.cos(arenaTilt),sin=Math.sin(arenaTilt)
   // Arena directions to the world: u and v turn by the arena's tilt.
@@ -215,9 +224,14 @@ export function players(scans:Scan[],baked:Baked){
       }
       if(row!==o.row){o.was=o.row;o.row=row;o.fade=fresh?0:1}
       o.fade=Math.max(0,o.fade-step*5)
-      const b=near&&eye.distanceTo(at.set(x,arenaLevel+1,z))<12?near:far,k=b.mesh.count++
+      const b=near&&eye.distanceTo(at.set(x,arenaGrass+1,z))<12?near:far,k=b.mesh.count++
       q.setFromAxisAngle(up,o.yaw)
       let lift=0
+      if(f.lean){
+        // Back on his heels for a slide, forward when he stumbles.
+        q.multiply(roll.setFromAxisAngle(across,-f.lean))
+        lift=.1*Math.abs(f.lean)
+      }
       if(f.roll){
         // A dive: the body turned about its facing so the hands reach the ball.
         const [lx,lz]=world(Math.sign(f.roll),0),side=Math.cos(o.yaw)*lx-Math.sin(o.yaw)*lz
@@ -225,17 +239,17 @@ export function players(scans:Scan[],baked:Baked){
         q.multiply(roll)
         lift=.32*Math.abs(f.roll)
       }
-      matrix.compose(at.set(x,arenaLevel+lift,z),q,scale.setScalar(i===22?.97:.99+(i*7%5)*.012))
+      matrix.compose(at.set(x,arenaGrass+lift,z),q,scale.setScalar(i===22?.97:.99+(i*7%5)*.012))
       b.mesh.setMatrixAt(k,matrix)
       b.pose.setXYZW(k,row,cycle,o.was,o.fade)
-      b.kit.setXYZW(k,f.kit,f.number,0,0)
+      b.kit.setXYZW(k,f.kit,f.number,i*7%4,i*5%7/7)
       triangles+=b.mesh.geometry.index!.count/3
-      flat.compose(at.set(x,arenaLevel+.02,z),q.identity(),scale.set(1.15,1,1.15))
+      flat.compose(at.set(x,arenaGrass+.02,z),q.identity(),scale.set(1.15,1,1.15))
       blobs.setMatrixAt(shadows++,flat)
     })
     // The ball: rolling spin on the ground, the last spin kept in the air.
     const [u,h,v]=s.ball,[x,z]=arenaPoint(u,v)
-    at.set(x,arenaLevel+h,z)
+    at.set(x,arenaGrass+h,z)
     if(!fresh){
       const move=at.clone().sub(lastBall)
       if(move.length()<6){
@@ -246,9 +260,10 @@ export function players(scans:Scan[],baked:Baked){
     }
     lastBall.copy(at)
     ball.position.copy(at)
+    ball.scale.setScalar(s.ballSize??1)
     ball.updateMatrix();ball.updateMatrixWorld()
     const shade=.42*(1-Math.min(1,(h-ballRadius)/8)*.55)
-    flat.compose(at.set(x,arenaLevel+.02,z),q.identity(),scale.set(shade,1,shade))
+    flat.compose(at.set(x,arenaGrass+.02,z),q.identity(),scale.set(shade,1,shade))
     blobs.setMatrixAt(shadows++,flat)
     blobs.count=shadows
     for(const b of near?[far,near]:[far]){

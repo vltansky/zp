@@ -9,6 +9,9 @@ const preMatchMs=5*60_000
 const matchDurationMs=867_000
 export const matchdayForced=new URLSearchParams(globalThis.location?.search).has('matchday')
 
+/** Five-a-side that visitors play themselves, src/fiveaside: behind `?football` for now. */
+export const footballOpen=new URLSearchParams(globalThis.location?.search).has('football')
+
 type MatchPhaseWindow={
   state:'idle'|'soon'|'live'
   /** Seconds since kickoff when live (0 during soon/idle). */

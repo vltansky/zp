@@ -13,7 +13,7 @@ import {left} from '../pastimes/wallet.ts'
 import {teleported} from './drive.ts'
 import type {Game,Kind,Mission,Result,Run,Stage} from './types.ts'
 
-type Job=Mission|{id:'taxi'|'turbo';kind:'taxi';level:0;title:string}
+export type Job=Mission|{id:'taxi'|'turbo';kind:'taxi';level:0;title:string}|{id:'five-a-side';kind:'match';level:0;title:string}
 const turbo:Job={id:'turbo',kind:'taxi',level:0,title:tr('Турбо Таксі')}
 const taxi:Job={id:'taxi',kind:'taxi',level:0,title:tr('Таксі')}
 
@@ -164,7 +164,7 @@ export function createDesk(stage:Stage){
     page({...card,
       body:(card.goals?rules(card.goals,result?.met):'')+info+'<p class="help">'+esc(run.game.help(stage.touch,1))+'</p>',
       back:finished?leaveTrial:()=>dlg.close(),
-      foot:[...(!finished?[[tr('Продовжити'),()=>dlg.close()] as [string,()=>void]]:[]),[tr('З початку'),restart],[tr('Вільна їзда'),leaveTrial]]})
+      foot:[...(!finished?[[tr('Продовжити'),()=>dlg.close()] as [string,()=>void]]:[]),[tr('З початку'),restart],[card.leave??tr('Вільна їзда'),leaveTrial]]})
   }
   const report=(id:string,outcome:Parameters<NonNullable<typeof telemetry>['mission']>[1],n=0)=>telemetry?.mission(id,outcome,performance.now(),n)
   function start(m:Job,game:Game){
@@ -207,7 +207,7 @@ export function createDesk(stage:Stage){
       foot:[[tr('Продовжити'),()=>dlg.close()],[tr('Почати знову'),()=>start(m,game)],[tr('Завершити'),()=>{report(m.id,'quit');stop();menuFor(m)()}]]})
   }
   function finish(m:Job,game:Game,result:Result){
-    if(m.kind==='taxi'){
+    if(m.kind==='taxi'||m.kind==='match'){
       report(m.id,'done')
       page({eyebrow:m.title,title:tr('Зміну завершено'),back:menuFor(m),
         body:'<dl class="sum">'+result.rows.map(([a,b])=>'<div><dt>'+esc(a)+'</dt><dd>'+esc(b)+'</dd></div>').join('')+'</dl>',
@@ -255,6 +255,7 @@ export function createDesk(stage:Stage){
     get play(){return run},
     progress,trialStart,meetStart,restart,
     get trial(){return !!run?.play.restart},
+    begin({job,game}:{job:Job;game:Game}){if(!run)start(job,game)},
     open(){if(run)pause();else list()},
     // Someone in the street has a word. A single task goes straight to its card.
     meet(who:string,host=false){
