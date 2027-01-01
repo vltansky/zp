@@ -1,4 +1,5 @@
 import {importSource} from './mount.mjs'
+import {withSingleStoreyServices} from '../src/places/scenery/singleStoreyServices.ts'
 import {Player} from '../src/motion.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -33,6 +34,7 @@ test('Radystiv 54 has a single auto parts storefront on the recessed street wall
 
 for(const [building,from,to,chain] of [
   [295806833,7,6,'atb'],[293586308,3,2,'eva'],[296930077,5,4,'silpo'], // Charivna
+  [293584022,9,8,'atb'], // Charivna 145-Б
   [164033378,1,0,'atb'], // Zaporizka 4
 ] as const)
 test(`Building ${building} has one ${chain} entrance on its surveyed street bay`,()=>{
@@ -46,6 +48,19 @@ test(`Building ${building} has one ${chain} entrance on its surveyed street bay`
   const door=shopDoor(shops[0])
   for(let d=.6;d<10;d+=.25){
     assert.ok(!world.wall(x+((u-x)*door-(v-z)*d)/length,z+((v-z)*door+(u-x)*d)/length,.32))
+  }
+})
+
+test('the 2015 ATB outline fills the gap at Charivna 145-Б without blocking its drive',()=>{
+  const buildings=world.city.buildings.filter(b=>b.id===293584022)
+  assert.equal(buildings.length,1)
+  assert.equal(buildings[0].levels,1)
+  assert.ok(world.wall(8355,1070,.32))
+  assert.equal(withSingleStoreyServices(world.city).buildings.filter(b=>b.id===293584022).length,1)
+  const road=world.city.roads.find(r=>r.id===293584418)!
+  for(let i=1;i<road.p.length;i++){
+    const [x,z]=road.p[i-1],[u,v]=road.p[i]
+    for(let n=0;n<=20;n++)assert.ok(!world.wall(x+(u-x)*n/20,z+(v-z)*n/20,1.1))
   }
 })
 
@@ -121,7 +136,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // DETALI.ZP.UA opened its warehouse shop on Radystiv in April 2016 (#693).
   // ATB by the restaurant at Zaporizka 4 (#840).
   // One-storey shop on the Nasosna corner (#790).
-  assert.equal(shops.length,1237)
+  // ATB on Charivna 145-Б, missing building tag (#863).
+  assert.equal(shops.length,1238)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!

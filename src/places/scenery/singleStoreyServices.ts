@@ -1,4 +1,4 @@
-import type {City} from '../../types.ts'
+import type {Building,City} from '../../types.ts'
 
 // A shop node alone need not occupy an entire building. Supply the use
 // only for verified single-storey premises that massing treats as slabs.
@@ -9,10 +9,24 @@ const uses=new Map<number,string>([
   [390550163,'retail'], // Avtozavodska 4, pharmacy wing
   [200241838,'retail'] // Sorochynska 9, see docs/places/chain-shops.md
 ])
+
+// OSM 293584022 v2 (2015) was mapped as shop=supermarket without building=*.
+// The shop faces the parking aisle beside 145-Г. See docs/places/charivna-44.md.
+const charivna:Building={
+  id:293584022,type:'retail',name:'АТБ-Маркет',shop:'supermarket',number:'145-Б',levels:1,roof:'flat',
+  p:[[8329.32,1080.26],[8342.71,1068.67],[8338.51,1063.84],[8345.38,1057.90],
+    [8346.20,1058.84],[8362.24,1044.96],[8383.05,1068.87],[8355.90,1092.37],
+    [8357.02,1093.67],[8346.60,1102.69],[8342.77,1098.30],[8344.04,1097.20]]
+}
 export function withSingleStoreyServices(city:City):City{
-  return {...city,buildings:city.buildings.map(b=>{
+  let corner=false,market=false
+  const buildings=city.buildings.map(b=>{
+    if(b.id===381107273)corner=true
+    if(b.id===charivna.id)market=true
     if(b.levels!==1||b.type!=='yes')return b
     const type=uses.get(b.id)
     return type?{...b,type}:b
-  })}
+  })
+  if(corner&&!market)buildings.push({...charivna})
+  return {...city,buildings}
 }
