@@ -49,9 +49,9 @@ Draft of 31.12.2026, not published and not legal advice. It describes what the c
 
 | Сервіс | Для чого |
 | --- | --- |
-| Wix | сайт, вхід, облікові записи, фото, запити |
+| Wix | сайт, вхід, облікові записи, фото, голосові й знімки із запитів |
 | Google, Facebook | вхід, якщо ви його вибрали |
-| Cloudflare | сервер мультиплеєра, статистика |
+| Cloudflare | сервер мультиплеєра, статистика, запити змін |
 | GitHub | публічні запити на зміни |
 
 Як і будь-який сайт, ці сервіси отримують вашу IP-адресу під час з'єднання. Дані можуть оброблятися за межами вашої країни, зокрема в США. Ми також можемо розкрити дані, якщо цього вимагає закон.
@@ -137,9 +137,9 @@ The game does not ask for your real location, contacts or files. We receive a fi
 
 | Service | Purpose |
 | --- | --- |
-| Wix | website, sign-in, accounts, photos, requests |
+| Wix | website, sign-in, accounts, photos, voice notes and pictures from requests |
 | Google, Facebook | sign-in, if you choose it |
-| Cloudflare | multiplayer server, statistics |
+| Cloudflare | multiplayer server, statistics, change requests |
 | GitHub | public change requests |
 
 Like any website, these services receive your IP address when you connect. Data may be processed outside your country, including in the USA. We may also disclose data when the law requires it.

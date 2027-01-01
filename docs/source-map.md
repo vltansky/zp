@@ -52,7 +52,7 @@
 | Качество на телефоне и слабых картах | `src/deviceProfile.ts`, `src/frameBudget.ts`, `src/textureCache.ts` |
 | Сетевая игра | `src/multiplayer.ts`, `src/cityWire.ts`, `src/peerCrowd.ts`, `src/peerWarmup.ts`, `src/peerDrive.ts`, `src/heldPeers.ts`, `src/npcSync.ts`, `src/citySeat.ts`, `src/cityList.ts`, `src/cityServers.ts`, `src/idleSeat.ts`, `src/awayNote.ts`, `src/spawnStreets.ts`, `relay/` |
 | Поездки вместе с другими игроками | `src/sharedRide.ts`, `src/ridePlay.ts`, [ride-together.md](ride-together.md) |
-| Запросы игроков из игры | `src/changeRequests.ts`, `src/changeRequestPanel.ts`, `relay/requests.js` |
+| Запросы игроков из игры | `src/changeRequests.ts`, `src/changeRequestPanel.ts`, `relay/notes.js`, `relay/requests.js` |
 
 ## Запуск игры
 

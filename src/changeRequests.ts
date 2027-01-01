@@ -35,7 +35,8 @@ export function placeLine(s:Spot){
 }
 
 // ?requests=<url> or the page's meta tag names a relay; ?requests=off, QA, reference views and the
-// standalone file send nothing; everything else goes to the Wix CMS of the site.
+// standalone file send nothing. Players' notes go to relay/notes.js; the Wix CMS, full since 1 January 2027, is the fallback
+// for a page without the tag.
 export type Destination={kind:'relay',endpoint:string}|{kind:'wix'}
 export function requestsDestination(url:URL,meta:string):Destination|undefined{
   const q=url.searchParams,override=q.get('requests')
@@ -121,7 +122,7 @@ export function relaySink(endpoint:string):Sink{
   return {kind:'relay',async post(body,send){
     try{
       const response=await send(endpoint,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})
-      const data=await response.json().catch(()=>({})) as {id?:number,error?:string}
+      const data=await response.json().catch(()=>({})) as {id?:number|string,error?:string}
       return {status:response.status,id:data.id,error:data.error}
     }catch{return {status:0}}
   }}

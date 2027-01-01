@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {spawnSync} from 'node:child_process'
 import {Refused,agentName,audioPath,claimLine,claimRefusal,claimRequest,decodeDataUrl,describe,extensionFor,fieldsPatch,flatten,getRequest,listRequests,parseArgs,
-  queryBody,releaseRefusal,releaseRequest,removeRequest,saveAudio,saveScreenshot,setStatus,statusPatch,statuses,wixSite}
+  queryBody,releaseRefusal,releaseRequest,removeRequest,saveAudio,saveScreenshot,setStatus,statusPatch,statuses,notesApi}
   from '../skills/zp-change-requests/fetch.mjs'
 
 const bytes=Uint8Array.from({length:5000},(_,i)=>i*13%256)
@@ -70,10 +70,10 @@ test('arguments: new by default, --all, --status, --limit, --out, status updates
 })
 
 test('queries sort newest first and filter by status unless --all; patches set only status',()=>{
-  assert.deepEqual(queryBody({status:'new',limit:3}),{dataCollectionId:'ZpChangeRequests',
+  assert.deepEqual(queryBody({status:'new',limit:3}),{
     query:{filter:{status:'new'},sort:[{fieldName:'_createdDate',order:'DESC'}],paging:{limit:3}}})
   assert.equal('filter' in queryBody({limit:3}).query,false)
-  assert.deepEqual(statusPatch('i1','done'),{dataCollectionId:'ZpChangeRequests',
+  assert.deepEqual(statusPatch('i1','done'),{
     patch:{dataItemId:'i1',fieldModifications:[{fieldPath:'status',action:'SET_FIELD',setFieldOptions:{value:'done'}}]}})
 })
 
@@ -119,10 +119,10 @@ test('list, save, mark done and delete talk to Wix Data with the key and site id
     assert.deepEqual(new Uint8Array(await readFile(join(dir,'i1.jpg'))),jpegBytes,'screenshot decoded byte for byte')
     assert.equal((await setStatus('i1','done',{key:'KEY',send})).status,'done')
     await removeRequest('i1',{key:'KEY',send})
-    assert.deepEqual(calls.map(c=>c.method+' '+c.url.replace(wixSite.api,'')),
-      ['POST /items/query','PATCH /items/i1','DELETE /items/i1?dataCollectionId=ZpChangeRequests'])
-    for(const c of calls)assert.deepEqual([c.headers.authorization,c.headers['wix-site-id']],['KEY',wixSite.siteId])
-    await assert.rejects(listRequests({limit:1,out:dir,audio:false},{key:'',send}),/Set WIX_API_KEY/)
+    assert.deepEqual(calls.map(c=>c.method+' '+c.url.replace(notesApi,'')),
+      ['POST /items/query','PATCH /items/i1','DELETE /items/i1'])
+    for(const c of calls)assert.deepEqual([c.headers.authorization,c.headers['wix-site-id']],['Bearer KEY',undefined])
+    await assert.rejects(listRequests({limit:1,out:dir,audio:false},{key:'',send}),/Set ZP_NOTES_TOKEN/)
     await assert.rejects(setStatus('zz','done',{key:'SECRET',send:(async()=>new Response(JSON.stringify({message:'Item not found'}),{status:404})) as typeof fetch}),
       (e:Error)=>/404 Item not found/.test(e.message)&&!e.message.includes('SECRET'))
   }finally{await rm(dir,{recursive:true,force:true})}
@@ -132,9 +132,9 @@ test('list, save, mark done and delete talk to Wix Data with the key and site id
 function wixStore(items:Record<string,Record<string,unknown>>,{onPatch}:{onPatch?:(id:string)=>void}={}){
   const calls:{method:string,path:string,body?:any}[]=[]
   const send=(async(u:string,init:RequestInit)=>{
-    const path=u.replace(wixSite.api,''),body=init.body?JSON.parse(init.body as string):undefined
+    const path=u.replace(notesApi,''),body=init.body?JSON.parse(init.body as string):undefined
     calls.push({method:init.method!,path,body})
-    assert.equal((init.headers as Record<string,string>).authorization,'KEY')
+    assert.equal((init.headers as Record<string,string>).authorization,'Bearer KEY')
     const id=decodeURIComponent(/^\/items\/([^?]+)/.exec(path)?.[1]??'')
     if(path==='/items/query'){
       const status=body.query.filter?.status
@@ -214,7 +214,7 @@ test('claim reads the item, sets in_progress with agent and time, reads it back;
   const r=await claimRequest('i1',{by:'test-agent',now,...w.io})
   assert.deepEqual([r.id,r.status,r.claimedBy,r.claimedAt],['i1','in_progress','test-agent','2026-12-19T10:00:00.000Z'])
   assert.deepEqual(w.kinds(),['GET','PATCH','GET'])
-  assert.equal(w.calls[0].path,'/items/i1?dataCollectionId=ZpChangeRequests')
+  assert.equal(w.calls[0].path,'/items/i1')
   assert.deepEqual(w.calls[1].body.patch.fieldModifications.map((m:any)=>m.fieldPath),['status','claimedBy','claimedAt'],'the audio is not touched')
   assert.equal(w.items.i1.audioDataUrl,'data:audio/webm;base64,AAAA')
   const again=await claimRequest('i1',{by:'test-agent',now:()=>new Date('2026-12-19T11:00:00.000Z'),...w.io})
@@ -275,10 +275,10 @@ test('summaries and JSON show claim and resolution only when present',async()=>{
 })
 
 test('the CLI refuses with exit code 2 and needs the key for claims',()=>{
-  const run=(args:string[])=>spawnSync(process.execPath,['skills/zp-change-requests/fetch.mjs',...args],{encoding:'utf8',env:{...process.env,WIX_API_KEY:''}})
+  const run=(args:string[])=>spawnSync(process.execPath,['skills/zp-change-requests/fetch.mjs',...args],{encoding:'utf8',env:{...process.env,ZP_NOTES_TOKEN:''}})
   const missing=run(['--claim','i1','--by','a'])
   assert.equal(missing.status,1)
-  assert.match(missing.stderr,/Error: Set WIX_API_KEY/)
+  assert.match(missing.stderr,/Error: Set ZP_NOTES_TOKEN/)
   assert.equal(run(['--claim','a','--release','b']).status,1)
   const help=run(['--help'])
   assert.match(help.stdout,/--claim <id> \[--by <agent>\] \[--force\]/)
