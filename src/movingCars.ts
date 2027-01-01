@@ -12,7 +12,7 @@ import type {Player} from './motion.ts'
 import type {VehicleMotion} from './vehicleMotion.ts'
 import {enamels,glassCar} from './trafficGlass.ts'
 import {isVipModel,vipBody,type VipModel} from './vipBodies.ts'
-import {movingModel,markLift,WheelSupport,type Surface,tracks,trafficCarPose,vehiclePose} from './vehiclePose.ts'
+import {movingModel,markLift,WheelSupport,type Surface,tracks,trafficCarPose,trafficCarPoseFast,vehiclePose} from './vehiclePose.ts'
 import type {Riders} from './seated.ts'
 import {busFleetSteps} from './busFleet.ts'
 import {contactBack,trolleyAxles,trolleyLength} from './trolleybusBody.ts'
@@ -353,6 +353,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
     const activeParkedLimit=Math.round(parkedLimit*countScale)
     const activeTyreRange=load&&load.relief>=2?Math.min(10,tyreRange*.6):reduced?tyreRange*.6:tyreRange
     const activeGlassRange=load&&load.relief>=2?12:34
+    const activePoseRange=load&&load.relief>=2?18:36
     maxParkedRangeSq=maxParkedRange*maxParkedRange
     // Without the sun only sky light grounds a car, so the soft blob is
     // the main cue and is drawn darker; the tyre cores stay constant.
@@ -452,10 +453,19 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       if(range>55&&dx*direction.x+dz*direction.z<range*cosine)continue
       // Identity follows the seeded car, independent of distance and rank.
       const response=responseModel(car),model=car.bike?bikeModel:response||movingModel(car.shape),service=car.service
+      const radius=longBody(service)?6.5:service?5:model===12?3.5:3
+      // Coarse frustum cull before 5-sample ground wheel fitting so off-screen
+      // traffic skips world.ground entirely; +2.5 m margin covers raised decks.
+      if(range>18){
+        bounds.center.set(x,(car.y??w.height(x,z))+1,z);bounds.radius=radius+2.5
+        if(!view.intersectsSphere(bounds))continue
+      }
+      const fastPose=!service&&!car.bike&&!car.knock&&range>activePoseRange
       if(service)vehiclePose(pose,w,car)
+      else if(fastPose)trafficCarPoseFast(pose,w,car,support)
       else trafficCarPose(pose,w,car,model,road,support)
       if(!service&&!car.bike&&range<activeGlassRange)glassCar(range,x,pose.elements[13],z,car.u,car.v,paintOf(model,car.paint),!!car.braking,car.speed)
-      bounds.center.set(x,pose.elements[13]+1,z);bounds.radius=longBody(service)?6.5:service?5:model===12?3.5:3
+      bounds.center.set(x,pose.elements[13]+1,z);bounds.radius=radius
       const visible=view.intersectsSphere(bounds)
       if(!visible&&range>18)continue
       // Off-screen cars keep their tier, so only on-screen ranges switch it.
@@ -541,7 +551,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       if(k?.rollHit)pose.copy(groundPose)
       const {head}=lampFits[model],nose=head[0],tail=-lampFits[model].tail[0][0]
       transform.makeScale((nose+tail)/4.2,1,tracks[model][2]/.72).premultiply(pose)
-      transform.setPosition(x,road(x,z,support.height)+markLift,z)
+      transform.setPosition(x,(fastPose?support.height-.012:road(x,z,support.height))+markLift,z)
       stage(shade,transform,alpha.setScalar(blob))
       if(k?.rollHit?.air)continue
       if(range<activeTyreRange)tyres(pose,model,.012,true,support)

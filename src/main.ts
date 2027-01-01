@@ -57,7 +57,7 @@ import {lessonDue} from './lesson.ts'
 import {directStart,firstVisit,openingId,menu,menuReady} from './menu.ts'
 import {FrameBudget,presentationRatio,ProMotionPacer,RetinaBudget} from './frameBudget.ts'
 import {applyGpuTier} from './gpuTier.ts'
-import {applyAdaptiveLoad} from './adaptiveLoad.ts'
+import {applyAdaptiveLoad,createQualityFallback} from './adaptiveLoad.ts'
 import {connectPerf} from './perfMonitor.ts'
 import {lawns} from './lawns.ts'
 import {litter} from './litter.ts'
@@ -268,6 +268,7 @@ async function start(){
   const glInfo=glContext.getExtension('WEBGL_debug_renderer_info')
   const rendererName=glInfo?String(glContext.getParameter(glInfo.UNMASKED_RENDERER_WEBGL)??''):''
   const gpuTier=applyGpuTier(rendererName,device.mobile,!params.has('qa')&&!params.has('graphics'),!!drive?.player.drive||flying,{sky,budget,scene,district})
+  const qualityFallback=createQualityFallback(!params.has('qa')&&!params.has('graphics')&&!params.has('benchmark'))
   // A hidden tab may receive no animation callbacks until it resumes.
   document.addEventListener('visibilitychange',()=>{budget.pause();pacer.pause()})
   // Three downsamples larger images on upload, e.g. the 4096 sky on a phone.
@@ -1036,11 +1037,10 @@ async function start(){
     // base window could cut effects and resize the canvas at the same stop.
     const changed=budget.sample(elapsed,active&&!retina.native,script)
     const retinaChanged=active&&adaptive&&retina.sample(elapsed,p.drive?p.speed:0,budget.reduced)
-    if(changed||retinaChanged){
+    if(budget.exhausted&&!reference&&!ui.photo.active&&!ui.overlook.active&&qualityFallback(true,sky,budget,resize)){/* shifted medium->low */}
+    else if(changed||retinaChanged){
       if(prevScale>1&&budget.scale<prevScale)pacer.release()
       if(budget.reduced!==prevReduced)sky.reduce(budget.reduced)
-      // An ordinary 1x screen has no more pixels to offer. New buffers of the
-      // same size would only cost it a stall.
       if(budget.reduced!==prevReduced||(retinaChanged||budget.scale!==prevScale)&&ratio()!==shownRatio)resize()
     }
     // Keep the first frames for loading, then skip GPU work behind the opaque
@@ -1200,7 +1200,8 @@ async function start(){
     club(p.inClub&&!p.room,p.y,ui.paused?0:dt,sky.light)
     showSpans(p.x,p.z,sky.quality)
     showDam(cam.position.x,cam.position.z,sky.quality)
-    if(!winter&&!holiday){grass.frame(cam);rubbish.frame(cam.position)}
+    const stagger=budget.reliefLevel>=2&&!referenceCapture&&!photo.active,even=(frames&1)===0
+    if(!winter&&!holiday&&(!stagger||even)){grass.frame(cam);rubbish.frame(cam.position)}
     drink.frame(ui.paused?0:dt,photo.active&&p.seat?p.seat.yaw:p.yaw,photo.active?0:p.pitch)
     resetSparks()
     party?.restore()
@@ -1259,7 +1260,7 @@ async function start(){
     sky.photo=photo.active||aerial>0
     const mapHeight=district.mapped&&mapFocus?cam.position.y-mapFocus.y:0
     mapShadow.reach=mapReach(mapHeight)
-    updateLampGrid(district.heads,cam.position.x,cam.position.z)
+    if(!stagger||!even)updateLampGrid(district.heads,cam.position.x,cam.position.z)
     showFineCrowns(referenceCapture?1:dt)
     sky.frame(cam.position,now*.001,p,tilt,newYear?.lamps(district.lamps,cam.position)??district.lamps,district.casters+landmarkStream.casters,
       !!vessels.active||!!pedestrian?.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0||trams.trams.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length,breeze,cam.fov,mapFocus,district.nearCasters+landmarkStream.casters)
@@ -1293,11 +1294,11 @@ async function start(){
         birdSkip=budget.relief.parts>0
       }
     }
-    updatePorches(district.porches,cam.position,sky.light)
+    if(!stagger||even)updatePorches(district.porches,cam.position,sky.light)
     const ambientDt=breeze&&!calm&&!photo.active?dt:0
     sun.cloudTime=(sun.cloudTime+ambientDt)%256
     streetSpill(cam.position,traffic.cars,p,ambientDt,sky.quality>0&&!sky.reduced&&!wasHigh)
-    bounce.frame(cam.position,cam.position.y-world.height(cam.position.x,cam.position.z),sky.sun,sky.dir,sky.quality>0&&!sky.reduced,district.pages.values())
+    if(!stagger||!even)bounce.frame(cam.position,cam.position.y-world.height(cam.position.x,cam.position.z),sky.sun,sky.dir,sky.quality>0&&!sky.reduced,district.pages.values())
     // Keep transient players out of the cached window reflections.
     if(session)session.group.visible=false
     vessels.group.visible=smokes.group.visible=pastimes.group.visible=false
@@ -1308,9 +1309,8 @@ async function start(){
     session?.frame(dt,now,!obscured,seeded,othersDrawn)
     clues.frame(now,p.x,p.z,session?.arrived()??0,renderer.info.programs?.length??0)
     swimmers(p,session?.swimmers??noSwimmers,pedestrian?.heading??p.yaw,ui.paused?0:dt,now,canvas.height)
-    moveScenery(ui.paused?0:dt,now*.001,p,sky.hour,cam.position)
-    childTrain.frame(p,ui.paused?0:dt,cam.position)
-    shore.frame(cam,sky,now*.001,vessels.covered)
+    if(!stagger||!even){moveScenery(ui.paused?0:stagger?dt*2:dt,now*.001,p,sky.hour,cam.position);childTrain.frame(p,ui.paused?0:stagger?dt*2:dt,cam.position)}
+    if(!stagger||even)shore.frame(cam,sky,now*.001,vessels.covered)
     // Let nearby streets arrive before looking for off-camera materials.
     // Leave the first two frames and the busy part of startup alone.
     const aerialFog=aerial>0&&scene.fog instanceof T.FogExp2?scene.fog:undefined

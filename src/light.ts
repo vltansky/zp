@@ -398,7 +398,7 @@ export class Atmosphere {
     // During live driving, widen the grid with hysteresis so static shadow maps
     // rebuild ~3x less often while staying well inside the 49/88 m near frustum;
     // reference/QA views stay on the exact 6 m grid for pixel-stable captures.
-    const grid=this.steady?6:this.sun.shadow.mapSize.x===4096?16:this.reduced?18:12
+    const grid=this.steady?6:this.sun.shadow.mapSize.x===4096?16:this.reduced?24:12
     const rise=this.steady?3:6
     const hold=!this.steady&&!this.shadowCache.dirty&&nearRevision===this.nearShadowRevision&&!!this.sun.shadow.map
     const x=follow(groundFocus.x,target.x,grid,hold),y=follow(groundFocus.y,target.y,rise,hold),z=follow(groundFocus.z,target.z,grid,hold)
