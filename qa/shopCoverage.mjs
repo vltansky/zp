@@ -156,7 +156,7 @@ if(!isMainThread){
   // All 127 marks at 2b6db814 survived the map extensions bacb4079 (+22)
   // and 96e05728 (+42). Summer tenant histories restored three Сільпо (46f656da).
   assert.ok(targets.some(t=>t.id===5674894&&t.node===11093489899&&t.name==='АТБ'&&t.mark))
-  assert.ok(targets.some(t=>t.id===311769692&&t.node===10961954482&&t.name==='АТБ'&&t.mark))
+  assert.ok(targets.some(t=>t.id===-311769692&&t.node===10961954482&&t.name==='АТБ'&&t.mark))
   for(const id of [164033378,295806833,293584022])
     assert.ok(targets.some(t=>t.id===id&&t.name==='АТБ-Маркет'&&t.mark),String(id))
   assert.ok(targets.some(t=>t.id===112049990&&t.node===1277150132&&t.name==='АТБ'&&t.mark))

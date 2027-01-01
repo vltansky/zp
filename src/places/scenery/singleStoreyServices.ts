@@ -1,3 +1,4 @@
+import {withIstorychna22} from './istorychna22.ts'
 import {withLakhtynskaBooks} from './lakhtynskaBooks.ts'
 import {withBoryspilskaRow} from './boryspilskaRow.ts'
 import {withRetailKiosks} from './retailKiosks.ts'
@@ -68,6 +69,7 @@ const tower:Building={
 }
 
 export function withSingleStoreyServices(city:City):City{
+  city=withIstorychna22(city)
   city=withRetailKiosks(city)
   city=withBoryspilskaRow(city)
   let corner=false,market=false,west=false,east=false,bar=false,opposite=false,row=false
