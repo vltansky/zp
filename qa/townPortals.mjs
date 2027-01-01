@@ -47,6 +47,7 @@ await withBrowser(async browser=>{
     assert.equal(url.searchParams.get('portal'),'1')
     assert.equal(url.searchParams.get('from'),'https://www.vltansky.com/zp/')
     assert.equal(url.searchParams.get('name'),'Zaporizhzhia')
+    assert.equal(url.searchParams.get('utm_source'),'zp')
     assert.deepEqual(errors,[])
     await page.close()
     console.log('✓ '+home.host)

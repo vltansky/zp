@@ -1,4 +1,5 @@
 import {tr} from './i18n.ts'
+import {outbound} from './gameUrl.ts'
 // The pause menu groups controls by purpose. Settings keeps only technical
 // preferences. Weather, places and vehicles each have their own tab.
 export const tabs=[
@@ -42,7 +43,7 @@ export const bindings:[string,[string,string][]][]=[
 // The donation goes straight to the foundation: this is its own page, checked
 // against look-alikes such as savelife.net.ua. The game takes no money itself.
 export const links=[
-  {icon:'heart',label:tr('Донат фонду «Повернись живим»'),href:'https://savelife.in.ua/donate/'},
+  {icon:'heart',label:tr('Донат фонду «Повернись живим»'),href:outbound('https://savelife.in.ua/donate/')},
   {icon:'news',label:tr('Що нового'),href:'https://www.vltansky.com/zp/changelog/',about:true},
   {icon:'send',label:tr('Спільнота в Telegram'),href:'https://t.me/gta_zp',highlighted:true},
   {icon:'code',label:tr('Код гри на GitHub'),href:'https://github.com/vltansky/zp',about:true}
