@@ -77,6 +77,11 @@ export function rememberedYards(city:City){
     {kind:'swing',x:-6365,z:2222,angle:0,length:3.6,width:2},
     {kind:'slide',x:-6358,z:2222,angle:.2,length:3.1,width:.65}
   ]))
+  // #786. One slide in each clearing by the drive to Avramenka 14.
+  // Positions estimated from the aerial views, docs/places/avramenka-play.md.
+  if(city.roads.some(r=>r.id===132637283))additions.push(
+    ground('avramenka/14-west',9304,-379,4,4,[{kind:'slide',x:9304,z:-379,angle:-.69,length:3.4,width:.65}]),
+    ground('osm/w1597702144',9326,-344,4,4,[{kind:'slide',x:9326,z:-344,angle:2.45,length:3.4,width:.65}]))
   // #880. The worn clearing north of the Avramenka walk. Equipment is estimated.
   if(city.roads.some(r=>r.id===1161329502))additions.push(ground('osm/w1598200014',9552,33,7,5,[
     {kind:'swing',x:9548,z:31,angle:.25,length:3.6,width:2},
