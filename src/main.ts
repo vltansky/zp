@@ -19,6 +19,7 @@ import {buildInTurn,lifeTurn} from './lifeShaders.ts'
 import {inSlices,finish,resumeLater,runFor} from './startupWork.ts'
 import {completeWarmup,uniforms} from './warmScene.ts'
 import {startup,chosen,progress,failed,land} from './startup.ts'
+import {loadingFrame,loadingTimer} from './hiddenLoad.ts'
 import {clubMemory} from './clubMemory.ts'
 import {doorPlay} from './doorPlay.ts'
 import {drawnDoors} from './doorsteps.ts'
@@ -995,7 +996,7 @@ async function start(){
       void settle().then(()=>{
         last=performance.now()
         buildingEnds=Math.max(buildingEnds,last+60_000)
-        requestAnimationFrame(firstFrame)
+        nextFrame()
       }).catch(failStartup)
       return
     }
@@ -1107,7 +1108,7 @@ async function start(){
       overlook.frame(ready)
       if(!ready){requestAnimationFrame(render);return}
     }else if(landmarkCut!==cameraCut&&!landmarkReady&&(frames>=opens||now<(frames===0?landmarkEnds:buildingEnds))){
-      requestAnimationFrame(frames<opens?firstFrame:render);return
+      nextFrame();return
     }
     landmarkCut=cameraCut
     const seen=vessels.seen(p)
@@ -1135,7 +1136,7 @@ async function start(){
           const hold=whole&&!overlook
           ready=runFor(preroll,!frames?Infinity:hold?12:3)
           if(!ready&&hold){
-            if(++held<5){requestAnimationFrame(frames<opens?firstFrame:render);return}
+            if(++held<5){nextFrame();return}
             preroll.return();ready=true
           }
         }
@@ -1364,10 +1365,10 @@ async function start(){
         const blocker=shaders.unmet?undefined:shaders.blocker
         if(blocker&&performance.now()<buildingEnds){
           linkWait.blocked(blocker,shaders.waiting)
-          setTimeout(again,8)
+          loadingTimer(again,8)
         }else{
           linkWait.redraw(shaders.waiting)
-          requestAnimationFrame(firstFrame)
+          nextFrame()
         }
       }
       again()
@@ -1397,7 +1398,7 @@ async function start(){
         // Draw the arrivals twice behind the picture, like the city itself.
         opens=frames+2
         last=performance.now()
-        requestAnimationFrame(firstFrame)
+        nextFrame()
       })
       return
     }
@@ -1407,7 +1408,7 @@ async function start(){
         opens=frames+more
         last=performance.now()
         buildingEnds=Math.max(buildingEnds,last+patience)
-        requestAnimationFrame(firstFrame)
+        nextFrame()
       }
       // Draw with the weather and the car picked so far: their shaders are then ready at the last button.
       const ahead=()=>{
@@ -1422,7 +1423,7 @@ async function start(){
       }
       void chosen(lobby.place).then(async()=>{
         if(await settle())return again(2,60_000)
-        lobby.loaded()
+        lobby.loaded();if(document.hidden)telemetry?.lobby('hidden')
         warmInLobby()
         let pick:Awaited<Lobby['ready']>|void
         do if(ahead())return again(2,60_000)
@@ -1469,14 +1470,13 @@ async function start(){
       startRevealWork()
       budget.pause()
     }
-    requestAnimationFrame(frames<opens?firstFrame:render)
+    nextFrame()
   }
-  function firstFrame(now:number){
-    try{render(now)}catch(error){failStartup(error)}
-  }
+  function firstFrame(now:number){try{render(now)}catch(error){failStartup(error)}}
+  function nextFrame(){frames<opens?loadingFrame(firstFrame,entered&&frames+1===opens):requestAnimationFrame(render)}
   if(location.search.includes('qa'))Object.assign(window,{sim:{fireworks,party,budget,replay,birds,fluff,frost,snowTrail,drifts,bounce,local,grass,loose,vessels,tracks,pastimes,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
   progress(92)
-  requestAnimationFrame(firstFrame)
+  nextFrame()
 }
 function failStartup(error:unknown){
   const blind=error instanceof NoGraphics

@@ -401,6 +401,16 @@ WHERE seen = 1
 GROUP BY device, build
 ORDER BY lobbies DESC
 LIMIT 100`},
+  hidden:{about:'computers and phones that hid or closed the tab while the city loaded: how many cities finished out of sight, and how many players came in after all',sql:hours=>`SELECT device, build, sum(w) AS runs, sum(w*away) AS hid_or_closed,
+  sum(w*built) AS built_hidden, sum(w*away*ready) AS hid_then_ready, sum(w*built*ready) AS built_hidden_then_ready
+FROM (SELECT ${open('run')} AS run, ${open('device')} AS device, ${open('build')} AS build, max(${rows}) AS w,
+  max(if(${is('zp_leave')} AND ${slot('zp_leave','stage')}='city',1,0)) AS away,
+  max(if(${step('hidden')},1,0)) AS built, max(if(${is('zp_ready')},1,0)) AS ready
+${from(hours,['zp_stage','zp_leave','zp_ready'])}
+GROUP BY run, device, build)
+GROUP BY device, build
+ORDER BY runs DESC
+LIMIT 100`},
   loops:{about:'visitors whose page keeps reloading without reaching the city',sql:hours=>`SELECT ${open('distinct_id')} AS visitor, ${open('device')} AS device, ${open('os')} AS os, ${open('build')} AS build,
   ${opens} AS opens, ${city} AS reached_city, ${count(is('zp_fault'))} AS faults
 ${from(hours,['zp_open','zp_ready','zp_fault'])}
