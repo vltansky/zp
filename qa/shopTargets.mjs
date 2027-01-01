@@ -112,7 +112,7 @@ for(const b of city.buildings){
       mappedTargets.push(target)
       if(platform)continue
       if(!surveyedCentres.has(b.id)){targets.push(target);continue}
-      // The annex has neither a period Varus logo nor a separate cafe.
+      // The annex uses raised VARUS letters (borodynskyiShops.spec.ts).
       // ATB and Silpo keep their atlas marks above the custom entrances.
       const sign=grocerySigns.get(b.id)
       if(!sign){targets.push({...target,surveyed:true,mark:undefined});continue}
