@@ -39,13 +39,16 @@ test('both doors open toward Metalurhiv and every LOD keeps the same roof sign',
   assert.equal(roofDeck(hall,roof),undefined)
   for(const lod of [0,1,2] as const){
     const mesh=buildBuildings([hall],world.height,lod)
-    let peak=-Infinity
+    let peak=-Infinity,panes=0
     mesh.traverse(o=>{
       if(!('geometry' in o))return
       const p=o.geometry.getAttribute('position')
+      if(o.material.name==='glass')panes+=p.count/4
       for(let i=0;i<p.count;i++)peak=Math.max(peak,p.getY(i))
       o.geometry.dispose()
     })
+    // Three panes per bay, six bays on each of two levels.
+    assert.equal(panes,lod===2?0:36)
     assert.ok(peak>roof.eaves+.9&&peak<=roof.top+.001)
     const doors=mesh.userData.doors??[]
     assert.equal(doors.length,lod?0:2)
