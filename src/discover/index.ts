@@ -1,3 +1,4 @@
+import {matchWay} from '../matchday/attendance.ts'
 import {english,tr} from '../i18n.ts'
 import {icon} from '../controlIcons.ts'
 import {telemetry} from '../telemetry.ts'
@@ -143,7 +144,8 @@ export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:bool
       ...(ui.atlas.people?.()??[]).map(m=>({sort:'player' as const,p:[m.x,m.z] as Point,what:{icon:'people',title:m.name,note:tr('гравець онлайн'),go:lead([m.x,m.z])}})),
       ...(ui.atlas.craft?.()??[]).map(m=>({sort:'craft' as const,p:[m.x,m.z] as Point,what:{icon:m.kind==='heli'?'heli':'boat',title:m.kind==='heli'?tr('Гелікоптер'):tr('Човен'),note:tr('можна взяти'),go:lead([m.x,m.z])}}))]
     return [{icon:'flag',title:joint.title,note:tr('Спільний старт о ')+joint.hour,go:()=>joint.open(()=>list())},
-      ...happenings().filter(h=>h.id!=='start').map(h=>({icon:h.icon,title:h.title,note:h.note+' · '+metres(Math.hypot(h.p[0]-p.x,h.p[1]-p.z)),go:lead(h.p)})),
+      ...happenings().filter(h=>h.id!=='start').map(h=>({icon:h.icon,title:h.title,note:h.note+' · '+metres(Math.hypot(h.p[0]-p.x,h.p[1]-p.z)),
+        go:()=>{if(h.id==='match')matchWay('marker');lead(h.p)()}})),
       ...around(things,[p.x,p.z]).map(({what,d})=>({...what,note:what.note+' · '+metres(d)}))]
   }
   function list(from?:string){

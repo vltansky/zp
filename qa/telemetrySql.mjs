@@ -50,7 +50,85 @@ export function voiceSummary(rows){
   return [...groups.values()].map(g=>({...g,two_way_pct:g.nearby?+(100*g.two_way/g.nearby).toFixed(1):null}))
 }
 
+// Days are counted in Israel time (UTC+2 in winter), as day numbers since 1970-01-01.
+const israel=7200
+const dayNumber=t=>Math.floor((t+israel*1000)/86400000)
+const dayName=d=>new Date(d*86400000).toISOString().slice(0,10)
+const pct=(a,b)=>b?+(100*a/b).toFixed(1):null
+
+// One row per visitor (or account) and Israel day on which it reached the city. A cohort is
+// keyed by the first day it was seen in the period, so ask for a period that starts at the data start.
+export function retentionSummary(rows,today=dayNumber(Date.now())){
+  const seen=new Map()
+  for(const row of rows){
+    const id=row.who
+    if(!id)continue
+    if(!seen.has(id))seen.set(id,{days:new Set(),device:row.device})
+    seen.get(id).days.add(Number(row.day))
+  }
+  const cohorts=new Map()
+  for(const {days,device} of seen.values()){
+    const first=Math.min(...days)
+    for(const key of [device,'all']){
+      const k=first+' '+key
+      if(!cohorts.has(k))cohorts.set(k,{first,day:dayName(first),device:key,visitors:0,back_d1:0,back_d7:0})
+      const c=cohorts.get(k)
+      c.visitors++
+      if(days.has(first+1))c.back_d1++
+      if(days.has(first+7))c.back_d7++
+    }
+  }
+  return [...cohorts.values()].sort((a,b)=>a.day.localeCompare(b.day)||a.device.localeCompare(b.device)).map(c=>{
+    // A return is only known once the whole later day is over.
+    const d1=today>c.first+1,d7=today>c.first+7
+    return {cohort:c.day,device:c.device,visitors:c.visitors,
+      back_d1:d1?c.back_d1:null,d1_pct:d1?pct(c.back_d1,c.visitors):null,
+      back_d7:d7?c.back_d7:null,d7_pct:d7?pct(c.back_d7,c.visitors):null}
+  })
+}
+
+export function playersSummary(rows){
+  if(rows.length>=10000)throw Error('Players query reached 10,000 rows. Choose a shorter --hours interval.')
+  const accounts=new Map()
+  for(const row of rows){
+    if(!row.account)continue
+    const a=accounts.get(row.account)??{account:row.account,seconds:0,days:new Set(),devices:new Set(),browsers:0,last:''}
+    a.seconds+=Number(row.seconds)
+    a.days.add(Number(row.day))
+    a.devices.add(row.device+'/'+row.os)
+    a.browsers=Math.max(a.browsers,Number(row.browsers))
+    if(String(row.last)>a.last)a.last=String(row.last)
+    accounts.set(row.account,a)
+  }
+  return [...accounts.values()].sort((a,b)=>b.seconds-a.seconds).slice(0,50).map(a=>({
+    account:a.account,minutes:+(a.seconds/60).toFixed(1),days_active:a.days.size,
+    first_day:dayName(Math.min(...a.days)),last_seen:a.last,devices:[...a.devices].join(' '),browsers:a.browsers}))
+}
+
+export function matchSummary(rows){
+  const matches=new Map()
+  for(const row of rows){
+    const m=matches.get(row.kickoff)??{kickoff:Number(row.kickoff),rows:0,seconds:0,notice:0,marker:0,stand:0,flag:0,whistle:0,goals:0}
+    const n=Number(row.summaries)
+    m.rows+=n
+    m.seconds+=Number(row.seconds)
+    if(row.came==='notice')m.notice+=n
+    if(row.came==='marker')m.marker+=n
+    if(row.stand==='yes')m.stand+=n
+    if(row.flag==='yes')m.flag+=n
+    if(row.whistle==='yes')m.whistle+=n
+    m.goals+=Number(row.goals)
+    matches.set(row.kickoff,m)
+  }
+  return [...matches.values()].sort((a,b)=>b.kickoff-a.kickoff).map(m=>({
+    match:new Date(m.kickoff*1000+israel*1000).toISOString().slice(0,16).replace('T',' ')+' IL',
+    summaries:m.rows,minutes_avg:+(m.seconds/m.rows/60).toFixed(1),
+    notice_pct:pct(m.notice,m.rows),marker_pct:pct(m.marker,m.rows),stand_pct:pct(m.stand,m.rows),
+    flag_pct:pct(m.flag,m.rows),whistle_pct:pct(m.whistle,m.rows),goals_avg:+(m.goals/m.rows).toFixed(1)}))
+}
+
 const loginCount=key=>count(slot('zp_use','used')+" LIKE '% login:"+key+" %'")
+
 export const queries={
   login:{about:'Wix callback, profile, account panel and automatic recovery per visit',sql:hours=>`SELECT blob3 AS build, blob4 AS device,
   ${loginCount('authenticated')} AS authenticated, ${loginCount('ready')} AS profile_ready,
@@ -182,6 +260,43 @@ ${from(hours,['zp_play'])} AND ${play('os')}='android' AND ${play('fps')} > 0 AN
 GROUP BY gpu, device, view
 ORDER BY hours_played DESC
 LIMIT 100`},
+  accounts:{about:'sign-in and sign-up steps by hour, step, way, reason, build and device (needs the relay update)',sql:hours=>`SELECT intDiv(toUInt32(timestamp),3600)*3600 AS hour,
+  blob8 AS step, blob9 AS way, blob10 AS reason, blob3 AS build, blob4 AS device, blob5 AS os,
+  SUM(${rows}) AS events, count(DISTINCT blob2) AS visitors
+${from(hours,['zp_account'])}
+GROUP BY hour, step, way, reason, build, device, os
+ORDER BY hour DESC, events DESC
+LIMIT 500`},
+  accountfaults:{about:'account and sign-in faults the relay already stores, by hour, issue, detail, build and device',sql:hours=>`SELECT intDiv(toUInt32(timestamp),3600)*3600 AS hour, ${fault('issue')} AS issue, ${fault('detail')} AS detail,
+  ${fault('build')} AS build, ${fault('device')} AS device, ${fault('os')} AS os, SUM(${rows}) AS faults, count(DISTINCT ${fault('distinct_id')}) AS visitors
+${from(hours,['zp_fault'])} AND (${fault('issue')} LIKE 'wix%' OR ${fault('issue')}='account')
+GROUP BY hour, issue, detail, build, device, os
+ORDER BY hour DESC, faults DESC
+LIMIT 500`},
+  players:{about:'signed-in accounts by play time, with days active; the account key is a hash, see docs/play-metrics.md',sql:hours=>`SELECT ${play('account')} AS account, intDiv(toUInt32(timestamp)+${israel},86400) AS day,
+  ${play('device')} AS device, ${play('os')} AS os, sum(${rows}*${play('seconds')}) AS seconds,
+  count(DISTINCT ${play('distinct_id')}) AS browsers, max(timestamp) AS last
+${from(hours,['zp_play'])} AND ${play('account')} != ''
+GROUP BY account, day, device, os
+ORDER BY seconds DESC
+LIMIT 10000`},
+  retention:{about:'visitors who reached the city on each Israel day and came back the next day or seven days later, by device',sql:hours=>`SELECT SUM(${rows}) AS samples, ${slot('zp_ready','distinct_id')} AS who, intDiv(toUInt32(timestamp)+${israel},86400) AS day,
+  ${slot('zp_ready','device')} AS device
+${from(hours,['zp_ready'])}
+GROUP BY who, day, device
+LIMIT 100000`},
+  retentionaccounts:{about:'signed-in accounts that reached the city on each Israel day and came back on D+1 or D+7, by device',sql:hours=>`SELECT SUM(${rows}) AS samples, ${slot('zp_ready','account')} AS who, intDiv(toUInt32(timestamp)+${israel},86400) AS day,
+  ${slot('zp_ready','device')} AS device
+${from(hours,['zp_ready'])} AND ${slot('zp_ready','account')} != ''
+GROUP BY who, day, device
+LIMIT 100000`},
+  match:{about:'hourly match at Slavutych: attendance summaries per match, minutes watched, share led by the notice or the map',sql:hours=>`SELECT ${slot('zp_match','kickoff')} AS kickoff, ${slot('zp_match','came')} AS came, ${slot('zp_match','stand')} AS stand,
+  ${slot('zp_match','flag')} AS flag, ${slot('zp_match','whistle')} AS whistle, ${slot('zp_match','device')} AS device,
+  SUM(${rows}) AS summaries, sum(${rows}*${slot('zp_match','seconds')}) AS seconds, sum(${rows}*${slot('zp_match','goals')}) AS goals
+${from(hours,['zp_match'])} AND ${slot('zp_match','forced')} != 'yes'
+GROUP BY kickoff, came, stand, flag, whistle, device
+ORDER BY kickoff DESC
+LIMIT 5000`},
   volume:{about:'points written per event, to compare with the plan limits',sql:hours=>`SELECT index1 AS event, SUM(${rows}) AS points
 FROM ${dataset}
 WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR
@@ -202,7 +317,12 @@ export async function query(sql,{account=process.env.CLOUDFLARE_ACCOUNT_ID,token
 async function main(args){
   const flag=name=>{const at=args.indexOf(name);return at>=0&&args.splice(at,1).length>0}
   const json=flag('--json'),print=flag('--print'),at=args.indexOf('--hours')
-  const hours=at<0?24:Number(args.splice(at,2)[1])
+  const days=args.indexOf('--days')
+  if(days>=0&&at>=0)throw Error('Use either --hours or --days')
+  // Retention starts with the data, on 1 January 2027, unless a period is given.
+  const wanted=args.find(a=>a==='retention'||a==='retentionaccounts')
+  const since=Math.max(24,Math.ceil((Date.now()-Date.UTC(2026,11,31,22))/3600000))
+  const hours=at>=0?Number(args.splice(at,2)[1]):days>=0?24*Number(args.splice(days,2)[1]):wanted?since:24
   if(!Number.isInteger(hours)||hours<1)throw Error('--hours takes a whole number, for example --hours 48')
   const [name,rest]=args
   if(!name){for(const [key,{about}] of Object.entries(queries))console.log(key.padEnd(8),about);return}
@@ -217,7 +337,8 @@ async function main(args){
   const sql=name==='sql'?rest:queries[name].sql(hours)
   if(print)return console.log(sql)
   const records=await query(sql)
-  const found=name==='voice'?voiceSummary(records):records
+  const found=name==='voice'?voiceSummary(records):name==='players'?playersSummary(records):name==='match'?matchSummary(records):
+    name==='retention'||name==='retentionaccounts'?retentionSummary(records):records
   if(json)return console.log(JSON.stringify(found,null,1))
   if(!found.length)return console.log('No rows.')
   console.table(found.map(row=>'hour' in row?{...row,hour:new Date(row.hour*1000).toISOString().slice(0,13)+'h'}:

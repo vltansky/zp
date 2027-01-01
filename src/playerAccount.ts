@@ -43,6 +43,19 @@ export async function request<T>(endpoint:string,options?:RequestInit):Promise<T
   return body as T
 }
 
+// Sign-in leaves the page, so the chosen way waits in the tab until the return.
+const wayKey='zp-account-way'
+function signInWay(way?:string){
+  try{
+    if(way)sessionStorage.setItem(wayKey,way)
+    const saved=way??sessionStorage.getItem(wayKey)??''
+    return /^(google|facebook|email|wix)$/.test(saved)?saved:'wix'
+  }catch{return 'wix'}
+}
+// Why an account request failed: the HTTP status, or the kind of error, never its text.
+const failReason=(error:unknown)=>error instanceof RefusedSave?String(error.status):
+  error instanceof Error?(error.name==='TimeoutError'?'timeout':error.name.match(/^[a-zA-Z]{1,32}$/)?.[0]??'Error'):'unknown'
+
 const post=<T>(endpoint:string,body:unknown)=>request<T>(endpoint,{
   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
 })
@@ -188,13 +201,19 @@ export async function resume(read:()=>AccountProfile,state:string|null,onReady?:
         nextSaveScope(null)
         location.replace(accountURL())
       }
-    }catch(error){console.warn('Wix account restore:',error)}
+    }catch(error){
+      console.warn('Wix account restore:',error)
+      if(saveScope)telemetry?.account('fail','window','restore '+failReason(error))
+    }
     return
   }
   history.replaceState(history.state,'',accountURL())
   const storedEntry=sessionStorage.getItem(entryKey)
   const entry:AccountEntry=storedEntry==='vip'&&hostedAccounts?'vip':storedEntry==='album'?'album':storedEntry==='connect'?'connect':storedEntry==='delete'?'delete':'menu'
-  if(hostedAccounts&&state==='error')telemetry?.fault('wix_sign_in_return',undefined,'','no member')
+  if(hostedAccounts&&state==='error'){
+    telemetry?.fault('wix_sign_in_return',undefined,'','no member')
+    telemetry?.account('fail',signInWay(),'error')
+  }
   // Returning from arrival sign-in with no guest progress to import drops straight into the car.
   if(state==='ready'&&entry==='connect'&&saveScope){
     const current=readProgress(saveScope)
@@ -234,6 +253,8 @@ function bindWixEmail(
       submit.disabled=true
       let leaving=false
       status(tr('Входимо…'))
+      signInWay('email')
+      telemetry?.account('start','email')
       try{
         remember()
         // Wix Astro exchanges the credentials and writes the member cookie through its own callback.
@@ -261,16 +282,20 @@ function bindWixEmail(
           verification.querySelector('input')?.focus()
           status('')
         }else if(result?.loginState==='OWNER_APPROVAL_REQUIRED'){
+          telemetry?.account('fail','email','approval')
           form.reset()
           status(tr('Обліковий запис очікує на підтвердження.'))
         }else if(result?.loginState?.includes('CAPTCHA')||result?.errorCode==='resetPassword'){
+          telemetry?.account('fail','email','captcha')
           status(tr('Скористайтеся іншим способом входу Wix.'),true)
         }else if(response.status>=500||!result){
           throw new Error('Wix sign-in service failed')
         }else{
+          telemetry?.account('fail','email',response.ok?'refused':String(response.status))
           status(tr(form===verification?'Перевірте код з електронної пошти.':'Перевірте електронну пошту й пароль.'),true)
         }
       }catch(error){
+        telemetry?.account('fail','email',failReason(error))
         telemetry?.fault('wix_sign_in_start',error)
         if(currentView())status(loginMessage(error,false),true)
       }finally{
@@ -505,6 +530,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     if(session.member&&session.deleting)entry='delete'
     if(!session.member){
       if(checkingSignIn)telemetry?.fault('wix_sign_in_return',undefined,'','no member')
+      if(checkingSignIn)telemetry?.account('fail',signInWay(),'no member')
       if(hostedAccounts)rememberProvider()
       if(saveScope){
         if(entry==='delete'||vip)sessionStorage.setItem(entryKey,entry)
@@ -517,6 +543,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
       status(loginError||(vip?tr('Увійдіть, щоб отримати посилання для друзів.'):entry==='delete'?tr('Увійдіть, щоб видалити обліковий запис.'):''),!!loginError)
       const remember=(provider?:string)=>{
         rememberProvider(provider)
+        signInWay(provider??'wix')
         sessionStorage.setItem(entryKey,entry)
         const current=read()
         if(hostedAccounts)sessionStorage.setItem(pendingProfile,JSON.stringify(current))
@@ -525,7 +552,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
       if(hostedAccounts){
         get<HTMLDetailsElement>('[data-email-options]').open=false
         for(const link of panel.querySelectorAll<HTMLAnchorElement>('[data-social-login]')){
-          link.onclick=()=>{remember(link.dataset.socialLogin)}
+          link.onclick=()=>{remember(link.dataset.socialLogin);telemetry?.account('start',signInWay())}
         }
         bindWixEmail(panel,remember,currentView,status)
       }
@@ -534,8 +561,10 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
         status(tr('Відкриваємо Wix…'))
         try{
           const {url}=await post<{url:string}>('/login',remember())
+          telemetry?.account('start','wix')
           if(currentView())location.assign(url)
         }catch(error){
+          telemetry?.account('fail','wix',failReason(error))
           if(hostedAccounts)telemetry?.fault('wix_sign_in_start',error)
           if(currentView()){
             login.disabled=false
@@ -547,7 +576,8 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     }
     signedIn=true
     if(checkingSignIn)telemetry?.used('login','authenticated')
-    if(hostedAccounts&&!session.profile&&!session.deleting){
+    const fresh=hostedAccounts&&!session.profile&&!session.deleting
+    if(fresh){
       phase='initialize'
       const body=JSON.stringify({...JSON.parse(sessionStorage.getItem(pendingProfile)??'null')??read(),ref:referral()})
       await recover(signal=>request('/initialize',{signal,method:'POST',headers:{'Content-Type':'application/json','X-ZP-Member':session.member},body}),currentView,retrying)
@@ -560,6 +590,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     }
     if(hostedAccounts)rememberProvider()
     if(checkingSignIn&&!session.deleting)telemetry?.used('login','ready')
+    if(checkingSignIn&&!session.deleting)telemetry?.account('ok',signInWay(),fresh?'new':'member')
     if(retried)telemetry?.used('login','recovered')
     phase='profile'
     if(hostedAccounts&&returningFromWix&&session.member!==saveScope&&!session.deleting){
@@ -749,6 +780,8 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
   }catch(error){
     if(!currentView())return
     const code=error instanceof RefusedSave?error.status:error
+    // Count the failure even if the player closes the window afterwards.
+    if(phase!='photos')telemetry?.account('fail',checkingSignIn?signInWay():'window',(checkingSignIn?'return ':'load ')+failReason(error))
     const seconds=Math.round((performance.now()-started)/1000)
     if(phase==='photos'){
       if(hostedAccounts)telemetry?.fault('wix_photos',code)

@@ -180,7 +180,7 @@ export function openLobby(tips:()=>void):Lobby{
     for(const [id,title] of [['google','Google'],['facebook','Facebook']] as const){
       const link=element(dialog,'a','plain',title)
       link.href=wixSocialUrl(id)
-      link.onclick=()=>{prepareHostedSignIn('connect');rememberProvider(id)}
+      link.onclick=()=>{prepareHostedSignIn('connect',id);rememberProvider(id)}
     }
     button(dialog,'plain',tr('Інші способи входу'),()=>{dialog.close();openPlayerAccount('connect')})
     button(dialog,'quiet',tr('Закрити'),()=>dialog.close())

@@ -15,6 +15,7 @@ import {players} from './players.ts'
 import {bakePoses} from './poses.ts'
 import {banners,crowdFlags,smoke} from './props.ts'
 import {matchdayForced,matchWindow} from './schedule.ts'
+import {attendance} from './attendance.ts'
 import {layout,type Group,type Look} from './stadium.ts'
 
 // Live hourly Ukrainian Super Cup 2010 (Shakhtar 7–1 Tavriya) at Slavutych Arena.
@@ -71,6 +72,7 @@ export function matchday(o:Options){
   const props=new T.Group()
   let chosen:FanWrite[]=[],cut=-1,atlasSizes:string[]=[]
   const scores=new Float32Array(slots.length)
+  const watch=attendance()
 
   async function build(scans:Scan[]){
     stage='building'
@@ -154,6 +156,8 @@ export function matchday(o:Options){
 
   function frame(dt:number,cam:T.PerspectiveCamera,p:Player){
     const {active,T:matchT}=currentClock(dt)
+    // Attendance counts even while the crowd is still being built.
+    watch.frame(dt,p,inStand(p),flagOn,lastState?.lastGoal,!!lastState)
     if(!active){
       if(wasActive){
         wasActive=false
