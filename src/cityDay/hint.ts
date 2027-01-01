@@ -30,14 +30,15 @@ export function fairHint(ui:Controls,quiet:()=>boolean){
   }
   function show(){
     card=document.createElement('div')
-    card.id='fairHint';card.setAttribute('role','status')
+    card.id='fairHint';card.className='newsCard';card.setAttribute('role','status')
     const text=document.createElement('span'),yes=document.createElement('button'),no=document.createElement('button')
-    text.innerHTML=cityDay?`<b>${tr('Ярмарок позаду')}</b>${tr('Повернутися до звичайного міста?')}`:`<b>${tr('Тут буває ярмарок на День міста')}</b>${tr('Намети, шашлик, сцена й гірка')}`
+    yes.className='go';no.className='x'
+    text.innerHTML=cityDay?`<small>${tr('Повернутися до звичайного міста?')}</small><b>${tr('Ярмарок позаду')}</b>`:`<small>${tr('Намети, шашлик, сцена й гірка')}</small><b>${tr('Тут буває ярмарок на День міста')}</b>`
     yes.innerHTML=(cityDay?tr('До міста'):tr('На ярмарок'))+(ui.touch?'':' <kbd>Y</kbd>')
     no.textContent='×';no.setAttribute('aria-label',tr('Закрити'))
     yes.onclick=go;no.onclick=hide
     card.append(text,yes,no)
-    document.getElementById('ui')!.append(card)
+    document.getElementById('news')!.append(card)
     window.addEventListener('keydown',key,true)
     age=0
   }

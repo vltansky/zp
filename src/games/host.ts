@@ -1,7 +1,7 @@
 import {playerStore} from '../playerSave.ts'
 import {tr} from '../i18n.ts'
 import type {Object3D,PerspectiveCamera,Scene} from 'three'
-import {myruStart} from './drive.ts'
+import {myruStart,rainbowSquare} from './drive.ts'
 import type {World} from '../geography.ts'
 import type {Player} from '../motion.ts'
 import type {Traffic} from '../traffic.ts'
@@ -36,6 +36,7 @@ interface Panel{
   release():void
   mode():void
 }
+type Quick='lap'|'meet'
 // An arrow a few metres ahead spins at speed. Aim further down the street.
 function guideTo(pos:Point,path:Point[]){
   const guide=walkGuide(pos,path)
@@ -114,12 +115,24 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
   try{saved0=parse(playerStore.getItem(storageKey))}catch{saved0=undefined}// Blocked storage: everyone starts afresh.
   ask()
   ui.atlas.callers=()=>callers
+  // Two places invite a driver who slows down there. One button serves both.
+  const offers=[
+    {p:myruStart,reach:26,quick:'lap' as Quick,text:tr('Коло на час · Квартал Миру')},
+    {p:rainbowSquare,reach:45,quick:'meet' as Quick,text:tr('Ніч на Райдузі · дрифт')}
+  ]
+  let offer:typeof offers[number]|undefined
   const invitation=document.createElement('button')
   invitation.id='myruStart'
   invitation.hidden=true
-  invitation.textContent=tr('Коло на час · Квартал Миру')+(ui.touch?'':' · Shift + J')
-  invitation.onclick=()=>void open(undefined,true)
+  invitation.onclick=()=>void open(undefined,offer?.quick)
   stage.root.append(invitation)
+  const invite=()=>{
+    const p=ui.player,idle=!desk?.running&&p.drive&&!p.ride&&Math.abs(p.speed)<=8
+    offer=idle?offers.find(o=>Math.hypot(p.x-o.p[0],p.z-o.p[1])<=o.reach):undefined
+    invitation.hidden=!offer
+    const text=offer?offer.text+(ui.touch?'':' · Shift + J'):''
+    if(offer&&invitation.textContent!==text)invitation.textContent=text
+  }
   const mark=giverMark(scene,world,stage.calm,compile)
   const listen=()=>{
     const p=ui.player,at=(g:Giver)=>Math.hypot(g.p[0]-p.x,g.p[1]-p.z)
@@ -134,13 +147,13 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     get offer(){return near&&!desk?.running?tr('Поговорити · ')+near.who:undefined},
     use(){if(near)void open(near)}
   }
-  const open=async(who?:Giver,trial=false)=>{
+  const open=async(who?:Giver,quick?:Quick)=>{
     if(loading)return
     loading=true
     try{
       desk??=(await import('./index.ts')).createDesk(stage)
       telemetry?.used('games',who?'person':'menu')
-      if(trial&&!desk.running){invitation.hidden=true;await desk.trialStart()}
+      if(quick&&!desk.running){invitation.hidden=true;await (quick==='meet'?desk.meetStart():desk.trialStart())}
       else if(who&&!desk.running)desk.meet(who.who,who.host)
       else desk.open()
     }
@@ -155,20 +168,17 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     if(e.code==='Backspace'){
       e.preventDefault()
       if(!e.repeat)desk?.restart()
-    }else if(!e.repeat)void open(undefined,e.shiftKey)
+    }else if(!e.repeat)void open(undefined,e.shiftKey?offer?.quick??'lap':undefined)
   })
   return {
     open:()=>open(),
-    startTrial:()=>open(undefined,true),
+    startTrial:()=>open(undefined,'lap'),
     get trial(){return !!desk?.trial},
     get desk(){return desk},
     get running(){return !!desk?.running},
     frame(dt:number,elapsed=dt){
       if(!ui.paused){
-        if(since+dt>.2){
-          const p=ui.player
-          invitation.hidden=!!desk?.running||!p.drive||!!p.ride||Math.abs(p.speed)>8||Math.hypot(p.x-myruStart[0],p.z-myruStart[1])>26
-        }
+        if(since+dt>.2)invite()
         since+=dt
         if(since>.2){since=0;if(desk?.running){near=undefined;mark.at(undefined)}else listen()}
         mark.frame(dt,camera)

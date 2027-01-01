@@ -17,6 +17,12 @@ export const HOME=138150860
 export const yuvileinyiFloors=9 // Соборний, 111, docs/places/sobornyi-111.md
 export const profiles = new Map<number, [number,number,number]>([
   ...baburkaPavilionProfiles,
+  [167623494,[2,5.13,0xe2bba5]], // Titan Palace, foyer below raised stage. docs/places/titan-palace.md
+  [164033407,[2,6.74,0xb4a58e]], // Youth Theatre, including pediment. docs/places/youth-theatre.md
+  [119030694,[3,4.1,0xe0ddd4]], // ZTR glazed wing. The stage rises above it (docs/places/ztr.md).
+  [360828828,[1,3.84,0xe3d8c1]], // Café and terrace under a fabric awning (docs/places/aleksandr.md).
+  [113199747,[2,3.63,0xedd499]], // Сахара. Two-storey wing behind the low club, docs/places/sahara.md
+  [129559733,[1,6.97,0xe3cca0]], // Поштова, 43. One storey including the ridge, docs/places/poshtova-43.md
   [353918991,[2,6.85,0xeadbc2]], // Шкільна, 27. Raised portal over the prayer hall.
   [234448587,[2,3.44,0xf0e7d7]], // Charivna 115. The drum rises above these two floors.
   [300601890,[1,4.65,0xd9d0b7]], // Banana terrace railing (docs/places/banana.md)

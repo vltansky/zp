@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Local browser checklist for ZP player change requests.
-// Reads from Wix CMS (ZpChangeRequests) via fetch.mjs and saves status/resolution updates back,
+// Reads from the zp-player-notes Worker via fetch.mjs and saves status/resolution updates back,
 // or operates on a local JSON snapshot when --file <path> is passed.
 //
-//   WIX_API_KEY=... node skills/zp-change-requests/board.mjs
+//   ZP_NOTES_TOKEN=... node skills/zp-change-requests/board.mjs
 //   node skills/zp-change-requests/board.mjs --port 4399 --limit 100
 //   node skills/zp-change-requests/board.mjs --file /tmp/requests.json
 import {createServer} from 'node:http'
@@ -16,7 +16,7 @@ const validStatuses=new Set(statuses)
 const maxPatchBytes=8192
 const usage=`Usage: board.mjs [--port <n>] [--limit <n>] [--by <name>] [--file <json>]
 Serves a local checklist on http://127.0.0.1:<port> (default 4399).
-Reads/writes Wix CMS ZpChangeRequests using WIX_API_KEY, or a local JSON file with --file.`
+Reads/writes the zp-player-notes Worker using ZP_NOTES_TOKEN, or a local JSON file with --file.`
 
 export function parseBoardArgs(argv){
   const o={port:4399,limit:100,by:agentName(),file:undefined,help:false}
@@ -69,7 +69,7 @@ export function fileBackend(filePath){
   return {source:'file',list:load,update}
 }
 
-export function wixBackend({limit=100,key=process.env.WIX_API_KEY,send=fetch}={}){
+export function wixBackend({limit=100,key=process.env.ZP_NOTES_TOKEN,send=fetch}={}){
   return {
     source:'wix',
     list:()=>listRequests({limit,audio:false,screenshot:false},{key,send}),
@@ -472,8 +472,8 @@ export function createBoardServer(backend,{by=agentName()}={}){
 async function main(argv){
   const o=parseBoardArgs(argv)
   if(o.help){console.log(usage);return}
-  if(!o.file&&!process.env.WIX_API_KEY){
-    throw new Error('Set WIX_API_KEY in the environment, or pass --file <path> for a local JSON snapshot')
+  if(!o.file&&!process.env.ZP_NOTES_TOKEN){
+    throw new Error('Set ZP_NOTES_TOKEN in the environment, or pass --file <path> for a local JSON snapshot')
   }
   const backend=o.file?fileBackend(o.file):wixBackend({limit:o.limit})
   const server=createBoardServer(backend,{by:o.by})

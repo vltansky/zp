@@ -246,6 +246,16 @@ test('landmarks and curated places are found by name',()=>{
   assert.ok(top('Хортица').label.includes('Хортиц'))
 })
 
+test('69097 resolves to a single branch even when the player is near the other post office',()=>{
+  const wrong=data.landmarks.find(row=>row[5]==='n1143576337')!
+  const branch=data.landmarks.find(row=>row[5]==='n1143576339')!
+  assert.equal(wrong[0],'Пошта')
+  for(const query of ['69097','Укрпошта 69097']){
+    const hits=index.search(query,[wrong[2],wrong[3]]).filter(hit=>hit.category==='landmark')
+    assert.deepEqual(hits.map(hit=>hit.p),[[branch[2],branch[3]]])
+  }
+})
+
 test('the sports palace and its abbreviation point to Yunist on Peremohy',()=>{
   for(const q of ['Палац спорту Юність','ПС Юність','Yunist Sports Palace']){
     const hit=top(q)

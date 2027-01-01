@@ -142,7 +142,10 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
   // A minibus is a metre taller than a car and longer behind the wheel.
   return (p:Player,fixed:boolean,dt=1/60,minibus=false,dynamic=false,phone=false)=>{
     const framed=firstPerson(p,fixed)
-    // Smooth the chassis heading only. Mouse look, rear view, and
+    const rail=p.trip?.tram,chase=dynamic&&!still&&!framed&&!minibus&&!rail&&!p.rear
+    // Smooth the chassis heading only. The view turns with the car and keeps it
+    // in the middle: looking further into the bend slid the car across the
+    // picture, and players saw the camera moving, not the road. Mouse look, rear view, and
     // teleports stay immediate and the wall test runs on the final ray.
     const reset=lastReset!==p.poseVersion||!following||framed||Math.hypot(p.x-lastX,p.z-lastZ)>6
     lastReset=p.poseVersion
@@ -151,9 +154,8 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
       // Fade out slip as the car slows so a slide cannot snap the view near a stop.
       const drift=Math.atan2(p.side,Math.max(3,p.speed))*.18*clamp((p.speed-3)/5,0,1)
       const angle=p.yaw+drift-heading
-      heading+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*7.5))
+      heading+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*(chase?10:7.5)))
     }
-    const rail=p.trip?.tram,chase=dynamic&&!still&&!framed&&!minibus&&!rail&&!p.rear
     const roll=bank(p,dt,chase&&!reset)
     speedView.frame(camera,p,dt,chase,reset,phone)
     const moved=Math.hypot(p.x-lastX,p.z-lastZ)
@@ -200,7 +202,7 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
     // axes even while looking sideways, then test the displaced boom.
     const suspension=p.roadContact.suspension
     const dive=still?0:clamp(p.dive+suspension.pitch,-.048,.03)
-    const lean=still?0:clamp(p.lean+suspension.roll,-.048,.048)
+    const lean=still?0:clamp(p.lean+suspension.roll,-.048,.048)*(chase?.4:1)
     const u=Math.sin(p.yaw),v=Math.cos(p.yaw)
     offset.x-=dive*1.2*u+lean*.7*v
     offset.z+=dive*1.2*v-lean*.7*u
@@ -225,8 +227,8 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
     reach=clear;lastRear=p.rear
     camera.position.copy(anchor).addScaledVector(offset,clear)
     const lookAhead=4.4
-    target.set(anchor.x+forwardX*lookAhead-forwardZ*speedView.aim,
-      anchor.y+clamp(p.pitch,-1,1)*2.2,anchor.z+forwardZ*lookAhead+forwardX*speedView.aim)
+    target.set(anchor.x+forwardX*lookAhead,
+      anchor.y+clamp(p.pitch,-1,1)*2.2,anchor.z+forwardZ*lookAhead)
     camera.lookAt(target)
     if(roll)camera.rotateZ(roll)
     if(crash)jolt(camera,crash*.25,time,struck)

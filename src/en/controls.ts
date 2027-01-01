@@ -1,4 +1,13 @@
 export default {
+  'Період оновлень':'Update period',
+  'Від останнього візиту':'Since last visit',
+  '7 днів':'7 days',
+  '30 днів':'30 days',
+  'Усі оновлення':'All updates',
+  'Фото оновлення':'Update photo',
+  'Не вдалося завантажити оновлення':'Could not load updates',
+  'Оновлені місця':'Updated places',
+  'За цей період оновлень немає':'No updates for this period',
   'Наступний старт':'Next start',
   'Місце старту збережено.':'Starting point saved.',
   'Почати тут':'Start here',
@@ -19,9 +28,8 @@ export default {
   'Дім збережено.':'Home saved.',
   'Дім видалено.':'Home removed.',
   'Не вдалося зберегти зміни.':'Could not save changes.',
-  // radioWheel.ts
-  'Хіт FM':'Hit FM','Хіт UA':'Hit UA','Наше':'Nashe','Люкс':'Lux','Інді':'Indie','Гуляй':'Huliai',
-  'Шовковиця':'Mulberry','За проїзд':'Fare',
+  // radioLevel.ts
+  'Гучність радіо':'Radio volume',
   // installGame.ts
   'Відкривайте гру в окремому вікні зі списку програм.':'Launch the game in its own window from your apps.',
   'Більше місця для гри':'More room to play',
@@ -63,7 +71,6 @@ export default {
   'Вибір транспорту (V)':'Choose transport (V)',
   'км/год':'km/h',
   'Передача':'Gear',
-  'Нітро (Shift)':'Nitro (Shift)',
   'Мапа місць (Shift+M)':'Map of places (Shift+M)',
   'Відкрити мапу міста':'Open the city map',
   'Пн':'N',

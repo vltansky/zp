@@ -1,0 +1,71 @@
+{
+  "name": "zaporizhzhia-desktop",
+  "productName": "Zaporizhzhia",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Запоріжжя для Windows і Mac",
+  "author": "Zaporizhzhia",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.vltansky.zp",
+    "publish": null,
+    "files": [
+      "main.mjs",
+      "offline.html"
+    ],
+    "artifactName": "Zaporizhzhia-${version}-${os}.${ext}",
+    "electronLanguages": [
+      "uk",
+      "en",
+      "en-US"
+    ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "shortcutName": "Запоріжжя"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "icon": "build/icon-mac.png",
+      "category": "public.app-category.games",
+      "extendInfo": {
+        "CFBundleDisplayName": "Запоріжжя",
+        "NSMicrophoneUsageDescription": "Щоб говорити з гравцями поруч і надсилати голосові запити. / To talk to nearby players and send voice requests."
+      },
+      "identity": "-",
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist"
+    }
+  }
+}

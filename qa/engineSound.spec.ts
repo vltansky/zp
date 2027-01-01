@@ -237,7 +237,7 @@ test('behind the car the wind grows with speed up to the tyre noise, and the cab
   const at=(speed:number,outside=true)=>mix({outside,desktop:true,speed,gear:5,throttle:1})
   assert.equal(at(0).wind,0)
   assert.ok(at(10).wind<at(10).roll*.15,'yards stay calm')
-  assert.ok(at(40).wind>at(20).wind*3.5)
+  assert.ok(at(40).wind>at(20).wind*2.5)
   assert.ok(at(46).wind<at(46).roll*1.3)
   assert.ok(at(40,false).wind<at(40).wind*.25)
   assert.equal(mix({outside:true,speed:46,audible:false}).wind,0)

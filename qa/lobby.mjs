@@ -11,7 +11,7 @@ const desktop={viewport:{width:800,height:450}},phone={viewport:{width:390,heigh
 const cases={
   // A relay before /cities: no number, no servers, the usual shared city.
   older:{...desktop,festival:true},
-  servers:{...desktop,counts:[200,64,0,7,0,0,0,0,0,9],pick:'Сервер 4',wants:'4'},
+  servers:{...desktop,counts:[200,64,0,7,0,0,0,0,0,9],pick:'Сервер 4',wants:'4',moved:[-1453,-1918]},
   default:{...phone,counts:[200,64,0,0,0,0,0,0,0,0],wants:'2',ride:'Лелека',sky:true,
     // The second page of a visit comes from the service worker, which would bring the real relay back.
     serviceWorkers:'block'},
@@ -28,7 +28,7 @@ const cases={
 const server=await previewServer()
 try{
   await withBrowser(async browser=>{
-    for(const [name,{counts,pick,wants,ride,festival,strip:old,flat,sky,visit,...context}] of Object.entries(cases)){
+    for(const [name,{counts,pick,wants,ride,festival,moved,strip:old,flat,sky,visit,...context}] of Object.entries(cases)){
       if(only&&!only.split(',').includes(name))continue
       const sockets=[]
       const {page,errors}=await openGame(browser,{...visitor,init:old?[visitor.init,strip]:visitor.init,base:server.game,query:'',frames:false,waitUntil:'domcontentloaded',...context,async setup(page){
@@ -92,6 +92,12 @@ try{
           await page.locator('#lobby .name').last().click()
           await page.getByRole('button',{name:'Площа Фестивальна',exact:true}).click()
         }
+        if(moved){
+          // The avenue is already being built when the player turns to the dam.
+          await page.waitForFunction(()=>parseInt(document.querySelector('.loadTrack span')?.textContent)>=78,null,{timeout:120000})
+          assert.equal(sockets.length,0,'nobody joins before a server is picked')
+          await page.locator('#lobby .name').nth(1).click()
+        }
         await page.locator('#lobby .open .go').click()
         const weather=page.locator('#lobby .weathers')
         await weather.waitFor()
@@ -138,6 +144,10 @@ try{
         assert.ok(sockets.length,'the shared city is joined')
         assert.equal(sockets[0].get('city'),wants??null)
         assert.deepEqual(errors,[])
+        if(moved){
+          const {p}=await page.evaluate(()=>{window.dispatchEvent(new Event('pagehide'));return JSON.parse(localStorage['zp-last-visit'])})
+          assert.ok(Math.hypot(p[0]-moved[0],p[1]-moved[1])<40,'the city moved to the picked place: '+p)
+        }
         if(ride){
           const kept=await page.evaluate(()=>{window.dispatchEvent(new Event('pagehide'));return JSON.parse(localStorage['zp-last-visit'])})
           assert.deepEqual([kept.ride,kept.recent[0],kept.weather],['stork','stork',sky?'Overcast':'Rain'],'leaving keeps the flight for the next visit')

@@ -670,6 +670,22 @@ export class Traffic {
   reset(p:Observer){
     this.cars=[];this.clock=0;this.wave=0;this.last=undefined
     this.seed(p,true)
+    this.cars=this.arrivals(this.cars,p)
+  }
+  // A protected driver lets live traffic pass through. At a cut a bus can
+  // already be inside the car or its chase camera before the first frame.
+  // Check only the fleets about to be revealed, including an early handoff.
+  private arrivals(cars:Motorist[],p:Observer){
+    if(!p.drive||!p.ghost)return cars
+    const {x,y,z,yaw,bulk}=p,driver={x,y,z,yaw,bulk,drive:true}
+    const u=Math.sin(yaw),v=Math.cos(yaw),boom=bulk?.boom??6.85
+    const reach=boom+longest+1
+    return cars.filter(c=>{
+      if(Math.abs(c.x-x)>reach||Math.abs(c.z-z)>reach)return true
+      if(this.touches(c,driver))return false
+      for(let d=boom;d>1;d-=1)if(hits(c,x-u*d,z+v*d,.6))return this.apart(c,y)
+      return true
+    })
   }
   // A district expansion replaces the lane graph. A network mirror has no
   // lanes at all. Keep the last displayed poses and recover local routes
@@ -724,7 +740,7 @@ export class Traffic {
         this.cars=[]
         if(lights){time=lights.time;lights.time=shown!}
       }
-    }finally{this.cars=cars}
+    }finally{this.cars=this.arrivals(cars,p)}
   }
   private clear(c:Body&Pick<Motorist,'lane'>,p:Observer,solid=true){
     return !this.touches(c,p)&&this.room(c,solid)

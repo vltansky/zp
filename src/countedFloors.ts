@@ -25,6 +25,13 @@ export const countedFloors=new Map<number,number>([
   // Яценка, 16-А: nine glazed rows over a ground floor. 14-А has the same
   // arched top and the same plan; trees hide its lower half.
   [143232562,10],[143232568,10],
+  // Шкільна on the July 2015 panoramas, docs/places/shkilna.md. A podium or
+  // trees hide the lowest rows of 1-А, 5 and the tower by Запорізька.
+  [164165397,13], // 1-А
+  [300601887,3],  // 3, the college
+  [52500957,6],   // 5
+  [60905941,10],  // the tower at the corner with Запорізька
+  [354412802,1],  // the pharmacy at the foot of 9-Б
   [60905870,6],   // Шкільна, 13
   [164033455,8],  // Запорізька, 30
   [60905942,3],   // Соборний, 106
@@ -34,6 +41,7 @@ export const countedFloors=new Map<number,number>([
   [60905914,3],   // Жуковського, 57
   [164425767,3],  // Олександрівська, 65
   [353766678,3],  // Дніпровська, 45
+  [129559733,1],  // Поштова, 43/15, docs/places/poshtova-43.md
   [353774286,2],  // 73, the hall with the domed turret
   [279454653,5],  // Соборний, 42/24
   [445049845,1],  // Підкова, Павло-Кічкас (docs/places/kichkas-stop.md)
@@ -54,5 +62,7 @@ export const countedFloors=new Map<number,number>([
   [355061496,3],  // Червона, 22 (docs/places/chervona-22.md)
   [163207059,4],  // Академіка Муравченка, 7 (docs/places/muravchenka.md)
   // Центральний бульвар, 22, 22-А, 23, 24 and 27 (docs/places/centralnyi-towers.md).
-  [115330946,12],[115330947,12],[117092384,13],[115330955,12],[117092411,14]
+  [115330946,12],[115330947,12],[117092384,13],[115330955,12],[117092411,14],
+  // Стешенка, 15 і 25, Володимира Українця, 29 та Нагнибіди, 11 (docs/places/pisky.md).
+  [112565555,9],[112569880,9],[112579547,9],[112678860,9]
 ])

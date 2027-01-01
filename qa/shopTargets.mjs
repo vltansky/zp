@@ -23,7 +23,9 @@ const periodTowers=new Map([[8258266417,312042971],[13472915775,92417267],[43166
 // periodDetails.spec.ts checks its sign and payphone at both distances.
 // At Космічна 98 the café yard itself is the map pin. The terrace and
 // arched sign replace the entire shell (ecc35abb, culturePalaces.spec.ts).
-const custom=new Map([[442087027,60908531],[4296399400,1383635459],[retroId,retroId]])
+// The terrace and the cash desk each supply their own glazing. The
+// generic pane would be in the wrong bay (ztr and pumpIslands specs).
+const custom=new Map([[360828828,360828828],[355160902,355160902],[442087027,60908531],[4296399400,1383635459],[retroId,retroId]])
 // Photographed fronts draw their own panes at surveyed bays and crop their
 // wordmarks, so the generic centre pane and chain mark do not apply. Their
 // own specs cover them: Pliatsky a9731dd (avenueEven.spec), Sobornyi 220
@@ -52,6 +54,11 @@ const ownFront=b=>b.id===9298377||b.id===1464310031||buildingStyle(b).stall
 // car shop. Its glazed entrance is checked at all three distances in kosmos.spec.ts.
 // Soho draws its curved glazing and door at the stop (soho.spec.ts).
 const bespoke=new Map([[300601884,300601884],[442483737,1434634361],[442483760,1434634368],[4314526192,49046997],[428980449,428980449],[91234451,91234451],
+  // The north door and individual rooftop letters are verified by fontan.spec.ts.
+  [2394364488,109373489],
+  // Boryspilska has split glazed doors and individual panes at every LOD.
+  // boryspilskaRow.spec.ts checks these instead of a single retail atlas quad.
+  [346370533,346370533],[346370779,346370779],
   [5549746193,300505633],
   // The two Amstor buildings and the Vavilon corner have their own complete
   // facades (baburka.spec.ts and pisky.spec.ts), including the two tenant pins.
@@ -68,9 +75,12 @@ const cafeFronts=new Map([['kinto',49046997],['virnyi',488736974]])
 // landings and glass are covered by borodynskyi{,Shops}.spec.ts.
 // The 2016 Amstor entrance spans the modern Silpo pin. Its parking-facing
 // sign and both door approaches are checked in charivnaShops.spec.ts.
-const surveyedCentres=new Set([200028071,154151550,154157904,154151544,154151525,162870687,154151528,195056680])
+// Rekordnyi has two rows of glazing across three walls (rekordnyi.spec.ts).
+// Individual glazing is checked against each kiosk doorway and its measured
+// roof in retailKiosks.spec.ts. The bus hides the small ice cream sign.
+const surveyedCentres=new Set([363299138,155004980,420051257,-1116646805,293589176,-3423852351,381309074,200028071,154151550,154157904,154151544,154151525,162870687,154151528,195056680,164033390,231018582,119505724,-117092417])
 // Kosmichna 96 uses a custom shop door and a blue ATB sign on reversed edge 1.
-const grocerySigns=new Map([[195056680,[1,.4]],[162870687,[7,.19]],[154151544,[5,.51]]])
+const grocerySigns=new Map([[-1116646805,[2,10.7/55]],[195056680,[1,.4]],[162870687,[7,.19]],[154151544,[5,.51]],[164033390,[0,.55]],[231018582,[1,.5]],[119505724,[10,.55]]])
 const targets=[],mappedTargets=[]
 for(const b of city.buildings){
   const front=shopfronts.get(b)
@@ -97,7 +107,10 @@ for(const b of city.buildings){
     for(const shop of front.get(a)??[]){
       const {source}=shop
       // Ivanova 1A centres both the glass and the chain sign on the entrance.
-      const c=b.id===353906841&&source.node===10108749104?shopDoor(shop):shop.center
+      // Ladozka 26 has four sliding panes. Probe the inner right pane,
+      // just off the central seam under the projecting blue sign.
+      const ladozka=b.id===154151532&&source.node===4329050691
+      const c=ladozka?shopDoor(shop)+.47:b.id===353906841&&source.node===10108749104?shopDoor(shop):shop.center
       const {chain,index}=retailStyle(source,0)
       const owned=custom.get(source.node??source.id)===b.id
       const venue=cafeFor(source)
@@ -107,12 +120,12 @@ for(const b of city.buildings){
       // The building pin coincides with the middle of five podium bays (i % 4).
       const room=source.id===60908531?2:index
       // Espressio has a raised display at the front of the stair landing.
-      const depth=venue?.id==='espressio'?.39:.268
+      const depth=ladozka?.07:venue?.id==='espressio'?.39:.268
       const target={id:b.id,u,v,width:shop.width,doorOffset:shopDoor(shop)-c,name:shop.name,lettering,owned,surveyed:own,mark:venue?.mark?markCell(venue.mark):chain&&!owned&&!own?cell(chain):undefined,photo:!!source.fascia,depth,x:a[0]+u*c-v*depth,z:a[1]+v*c+u*depth,node:source.node,period:periodTowers.get(source.node)===b.id,cell:room}
       mappedTargets.push(target)
       if(platform)continue
       if(!surveyedCentres.has(b.id)){targets.push(target);continue}
-      // The annex has neither a period Varus logo nor a separate cafe.
+      // The annex uses raised VARUS letters (borodynskyiShops.spec.ts).
       // ATB and Silpo keep their atlas marks above the custom entrances.
       const sign=grocerySigns.get(b.id)
       if(!sign){targets.push({...target,surveyed:true,mark:undefined});continue}

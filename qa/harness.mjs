@@ -76,9 +76,9 @@ export const visitor={
   }
 }
 
-// The first frame alone takes about 50 s on four cores without a graphics card,
-// where one minute failed healthy checks. A passing check waits no longer than before.
-const patience=process.platform==='linux'?180_000:60_000
+// Heavy multi-view scenes on four-core Linux SwiftShader can take several
+// minutes to settle; keep a generous timeout there without slowing passing runs.
+const patience=process.platform==='linux'?300_000:60_000
 
 // Closes the browser even when an assertion throws, so a failed check never leaves Chrome running.
 // When qa/run.mjs provides a shared browser server (ZP_QA_WS_ENDPOINT) and the

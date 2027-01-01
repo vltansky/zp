@@ -27,12 +27,16 @@ export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>perf
   // Programs a draw had to skip. The rest were queued beside the picture.
   const needed=new Set<Program>()
   const lights=lightUniforms(()=>renderer.info.render.frame)
+  // Materials and shapes a pass has met. The first draw of each uploads it and writes its shader.
+  const met=new WeakSet<object>()
+  let share=Infinity,spent=0,unmet=false,peak=0
   let hooked:Program[]|undefined,holding=false,active=false,skipped=0,tick=0
   const adopt=(program:Program)=>{
     // Three deletes a program with its last material. Streets come back with
     // the same few hundred variants, so keep each one until the context dies.
     program.usedTimes++
     waiting.set(program,{at:now(),tick})
+    peak=Math.max(peak,waiting.size)
     // Each question is a synchronous trip to Safari's GPU process. Loading asked
     // 13 000 a second and took that time from the very builds it waited for.
     if(askEveryMs){
@@ -65,6 +69,7 @@ export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>perf
     hooked=programs
     waiting.clear()
     needed.clear()
+    peak=0
     programs.forEach(adopt)
     programs.push=(...added)=>{
       added.forEach(adopt)
@@ -86,12 +91,21 @@ export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>perf
       finally{holding=outer}
       return
     }
+    const fresh=share<Infinity&&!(met.has(material)&&met.has(geometry))
+    if(fresh&&spent>=share){skipped++;unmet=true;return}
+    const from=fresh?now():0
     holding=true
     try{direct.call(renderer,camera,drawScene,geometry,material,object,group)}
     catch(error){
       if(error!==linking)throw error
       skipped++
-    }finally{holding=false}
+    }finally{
+      holding=false
+      if(fresh){
+        met.add(material).add(geometry)
+        spent+=now()-from
+      }
+    }
   }
   counters.set(renderer,()=>skipped)
   return {
@@ -113,16 +127,24 @@ export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>perf
     // Loading screens and captures need complete pictures and may wait.
     set active(value:boolean){active=value},
     get active(){return active},
+    // Milliseconds one pass may give to meshes it has not met. The rest wait for
+    // the next pass, so a page in use can answer in between.
+    set share(ms:number){share=ms},
+    // The last pass used up its share. Another one asks for more shaders while the driver builds the first.
+    get unmet(){return unmet},
     // Call before the frame's first draw. Even a linked program answers its
     // first lookup only after the queued GPU commands, so do it on an empty
     // queue and stop at the budget.
-    frame(budget=1.5,limit=Infinity){
+    // Paced frames are for play: fresh programs get a grace period and only a
+    // few are asked. Otherwise every waiting program is asked until the budget
+    // or the limit ends the frame's turn.
+    frame(budget=1.5,limit=Infinity,paced=Number.isFinite(budget)&&Number.isFinite(limit)){
       hook()
+      spent=0;unmet=false
       tick++
       if(!active||!waiting.size)return
       const start=now(),stop=start+budget
-      const paced=Number.isFinite(budget)&&Number.isFinite(limit)
-      const maxPolls=Number.isFinite(budget)?maxPollsPerFrame:Infinity
+      const maxPolls=paced?Math.max(maxPollsPerFrame,limit):Infinity
       let done=0,polls=0,remaining=waiting.size
       for(const [program,meta] of waiting){
         if(remaining--<=0)break
@@ -141,6 +163,20 @@ export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>perf
         program.getUniforms()
         if(++done>=limit||polls>=maxPolls||now()>=stop)return
       }
+    },
+    // Loading frames. In the lobby the player taps, so start a few linked programs
+    // per frame, paced like play: flushing them all froze a press for over 3 s.
+    // After the last button nobody is waiting on input, so start what fits in about
+    // two frames. A phone still starts at most four: each one it draws builds a Metal
+    // pipeline, and more at once froze an iPhone. A lookup
+    // also waits for the GPU work queued before it, so a slow Metal build ends the turn.
+    rehearse(choosing:boolean,phone:boolean){
+      if(choosing)this.frame(12,phone?2:4,true)
+      else this.frame(28,phone?4:Infinity,false)
+    },
+    // Share of the most programs ever waiting at once that have been started since.
+    get released(){
+      return peak?1-waiting.size/peak:1
     }
   }
 }

@@ -1,0 +1,240 @@
+name: Branch QA
+
+on:
+  push:
+    branches:
+      - 'qa/**'
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Base ref to diff against
+        type: string
+        default: origin/main
+      include_sweeps:
+        description: Include city-wide sweep audits
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qa-branch-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: Plan shards
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tier: ${{ steps.plan.outputs.tier }}
+      run_specs: ${{ steps.plan.outputs.run_specs }}
+      run_guard: ${{ steps.plan.outputs.run_guard }}
+      run_mobile: ${{ steps.plan.outputs.run_mobile }}
+      needs_build: ${{ steps.plan.outputs.needs_build }}
+      has_shards: ${{ steps.plan.outputs.has_shards }}
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.22.1'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Compute affected shards
+        id: plan
+        env:
+          BASE_REF: ${{ inputs.base || 'origin/main' }}
+          FORCE_SWEEPS: ${{ inputs.include_sweeps == true || endsWith(github.ref, '-sweeps') }}
+        run: |
+          git fetch --no-tags origin main
+          flags=(--shards 10)
+          if [ "$FORCE_SWEEPS" = "true" ]; then flags+=(--sweeps); fi
+          plan=$(node qa/ciShard.mjs "$BASE_REF" "${flags[@]}")
+          echo "$plan"
+          echo "tier=$(jq -r .tier <<<"$plan")" >> "$GITHUB_OUTPUT"
+          echo "run_specs=$(jq -r .runSpecs <<<"$plan")" >> "$GITHUB_OUTPUT"
+          echo "run_guard=$(jq -r .runGuard <<<"$plan")" >> "$GITHUB_OUTPUT"
+          echo "run_mobile=$(jq -r .runMobile <<<"$plan")" >> "$GITHUB_OUTPUT"
+          echo "needs_build=$(jq -r .needsBuild <<<"$plan")" >> "$GITHUB_OUTPUT"
+          echo "has_shards=$(jq -r .hasShards <<<"$plan")" >> "$GITHUB_OUTPUT"
+          echo "shards=$(jq -c .shards <<<"$plan")" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Typecheck, lint and build
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.22.1'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Typecheck and Knip
+        run: |
+          node node_modules/typescript/bin/tsc --noEmit
+          node node_modules/knip/bin/knip.js
+      - name: Build web and standalone bundle
+        if: needs.plan.outputs.needs_build == 'true'
+        run: |
+          node node_modules/vite/bin/vite.js build
+          node build.mjs
+      - name: Cache dist for downstream QA jobs
+        if: needs.plan.outputs.needs_build == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist
+          key: zp-dist-${{ github.sha }}
+
+  specs:
+    name: Node specs (affected)
+    needs: plan
+    if: needs.plan.outputs.run_specs == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.22.1'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Run affected Node specs
+        env:
+          BASE_REF: ${{ inputs.base || 'origin/main' }}
+        run: |
+          git fetch --no-tags origin main
+          node qa/specs.mjs --affected "$BASE_REF" --fresh
+
+  mobile:
+    name: Mobile (${{ matrix.phases }})
+    needs: [plan, build]
+    if: needs.plan.outputs.run_mobile == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        phases:
+          - portrait,desktop
+          - landscape:car,landscape:move
+          - landscape:multi,drag
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.22.1'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist
+          key: zp-dist-${{ github.sha }}
+          fail-on-cache-miss: true
+      - name: Run mobile QA (${{ matrix.phases }})
+        run: |
+          touch dist/index.html dist/Zaporizhzhia.html
+          ZP_NO_REBUILD=1 node qa/mobile.mjs "" dist/mobile "${{ matrix.phases }}"
+
+  guard:
+    name: Guard (${{ matrix.part }})
+    needs: [plan, build]
+    if: needs.plan.outputs.run_guard == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - files phone
+          - day
+          - dark
+          - winter
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.22.1'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist
+          key: zp-dist-${{ github.sha }}
+          fail-on-cache-miss: true
+      - name: Run guard (${{ matrix.part }})
+        run: |
+          touch dist/index.html dist/Zaporizhzhia.html
+          ZP_NO_REBUILD=1 node qa/guard.mjs ${{ matrix.part }} --out dist/qa/guard
+      - name: Upload guard report on failure
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: guard-failure-${{ strategy.job-index }}-${{ github.run_id }}
+          path: dist/qa/guard/*.json
+          if-no-files-found: ignore
+          retention-days: 3
+
+  browser:
+    name: Browser shard ${{ matrix.shard.id }} (${{ matrix.shard.count }})
+    needs: [plan, build]
+    if: needs.plan.outputs.has_shards == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.22.1'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: needs.plan.outputs.needs_build == 'true'
+        with:
+          path: dist
+          key: zp-dist-${{ github.sha }}
+          fail-on-cache-miss: true
+      - name: Run shard scenarios
+        env:
+          SHARD_NAMES: ${{ matrix.shard.names }}
+        run: |
+          if [ -d dist ]; then touch dist/index.html dist/Zaporizhzhia.html 2>/dev/null || true; fi
+          # shellcheck disable=SC2086
+          ZP_NO_REBUILD=1 ZP_BROWSER_LIMIT=1 ZP_HEADLESS_WORKERS=2 node qa/run.mjs --fresh $SHARD_NAMES
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: qa-shard-${{ matrix.shard.id }}-${{ github.run_id }}
+          path: |
+            dist/qa/*.log
+            dist/qa/summary.json
+          if-no-files-found: ignore
+          retention-days: 3

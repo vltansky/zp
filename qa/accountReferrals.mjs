@@ -11,9 +11,11 @@ const code='0123456789'
 const source=`
   import {configurePlayerAccount,openPlayerAccount} from './src/accountEntry.ts'
   import {rememberReferral} from './src/referral.ts'
+  import {vipOpen} from './src/vipCars.ts'
+  window.vipOpen=vipOpen
   rememberReferral()
-  configurePlayerAccount(()=>({nickname:'Форріс',car:'Таврія'}))
-  window.account=()=>openPlayerAccount('menu')
+  configurePlayerAccount(()=>({nickname:'Форріс',car:'Таврія'}),undefined,undefined,undefined,()=>!window.paused)
+  window.account=(entry='menu')=>openPlayerAccount(entry)
 `
 await withBrowser(async browser=>{
   const open=async(data,viewport,query='x',scope=member,profile={nickname:'Форріс',car:'Таврія'})=>{
@@ -22,10 +24,13 @@ await withBrowser(async browser=>{
       init:`window.__ZP_WIX_ACCOUNT__=window.__ZP_WIX_HOSTED__=true;${scope?`sessionStorage.setItem('zp-wix-player','${scope}')`:''}`,
       route:request=>{
         const route=new URL(request.url()).pathname.split('/api/zp/account')[1]
-        if(route==='/session')return {json:{member,profile,timed:true}}
+        if(route==='/session'&&data===null)return {json:{}}
+        if(route==='/session')return {json:{member,profile,timed:true,...(data?.remaining&&{
+          remaining:data.remaining,role:'vip',badge:'vip.'+(Date.now()+180000)+'.'+'a'.repeat(86)})}}
         if(route==='/photos')return {json:{photos:[]}}
+        if(route==='/referrals/week')return {json:{top:[{nickname:'<b>name</b>',score:13,title:'diamond'}],rank:12,score:2}}
         if(route==='/referrals')return data?{json:data}:{status:404,json:{error:'off'}}
-        if(route==='/play'||route==='/initialize'){sent.push([route,request.postDataJSON()]);return {json:{done:false}}}
+        if(route==='/play'||route==='/initialize'){sent.push([route,request.postDataJSON()]);return {json:data?.remaining?{done:true,remaining:0}:{done:false}}}
       }})
     return {page,errors,sent}
   }
@@ -33,16 +38,59 @@ await withBrowser(async browser=>{
     await page.evaluate(()=>window.account())
     await page.waitForSelector('#playerAccount [data-member]:not([hidden])')
   }
+  {
+    const {page,errors}=await open(null,{width:390,height:780},'x','')
+    await page.evaluate(()=>window.account('vip'))
+    await page.waitForSelector('[data-guest]')
+    assert.match(await page.innerText('[data-vip-intro]'),/4 години VIP.*за 10 друзів.*Threads/s)
+    await page.click('[data-vip-intro] summary')
+    assert.match(await page.innerText('[data-vip-intro] dl'),/25 друзів.*[+]3 год VIP.*250 друзів.*VIP назавжди/s)
+    await page.click('[data-vip-intro] summary')
+    assert.equal(await page.isVisible('[data-sync-info]'),false)
+    if(out)await page.screenshot({path:join(out,'vip-guest.png')})
+    await page.click('#playerAccount [data-close]')
+    await page.evaluate(()=>window.account())
+    await page.waitForSelector('[data-sync-info]')
+    assert.equal(await page.isVisible('[data-vip-intro]'),false)
+    assert.deepEqual(errors,[])
+    await page.close()
+  }
   const report={total:{opened:75,joined:25,active:14,played:9,seconds:98000},
     people:[{nickname:'Форріс',opened:61,joined:23,active:13,played:9,seconds:97000},{nickname:'<b>x</b>',opened:14,joined:2,active:1,played:0,seconds:1000}]}
   for(const [name,viewport,data] of [['desktop',{width:1000,height:900},{code,joined:23,played:9,report}],
     ['phone',{width:390,height:780},{code,joined:23,played:9,report}],['player',{width:390,height:780},{code,joined:23,played:9}]]){
-    const {page,errors}=await open(data,viewport)
+    const {page,errors}=await open({...data,opened:61},viewport)
+    await page.evaluate(()=>{
+      Object.defineProperty(navigator,'share',{value:async data=>{window.shared=data}})
+      navigator.clipboard.writeText=async text=>{window.copied=text}
+      window.account('vip')
+    })
+    await page.waitForSelector('#referralLink')
+    assert.equal(await page.isVisible('[data-vip-intro]'),false)
+    assert.equal(await page.locator('.vipProgress:visible').count(),1)
+    if(out)await page.screenshot({path:join(out,'vip-'+name+'.png')})
+    await page.click('[data-share-post]')
+    await page.click('[data-copy-post]')
+    const link=await page.inputValue('#referralLink')
+    const shared=await page.evaluate(()=>window.shared)
+    assert.equal(shared.url,link)
+    assert.match(shared.text,/Запоріжжям/)
+    assert.equal(await page.evaluate(()=>window.copied),shared.text+'\n'+link)
+    assert.equal(await page.textContent('#playerAccountTitle'),'VIP')
+    assert.equal(await page.locator('[data-member]').isVisible(),false)
+    await page.click('#playerAccount [data-close]')
     await show(page)
+    assert.equal(await page.textContent('#playerAccountTitle'),'Обліковий запис')
     await page.waitForSelector('[data-referrals]:not([hidden])')
     assert.match(await page.inputValue('#referralLink'),new RegExp('/zp/\\?ref='+code+'$'))
     assert.equal(await page.textContent('[data-joined]'),'23')
     assert.equal(await page.textContent('[data-played]'),'9')
+    assert.match(await page.textContent('[data-next]'),/9 \/ 10 → \+4 год VIP/)
+    assert.equal(await page.textContent('[data-opened]'),'61')
+    await page.click('[data-week] summary')
+    await page.waitForSelector('[data-top] dt')
+    assert.deepEqual(await page.locator('[data-top] dt').allTextContents(),['1. <b>name</b> · Діамантовий VIP','Ваше місце · 12'])
+    await page.click('[data-week] summary')
     assert.equal(await page.locator('[data-inviters]').isVisible(),!!data.report)
     if(data.report){
       await page.click('[data-inviters] summary')
@@ -81,6 +129,26 @@ await withBrowser(async browser=>{
     await page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true});document.dispatchEvent(new Event('visibilitychange'))})
     for(let i=0;i<20&&!sent.length;i++)await page.waitForTimeout(100)
     assert.deepEqual(sent[0],['/play',{seconds:5}])
+    await page.close()
+  }
+  {
+    const {page,sent,errors}=await open({code,joined:35,played:25,remaining:3600},{width:390,height:780})
+    await show(page)
+    await page.waitForSelector('[data-referrals]:not([hidden])')
+    assert.match(await page.textContent('[data-balance]'),/1 год 0 хв/)
+    assert.match(await page.textContent('[data-next]'),/25 \/ 50 → \+10 год VIP/)
+    assert.equal(await page.evaluate(()=>window.vipOpen()),true)
+    await page.evaluate(()=>{window.paused=true})
+    await page.keyboard.press('w')
+    await page.waitForTimeout(5100)
+    assert.deepEqual(sent,[])
+    await page.evaluate(()=>{window.paused=false})
+    await page.keyboard.press('w')
+    await page.waitForTimeout(5100)
+    await page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true});document.dispatchEvent(new Event('visibilitychange'))})
+    await page.waitForFunction(()=>!window.vipOpen())
+    assert.deepEqual(sent,[['/play',{seconds:5}]])
+    assert.deepEqual(errors,[])
     await page.close()
   }
   console.log('The link copies, totals show, new accounts carry the code and active time is reported.')

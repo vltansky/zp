@@ -21,5 +21,5 @@ export const shopRows:ShopRow[]=[
   {building:1343513105,from:3,to:2,spans:[[36,54]]},
   {building:164033423,from:3,to:2,spans:[[10,50]]},
   {building:164372298,from:1,to:0,spans:[[15,37]]},
-  {building:154151739,from:3,to:2,spans:[[52,116]]}
+  {building:-154151739,from:3,to:2,spans:[[6,87.6]]}
 ]

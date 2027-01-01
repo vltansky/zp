@@ -5,7 +5,7 @@ import {stripTypeScriptTypes} from 'node:module'
 import {runInNewContext} from 'node:vm'
 import {commonBlobs,commonDoubles,dataset,decode,events,maxEvents,path,slot,slots,type EventName} from '../src/telemetryWire.ts'
 import relay from '../relay/public.js'
-import {queries,query} from './telemetrySql.mjs'
+import {aiSummary,playerPulls,queries,query} from './telemetrySql.mjs'
 
 const run='0b9d4f2e-1111-4222-8333-444455556666',distinct_id='1b9d4f2e-1111-4222-8333-444455556666'
 const common={run,distinct_id,build:'index-abc_1',device:'phone',os:'ios',webview:'no',dpr:3,probe:'no',automation:'no'}
@@ -192,7 +192,11 @@ test('ready queries weigh samples and read existing columns of player traffic',(
     if(name!=='volume')assert.match(text,/blob7='player'/,name)
     assert.doesNotMatch(text,/undefined|NaN|;/,name)
     assert.doesNotMatch(text,/\b(JOIN|UNION)\b/,name)
+    // Both branches of if() must have one type: Double columns pair with 0.0, Integer weights with 0.
+    assert.doesNotMatch(text,/,double\d+,0\)/,name)
+    assert.doesNotMatch(text,/,(w|_sample_interval),0\.0\)/,name)
   }
+  assert.match(queries.funnel.sql(24),new RegExp(slot('zp_open','shown')+"='visible'"))
   assert.match(queries.opens.sql(24),new RegExp('1\\+'+slot('zp_open','repeats')))
 })
 
@@ -205,4 +209,17 @@ test('the query runner posts the SQL with the token in a header and shows what t
   assert.deepEqual([init.method,init.headers.Authorization,init.body],['POST','Bearer secret','SELECT 1\nFORMAT JSON'])
   await assert.rejects(query('SELECT 1',{account:'acc',token:'secret',request:async()=>new Response('no such column',{status:422})} as any),(error:Error)=>/422: no such column/.test(error.message)&&!error.message.includes('secret'))
   await assert.rejects(query('SELECT 1',{account:'',token:''} as any),/Account Analytics > Read/)
+})
+
+test('the ChatGPT funnel counts players once and leaves our own trial out',async()=>{
+  const row=(who:string,device:string,used:string)=>({who,device,used:` ${used} `,sampling:1})
+  const rows=[row('a','phone','request:sent ai:offer'),row('a','phone','request:sent ai:offer ai:note ai:chatgpt'),row('b','desktop','request:queued ai:offer ai:note'),
+    row('c','desktop','request:sent'),row('d','desktop','ai:menu ai:copy')]
+  const pull=(number:number,merged_at:string|null,created_at=new Date().toISOString())=>({number,created_at,pull_request:{merged_at}})
+  const pulls=await playerPulls(24,(async()=>Response.json([pull(935,null),pull(940,null),pull(941,'2027-01-02'),pull(900,null,'2026-12-01'),{number:942,created_at:new Date().toISOString()}])) as any)
+  assert.deepEqual(pulls.map(p=>p.number),[940,941])
+  const [desktop,phone,all]=aiSummary(rows,pulls) as any[]
+  assert.deepEqual([phone.sent_note,phone.to_chatgpt,desktop.sent_note,desktop.opened,desktop.to_chatgpt,desktop.from_menu],[1,1,2,1,0,1])
+  assert.deepEqual([all.sent_note,all.offered,all.opened,all.to_chatgpt,all.pull_requests,all.landed],[3,2,2,1,2,1])
+  assert.deepEqual([all.opened_pct,all.chatgpt_pct],[100,50])
 })

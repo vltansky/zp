@@ -142,3 +142,15 @@ test('Google return exposes only missing display fields for the authenticated me
   profile.avatar='star'
   deepEqual(await session(),{member,profile})
 })
+
+test('Wix identity remains available without profile storage and never trusts a tab header',async()=>{
+  const member='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+  let signedIn=true,reads=0
+  const handler=createHostedAccount({currentMember:async()=>signedIn?member:null,
+    store:{get:async()=>{reads++;throw new Error('unavailable')}}})
+  const check=()=>handler(new Request('https://example.com/api/zp/account/identity',{headers:{'X-ZP-Member':member}}))
+  deepEqual(await (await check()).json(),{member})
+  signedIn=false
+  deepEqual(await (await check()).json(),{member:null})
+  equal(reads,0)
+})

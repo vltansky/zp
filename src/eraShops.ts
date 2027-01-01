@@ -23,6 +23,7 @@ import renames from '../data/eraRenames.json' with {type:'json'}
 // follow the same rule from way id 4.65e8 (2017-01-10).
 const eraLimit=4.6e9,wayLimit=4.65e8
 const eraBuildings=new Set([
+  -3423852351, // The later EVA pin lies in the 2016 Лотос pavilion.
   -9430357520, // South side of Pavlo-Kichkas stop. EVA came in 2019, see docs/places/kichkas-stop.md.
   311086678, // Tenisna, see docs/places/tenisna-retail.md. No 2016 evidence for the later variety store.
   82500382, // Two street shops are signed from the November 2016 view in places/hlazovoho.ts.
@@ -42,10 +43,11 @@ renamed.set('w112577418','BILLA')
 // Verkhnia 7. Bank in 2016, anonymised under docs/no-russian-content.md.
 renamed.set('n1290307740','Банк')
 // Summer 2016 outline histories in docs/retail-footprints.md. One of
-// the three supermarkets had already changed hands by the winter cutoff.
+// these supermarkets had already changed hands by the winter cutoff.
 renamed.set('w113194755','Сільпо')
 renamed.set('w119505544','Сільпо')
 renamed.set('w119895677','Сільпо')
+renamed.set('w354412744','Сільпо')
 renamed.set('w112565554','Чайка')
 renamed.set('w154736072','Альпина')
 renamed.set('w375539801','СемьЯ')
@@ -54,12 +56,21 @@ renamed.set('w420487094','ССС')
 // These two outlines changed trade as well as name. Keep the summer
 // stock, door signs and opening hours together on the frontage copy.
 const summerShops=new Map([
+  // August 2016 lettering on the two low pharmacy buildings.
+  [338852440,{name:'Аптека низьких цін',shop:'pharmacy',fascia:{width:4,tone:0xebaf19,ink:0x194cbd}}],
+  [300628703,{name:'Аптека',shop:'pharmacy',fascia:{width:4.4,tone:0xebaf19,ink:0x176e46}}],
   [426201673,{name:'Вина мира',shop:'wine'}],
   [426202981,{name:'Оптика',shop:'optician'}]
 ])
 // Independent dates in docs/sobornyi-tenants.md also cover retail outside
 // the category filter. A reused OSM pin may carry a different tenant later.
 const sobornyiLater=new Map(sobornyiTenants.later.map(({node,name})=>[node,name]))
+// These chains had no branded shops in Zaporizhzhia in summer 2016.
+// Match the tenant rather than the pin, which may have changed hands.
+// The other two bay names are absent on the continuous BILLA front.
+// See docs/places/retail-dates.md and docs/places/billa.md.
+const laterChains=new Set(['Dnipro-M','Rozetka','Hop Hey','HOP HEY','HopHey'])
+const billaLater=new Map([[12105418276,'Leprekon'],[12105418257,'Моби дик']])
 // The shop openings are known here, but the 2015–16 occupants are not.
 // Retain the node to locate the unsigned glass, including the pair at 196.
 const unverified=new Map(sobornyiTenants.unverified.map(({node,name})=>[node,name]))
@@ -136,7 +147,7 @@ const september:PhotographedShop[]=[
 // The pin for Technostok is inside the corner, nearest the return.
 // Frame 77 locates its blue sign on the avenue beside the pawn shop.
 type ShopWall=Pick<PhotographedShop,'building'|'from'|'to'|'at'>
-export type ShopPin=[name:string,width:number,tone:number,wall?:ShopWall,retail?:string]
+export type ShopPin=[name:string,width:number,tone:number,wall?:ShopWall,retail?:string,ink?:number]
 const datedPins=new Map<number,ShopPin>([
   ...panoramaPins,
   // Чарівна, 163. The 2016 entrance beneath the balconies faces the street.
@@ -161,7 +172,7 @@ const datedPins=new Map<number,ShopPin>([
   [1277150132,['АТБ',12,0x204981,{building:112049990,from:1,to:0,at:12.6}]],
   // Istorychna 22, way 311769692 v6. The 2023 indoor pin is too deep
   // to select the street wall reliably. See docs/places/istorychna-atb.md.
-  [10961954482,['АТБ',9,0x204981,{building:311769692,from:0,to:7,at:18.5}]],
+  [10961954482,['АТБ',9,0x204981,{building:-311769692,from:0,to:5,at:18.5}]],
   // Avramenka 5, July 2016. The salon opens on the short end of the
   // block, not the courtyard return. See docs/places/avramenka-5.md.
   [4319752295,['Модна цирюльня',6.95,0x824157,{building:378794710,from:6,to:5,at:3.8}]],
@@ -176,6 +187,14 @@ const datedPins=new Map<number,ShopPin>([
 export const photographed:readonly PhotographedShop[]=[
   ...september,
   ...panoramaShops,
+  // Summer 2016 branch addresses and estimated bays, docs/places/summer-services.md.
+  {building:309260899,from:0,to:3,at:9.4,name:'Нова Пошта №7',retail:'post_office',fascia:{width:6.2,tone:0xce2e2c}},
+  {building:310856409,from:5,to:4,at:5.37,name:'ПриватБанк',retail:'bank',fascia:{width:5,tone:0x539a36}},
+  {building:99858309,from:2,to:1,at:38.62,name:'УкрСиббанк',retail:'bank',fascia:{width:5,tone:0x1e5486,textOnly:true}},
+  {building:293584941,from:0,to:5,at:30.14,name:'Нова Пошта №22',retail:'post_office',fascia:{width:4.3,tone:0xce2e2c}},
+  {building:378128358,from:4,to:3,at:17.3,name:'Ощадбанк',retail:'bank',fascia:{width:4.2,tone:0x197358}},
+  {building:200241784,from:7,to:6,at:13.71,name:'А-Банк',retail:'bank',fascia:{width:3.3,tone:0x449733}},
+  {building:1498754240,from:8,to:7,at:58.13,name:'Platinum Bank',retail:'bank',fascia:{width:6.2,tone:0x633275}},
   // Budynku Vidpochynku 42. Restaurant confirmed in April and September
   // 2016. West entrance and sign width estimated, docs/places/khortytsia-club.md.
   {building:553318911,from:0,to:11,at:2.74,name:'Запорізька Січ',retail:'restaurant'},
@@ -293,10 +312,10 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
     if(i.node===4384886151)return {...i,type:'basement',name:'Палітра смаку'}
     const pin=datedPins.get(i.node)
     if(pin){
-      const [name,width,tone,wall,retail=i.retail]=pin
+      const [name,width,tone,wall,retail=i.retail,ink]=pin
       const b=wall&&fronts.get(wall.building)
       const p=wall&&b&&b.p.length>Math.max(wall.from,wall.to)?wallPoint(b.p,wall.from,wall.to,wall.at):i.p
-      return {...i,name,retail,fascia:{width,tone},p}
+      return {...i,name,retail,fascia:{width,tone,ink},p}
     }
     if(cinema){
       if(i.node===13472915790&&i.name==='EVA')return {...i,p:wallPoint(cinema.p,2,1,83.4),fascia:{width:27,tone:0xf77921}}
@@ -313,7 +332,8 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
     const historical=succeeded.get(i.node)
     if(historical&&historical.current===i.name)return {...i,name:historical.name,retail:historical.retail}
     const key='n'+i.node
-    const verifiedLater=i.name!==undefined&&sobornyiLater.get(i.node)===i.name
+    const verifiedLater=i.name!==undefined&&(sobornyiLater.get(i.node)===i.name||
+      laterChains.has(i.name)||billaLater.get(i.node)===i.name)
     if(verifiedLater||i.node>eraLimit&&counted(i)||laterTenants.has(key))return {type:'frontage',p:i.p} as Item
     if(unsigned.has(i.node)){const {name:_,...rest}=i;return rest}
     const trade=wallTrades.get(i.node)

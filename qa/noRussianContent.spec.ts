@@ -21,6 +21,8 @@ const tied=[
 const offence=(s:string)=>tied.find(re=>re.test(s))
 // The war's own name on memorials to its Ukrainian victims.
 const allowed=(s:string)=>/російсько-українськ/i.test(s)
+// The brief for a player's own assistant states this very rule. Only that sentence is skipped.
+const rule='Nothing connected with Russia in pictures, text or sound.'
 
 function* sources(dir:string):Generator<string>{
   for(const f of readdirSync(new URL(dir,root),{withFileTypes:true})){
@@ -58,7 +60,7 @@ test('no text in the game is tied to Russia',()=>{
     // Former street names are typed into the search, never shown.
     if(file==='src/addressAliases.ts')continue
     // Source notes of the cafe list name the panorama a sign was read on.
-    for(const s of literals(read(file).replace(/\bnote:"[^"]*"/g,'')))if(offence(s)&&!allowed(s))found.push(`${file}: ${s.slice(0,90)}`)
+    for(const s of literals(read(file).replace(/\bnote:"[^"]*"/g,'')))if(offence(s.replace(rule,''))&&!allowed(s))found.push(`${file}: ${s.slice(0,90)}`)
   }
   assert.deepEqual(found,[])
 })

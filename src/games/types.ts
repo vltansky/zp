@@ -69,6 +69,8 @@ export interface Run{
   // True takes movement, the camera and the action keys from the player.
   readonly captures:boolean
   restart?():void
+  // Titles of the pause and result pages of a run that can be restarted.
+  card?(result?:Result):{eyebrow:string;title:string;goals?:Goals}
   readonly keys?:TouchKey[]
   // Extra controls of the game, shown inside the HUD.
   readonly panel?:HTMLElement

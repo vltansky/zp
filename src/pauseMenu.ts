@@ -1,4 +1,5 @@
 import {english,tr} from './i18n.ts'
+import {guideUrl} from './aiAssistants.ts'
 import {outbound} from './gameUrl.ts'
 // The pause menu groups controls by purpose. Settings keeps only technical
 // preferences. Weather, places and vehicles each have their own tab.
@@ -35,19 +36,26 @@ export const bindings:[string,[string,string][]][]=[
   [tr('Трамвай'),[['F',tr('Біля трамвая на зупинці: за кермо · вийти')],['W S',tr('Хід · гальмо')],['Shift',tr('Прискорення')],[tr('Пробіл'),tr('Екстрене гальмо')],['E',tr('Двері')],['G',tr('Дзвінок')]]],
   [tr('За столиком'),[[tr('Пробіл'),tr('Ковток пива або кави')],['G',tr('Будьмо! · підніміть келихи за одним столиком упродовж 3 с, щоб отримати ще по напою')],['E',tr('Встати')]]],
   [tr('Місця'),[['M',tr('Тривимірна мапа')],['Shift+M',tr('Мапа місць')],['/',tr('Пошук адреси')]]],
-  [tr('Меню'),[['Esc',tr('Меню · закрити вікно')],['K',tr('Усі клавіші')],['U',tr('На весь екран · назад')],['J',tr('Перегони й завдання')],['Shift + J',tr('Коло на час')],['Backspace',tr('Коло з початку')],['I',tr('Запросити зміни на карті')],['T',tr('Чат')],['Tab',tr('Гравці й рахунок (утримуйте)')],['R',tr('Перемикати станції · після останньої вимкнути радіо')],['P',tr('Фоторежим')],['H',tr('Сховати інтерфейс')]]],
+  [tr('Меню'),[['Esc',tr('Меню · закрити вікно')],['K',tr('Усі клавіші')],['U',tr('На весь екран · назад')],['J',tr('Перегони й завдання')],['Shift + J',tr('Коло на час')],['Backspace',tr('Коло з початку')],['I',tr('Запросити зміни на карті')],['T',tr('Чат')],['~',tr('Мікрофон: натиснути або тримати')],['Tab',tr('Гравці й рахунок (утримуйте)')],['R',tr('Наступна станція · утримуйте, щоб вибрати за логотипом')],['P',tr('Фоторежим')],['H',tr('Сховати інтерфейс')]]],
   [tr('Геймпад'),[[tr('Лівий · правий стік'),tr('Рух · огляд')],['RT · LT',tr('Газ · гальмо й задній хід')],[tr('RB або B · LB'),tr('Ручник · вид назад')],['A · L3',tr('Стрибок (тримай — вище), у повітрі ще раз, на паркан — перелізти · біг')],[tr('A в авто'),tr('Нітро')],[tr('RT · LT у гелікоптері'),tr('Вище · нижче')],['L3 · B',tr('Сигнал в авто · дія поруч пішки')],[tr('LB пішки'),tr('Закурити · затяжка')],[tr('A · X за столиком'),tr('Ковток · будьмо')],['Y · X',tr('Сісти в авто або вийти · транспорт')],['Back · Start',tr('Мапа · меню')],['R3',tr('Запросити зміни на карті')],[tr('A · B у запиті'),tr('Надіслати · скасувати')],[tr('Хрестовина · A · B'),tr('Вибір у меню')]]]
 ]
 
 // Links under every section. Absolute, so the standalone file opens them too.
 // The donation goes straight to the foundation: this is its own page, checked
 // against look-alikes such as savelife.net.ua. The game takes no money itself.
+declare const __ZP_POLICY__:boolean
+// Both app stores ask for the policy inside the app. accountPage.mjs turns the link on together with the page.
+const policy=typeof __ZP_POLICY__!=='undefined'&&__ZP_POLICY__
+  ?[{icon:'history',label:tr('Політика конфіденційності'),href:'https://www.vltansky.com/zp/privacy/',about:true}] as const:[]
 export const links=[
   {icon:'heart',label:tr('Донат фонду «Повернись живим»'),href:outbound('https://savelife.in.ua/donate/')},
+  // aiContribute.ts opens its sheet instead; the address is the same story in words.
+  {icon:'code',label:tr('Зробити зміну з ChatGPT'),href:guideUrl,id:'aiMenu'},
   {icon:'news',label:tr('Що нового'),href:'https://www.vltansky.com/zp/changelog/',about:true},
   {icon:'send',label:tr('Спільнота в Telegram'),href:'https://t.me/gta_zp',highlighted:true},
   {icon:'news',label:tr('Безпека та прозорість'),href:'https://www.vltansky.com/zp/security/'+(english?'?lang=en':'?lang=uk'),about:true},
-  {icon:'code',label:tr('Код гри на GitHub'),href:'https://github.com/vltansky/zp',about:true}
+  {icon:'code',label:tr('Код гри на GitHub'),href:'https://github.com/vltansky/zp',about:true},
+  ...policy
 ] as const
 
 // Mouse look turns 0.0034 rad per pixel at the default sensitivity.

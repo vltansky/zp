@@ -2,7 +2,8 @@
 #ui{position:fixed;inset:0;pointer-events:none;background:linear-gradient(to bottom,oklch(0 0 0 /.42),transparent 17%,transparent 78%,oklch(0 0 0 /.32))}
 #ui :is(button,dialog,input,select,a){pointer-events:auto}
 [hidden],.clean #ui,.touch{display:none!important}
-#place{position:absolute;top:var(--top);left:var(--pad);text-shadow:0 1px 5px #0009;max-width:52%}
+/* The corner of the map says where you are. */
+#place{position:absolute;bottom:calc(var(--pad) + 2px);left:calc(var(--pad) + 188px);text-shadow:0 1px 4px #000,0 0 10px #0009;max-width:min(38vw,440px)}
 #name{font-size:1.36rem;letter-spacing:-.02em;line-height:1.23;font-weight:650}
 #addr{font-size:.9rem;margin-top:4px}
 #action,.keys,#pad{display:flex;align-items:center}
@@ -20,52 +21,57 @@ body:not(.touchUi) #action{right:auto;left:50%;transform:translateX(-50%);bottom
 body:not(.touchUi) #action:has(:is(#sip,#stub):not([hidden])),body:not(.touchUi):is(.passenger,.clubAction) #action{bottom:calc(var(--pad) + 74px)}
 body:not(.touchUi) #action:has(:is(#sip,#stub):not([hidden]))~#toast,body:not(.touchUi):is(.passenger,.clubAction) #toast{bottom:calc(var(--pad) + 130px)}
 body:not(.touchUi) :is(#ride,#sit) kbd{color:var(--bg);background:var(--accent);border-color:var(--accent);font-weight:700;margin-left:8px}
-#menuBtn{position:absolute;top:var(--top);right:calc(var(--pad) + var(--safeR,0px));width:46px;height:46px;border-radius:50%;background:var(--panel);border:1px solid var(--line)}
-.touchUi #menuBtn.touch{display:inline-flex!important}
 #find{position:absolute;top:var(--top);right:calc(var(--pad) + var(--safeR,0px) + 54px);width:46px;height:46px;border-radius:50%;background:var(--panel);border:1px solid var(--line)}
 .touchUi #find.touch,.touchUi #transport{display:none!important}
-/* Fullscreen offer under the feedback chip. With the mouse captured nobody can click it,
-   so it shows its key. Hidden in fullscreen, where the page cannot take it, and under menus. */
-#fullBtn{position:absolute;top:calc(var(--pad) + 42px);right:var(--pad);height:34px;min-height:0;display:flex;align-items:center;gap:7px;padding:0 11px 0 6px;border-radius:9px;background:var(--panel);border:1px solid var(--line);color:var(--ink);font-size:.84rem;white-space:nowrap}
-#fullBtn:is(:hover,:focus-visible){background:oklch(.24 .008 265/.92)}
-#fullBtn svg{width:18px;height:18px}
-#fullBtn kbd{min-width:1.7em;text-align:center}
-/* The standing invitation to write to us. It stays in play in both layouts: with the mouse
-   captured nobody can click it, so the desktop chip shows its key. Touch gets a short pill beside the star. */
-#requestHud{position:absolute;top:var(--pad);right:var(--pad);height:34px;min-height:0;display:flex;align-items:center;gap:7px;padding:0 6px 0 10px;border-radius:9px;background:var(--panel);border:1px solid var(--line);color:var(--ink);font-size:.84rem;white-space:nowrap}
-#requestHud kbd{min-width:1.7em;text-align:center;color:var(--accent);border-color:var(--accent)}
-#requestHud:is(:hover,:focus-visible){background:oklch(.24 .008 265/.92)}
-#requestHud svg{width:18px;height:18px;color:var(--accent)}
-body:not(.touchUi) #fullBtn svg{display:none}
-.touchUi #requestHud{top:calc(var(--top) + 57px);right:calc(var(--pad) + var(--safeR,0px) + 55px);height:44px;padding:0 14px 0 11px;border-radius:22px;background:var(--glass)}
-body:has(dialog[open]) #requestHud,.photograph #requestHud,.touchUi.gaming #requestHud{display:none}
-/* The task panel is centred and needs the corner on a narrow window. */
+/* One capsule in the corner: chat, who is online, a photo, a word to us, the menu.
+   With the mouse captured nobody can click it, so every part shows its key. */
+#bar{position:absolute;top:var(--top,var(--pad));right:calc(var(--pad) + var(--safeR,0px));display:flex;background:var(--panel);border:1px solid var(--line);border-radius:23px;color:var(--ink);font-size:.9rem;white-space:nowrap}
+#bar button{min-height:0;height:44px;display:flex;align-items:center;gap:8px;padding:0 13px;border-radius:0}
+#bar button:first-child{border-radius:23px 0 0 23px}#bar button:last-child{border-radius:0 23px 23px 0}
+#bar button+button{border-left:1px solid var(--line)}
+#bar button:is(:hover,:focus-visible){background:oklch(1 0 0/.12)}
+#bar svg{width:20px;height:20px}
+#bar b{font-weight:680;font-variant-numeric:tabular-nums}
+#barRoom i{width:8px;height:8px;border-radius:50%;flex:none;background:var(--muted);opacity:.7}
+#barRoom[data-tone=online] i{background:oklch(.8 .17 150);opacity:1}
+#barRoom[data-tone=pending] i{background:oklch(.83 .14 85);opacity:1}
+/* The standing invitation to write to us. It stays in play in both layouts. */
+#requestHud svg{color:var(--accent)}
+#barChat[hidden]+#barRoom{border-left:0;border-radius:23px 0 0 23px}
+body:not(.touchUi).driving #photoHud{display:none}
+@media(max-width:1439px){body:not(.touchUi) #photoHud{display:none}}
+/* The strip in the middle needs the room before the words do. */
+@media(max-width:1099px){body:not(.touchUi) #requestHud span{display:none}}
+@media(max-width:1699px){.gaming:not(.touchUi) #requestHud span{display:none}}
+@media(max-width:959px){body:not(.touchUi) :is(#barChat,#barRoom){display:none}body:not(.touchUi) #requestHud{border-radius:23px 0 0 23px}}
+body:has(dialog[open]) #bar,.photograph #bar{visibility:hidden}
 @media(max-width:900px){.gaming #requestHud{display:none}}
 .touchUi :is(#horn,.keymap){display:none}
-.touchUi #fullBtn{display:inline-flex;justify-content:center;padding:0;top:var(--top);right:calc(var(--pad) + var(--safeR) + 56px);width:48px;height:48px;border-radius:50%;background:var(--glass);color:var(--ink)}
-.touchUi #menuBtn{width:48px;height:48px}
-/* A phone names the icon the first few times, once the street name has faded. */
-.touchUi #fullBtn span{position:absolute;right:calc(100% + 5px);padding:2px 7px;border-radius:7px;background:var(--panel);font-size:.7rem;opacity:0;pointer-events:none}
-.touchUi.naming.photoLearned #fullBtn span{right:50%;transform:translateX(50%);top:calc(100% + 4px);animation:nameButton 12s 3.2s both}
-.touchUi #ui:has(#requestHud:not([hidden]),#fireworkHint:not([hidden])) #fullBtn span{animation:none}
-#ui:has(#goal:not([hidden])) #fullBtn span{animation:none}
-@keyframes nameButton{0%,100%{opacity:0}4%,96%{opacity:1}}
-body:has(dialog[open]) #fullBtn,.photograph #fullBtn{display:none}
 #action{position:absolute;bottom:var(--pad);right:var(--pad)}
 #action button{padding:0 13px;font-weight:530;min-height:45px}
+/* A place with a story: what it is, and one button. */
+#action:has(.go){border-radius:18px;border:1px solid var(--line)}
+#action #ride:has(.go){gap:16px;padding:9px 9px 9px 17px;text-align:left}
+#ride .what{min-width:0;display:grid;gap:1px}#ride .what small{color:#ffffffc4;font-size:.8rem;line-height:1.3}#ride .what b{color:var(--ink);font-size:1.05rem;font-weight:680;line-height:1.2}
+#ride .go{flex:none;display:flex;align-items:center;gap:8px;height:44px;padding:0 15px;border-radius:12px;background:var(--accent);color:#1d1608;font-weight:700}
+#action #ride .go kbd{margin:0;background:#1d1608;color:var(--accent)}
 #transport{display:flex;align-items:center;gap:7px;border-right:1px solid var(--line)}
-#speed{position:absolute;bottom:var(--pad);left:50%;transform:translateX(-50%);display:grid;grid-template-columns:96px auto;grid-template-rows:1fr auto;column-gap:12px;align-items:end;padding:7px 14px 8px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 10px #0005;font-variant-numeric:tabular-nums;line-height:1;pointer-events:none}
-#speed>svg{grid-area:1/1/3/2;width:96px;height:52px;fill:none;stroke-width:5;stroke-linecap:round}
-#speed>svg path{stroke:oklch(1 0 0/.16)}#speed #dial{stroke:var(--accent);stroke-dasharray:0 100;transition:stroke-dasharray .12s linear}
-#kmh{grid-area:1/1;justify-self:center;margin-bottom:-.2em;font-size:1.5rem;font-weight:680;letter-spacing:-.02em}
-#speed small{grid-area:2/1;justify-self:center;color:var(--muted);font-size:.66rem;margin-top:3px}
-#gear{grid-area:1/2/3/3;align-self:center;display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);border-radius:8px;font-size:1.12rem;font-weight:700;color:var(--accent)}
-#gear.reverse{color:oklch(.84 .14 70)}
-#nitro{--nitro:1;grid-area:1/3/3/4;align-self:center;position:relative;width:6px;height:40px;margin-left:-4px;border-radius:3px;background:oklch(1 0 0/.14);overflow:hidden}
-#nitro i{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(to top,oklch(.74 .15 230),oklch(.85 .12 195) 60%,var(--accent));transform:scaleY(var(--nitro));transform-origin:bottom;transition:transform .12s linear,filter .15s}
-#nitro.on{box-shadow:0 0 8px oklch(.78 .15 220/.85)}#nitro.on i{filter:brightness(1.3) saturate(1.2)}
-#nitro.low i{background:oklch(.74 .15 55)}#nitro.charging i{opacity:.72}
-.driving #hint{bottom:calc(var(--pad) + 84px)}.driving #toast{bottom:calc(var(--pad) + 158px)}
+#speed{position:absolute;right:var(--pad);bottom:calc(var(--pad) - 6px);width:172px;height:166px;display:flex;flex-direction:column;align-items:center;padding-top:48px;font-variant-numeric:tabular-nums;line-height:1;text-shadow:0 1px 4px #000,0 0 10px #0008;pointer-events:none}
+#speed>svg{position:absolute;inset:0 0 auto;width:172px;height:137.6px;fill:none;stroke-width:7;stroke-linecap:round;filter:drop-shadow(0 1px 3px #0009)}
+#speed path{stroke:oklch(1 0 0/.24);transition:stroke-dasharray .12s linear}
+#speed #dial{stroke:#fff;stroke-dasharray:0 200}
+#kmh{font-size:3rem;font-weight:760;letter-spacing:-.03em}
+#speed small{color:var(--ink);font-size:.86rem;font-weight:600;line-height:1;margin-top:3px}
+#speed>div{display:flex;align-items:center;gap:10px;margin-top:auto;font-size:.82rem;font-weight:600}
+#boost kbd{margin-right:3px}
+#gear{min-width:1em;text-align:center;font-size:1.12rem;font-weight:700}
+#gear.reverse{color:var(--accent)}
+#speed:has(#nitro.on) :is(#boost,#kmh){color:var(--accent)}
+/* What is left of the nitro, in a race. Free driving never runs out. */
+#nitro{--nitro:1;stroke-width:4}
+g#nitro:not(.limited){display:none}
+#nitro .left{stroke:var(--accent);stroke-dasharray:calc(var(--nitro)*100px) 200px}
+#nitro.low .left{stroke:oklch(.74 .17 45)}
 #chooser{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:10px;padding:0 var(--pad) calc(var(--pad) + 8px);background:linear-gradient(0deg,#0c0e12f0,#0c0e12b8 46%,#0c0e1200 86%);text-shadow:0 1px 8px #0c0e12;animation:rise .14s ease-out}
 #chooser .cards{overflow-y:auto;touch-action:pan-y;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:min(960px,100%)}
 #chooser button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:118px;min-height:104px;padding:12px 8px 10px;border:1px solid transparent;border-radius:11px;text-align:center;transition:background .1s,border-color .1s}
@@ -75,7 +81,7 @@ body:has(dialog[open]) #fullBtn,.photograph #fullBtn{display:none}
 #chooser button kbd{position:absolute;top:6px;left:7px;font-size:.66rem;padding:0 4px;color:var(--muted)}
 #chooser button:focus{outline:none;background:oklch(1 0 0/.12)}
 #chooser button[aria-current=true]{color:var(--accent)}
-#ui:has(#chooser:not([hidden]))>:is(#stick,#action,#pad,#speed,#hint,#radar,#craftHud,#requestHud,#gamesBtn,#menuBtn,#fullBtn,#photoHud,#find){visibility:hidden}
+#ui:has(#chooser:not([hidden]))>:is(#stick,#action,#pad,#speed,#hint,#radar,#craftHud,#bar,#gamesBtn,#find){visibility:hidden}
 #chooser .routes{padding:10px;border-radius:16px;background:#10151bec;box-shadow:0 6px 26px #0004}
 #chooser .routes button{min-height:80px;padding-top:22px;background:#ffffff0a;border-color:#ffffff12}
 #chooser .routes button:is(:hover,:focus){border-color:var(--accent);color:var(--accent);background:#ffffff16}
@@ -97,17 +103,17 @@ body:has(dialog[open]) #fullBtn,.photograph #fullBtn{display:none}
 #chooser p kbd+kbd{margin-left:3px}
 .touchUi #chooser p{display:none}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}}
-@media(prefers-reduced-motion:reduce){#chooser{animation:none}#speed #dial,#nitro i{transition:none}}
+@media(prefers-reduced-motion:reduce){#chooser{animation:none}#speed path{transition:none}}
 @media(max-width:960px){#transport span{display:none}#chooser button{width:100px;min-height:92px}}
-@media(max-width:560px){#speed{bottom:calc(var(--pad) + 54px);grid-template-columns:78px auto;padding:5px 11px 6px}#speed>svg{width:78px;height:42px}#nitro{height:32px}#kmh{margin-bottom:-.32em;font-size:1.15rem}#gear{width:28px;height:28px;font-size:.98rem}.driving #toast{bottom:calc(var(--pad) + 124px)}#chooser{padding-bottom:calc(var(--pad) + env(safe-area-inset-bottom,0px) + 8px)}#chooser button{width:calc(33.3vw - 22px);min-height:84px;padding:10px 4px 8px}#chooser p{display:none}}
-#radar{position:absolute;bottom:var(--pad);left:var(--pad);width:176px;height:176px;border-radius:50%;overflow:hidden;border:2px solid oklch(1 0 0/.84);box-shadow:0 2px 8px #0006}
+@media(max-width:560px){#chooser{padding-bottom:calc(var(--pad) + env(safe-area-inset-bottom,0px) + 8px)}#chooser button{width:calc(33.3vw - 22px);min-height:84px;padding:10px 4px 8px}#chooser p{display:none}}
+#radar{position:absolute;bottom:var(--pad);left:var(--pad);width:176px;height:176px;border-radius:50%;border:2px solid oklch(1 0 0/.84);box-shadow:0 2px 8px #0006}
 #radar:hover{border-color:var(--accent)}
-#mini{width:100%;height:100%;display:block}
+#mini{width:100%;height:100%;display:block;border-radius:50%}
+#radar kbd{position:absolute;left:84%;bottom:4%}
+/* A key cap sits on the thing it opens. */
+:is(#bar,#radar,#boost,#ride) kbd{min-width:20px;height:20px;padding:0 5px;display:inline-grid;place-items:center;border:0;border-radius:5px;background:#fffffff0;color:#16191e;font-size:12px;line-height:1;font-weight:700;text-shadow:none}
 #north{position:absolute;top:1px;left:calc(50% - 10px);font-size:.68rem;font-weight:750;background:var(--bg);width:20px;border-radius:5px}
 #release{position:absolute;top:calc(var(--top) + 64px);left:50%;transform:translateX(-50%);z-index:4;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 10px;padding:10px 13px;width:max-content;max-width:min(560px,calc(100vw - 2 * var(--pad)));background:var(--panel);border-radius:9px;font-size:.92rem}
-#fairHint{position:absolute;top:calc(var(--top) + 64px);left:50%;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 14px;width:max-content;max-width:min(560px,calc(100vw - 2 * var(--pad)));background:var(--panel);border-radius:10px;font-size:.88rem;line-height:1.25}#fairHint b{display:block;font-size:.98rem}#fairHint button{min-height:44px;padding:0 14px;border-radius:8px;white-space:nowrap}#fairHint button:first-of-type{background:var(--accent);color:var(--on-accent,#111)}#fairHint button:last-of-type{min-width:36px;padding:0 8px;font-size:1.2rem}
-.touchUi #fairHint{top:calc(var(--top) + 172px)}
-@media(orientation:portrait){.touchUi #ui:has(#found:not([hidden]),#phoneChat:not([hidden]) #phoneFeed:not(:empty)) #fairHint{top:calc(var(--top) + 238px)}}
 #release button{min-height:36px;padding:0 14px;border-radius:8px}#release button:first-of-type{background:var(--accent);color:var(--on-accent,#111)}
 #hint,#toast{position:absolute;bottom:var(--pad);left:50%;transform:translateX(-50%);padding:10px 13px;display:flex;align-items:center;gap:7px;font-size:.84rem;white-space:nowrap}
 #toast{bottom:100px;color:var(--accent);max-width:90vw;white-space:normal}
@@ -148,6 +154,7 @@ kbd{font-weight:550;line-height:1.45;font-family:inherit;font-size:.78rem;paddin
 }
 @media(max-width:1170px){
   #hint{left:auto;right:var(--pad);transform:none;max-width:calc(100vw - 320px)}
+  body:not(.compactHud).driving #hint{bottom:calc(var(--pad) + 176px)}
 }
 @media(max-width:900px){
   #hint{max-width:calc(100vw - 290px);font-size:.8rem}
@@ -163,7 +170,8 @@ kbd{font-weight:550;line-height:1.45;font-family:inherit;font-size:.78rem;paddin
 @media(max-width:660px){
   #hint{max-width:calc(100vw - 260px)}
 }
-#goal{position:absolute;left:50%;top:var(--pad);transform:translateX(-50%);background:var(--panel);padding:7px 10px;border-radius:7px;color:oklch(.89 .11 81);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* One place for what to do next: the way, a task, an event. */
+#goal{position:absolute;left:50%;top:var(--pad);transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);padding:8px 15px;border-radius:16px;color:var(--accent);font-size:1.15rem;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 #goal small{color:var(--muted);font-size:.78rem}
 dialog{max-width:calc(100vw - 2*max(19px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)));background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:0;box-shadow:0 4px 8px #0002;overflow:auto}
 dialog::backdrop{background:oklch(.08 0 0/.48)}
@@ -201,4 +209,22 @@ option{background:var(--bg)}
 dl{display:grid;grid-template-columns:1fr auto;row-gap:8px;padding:16px 0;margin:8px 0;border-block:1px solid var(--line);font-size:.86rem}
 dd{margin:0;color:var(--muted)}
 a{color:var(--accent)}
-@media(max-width:790px){#radar{width:128px;height:128px}#name{font-size:1rem}#addr{font-size:.74rem}#place{max-width:calc(100vw - 2 * var(--pad) - 173px)}#addr{text-wrap:balance}#goal{left:auto;right:var(--pad);top:calc(var(--pad) + 84px);transform:none}#places[open]{display:grid;grid-template-columns:1fr;grid-template-rows:36% 64%}header{padding:3px 10px 3px 17px}#detail{padding:10px 15px}#list button{min-height:36px}#detail p{font-size:.77rem;margin:4px 0 7px}}
+@media(max-width:790px){#radar{width:128px;height:128px}#name{font-size:1rem}#addr{font-size:.74rem}#place{left:calc(var(--pad) + 140px);max-width:26vw}#addr{text-wrap:balance}#goal{top:calc(var(--pad) + 54px)}#places[open]{display:grid;grid-template-columns:1fr;grid-template-rows:36% 64%}header{padding:3px 10px 3px 17px}#detail{padding:10px 15px}#list button{min-height:36px}#detail p{font-size:.77rem;margin:4px 0 7px}}
+
+#mapNews{position:absolute;right:12px;top:12px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:0 12px;font-weight:600;box-shadow:0 3px 12px #0004}
+#mapNews.fresh:before{content:"";background:#76f3d2;width:8px;height:8px;border-radius:50%}
+#mapNews[aria-pressed=true]{background:#76f3d2;color:#102631}
+#newsPanel,#places.news aside,#places.news #memoryTools,#places.memory #mapNews{display:none}
+#places.news #newsPanel{display:flex;flex-direction:column;min-height:0}
+#places.news #zoom{bottom:6px}
+#newsPanel header{flex:none;padding:6px 12px}
+#newsPanel select{min-width:0;flex:1}
+#newsPanel [role=status]{padding:6px 16px 10px;color:#76f3d2;font-size:.9rem}
+.newsList{overflow:auto;overscroll-behavior:contain}
+.newsList button{width:100%;padding:12px 16px;border-top:1px solid var(--line);text-align:left;font-size:.94rem;line-height:1.4}
+.newsList .newsItem{display:block;height:auto}
+.newsItem small{display:block;color:#76f3d2;margin-bottom:4px}
+.newsItem[aria-current=true]{background:#76f3d214}
+.newsList .newsGo{background:var(--accent);color:var(--bg);font-weight:600;width:calc(100% - 32px);margin:10px 16px;border-radius:9px}
+.newsList img{display:block;width:calc(100% - 32px);margin:4px auto 16px;border-radius:8px}
+@media(max-width:390px){#places #mapNews,#places #mapMemory{padding:0 6px;font-size:.8rem}#mapNews{right:5px}#places #mapMemory{left:5px}}

@@ -1,0 +1,56 @@
+name: Desktop app
+
+# Builds desktop/ for Windows and Mac, then opens the packed app and waits for the city.
+on:
+  push:
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, name: windows, app: dist/win-unpacked/Zaporizhzhia.exe, file: '*.exe'}
+          - {os: macos-26, name: mac, app: dist/mac-universal/Zaporizhzhia.app/Contents/MacOS/Zaporizhzhia, file: '*.dmg'}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: desktop
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: pnpm install --ignore-workspace --frozen-lockfile
+      - run: pnpm run dist
+      - name: Show the Mac signature
+        if: runner.os == 'macOS'
+        run: codesign --verify --deep --strict dist/mac-universal/Zaporizhzhia.app && codesign -d --entitlements - dist/mac-universal/Zaporizhzhia.app
+      - name: Open the game
+        run: |
+          mkdir shots
+          "${{ matrix.app }}" --check="$PWD/shots/${{ matrix.name }}"
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: shots-${{ matrix.name }}
+          path: desktop/shots
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ matrix.name }}
+          path: desktop/dist/${{ matrix.file }}

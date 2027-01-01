@@ -68,6 +68,10 @@ const photographed=new Map<number,[number,number,number]|[number]>([
   [parkovyi11,[4,3.2,0xc1b5a0]],
   [164367211,[2,3.37,0xd4c4a8]],[164367178,[2,3.55,0xcfb899]],[379096451,[3,3.55,0xe1d6bb]],
   [163553702,[3,3.55,0xb9a78e]],[medvedevaPorchId,[2,3.55,0xa99880]],
+  // Shkilna, 2: white glazed tile, four window bands. See docs/places/shkilna.md.
+  [354362963,[4,3.4,0xd6d5cd]],
+  // The boiler house next to it, a single glazed storey.
+  [354362948,[1,7.84,0xb09a82]],
   // Main post office: 4.2 m from sill to sill on the August 2016 panorama.
   [60908530,[5,4.2,0xb79a72]],
   // Pivdenne shose, 72: brick office block, cornice 19.3 m above the grade.
@@ -95,9 +99,10 @@ const wallTones=new Map([[122371491,0xaebfc0],[47497174,0xa9bcc2],[164356368,0xb
   [163207061,0xc3c0b7],
   [311086279,0xb6a18a],[893126049,0xb6a18a],
   [311086518,0xc6b499],[311086646,0xc6b499],[311086705,0xc9bba1],
-  [734622855,0xbb8263],[112787644,0xdbc392]])
+  [734622855,0xbb8263],[112787644,0xdbc392],[60905870,0xd3c8b4],[60905941,0xd2b996]])
 const borodynskyiSeries=new Set(borodynskyiPanels)
 export const photographedWall=new Map<number,BlockWall>([
+  [129559733,'render'], // Поштова, 43/15 (docs/places/poshtova-43.md)
   ...kosmosWalls,
   [161851491,'render'], // Моторобудівників, 64 (docs/places/motorobudivnykiv-64.md)
   [98942005,'brick'], // Запорізького Козацтва, 17-А (docs/places/baburka.md)
@@ -133,6 +138,8 @@ export const photographedWall=new Map<number,BlockWall>([
   [734622855,'brick'], // Поштова, 119 (docs/places/poshtova-119.md)
   [143232593,'panel'],[529210791,'panel'], // Козача, 47 і 49 (docs/places/kozacha.md)
   [112787644,'panel'], // Новокузнецька, 21 (docs/places/pisky.md)
+  // Shkilna 1-А, 3, 5, 7 and the corner tower, July 2015 (docs/places/shkilna.md)
+  [52500968,'render'],[354362963,'render'],[164165397,'brick'],[300601887,'brick'],[52500957,'brick'],[60905941,'brick'],
   // Kosmichna 98 over the cellar cafe of issue #246, and its neighbour 100.
   [195056869,'brick'],[195056695,'brick']
 ])

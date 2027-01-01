@@ -1,0 +1,15 @@
+{
+ "batch": "pisky-heights",
+ "date": "2027-01-01",
+ "pick": "survey",
+ "source": "Панорами 16.08.2016, архів OSM та адресні джерела в нотатці",
+ "rights": "reference only, not stored in repo",
+ "captured": "2016-08",
+ "note": "docs/places/pisky.md",
+ "items": [
+  {"way":112565555,"fact":"levels","value":9,"note":"Верхній край обрізаний зблизька, перевірено за адресою в міському бюджеті."},
+  {"way":112569880,"fact":"levels","value":9},
+  {"way":112579547,"fact":"levels","value":9},
+  {"way":112678860,"sure":false,"fact":"levels","value":9,"note":"Північне крило закрите з півдня. Поверховість за двома описами будинку №11 і суміжним крилом."}
+ ]
+}

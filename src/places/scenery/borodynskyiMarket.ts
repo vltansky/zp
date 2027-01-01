@@ -1,13 +1,29 @@
 import {withBorodynskyiStreets} from './borodynskyiStreets.ts'
 import {stair96} from '../../edu/borodynskyi.ts'
-import type {Building,City,Point} from '../../types.ts'
+import type {Area,Building,City,Point} from '../../types.ts'
 
 export const hall=154157904
 export const counters=[-1541579041,-1541579042] as const
 
+// Two shopping centres opened in December 2020 on the old market slab.
+// Keep EVA at no. 18 and both access roads. See docs/places/borodynskyi.md.
+const laterShops=new Set([8875348700,8875348701,8875348702,8875348703])
+const marketSlab:Area={id:-909386605,type:'pedestrian',use:'forecourt',surface:'concrete',
+  p:[[-2927,-4036],[-2908,-4063],[-2895,-4066],[-2871,-4050],[-2854,-4039],[-2875,-4008],[-2890,-4012]]}
+
+function withOldMarketSlab(city:City):City{
+  const buildings=city.buildings.filter(b=>b.id!==909386605&&b.id!==909386606)
+  if(buildings.length===city.buildings.length)return city
+  // The imported lawn has no way ID. Its four corners sit inside the U-shaped wing.
+  const areas=city.areas.filter(a=>!(a.type==='grass'&&a.p.length===4&&
+    a.p.every(([x,z])=>x>-2912&&x< -2894&&z>-4053&&z< -4032)))
+  return {...city,buildings,areas:[...areas,marketSlab],items:city.items.filter(i=>!i.node||!laterShops.has(i.node))}
+}
+
 // On Ladozka 18 the 2016 shop is a separate node (3677328338).
 // Give its single-storey footprint the retail use before massing runs.
 export function withBorodynskyiRetail(city:City):City{
+  city=withOldMarketSlab(city)
   const i=city.buildings.findIndex(b=>b.id===310983653)
   const shop=city.buildings[i]
   if(shop?.type==='yes'&&shop.levels===1){

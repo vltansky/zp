@@ -45,6 +45,16 @@ export function withPisky(city:City):City{
   if(!site||Math.hypot(site.p[0][0]-5521.16,site.p[0][1]-7390.13)>1||city.areas.some(a=>a.id===-112605947))return city
   const aprons:City['areas']=[]
   const buildings=city.buildings.map(b=>{
+    // Сахара, 16 August 2016. The corner entrance opens on the path
+    // by the avenue. Leave the planting strip outside the long north wall.
+    if(b.id===113199747&&b.p.length===18){
+      const p=b.p
+      aprons.push({id:-b.id,type:'pedestrian',use:'forecourt',surface:'paving_stones',
+        p:[p[0],p[1],p[2],[4885.9,7406.8],[4873.2,7408.3],[4872.23,7417.74],[4872.5,7426.4]]},
+      {type:'pedestrian',use:'forecourt',surface:'asphalt',
+        p:[p[3],p[4],p[5],p[6],p[7],[4947,7390],[4920,7393]]})
+      return {...b,name:'Сахара'}
+    }
     const front=fronts.get(b.id)
     if(front&&front.size===b.p.length){
       const p=(u:number,v:number)=>approachPoint(b,u,v)

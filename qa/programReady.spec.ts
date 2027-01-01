@@ -213,3 +213,85 @@ test('a stuck shader does not hide the ones the driver has finished',()=>{
   assert.deepEqual(drawn,many)
   assert.equal(gate.linking,true)
 })
+
+test('a page in use gives one pass only a share of new meshes',()=>{
+  let clock=0
+  const programs:Fake[]=[],drawn:unknown[]=[],scene={}
+  const renderer={info:{programs},renderBufferDirect(_c:unknown,_s:unknown,_g:unknown,material:unknown){clock+=30;drawn.push(material)}}
+  const gate=programReady(renderer as unknown as T.WebGLRenderer,scene as T.Scene,()=>clock)
+  const meshes=Array.from({length:4},()=>({material:{},geometry:{}}))
+  const pass=()=>{gate.frame();for(const m of meshes)renderer.renderBufferDirect(0,scene,m.geometry,m.material)}
+  gate.active=true;gate.share=40
+  pass()
+  assert.equal(drawn.length,2)
+  assert.ok(gate.unmet)
+  pass()
+  assert.equal(drawn.length,6,'the first two draw again and two more join')
+  pass()
+  assert.equal(drawn.length,10)
+  assert.ok(!gate.unmet)
+  gate.share=Infinity
+  pass()
+  assert.equal(drawn.length,14)
+})
+
+test('after the last button a loading frame starts linked shaders by time, a phone still four at most',()=>{
+  const {renderer}=setup()
+  let clock=0
+  const gate=programReady(renderer as unknown as T.WebGLRenderer,{} as T.Scene,()=>clock)
+  const stuck=Array.from({length:5},()=>program()),many=Array.from({length:20},()=>program(true))
+  for(const p of many){const lookup=p.getUniforms;p.getUniforms=function(){clock+=2;return lookup.call(this)}}
+  renderer.info.programs.push(...stuck,...many)
+  gate.active=true
+  // Just added, still linking ones in front: no grace and no cap of two questions.
+  gate.rehearse(false,true)
+  assert.equal(gate.waiting,25-4,'a phone starts at most four in one frame')
+  gate.rehearse(false,false)
+  // Each start costs 2 ms here, so the 28 ms budget ends the computer's turn after fourteen.
+  assert.equal(gate.waiting,21-14,'a computer starts what fits into the budget')
+  assert.ok(gate.released>.71&&gate.released<.73,'eighteen of twenty-five started')
+})
+
+test('a slow lookup ends the loading frame before the next one',()=>{
+  const {renderer}=setup()
+  let clock=0
+  const gate=programReady(renderer as unknown as T.WebGLRenderer,{} as T.Scene,()=>clock)
+  const many=Array.from({length:6},()=>program(true))
+  for(const p of many){const lookup=p.getUniforms;p.getUniforms=function(){clock+=400;return lookup.call(this)}}
+  renderer.info.programs.push(...many)
+  gate.active=true
+  gate.rehearse(false,true)
+  assert.equal(gate.waiting,5)
+})
+
+test('the lobby starts only a few linked shaders per frame and not the ones just added',()=>{
+  const {renderer}=setup()
+  let clock=0
+  const gate=programReady(renderer as unknown as T.WebGLRenderer,{} as T.Scene,()=>clock)
+  const many=Array.from({length:10},()=>program(true))
+  renderer.info.programs.push(...many)
+  gate.active=true
+  gate.rehearse(true,false)
+  assert.equal(gate.waiting,10,'a fresh program gets its grace first')
+  clock+=30;gate.rehearse(true,false)
+  assert.equal(gate.waiting,6,'a computer starts four')
+  clock+=30;gate.rehearse(true,true)
+  assert.equal(gate.waiting,4,'a phone starts two')
+  let lookups=0
+  for(const p of many){const lookup=p.getUniforms;p.getUniforms=function(){clock+=20;lookups++;return lookup.call(this)}}
+  clock+=30;gate.rehearse(true,false)
+  assert.equal(lookups,1,'one slow lookup uses up the lobby frame')
+})
+
+test('loading progress counts shaders against the most that waited at once',()=>{
+  const {renderer}=setup()
+  const gate=programReady(renderer as unknown as T.WebGLRenderer,{} as T.Scene,()=>0)
+  assert.equal(gate.released,1)
+  renderer.info.programs.push(...Array.from({length:4},()=>program(true)))
+  gate.active=true
+  assert.equal(gate.released,0)
+  gate.frame(Infinity,1)
+  assert.equal(gate.released,.25)
+  renderer.info.programs.push(program())
+  assert.equal(gate.released,0,'the peak stays four; four are waiting again')
+})

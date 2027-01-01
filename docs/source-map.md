@@ -46,12 +46,14 @@
 | Зима, снег, новогодние украшения | `src/season.ts`, `src/snowCover.ts`, `src/newYear/plan.ts` |
 | Ярмарка на День города, `?fair` | `src/cityDay/plan.ts`, `src/cityDay/index.ts`, `src/cityDay/play.ts`, `src/cityDay/hint.ts`, `src/cityDay/people.ts` |
 | Подсказка о новой версии во время игры | `src/newRelease.ts`, `src/districtPacks.ts` |
+| Предел самостоятельных перезагрузок вкладки и защита от цикла загрузок | `src/autoReload.ts`, `index.html`, `qa/entryRetry.spec.ts` |
 | Английский текст и выбор языка | `src/i18n.ts`, `src/en.ts`, `src/en/`, `src/enStart.ts`, `speak()` в `src/previewClient.js` |
-| Звук и радио | `src/citySound.ts`, `src/soundField.ts`, `src/soundScene.ts`, `src/radio.ts` |
+| Звук и радио | `src/citySound.ts`, `src/soundField.ts`, `src/soundScene.ts`, `src/radio.ts`, `src/radioWheel.ts`, `src/radioLogos.ts` (значки станций), `src/radioLevel.ts` (громкость и приглушение под голос) |
 | Качество на телефоне и слабых картах | `src/deviceProfile.ts`, `src/frameBudget.ts`, `src/textureCache.ts` |
 | Сетевая игра | `src/multiplayer.ts`, `src/cityWire.ts`, `src/peerCrowd.ts`, `src/peerWarmup.ts`, `src/peerDrive.ts`, `src/heldPeers.ts`, `src/npcSync.ts`, `src/citySeat.ts`, `src/cityList.ts`, `src/cityServers.ts`, `src/idleSeat.ts`, `src/awayNote.ts`, `src/spawnStreets.ts`, `relay/` |
 | Поездки вместе с другими игроками | `src/sharedRide.ts`, `src/ridePlay.ts`, [ride-together.md](ride-together.md) |
-| Запросы игроков из игры | `src/changeRequests.ts`, `src/changeRequestPanel.ts`, `relay/requests.js` |
+| Кнопка «зробити з ChatGPT»: ссылка, текст для чата, окно | `src/aiAssistants.ts`, `src/aiContribute.ts`, [contribute-with-ai.md](contribute-with-ai.md) |
+| Запросы игроков из игры | `src/changeRequests.ts`, `src/changeRequestPanel.ts`, `relay/notes.js`, `relay/requests.js` |
 
 ## Запуск игры
 
@@ -80,6 +82,7 @@
 | --- | --- |
 | `public/` | Манифест веб-приложения для запуска с домашнего экрана |
 | `vite.config.mjs` | Веб-версия, `pnpm dev` |
+| `faultMap.mjs` | Индекс файлов и строк для ошибок опубликованной сборки |
 | `build.mjs` | Автономный `dist/Zaporizhzhia.html` |
 | `cityPayload.mjs` | Упаковка карты |
 | `districtPayload.mjs`, `districtBuildings.mjs`, `districtGeometry.mjs` | Карта по районам: что грузить сразу, а что рядом с игроком |
@@ -110,6 +113,8 @@
 | Общая основа для проверок в Chrome | `qa/harness.mjs`, `qa/mount.mjs`, `qa/servers.mjs` |
 | Наборы ракурсов | `qa/cameras.json`, `qa/*Views.json` |
 | Что видели на снимках и сверка с игрой, `pnpm city` | `qa/seen/`, `qa/cityFacts.mjs`, `qa/city.mjs` |
+| Чего нет в игре и что решили, `node qa/gapCensus.mjs` | `qa/gapDecisions/`, `qa/gapDecisions.mjs`, [gap-census.md](gap-census.md) |
+| Почасовая проверка живой игры и её issue | `qa/liveGuestPhoto.mjs`, `qa/monitorIssue.mjs`, [deploy.md](deploy.md) |
 | Тесты данных на Python, в `pnpm test` не входят | `qa/test_*.py` |
 
 Когда какую проверку запускать — в [списке команд](checks.md).
@@ -120,14 +125,17 @@
 | --- | --- |
 | `account/` | Локальний вхід Wix, прогрес, резервні копії фото, ролі гравців, реферальні посилання |
 | `android/` | Приложение для Android, которое открывает сайт игры, [android.md](android.md) |
-| `adr/` | Принятые решения об устройстве кода |
+| `adr/` | Принятые решения: почему так, что пробовали и когда пересмотреть |
 | `assets/` | Модели, текстуры, звук и файлы с лицензиями |
 | `changes/` | Одна запись журнала на файл |
 | `chat-page/` | Отдельная страница городского чата, вход для администраторов |
+| `desktop/` | Приложение для Windows и Mac, которое открывает сайт игры, [desktop.md](desktop.md) |
 | `docs/` | [Указатель](README.md) |
+| `ios/` | Приложение для iPhone и iPad, которое открывает сайт игры, [ios.md](ios.md) |
 | `relay/` | Сервер сетевой игры на Cloudflare |
 | `skills/` | Навыки агентов |
-| `tools/` | Индекс архивных фотографий |
+| `store/` | Тексты и картинки для Google Play и App Store, [publishing.md](publishing.md) |
+| `tools/` | Индекс архивных фотографий, `tools/sendChange.mjs` — отправка изменения игрока из ChatGPT |
 | `.github/` | Журнал изменений, запрос сборки сайта, запросы игроков |
 | `.vs/` | Как запустить игру и проверить её руками |
 

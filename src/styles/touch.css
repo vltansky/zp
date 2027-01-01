@@ -7,9 +7,8 @@
 /* The first few times a phone names its round buttons. */
 .touchUi.naming #pad button{position:relative}
 .touchUi.naming #pad button:not(#Nitro,#myCar)::after{content:attr(aria-label);position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);padding:2px 7px;border-radius:7px;background:var(--panel);font-size:.7rem;white-space:nowrap;pointer-events:none}
-.touchUi #radar{width:84px;height:84px;left:calc(var(--pad) + var(--safeL));top:var(--top);bottom:auto;border-color:#fffa}
-.touchUi #ui #place{left:calc(var(--pad) + var(--safeL) + 94px);right:calc(var(--pad) + var(--safeR) + 114px);max-width:none;opacity:0}
-.touchUi #ui:has(#fullBtn:not([hidden])) #place{right:calc(var(--pad) + var(--safeR) + 170px)}
+.touchUi #radar{width:88px;height:88px;left:calc(var(--pad) + var(--safeL));top:var(--top);bottom:auto;border-color:#fffa}
+.touchUi #ui #place{top:var(--top);bottom:auto;left:calc(var(--pad) + var(--safeL) + 98px);right:calc(var(--pad) + var(--safeR) + 150px);max-width:none;opacity:0}
 .touchUi:not(.passenger,.keepStreet) #ui #place.arrived{animation:streetName 3s both}
 .touchUi:is(.passenger,.keepStreet) #ui #place{opacity:1}
 @keyframes streetName{0%,80%{opacity:1}100%{opacity:0}}
@@ -28,15 +27,26 @@
 .touchUi #goal{top:calc(var(--top) + 96px);left:50%;right:auto;transform:translateX(-50%);max-width:calc(100vw - 110px)}
 .touchUi #cityChat:has([aria-expanded=true]){z-index:2}
 .touchUi #ui:has(#chatToggle[aria-expanded=true]) #goal{top:calc(var(--top) + 190px)}
-.touchUi.sailing #goal{top:calc(var(--top) + 160px)}
+.touchUi.sailing #goal{top:calc(var(--top) + 184px)}
 .touchUi #toast{bottom:calc(var(--edge) + 140px)}
+.touchUi:not(.photograph) #action:has(.go){border-radius:18px}
 .touchUi #action{bottom:calc(var(--edge) + 44px);left:46%;right:auto;transform:translateX(-50%);width:max-content;background:var(--glass);border-radius:24px}
 .touchUi #viewSeat[aria-pressed=true]{color:var(--accent);background:oklch(.34 .045 81)}
 .touchUi #action button{min-width:48px;min-height:48px;padding:0 8px}
 .touchUi #mode{font-size:.92rem;gap:6px}
 .touchUi #action:has(:is(#ride,#sit,#sip,#cheer,#stub):not([hidden])),.touchUi.clubAction #action,.touchUi.passenger #action{bottom:calc(var(--edge) + 132px);max-width:94vw}
-.touchUi #speed,#driveStart output{position:absolute;bottom:var(--edge,var(--pad));left:46%;transform:translateX(-50%);display:block;padding:6px 0;background:none;border:none;box-shadow:none;font:700 22px/1 system-ui;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000,0 0 6px #000}
-.touchUi #speed>:is(svg,#nitro,small,#gear){display:none}
+.touchUi #speed,#driveStart output{position:absolute;bottom:var(--edge,var(--pad));left:46%;transform:translateX(-50%);right:auto;display:block;width:auto;height:auto;padding:0;text-align:center;font:760 44px/1 system-ui;letter-spacing:-.03em;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000,0 0 6px #000}
+.touchUi #speed>:is(svg,div){display:none}
+.touchUi #speed small{display:block;margin:1px 0 0;font-size:12px;letter-spacing:0}
+/* Chat, photo and a word to us wait outside a task. Photo, cabin and radio wait for a stop. */
+.touchUi #bar{height:48px;border-radius:24px;background:var(--glass)}
+.touchUi #bar button{height:48px;min-width:48px;justify-content:center;padding:0 12px;gap:7px}
+.touchUi #bar button{border-left:0}
+.touchUi #barRoom:not([hidden])~:is(#photoHud,#menuBtn),.touchUi:not(.moving) #photoHud~#menuBtn{box-shadow:-1px 0 var(--line)}
+.touchUi #bar #barChat{padding-right:4px}.touchUi #bar #barRoom{padding-left:4px}
+.touchUi #bar #requestHud{position:absolute;right:0;top:calc(100% + 7px);height:44px;padding:0 14px 0 11px;border:1px solid var(--line);border-radius:22px;background:var(--glass);font-size:.84rem}
+.touchUi.gaming #bar>:not(#menuBtn),.touchUi.moving :is(#photoHud,#viewSeat,#radioBtn),.noScreenChat.touchUi #barChat{display:none}
+.touchUi.gaming #bar #menuBtn,.touchUi.moving #bar #barRoom[hidden]~#menuBtn{box-shadow:none;border-radius:24px}
 .touchUi #kmh{font:inherit;margin:0}
 #stick{position:absolute;left:0;bottom:0;width:50%;height:64%;pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none}
 #base{position:absolute;left:calc(var(--pad) + var(--safeL));bottom:var(--edge);width:var(--stick);height:var(--stick);display:grid;place-items:center;border-radius:50%;background:oklch(.16 .008 265/.34);border:2px solid oklch(1 0 0/.45);box-shadow:0 2px 8px #0004;opacity:.56;transition:opacity .12s,border-color .15s}
@@ -46,14 +56,14 @@
 /* Shared by the opening drive and the full city. Keep nitro under the right thumb. */
 #pad{position:absolute;right:calc(var(--pad) + var(--safeR));bottom:var(--edge);gap:8px;align-items:flex-end}
 #pad button{width:var(--pedal);height:var(--pedal);border-radius:50%;background:var(--glass);border:1px solid #fff5;touch-action:none}
-#pad #Nitro{width:calc(var(--pedal) + 14px);height:calc(var(--pedal) + 14px);margin-bottom:12px;flex-direction:column;gap:1px;background:oklch(.24 .05 205/.68);border:2px solid oklch(.87 .12 185/.85);color:white;font-size:.78rem;font-weight:650;text-shadow:0 1px 3px #000}
-#pad #Nitro svg{color:oklch(.91 .12 180);width:28px;height:28px}
-#pad #Nitro:is(.on,:active){background:oklch(.44 .09 192/.92);box-shadow:0 0 14px #50ebd480;border-color:white}
+#pad #Nitro{width:calc(var(--pedal) + 14px);height:calc(var(--pedal) + 14px);margin-bottom:12px;flex-direction:column;gap:1px;background:var(--glass);border:1.5px solid #ffffff80;color:white;font-size:.78rem;font-weight:650;text-shadow:0 1px 3px #000}
+#pad #Nitro svg{width:28px;height:28px}
+#pad #Nitro:is(.on,:active){background:oklch(.5 .1 81/.9);border-color:var(--accent)}
 #pad :is(#Space,#myCar):active{background:oklch(.26 .045 81/.88)}
 /* The way back to the wheel carries its word: nobody should have to guess it. */
 #pad #myCar{flex-direction:column;gap:0;color:white;font:650 clamp(11px,2.9vw,13px)/1 system-ui;text-shadow:0 1px 3px #000}
 #pad #myCar.near{border:2px solid var(--accent);color:var(--accent)}
-.touchUi :is(#menuBtn,#radar){background:var(--glass)}
+.touchUi #radar{background:var(--glass)}
 /* Keep the camera and exit row clear of both thumbs even while the
    first-drive labels are visible. Do not move the buttons as labels fade. */
 @media(max-width:440px) and (orientation:portrait){
@@ -63,6 +73,7 @@
 @media(max-width:370px){
   .touchUi{--pad:9px;--pedal:50px}
   .touchUi #action,.touchUi #speed,#driveStart output{left:44%}
+  .touchUi #speed{font-size:clamp(26px,9.4vw,36px)}
   #driveStart output{font-size:17px;max-width:60px;text-align:center}
 }
 #pad button:active{color:var(--accent)}#pad svg{width:26px;height:26px}
@@ -81,33 +92,39 @@
 /* Keep the radio beside the cabin camera, away from the pedals. */
 body:not(.driving) #radioBtn,.photograph #radioBtn,#action:has(#viewSeat[hidden]) #radioBtn{display:none}
 #radioBtn{border-inline:1px solid var(--line)}
+/* Eighteen slots: the key is as wide as its share of the ring, 44 px on the smallest phone. */
 #radioWheel{
-  --size:clamp(282px,min(94vw,94dvh),420px);
-  --key:clamp(44px,calc(var(--size)*.151),64px);
+  --size:clamp(300px,min(96vw,96dvh),560px);
+  --key:clamp(44px,calc(var(--size)*.14),78px);
   width:var(--size);height:var(--size);max-width:none;max-height:none;
   border:none;box-shadow:none;overflow:visible;background:transparent;touch-action:manipulation;
 }
 #radioWheel::backdrop{background:#070d18a6}
 #radioWheel button{min-height:44px;border-radius:50%;background:#151d29f5;border:1px solid #ffffff52;box-shadow:0 3px 10px #0004}
-#radioWheel button:is([aria-pressed=true],:active){background:var(--accent);color:#191510;border-color:#ffe2a6}
-.dialRing{position:absolute;inset:calc(var(--key)/2 + 4px);border-radius:50%;border:1px solid #fff5;pointer-events:none}
+.dialRing{position:absolute;inset:calc(var(--key)/2);border-radius:50%;border:1px solid #fff5;pointer-events:none}
 .dialRing button,#radioOff{
-  position:absolute;left:50%;top:50%;width:var(--key);height:var(--key);pointer-events:auto;
-  transform:translate(-50%,-50%) rotate(var(--angle)) translateY(calc((var(--key) - var(--size))/2 + 4px)) rotate(calc(-1 * var(--angle)));
-  font:800 clamp(10px,calc(var(--key)*.22),14px)/1.05 system-ui;white-space:pre-line;text-align:center;
+  position:absolute;left:50%;top:50%;width:var(--key);height:var(--key);padding:0;pointer-events:auto;
+  transform:translate(-50%,-50%) rotate(var(--angle)) translateY(calc((var(--key) - var(--size))/2)) rotate(calc(-1 * var(--angle)));
 }
+/* Interface icons are outlined by default, a badge brings its own colours. */
+#radioWheel .stationLogo{display:block;width:100%;height:100%;border-radius:50%;pointer-events:none;stroke:none;stroke-linecap:butt}
+#radioWheel .dialRing button{border:0;transition:scale .12s}
+#radioWheel .dialRing button:is(:hover,:focus-visible,:active){scale:1.16;z-index:1}
+#radioWheel .dialRing button[aria-pressed=true]{outline:3px solid var(--accent);outline-offset:1px;z-index:1}
+#radioWheel .dialRing.local button{--key:clamp(60px,calc(var(--size)*.2),104px)}
 #radioOff{--angle:180deg}
-#radioWheel .dialRing.local button{width:calc(var(--key)*1.58);border-radius:32px;font-size:clamp(10px,3.1vmin,13px)}
-.dialCenter{position:absolute;inset:22%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border-radius:50%;background:#101722e8;border:1px solid #ffffff35;text-align:center;padding:5% 4%}
-.dialCenter strong{font-size:clamp(14px,4.3vmin,19px);line-height:1.16;text-wrap:balance}
+#radioWheel #radioOff:is([aria-pressed=true],:active){background:var(--accent);color:#191510;border-color:#ffe2a6}
+.dialCenter{position:absolute;inset:20%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border-radius:50%;background:#101722e8;border:1px solid #ffffff35;text-align:center;padding:5% 4%}
+.dialCenter strong{font-size:clamp(14px,4.3vmin,21px);line-height:1.16;min-height:2.32em;display:grid;place-content:center;text-wrap:balance}
+.dialLogo{width:32%;aspect-ratio:1;display:grid;place-content:stretch}
+.dialWaves{width:100%;height:100%;color:var(--accent);stroke-width:2.4}
 #radioWheel #radioGroup{border-radius:24px;padding:0 12px;font-size:13px;color:var(--accent);background:#ffffff10}
 #radioClose{position:absolute;right:0;top:0;width:44px;font-size:26px}
-.dialCenter svg{width:36px;height:20px;color:var(--accent);stroke-width:2.8;flex-shrink:0}
 @media(max-width:350px),(max-height:350px){
-  .dialCenter{gap:4px}
-  .dialCenter svg{display:none}
+  .dialCenter{gap:3px}
   #radioWheel #radioGroup{font-size:12px;padding:0 9px}
 }
+@media(prefers-reduced-motion:reduce){#radioWheel .dialRing button{transition:none}}
 
 /* iOS long-press loupe, callouts and double-tap zoom during play. */
 .touchUi :is(#game,#stick,#stick *,#pad,#pad *,#driveStart canvas,.cityTag,.cityTag *):not(:is(input,textarea)),
@@ -119,14 +136,13 @@ body:not(.driving) #radioBtn,.photograph #radioBtn,#action:has(#viewSeat[hidden]
   touch-action:auto;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;-webkit-tap-highlight-color:initial
 }
 
-/* In portrait the map and three buttons leave too little room for a
-   street and district. Leave the top row available when chat opens. */
+/* Upright at the wheel the street stands beside the map. On foot, or on a
+   narrow phone, the corner bar needs that room and the street goes under the map. */
 @media (orientation:portrait) and (max-width:480px){
-  .touchUi #ui:not(:has(#cityChat [aria-expanded=true])) #place{
-    top:calc(var(--top) + 106px);
-    left:calc(var(--pad) + var(--safeL));
-    right:calc(var(--pad) + var(--safeR));
-    text-align:center;
-    pointer-events:none
-  }
+  .touchUi #ui #place{top:calc(var(--top) + 102px);left:calc(var(--pad) + var(--safeL));right:calc(var(--pad) + var(--safeR));pointer-events:none}
+  .touchUi #name{font-weight:700;line-height:1.2;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3}
+}
+@media (orientation:portrait) and (min-width:375px) and (max-width:480px){
+  .touchUi.moving #ui #place{top:calc(var(--top) + 10px);left:calc(var(--pad) + var(--safeL) + 98px);right:calc(var(--pad) + var(--safeR) + 146px)}
+  .touchUi.moving #addr{display:none}
 }

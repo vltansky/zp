@@ -44,12 +44,15 @@ export const style=`
 #gameDesk footer button{flex:1 1 140px;padding:0 16px;border-radius:9px;background:oklch(.29 .008 265);font-weight:560}
 #gameDesk footer button:hover{filter:brightness(1.2)}
 #gameDesk footer .main{background:var(--accent);color:var(--bg)}
-#gameHud{position:absolute;top:var(--pad);left:50%;transform:translateX(-50%);width:min(500px,46vw);display:grid;gap:7px;padding:10px 12px 10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 12px #0005}
+#gameHud{position:absolute;top:var(--pad);left:50%;transform:translateX(-50%);width:min(500px,42vw);display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 16px;padding:9px 10px 10px 16px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 12px #0005}
+#gameHud>:is(.top,.meters){grid-column:2}
+#ui #gameHud #goal{grid-area:1/1/3/2;align-self:center;position:static;transform:none;padding:0;border:0;background:none;max-width:none;min-height:0}
 #gameHud .top{display:flex;align-items:center;gap:10px}
 #gameHud .line{flex:1;min-width:0;font-weight:600;line-height:1.25}
-#gameHud .clock{font-size:1.25rem;font-weight:680;font-variant-numeric:tabular-nums}
+#gameHud .clock{font-size:1.55rem;line-height:1;font-weight:740;font-variant-numeric:tabular-nums}
 #gameHud .clock.low,#gameHud .low b{color:oklch(.82 .14 55)}
 #gameHud .quit{width:36px;min-height:36px;height:36px;border-radius:8px;flex:none}
+#gameHud .restart{width:auto;padding-inline:8px;font-size:.8rem;white-space:nowrap}
 #gameHud .meters{display:flex;gap:12px}
 #gameHud .meters>div{flex:1;min-width:0;display:grid;grid-template-columns:1fr auto;gap:3px 6px;font-size:.74rem;color:var(--muted)}
 #gameHud .meters span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -57,9 +60,8 @@ export const style=`
 #gameHud .meters i{grid-column:1/3;height:5px;border-radius:3px;background:oklch(1 0 0/.14);overflow:hidden}
 #gameHud .meters i::before{content:"";display:block;height:100%;background:var(--accent);transform:scaleX(var(--v,0));transform-origin:left}
 #gameHud .meters .low i::before{background:oklch(.78 .15 55)}#gameHud .meters .bare i{visibility:hidden}
-#gameTip{position:absolute;left:50%;bottom:var(--pad);transform:translateX(-50%);width:max-content;max-width:min(620px,100vw - 280px);margin:0;padding:9px 13px;border-radius:9px;background:var(--panel);color:var(--ink);text-align:center}
-.gaming #ui #goal{top:calc(var(--pad) + 104px);bottom:auto;left:50%;right:auto;transform:translateX(-50%)}
-.gaming :is(#hint,#fullBtn),.operating :is(#place,#radar,#speed,#goal,#action,#pad.touch,#cityChat){display:none!important}
+#gameTip{position:absolute;left:50%;bottom:var(--pad);transform:translateX(-50%);width:max-content;max-width:min(520px,100vw - 280px);margin:0;padding:9px 13px;border-radius:9px;background:var(--panel);color:var(--ink);text-align:center}
+.gaming #hint,.operating :is(#place,#radar,#speed,#goal,#action,#pad.touch,#cityChat){display:none!important}
 .gaming.operating #toast{bottom:auto;top:calc(var(--pad) + 112px)}
 #gameKeys{position:absolute;right:calc(var(--pad) + var(--safeR,0px));bottom:var(--edge,var(--pad));display:grid;gap:9px;grid-template-columns:auto auto;align-items:center}
 #gameKeys button{width:64px;height:64px;border-radius:50%;background:var(--glass,var(--panel));border:1px solid #fff5;font-weight:650;touch-action:none}
@@ -89,16 +91,29 @@ export const style=`
 /* The 3D tray shows that it is empty. The words stay for screen readers. */
 .kiosk .tray:not(:has(button)){opacity:0}
 .kiosk .tray button{min-height:30px;padding:0 10px;border-radius:15px;color:var(--ink);background:oklch(1 0 0/.1)}
-.touchUi #gameHud{left:calc(var(--pad) + var(--safeL,0px) + 66px);right:calc(var(--pad) + var(--safeR,0px) + 58px);width:auto;max-width:460px;margin:auto;transform:none;padding:7px 7px 8px 11px;gap:5px;font-size:.86rem;background:var(--glass)}
-.touchUi.operating #gameHud{left:calc(var(--pad) + var(--safeL,0px))}
+/* Between the map and the menu: how far, how long, what to do. The task's own button hangs under the menu. */
+.touchUi #gameHud{left:calc(var(--pad) + var(--safeL,0px) + 98px);right:calc(var(--pad) + var(--safeR,0px) + 60px);top:var(--top);width:auto;max-width:460px;margin:0 0 0 auto;transform:none;padding:2px 0;gap:4px 10px;font-size:.92rem;background:none;border:0;box-shadow:none;text-shadow:0 1px 3px #000,0 0 8px #000a}
+.touchUi:is(.racing,.taxi) #gameHud{background:var(--glass);padding:7px 10px 8px}
+.touchUi #gameHud .top{display:contents}
+.touchUi #gameHud .clock{grid-area:1/2;justify-self:end;align-self:center}
+.touchUi #gameHud :is(.line,.meters){grid-column:1/3}
+.touchUi #ui #gameHud #goal{grid-area:1/1;justify-self:start}
+.touchUi #gameHud .meters{flex-wrap:wrap;gap:2px 12px;color:var(--ink)}
+.touchUi:not(.racing,.taxi) #gameHud .meters>div{flex:none;display:flex;gap:4px;color:var(--ink);font-weight:600}
+.touchUi:not(.racing,.taxi) #gameHud .meters i{display:none}
+.touchUi #gameHud .quit{position:absolute;right:-60px;top:54px;margin:0;border-radius:50%;background:var(--glass);border:1px solid var(--line)}
+.touchUi #gameHud .restart{top:106px;padding:0;font-size:1.45rem}
+/* The card before the start already says it. */
+.touchUi.gaming:not(.operating) #gameTip,.touchUi.gaming #ui #place{display:none}
+.touchUi.operating #gameHud{left:calc(var(--pad) + var(--safeL,0px));background:var(--glass);padding:7px 11px}
 /* The crane's load hangs in the middle, so its strip keeps to the left. */
 .operating:not(.touchUi,:has(.kiosk)) #gameHud{left:var(--pad);transform:none;width:min(400px,42vw)}
 .touchUi.operating:not(:has(.kiosk)) #gameHud{margin:0;max-width:min(400px,50vw)}
 @media(max-aspect-ratio:1/1){.touchUi.operating:not(:has(.kiosk)) #gameHud{max-width:none}}
 .touchUi #gameDesk footer button,.touchUi #gameDesk .taxiStart{min-height:44px}
 .touchUi #gameDesk .close{flex:none;width:44px;height:44px;border-radius:50%;background:oklch(.27 .008 265)}
-.touchUi #gameHud .clock{font-size:1.05rem}
-.touchUi #gameHud .quit{width:44px;height:44px;margin:-4px 0}
+.touchUi #gameHud .clock{font-size:1.7rem}
+.touchUi #gameHud .quit{width:48px;height:48px;min-height:48px}
 .touchUi #gameTip{max-width:88vw;bottom:auto;top:calc(var(--pad) + 104px)}
 .touchUi #ui .kiosk{padding-bottom:calc(var(--pad) + var(--safeB,0px))}
 .touchUi .kiosk .tray button{min-height:40px}
@@ -119,7 +134,6 @@ export const style=`
   .kiosk .guest{min-height:58px}.kiosk .guest em{display:none}
   .kiosk .cook{min-height:50px;padding-block:5px 9px}
   #gameKeys button{width:56px;height:56px}#gameKeys [data-key=act]{width:68px;height:68px}
-  .gaming #ui #goal{top:calc(var(--pad) + 84px)}
 }
 @media(prefers-reduced-motion:reduce){#gameDesk .big .on{animation:none}}
 #gameDesk li button:has(.track){grid-template-columns:46px 1fr auto;min-height:74px}
@@ -136,7 +150,7 @@ export const style=`
 .racing #gameTip{display:none}
 #raceSignal{position:absolute;top:30%;left:50%;transform:translateX(-50%) skew(-9deg);font-size:clamp(20px,4vw,54px);white-space:nowrap;font-weight:900;background:#caff59;color:#111927;padding:0 .48em;box-shadow:5px 5px #111927}
 #raceSignal:empty{display:none}
-@media(max-width:600px){.racing #gameHud .meters>div{display:flex;flex-direction:column;gap:0}.racing #gameHud .meters i{display:none}.racing #ui #goal{top:calc(var(--pad) + 114px)}}
+@media(max-width:600px){.racing #gameHud .meters>div{display:flex;flex-direction:column;gap:0}.racing #gameHud .meters i{display:none}}
 
 .taxi #gameHud{--accent:#ffc640;border-top:3px solid var(--accent)}
 .taxi #gameHud .line{color:var(--accent)}
@@ -162,12 +176,23 @@ export const style=`
 #gameDesk .lapStart span{flex:1}
 #gameDesk .lapStart small{display:block;color:#b9d6dc}
 #gameDesk .lapStart svg{width:38px;height:38px;color:#66f5fa;stroke-width:3}
+#gameDesk .meetStart{background:#3a2412;border-color:#ffb25c69;margin-top:10px}
+#gameDesk .meetStart:hover{background:#4b3019}
+#gameDesk .meetStart small{color:#e6cbb0}
+#gameDesk .meetStart svg{color:#ffb25c}
+#gameDesk .track path{fill:none;stroke:currentColor}
 .trial #gameHud{--accent:#66f5fa}
 .trial #gameHud .restart{width:auto;padding-inline:6px;font-size:.85em;color:var(--accent)}
 .trial #gameHud .meters>div:nth-child(2):not(.low) b{color:#81ffb6}
 .trial #gameHud .meters>div{display:flex;flex-direction:column;gap:0}
 .trial #gameHud .meters i{display:none}
+.meet #gameHud{--accent:#ffb25c;background:#15120eed!important}
+.meet :is(#fireworkHint,#fireworkStatus),.touchUi.meet #photoHud{display:none!important}
+.trial.meet #gameHud .meters>div:first-child i{display:block;width:100%}
+/* The meet starts without a card, so its tip stays. It keeps clear of the buttons under the menu. */
+.touchUi.meet #gameHud{padding:7px 10px 8px}
+.touchUi.gaming.trial.meet #gameTip{display:block;max-width:calc(100vw - 150px)}
 .trial #gameHud .meters b{font-size:1rem}
-.touchUi.trial #gameHud .restart{font-size:1.45rem;min-width:40px}
+.touchUi.trial #gameHud .restart{font-size:1.45rem;width:48px}
 @media(max-width:540px){.trial #gameHud .meters b{font-size:.8rem}.trial #gameHud .line{font-size:.9rem}.trial #gameHud .top{gap:4px}}
 `

@@ -121,6 +121,10 @@ await withBrowser(async browser=>{
   assert.equal(await other.locator('[data-favourite]').textContent(),'Nexia')
   assert.match(await other.locator('[data-distance]').textContent(),/5,1/)
   assert.match(await other.locator('[data-playtime]').textContent(),/1.*1/)
+  assert.equal(await other.locator('[data-reward] progress').getAttribute('value'),'3700')
+  assert.equal(await other.locator('[data-reward] progress').getAttribute('max'),'7200')
+  assert.equal(await other.locator('[data-award="time-plate"]').isEnabled(),true)
+  assert.equal(await other.locator('[data-award="time-gold"]').isEnabled(),false)
   await other.close()
 
   const connected=await open({member,profile:{nickname:'',car:'Таврія'}},null,true)

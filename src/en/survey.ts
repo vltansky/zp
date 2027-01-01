@@ -15,6 +15,7 @@ export default {
   'Орієнтовно':'About',
   'Поверхи':'Storeys',
   '2011 рік':'2011',
+  'липень 2015':'July 2015',
   'серпень 2016':'August 2016',
   'Світлина · вересень 2021':'Photo · September 2021',
   'Соборний · площа Фестивальна':'Sobornyi Avenue · Festivalna Square',

@@ -1,5 +1,6 @@
 import {finish} from './startupWork.ts'
 import {stand} from './standing.ts'
+import {carriage,carry} from './recordedGait.ts'
 import {entryTurn,landing,treadDepth,treadHeight,entryRoot,entryTime,floor,stance} from './boarding.ts'
 import {AnimationClip,AnimationMixer,MathUtils,Object3D,Quaternion,QuaternionKeyframeTrack,Vector3,VectorKeyframeTrack} from 'three'
 
@@ -71,7 +72,9 @@ function step(t:number,side:number,length:number){
 // Pelvis height in metres of someone standing, then at successive support phases on Sam's rig.
 // Shorter steps need less drop into double support. The periodic spline
 // preserves velocity when support switches from one leg to the other.
-const standing=.937
+const standing=.945
+// Hip to ankle with the knee a few degrees short of locking.
+const straight=.8672
 const heights=[.872,.891,.912,.931,.942,.938,.918,.889]
 function walkHeight(phase:number,length:number){
   const t=phase*2*heights.length,i=Math.floor(t),u=t-i
@@ -189,7 +192,9 @@ export function reachFor(arm:Object3D,elbow:Object3D,hand:Object3D,palm:Object3D
 }
 
 export const riseDuration=1.52
-function pose(bones:Map<string,Object3D>,cuffs:Map<Object3D,Vector3>,motion:string,phase:number,length:number,rise:number,entry?:Entry,waitingSide=0,manner=''){
+// The recorded waits last about this long before they repeat.
+const waitPeriod=7.6
+function pose(bones:Map<string,Object3D>,cuffs:Map<Object3D,Vector3>,motion:string,phase:number,length:number,rise:number,entry?:Entry,waitingSide=0,manner='',gait=motion){
   const bone=(name:string)=>bones.get(name)!
   const pelvis=bone('pelvis'),idle=motion==='Idle',running=motion==='Run'
   const cycle=phase*Math.PI*2
@@ -197,16 +202,22 @@ function pose(bones:Map<string,Object3D>,cuffs:Map<Object3D,Vector3>,motion:stri
   const pocket=waitingSide?smooth(phase,.055,.23)-smooth(phase,.702,.89):0
   const seated=1-smooth(rise,.26,.91)
   const tuck=entry?smooth(entry.t,.02,.28)*(1-smooth(entry.t,.71,.99)):0
-  // Nobody stands on both legs equally. The weight rests on one, its hip rides
-  // up and the other knee goes slack; then it moves across and rests again.
-  const weight=idle?Math.sin(Math.PI/2*MathUtils.clamp(Math.cos(cycle)*(waitingSide||1)-1.6*waitingSide*pocket,-1,1))*(1-seated)*(entry?1-smooth(entry.t,0,.2)+smooth(entry.t,.9,1):1):0
-  const lean=(entry?.exit?.32:.59)*tuck+(manner==='slump'?.62:-.13)*seated+.61*(smooth(rise,0,.34)-smooth(rise,.37,.95))
+  const upright=(1-seated)*(entry?1-smooth(entry.t,0,.2)+smooth(entry.t,.9,1):1)
+  // Who walks or waits moves as recorded; who sits is posed below.
+  const body=carriage(gait,phase,upright)
+  const sole=(side:number)=>{
+    const t=(phase+(side===1?.5:0))%1
+    return running?runStep(t,side)
+      :entry?{target:stepUp(entry,side),pitch:0}
+      :idle?{target:new Vector3(stand(side).x,.073,stand(side).z),pitch:0}:step(t,side,length)
+  }
+  const lean=(entry?.exit?.32:.59)*tuck+(manner==='slump'?.62:manner==='ease'?-.02:.03)*seated+.61*(smooth(rise,0,.34)-smooth(rise,.37,.95))
   {
     // A runner's narrow track needs less sway over the support foot.
-    const sway=idle?.044*weight:
-      running?-.012*Math.sin(cycle+Math.PI*contactShare):-.023*Math.sin(cycle)
+    const sway=idle?0:running?-.012*Math.sin(cycle+Math.PI*contactShare):-.023*Math.sin(cycle)
     // The loaded knee stays a little soft instead of locking straight.
-    const centre=new Vector3(sway,idle?standing-.002*Math.abs(weight):running?runHeight(phase):walkHeight(phase,length),hips.z+(idle?.03:0))
+    const centre=new Vector3(sway,idle?standing:running?runHeight(phase):walkHeight(phase,length),hips.z+(idle?.055:0))
+    if(body)centre.add(body.sway)
     if(entry){
       centre.y-=.092*tuck*(1-.52*smooth(entry.t,.31,.53))
       centre.x+=.067*(smooth(entry.t,.17,.35)-2*smooth(entry.t,.47,.62)+smooth(entry.t,.79,.96))
@@ -221,25 +232,35 @@ function pose(bones:Map<string,Object3D>,cuffs:Map<Object3D,Vector3>,motion:stri
       // keep the idle targets until the pedestrian starts walking.
       centre.x*=1-.84*seated
       centre.y=MathUtils.lerp(centre.y,.594,seated)
-      centre.z=MathUtils.lerp(centre.z,-.536,1-smooth(rise,.13,.81))
+      centre.z=MathUtils.lerp(centre.z,manner==='slump'?-.56:-.59,1-smooth(rise,.13,.81))
     }
     place(pelvis,centre)
-    const twist=idle?.015*Math.cos(cycle):running?.11*Math.cos(cycle+.3):.093*Math.cos(cycle)
+    const twist=running?.11*Math.cos(cycle+.3):.015*Math.cos(cycle)*seated
     turned.setFromAxisAngle(up,twist)
     rotate(pelvis,turned)
     rotate(bone('spine_01'),new Quaternion().setFromAxisAngle(up,-2.1*twist))
-    if(weight){
-      const tilt=.072*weight
-      rotate(pelvis,new Quaternion().setFromAxisAngle(forward,tilt))
-      rotate(bone('spine_01'),new Quaternion().setFromAxisAngle(forward,-1.5*tilt))
-      rotate(bone('neck_01'),new Quaternion().setFromAxisAngle(forward,.4*tilt))
+    if(body){
+      const hip=(side:number)=>pos(bone(side===1?'thigh_l':'thigh_r'))
+      const level=[1,-1].map(side=>hip(side).y)
+      carry(body,bone,rotate)
+      // Turning the pelvis lifts one hip and drops the other. The leg that
+      // carries the weight keeps its length, and no leg is pulled straight.
+      const load=.5-.5*Math.sin(cycle-.35)
+      const drop=[1,-1].map((side,i)=>{
+        const at=hip(side),to=sole(side).target,rise=at.y-level[i],flat=Math.hypot(at.x-to.x,at.z-to.z)
+        return {rise,spare:to.y+Math.sqrt(straight**2-flat**2)-at.y}
+      })
+      const even=idle?0:-MathUtils.lerp(drop[1].rise,drop[0].rise,load)
+      centre.y+=Math.min(even,drop[0].spare,drop[1].spare)
+      place(pelvis,centre)
     }
-    if(waitingSide){
-      // Transfer weight over the planted leg before resting the other
-      // hand by the pocket. Counter-rotate the neck to keep the gaze level.
-      const tilt=waitingSide*pocket*.048
-      rotate(bone('spine_02'),new Quaternion().setFromAxisAngle(forward,tilt))
-      rotate(bone('neck_01'),new Quaternion().setFromAxisAngle(forward,-tilt*.83))
+    if(seated&&manner!=='slump'){
+      // A seat tips the pelvis back and flattens the loins. The shoulder
+      // blades rest on the backrest, the chest rounds and the chin comes forward.
+      const ease=manner==='ease'?1.25:1
+      rotate(pelvis,new Quaternion().setFromAxisAngle(right,-.3*ease*seated))
+      rotate(bone('spine_03'),new Quaternion().setFromAxisAngle(right,.15*ease*seated))
+      rotate(bone('neck_01'),new Quaternion().setFromAxisAngle(right,.1*ease*seated))
     }
     // Runners incline the whole trunk from the hips, not just the chest.
     const incline=lean+(running?.11:0)
@@ -247,14 +268,21 @@ function pose(bones:Map<string,Object3D>,cuffs:Map<Object3D,Vector3>,motion:stri
       rotate(bone('spine_01'),new Quaternion().setFromAxisAngle(right,incline))
       rotate(bone('neck_01'),new Quaternion().setFromAxisAngle(right,-incline*.48))
     }
+    if(manner==='aside'){
+      // Half turned to whoever sits next, or to the street on that side.
+      rotate(bone('spine_01'),new Quaternion().setFromAxisAngle(up,.2))
+      rotate(bone('spine_03'),new Quaternion().setFromAxisAngle(up,.14))
+      rotate(bone('neck_01'),new Quaternion().setFromAxisAngle(up,.3))
+      rotate(bone('spine_02'),new Quaternion().setFromAxisAngle(forward,-.07))
+    }
     if(!idle){
       // The chest flexes most as the supporting knee absorbs the load.
-      const load=running?Math.cos(2*cycle-2*Math.PI*contactShare)*.026:Math.cos(2*cycle-.66)*.018
+      const load=running?Math.cos(2*cycle-2*Math.PI*contactShare)*.026:0
       rotate(bone('spine_02'),new Quaternion().setFromAxisAngle(right,.03+load))
       rotate(bone('neck_01'),new Quaternion().setFromAxisAngle(right,-.022-load*.67))
       // Counterbalance the pelvis over the supporting leg. Keep the gaze
       // level through the weight transfer and leave the foot targets alone.
-      const roll=running?.03*Math.sin(cycle+Math.PI*contactShare):.039*Math.sin(cycle-.19)*length/strides[0].length
+      const roll=running?.03*Math.sin(cycle+Math.PI*contactShare):0
       rotate(bone('spine_02'),new Quaternion().setFromAxisAngle(forward,roll))
       rotate(bone('neck_01'),new Quaternion().setFromAxisAngle(forward,-roll*.78))
     }
@@ -266,15 +294,15 @@ function pose(bones:Map<string,Object3D>,cuffs:Map<Object3D,Vector3>,motion:stri
       // The head leads the upper body into a glance, then linger. Slow sinusoidal
       // head turns read as continuous swivelling on a stationary pedestrian.
       const glance=(start:number,end:number)=>smooth(phase,start,start+.061)-smooth(phase,end,end+.091)
-      const turn=.66*glance(.056,.243)-.45*glance(.54,.758)
+      const turn=(.66*glance(.056,.243)-.45*glance(.54,.758))*seated
       rotate(bone('spine_03'),new Quaternion().setFromAxisAngle(up,.16*turn))
       rotate(bone('neck_01'),new Quaternion().setFromAxisAngle(up,.41*turn))
       rotate(bone('head'),new Quaternion().setFromAxisAngle(up,.43*turn))
-      rotate(bone('head'),new Quaternion().setFromAxisAngle(right,.044+.115*glance(.37,.468)+.025*Math.sin(cycle*2)))
+      rotate(bone('head'),new Quaternion().setFromAxisAngle(right,.044+(.115*glance(.37,.468)+.025*Math.sin(cycle*2))*seated))
       // Between glances the trunk is never still: breath lifts the chest, and
-      // a slow drift off the spine keeps balance. A sitter shifts on the seat.
+      // a sitter shifts on the seat.
       const settle=Math.sin(2*cycle+.8)+.5*Math.sin(3*cycle+2.1),breath=Math.sin(2*cycle)
-      const loose=1+2.8*seated
+      const loose=3.8*seated
       rotate(bone('spine_02'),new Quaternion().setFromAxisAngle(forward,.014*loose*settle))
       rotate(bone('spine_02'),new Quaternion().setFromAxisAngle(right,.008*loose*Math.sin(2*cycle+1)-.011*breath))
       rotate(bone('spine_03'),new Quaternion().setFromAxisAngle(up,.018*loose*Math.sin(2*cycle+2.6)))
@@ -285,9 +313,10 @@ function pose(bones:Map<string,Object3D>,cuffs:Map<Object3D,Vector3>,motion:stri
   for(const side of [1,-1]){
     const joint=(name:string)=>bone(name+(side===1?'_l':'_r'))
     const foot=joint('foot'),t=(phase+(side===1?.5:0))%1
-    const {target,pitch}=running?runStep(t,side)
-      :entry?{target:stepUp(entry,side),pitch:0}
-      :idle?{target:new Vector3(stand(side).x,.073,stand(side).z),pitch:0}:step(t,side,length)
+    const {target,pitch}=sole(side)
+    // Sitters put one foot out and draw the other in, or swing both aside.
+    if(manner==='ease')target.add(new Vector3(-side*.02,0,side===1?.045:-.1))
+    if(manner==='aside')target.add(new Vector3(side===1?.03:.075,0,side===1?-.11:.02))
     leg(joint('thigh'),joint('calf'),foot,target,cuffs.get(foot)!)
     rotate(foot,new Quaternion().setFromAxisAngle(right,pitch))
     if(idle)rotate(foot,new Quaternion().setFromAxisAngle(up,stand(side).yaw*(entry?1-landingWeight(entry.t,side):1)))
@@ -297,23 +326,22 @@ function pose(bones:Map<string,Object3D>,cuffs:Map<Object3D,Vector3>,motion:stri
       rotate(foot,new Quaternion().setFromAxisAngle(up,yaw))
     }
     const arm=joint('upperarm'),elbow=joint('lowerarm'),hand=joint('hand')
-    // Elbows lead the change of direction. Offset the forearm and hand
-    // reversals so they do not swing as a single rigid pendulum.
-    const swing=(lag:number)=>-.15*(length/strides[0].length)*Math.cos(2*Math.PI*(t-lag))
     // The runner's arm is furthest back as the same-side knee drives through.
     const balance=entry?.exit?.075*side*Math.sin(2*Math.PI*entry.t)*tuck:0
-    const reach=idle?balance+.084*tuck+.021*Math.sin(cycle+side)+.011*Math.sin(2*cycle+2*side):running?-.19*Math.cos(2*Math.PI*(t-.93)):swing(.012)-.016
-    const follow=idle||running?reach:swing(.063)
-    const across=idle||running?0:Math.max(0,follow)
-    const flex=idle||running?0:.014+.066*Math.max(0,swing(.035)/.15)
+    const reach=idle?balance+.084*tuck:running?-.19*Math.cos(2*Math.PI*(t-.93)):-.016
+    const follow=idle||running?reach:.05
     const lap=smooth(seated,0,1)
     const upper=new Vector3(side*(.052-(idle?.016:running?0:.011)*(1-lap)*(1-tuck)),-.24,reach-(running?.11:.04)+lap*.088)
+    const swing=body?.arms[side as 1|-1]
+    if(swing)upper.addScaledVector(swing.upper,.25)
     aim(arm,pos(elbow).sub(pos(arm)),upper)
     // A runner folds the elbow past a right angle as the hand rises towards
     // the chest and opens it behind the hip. The hand drifts to the midline.
     const fold=Math.atan2(upper.z,-upper.y)+1.64+.2*reach/.19
     const pump=new Vector3(-side*(.03+.12*Math.max(0,reach)),-Math.cos(fold),Math.sin(fold))
-    aim(elbow,pos(hand).sub(pos(elbow)),running?pump:new Vector3(-side*(.008+across*.32+lap*.061),-.25+lap*.163,.068+follow+flex+across*.37+lap*.157))
+    const fore=new Vector3(-side*(.008+lap*.061),-.25+lap*.163,.068+follow+lap*.157)
+    if(swing)fore.addScaledVector(swing.fore,.27)
+    aim(elbow,pos(hand).sub(pos(elbow)),running?pump:fore)
     // Aiming the wrist alone leaves both palms facing backwards. Roll
     // the forearm around its own axis before aiming the knuckles so the
     // turn is spread along the sleeve and never moves the wrist target.
@@ -322,7 +350,7 @@ function pose(bones:Map<string,Object3D>,cuffs:Map<Object3D,Vector3>,motion:stri
     const axis=pos(hand).sub(pos(elbow)).normalize()
     rotate(elbow,new Quaternion().setFromAxisAngle(axis,-side*roll))
     const palm=joint('middle_01')
-    aim(hand,pos(palm).sub(pos(hand)),running?pump.setY(pump.y-.75):new Vector3(-side*.008,-.105+.068*lap,idle?.012+reach*.27+.095*lap:.011+swing(.095)*.39))
+    aim(hand,pos(palm).sub(pos(hand)),running?pump.setY(pump.y-.75):new Vector3(-side*.008,-.105+.068*lap,idle?.012+reach*.27+.095*lap:.011+(swing?.fore.z??0)*.08))
     // Let the elbows follow the moving shoulders while the wrists rest
     // on the thighs. Release the hands before the pelvis clears the seat.
     if(lap){
@@ -334,6 +362,16 @@ function pose(bones:Map<string,Object3D>,cuffs:Map<Object3D,Vector3>,motion:stri
       // Forearms on the thighs, hands loosely together between the knees.
       const knees=pos(joint('calf')).lerp(pos(bone(side===1?'calf_r':'calf_l')),.5)
       reachFor(arm,elbow,hand,palm,knees.add(new Vector3(side*.062,.085+side*.012,.03)),new Vector3(side*.8,-.35,-.6),new Vector3(-side*.07,-.055,.075),1)
+    }
+    if(manner==='ease'){
+      // Hands folded in the lap, one on the other.
+      const folded=pos(pelvis).add(new Vector3(side*.05,.1+side*.014,.235+side*.012))
+      reachFor(arm,elbow,hand,palm,folded,new Vector3(side*.75,-.5,-.6),new Vector3(-side*.1,-.02,.035),1)
+    }
+    if(manner==='aside'&&side===-1){
+      // This hand holds the edge of the seat and takes some of the weight.
+      const edge=pos(pelvis).add(new Vector3(-.25,-.02,.07))
+      reachFor(arm,elbow,hand,palm,edge,new Vector3(-.4,.1,-1),new Vector3(-.03,-.06,.085),1)
     }
     if(pocket&&side===waitingSide){
       const target=pos(pelvis).add(new Vector3(side*.203,.091,.108))
@@ -356,7 +394,7 @@ function pose(bones:Map<string,Object3D>,cuffs:Map<Object3D,Vector3>,motion:stri
     }
     const knuckles=pos(joint('index_01')).sub(pos(joint('pinky_01'))).normalize()
     for(const [i,digit] of ['index','middle','ring','pinky'].entries()){
-      const curl=.167+.038*i-(side===waitingSide?.24*pocket:0)+.027*relaxed*Math.cos(2*Math.PI*(t-.13))+(running?.23:0)+(side===1?.31*tuck:0)
+      const curl=.167+.038*i-(side===waitingSide?.24*pocket:0)+.027*relaxed*Math.cos(2*Math.PI*(t-.13))+(running?.23:0)+(side===1?.31*tuck:0)-.22*lap
       for(const phalanx of ['01','02']){
         const angle=curl-hanging*(phalanx==='01'?.26+.026*i:.083)
         rotate(joint(digit+'_'+phalanx),new Quaternion().setFromAxisAngle(forward,-side*angle))
@@ -391,7 +429,7 @@ export function* strideSteps(body:Object3D,clips:AnimationClip[]){
       for(const {name,length} of strides)result.push(yield* generate(clip,name,length))
     }else result.push(yield* generate(clip,clip.name,strides[0].length))
   }
-  for(const name of ['WaitLeft','WaitRight','Bench','BenchSlump','Rise','BoardCoach','BoardVan','ExitVan'])
+  for(const name of ['WaitLeft','WaitRight','Bench','BenchSlump','BenchEase','BenchAside','Rise','BoardCoach','BoardVan','ExitVan'])
     result.push(yield* generate(idle,name,0))
   return result
   function* generate(clip:AnimationClip,name:string,length:number){
@@ -400,8 +438,8 @@ export function* strideSteps(body:Object3D,clips:AnimationClip[]){
     // Both gaits start from one neutral pose. Keep the breathing clip
     // for the idle states.
     const source=striding?idle:clip
-    const duration=boarding?entryTime:rising?riseDuration:clip.name==='Run'?runPeriod:striding?period:clip.duration
-    const count=boarding?entryFrames:rising?32:striding?48:96
+    const duration=boarding?entryTime:rising?riseDuration:clip.name==='Run'?runPeriod:striding?period:waitPeriod
+    const count=boarding?entryFrames:rising?32:striding?48:128
     const times=Array.from({length:count+1},(_,i)=>i/count*duration)
     const tracks=source.tracks.filter(t=>!t.name.endsWith('.scale')).map(track=>{
       const [name,key]=track.name.split('.')
@@ -411,11 +449,11 @@ export function* strideSteps(body:Object3D,clips:AnimationClip[]){
     mixer.clipAction(source).play()
     for(let i=0;i<=count;i++){
       yield
-      mixer.setTime(striding||rising||boarding||i===count?0:times[i])
+      mixer.setTime(striding||rising||boarding?0:i%count/count*clip.duration)
       const saved=tracks.map(({node,key})=>key==='quaternion'?node.quaternion.clone():node.position.clone())
       pose(bones,cuffs,clip.name,rising||boarding?0:i%count/count,length,rising?i/count:name.startsWith('Bench')?0:1,
         boarding?{coach:name==='BoardCoach',exit:name==='ExitVan',t:i/count}:undefined,name==='WaitLeft'?1:name==='WaitRight'?-1:0,
-        name==='BenchSlump'?'slump':'')
+        ({BenchSlump:'slump',BenchEase:'ease',BenchAside:'aside'} as Record<string,string>)[name],rising||boarding?'Idle':name)
       for(const {node,key,values} of tracks){
         values.push(...(key==='quaternion'?node.quaternion:node.position).toArray())
       }

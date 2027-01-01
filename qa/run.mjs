@@ -13,6 +13,7 @@ import {createReadStream,createWriteStream,existsSync,readFileSync} from 'node:f
 import {readFile,stat} from 'node:fs/promises'
 import {createServer} from 'node:http'
 import {once} from 'node:events'
+import {availableParallelism} from 'node:os'
 import {dirname,extname,join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {status as classify} from './failure.mjs'
@@ -20,7 +21,7 @@ import {changedFiles,importGraph} from './affectedSpecs.mjs'
 import {browserPlan,runtimeFiles} from './browserSelection.mjs'
 import {acquire,browserLimit,domLimit} from './schedule.mjs'
 import {chromeArgs,freshStandalone,hashStandalone,standalone,staleBuild} from './harness.mjs'
-import {checkpointPath,inputKeys,readProgress,recordBrowserPass,remainingWork,reusable,saveProgress,sharedPassDir} from './browserProgress.mjs'
+import {checkpointPath,inputKeys,readProgress,recordBrowserPass,recordTreePass,remainingWork,reusable,saveProgress,sharedPassDir,stillPassingBrowser,treeId} from './browserProgress.mjs'
 import {chromium} from 'playwright'
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..')
@@ -65,11 +66,17 @@ async function scanInputs(){
   return inputs
 }
 
+let scriptSources
+async function browserSources(){
+  return scriptSources??=Promise.all(
+    [...scripts].filter(([,e])=>!e.manual).map(async([n])=>[n,await readFile(join(root,'qa',n+'.mjs'),'utf8')])
+  ).then(entries=>new Map(entries))
+}
+
 async function affected(base,includeSweeps){
   const changed=changedFiles(base)
-  const runnable=[...scripts].filter(([,e])=>!e.manual).map(([n])=>n)
   const inputs=await browserInputs()
-  const sources=new Map(await Promise.all(runnable.map(async n=>[n,await readFile(join(root,'qa',n+'.mjs'),'utf8')])))
+  const sources=await browserSources()
   console.log(`${changed.length} changed files since ${base}`)
   const skipped=new Map()
   const plan=browserPlan(scripts,changed,inputs,sources,{includeSweeps,skipped})
@@ -284,8 +291,28 @@ try{
     fingerprints=inputKeys(root,build,await browserInputs(),names,scripts,n=>serve&&usesHttp(n))
   }
   const {key,keys}=fingerprints
+  const readTree=()=>{try{return treeId()}catch{return null}}
+  const tree=!custom&&(!dry||allowReuse)?readTree():null
   const passes=allowReuse?reusable(resume?last:undefined,keys,names,scripts,{sharedDir:sharedPasses,allowShared:!fresh}):[]
   const done=new Set(passes.map(r=>r.name))
+  if(allowReuse&&tree&&key){
+    const remaining=names.filter(n=>{
+      if(done.has(n))return false
+      const entry=scripts.get(n)
+      return entry&&!entry.timing&&!entry.manual&&!entry.smoke
+    })
+    if(remaining.length){
+      const treePasses=stillPassingBrowser({
+        names:remaining,scripts,tree,envKey:key,
+        inputs:await browserInputs(),sources:await browserSources(),
+        sharedDir:sharedPasses,cwd:root,
+      })
+      for(const pass of treePasses){
+        passes.push(pass)
+        done.add(pass.name)
+      }
+    }
+  }
   if(resume||passes.length)console.log(`${resume?'Resume':'Cache'}: ${done.size} reusable, ${names.length-done.size} to run`+(!key?' (build unavailable)':!Object.keys(keys).length?' (missing dependency graph)':''))
   for(const n of names)console.log(`  ${n.padEnd(22)} ${done.has(n)?'reused pass':plan.get(n)}${scripts.get(n).manual?'  [manual: '+scripts.get(n).manual+']':''}`)
   const durations={...last?.durations}
@@ -312,6 +339,7 @@ try{
         durations[result.name]=result.seconds
         if(!custom&&!result.reused&&keys?.[result.name]&&!scripts.get(result.name).timing&&!scripts.get(result.name).manual){
           recordBrowserPass(sharedPasses,result.name,keys[result.name],result.seconds)
+          if(tree&&key&&readTree()===tree)recordTreePass(sharedPasses,key,tree,result.name,result.seconds)
         }
       }
     }
@@ -327,13 +355,21 @@ try{
   const browserPending=pending.filter(n=>!isHeadlessNode(n)&&!isLightweightDom(n))
   const distServer=serve&&browserPending.some(usesHttp)?await startDistServer():undefined
   try{
-    // Run WebGL scenarios, lightweight DOM-only mount tests (up to domLimit
-    // parallel tabs on one shared Chrome server), and headless Node audits concurrently.
-    await Promise.all([
-      browserPending.length?pool(browserPending,jobs,browserPending.length>1,commit,distServer?.url,'scenario'):Promise.resolve(),
-      domPending.length?pool(domPending,domLimit,domPending.length>1,commit,undefined,'dom'):Promise.resolve(),
-      headlessPending.length?pool(headlessPending,1,false,commit,undefined,'cpu'):Promise.resolve(),
-    ])
+    const serialPools=Boolean(process.env.CI)||availableParallelism()<=4
+    if(serialPools){
+      // 4-core CI runners oversubscribe SwiftShader when Node workers and DOM tabs run alongside WebGL.
+      if(headlessPending.length)await pool(headlessPending,1,false,commit,undefined,'cpu')
+      if(domPending.length)await pool(domPending,1,domPending.length>1,commit,undefined,'dom')
+      if(browserPending.length)await pool(browserPending,jobs,browserPending.length>1,commit,distServer?.url,'scenario')
+    }else{
+      // Run WebGL scenarios, lightweight DOM-only mount tests (up to domLimit
+      // parallel tabs on one shared Chrome server), and headless Node audits concurrently.
+      await Promise.all([
+        browserPending.length?pool(browserPending,jobs,browserPending.length>1,commit,distServer?.url,'scenario'):Promise.resolve(),
+        domPending.length?pool(domPending,domLimit,domPending.length>1,commit,undefined,'dom'):Promise.resolve(),
+        headlessPending.length?pool(headlessPending,1,false,commit,undefined,'cpu'):Promise.resolve(),
+      ])
+    }
     await pool(timed,1,false,commit,undefined,'measured')
   }finally{await distServer?.close()}
 }catch(error){

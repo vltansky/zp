@@ -57,6 +57,26 @@ def knit(rgb,size=256):
     rng=np.random.default_rng(5);y,x=np.mgrid[:size,:size];a=x*2*np.pi/size
     rib=.5+.5*np.sin(a*20);stitch=.5+.5*np.sin(y*2*np.pi/size*26+np.abs(np.sin(a*10))*2.4)
     return np.clip(np.array(rgb)*(.52+.4*rib*(.55+.45*stitch)+rng.normal(0,.035,(size,size)))[...,None],0,255).astype(np.uint8)
+def blunt(flat,faces,low):
+    """A splinter of the scanner's stage, thinner than any toe, sticks out of the outline
+    of a shoe seen from below: its points go back to the nearest edge of the shoe."""
+    low=np.intersect1d(low,faces);cell=.0015;o=flat[faces].min((0,1))-.03;pts=(flat[faces]-o)/cell;size=np.ceil(pts.max((0,1))).astype(int)+20;print_=np.zeros(size,bool)
+    for a in np.linspace(0,1,24):
+        for b in np.linspace(0,1-a,max(2,int(24*(1-a)))):q=(pts[:,0]*(1-a-b)+pts[:,1]*a+pts[:,2]*b).round().astype(int);print_[q[:,0],q[:,1]]=True
+    print_=ndimage.binary_fill_holes(print_);disk=np.hypot(*np.mgrid[-7:8,-7:8])<7.3
+    off,(u,w)=ndimage.distance_transform_edt(~ndimage.binary_opening(print_,disk),return_indices=True)
+    k=((flat[low]-o)/cell).round().astype(int).clip(0,size-1);far=off[k[:,0],k[:,1]]*cell;out=low[far>.004];k=k[far>.004]
+    flat=flat.copy();flat[out]=np.c_[u[k[:,0],k[:,1]],w[k[:,0],k[:,1]]]*cell+o;return flat
+
+def hem(v,f):
+    """Draws the stepped cut of a hat into a smooth line. Every pull is followed by
+    a push back, or the line would shrink up the forehead."""
+    e=np.sort(np.r_[f[:,[0,1]],f[:,[1,2]],f[:,[2,0]]],1);e,c=np.unique(e,axis=0,return_counts=True)
+    w=np.zeros(len(v));w[e[c==1]]=1
+    for _ in range(3):  # the rows above follow the edge less and less
+        s=w.copy();np.maximum.at(s,f.ravel(),np.repeat(w[f].max(1)*.7,3));w=s
+    for _ in range(40):v=soften(soften(v,f,w,1),f,-1.04*w,1)
+    return v
 def hat_of(root,J,i,tint):
     """The knitted hat of a scan in the frame of its head, and its picture."""
     v,t,f,ft,p=load(root,i);h=np.array(J[i]);o=(h[7]+h[8])/2;fw=h[0]-o;ex=h[7]-h[8];v=(v-o)@frame(ex,np.cross(fw,ex))
@@ -64,6 +84,7 @@ def hat_of(root,J,i,tint):
     hold=tidy(f,(c[:,1]>-.03)&(np.hypot(c[:,0],c[:,2])<.17)&(np.abs(tone(q)-tone(top)).sum(1)<.11),4);f,ft=f[hold],ft[hold]
     _,l=connected_components(sparse.coo_matrix((np.ones(len(f)*2),(np.r_[f[:,0],f[:,1]],np.r_[f[:,1],f[:,2]])),(len(v),)*2),directed=False)
     hold=l[f[:,0]]==np.bincount(l[f[:,0]]).argmax();f,ft=f[hold],ft[hold]
+    v=hem(v,f)
     grain=p.mean(-1,keepdims=True)/max(top.mean(),1);return v,t,f,ft,np.clip(grain*tint,0,255).astype(np.uint8) if tint else p
 # What the made-up winter people wear on the head and round the neck.
 WOOL=dict(navy=None,grey=(74,76,80),black=(38,39,43),wine=(104,34,46),green=(52,68,58),sand=(150,132,108))
@@ -103,7 +124,7 @@ def rehead(root,J,coat,face,hat=None):
     V=np.array(V);VT=np.array(VT);F=np.array(NF);FT=np.array(NT);side=(V-m)@n;nv=len(V)
     twin=np.where(np.abs(side)<1e-9,np.arange(nv),np.arange(nv)+nv);V=np.r_[V,V-2*side[:,None]*n];F=np.r_[F,twin[F][:,::-1]];FT=np.r_[FT,FT[:,::-1]]
     # fur and the cut edge of a hood come out of the scanner as shards
-    V=soften(V,F,np.clip((V[:,1]-(ms[1]-.01))/.05,0,1),14)
+    V=soften(V,F,np.clip((V[:,1]-(ms[1]-.01))/.05,0,1),34)
     ref=lambda x:x-2*((x-m)@n)*n
     for a in range(11,33,2):j[a+1]=ref(j[a])
     ms=(j[11]+j[12])/2
@@ -329,7 +350,9 @@ def run(root,J,out,i,looks,size=1024):
         own_=W[:,bones.index(O)]+W[:,bones.index('ball_'+s)]>.6;plate|=(own_&(gap<.014))[F].all(1);sole[own_]=np.minimum(sole[own_],gap[own_]);rot=Q_@turn;f_=np.clip(I[O][1]/h_,.8,1.15);at=I[O].copy();at[1]=h_*f_
         ease(O,rot,at,st(rot.T@np.array([0,1.,0]),f_));F4['ball_'+s]=np.linalg.inv(G['ball_'+s])@G[O]@F4[O]
         # the scanner stage clings round the sole: what sticks out beyond the shoe above it is drawn in
-        axes=(Q_@turn)[[0,2]];flat=(V-P[O])@axes.T*scale;edge=np.where(own_&(gap<.016))[0];hull=ConvexHull(flat[own_&(gap>.016)&(gap<.09)]).equations;z=flat[edge]
+        axes=(Q_@turn)[[0,2]];flat=(V-P[O])@axes.T*scale
+        flat=blunt(flat,F[(own_&(gap<.09))[F].all(1)],np.flatnonzero(own_&(gap<.05)));V+=(flat-(V-P[O])@axes.T*scale)@axes/scale
+        edge=np.where(own_&(gap<.016))[0];hull=ConvexHull(flat[own_&(gap>.016)&(gap<.09)]).equations;z=flat[edge]
         for _ in range(6):
             d=z@hull[:,:2].T+hull[:,2];w=d.argmax(1);z=z-np.maximum(d.max(1)-.005,0)[:,None]*hull[w,:2]
         V[edge]+=(z-flat[edge])@axes/scale
@@ -464,7 +487,10 @@ def run(root,J,out,i,looks,size=1024):
     if coat:  # a jacket is told by its sleeves, a scarf or long hair may cover the chest
         cloth=tone(np.where(share('upperarm_l','upperarm_r','lowerarm_l','lowerarm_r')>.9)[0],1);marks=np.array([lab(cloth),lab(denim),lab(skin_),lab(skin_)*[.35,1,1],*([lab(crown)] if 'capped' not in looks and np.abs(lab(crown)-lab(cloth)).sum()>60 else [])])
     part=lambda *k:sum(W[:,bones.index(x)] for x in k);shoe=lab(tone(np.where(share('ball_l','ball_r')>.6)[0],1));apart=((shoe-lab(denim))**2).sum()>30**2;limbs=np.stack([hands,part('thigh_l','thigh_r','calf_l','calf_r'),part('foot_l','foot_r','ball_l','ball_r')],1)
+    # the back of a hand: the bright and least red part of it. The face is sampled beside the mouth and is pinker
+    hands_=tone(np.where(hands[F].mean(1)>.9)[0]);hands_=hands_[hands_.mean(1)>np.median(hands_.mean(1))];hand_=np.median(hands_[np.argsort(hands_[:,0]/(hands_[:,1]+4))[:max(len(hands_)//2,1)]],0) if len(hands_) else skin_
     sleeve_=share('upperarm_l','upperarm_r','lowerarm_l','lowerarm_r')>.5
+    hood_=(at_<wool[0])&(V[F].mean(1)[:,1]>(P['upperarm_l'][1]+P['upperarm_r'][1])/2-.06/scale)&~sleeve_
     big=size*2;cut=np.full((big,big),255,np.float32);img=np.zeros((big,big,3),np.float32);cov=np.zeros((big,big),bool)
     vs=[];uvs=[];fs=[];base=0;stain=np.zeros((big,big),bool);facing_=np.cross(V[F[:,1]]-V[F[:,0]],V[F[:,2]]-V[F[:,0]]);facing_/=np.linalg.norm(facing_,axis=1)[:,None]+1e-12
     below_=leg_&(V[F].mean(1)[:,1]<(P['thigh_l'][1]+P['thigh_r'][1])/2-.07/scale)
@@ -504,17 +530,22 @@ def run(root,J,out,i,looks,size=1024):
                 k=1+np.clip(strand[[0,1,2],rise]@[.13,.11,.09],-.34,.34);m_=px_.mean(1)/max(lock.mean(),1);flat_=np.where(m_>0,np.maximum(m_,.02)**-.45,1);hw=np.clip(fur[F[face]].mean()*1.2,0,1)*(near_(px_)<.8*((lab(px_)-lab(face_))**2*[.5,1,1]).sum(-1))
                 # the lamps above bleach the crown past any likeness to hair: there the place decides, and the hue keeps a ribbon out
                 hue=(((px_/(px_.mean(1,keepdims=True)+12)-lock/(lock.mean()+12)))**2).sum(1)<.35**2;top=np.clip(np.maximum((at[:,1]-np.interp(at[:,2],[0,.06],[.045,.1]))/.03,(.0-at[:,2])/.03),0,1)*hue*(fur[F[face]].mean()>.3)
-                hw=np.maximum(hw,top);flat_=np.where(m_>1,m_**-(.45+.4*hw),flat_);k=1+(k-1)*(1+.5*top)
+                hw=np.maximum(hw,top);flat_=np.where(m_>1,m_**-(.45+.4*hw),flat_);k=1+(k-1)*(1+.5*top)*np.clip((np.hypot(at[:,0],at[:,2]+.02)-.012)/.05,0,1)  # threads meet at the crown and would draw a star there
                 px_=px_*(1+hw*(np.clip(flat_,.2,1.7)*k-1))[:,None];px_=px_*(1-.5*top[:,None])+.5*top[:,None]*lock*(px_.mean(1,keepdims=True)/max(lock.mean(),1))
             fork=fork_v[F[face]].mean()
             if fork>0:px_=px_*(1-fork)+fork*denim*(1+.25*np.clip(px_.mean(1,keepdims=True)/denim.mean()-1,-.4,.2))
             if fist.any() and 'gloves' not in looks:  # a palm flushed by the scanner's lamps against the face
                 raw=np.clip(px_[:,0]-px_[:,1]-1.1*(skin_[0]-skin_[1]),0,None)*(fist&(px_[:,0]>px_[:,2]*1.15));px_=px_+raw[:,None]*[-.6,.3,.3]
+                # the scanner saw a closed fist: the shade inside it is red and would look like blood on an open palm
+                lit=px_.mean(1)/hand_.mean();redder=px_[:,0]/(px_[:,1]+4)/(hand_[0]/(hand_[1]+4))-1;shade=np.maximum(np.clip((.9-lit)/.35,0,1),np.clip((redder-.05)/.1,0,1))*(fist&(redder>-.1)&(px_[:,0]>px_[:,2]*1.1))
+                px_=px_+(.92*shade)[:,None]*(hand_*(.55+.42*np.clip(lit,0,1.05))[:,None]-px_)
             if 'gloves' in looks:px_=np.where(fist[:,None],px_.mean(1,keepdims=True)*.2+np.array([20.,20,22]),px_)
             if 'black' in looks:px_=np.where(((leg|foot)&(px_.max(1)>np.median(denim)+30))[:,None],denim,px_)
             if 'boots' in looks:foot=foot|leg&low_[face]&(((lab(px_)-lab(skin_))**2*[.2,1,1]).sum(1)<((lab(px_)-lab(denim))**2*[.2,1,1]).sum(1)*.7)  # no bare ankle in the snow
             if 'boots' in looks:px_=np.where(foot[:,None],px_.mean(1,keepdims=True)*.3+np.array([16.,14,13]),px_)
             if (sole[F[face]]<.014).all() and facing_[face,1]<-.5:px_=px_*.15+np.array([34.,32,30])  # stage paint on the sole
+            if hood_[face]:  # the hair that hung into the hood coloured it, and no dye may stop at the edge of a stain
+                worn=px_.mean(1,keepdims=True)/max(cloth.mean(),1);px_=cloth*np.clip(worn,.3,1.5)
             if coat and wrist[face]:  # the other hand left its colour where it touched the coat
                 bare=(px_[:,0]>px_[:,2]*1.5)&(((lab(px_)-lab(skin_))**2).sum(1)<((lab(px_)-lab(cloth))**2).sum(1)*.8);stain[iy[ok][bare],ix[ok][bare]]=True
             if hat_[face]:tag=60.
@@ -532,6 +563,7 @@ def run(root,J,out,i,looks,size=1024):
                 tag=60+195*np.clip((edge-.6+.1*comb)/.8+np.clip(.35-inside,0,2),0,1)
                 if nape_[face]:tag=np.where((y_<-.03)&(away[:,2]<away[:,0]),255.,tag)
                 if lone_[face]:tag=255.
+            elif hood_[face]:tag=60.
             elif coat and not fd[face] and (sleeve_[face] or 'short' in looks and not fh_[face] and not low_[face] and not leg_[face]):tag=60.  # no shade or light on a sleeve makes it anything else
             elif coat and not fh_[face] and not low_[face] and not fd[face]:
                 tag=np.where((((lab(px_)[:,None]-marks)**2).sum(2)).argmin(1)==0,60.,255.)
@@ -540,6 +572,8 @@ def run(root,J,out,i,looks,size=1024):
                 away=((lab(px_)[:,None]-marks)**2).sum(2);tag=np.where(away.argmin(1)==0,60.,255.) if not trunk_[face] else np.where(away[:,2]<away[:,0]*.4,255.,60.)
             if dye and not grey and trunk_[face] and not hat_[face]:tag=np.where((near_(px_)<40**2)&(near_(px_)<((lab(px_)-marks[0])**2*[.5,1,1]).sum(1)),255.,tag)
             if fur[F[face]].max()>.3 and not grey and not hat_.any():tag=255.
+            # hair that keeps its colour has a tag of its own: the game frays its outline
+            if not grey and not hat_[face] and not hood_[face] and not scarf_[face] and fur[F[face]].max()>.3:tag=np.where(hw>.5,235.,tag)
             if coat:tag=np.where((fist if 'gloves' in looks else False)|(foot if 'boots' in looks else False),255.,np.where(fd[face]&~fist,60.,tag) if 'gloves' in looks else tag)
             img[iy[ok],ix[ok]]=px_;cut[iy[ok],ix[ok]]=tag;cov[iy[core],ix[core]]=True
         vs.append(uq[vm]);uvs.append(px/big);fs.append(idx+base);base+=len(vm)

@@ -1,3 +1,5 @@
+import {insideShell} from './appShell.ts'
+
 const scopeKey='zp-wix-player'
 // The account this browser used last. A new tab starts under it, because finding
 // the Wix login only while the city loads would reload the page half way.
@@ -30,9 +32,9 @@ export function rememberMember(member:string|null){
 
 declare const __ZP_WIX_ACCOUNT__:boolean
 declare const __ZP_WIX_HOSTED__:boolean
-export const hostedAccounts=typeof __ZP_WIX_HOSTED__!=='undefined'&&__ZP_WIX_HOSTED__
+export const hostedAccounts=typeof __ZP_WIX_HOSTED__!=='undefined'&&__ZP_WIX_HOSTED__&&!insideShell()
 export const accountPath=hostedAccounts?'/api/zp/account':'/zp/__account'
-export const accountsEnabled=typeof __ZP_WIX_ACCOUNT__!=='undefined'&&__ZP_WIX_ACCOUNT__
+export const accountsEnabled=typeof __ZP_WIX_ACCOUNT__!=='undefined'&&__ZP_WIX_ACCOUNT__&&!insideShell()
 export const saveScope=accountsEnabled?sessionScope():null
 
 export function nextSaveScope(member:string|null){

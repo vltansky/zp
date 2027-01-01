@@ -10,7 +10,7 @@ const game=await freshStandalone()
 const sha256=createHash('sha256').update(await readFile(game)).digest('hex')
 await mkdir(new URL('../dist/validation/',import.meta.url),{recursive:true})
 await withBrowser(async browser=>{
- const {page,errors}=await openGame(browser,{file:game,query:'qa',offline:true,viewport:{width:1280,height:800},console:true,frames:false})
+ const {page,errors}=await openGame(browser,{file:game,query:'qa',offline:true,viewport:{width:1280,height:800},console:true,noRaster:true})
  const settle=async()=>{
    const frame=await page.evaluate(()=>window.sim?.stats.frames??0)
    await page.waitForFunction(f=>window.sim?.stats.frames>f+6&&!sim.district.queue.length,frame)

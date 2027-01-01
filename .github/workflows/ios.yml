@@ -1,0 +1,113 @@
+name: iOS app
+
+# Builds ios/ on a Mac. A push only checks the build. A manual run with "upload" signs the
+# app and sends it to App Store Connect (docs/ios.md lists the four secrets it needs).
+on:
+  push:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Sign and upload to App Store Connect
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PROJECT: ios/Zaporizhzhia.xcodeproj
+
+jobs:
+  simulator:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {device: iPhone 17 Pro Max, name: iphone}
+          - {device: iPad Pro 13, name: ipad}
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: ios
+          persist-credentials: false
+      - name: Build for the simulator
+        run: xcodebuild -project "$PROJECT" -scheme Zaporizhzhia -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet build
+      - name: Open the game
+        run: |
+          mkdir shots
+          shot() {
+            id=$(xcrun simctl list devices available -j | python3 -c "import json,sys;print(next(d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if d['name'].startswith('$1')))")
+            xcrun simctl bootstatus "$id" -b >/dev/null
+            xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/Zaporizhzhia.app
+            # The test address keeps this visit out of the player statistics.
+            xcrun simctl launch "$id" com.vltansky.zp -ZPStartURL 'https://www.vltansky.com/zp/?telemetry=automation'
+            sleep 20; xcrun simctl io "$id" screenshot "shots/$2-start.png"
+            # A place in the address skips the start screen, and ?qa stays out of the shared city.
+            xcrun simctl launch --terminate-running-process "$id" com.vltansky.zp -ZPStartURL 'https://www.vltansky.com/zp/?qa&telemetry=automation#festival'
+            sleep 90; xcrun simctl io "$id" screenshot "shots/$2-city.png"
+            xcrun simctl launch --terminate-running-process "$id" com.vltansky.zp -ZPStartURL 'https://www.vltansky.com/zp/?qa&telemetry=automation&graphics=low#festival'
+            sleep 90; xcrun simctl io "$id" screenshot "shots/$2-city-light.png"
+            # The same page in Safari tells a limit of the simulator from a fault of the app.
+            xcrun simctl openurl "$id" 'https://www.vltansky.com/zp/?qa&telemetry=automation#festival'
+            sleep 90; xcrun simctl io "$id" screenshot "shots/$2-safari.png"
+            # The app must still be running, not only have started.
+            xcrun simctl spawn "$id" launchctl list | grep com.vltansky.zp
+            xcrun simctl shutdown "$id"
+          }
+          shot '${{ matrix.device }}' ${{ matrix.name }}
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ios-${{ matrix.name }}
+          path: shots
+
+  build:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: ios
+          persist-credentials: false
+      - run: xcodebuild -version
+      - name: Archive for real devices, unsigned
+        run: |
+          xcodebuild -project "$PROJECT" -scheme Zaporizhzhia -configuration Release -destination 'generic/platform=iOS' -archivePath build/Zaporizhzhia.xcarchive CODE_SIGNING_ALLOWED=NO -quiet archive
+          ditto -c -k --keepParent build/Zaporizhzhia.xcarchive Zaporizhzhia-unsigned.xcarchive.zip
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ios
+          path: Zaporizhzhia-unsigned.xcarchive.zip
+
+  upload:
+    if: github.event_name == 'workflow_dispatch' && inputs.upload && github.ref == 'refs/heads/main'
+    needs: [simulator, build]
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: ios
+          persist-credentials: false
+      - name: Sign and upload
+        env:
+          KEY: ${{ secrets.ASC_KEY_P8 }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for name in KEY KEY_ID ISSUER TEAM; do [ -n "${!name}" ] || { echo "Missing secret for $name, see docs/ios.md"; exit 1; }; done
+          key="$RUNNER_TEMP/asc.p8"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s\n' "$KEY" > "$key")
+          auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
+          # Every upload needs a build number of its own.
+          xcodebuild -project "$PROJECT" -scheme Zaporizhzhia -configuration Release -destination 'generic/platform=iOS' -archivePath build/Zaporizhzhia.xcarchive "${auth[@]}" DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" -quiet archive
+          xcodebuild -exportArchive -archivePath build/Zaporizhzhia.xcarchive -exportOptionsPlist ios/ExportOptions.plist -exportPath build/export "${auth[@]}"

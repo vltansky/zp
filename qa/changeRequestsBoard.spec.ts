@@ -69,7 +69,7 @@ test('board serves HTML, strips base64 from list, serves media and patches Wix C
   try{
     const html=await (await fetch(srv.base+'/')).text()
     assert.match(html,/Заметки игроков/)
-    assert.equal(html.includes('SECRET_KEY'),false,'never expose WIX_API_KEY to the browser')
+    assert.equal(html.includes('SECRET_KEY'),false,'never expose ZP_NOTES_TOKEN to the browser')
 
     const list=await (await fetch(srv.base+'/api/requests')).json()
     assert.equal(list.ok,true)

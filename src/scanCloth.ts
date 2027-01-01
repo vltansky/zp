@@ -1,14 +1,20 @@
 import type * as T from 'three'
+import {scanFace,type Living,type ScanFace} from './scanFace.ts'
 import {winter} from './season.ts'
 import {snowPowder} from './snowCover.ts'
 
-export type ClothMeans={shirtMean:number;hairMean:number;legsMean:number}
+// People draw after the sunflecks on the ground (.5 in sunflecks.ts), which would light
+// their shoes as paving. Kept here: sunflecks.ts needs a page to load, tests have none.
+export const overFlecks=1
+
+export type ClothMeans={shirtMean:number;hairMean:number;legsMean:number;face:ScanFace}
 /** Colour and strength of each dye: shirt or coat, hair or hat, trousers. */
 export type Dyes=Record<'shirtDye'|'hairDye'|'legsDye',T.Vector4>
 
 // Dye and snow of a scanned body. The crowd sends its dyes per instance, a
 // player has a material of their own and sends them as uniforms.
-export function scanCloth(s:T.WebGLProgramParametersWithUniforms,means:ClothMeans,own?:Dyes){
+export function scanCloth(s:T.WebGLProgramParametersWithUniforms,means:ClothMeans,own?:Dyes,living?:Living){
+  scanFace(s,means.face,living)
   for(const key of ['shirtMean','hairMean','legsMean'] as const)s.uniforms[key]={value:means[key]}
   if(own)for(const key of ['shirtDye','hairDye','legsDye'] as const)s.uniforms[key]={value:own[key]}
   const dyes=`${own?'uniform':'flat varying'} vec4 shirtDye,hairDye,legsDye;
@@ -18,7 +24,7 @@ export function scanCloth(s:T.WebGLProgramParametersWithUniforms,means:ClothMean
   `
   // The spare halves of the slope and the gaze carry the colour of the trousers.
   s.vertexShader=(own?'':'attribute vec4 dye;\nattribute vec4 crown;\n')+dyes+s.vertexShader.replace('#include <skinning_vertex>',`
-    vec3 bound=${own?'(bindMatrix*vec4(transformed,1.)).xyz':'transformed'};
+    vec3 bound=${own?'(bindMatrix*vec4(position,1.)).xyz':'position/8000.'};
     #include <skinning_vertex>
     ${own?'':'shirtDye=dye;hairDye=crown;legsDye=vec4(walkSlope.zw,gaze.zw);'}
     dusted=fract(dot(shirtDye.rgb+hairDye.rgb*3.+legsDye.rgb*7.,vec3(91.7,53.1,37.9)));
@@ -39,6 +45,8 @@ export function scanCloth(s:T.WebGLProgramParametersWithUniforms,means:ClothMean
     }
   `+s.fragmentShader.replace('#include <map_fragment>',`
     #include <map_fragment>
+    float tag=diffuseColor.a,close=1.-smoothstep(3.,6.,length(vViewPosition));
+    if(onBody.x>.5&&settled.z>.05)diffuseColor.rgb=livingEyes(diffuseColor.rgb,settled.xyz);
     float half_=onBody.y>.5?clamp(1.-abs(diffuseColor.a-.588)/.17,0.,1.):0.;
     float marked=smoothstep(.85,.4,diffuseColor.a)*(1.-half_),value=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
     diffuseColor.rgb=onBody.x>${winter?.5:.14}
@@ -52,6 +60,24 @@ export function scanCloth(s:T.WebGLProgramParametersWithUniforms,means:ClothMean
       diffuseColor.rgb=mix(diffuseColor.rgb,${snowPowder},snowRule.x*.62*smoothstep(.92-.68*lies,1.38-.68*lies,grain+.16));
     }`:''}
     diffuseColor.a=1.;
+  `).replace('#include <roughnessmap_fragment>',`
+    #include <roughnessmap_fragment>
+    // Skin has a little oil on it and an eye is wet; cloth is neither.
+    float skin=onBody.x>.5?smoothstep(.95,.99,tag):0.;
+    roughnessFactor=mix(mix(roughnessFactor,.58,skin),.16,wetEye);
+  `).replace('#include <normal_fragment_maps>',`
+    #include <normal_fragment_maps>
+    if(close>0.&&wetEye<.5){
+      // The photograph is the only record of the weave, the seams and the
+      // strands: what is darker lies deeper. A lid hides the eye in it.
+      vec2 ux=dFdx(vMapUv),uy=dFdy(vMapUv);
+      vec3 grey=vec3(.2126,.7152,.0722),px=dFdx(-vViewPosition),py=dFdy(-vViewPosition);
+      float deep=mix(.0055,.0012,skin)*(1.-lidded)*close*smoothstep(.1,.45,abs(dot(normal,normalize(vViewPosition)))),here=sqrt(dot(texture2D(map,vMapUv).rgb,grey));
+      vec2 rises=deep*(vec2(sqrt(dot(texture2D(map,vMapUv+ux).rgb,grey)),sqrt(dot(texture2D(map,vMapUv+uy).rgb,grey)))-here);
+      vec3 r1=cross(py,normal),r2=cross(normal,px);
+      float det=dot(px,r1)*faceDirection;
+      normal=normalize(abs(det)*normal-sign(det)*(rises.x*r1+rises.y*r2));
+    }
   `).replace('#include <lights_physical_fragment>',`
     #include <lights_physical_fragment>
     // Black wool and hair swallow the sky's reflection between their threads;

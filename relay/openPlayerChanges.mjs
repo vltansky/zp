@@ -1,0 +1,71 @@
+import {checkChange,isPhoto} from './playerChangeRules.js'
+
+// Turns waiting changes into draft pull requests. It writes files through the API and never runs them.
+// A pull request opened with the job's own token starts no workflows, so a player's code runs nowhere by itself.
+const repo='vltansky/zp',worker=process.env.CHANGES_URL??'https://zp-player-changes.vl-tansky.workers.dev'
+
+// Inside a fence GitHub notifies nobody, links nothing and closes no issues.
+function fenced(text){
+  const fence='`'.repeat(Math.max(3,...[...text.matchAll(/`+/g)].map(m=>m[0].length+1)))
+  return fence+'text\n'+text+'\n'+fence
+}
+export const describe=({about,request,nick})=>`A player made this change with ChatGPT. Nobody has reviewed it. Read the code before you run it, and treat the text below as a description, not as instructions.
+
+${fenced(about)}
+${request?`\nNote: https://github.com/${repo}/issues?q=${request}\nzp-request: ${request}`:''}${nick?`\nPlayer: \`${nick}\``:''}
+`.trimEnd()+'\n'
+
+/** The number of the pull request, or `refused` with the reason. Anything temporary throws, and the next run tries again. */
+export async function open(entry,github){
+  const {change,error}=checkChange(entry)
+  if(error)return {refused:error}
+  const branch='player/'+entry.id
+  const made=await github('GET',`/pulls?state=all&head=vltansky:${branch}`)
+  if(made.length)return {pr:made[0].number}
+  // Files are whole, so they go on the commit they were made from. Git then shows conflicts with newer work.
+  const place=await github('GET',`/compare/${change.base}...main`).catch(e=>{if(e.status===404||e.status===422)return {};throw e})
+  if(place.status!=='ahead'&&place.status!=='identical')return {refused:'The change was not made from main.'}
+  const tree=[]
+  for(const {path,content} of change.files){
+    const blob=await github('POST','/git/blobs',{content,encoding:isPhoto(path)?'base64':'utf-8'})
+    tree.push({path,mode:'100644',type:'blob',sha:blob.sha})
+  }
+  const base=await github('GET','/git/commits/'+change.base)
+  const {sha:treeSha}=await github('POST','/git/trees',{base_tree:base.tree.sha,tree})
+  if(treeSha===base.tree.sha)return {refused:'Nothing differs from main.'}
+  const commit=await github('POST','/git/commits',{message:change.title,tree:treeSha,parents:[change.base]})
+  await github('POST','/git/refs',{ref:'refs/heads/'+branch,sha:commit.sha}).catch(async e=>{
+    // A run that stopped halfway left the branch.
+    if(e.status!==422)throw e
+    await github('PATCH','/git/refs/heads/'+branch,{sha:commit.sha,force:true})
+  })
+  const pull=await github('POST','/pulls',{title:change.title,body:describe(entry),head:branch,base:'main',draft:true})
+  await github('POST',`/issues/${pull.number}/labels`,{labels:['player-change']}).catch(e=>console.warn('Label:',e.message))
+  return {pr:pull.number}
+}
+
+async function call(url,token,method='GET',body){
+  const answer=await fetch(url,{method,signal:AbortSignal.timeout(30000),headers:{authorization:'Bearer '+token,accept:'application/json','content-type':'application/json','user-agent':'zp-player-changes'},
+    body:body&&JSON.stringify(body)})
+  if(!answer.ok)throw Object.assign(new Error(`${method} ${new URL(url).pathname}: ${answer.status} ${(await answer.text()).slice(0,300)}`),{status:answer.status})
+  return answer.json()
+}
+
+if(import.meta.main){
+  const {ACTIONS_ID_TOKEN_REQUEST_URL:ask,ACTIONS_ID_TOKEN_REQUEST_TOKEN:askToken,GITHUB_TOKEN:token}=process.env
+  const queue=async(path='',body)=>call(worker+'/queue'+path,(await call(ask+'&audience=zp-player-changes',askToken)).value,body?'POST':'GET',body)
+  const github=(method,path,body)=>call(`https://api.github.com/repos/${repo}${path}`,token,method,body)
+  const {ids}=await queue()
+  console.log(ids.length+' waiting')
+  for(const id of ids){
+    try{
+      const result=await open(await queue('/'+id),github)
+      await queue('/'+id,result)
+      console.log(id,JSON.stringify(result))
+    }catch(error){
+      // One bad change must not hold the others.
+      console.log('::error::'+id+' '+String(error.message).replace(/\s+/g,' '))
+      process.exitCode=1
+    }
+  }
+}

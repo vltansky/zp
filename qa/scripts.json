@@ -22,6 +22,8 @@
  "tools": [
   "arrivalPosters",
   "baseline",
+  "ci",
+  "ciShard",
   "city",
   "evidence",
   "gapCensus",
@@ -87,6 +89,7 @@
     "{out}"
    ]
   },
+  "aiContribute": {},
   "arrival": {},
   "arrivalSetup": {},
   "repeatStart": {
@@ -114,8 +117,37 @@
    ]
   },
   "bazaars": {},
-  "benches": {},
-  "bond": {},
+  "benches": {
+   "sweep": true,
+   "owners": [
+    "src/bench",
+    "src/street.ts",
+    "src/yard149Plan.ts",
+    "src/places/scenery/rememberedYards.ts",
+    "src/institutePlan.ts",
+    "data/city.json"
+   ]
+  },
+  "bond": {
+   "sweep": true,
+   "owners": [
+    "src/bond",
+    "src/buildings.ts",
+    "src/buildingStyle.ts",
+    "src/buildingBuffers.ts",
+    "src/facadeWalls.ts",
+    "src/groundCoats.ts",
+    "src/blockFittings.ts",
+    "src/apartment",
+    "src/housing",
+    "src/sobornyi190.ts",
+    "src/clockWing.ts",
+    "src/avenueHeritage.ts",
+    "src/courtyardArch",
+    "src/masonry.ts",
+    "src/wallMaps.ts"
+   ]
+  },
   "bounceCost": {
    "timing": true
   },
@@ -429,7 +461,16 @@
     "src/retail.ts",
     "src/retailMarks.ts",
     "src/storefronts.ts",
-    "src/shop",
+    "src/shopAtlas.ts",
+    "src/shopBoard",
+    "src/shopContacts.ts",
+    "src/shopGlass.ts",
+    "src/shopGoods.ts",
+    "src/shopHours.ts",
+    "src/shopPrints.ts",
+    "src/shopRows.ts",
+    "src/shopTime.ts",
+    "src/shopTrim.ts",
     "src/eraShops.ts",
     "src/panoramaShops.ts",
     "src/poliakShops.ts"
@@ -612,6 +653,7 @@
   "reconnectGap": {
    "manual": "needs wrangler (npx wrangler@4.59.2) for the local relay; two players, about 2 minutes"
   },
-  "lateTraffic": {}
+  "lateTraffic": {},
+  "loginRecovery": {}
  }
 }

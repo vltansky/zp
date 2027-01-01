@@ -17,16 +17,173 @@ WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR AND ${slot('zp_open','traffic
 const open=field=>slot('zp_open',field),play=field=>slot('zp_play',field),fault=field=>slot('zp_fault',field)
 // Loads held back in a reload loop arrive as a number on the next open.
 const opens=`sumIf(${rows}*(1+${open('repeats')}),${is('zp_open')})`
-const city=count(`${is('zp_ready')} AND ${slot('zp_ready','stage')}='city'`)
+const city=count(is('zp_ready'))
 const played=`sumIf(${rows}*${play('seconds')},${is('zp_play')})`
 const lost=count(`${is('zp_fault')} AND ${fault('issue')}='webgl'`)
+const step=name=>`(${is('zp_stage')} AND ${slot('zp_stage','stage')}='lobby-${name}')`
 // A new room id means the relay itself restarted, not one player's network. Other
 // reconnects get weight 0 below so they cannot skew the recovery time.
 const back=field=>slot('zp_reconnect',field)
 const restarted=`${is('zp_reconnect')} AND ${back('room_changed')}=1`
 const weighed=field=>`quantileExactWeighted(0.5)(${field},${rows})`
 
+// Checkpoints are cumulative. Group by run without selecting its identifier,
+// then count observed runs locally. Sample weights can't reconstruct unique runs.
+const voice=field=>slot('zp_voice',field)
+const stages=['shown','hint','listening','attempt','granted','ready','sent','forwarded','received','played','exchange','mutes','reports','off']
+export function voiceSummary(rows){
+  if(rows.length>=10000)throw Error('Voice query reached 10,000 runs. Choose a shorter --hours interval.')
+  const groups=new Map()
+  for(const row of rows){
+    const key=row.device+' '+row.build
+    if(!groups.has(key))groups.set(key,{device:row.device,build:row.build,runs:0,nearby:0,two_way:0,sampled:0,
+      ...Object.fromEntries(stages.map(field=>[field,0]))})
+    const summary=groups.get(key)
+    summary.runs++
+    if(Number(row.sampling)>1)summary.sampled++
+    for(const field of stages)if(Number(row['v_'+field])>0)summary[field]++
+    if(Number(row.near_s)>=10){
+      summary.nearby++
+      if(Number(row.v_exchange)>0)summary.two_way++
+    }
+  }
+  return [...groups.values()].map(g=>({...g,two_way_pct:g.nearby?+(100*g.two_way/g.nearby).toFixed(1):null}))
+}
+
+// Days are counted in Israel time (UTC+2 in winter), as day numbers since 1970-01-01.
+const israel=7200
+const dayNumber=t=>Math.floor((t+israel*1000)/86400000)
+const dayName=d=>new Date(d*86400000).toISOString().slice(0,10)
+const pct=(a,b)=>b?+(100*a/b).toFixed(1):null
+
+// One row per visitor (or account) and Israel day on which it reached the city. A cohort is
+// keyed by the first day it was seen in the period, so ask for a period that starts at the data start.
+export function retentionSummary(rows,today=dayNumber(Date.now())){
+  const seen=new Map()
+  for(const row of rows){
+    const id=row.who
+    if(!id)continue
+    if(!seen.has(id))seen.set(id,{days:new Set(),device:row.device})
+    seen.get(id).days.add(Number(row.day))
+  }
+  const cohorts=new Map()
+  for(const {days,device} of seen.values()){
+    const first=Math.min(...days)
+    for(const key of [device,'all']){
+      const k=first+' '+key
+      if(!cohorts.has(k))cohorts.set(k,{first,day:dayName(first),device:key,visitors:0,back_d1:0,back_d7:0})
+      const c=cohorts.get(k)
+      c.visitors++
+      if(days.has(first+1))c.back_d1++
+      if(days.has(first+7))c.back_d7++
+    }
+  }
+  return [...cohorts.values()].sort((a,b)=>a.day.localeCompare(b.day)||a.device.localeCompare(b.device)).map(c=>{
+    // A return is only known once the whole later day is over.
+    const d1=today>c.first+1,d7=today>c.first+7
+    return {cohort:c.day,device:c.device,visitors:c.visitors,
+      back_d1:d1?c.back_d1:null,d1_pct:d1?pct(c.back_d1,c.visitors):null,
+      back_d7:d7?c.back_d7:null,d7_pct:d7?pct(c.back_d7,c.visitors):null}
+  })
+}
+
+export function playersSummary(rows){
+  if(rows.length>=10000)throw Error('Players query reached 10,000 rows. Choose a shorter --hours interval.')
+  const accounts=new Map()
+  for(const row of rows){
+    if(!row.account)continue
+    const a=accounts.get(row.account)??{account:row.account,seconds:0,days:new Set(),devices:new Set(),browsers:0,last:''}
+    a.seconds+=Number(row.seconds)
+    a.days.add(Number(row.day))
+    a.devices.add(row.device+'/'+row.os)
+    a.browsers=Math.max(a.browsers,Number(row.browsers))
+    if(String(row.last)>a.last)a.last=String(row.last)
+    accounts.set(row.account,a)
+  }
+  return [...accounts.values()].sort((a,b)=>b.seconds-a.seconds).slice(0,50).map(a=>({
+    account:a.account,minutes:+(a.seconds/60).toFixed(1),days_active:a.days.size,
+    first_day:dayName(Math.min(...a.days)),last_seen:a.last,devices:[...a.devices].join(' '),browsers:a.browsers}))
+}
+
+export function matchSummary(rows){
+  const matches=new Map()
+  for(const row of rows){
+    const m=matches.get(row.kickoff)??{kickoff:Number(row.kickoff),rows:0,seconds:0,notice:0,marker:0,stand:0,flag:0,whistle:0,goals:0}
+    const n=Number(row.summaries)
+    m.rows+=n
+    m.seconds+=Number(row.seconds)
+    if(row.came==='notice')m.notice+=n
+    if(row.came==='marker')m.marker+=n
+    if(row.stand==='yes')m.stand+=n
+    if(row.flag==='yes')m.flag+=n
+    if(row.whistle==='yes')m.whistle+=n
+    m.goals+=Number(row.goals)
+    matches.set(row.kickoff,m)
+  }
+  return [...matches.values()].sort((a,b)=>b.kickoff-a.kickoff).map(m=>({
+    match:new Date(m.kickoff*1000+israel*1000).toISOString().slice(0,16).replace('T',' ')+' IL',
+    summaries:m.rows,minutes_avg:+(m.seconds/m.rows/60).toFixed(1),
+    notice_pct:pct(m.notice,m.rows),marker_pct:pct(m.marker,m.rows),stand_pct:pct(m.stand,m.rows),
+    flag_pct:pct(m.flag,m.rows),whistle_pct:pct(m.whistle,m.rows),goals_avg:+(m.goals/m.rows).toFixed(1)}))
+}
+
+// From a sent note to the game. A player counts once per step, on the device of the latest visit.
+// `offer` is absent in builds before 1 January 2027, 23:00 in Israel, and for voice notes, which get no offer.
+export function aiSummary(rows,pulls=[]){
+  if(rows.length>=10000)throw Error('The AI query reached 10,000 rows. Choose a shorter --hours interval.')
+  const players=new Map()
+  for(const row of rows){
+    const p=players.get(row.who)??{device:'',used:new Set()}
+    p.device=row.device
+    for(const word of String(row.used).split(' '))if(word)p.used.add(word)
+    players.set(row.who,p)
+  }
+  const went=u=>u.has('ai:chatgpt')||u.has('ai:copy')
+  const line=(device,group)=>{
+    const noted=group.filter(u=>u.has('request:sent')||u.has('request:queued')),opened=noted.filter(u=>u.has('ai:note'))
+    // Shares stand on players who saw the offer: older builds and voice notes do not lower them.
+    const offered=noted.filter(u=>u.has('ai:offer'))
+    return {device,sent_note:noted.length,offered:offered.length,opened:opened.length,opened_pct:pct(offered.filter(u=>u.has('ai:note')).length,offered.length),
+      to_chatgpt:opened.filter(went).length,chatgpt_pct:pct(offered.filter(u=>u.has('ai:note')&&went(u)).length,offered.length),
+      from_menu:group.filter(u=>u.has('ai:menu')).length,no_code:group.filter(u=>u.has('ai:nocode')).length}
+  }
+  const all=[...players.values()],devices=[...new Set(all.map(p=>p.device))].sort()
+  return [...devices.map(d=>line(d,all.filter(p=>p.device===d).map(p=>p.used))),
+    {...line('all',all.map(p=>p.used)),sampling:Math.max(1,...rows.map(r=>Number(r.sampling)||1)),pull_requests:pulls.length,landed:pulls.filter(p=>p.merged).length}]
+}
+
+/** Pull requests that players' ChatGPT made, without our own trial. They are public, so no key is needed. */
+export async function playerPulls(hours,request=fetch){
+  const since=new Date(Date.now()-hours*3600000).toISOString(),found=[]
+  for(let page=1;;page++){
+    const response=await request(`https://api.github.com/repos/vltansky/zp/issues?labels=player-change&state=all&since=${since}&per_page=100&page=${page}`,{headers:{accept:'application/vnd.github+json'}})
+    if(!response.ok)throw Error(`GitHub answered ${response.status} about players' pull requests.`)
+    const list=await response.json()
+    found.push(...list)
+    if(list.length<100)break
+  }
+  return found.filter(p=>p.pull_request&&p.number!==935&&p.created_at>=since).map(p=>({number:p.number,merged:!!p.pull_request.merged_at}))
+}
+
+const loginCount=key=>count(slot('zp_use','used')+" LIKE '% login:"+key+" %'")
+
 export const queries={
+  ai:{about:'players from a sent note to ChatGPT, a pull request and the game',sql:hours=>`SELECT timestamp, ${slot('zp_use','distinct_id')} AS who, ${slot('zp_use','device')} AS device, ${slot('zp_use','used')} AS used, ${rows} AS sampling
+${from(hours,['zp_use'])} AND (${slot('zp_use','used')} LIKE '% request:%' OR ${slot('zp_use','used')} LIKE '% ai:%')
+ORDER BY timestamp LIMIT 10000`},
+  login:{about:'Wix callback, profile, account panel and automatic recovery per visit',sql:hours=>`SELECT blob3 AS build, blob4 AS device,
+  ${loginCount('authenticated')} AS authenticated, ${loginCount('ready')} AS profile_ready,
+  ${loginCount('panel')} AS panel_opened, ${loginCount('recovered')} AS recovered,
+  ${count("blob8 IN ('wix_sign_in_return','wix_sign_in_start','wix_session')")} AS login_errors,
+  ${count("blob8='wix_profile'")} AS profile_errors
+${from(hours,['zp_use','zp_fault'])}
+GROUP BY build, device ORDER BY authenticated DESC LIMIT 100`},
+  voice:{about:'observed runs at each voice stage, by build and device',sql:hours=>`SELECT ${voice('build')} AS build, ${voice('device')} AS device,
+  max(${rows}) AS sampling, max(${voice('near_s')}) AS near_s,
+  ${stages.map(key=>'max('+voice(key)+') AS v_'+key).join(', ')}
+${from(hours,['zp_voice'])}
+GROUP BY ${voice('run')}, ${voice('build')}, ${voice('device')}
+LIMIT 10000`},
   opens:{about:'page loads and the share that reached the city, by hour, device and build',sql:hours=>`SELECT intDiv(toUInt32(timestamp),3600)*3600 AS hour, ${open('device')} AS device, ${open('build')} AS build,
   ${opens} AS opens, ${city} AS reached_city, round(100*${city}/${opens},1) AS reached_pct
 ${from(hours,['zp_open','zp_ready'])}
@@ -34,10 +191,10 @@ GROUP BY hour, device, build
 HAVING opens > 0
 ORDER BY hour DESC, opens DESC
 LIMIT 500`},
-  faults:{about:'faults by issue and detail',sql:hours=>`SELECT ${fault('issue')} AS issue, ${fault('detail')} AS detail,
+  faults:{about:'faults by issue, detail and failed file',sql:hours=>`SELECT ${fault('issue')} AS issue, ${fault('detail')} AS detail, ${fault('resource')} AS resource,
   SUM(${rows}) AS faults, count(DISTINCT ${fault('distinct_id')}) AS visitors, max(timestamp) AS last_seen
 ${from(hours,['zp_fault'])}
-GROUP BY issue, detail
+GROUP BY issue, detail, resource
 ORDER BY faults DESC
 LIMIT 100`},
   webgl:{about:'pictures taken away by the browser per 100 minutes of play, by device and system',sql:hours=>`SELECT ${play('device')} AS device, ${play('os')} AS os,
@@ -55,6 +212,20 @@ LIMIT 100`},
 ${from(hours,['zp_play'])} AND ${play('fps')} > 0 AND ${play('seconds')} > 0
 GROUP BY device, os
 ORDER BY hours_played DESC
+LIMIT 100`},
+  lobby:{about:'how far people get in the start lobby, and how long they wait for the city after the last button',sql:hours=>`SELECT device, build, sum(w) AS lobbies,
+  sum(w*place) AS picked_place, sum(w*weather) AS picked_weather, sum(if(go_ms>0,w,0)) AS pressed_go, sum(if(go_ms>0 AND ready_ms>0,w,0)) AS reached_city,
+  round(sum(if(go_ms>0 AND ready_ms>go_ms,w*(ready_ms-go_ms),0.0))/sum(if(go_ms>0 AND ready_ms>0,w,0))/1000,1) AS wait_avg_s,
+  sum(if(go_ms>0 AND ready_ms>go_ms+5000,w,0)) AS waited_over_5s, sum(w*slow) AS press_over_1s
+FROM (SELECT ${open('run')} AS run, ${open('device')} AS device, ${open('build')} AS build, max(${rows}) AS w,
+  max(if(${step('place')},1,0)) AS place, max(if(${step('weather')},1,0)) AS weather,
+  max(if(${step('go')},${open('run_ms')},0.0)) AS go_ms, max(if(${is('zp_ready')},${open('run_ms')},0.0)) AS ready_ms,
+  max(if(${step('press-1000')} OR ${step('press-3000')},1,0)) AS slow, max(if(${step('open')},1,0)) AS seen
+${from(hours,['zp_stage','zp_ready'])}
+GROUP BY run, device, build)
+WHERE seen = 1
+GROUP BY device, build
+ORDER BY lobbies DESC
 LIMIT 100`},
   loops:{about:'visitors whose page keeps reloading without reaching the city',sql:hours=>`SELECT ${open('distinct_id')} AS visitor, ${open('device')} AS device, ${open('os')} AS os, ${open('build')} AS build,
   ${opens} AS opens, ${city} AS reached_city, ${count(is('zp_fault'))} AS faults
@@ -78,6 +249,85 @@ GROUP BY minute
 HAVING disconnects >= 10
 ORDER BY minute DESC
 LIMIT 100`},
+  // Hidden and prerendered pages open without anyone looking, so visible_opens counts shown='visible' only.
+  funnel:{about:'load funnel by build and device: all and visible opens, reached the city, first move, active minute',sql:hours=>`SELECT ${open('build')} AS build, ${open('device')} AS device, ${open('os')} AS os,
+  ${opens} AS opens, sumIf(${rows}*(1+${open('repeats')}),${is('zp_open')} AND ${open('shown')}='visible') AS visible_opens,
+  ${city} AS reached_city, ${count(is('zp_first_move'))} AS first_move, ${count(is('zp_active60'))} AS active60,
+  round(100*${city}/${opens},1) AS reached_pct,
+  round(100*${city}/if(sumIf(${rows}*(1+${open('repeats')}),${is('zp_open')} AND ${open('shown')}='visible')>0,sumIf(${rows}*(1+${open('repeats')}),${is('zp_open')} AND ${open('shown')}='visible'),1.0),1) AS visible_pct,
+  round(100*${count(is('zp_first_move'))}/if(${city}>0,${city},1),1) AS moved_pct
+${from(hours,['zp_open','zp_ready','zp_first_move','zp_active60'])}
+GROUP BY build, device, os
+HAVING opens > 0
+ORDER BY opens DESC
+LIMIT 200`},
+  builds:{about:'faults per build and issue, latest fault first; compare builds with funnel for their opens',sql:hours=>`SELECT ${open('build')} AS build, ${fault('issue')} AS issue,
+  SUM(${rows}) AS faults, count(DISTINCT ${fault('distinct_id')}) AS visitors, min(timestamp) AS first_seen, max(timestamp) AS last_seen
+${from(hours,['zp_fault'])}
+GROUP BY build, issue
+ORDER BY last_seen DESC, faults DESC
+LIMIT 300`},
+  details:{about:'faults by issue, detail, failed file, stage, system and graphics chip',sql:hours=>`SELECT ${fault('issue')} AS issue, ${fault('detail')} AS detail, ${fault('resource')} AS resource,
+  ${fault('stage')} AS stage, ${fault('os')} AS os, ${fault('graphics')} AS graphics, ${fault('gpu')} AS gpu, ${fault('shown')} AS shown,
+  SUM(${rows}) AS faults, count(DISTINCT ${fault('distinct_id')}) AS visitors,
+  round(quantileExactWeighted(0.5)(${fault('run_ms')},${rows})/1000) AS since_open_s, max(timestamp) AS last_seen
+${from(hours,['zp_fault'])}
+GROUP BY issue, detail, resource, stage, os, graphics, gpu, shown
+ORDER BY issue, faults DESC
+LIMIT 300`},
+  ioswebgl:{about:'pictures lost on iOS and iPadOS, by device, graphics chip, stage and whether the page was hidden',sql:hours=>`SELECT ${fault('device')} AS device, ${fault('gpu')} AS gpu, ${fault('stage')} AS stage, ${fault('graphics')} AS graphics,
+  ${fault('shown')} AS shown, ${fault('place')} AS place, SUM(${rows}) AS losses, count(DISTINCT ${fault('distinct_id')}) AS visitors,
+  round(quantileExactWeighted(0.5)(${fault('run_ms')},${rows})/1000) AS since_open_s
+${from(hours,['zp_fault'])} AND ${fault('issue')}='webgl' AND ${fault('os')}='ios'
+GROUP BY device, gpu, stage, graphics, shown, place
+ORDER BY losses DESC
+LIMIT 100`},
+  androidfps:{about:'Android frame rate while playing, by graphics chip and picture quality',sql:hours=>`SELECT ${play('gpu')} AS gpu, ${play('device')} AS device, ${play('view')} AS view,
+  round(SUM(${rows}*${play('seconds')})/3600,1) AS hours_played,
+  ${weighed(play('fps'))} AS fps_median,
+  round(100*SUM(${rows}*${play('slow_s')})/SUM(${rows}*${play('seconds')}),1) AS slow_pct,
+  count(DISTINCT ${play('distinct_id')}) AS visitors
+${from(hours,['zp_play'])} AND ${play('os')}='android' AND ${play('fps')} > 0 AND ${play('seconds')} > 0
+GROUP BY gpu, device, view
+ORDER BY hours_played DESC
+LIMIT 100`},
+  accounts:{about:'sign-in and sign-up steps by hour, step, way, reason, build and device (needs the relay update)',sql:hours=>`SELECT intDiv(toUInt32(timestamp),3600)*3600 AS hour,
+  blob8 AS step, blob9 AS way, blob10 AS reason, blob3 AS build, blob4 AS device, blob5 AS os,
+  SUM(${rows}) AS events, count(DISTINCT blob2) AS visitors
+${from(hours,['zp_account'])}
+GROUP BY hour, step, way, reason, build, device, os
+ORDER BY hour DESC, events DESC
+LIMIT 500`},
+  accountfaults:{about:'account and sign-in faults the relay already stores, by hour, issue, detail, build and device',sql:hours=>`SELECT intDiv(toUInt32(timestamp),3600)*3600 AS hour, ${fault('issue')} AS issue, ${fault('detail')} AS detail,
+  ${fault('build')} AS build, ${fault('device')} AS device, ${fault('os')} AS os, SUM(${rows}) AS faults, count(DISTINCT ${fault('distinct_id')}) AS visitors
+${from(hours,['zp_fault'])} AND (${fault('issue')} LIKE 'wix%' OR ${fault('issue')}='account')
+GROUP BY hour, issue, detail, build, device, os
+ORDER BY hour DESC, faults DESC
+LIMIT 500`},
+  players:{about:'signed-in accounts by play time, with days active; the account key is a hash, see docs/play-metrics.md',sql:hours=>`SELECT ${play('account')} AS account, intDiv(toUInt32(timestamp)+${israel},86400) AS day,
+  ${play('device')} AS device, ${play('os')} AS os, sum(${rows}*${play('seconds')}) AS seconds,
+  count(DISTINCT ${play('distinct_id')}) AS browsers, max(timestamp) AS last
+${from(hours,['zp_play'])} AND ${play('account')} != ''
+GROUP BY account, day, device, os
+ORDER BY seconds DESC
+LIMIT 10000`},
+  retention:{about:'visitors who reached the city on each Israel day and came back the next day or seven days later, by device',sql:hours=>`SELECT SUM(${rows}) AS samples, ${slot('zp_ready','distinct_id')} AS who, intDiv(toUInt32(timestamp)+${israel},86400) AS day,
+  ${slot('zp_ready','device')} AS device
+${from(hours,['zp_ready'])}
+GROUP BY who, day, device
+LIMIT 100000`},
+  retentionaccounts:{about:'signed-in accounts that reached the city on each Israel day and came back on D+1 or D+7, by device',sql:hours=>`SELECT SUM(${rows}) AS samples, ${slot('zp_ready','account')} AS who, intDiv(toUInt32(timestamp)+${israel},86400) AS day,
+  ${slot('zp_ready','device')} AS device
+${from(hours,['zp_ready'])} AND ${slot('zp_ready','account')} != ''
+GROUP BY who, day, device
+LIMIT 100000`},
+  match:{about:'hourly match at Slavutych: attendance summaries per match, minutes watched, share led by the notice or the map',sql:hours=>`SELECT ${slot('zp_match','kickoff')} AS kickoff, ${slot('zp_match','came')} AS came, ${slot('zp_match','stand')} AS stand,
+  ${slot('zp_match','flag')} AS flag, ${slot('zp_match','whistle')} AS whistle, ${slot('zp_match','device')} AS device,
+  SUM(${rows}) AS summaries, sum(${rows}*${slot('zp_match','seconds')}) AS seconds, sum(${rows}*${slot('zp_match','goals')}) AS goals
+${from(hours,['zp_match'])} AND ${slot('zp_match','forced')} != 'yes'
+GROUP BY kickoff, came, stand, flag, whistle, device
+ORDER BY kickoff DESC
+LIMIT 5000`},
   volume:{about:'points written per event, to compare with the plan limits',sql:hours=>`SELECT index1 AS event, SUM(${rows}) AS points
 FROM ${dataset}
 WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR
@@ -98,7 +348,12 @@ export async function query(sql,{account=process.env.CLOUDFLARE_ACCOUNT_ID,token
 async function main(args){
   const flag=name=>{const at=args.indexOf(name);return at>=0&&args.splice(at,1).length>0}
   const json=flag('--json'),print=flag('--print'),at=args.indexOf('--hours')
-  const hours=at<0?24:Number(args.splice(at,2)[1])
+  const days=args.indexOf('--days')
+  if(days>=0&&at>=0)throw Error('Use either --hours or --days')
+  // Retention starts with the data, on 1 January 2027, unless a period is given.
+  const wanted=args.find(a=>a==='retention'||a==='retentionaccounts')
+  const since=Math.max(24,Math.ceil((Date.now()-Date.UTC(2026,11,31,22))/3600000))
+  const hours=at>=0?Number(args.splice(at,2)[1]):days>=0?24*Number(args.splice(days,2)[1]):wanted?since:24
   if(!Number.isInteger(hours)||hours<1)throw Error('--hours takes a whole number, for example --hours 48')
   const [name,rest]=args
   if(!name){for(const [key,{about}] of Object.entries(queries))console.log(key.padEnd(8),about);return}
@@ -112,7 +367,9 @@ async function main(args){
   if(name!=='sql'&&!Object.hasOwn(queries,name))throw Error(`No query ${name}. Ready ones: ${Object.keys(queries).join(', ')}, or use sql "SELECT ..."`)
   const sql=name==='sql'?rest:queries[name].sql(hours)
   if(print)return console.log(sql)
-  const found=await query(sql)
+  const records=await query(sql)
+  const found=name==='voice'?voiceSummary(records):name==='players'?playersSummary(records):name==='match'?matchSummary(records):name==='ai'?aiSummary(records,await playerPulls(hours)):
+    name==='retention'||name==='retentionaccounts'?retentionSummary(records):records
   if(json)return console.log(JSON.stringify(found,null,1))
   if(!found.length)return console.log('No rows.')
   console.table(found.map(row=>'hour' in row?{...row,hour:new Date(row.hour*1000).toISOString().slice(0,13)+'h'}:

@@ -1,5 +1,23 @@
+import {insideDesktopApp,insideIosApp} from './appShell.ts'
 import {clockPeriod,lagMeter,meter,usageMeter,type Send} from './telemetrySummaries.ts'
 import {delivery} from './telemetryDelivery.ts'
+
+// A stable pseudonymous key for a signed-in account, so play time and returns can be
+// summed per account across devices. It is a salted hash of the member ID: neither the
+// ID, the email nor the nickname leaves the browser. The owner maps a key back to a
+// nickname by hashing the member IDs in the account store the same way.
+// The member is read the way playerSave.ts binds a tab: the tab's account, else the last one.
+let account=''
+async function accountKeyOf(member:string){
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('zp-account:'+member.toLowerCase()))
+  return [...new Uint8Array(digest).slice(0,8)].map(b=>b.toString(16).padStart(2,'0')).join('')
+}
+function watchAccount(){
+  if(!globalThis.crypto?.subtle)return
+  let member:string|null=null
+  try{member=sessionStorage.getItem('zp-wix-player')??localStorage.getItem('zp-wix-last-player')}catch{/* Storage blocked. */}
+  if(member)accountKeyOf(member).then(value=>{account=value},()=>{})
+}
 
 type Outcome='start'|'done'|'failed'|'restart'|'quit'|'interrupted'
 
@@ -48,7 +66,7 @@ export function loadingMeter(send:Send){
   let done=false, stage='open', percent=0, began=0, starter=0
   let graphics='normal',retry=0
   const spent=new Map<string,number>()
-  let step='',mark=0,away=false,hidden=0
+  let step='',before='',mark=0,away=false,hidden=0
   let held:()=>Record<string,number>=()=>({})
   // Once the game runs, its faults have nothing to do with the loading wait.
   const status=()=>({stage,percent,starter,graphics,retry,...stage!=='ready'&&held()})
@@ -76,12 +94,21 @@ export function loadingMeter(send:Send){
       stage=next;percent=n;began=since
     },
     status,steps,
+    // The player is still choosing in the lobby. That time is no step of loading.
+    choosing(on:boolean,now=performance.now()){
+      if(on===(step==='choice'))return
+      charge(now)
+      if(on){before=step;step='choice'}else step=before
+    },
     holding(fields:typeof held){held=fields},
     held:()=>held(),
     back(now:number){charge(now);away=false},
     boot(low:boolean,reloaded:boolean){graphics=low?'low':'normal';retry=Number(reloaded)},
     street(){starter=1;send('zp_street',{graphics,retry})},
     ready(){done=true;stage='ready'},
+    // The game itself reloads the page for another season or language. The new page
+    // is the same visit going on, so this one is not an abandoned load.
+    navigating(){done=true},
     leave(now:number){
       const times=steps(now)
       away=true
@@ -175,6 +202,97 @@ function observe(shown:(feature:string)=>void){
     if(ready)observer.observe(button)
   }
   return {reveal,expose}
+}
+
+// Bundle positions move with every build. The index written by faultMap.mjs turns
+// a chunk and position into the source file, which stays the same across builds.
+// It is fetched only after the first error that has a position.
+type FaultIndex={names:string[],chunks:Map<string,string[][]>}
+let faultIndex:FaultIndex|undefined,faultIndexAsked=false,faultIndexDone=false
+const waitingForIndex=new Set<()=>void>()
+function readFaultIndex(text:string):FaultIndex{
+  const split=text.indexOf('\n\n')
+  const names=text.slice(0,split).split('\n')
+  const chunks=new Map<string,string[][]>()
+  for(const row of text.slice(split+2).split('\n')){
+    const bar=row.indexOf('|')
+    if(bar>0)chunks.set(row.slice(0,bar),row.slice(bar+1).split(';').map(line=>line?line.split(' '):[]))
+  }
+  return {names,chunks}
+}
+// True when an index exists and is still on its way.
+function askFaultIndex(){
+  const url=document.querySelector<HTMLMetaElement>('meta[name=zp-faults]')?.content
+  if(!url||faultIndex||faultIndexDone)return false
+  if(faultIndexAsked)return true
+  faultIndexAsked=true
+  fetch(url,{credentials:'omit'}).then(r=>r.ok?r.text():'').then(text=>{if(text)faultIndex=readFaultIndex(text)})
+    .catch(()=>{}).finally(()=>{faultIndexDone=true;for(const send of waitingForIndex)send();waitingForIndex.clear()})
+  return true
+}
+// The file at a generated line and column, or nothing.
+function sourceAt(index:FaultIndex,chunk:string,line:number,column:number){
+  const segments=index.chunks.get(chunk)?.[line-1]
+  if(!segments?.length)return
+  let at=0,found:string|undefined
+  for(const segment of segments){
+    const [col,file]=segment.split(',')
+    at+=parseInt(col,36)
+    if(at>column)break
+    found=index.names[parseInt(file,36)]
+  }
+  return found??index.names[parseInt(segments[0].split(',')[1],36)]
+}
+// assets/transport--YV0uQqR.js -> transport
+const chunkOf=(file:string)=>file.replace(/\.js$/,'').replace(/-[\w-]{8}$/,'')
+type Place={chunk:string,line:number,column:number}
+// Our own published file in a stack frame or error address, never a foreign script.
+function placeOf(text:string|undefined,page:string):Place|undefined{
+  if(!text)return
+  for(const m of text.matchAll(/(https?:\/\/[^\s()]+\/)?assets\/([\w.-]+\.js):(\d+):(\d+)/g)){
+    if(m[1])try{if(new URL(m[1]).origin!==new URL(page).origin)continue}catch{continue}
+    return {chunk:m[2].replace(/\.js$/,''),line:Number(m[3]),column:Number(m[4])-1}
+  }
+}
+// Dots keep the path inside the characters the relay stores.
+const dotted=(file:string)=>file.replace(/[^\w.-]/g,'.').slice(0,60)
+function locate(at:Place|undefined){
+  if(!at)return ''
+  const source=faultIndex&&sourceAt(faultIndex,at.chunk,at.line,at.column)
+  return source?dotted(source):chunkOf(at.chunk)
+}
+
+// A failed file: its link kind and its own file name without the build hash, never a foreign address.
+function resourceName(target:Element|null){
+  const element=target as (HTMLLinkElement&HTMLScriptElement)|null
+  const address=element?.src||element?.href||''
+  const rel=target?.tagName==='LINK'?(element?.rel??'').split(/\s+/).find(Boolean)??'':''
+  let file=''
+  try{
+    const url=new URL(address,location.href)
+    const base=url.pathname.split('/').pop()??''
+    file=url.origin!==location.origin?'foreign':url.protocol!=='https:'&&url.protocol!=='http:'?'local':chunkOf(base)+(base.match(/\.\w{1,5}$/)?.[0]??'')
+  }catch{/* No address, no name. */}
+  return [rel,file].filter(Boolean).join(' ').slice(0,80)
+}
+
+// The graphics chip family only, never the full renderer string.
+let gpuTier:string|undefined
+function gpu(){
+  if(gpuTier!==undefined)return gpuTier
+  gpuTier='unknown'
+  try{
+    const gl=document.createElement('canvas').getContext('webgl')
+    if(!gl)return gpuTier='none'
+    const info=gl.getExtension('WEBGL_debug_renderer_info')
+    const name=String(info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)??'')
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    gpuTier=/swiftshader|llvmpipe|softpipe|software/i.test(name)?'software':
+      /apple/i.test(name)?'apple':/adreno/i.test(name)?'adreno':/mali/i.test(name)?'mali':
+      /powervr|imagination/i.test(name)?'powervr':/nvidia|geforce/i.test(name)?'nvidia':
+      /\bamd\b|radeon/i.test(name)?'amd':/intel/i.test(name)?'intel':name?'other':'unknown'
+  }catch{/* The tier stays unknown. */}
+  return gpuTier
 }
 
 // In-app browsers throw into the page, often as it closes, without an error object.
@@ -298,6 +416,7 @@ function connect(){
     ||('globalPrivacyControl' in navigator&&navigator.globalPrivacyControl))return
   const params=new URLSearchParams(location.search)
   if(params.has('qa'))return
+  watchAccount()
   const mode=params.get('telemetry')
   // Existing dashboards exclude probes. Automated browsers also need a separate
   // label even when testing the plain production URL without query parameters.
@@ -324,7 +443,7 @@ function connect(){
   const webview=/Instagram|Telegram|FBAN|FBAV|FB_IAB|TikTok|BytedanceWebview|musical_ly|Viber|\bLine\/|; wv\)|\bwv\b/i.test(agent)
     ||/iPhone|iPad|iPod/.test(agent)&&/AppleWebKit/.test(agent)&&!/Safari\/|CriOS|FxiOS|EdgiOS|OPiOS/.test(agent)?'yes':'no'
   // Any copy opened from its own icon, the app too if a phone hides the referrer.
-  const app=insideAndroidApp()?'android':globalThis.matchMedia?.('(display-mode: standalone)').matches?'standalone':'none'
+  const app=insideIosApp()?'ios':insideDesktopApp()?'desktop':insideAndroidApp()?'android':globalThis.matchMedia?.('(display-mode: standalone)').matches?'standalone':'none'
   const rawDpr=window.devicePixelRatio
   const dpr=Math.min(3,Math.max(1,Math.round(Number.isFinite(rawDpr)&&rawDpr>0?rawDpr:1)))
   const deliver=delivery({distinct_id,run,build,device,os,webview,app,dpr,probe,automation},probe==='no')
@@ -332,24 +451,38 @@ function connect(){
     ...photoSource&&(event==='zp_open'||event==='zp_started'||event==='zp_first_move')&&{
       photo_source:photoSource,photo_visitor:id_storage==='created'?'new':
         id_storage==='reused'||id_storage==='rotated'?'returning':'unknown'},
-    ...(event==='zp_open'||event==='zp_started'||event==='zp_play'?referral:{}),...data})
+    ...(event==='zp_open'||event==='zp_started'||event==='zp_play'?referral:{}),...event==='zp_play'&&{gpu:gpu()},...account&&(event==='zp_play'||event==='zp_ready')&&{account},...data})
   // One load in ten describes the network well enough. The weight restores the total.
   const weight=probe==='yes'?1:10,measured=weight===1||parseInt(run.slice(0,4),16)%10===0
   const play=meter(send),lag=lagMeter((event,data)=>{if(measured)send(event,{...data,weight})})
   const loading=loadingMeter(send),usage=usageMeter(send),seen=new Set<string>()
   let clues:(()=>Record<string,string|number>)|undefined
-  function fault(issue:string,error?:unknown,resource='',hint=''){
+  function fault(issue:string,error?:unknown,resource='',hint='',place?:Place){
     if(seen.size>=12)return
-    // Keep the bundle position for debugging without arbitrary messages, chat or URLs.
-    const detail=error instanceof Error?
-      (error.constructor.name.match(/^[a-zA-Z]{1,32}$/)?.[0]??'Error')+' '+(error.stack?.match(/\.js:(\d+:\d+)/)?.[1]??''):
-      typeof error==='number'?String(error):hint
-    const key=issue+detail+resource
+    // The error class, never its message, and where it came from: the source file
+    // once the index is here, otherwise the chunk, which keeps its name across builds.
+    const kind=error instanceof Error?(error.name.match(/^[a-zA-Z]{1,32}$/)?.[0]??'Error'):''
+    const at=place??placeOf(error instanceof Error?error.stack:undefined,location.href)
+    const detail=(where:string)=>kind?(kind+(where?' '+where:'')).trim():
+      typeof error==='number'?String(error)+(hint?' '+hint:''):[hint,where].filter(Boolean).join(' ')
+    const key=issue+kind+(typeof error==='number'?String(error):'')+hint+resource+(at?at.chunk+at.line+':'+at.column:'')
     if(seen.has(key))return
     seen.add(key)
-    send('zp_fault',{issue,detail,...loading.status(),...play.company(),...issue==='webgl'&&clues?.(),...resource&&{resource}})
-    // A lost picture often ends the visit. Its losses divide by play time, so send both.
-    if(issue==='webgl'){play.flush();usage.flush()}
+    const report=()=>{
+      send('zp_fault',{issue,detail:detail(locate(at)),gpu:gpu(),...loading.status(),...play.company(),
+        ...issue==='webgl'&&{shown:document.hidden?'hidden':'visible'},...issue==='webgl'&&clues?.(),...resource&&{resource}})
+      // A lost picture often ends the visit. Its losses divide by play time, so send both.
+      if(issue==='webgl'){play.flush();usage.flush()}
+    }
+    // Give the index a moment, so the first error already names its source file.
+    if(at&&askFaultIndex()){
+      let sent=false
+      const once=()=>{if(!sent){sent=true;report()}}
+      waitingForIndex.add(once)
+      setTimeout(once,1500)
+      return
+    }
+    report()
   }
   let visibleSince=0,online=false,timer:number|undefined
   function check(){if(!document.hidden)lag.check(performance.now())}
@@ -373,20 +506,24 @@ function connect(){
   // Page-lifetime listeners register before game initialization and survive bfcache restores.
   const asset=assetMeter(send)
   window.addEventListener('error',e=>{
-    if(e.target===window)return fault('runtime',e.error,'',blankError(e,location.href))
-    // Never send asset paths, user text or arbitrary custom element names.
-    const tag=(e.target as Element|null)?.tagName??''
+    if(e.target===window){
+      if(e.error)return fault('runtime',e.error)
+      const blank=blankError(e,location.href)
+      return fault('runtime',undefined,'',blank,e.filename?placeOf(e.filename+':'+e.lineno+':'+e.colno,location.href):undefined)
+    }
+    // The tag and our own file name, never user text, arbitrary custom element names or foreign addresses.
+    const target=e.target as Element|null,tag=target?.tagName??''
     asset(tag==='SCRIPT'?'script':tag==='IMG'?'image':tag==='LINK'?'link':tag==='AUDIO'||tag==='VIDEO'?'media':'other','load',(e.target as HTMLLinkElement|null)?.rel)
-    fault('resource',undefined,/^(IMG|SCRIPT|LINK|AUDIO|VIDEO|SOURCE)$/.test(tag)?tag:'other')
+    fault('resource',undefined,/^(IMG|SCRIPT|LINK|AUDIO|VIDEO|SOURCE)$/.test(tag)?tag:'other',resourceName(target))
   },true)
   window.addEventListener('unhandledrejection',e=>fault('promise',e.reason))
-  document.addEventListener('webglcontextlost',()=>fault('webgl'),true)
+  document.addEventListener('webglcontextlost',e=>fault('webgl',undefined,'',(e.target as Element|null)?.tagName==='CANVAS'?'canvas':'other'),true)
   for(const type of ['keydown','pointerdown','touchstart'])window.addEventListener(type,play.input,{passive:true})
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden)away()
     else{visibleSince=performance.now();loading.back(visibleSince);watch()}
   })
-  window.addEventListener('pagehide',()=>{online=false;away()})
+  window.addEventListener('pagehide',()=>{online=false;for(const send of waitingForIndex)send();waitingForIndex.clear();away()})
   send('zp_open',{...opened,browser:browserFamily(agent),...id_storage&&{id_storage}})
   if(app==='android'&&probe==='no'&&firstAppStart())send('zp_app_first_start')
   document.addEventListener('click',e=>{
@@ -407,13 +544,39 @@ function connect(){
     stages.add(next)
     send('zp_stage',{stage:next})
   }
-  return {...play,fault,clues:(report:typeof clues)=>{clues=report},asset,move:movementMeter(send),expose:controls.expose,
+  // Steps of the lobby, each once, under the name of a stage: run_ms tells when.
+  // The longest wait for a press goes along as one of four words.
+  let slowest=0
+  const presses=typeof PerformanceObserver==='undefined'||!PerformanceObserver.supportedEntryTypes?.includes('event')?undefined:
+    new PerformanceObserver(list=>{for(const e of list.getEntries())if(/^(pointer|key|click)/.test(e.name))slowest=Math.max(slowest,e.duration)})
+  try{presses?.observe({type:'event',durationThreshold:104} as PerformanceObserverInit)}catch{/* Only the press delays are missing then. */}
+  function lobbyStep(step:'open'|'early'|'place'|'weather'|'ready'|'go'){
+    const name='lobby-'+step
+    if(stages.has(name))return
+    stages.add(name)
+    send('zp_stage',{stage:name})
+    if(step!=='go'||!presses)return
+    // The last press is still on its way to the observer.
+    setTimeout(()=>{
+      presses.disconnect()
+      send('zp_stage',{stage:'lobby-press-'+(slowest<300?'fast':slowest<1000?'300':slowest<3000?'1000':'3000')})
+    },1000)
+  }
+  return {...play,lobby:lobbyStep,choosing:loading.choosing,fault,clues:(report:typeof clues)=>{clues=report},asset,move:movementMeter(send),expose:controls.expose,
     photoShare:(action:'attempt'|'handoff'|'cancel'|'failed'|'copy_link'|'copy_caption'|'copy_image'|'download'|'publish',
       format:'original'|'post'|'story'|'reel',surface:'gallery'|'card'|'telegram'|'instagram',link:'photo'|'published'|'none'='none')=>
       send('zp_photo_share',{action,format,surface,link}),
     idle:(action:'ask'|'away'|'back'|'leave'|'return')=>send('zp_idle',{action}),
-    confirmed:()=>send('zp_chat_confirmed',{sequence:++message}),lag,ping:check,pong,connection,
-    loading:stage,street:loading.street,boot:loading.boot,holding:loading.holding,used:usage.used,mission:missionMeter(send),
+    voice:(data:Record<string,string|number>)=>send('zp_voice',data),
+    confirmed:()=>send('zp_chat_confirmed',{sequence:++message}),
+    // Sign-up and sign-in, one point per step. A failure also goes out as zp_fault, which
+    // the relay already stores, so it shows even before the relay learns zp_account.
+    account(step:'start'|'ok'|'fail',way:string,reason=''){
+      send('zp_account',{step,way,reason})
+      if(step==='fail')fault('account',undefined,'',(way+' '+reason).trim())
+    },
+    match:(data:Record<string,string|number>)=>send('zp_match',data),lag,ping:check,pong,connection,
+    loading:stage,street:loading.street,boot:loading.boot,holding:loading.holding,navigating:loading.navigating,used:usage.used,mission:missionMeter(send),
     killed:(stage:string,seconds:number,sure:boolean,low:boolean)=>send('zp_killed',{stage,seconds,sure:Number(sure),graphics:low?'low':'normal'}),
     ready(began=0){
       const now=performance.now(),times=loading.steps(now)

@@ -51,21 +51,17 @@ function billaSigns(f:Face,x:number,y:number,top:number,lod:number){
   }
   bar(4,.48,.7,.54)
 
-  // The entrance strip has a light product montage, a two-line offer and
-  // a separate red wordmark. Small print is illegible in the archive.
+  // 17 August 2016. Only the BILLA wordmark is legible above the door.
   const h=y+3.02
   f.box(x,h-.08,9.8,1.34,.54,.45,red)
-  f.panel(x,h,9.66,1.18,.56,0xf0b645)
+  f.panel(x,h,9.66,1.18,.56,0xe7b849)
   f.panel(x+3.57,h+.08,2.38,1.02,.58,red)
   f.text('BILLA',x+3.57,h+.18,.82,.61,yellow)
-  f.panel(x-2.7,h,4.25,1.18,.58,0xdeddd3)
-  f.text('Смачний обід -',x+.89,h+.61,.35,.6,0x972218)
-  f.text('справа техніки!',x+.89,h+.21,.33,.6,0x972218)
-  for(const [i,col] of [0x59646c,0xe9ecec,0x78848b,0x343940,0xaab3b5].entries()){
-    const u=x-4.4+i*.79,v=h+.17+i%2*.29
-    f.panel(u,v,.62,.47,.61,col)
-    f.panel(u,v+.47,.7,.056,.62,steel)
-    f.panel(u,v+.53,.18,.06,.62,steel)
-    if(lod<2)f.panel(u-.18,v+.04,.07,.38,.63,0xffffff)
-  }
+
+  // The blue strip ends just before the entrance banner. The glass
+  // below is continuous with the supermarket, without a second portal.
+  const left=x-24.6,right=x-5.2,mid=(left+right)/2,blue=0x272474
+  f.box(mid,y+2.97,right-left,2.58,.35,.22,blue)
+  f.text('ОДЯГ З ЄВРОПИ',mid,y+3.27,1.98,.39,yellow,true)
+  f.panel(mid,y+.12,right-left,.18,.29,blue)
 }

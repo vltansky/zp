@@ -7,6 +7,8 @@
 @import './styles/cityMenu.css';
 @import './styles/photo.css';
 @import './styles/chat.css';
+@import './styles/ai.css';
+@import './styles/news.css';
 @import './styles/dialogs.css';
 @import './styles/compactHud.css';
 @import './styles/mobileLayout.css';

@@ -104,6 +104,7 @@ export default {
   'Студентка Настя':'Nastia the student',
   // games/host.ts
   'Коло на час · Квартал Миру':'Time trial · Myru block',
+  'Ніч на Райдузі · дрифт':'Night at Raiduha · drift',
   'Поговорити':'Talk',
   'Завдання не завантажилися. Перевірте з’єднання':'Jobs failed to load. Check your connection',
   // games/hud.ts
@@ -127,6 +128,8 @@ export default {
   'Фотоальбом':'Photo album',
   'Коло на час':'Time trial',
   'Квартал Миру · 790 м · особистий рекорд':'Myru block · 790 m · personal best',
+  'Ніч на Райдузі':'Night at Raiduha',
+  'Каскад «Райдуга» · дрифт':'Raiduha cascade · drift',
   '3 поїздки · чайові　›':'3 rides · tips　›',
   '90 с · серії ×5　›':'90 s · ×5 streaks　›',
   'Перегони':'Races',
@@ -161,6 +164,21 @@ export default {
   'Не цього разу':'Not this time',
   'Заробіток':'Earned',
   'Завдання перервано':'Job interrupted',
+  // games/rainbowMeetRun.ts
+  'Ви поїхали':'You drove off',
+  'Усі роз’їжджаються':'Everyone is heading home',
+  'Уся Райдуга дивиться на вас':'All of Raiduha is watching you',
+  'Найдовша серія':'Longest run',
+  'кола':'laps',
+  'кола поспіль':'laps in a row',
+  'Крутіться боком':'Spin sideways',
+  'Глядачі':'Crowd',
+  'Серія':'Run',
+  '3 кола боком поспіль':'3 sideways laps in a row',
+  'Захопити всіх глядачів':'Win over the whole crowd',
+  'Нікого не зачепити':'Hit nobody and nothing',
+  'Газ і кермо тримайте, «Гальмо» торкайтеся коротко: авто піде боком. Міняйте напрямок.':'Hold the gas and the wheel, tap the brake briefly: the car goes sideways. Change direction.',
+  'Тримайте газ і кермо, пробіл натискайте коротко: авто піде боком. Міняйте напрямок.':'Hold the gas and the wheel, tap Space briefly: the car goes sideways. Change direction.',
   // games/kiosk.ts
   'Пиріжок':'Pasty',
   'пиріжок':'pasty',
@@ -450,7 +468,6 @@ export default {
   'Пригальмуйте в колі':'Slow down in the circle',
   'Заберіть пасажира':'Pick up',
   'Тариф':'Fare',
-  'Серія':'Streak',
   'Відвозьте пасажирів і отримуйте додатковий час':'Drive passengers to earn extra time',
   'Поєднуйте дрифт, близькі обгони та стрибки за 5 с · до ×5':'Chain drifts, close passes and jumps within 5 s · up to ×5',
   'Заробіть якнайбільше до кінця відліку':'Earn as much as you can before time runs out',
@@ -458,7 +475,6 @@ export default {
   // games/valet.ts
   'Стати в розмітку':'Park inside the marks',
   'багажником до будинку':'with the boot to the building',
-  'Нікого не зачепити':'Touch nobody',
   'Дотики':'Touches',
   // games/valetRun.ts
   'Дотик! Сусіди все бачили':'A touch! The neighbours saw everything',

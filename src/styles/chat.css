@@ -1,4 +1,4 @@
-#cityChat{position:absolute;top:calc(var(--pad) + 64px);left:var(--pad);width:min(440px,100vw - 2 * var(--pad));font-size:14px}
+#cityChat{position:absolute;top:var(--pad);left:var(--pad);width:min(440px,100vw - 2 * var(--pad));font-size:14px}
 .cityBar,#cityChat form{display:flex;align-items:center;width:fit-content;max-width:100%;border-radius:9px;background:var(--panel);overflow:hidden}
 #cityChat button{padding:0 10px;min-height:34px;font-size:13px}
 #cityStatus{display:flex;align-items:center;gap:6px;padding:0 10px;min-height:34px;font-size:13px;white-space:nowrap}
@@ -47,7 +47,6 @@
 .cityTag{position:absolute;transform:translate(-50%,-100%);font-weight:650;font-size:13px;text-shadow:0 1px 3px #000,0 0 5px #000;color:#fff}
 .cityTag span:not(:empty){position:absolute;bottom:100%;left:50%;transform:translateX(-50%);width:max-content;max-width:min(245px,60vw);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;color:#13211f;background:#fffffff5;border-radius:12px;padding:6px 10px;text-shadow:none;box-shadow:0 2px 8px #0003}
 @media(max-width:650px),(max-height:520px){
-  #cityChat{top:calc(var(--pad) + 54px)}
   #cityChat button{padding:0 6px}
   #cityStatus{padding:0 8px}
   #cityStatus small{display:none}
@@ -329,19 +328,13 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
    «Перегони» stays in the menu. */
 #phoneChat{display:none}
 #quickChat{display:none}
-.touchUi #phoneChat:not([hidden]){display:flex;flex-direction:column;align-items:flex-start;gap:5px;position:absolute;z-index:1;
-  top:calc(var(--top) + 92px);left:calc(var(--pad) + var(--safeL));max-width:min(300px,calc(100vw - 2*var(--pad) - var(--safeL) - var(--safeR) - 8px));pointer-events:none}
+.touchUi #phoneChat:not([hidden]){display:flex;flex-direction:column;align-items:flex-start;gap:5px;max-width:min(300px,calc(100vw - 2*var(--pad) - var(--safeL) - var(--safeR) - 8px));pointer-events:none}
 .noScreenChat.touchUi #phoneChat{display:none!important}
-.touchUi:has(#cityChat.writing) #phoneChat,.touchUi #ui:has(#chooser:not([hidden])) #phoneChat{visibility:hidden}
+.touchUi:has(#cityChat.writing) #news{visibility:hidden}
 .photograph #phoneChat,.touchUi.gaming #phoneChat,.touchUi.passenger #phoneChat{display:none!important}
 .phoneChatRow{display:flex;gap:6px;pointer-events:auto}
 .touchUi #phoneChat button{display:inline-flex;align-items:center;gap:6px;height:36px;min-height:36px;padding:0 12px;border-radius:18px;
   background:var(--glass);border:1px solid #fff4;color:var(--ink);font:650 13px/1 system-ui;white-space:nowrap;touch-action:manipulation}
-#phoneChatBtn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#phoneOnline i{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
-#phoneOnline[data-tone=online] i{background:oklch(.8 .17 150);box-shadow:0 0 6px oklch(.8 .17 150/.7)}
-#phoneOnline[data-tone=pending] i{background:oklch(.83 .14 85)}
-#phoneOnline b:empty{display:none}
 #phoneFeed{display:flex;flex-direction:column;align-items:flex-start;gap:3px;max-width:100%;pointer-events:none}
 #phoneFeed>div{display:flex;gap:6px;max-width:100%;padding:3px 9px;border-radius:11px;background:#09191cb3;color:#fff;font-size:12.5px;line-height:1.35;
   white-space:nowrap;overflow:hidden;text-shadow:0 1px 2px #000;transition:opacity .9s}
@@ -349,8 +342,6 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
 #phoneFeed span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 #phoneFeed>div.fading{opacity:0}
 @media(prefers-reduced-motion:reduce){#phoneFeed>div{transition:none}}
-/* The goal chip sits under the dock's messages in portrait. */
-.touchUi #ui:has(#phoneChat:not([hidden]) #phoneFeed:not(:empty)) #goal{top:calc(var(--top) + 176px)}
 
 /* Open chat on a phone: a sheet on the bottom edge of the visible area, above the keyboard. */
 .touchUi #ui #cityChat.writing{position:fixed;z-index:6;left:calc(8px + var(--safeL));right:calc(8px + var(--safeR));width:auto;
@@ -386,9 +377,8 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
 
 /* Phone on its side: the dock stays under the minimap, one message only, and the sheet is compact. */
 @media(orientation:landscape) and (max-height:560px){
-  .touchUi #phoneChat:not([hidden]){top:calc(var(--top) + 90px);max-width:min(340px,46vw)}
+  .touchUi #phoneChat:not([hidden]){max-width:min(340px,46vw)}
   #phoneFeed>div:not(:last-child){display:none}
-  .touchUi #ui:has(#phoneChat:not([hidden]) #phoneFeed:not(:empty)) #goal{top:var(--top)}
   .touchUi #cityChat.writing{left:max(8px,calc(var(--safeL) + 8px));right:max(8px,calc(var(--safeR) + 8px));bottom:calc(var(--kb,0px) + 6px);padding:6px 8px}
   .touchUi #cityChat.writing #quickChat:not([hidden]){padding-bottom:4px}
   .touchUi #quickChat button{min-height:34px}
@@ -414,7 +404,6 @@ body:has(#settings[open]) #ui>:not(dialog){visibility:hidden}
 #phoneFeed>div.chatNotice{white-space:normal}
 #ui #phoneFeed,#ui #phoneFeed *{pointer-events:none!important}
 @media(orientation:portrait){
-  .touchUi #ui:has(#phoneChat:not([hidden]) #phoneFeed .chatNotice) #goal{top:calc(var(--top) + 238px)}
   .touchUi #phoneChat:has(.chatSystem){max-width:min(344px,calc(100vw - 2*var(--pad) - var(--safeL) - var(--safeR) - 8px))}
 }
 
@@ -458,7 +447,8 @@ body:not(.touchUi) .cityBar{width:max-content;max-width:calc(100vw - 2 * var(--p
 #servers li em{text-align:center;font-style:normal;font-size:13px;color:var(--muted)}
 #servers li[aria-current] :is(b,em){color:var(--accent);font-weight:700}
 #servers li button{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:9px;font-size:13px}
-.cityVoice{white-space:nowrap}
-:is(#cityChat,#phoneChat) button.cityVoice[aria-pressed=true]{background:#126044;color:white}
-:is(#cityChat,#phoneChat) button.cityVoice:last-child[aria-pressed=true]{background:#a32239;color:white}
-.phoneChatRow:has(.cityVoice:not([hidden])){flex-wrap:wrap}
+.cityTag.speaking{background:#14171ce6;border-radius:7px;padding:3px 6px}
+.cityTag.speaking:before{content:"▮▏▮";letter-spacing:-1px;color:var(--accent);margin-right:6px}
+#voiceStop{position:fixed;z-index:30;bottom:calc(var(--pad) + var(--safeB,0px));left:50%;transform:translateX(-50%);border-radius:22px;min-height:44px;padding:0 16px;background:#a32239;color:white;pointer-events:auto}
+.plateDigits[hidden]{display:none}
+.plateDigits input{width:5em;min-height:40px;border-radius:6px;border:1px solid var(--line);text-align:center;letter-spacing:.15em;font:600 16px monospace;user-select:text}

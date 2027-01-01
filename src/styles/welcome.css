@@ -83,10 +83,14 @@ body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
 }
 .touchUi #pad.pedals #Nitro{
   width:var(--pedal);height:var(--pedal);margin:0;gap:0;
-  background:#123f41a8;color:#a7ffef;border:2px solid #71e4d6cc;
+  background:var(--glass);color:white;border:1.5px solid #ffffff80;
 }
 .touchUi #pad.pedals #Nitro svg{width:23px;height:23px}
-.touchUi #pad #FootBrake{background:#482427a8;border:2px solid #ff9788cc;color:white}
+.touchUi #pad #FootBrake{background:var(--glass);border:1.5px solid #ffffff80;color:white}
+/* What is left of the nitro, in a race only. */
+#pad #Nitro.limited{position:relative}
+#pad #Nitro.limited::before{content:"";position:absolute;inset:-7px;border-radius:50%;padding:5px;background:conic-gradient(var(--accent) calc(var(--nitro,1)*360deg),#ffffff40 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+#pad #Nitro.low::before{--accent:oklch(.74 .17 45)}
 .touchUi #pad.pedals button:is(.pressed,.on){filter:brightness(1.35);transform:scale(.94)}
 /* Both the starter and the full HUD switch the pad out of pedal mode on foot.
    Keep the cue inside the existing target so it never blocks a second touch. */
@@ -121,7 +125,7 @@ body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
 
 /* Only shown during a desktop free-drive skill chain. */
 #drivingSkills{
-  position:absolute;left:calc(100% + 12px);top:50%;transform:translateY(-50%);
+  position:absolute;right:8px;bottom:calc(100% + 4px);
   display:flex;align-items:center;gap:5px;color:white;white-space:nowrap;
   font:700 15px/1 system-ui;font-variant-numeric:tabular-nums;
   filter:drop-shadow(0 1px 2px #000b);text-shadow:0 1px 3px #0009
@@ -137,10 +141,6 @@ body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
 #drivingSkills.record span{color:#ffd167}
 #drivingSkills.lost span{color:#edac9b}
 #drivingSkills :empty:is(strong,b){display:none}
-.compactHud #drivingSkills{left:0;top:auto;bottom:calc(100% + 6px);transform:none}
-@media(max-width:560px){
-  body:not(.compactHud) #drivingSkills{left:auto;right:0;top:calc(100% + 6px);transform:none}
-}
 
 #stoneScore{position:absolute;left:50%;top:22%;transform:translateX(-50%);pointer-events:none;background:var(--panel);color:var(--ink);border-radius:12px;padding:9px 16px;overflow:hidden;white-space:nowrap;font-size:.87rem;font-variant-numeric:tabular-nums}
 #stoneScore i{position:absolute;bottom:0;left:0;height:3px;background:var(--accent);transition:width .1s linear}
@@ -201,6 +201,7 @@ body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
   border-radius: .6rem;
 }
 #playerAccount [data-close] svg { width: 20px; height: 20px; }
+#playerAccount [data-vip-intro] p { margin-top: .65rem; line-height: 1.45; }
 #playerAccount [data-note] { margin-top: .75rem; color: var(--muted); }
 #playerAccount [data-note]:empty { display: none; }
 #playerAccount [data-note][data-error] { color: #ffbdad; }
@@ -438,3 +439,41 @@ body:has(#arrivalSetup[open]) #ui>:not(dialog){visibility:hidden}
 #playerAccount [data-award][aria-pressed=true] { border-color: var(--accent); background: #ffbd4410; }
 #playerAccount [data-award]:disabled { opacity: 1; cursor: default; color: var(--muted); }
 #playerAccount [data-award]:disabled svg { background: #ffffff0d; color: var(--muted); }
+
+#playerAccount[data-vip] { width: min(29rem, calc(100vw - 1.5rem)); padding: 1rem; }
+#playerAccount[data-vip] h2 { display: flex; align-items: center; gap: .55rem; letter-spacing: .05em; }
+#playerAccount[data-vip] h2::before {
+  content: ""; width: 1.55rem; height: 1.3rem; background: #ffc650;
+  clip-path: polygon(0 15%,28% 43%,50% 0,72% 43%,100% 15%,86% 79%,14% 79%,14% 89%,86% 89%,86% 100%,14% 100%);
+}
+#playerAccount[data-vip] [data-referrals] h3 { display: none; }
+#playerAccount[data-vip] [data-referrals] { margin-top: 0; }
+#playerAccount .vipProgress {
+  margin: .85rem 0; padding: 1rem 1rem 0;
+  background: repeating-linear-gradient(115deg, transparent 0 8px, #ffcd5908 8px 12px) right top / 32% 100% no-repeat,
+    linear-gradient(110deg, #3b3220, #222920);
+  border: 1px solid #796337; border-radius: .9rem;
+}
+#playerAccount .vipProgress strong { display: block; color: #ffce69; font-size: 1.25rem; line-height: 1.15; }
+#playerAccount [data-vip-intro] strong { font-size: clamp(1.6rem,7vw,2rem); letter-spacing: -.035em; }
+#playerAccount .vipProgress b { display: block; margin-top: .15rem; font-size: 1.05rem; }
+#playerAccount .vipProgress progress { display: block; width: 100%; height: .6rem; accent-color: #ffc650; }
+#playerAccount .vipProgress p { margin: .5rem 0; }
+#playerAccount .vipRewards { border-top: 1px solid #ffce6938; margin-top: .75rem; }
+#playerAccount .vipRewards summary { line-height: 44px; cursor: pointer; color: #ffda89; font-size: .9rem; font-weight: 650; }
+#playerAccount .vipRewards dl { margin: 0; padding: 0 0 .75rem; }
+#playerAccount .vipRewards dl div { display: flex; justify-content: space-between; gap: .5rem; padding: .25rem 0; font-size: .9rem; }
+#playerAccount .vipRewards dd { font-weight: 650; text-align: right; }
+#playerAccount [data-vip-intro] p { font-size: .92rem; }
+#playerAccount [data-vip-intro] .vipTime { margin-top: .25rem; color: var(--muted); }
+#playerAccount :is([data-vip-intro],[data-referrals]) .vipPost { margin-top: .85rem; color: var(--ink); font-weight: 600; }
+#playerAccount .vipActions { display: flex; gap: .5rem; flex-wrap: wrap; margin: .65rem 0; }
+#playerAccount .vipActions button { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; gap: .35rem; font-size: .9rem; font-weight: 700; border: 1px solid #ffc650; border-radius: .65rem; padding: .5rem; }
+#playerAccount .vipActions svg { width: 1.15rem; height: 1.15rem; }
+#playerAccount .vipActions button:first-child, #playerAccount .vipActions [hidden] + button { background: #ffc650; color: #1d180f; }
+#playerAccount [data-referrals] [data-post-status]:not(:empty) { color: #ffda89; margin: .5rem 0; }
+#playerAccount [data-top] dt { overflow-wrap: anywhere; }
+#playerAccount [data-top] div:last-child { padding-top: .6rem; border-top: 1px solid var(--line); }
+#playerAccount [data-recovery]:not([hidden]) { display: grid; gap: .5rem; margin-top: 1rem; }
+#playerAccount [data-recovery] button { min-height: 44px; border: 1px solid var(--line); border-radius: .65rem; }
+#playerAccount [data-account-retry] { background: var(--accent); color: #22170b; font-weight: 700; }

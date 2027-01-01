@@ -4,13 +4,15 @@ import type {FootTraffic} from './footTraffic.ts'
 type Walker=FootTraffic['people'][number]
 const leaning=1.9
 
-/** What sitters do with their backs on top of the shared bench pose. */
+/** What sitters do on top of the shared bench pose. */
 export function manners(){
   const habits=new WeakMap<Walker,{seed:number;lean:number}>()
   let clock=0,dt=0
   return {
     tick(seconds:number){dt=MathUtils.clamp(seconds-clock,0,.1);clock=seconds},
-    /** How far a sitter has bent forward onto the thighs, from 0 to 1. */
+    /** Which way this one settles: onto the knees, back with the legs out, or aside. */
+    posture:(w:Walker)=>(w.seed>>>4)%3,
+    /** How far a sitter has left the shared pose for their own, from 0 to 1. */
     lean(w:Walker){
       const hash=Math.imul(w.seed^(w.seed>>>13),0x5bd1e995)>>>0
       const left=w.seated&&!w.settling?w.waiting!-leaning-1.4:0

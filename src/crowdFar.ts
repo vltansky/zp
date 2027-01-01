@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {overFlecks} from './scanCloth.ts'
 import figure from '../data/crowdFar.json'
 import {bareCalf,tan} from './outfit.ts'
 import {skirtFold} from './figure.ts'
@@ -87,6 +88,7 @@ export function farCrowd(pose:(m:T.MeshStandardMaterial|T.MeshDepthMaterial)=>vo
   mesh.customDepthMaterial=depth
   mesh.frustumCulled=false
   mesh.castShadow=mesh.receiveShadow=true
+  mesh.renderOrder=overFlecks
   mesh.matrixAutoUpdate=false
   mesh.matrixWorldAutoUpdate=false
   mesh.count=0

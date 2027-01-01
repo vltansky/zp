@@ -48,7 +48,7 @@ game??=await freshStandalone()
 const sha256=createHash('sha256').update(await readFile(game)).digest('hex')
 await withBrowser(async browser=>{
   const {page,errors}=await openGame(browser,{file:game,query:'qa&reference&traffic=off',hash:'home',offline:true,viewport:{width:1120,height:680},
-    console:true,timeout:120000,setup:page=>page.setDefaultTimeout(120000)})
+    console:true,noRaster:true,timeout:120000,setup:page=>page.setDefaultTimeout(120000)})
   const traverse=path=>{
     const {player:p,district,ui,sky,city,jump,renderer,world}=sim
     ui.paused=true

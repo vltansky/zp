@@ -41,6 +41,9 @@ export class Breath{
         vec3 at=from.xyz+push.xyz*(1.-exp(-2.6*age))+vec3(-.12,.16,.08)*age*push.w;
         float size=mix(.035,.17,sqrt(max(age,0.)))*push.w/1.5;
         thin=(1.-age)*(1.-age)*smoothstep(0.,.08,age)*smoothstep(.25,.7,length(cameraPosition-at));
+        // A breath is gone within an arm's length, before it hides the face.
+        // One's own is thinner still, or it fogs the whole view.
+        if(push.w<1.&&powder==0.)thin*=.62*mix(.35,1.,smoothstep(.7,1.6,length(cameraPosition-at)));
         vec2 radius=vec2(size);
         if(powder<0.){
           // Condensation rises from the lid, then the wind carries it apart.
@@ -93,7 +96,7 @@ export class Breath{
       const s=Math.sin(m.yaw),c=-Math.cos(m.yaw),back=m.warm==='exhaust'
       const spray=m.warm==='spray',drift=m.warm==='drift',branch=m.warm==='branch',steam=m.warm==='steam',burst=m.warm==='burst'
       for(let k=0;k<(burst?m.force?6:2:spray?2:back||drift||branch||steam?1:3);k++){
-        const i=this.cursor++%slots,speed=(back?-.7:.42)*(.8+.4*Math.random())
+        const i=this.cursor++%slots,speed=(back?-.7:.36)*(.8+.4*Math.random())
         this.powder.setX(i,steam?-1:burst?m.force&&k%2?4:3:drift?2:spray||branch?1:0)
         if(steam){
           this.from.setXYZW(i,m.x,y,m.z,this.seconds)
@@ -116,8 +119,8 @@ export class Breath{
           else this.push.setXYZW(i,-4.2,.08,2.5,1.85)
           continue
         }
-        this.from.setXYZW(i,m.x,y,m.z,this.seconds+(back?0:k*.09))
-        this.push.setXYZW(i,s*speed+(Math.random()-.5)*.12,(Math.random()-.4)*.12,c*speed+(Math.random()-.5)*.12,back?2.3:1.35)
+        this.from.setXYZW(i,m.x,y,m.z,this.seconds+(back?0:k*.13))
+        this.push.setXYZW(i,s*speed+(Math.random()-.5)*.12,(Math.random()-.4)*.12,c*speed+(Math.random()-.5)*.12,back?2.3:.95)
       }
       wrote=true
     }

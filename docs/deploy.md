@@ -22,6 +22,8 @@ GitHub пропускает [site.yml](../.github/workflows/site.yml), если 
 
 ## Моніторинг входу та фото
 
-[Monitor live Zaporizhzhia](https://github.com/vltansky/zp/actions/workflows/monitor-production.yml) щогодини та за ручним запуском перевіряє сторінку входу Wix і у чистому Chrome з сенсорним екраном запускає гру як гість, робить знімок і читає PNG з локального альбому. Помилка браузерної перевірки має одну повторну спробу. При збої журнал GitHub Actions показує крок і невдалі запити скриптів.
+[Monitor live Zaporizhzhia](https://github.com/vltansky/zp/actions/workflows/monitor-production.yml) щогодини та за ручним запуском перевіряє сторінку входу Wix і у чистому Chrome з сенсорним екраном запускає гру як гість, робить знімок і читає PNG з локального альбому. Помилка браузерної перевірки має одну повторну спробу. При збої журнал GitHub Actions показує крок і невдалі запити скриптів, а в Artifacts сім днів лежить `live-evidence` зі знімком екрана і trace.
+
+Збій відкриває один issue з міткою `live-monitor`. Наступні збої дописують прогони в нього, перший вдалий прогін його закриває. Якщо збій повторився протягом доби, відкривається той самий номер (`qa/monitorIssue.mjs`). Інколи Cloudflare зупиняє сам GitHub runner (429, `cf-mitigated: challenge`). Такий прогін лише попереджає, бо нічого не каже про гру, а три поспіль теж відкривають issue: гру ніхто не перевіряє. Запуск із журналом на своєму комп’ютері: `ZP_LIVE_EVIDENCE=/tmp/zp-live node qa/liveGuestPhoto.mjs`.
 
 [ZP Wix account failures](https://us.posthog.com/project/829905/insights/8pWLoTRd) та два його щогодинні сповіщення електронною поштою про помилки входу і копіювання фото не працюють з 1 січня 2027 року: вони бачать лише події PostHog, а гра надсилає статистику в Cloudflare. Analytics Engine власних сповіщень не має. Помилки шукайте командою `node qa/telemetrySql.mjs faults`.

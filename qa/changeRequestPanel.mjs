@@ -214,7 +214,7 @@ try{
   assert.equal(post.audio.mime,'audio/webm')
   assert.ok(post.audio.durationSec>=2&&post.audio.durationSec<5,String(post.audio.durationSec))
   assert.ok(post.audio.sizeBytes>0)
-  assert.equal(await page.locator('#toast').textContent(),'Запит надіслано. Дякуємо!')
+  assert.equal(await page.locator('#aiOffer span').textContent(),'Запит надіслано. Дякуємо!')
   if(shots)await page.screenshot({path:shots+'/desktop-sent-toast.png'})
   assert.equal(await page.evaluate(()=>controls.paused),false,'back to the game')
   assert.equal(await page.evaluate(()=>localStorage.getItem('zp-change-draft')),null)

@@ -2,7 +2,7 @@ import {keyDrive} from './joystick.ts'
 import {cityPass,partLimit} from './sceneCull.ts'
 import {resetSparks,warmLight} from './newYear/sparkler.ts'
 import {tr} from './i18n.ts'
-import {carIndex,carNames} from './carChoice.ts'
+import {carIndex,carNames,selectCar} from './carChoice.ts'
 import {nearbyCar} from './takeCar.ts'
 import {takenBus} from './takenBus.ts'
 import {Riders,busStand,tramStand} from './riders.ts'
@@ -16,7 +16,6 @@ import VehicleWorker from './vehicleWorker.ts?worker&inline'
 import {buildFleet,fleetReady} from './vehicleLod.ts'
 import {peerWarmup} from './peerWarmup.ts'
 import {buildInTurn,lifeTurn} from './lifeShaders.ts'
-import {tours,type Ride} from './rides.ts'
 import {inSlices,finish,resumeLater,runFor} from './startupWork.ts'
 import {completeWarmup,uniforms} from './warmScene.ts'
 import {startup,chosen,progress,failed,land} from './startup.ts'
@@ -26,7 +25,7 @@ import {drawnDoors} from './doorsteps.ts'
 import {basinReflections} from './poolMirror.ts'
 import {advanceWind,leafArraysReady,startLeafNormals} from './foliage.ts'
 import {telemetry} from './telemetry.ts'
-import {trackPlayerStats} from './playerStats.ts'
+import {trackPlayRewards} from './playerBadges.ts'
 import {tourOf} from './routeChoice.ts'
 import {keepVisit} from './lastVisit.ts'
 import {coatOf,colours} from './carCoat.ts'
@@ -47,7 +46,9 @@ import {driveEffects} from './driveEffects.ts'
 import {reflectCars} from './carFinish.ts'
 import {initialSpawn} from './homeSave.ts'
 import {lastPlace,spawnDestination} from './spawnDestination.ts'
-import {arrivalSpot,clear} from './arrivalSpot.ts'
+import type {Lobby,Start} from './lobby.ts'
+import {sameStart} from './sameStart.ts'
+import {clear} from './arrivalSpot.ts'
 import {arrivalCamera} from './arrivalCamera.ts'
 import {showroomCamera} from './showroomCamera.ts'
 import {lessonDue} from './lesson.ts'
@@ -124,7 +125,8 @@ import {beginGlass} from './trafficGlass.ts'
 import {streetSpill} from './streetSpill.ts'
 import {BounceLight} from './bounceLight.ts'
 import {District} from './stream.ts'
-import {landingTolerance,mapApproach} from './districtTravel.ts'
+import {mapLanding} from './mapLanding.ts'
+import {LobbyRide} from './lobbyRide.ts'
 import {Atmosphere,skyReady} from './light.ts'
 import {mapReach,mapShadow} from './sunCascade.ts'
 import {filmCurve} from './filmCurve.ts'
@@ -249,7 +251,7 @@ async function start(){
   if(gentle)await resumeLater()
   const sky=new Atmosphere(scene,Math.min(renderer.capabilities.maxTextureSize,device.shadowMapSize)),district=new District(world,scene,groundQueue,renderer.extensions.has('WEBGL_multi_draw')),player=new Player(world)
   drawnDoors.lists=()=>district.doors()
-  player.sport=true
+  player.sport=player.natural=true
   district.overview(renderer,mesh=>optic.compileAsync(mesh,sky.quality))
   const bounce=new BounceLight(groundQueue)
   sky.steady=params.has('qa');sky.calm=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -314,9 +316,12 @@ async function start(){
   const heading=(p:Pick<Place,'p'|'target'>)=>Math.atan2(p.target[0]-p.p[0],p.p[1]-p.target[1])
   // Start the worker on the actual arrival blocks while the main thread
   // prepares traffic, props and materials. prepare() reuses these jobs.
-  const picked=lobby&&await chosen(lobby.place)
+  // Behind the lobby this is the highlighted place. Another pick moves the player later, see settle().
+  let picked=lobby&&(lobby.picked??lobby.likely())
   const startAt=picked?.own??(lobby?undefined:await startTask)
-  const personal=picked?.last?lastPlace(world,picked.last):picked?.at?{place:picked.at,drive:true}:startAt&&startAt.choice?.kind!=='default'?spawnDestination(world,startAt.choice,startAt.home):undefined
+  const destinationOf=(start:Start|undefined,own=start?.own)=>start?.last?lastPlace(world,start.last):start?.at?{place:start.at,drive:true}:
+    own&&own.choice?.kind!=='default'?spawnDestination(world,own.choice,own.home):undefined
+  let personal=destinationOf(picked,startAt)
   const preferred=personal?.place
   const atHome=preferred&&!lobby&&!startAt?.choice
   const street=preferred?undefined:await spawnTask
@@ -636,40 +641,36 @@ async function start(){
       if(lens){cam.fov=lens;cam.updateProjectionMatrix();reference=lens!==62}
       pedestrian?.resetHeading(player.yaw)
     }
-  }else{
-    jump(boot,view)
-    if(!walk&&!view&&opening){
-      if(personal?.drive===false||seasonSpot?.foot||player.toggle('opening'))player.protection.spawn()
-      if(directStart){
-        progress(90)
-        await district.warmStart(player,sky.quality)
-      }
+  }else if(!await settle())await stand(boot)
+  async function stand(place:Place){
+    jump(place,view)
+    if(walk||view||!opening)return
+    if(personal?.drive===false||seasonSpot?.foot||player.toggle('opening'))player.protection.spawn()
+    if(directStart){
+      progress(90)
+      await district.warmStart(player,sky.quality)
     }
   }
-  // Preview against resident geometry. Only a committed click streams new
-  // collision pages, then repeats the clearance check before moving the player.
-  const probe=new Player(world)
-  probe.obstacle=(px,pz,r)=>district.obstacle(px,pz,r)||landmarkObstacle(px,pz,r,probe.y)||loose.obstacle(px,pz,r)
-  function landing(x:number,z:number,place?:Place,prepare=false){
-    const [left,top,right,bottom]=city.bounds
-    if(!(x>=left&&x<=right&&z>=top&&z<=bottom)||world.wet(x,z))return
-    const driving=player.drive
-    const yaw=place?heading(place):player.yaw
-    // Large venues can be wider than the collision radius of a single
-    // landing. Centre the streamed area on the nearest usable approach.
-    const clearTarget=clear(world,x,z,driving,yaw)
-    const first=!driving&&clearTarget?{x,z,yaw}:
-      arrivalSpot(world,[x,z],driving,(px,pz,d,a)=>
-        Math.hypot(px-x,pz-z)<=(clearTarget?landingTolerance:mapApproach)&&clear(world,px,pz,d,a))
-    if(!first)return
-    if(prepare&&!district.prepareLanding(first.x,first.z,first.yaw,sky.quality))return
-    const free=(px:number,pz:number,drive:boolean,angle:number)=>{
-      if(Math.hypot(px-first.x,pz-first.z)>landingTolerance||px<left||px>right||pz<top||pz>bottom)return false
-      probe.y=world.ground(px,pz)
-      return clear(world,px,pz,drive,angle)&&probe.free(px,pz,drive,angle)
-    }
-    return free(first.x,first.z,driving,first.yaw)?first:arrivalSpot(world,[x,z],driving,free)
+  function elsewhere(){return !!lobby?.picked&&!!picked&&!sameStart(lobby.picked,picked)}
+  // The player has picked another place than the one built so far. True after a move.
+  async function settle(){
+    const start=lobby?.picked
+    if(!start||!picked)return false
+    const moves=elsewhere()
+    picked=start
+    if(!moves)return false
+    personal=destinationOf(start)
+    const street=personal?undefined:await spawnTask
+    const place=personal?.place??(street?{...arrival,...facing(street)}:arrival)
+    // In slices, because the lobby is still in use.
+    await district.warmStart({x:place.p[0],z:place.p[1],yaw:heading(place),drive:true},sky.quality)
+    await inSlices(landmarkStream.prepare(...place.p,landmarkReach(71)))
+    freezeLandmarks()
+    await stand(place)
+    return true
   }
+  const {landing,probe}=mapLanding(player,{bounds:city.bounds,district,heading,quality:()=>sky.quality,
+    solid:(x,z,r,y)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,y)||loose.obstacle(x,z,r)})
   function teleport(x:number,z:number,street:T.PerspectiveCamera,place?:Place){
     const driving=player.drive
     const spot=landing(x,z,place,true)
@@ -785,11 +786,16 @@ async function start(){
     const [rest,ped]=await models
     // The shared city needs no traffic to be ready. Until it is seeded, this
     // player is not offered as a host.
-    const join=turn.byOpening(()=>{
+    const enter=()=>{
       session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,ped.body,ped.animations,scenery,surface,tracks.trace,peerShaders)
       if(session)sessionGroup.add(session.group)
       warmInLobby()
-    })
+    }
+    // The server and playing solo are picked together with the place.
+    const join=turn.byOpening(lobby?()=>void lobby.place.then(enter).catch(error=>{
+      console.warn('Shared city',error)
+      telemetry?.fault('traffic',error)
+    }):enter)
     await resumeLater()
     fitDriver(garageFleet.choices,ped.riders)
     if(mobileFast)await resumeLater()
@@ -871,35 +877,13 @@ async function start(){
   const shouldPromptArrival=!lobby&&directStart&&opening&&!atHome&&!seasonSpot&&player.drive&&!params.has('trial')&&
     accountReturn!=='connected'&&accountReturn!=='ready'&&accountReturn!=='error'
   let revealed=false,arrivalPrompted=false
-  let entered=!lobby,ride:Ride|undefined,riding=false
+  let entered=!lobby
   // While the player is still choosing, nobody sees the pauses. Once they have
   // pressed the button, the work must not hold the opening of the city.
-  let choosing=!!lobby
+  let choosing=!!lobby,tried:Lobby['wish']={}
   void lobby?.ready.then(()=>{choosing=false})
   function warmInLobby(){if(!device.mobile&&choosing)void session?.warmAhead(()=>choosing)}
-  async function rideOff(){
-    if(!ride||riding)return
-    try{riding=await ui.startRide(ride)}catch(error){console.error('start ride',error)}
-  }
-  const rideNotes:Partial<Record<Ride,string>>={
-    stork:ui.touch?tr('Джойстик — поворот. Кнопки праворуч — вище й піке'):tr('A D — поворот, Пробіл — вище, Q — піке'),
-    heli:tr('Гвинт розкручується. Зачекайте кілька секунд'),
-    tram:ui.touch?tr('Ви водій трамвая. Джойстик уперед — хід, назад — гальмо'):tr('Ви водій трамвая. W — хід, S — гальмо, E — двері, G — дзвінок')
-  }
-  // After the opening: what to press, or the wait for a tram that is not here yet.
-  async function introduceRide(){
-    const from=[player.x,player.z]
-    for(let i=0;ride&&!riding&&tours.includes(ride)&&i<180;i++){
-      if(i%12===0)ui.toast(tr('Подаємо ваш транспорт…'),6200)
-      await new Promise(resolve=>setTimeout(resolve,500))
-      // A player who has driven off meanwhile is not pulled back.
-      if(!player.drive||Math.hypot(player.x-from[0],player.z-from[1])>12)return
-      if(!ui.paused&&ui.routeFleet?.()){await rideOff();break}
-    }
-    if(!ride)return
-    const note=riding?rideNotes[ride]:tr('Тут цей транспорт недоступний. Його можна вибрати в меню «Транспорт»')
-    if(note)ui.toast(note,5200)
-  }
+  const lobbyRide=new LobbyRide(ui,player)
   function openArrivalSetup(){
     if(arrivalPrompted||!shouldPromptArrival)return
     arrivalPrompted=true
@@ -921,7 +905,7 @@ async function start(){
     const startDiscover=()=>void import('./discover/index.ts').then(m=>{finds=m.discover(ui,scene,cam,calm,()=>games.running)}).catch(error=>{telemetry?.fault('discover',error)})
     if(mobileFast)setTimeout(startDiscover,1500)
     else startDiscover()
-    if(ride)void introduceRide()
+    if(lobbyRide.picked)void lobbyRide.introduce()
     if(dueLesson){
       // Standalone skips launch.ts, including its returning-player flag.
       try{localStorage.setItem('zp-played','1')}catch{/* session only */}
@@ -933,7 +917,7 @@ async function start(){
       // The interface has no size until the loading screen is gone, and the map would open empty.
       const openMap=()=>{document.querySelector('body>#loading')?requestAnimationFrame(openMap):document.getElementById('openMap')!.click()}
       openMap()
-    }else if(dueLesson&&(!ride||riding))ui.firstRide()
+    }else if(dueLesson&&(!lobbyRide.picked||lobbyRide.riding))ui.firstRide()
     if(picked?.own&&!personal)ui.toast(tr('Немає вільного місця поруч. Оберіть інший старт.'))
     groundQueue.activate()
     if(!lifeModels&&mobileFast)setTimeout(startLeafNormals,1500)
@@ -958,7 +942,7 @@ async function start(){
   const lifePatience=10_000
   // The frame that opens the city. While life is pending only two are drawn.
   let opens=life?Infinity:2
-  if(!params.has('qa')&&!reference)trackPlayerStats(()=>{
+  if(!params.has('qa')&&!reference)trackPlayRewards((text,ms)=>ui.toast(text,ms),()=>{
     if(frames<opens||menu.open||ui.paused||ui.overlook.active||ui.photo.active||ui.away?.()||lost())return
     const driving=player.drive&&!player.trip&&!player.borrowed?.bus&&!vessels.active&&!ui.rides?.seat
     return {x:player.x,z:player.z,cut:cameraCut,car:driving?garageNames[carIndex(player)]??'':''}
@@ -981,7 +965,7 @@ async function start(){
   // them one by one, so draw what is ready behind the loading picture, wait
   // for the rest to build side by side and draw the same frame again.
   const bootStart=performance.now()
-  const buildingEnds=bootStart+60_000
+  let buildingEnds=bootStart+60_000
   const linkWait=shaderWait()
   telemetry?.holding(linkWait.fields)
   // Cap initial landmark wait before frame 0 so a slow landmark cannot hang #loading on mobile.
@@ -1009,20 +993,29 @@ async function start(){
     // Discarded upload sources cannot be restored. Stop streaming while the retry is up.
     if(lost())return
     if(streetOwnsSize){streetOwnsSize=false;resize()}
+    // Do not finish the shaders of a street that the player has just turned down.
+    if(!entered&&frames<opens&&elsewhere()){
+      void settle().then(()=>{
+        last=performance.now()
+        buildingEnds=Math.max(buildingEnds,last+60_000)
+        requestAnimationFrame(firstFrame)
+      }).catch(failStartup)
+      return
+    }
     const active=frames>=opens&&!params.has('qa')&&!reference&&!menu.open&&!ui.paused&&!document.hidden
     if(pacer.shouldSkip(now,active)){requestAnimationFrame(render);return}
     const frameStart=performance.now()
     const elapsed=(now-last)/1000;last=now
     const rehearsal=frames<opens&&(now<buildingEnds||mobileFast&&shaders.finished),incomplete=leftOut(renderer)
     if(rehearsal)shaders.active=true
-    // Release at most one newly linked program per frame so macOS Metal
+    shaders.share=rehearsal&&choosing?40:Infinity
+    // In play release at most one newly linked program per frame so macOS Metal
     // never stacks multiple synchronous PSO compiles into one GPU flush.
-    // Behind the loading screen or right after a jump nobody minds that flush.
-    // Take them all: while one is missing, the full shadow map is drawn again.
+    // Right after a jump nobody minds that flush: while one is missing, the full shadow map is drawn again.
     if(whole)settling=10
-    // Metal builds a pipeline at the first draw. All the city's at once blocked
-    // an iPhone for 10-20 s, so its loading screen starts a few per frame.
-    if(rehearsal||settling-->0)shaders.frame(Infinity,rehearsal&&mobileFast?4:Infinity)
+    // Loading starts them in time-limited batches, smaller while the lobby takes presses.
+    if(rehearsal)shaders.rehearse(choosing,mobileFast)
+    else if(settling-->0)shaders.frame(Infinity)
     else shaders.frame(1.5,1)
     const p=player,dt=clamp(elapsed,0,.10),x=p.x,z=p.z
     ui.frame(dt,now,traffic.cars,trams.heard)
@@ -1369,12 +1362,13 @@ async function start(){
     if(active&&frames>=opens)pacer.record(spent,elapsed*1000)
     if(aerialFog)aerialFog.density=streetHaze
     if(rehearsal&&incomplete()){
-      progress(94)
+      // Statistics keep the 94 % step; the screen moves from 92 to 97 as shaders start.
+      progress(94,92+Math.floor(5*shaders.released))
       // Stop polling on context loss or past buildingEnds so a stalled
       // KHR_parallel_shader_compile driver cannot freeze #loading forever.
       const again=()=>{
         if(lost()){linkWait.end(shaders.waiting);return}
-        const blocker=shaders.blocker
+        const blocker=shaders.unmet?undefined:shaders.blocker
         if(blocker&&performance.now()<buildingEnds){
           linkWait.blocked(blocker,shaders.waiting)
           setTimeout(again,8)
@@ -1415,20 +1409,39 @@ async function start(){
       return
     }
     if(frames===opens&&lobby&&!entered){
-      // The city is ready before the player. Take the picked car and draw it behind the picture.
-      lobby.loaded()
-      warmInLobby()
-      void chosen(lobby.ready).then(async pick=>{
+      // The city is ready before the player. Take the picked place and car and draw them behind the picture.
+      const again=(more:number,patience:number)=>{
+        opens=frames+more
+        last=performance.now()
+        buildingEnds=Math.max(buildingEnds,last+patience)
+        requestAnimationFrame(firstFrame)
+      }
+      // Draw with the weather and the car picked so far: their shaders are then ready at the last button.
+      const ahead=()=>{
+        const {weather,car,colour=0}=lobby.wish
+        if(!choosing)return false
+        const sky=weather!==undefined&&weather!==tried.weather,other=car!==undefined&&(car!==tried.car||colour!==tried.colour)
+        tried={weather,car,colour}
+        if(sky)ui.setWeather(weather)
+        // Only the last button saves the car.
+        if(other){selectCar(player,car);player.coat=colour}
+        return sky||other
+      }
+      void chosen(lobby.place).then(async()=>{
+        if(await settle())return again(2,60_000)
+        lobby.loaded()
+        warmInLobby()
+        let pick:Awaited<Lobby['ready']>|void
+        do if(ahead())return again(2,60_000)
+        while(!(pick=await chosen(Promise.race([lobby.ready,lobby.changed()]))))
         entered=true
         ui.takeCar(pick.car,pick.colour)
         ui.setNick(pick.nick)
         ui.setWeather(pick.weather,pick.hour)
-        ride=pick.ride
+        lobbyRide.picked=pick.ride
         // City transport arrives with the traffic. On phones that is after the opening.
-        if(ride)await rideOff()
-        opens=frames+(ride?4:2)
-        last=performance.now()
-        requestAnimationFrame(firstFrame)
+        if(pick.ride)await lobbyRide.start()
+        again(pick.ride?4:2,10_000)
       }).catch(failStartup)
       return
     }
@@ -1447,7 +1460,7 @@ async function start(){
         void ready.then(()=>{
           progress(100)
           // The flight ends over the avenue. Other places open straight from their picture.
-          if(lobby&&!lobby.leave(!!ride))window.zpArrival?.skip()
+          if(lobby&&!lobby.leave(!!lobbyRide.picked))window.zpArrival?.skip()
           return land()
         }).then(()=>{
           menuReady();telemetry?.ready(startup.began)

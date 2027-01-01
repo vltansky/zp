@@ -1,3 +1,5 @@
+import {aiContribute} from './aiContribute.ts'
+import {issueFromRequest} from './aiAssistants.ts'
 import {carIndex,carNames} from './carChoice.ts'
 import {placeName,tr} from './i18n.ts'
 import {savedNick} from './playerProfile.ts'
@@ -74,6 +76,8 @@ export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCa
   try{if(store?.getItem(modeKey)==='voice')chosen='voice'}catch{/* Text by default. */}
   let mode=chosen
   const say=(message:string,kind='')=>{notice.textContent=message;notice.className=kind}
+  const offerAi=aiContribute(ui)
+  let written='',memory=false
   const keep=()=>saveDraft(store,{text:text.value,method})
   function counter(){
     const n=[...text.value].length
@@ -156,6 +160,7 @@ export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCa
   if(!recorder.supported){const voice=modeButtons.find(b=>b.dataset.mode==='voice')!;voice.disabled=true;voice.title=tr('Запис голосу недоступний у цьому браузері')}
   const flow=requestFlow(recorder,async request=>{
     here??=place()
+    written=request.text
     keep()
     const clip=request.clip
     let audio:Audio|undefined
@@ -179,7 +184,10 @@ export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCa
       telemetry?.used('request',result.state==='sent'?'sent':'queued')
       text.value='';method=undefined;keep();counter()
       close()
-      ui.toast(result.state==='sent'?tr('Запит надіслано. Дякуємо!'):tr('Запит збережено на пристрої. Надішлемо, коли буде зв’язок'))
+      const thanks=result.state==='sent'?tr('Запит надіслано. Дякуємо!'):tr('Запит збережено на пристрої. Надішлемо, коли буде зв’язок')
+      // The AI works from words: a voice note alone gives it nothing to read, and a memory is not a task.
+      if(written&&!memory)offerAi(thanks,{text:written,place:here,nick,issue:result.state==='sent'?issueFromRequest(result.id):undefined})
+      else ui.toast(thanks)
     }
   })
   const record=()=>{hideClip();say('');void recorder.start()}
@@ -268,6 +276,7 @@ export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCa
     snap(mark?.frame)
     // Capture where the player stands now, not where the car rolls to.
     here=mark?.place??place()
+    memory=!!mark
     $('#changeTitle').textContent=mark?tr('Спогад про місце'):tr('Запросити зміни')
     $('.spot').textContent=mark?tr('Позначка · x ')+here.x+', z '+here.z:placeName(placeLine(here))
     $('.spot').title=mark?tr('Точка на мапі'):tr('Місце додається автоматично')

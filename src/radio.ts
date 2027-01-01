@@ -2,6 +2,7 @@ import type * as RadioOwn from './radioOwn.ts'
 import {tr} from './i18n.ts'
 import themeUrl from '../assets/khorta-menu.mp3'
 import type {Player} from './motion.ts'
+import {radioLevel} from './radioLevel.ts'
 import {telemetry} from './telemetry.ts'
 import {MENU_THEME_FADE_IN,MENU_THEME_FADE_OUT,MENU_THEME_VOLUME,fadeLevel,menuThemeCue} from './menuTheme.ts'
 
@@ -19,7 +20,13 @@ const stations=[
   ['live-6',tr('Radio Relax · Українська музика'),'https://online.radiorelax.ua/RadioRelax_Ukr'],
   ['live-7',tr('Radio Jazz · Український джаз'),'https://online.radiojazz.ua/RadioJazz_Ukr'],
   ['live-8',tr('Радіо Інді.UA'),'https://online.radioplayer.ua/RadioIndieUA'],
-  ['live-9',tr('Гуляй Радіо'),'https://online.radioplayer.ua/GuliayRadio']
+  ['live-9',tr('Гуляй Радіо'),'https://online.radioplayer.ua/GuliayRadio'],
+  ['live-11','Radio Bayraktar','https://online.radiobayraktar.ua/RadioBayraktar'],
+  ['live-12',tr('Мелодія FM'),'https://online.melodiafm.ua/MelodiaFM'],
+  ['live-13',tr('NRJ Україна'),'https://cast.mediaonline.net.ua/nrj320'],
+  ['live-14','KISS FM · Deep','https://online.kissfm.ua/KissFM_Deep'],
+  ['live-15',"Radio ROKS · Hard'n'Heavy",'https://online.radioroks.ua/RadioROKS_HardnHeavy'],
+  ['live-16',tr('Радіо Максимум'),'https://lux.radio.tvstitch.com/kyiv/max_adv_hd']
 ] as const
 // Every silent stream costs up to 12 s, so a dead network reaches the game's
 // own station after a few tries, not after the whole list.
@@ -134,7 +141,7 @@ export function titleMusic(menu:HTMLDialogElement){
 }
 
 // Everything the radio needs to know about the player and the city.
-type Scene={hour:number;weather:string;paused:boolean}
+type Scene={hour:number;weather:string;paused:boolean;talking?:boolean}
 type Own=typeof RadioOwn
 
 export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=>void,{ownRadio,ownStations,hearing,driverStation}:Own){
@@ -186,8 +193,10 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
       localStorage.setItem('zp-radio-off',enabled?'0':'1')
     }catch{/* Keep the choice for this tab. */}
   }
+  const loudness=radioLevel(automated)
   let stream:HTMLAudioElement|undefined,timer=0
-  let volume=.14,place='none',paused=false,near=false,leaving=0
+  // Before the first frame the player's own volume already counts.
+  let volume=.14*loudness.frame(false).live,place='none',paused=false,near=false,leaving=0
   let parked:[number,number]|undefined,driving=false,earphones=false,onFoot=true
   // What plays now: the driver's station in transit, an own station after a
   // failed live stream, otherwise the player's choice.
@@ -207,31 +216,33 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
   const tune=(attempt=0,dial=false,id=wanted())=>{
     stop()
     select.disabled=toggle.disabled=next.disabled=!musicOn
+    loudness.enable(musicOn)
     if(!musicOn){own.close();tuned=now.textContent='';status.textContent=tr('Музику вимкнено в налаштуваннях');return}
     status.textContent=isOn()?tr('Вимкнути радіо'):tr('Увімкнути радіо')
     if(!enabled||menu.open||intro||!near){silence();return}
     if(!id.startsWith('live-')){tuned=id;own.play(id,dial);return}
-    if(!navigator.onLine){fallBack();return}
+    if(!navigator.onLine){fallBack('offline '+id);return}
     own.stop()
     const at=stations.findIndex(s=>s[0]===id)
     tuned=id;now.textContent=title(id)
     const audio=stream=new Audio(stations[at][2])
     audio.muted=sound.muted||!volume
     audio.volume=volume
-    const failed=()=>{
+    const failed=(why='error')=>{
       // Ignore late failures from a station the player already left.
       if(stream!==audio)return
       if(attempt+1<liveTries){
         tune(attempt+1,false,stations[(at+1)%stations.length][0])
-      }else fallBack()
+      }else fallBack(why+' '+id)
     }
-    audio.onerror=audio.onended=failed
-    audio.onwaiting=()=>{clearTimeout(timer);timer=window.setTimeout(failed,12000)}
+    audio.onerror=()=>failed('error '+(audio.error?.code??0))
+    audio.onended=()=>failed('ended')
+    audio.onwaiting=()=>{clearTimeout(timer);timer=window.setTimeout(()=>failed('waiting'),12000)}
     audio.onplaying=()=>{
       clearTimeout(timer)
       notify(title(id))
     }
-    timer=window.setTimeout(failed,12000)
+    timer=window.setTimeout(()=>failed('waiting'),12000)
     void audio.play().catch(error=>{
       if(stream!==audio)return
       if(error.name!=='NotAllowedError'){failed();return}
@@ -243,8 +254,9 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
     })
   }
   // A dead stream or no network leaves the car with the game's own station.
-  const fallBack=()=>{
-    telemetry?.fault('radio')
+  // Why the live stream gave up, and which station: offline, error 1-4, ended or waiting.
+  const fallBack=(why:string)=>{
+    telemetry?.fault('radio',undefined,'',why)
     stop()
     spare=ownStations[0].id
     notify(tr('Прямий ефір недоступний · грає ')+ownStations[0].name,3600)
@@ -261,7 +273,7 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
     enabled=true;spare=''
     keep()
     telemetry?.used('radio',select.value)
-    if(onFoot){earphones=near=true;driver='';volume=.14;place='earphones'}
+    if(onFoot){earphones=near=true;driver='';volume=.14*loudness.frame(false).live;place='earphones'}
     tune(0,true)
   }
   const turnOff=()=>{
@@ -319,15 +331,16 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
       paused=scene.paused
       const heard=hearing(p,parked,earphones)
       place=heard.place
-      volume=.14*heard.gain
+      const level=loudness.frame(!!scene.talking)
+      volume=.14*heard.gain*level.live
       if(stream){
-        const mute=sound.muted||volume<.003
+        const mute=sound.muted||volume<.0005
         if(stream.muted!==mute)stream.muted=mute
         if(Math.abs(stream.volume-volume)>.002)stream.volume=volume
       }
       // Quieter behind the pause menu, where the stations are chosen by ear.
       if(paused)heard.gain*=.6
-      own.place(heard,sound.muted||menu.open,scene)
+      own.place({...heard,gain:heard.gain*level.own},sound.muted||menu.open,scene)
       // In a bus the driver chooses, unless the player listens alone.
       const taste=p.trip&&place==='transit'?driverStation(p.trip.car.service):''
       const audible=heard.gain>.002

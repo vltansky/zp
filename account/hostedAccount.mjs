@@ -7,7 +7,7 @@ import {parseView} from '../src/photoView.ts'
 import {deleteAccount,deletePhoto,isClosed} from './deleteAccount.mjs'
 import {badge,cleanEmail,listRoles,publicKey,setRole} from './playerRoles.mjs'
 import {isRole} from '../src/roleBadge.ts'
-import {codeOf,counting,invited,join,open,play,report} from './referrals.mjs'
+import {balance,codeOf,counting,invited,join,leaders,open,opened,play,report,spend} from './referrals.mjs'
 import {mergeProgress} from '../src/accountProgress.ts'
 
 const path = '/api/zp/account'
@@ -100,6 +100,23 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
     }
   }
 
+  // Keep manually granted access independent. Earned passes carry no
+  // administrative powers and never outlive the unused play balance.
+  async function access(member) {
+    const manual = await role(member)
+    if (manual.role || !store.referrals) return manual
+    try {
+      const {played} = await invited(store, member)
+      const {remaining, title} = await balance(store, member, played)
+      if (title) return {role: 'vip', badge: await badge(store, 'vip')}
+      if (remaining > 0) return {role: 'vip', remaining, timed: true,
+        badge: await badge(store, 'vip', Date.now(), Math.min(remaining, 180) * 1000)}
+    } catch (error) {
+      console.error('Referral reward check failed', error?.name)
+    }
+    return {}
+  }
+
   async function refuseClosed(owner, row) {
     if (isClosed(row ?? await store.get(owner))) throw new RequestError(410, 'The account is being deleted')
   }
@@ -170,9 +187,12 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
       const google = method === 'GET' && route === '/session' && request.headers.get('x-zp-google') === '1'
       const identity = await currentMember(google)
       const owner = typeof identity === 'string' ? identity : identity?._id
+      // A failed profile read must not force another OAuth round trip. Never issue
+      // a role or return a partial profile from this storage-independent check.
+      if (method === 'GET' && route === '/identity') return json({member: owner && memberId.test(owner) ? owner : null})
       if (method === 'GET' && route === '/session') {
         if (!owner || !memberId.test(owner)) return json({member: null})
-        const [state, rights, timed] = await Promise.all([store.get(owner), role(owner), store.referrals
+        const [state, rights, timed] = await Promise.all([store.get(owner), access(owner), store.referrals
           ? counting(store, owner).catch(error => { console.error('Referral check failed', error?.name); return false }) : false])
         if (isClosed(state)) return json({member: owner, deleting: true})
         // Only the display fields may cross the Wix boundary. Never derive a public name from email.
@@ -229,12 +249,20 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
       if (store.referrals && method === 'GET' && route === '/referrals') {
         await refuseClosed(owner)
         const [code, counts, all] = await Promise.all([codeOf(store, owner), invited(store, owner), isOwner(owner)])
-        return json({code, ...counts, ...(all && {report: await report(store)})})
+        const [reward, visits] = await Promise.all([balance(store, owner, counts.played), opened(store, code)])
+        return json({code, ...counts, opened: visits, ...reward, ...(all && {report: await report(store)})})
+      }
+      if (store.referrals && method === 'GET' && route === '/referrals/week') {
+        await refuseClosed(owner)
+        return json(await leaders(store, owner))
       }
       if (store.referrals && method === 'POST' && route === '/play') {
         const {seconds} = await readJson(request)
         if (!Number.isFinite(seconds) || seconds <= 0) return fail(400, 'Invalid time')
-        return json({done: await play(store, owner, seconds)})
+        await refuseClosed(owner)
+        const done = await play(store, owner, seconds)
+        const remaining = await spend(store, owner, seconds, Date.now(), async () => !!(await role(owner)).role)
+        return json({done: done && !remaining, remaining})
       }
       if (method === 'GET' && route === '/photos') {
         const rows = await store.photos(owner)

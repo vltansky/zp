@@ -108,6 +108,7 @@ export function gesturePose(body:T.Object3D){
     restore(){
       if(!applied)return
       applied=false
+      body.userData.glad=0
       for(const {node,q,p} of saved){node.quaternion.copy(q);node.position.copy(p)}
       body.position.copy(at);body.quaternion.copy(facing)
     },
@@ -132,6 +133,8 @@ export function gesturePose(body:T.Object3D){
       if(!weight||!last){last=move;time=0;up=-1;return}
       if(up<0)time+=dt
       applied=true
+      // A dancer is watched from farther away than one who waves.
+      body.userData.glad=weight*(last==='dance'?1.6:1)
       at.copy(body.position);facing.copy(body.quaternion)
       for(const {node,q,p} of saved){q.copy(node.quaternion);p.copy(node.position)}
       const k=weight*weight*(3-2*weight)

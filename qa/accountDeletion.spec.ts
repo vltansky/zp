@@ -1,6 +1,6 @@
-import {deepEqual,equal,match} from 'node:assert/strict'
+import {doesNotMatch,deepEqual,equal,match} from 'node:assert/strict'
 import {test} from 'node:test'
-import {accountPage,render} from '../accountPage.mjs'
+import {accountPage,policy,render} from '../accountPage.mjs'
 import {createHostedAccount} from '../account/hostedAccount.mjs'
 import {codeOf,open} from '../account/referrals.mjs'
 
@@ -165,4 +165,19 @@ test('the public page waits for a developer name and a contact',()=>{
   match(page.source,/A &lt;b&gt;/)
   match(page.source,/href="\/zp\/\?account=delete"/)
   match(page.source,/mailto:a@example\.com/)
+})
+
+test('the privacy page shows both languages without notes, and waits for open choices',()=>{
+  const who={developer:'A <b>',email:'a@example.com'}
+  const text='Draft `[…]`\n\n---\n\n# Політика\n\n**Ні** `[електронна пошта]` https://example.com/x.\n\n- раз\n- два\n\n---\n\n# Policy\n\n`[developer name as shown]`\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n---\n\n# Open points\n\nsecret'
+  const {open,page}=policy(who,text)
+  deepEqual(open,[])
+  for(const part of ['<h1>Політика</h1>','<strong>Ні</strong> a@example.com <a href="https://example.com/x">https://example.com/x</a>.','<li>два</li>','A &lt;b&gt;','<td>2</td>'])match(page,new RegExp(part.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')))
+  doesNotMatch(page,/secret|Draft/)
+  deepEqual(policy(who,text.replace('раз','`[30 днів]`')).open,['`[30 днів]`'])
+  equal(accountPage({developer:'',email:''}).config().define.__ZP_POLICY__,'false','no link to a page that is not there')
+  // The real text has the same shape: two languages and no leftover markup.
+  const real=policy(who).page
+  match(real,/Політика конфіденційності гри[\s\S]*id="en"[\s\S]*Privacy policy for the game/)
+  doesNotMatch(real,/\*\*|<p>\||Open points/)
 })

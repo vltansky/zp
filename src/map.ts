@@ -57,6 +57,7 @@ export class Atlas{
   private mapSize?:Size
   private miniDraw?:MiniDraw
   city:City
+  news?: (g:CanvasRenderingContext2D,zoom:number)=>void
   map:HTMLCanvasElement
   mini:HTMLCanvasElement
   player:Player
@@ -79,6 +80,10 @@ export class Atlas{
   callers?:()=>readonly {who:string;p:Point}[]
   // Everyone else in the shared city.
   people?:()=>readonly MapPerson[]
+  /** Whose voice is heard now, by peer. */
+  readonly talking=new Set<string>()
+  /** What starts soon somewhere in the city, see discover/happening.ts. */
+  events?:()=>readonly {icon:string;p:Point}[]
   // Places with a story. Every map shows them all, been there or not.
   sights?:()=>readonly Sight[]
   private exploring=false
@@ -154,7 +159,7 @@ export class Atlas{
     this.refreshSize(false)
     const {width,height}=this.size(false)
     let [l,t,r,b]=this.city.bounds
-    if(this.exploring||this.doing){
+    if(!this.news&&(this.exploring||this.doing)){
       // All of them at once rather than the whole countryside.
       const all=(this.doing?activities():this.destinations).map(d=>d.p),edge=300
       if(all.length){
@@ -163,7 +168,10 @@ export class Atlas{
       }
     }
     this.cx=(l+r)/2;this.cz=(t+b)/2
-    this.zoom=Math.min(width/(r-l),height/(b-t))*.96
+    const compactNews=this.news&&height<400
+    this.zoom=Math.min(width/(r-l),height/(b-t))*(compactNews ? .72 : .96)
+    // Leave the southern clusters above the phone's zoom controls.
+    if(compactNews)this.cz+=12/this.zoom
   }
   // Everything that stays in place: water, parks, houses, streets and kiosks.
   private ground(g:CanvasRenderingContext2D,cx:number,cz:number,k:number,radius:number,streets:Streets,mini:boolean){
@@ -254,7 +262,7 @@ export class Atlas{
       }else{g.lineWidth=2/k;g.strokeStyle='#f5c775';g.setLineDash([4/k,4/k]);g.stroke();g.setLineDash([])}
       g.fillStyle='#ffcd7e';g.beginPath();g.arc(...this.goal,5/k,0,TAU);g.fill()
     }
-    if(!mini){
+    if(!mini&&!this.news){
       g.fillStyle='#9cbab3';g.font='600 '+11/k+'px system-ui';g.textAlign='center'
       for(const [name,px,pz] of [[tr('ХОРТИЦЯ'),-2380,2010],[tr('ДНІПРО'),-580,2450],[tr('ЗАПОРІЖЖЯ'),2740,-810]] as const)g.fillText(name,px,pz)
       // The expanded atlas owns these labels. Build them only on a zoomed-in
@@ -294,7 +302,7 @@ export class Atlas{
       }
     }
     // The map of discoveries leaves out what other categories are for.
-    const own=!mini&&(this.exploring||this.doing)
+    const own=!mini&&(this.exploring||this.doing||!!this.news)
     if(!own)for(const m of this.craft?.()??[]){
       if(Math.abs(m.x-cx)>radius||Math.abs(m.z-cz)>radius)continue
       g.save();g.translate(m.x,m.z);g.scale(1/k,1/k)
@@ -305,6 +313,7 @@ export class Atlas{
     }
     if(mini)this.drawSights(g,cx,cz,k,width,height,true,ratio)
     if(mini)this.drawPeople(g,cx,cz,radius,k)
+    if(mini)this.drawEvents(g,cx,cz,k,width)
     if(!own&&!document.body.classList.contains('gaming'))this.drawCallers(g,x,z,k,mini,width,ratio)
     // Show the physical obstruction across the lane at street scale.
     // Keep the player arrow above it and leave citywide navigation uncluttered.
@@ -337,16 +346,31 @@ export class Atlas{
     }
     g.beginPath();g.moveTo(0,-10);g.lineTo(7.4,7);g.lineTo(0,4);g.lineTo(-7.4,7);g.closePath()
     g.lineWidth=2;g.strokeStyle='#162b23';g.stroke();g.fillStyle='#6dffc1';g.fill();g.restore()
-    if(!mini)this.showPeople()
+    if(!mini){this.news?.(g,k);this.showPeople()}
   }
   private drawPeople(g:CanvasRenderingContext2D,cx:number,cz:number,radius:number,k:number){
-    for(const {x,z,yaw,drive} of this.people?.()??[]){
+    for(const {x,z,yaw,drive,peer} of this.people?.()??[]){
       if(Math.abs(x-cx)>radius||Math.abs(z-cz)>radius)continue
       g.save();g.translate(x,z);g.scale(1/k,1/k)
+      if(peer&&this.talking.has(peer)){g.beginPath();g.arc(0,0,13,0,TAU);g.fillStyle='#ffc24d80';g.fill()}
       g.beginPath()
       if(drive){g.rotate(yaw);g.moveTo(0,-8);g.lineTo(6,6);g.lineTo(0,3.4);g.lineTo(-6,6);g.closePath()}
       else g.arc(0,0,4.6,0,TAU)
       g.lineWidth=2.5;g.strokeStyle='#152321';g.stroke();g.fillStyle='#ff9ad5';g.fill();g.restore()
+    }
+  }
+  // Near ones stand in their place, far ones wait at the rim and show the way.
+  private drawEvents(g:CanvasRenderingContext2D,cx:number,cz:number,k:number,width:number){
+    const rim=width/2-11
+    for(const {icon,p} of this.events?.()??[]){
+      const x=(p[0]-cx)*k,y=(p[1]-cz)*k,t=Math.min(1,rim/(Math.hypot(x,y)||1))
+      let badge=this.badges.get(icon)
+      if(!badge)this.badges.set(icon,badge=new Path2D(shape(icon)))
+      g.save();g.translate(cx,cz);g.scale(1/k,1/k);g.translate(x*t,y*t)
+      g.beginPath();g.arc(0,0,9,0,TAU);g.fillStyle='#ffc24d';g.fill()
+      g.lineWidth=1.5;g.strokeStyle='#152321';g.stroke()
+      g.scale(.46,.46);g.translate(-12,-12);g.lineWidth=2.4;g.stroke(badge)
+      g.restore()
     }
   }
   // Marks lie over the canvas, so they can move without redrawing the city.

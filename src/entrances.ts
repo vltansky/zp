@@ -129,6 +129,8 @@ class Approach {
   alefLength=0
   steps?:Staircase
   private side?:-1|1
+  // Hard-private: a cache must not show up when two worlds are compared.
+  #span?:number
   private readonly stairRadius:number
   constructor(b:Building,edge:number,height:Elevation,door?:Staircase,solids:readonly Rect[]=[]){
     this.buildingId=b.id
@@ -307,16 +309,14 @@ class Approach {
   // blocked() can hit. The two long railings are measured from their solids.
   get reach(){
     let reach=Math.max(26,this.stairRadius)
-    if(this.buildingId===alefFront.id||this.buildingId===instituteId){
-      for(const [u,v,w,h] of this.solids)reach=Math.max(reach,Math.hypot(Math.abs(u)+w*.5,Math.abs(v)+h*.5))
-    }
+    for(const [u,v,w,h] of this.solids)reach=Math.max(reach,Math.hypot(Math.abs(u)+w*.5,Math.abs(v)+h*.5))
     return reach
   }
   blocked(x:number,z:number,r:number) {
-    // The school railing spans the entire frontage, beyond the ordinary
-    // doorway radius. Test its full length even at the far corners.
-    const extent=Math.max(26,this.stairRadius)+r
-    if(this.buildingId!==alefFront.id&&this.buildingId!==instituteId&&(Math.abs(x-this.x)>extent||Math.abs(z-this.z)>extent))return false
+    // Railings, shops and pipes may span an entire frontage, beyond the
+    // ordinary doorway radius. Test their full length even at the far corners.
+    const extent=(this.#span??=this.reach)+r
+    if(Math.abs(x-this.x)>extent||Math.abs(z-this.z)>extent)return false
     const a=(x-this.x)*this.u+(z-this.z)*this.v
     const d=(z-this.z)*this.u-(x-this.x)*this.v
     for(const [u,v,w,h] of this.solids){

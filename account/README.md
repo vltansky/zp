@@ -54,9 +54,24 @@ Every signed-in player has a link `/zp/?ref=<code>` in the account window. The b
 code for 30 days. When a **new** account is created, `referrals.mjs` stores a row `<member>-ref` with the
 inviter. Existing accounts never count. The game then reports active play time (visible page, input within
 the last minute) every two minutes. The server never adds more than the time that
-really passed. A player sees two totals, never names. An owner also sees, per inviter and
-in total: browsers that opened the link, new accounts, accounts active in the last 7 days, accounts with an hour
-or more, and all play time. `POST /open` is public and approximate: it counts a browser once.
+really passed. A friend qualifies at 600 cumulative seconds. Existing seconds count too.
+The card shows link opens, joins and qualifications. Only the owner sees private totals
+per inviter, including time played and activity over the last seven days.
+`POST /open` counts first visits per browser approximately.
+
+`GET /referrals/week` ranks first qualifications since Monday 00:00 UTC. Older rows
+without a crossing time do not enter the weekly race. Signed-in players see ten
+filtered nicknames, scores, distinctions and their own rank. No invitee identities
+are returned. The weekly reset never resets lifetime progress.
+
+The schedule lives in `src/referralRewards.ts`. The service remembers the best
+qualified count and spent seconds separately from player saves. At 10, 25, 50
+and 100 friends the grants add up to 4, 7, 17 and 47 hours. At 250 the pass
+becomes permanent. Diamond (500) and City Legend (1000) appear on the card and
+weekly list. The city sees the usual signed VIP pass. Temporary passes renew
+during play and last at most three minutes. A manual VIP or admin takes precedence
+and preserves the play balance. As with qualification, activity relies on client
+reports capped by server time. These reports do not prove distinct human players.
 
 The site adapter must pass `store.referrals(inviter?)`, which lists rows with `kind: 'referral'`,
 and `store.referralOpens()`, which lists rows with `kind: 'referral-opens'`.

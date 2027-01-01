@@ -13,7 +13,9 @@ node qa/telemetrySql.mjs slots zp_play       # в какой колонке ка
 node qa/telemetrySql.mjs sql "SELECT ..."    # свой запрос
 ```
 
-Готовые запросы: `opens`, `faults`, `webgl`, `fps`, `loops`, `android`, `restarts`, `volume`. `--print` показывает SQL без отправки, `--json` отдаёт строки целиком. Данные хранятся три месяца.
+Готовые запросы: `accounts`, `accountfaults`, `players`, `retention`, `retentionaccounts`, `match`, `login`, `opens`, `faults`, `webgl`, `fps`, `lobby`, `loops`, `android`, `restarts`, `voice`, `funnel`, `builds`, `details`, `ioswebgl`, `androidfps`, `volume`. `--print` показывает SQL без отправки, `--json` отдаёт строки целиком. Данные хранятся три месяца.
+Запрос `login` считает по сборке и устройству отметки `zp_use` при уходе со страницы: `login:authenticated` — Wix подтвердил вход после возврата, `login:ready` — профиль доступен, `login:panel` — открылась карточка, `login:recovered` — помог автоматический повтор. Карточку можно открыть и без нового входа. В `zp_fault` отделены `wix_session`, `wix_profile` и `wix_photos`. Для сеанса и профиля `resource` содержит этап и длительность в секундах.
+
 
 - База может хранить одну строку за несколько. Число событий — `SUM(_sample_interval)`, сумма поля — `SUM(_sample_interval*doubleN)`. `count()` занижает.
 - Игроков отбирает `blob7='player'`. Проверки — `probe`, автоматический браузер — `automation`.
@@ -21,14 +23,68 @@ node qa/telemetrySql.mjs sql "SELECT ..."    # свой запрос
 - JOIN и UNION нет. Несколько событий сводите через `sumIf(..., index1='...')`.
 - Текст, который игра не отправляет, сервер заменяет на `other`, неизвестные события отбрасывает (`src/telemetryWire.ts`).
 
+## Разбор ошибок
+
+С января 2027 года `opens` и `loops` считали дошедших до города как `zp_ready` со `stage='city'`. Но `zp_ready` уходит уже после того, как загрузка отметила этап `ready`, поэтому доля всегда была 0. Теперь считается каждое `zp_ready`.
+
+Что добавлено к ошибкам `zp_fault`, чтобы по ним можно было искать причину:
+
+- `detail` у ошибок JavaScript: класс ошибки и файл исходников, например `TypeError src.radio.ts`. Позиция в сжатом файле меняется с каждой сборкой, а файл исходников остаётся. Путь записан через точки, потому что сервер хранит только буквы, цифры, пробел, точку, двоеточие и дефис. Если указатель ещё не загрузился или у строки нет соответствия, остаётся имя части сборки, например `main`. У ошибки без объекта остаётся прежний текст `blank ...`, а имя файла добавляется в конец.
+- Указатель `assets/faults-<хеш>.txt` собирает `faultMap.mjs` из скрытых source map, сами карты не публикуются. Страница получает его адрес в `meta[name=zp-faults]` и загружает указатель только после первой ошибки с позицией, около 30 КБ в сжатом виде. Ошибка ждёт указатель не дольше 1,5 с и уходит при закрытии страницы.
+- `resource`: у ошибки загрузки файла там по-прежнему тег. В `detail` теперь вид файла ссылки и имя нашего файла без хеша сборки, например `modulepreload main.js`. Чужой адрес записывается словом `foreign`.
+- `radio`: почему прямой эфир не заиграл и какая станция, например `error 4 live-2`, `waiting live-0`, `ended live-1`, `offline live-3`.
+- `webgl`: `canvas` или `other`, смотря где пропала картинка, и `shown`: `visible` или `hidden`.
+- `wix_sign_in_return` без ошибки: `no member`, если после входа сервер не вернул участника.
+- `gpu` у `zp_fault` и `zp_play`: семейство видеочипа, `apple`, `adreno`, `mali`, `powervr`, `nvidia`, `amd`, `intel`, `software`, `other`, `none` или `unknown`. Полная строка видеочипа не отправляется.
+- Сборка, устройство, система, этап и время с открытия (`run_ms`) уже были в каждой ошибке.
+
+Новые поля `gpu` и `shown` сервер запишет только после обновления relay: `npx wrangler deploy --config relay/wrangler.public.toml`. До этого сервер их отбрасывает, остальные поля пишутся как раньше. Изменения `detail` работают и со старым сервером.
+
+Запросы для разбора:
+
+- `funnel` — открытия, видимые открытия (`visible_opens` с `shown='visible'`, без скрытых и prerender), город (`reached_city`), первое движение (`first_move`), активная минута (`active60`) и доли `reached_pct` / `visible_pct` / `moved_pct` по сборке и устройству.
+- `builds` — ошибки по сборке и виду, последние сверху. Число открытий сборки смотрите в `funnel`.
+- `details` — ошибки по виду, подробности, файлу, этапу, системе и видеочипу, с медианой времени с открытия.
+- `ioswebgl` — потери картинки на iOS по устройству, видеочипу, этапу и тому, была ли страница скрыта.
+- `androidfps` — частота кадров на Android по видеочипу и качеству картинки.
+
 ## Что изменилось в событиях
 
 С января 2027 года событий в несколько раз меньше. Вход, этапы загрузки, первое движение и ошибки по-прежнему приходят по одному.
 
 - `zp_play` — сводка раз в 5 минут и при уходе, отдельно для одиночного и общего города и для каждого качества картинки (`view`). `vehicle` — транспорт, в котором прошла большая часть отрезка, поэтому время по транспорту приблизительное. `near` — среднее за весь отрезок. Вкладка, закрытая системой без события ухода, теряет до 5 минут.
 - `zp_lag` — одна загрузка из десяти, сводка раз в 5 минут и при уходе. Умножайте на `weight`.
-- `zp_use` — один список использованного (`used`) и показанного (`shown`) при уходе. `zp_exposed` больше нет. Порядок «увидел, потом открыл» неизвестен, раздел 4 работает только для старых сборок.
+- `zp_use` — один список использованного (`used`) и показанного (`shown`) при уходе. `zp_exposed` больше нет. Порядок «увидел, потом открыл» неизвестен, раздел 4 работает только для старых сборок. Радио: `radio-volume:0`…`radio-volume:100` — до какой четверти игрок сдвинул ползунок, `radio-dip` — музыка хоть раз притихла под чужой голос.
 - `zp_open`: повторная загрузка в том же браузере в течение минуты не отправляется, если она не дошла до улицы или города и не прожила 10 секунд. Её число приходит в `repeats` следующего открытия. Все открытия — `SUM(_sample_interval*(1+repeats))`. Если браузер не вернулся, последние повторы потеряны. Вместе с открытием придерживаются его `zp_stage` и `zp_leave`, ошибки — никогда.
+
+## Аккаунты, время по игроку, возвращения и матч
+
+Добавлено 1 января 2027 года. Новые поля и события сервер запишет только после обновления relay: `npx wrangler deploy --config relay/wrangler.public.toml`. До этого relay отбрасывает `zp_account` и `zp_match` целиком и поле `account` у `zp_ready` и `zp_play`, остальные поля пишутся как раньше. Ошибки аккаунта при этом видны: каждая неудача уходит ещё и как `zp_fault` с `issue='account'`, а этот вид relay уже хранит.
+
+**Аккаунты.** `zp_account` — один пункт на шаг входа или регистрации, без почты и ника.
+- `step`: `start` — игрок начал вход (Google, Facebook, почта или страница Wix), `ok` — вернулся и вошёл, `fail` — не вышло.
+- `way`: `google`, `facebook`, `email`, `wix`. У ошибки окна аккаунта, открытого не после входа, `way='window'`.
+- `reason` у `ok`: `new` — профиль только что создан (регистрация), `member` — профиль уже был. У `fail`: код ответа сервера (`502`), `no member` — после входа сервер не вернул участника, `error` — вход вернулся с ошибкой, `refused`, `approval`, `captcha`, `timeout` или класс ошибки. У ошибки загрузки окна причина начинается с `load `, у ошибки возвращения после входа — с `return `. Успех считается только после того, как профиль создан, поэтому сбой создания профиля 1 января был бы виден как `fail`.
+- Запросы: `accounts` — шаги по часу, шагу, способу, причине, сборке и устройству; `accountfaults` — ошибки аккаунта и входа из `zp_fault` (`wix_save`, `wix_sign_in_start`, `wix_sign_in_return`, `account`), они есть и до обновления relay.
+
+**Время по аккаунту.** У вошедшего игрока `zp_play` и `zp_ready` несут `account`: первые 16 знаков SHA-256 от `zp-account:` и ID участника строчными буквами. Ни ID, ни почта, ни ник не отправляются. Ключ один на всех устройствах игрока. Сервер хранит время игры только для приглашённых по ссылке и только пока действует временный VIP, поэтому расширять серверный счёт на всех значило бы писать в базу каждые две минуты за каждого вошедшего. Ключ в уже существующей сводке `zp_play` не добавляет ни запросов, ни событий.
+Чтобы узнать ник по ключу, владелец считает тот же ключ для ID участников в хранилище аккаунтов:
+```js
+const key = async id => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('zp-account:' + id.toLowerCase())))]
+  .slice(0, 8).map(b => b.toString(16).padStart(2, '0')).join('')
+```
+Запрос `players` — до 50 аккаунтов с наибольшим временем игры за `--hours`, число дней с игрой (по израильскому времени), первый день, последняя запись и устройства. Гости без входа в него не попадают.
+
+**Возвращения.** `retention` — посетители, дошедшие до города (`zp_ready`), по браузеру (`distinct_id`); `retentionaccounts` — то же по ключу аккаунта. Для каждого дня (по израильскому времени) и устройства: сколько впервые за период дошли до города в этот день и сколько из них вернулись на следующий день (D+1) и через неделю (D+7). SQL Analytics Engine не умеет JOIN, поэтому скрипт берёт одну строку на посетителя и день и считает когорты сам. Берите период от начала данных: `--hours` от 1 января 14:33. Когорта — первое появление в выбранном периоде. D+1 и D+7 пусты, пока следующий день или седьмой день не закончился. Браузер, который очистил хранилище, считается новым посетителем.
+
+**Матч.** `zp_match` — одна сводка на игрока за часовой матч на Славутич-Арене, когда матч кончился, начался следующий или страница закрылась или скрылась. Считается время на территории стадиона (площадка под полем, трибунами и площадью вокруг) во время матча, не меньше 5 секунд.
+- `kickoff` — время начала матча, секунды Unix; `seconds` — секунды на стадионе во время матча; `goals` — голы, забитые, пока игрок был на стадионе.
+- `came`: `notice` — игрок нажал путь к арене в уведомлении о событии, `marker` — выбрал матч в списке на карте, `none` — пришёл сам.
+- `stand` — был в северной трибуне; `flag` — держал там поднятый флаг; `whistle` — оставался на стадионе, когда матч кончился; `forced` — `yes` при `?matchday`, такие сводки запрос не считает.
+- Если вкладку скрыли посреди матча, сводка уходит сразу, и после возвращения начнётся вторая. Поэтому число сводок может быть чуть больше числа зрителей.
+- Запрос `match` — по каждому матчу: сводки, средние минуты, доля пришедших по уведомлению и по карте, доля в трибуне, с флагом и до конца, среднее число увиденных голов.
+
+- Дополнительно: `restore <причина>` — не удалось восстановить сеанс вошедшего игрока при открытии игры. Период любого запроса задаётся через `--hours` или `--days`, например `players --days 7`. Без периода `retention` и `retentionaccounts` берут все данные с 1 января 2027 года.
 
 ## Колонки
 
@@ -40,15 +96,15 @@ node qa/telemetrySql.mjs sql "SELECT ..."    # свой запрос
 | `zp_open` | 8 `nav`, 9 `shown`, 10 `framed`, 11 `tab_seen`, 12 `browser`, 13 `id_storage`, 14 `photo_source`, 15 `referring_domain`, 16 `utm_source`, 17 `utm_medium`, 18 `utm_campaign`, 19 `utm_content`, 20 `utm_term` | 4 `repeats` |
 | `zp_stage` | 8 `stage` | — |
 | `zp_street` | 8 `graphics` | 4 `retry` |
-| `zp_ready` | 8 `stage`, 9 `graphics`, 10 `app` | 4 `percent`, 5 `starter`, 6 `retry`, 7 `shader_needed_ms`, 8 `shader_other_ms`, 9 `shader_draw_ms`, 10 `shader_left`, 11 `shader_redraws`, 12 `files_ms`, 13 `scene_ms`, 14 `shaders_ms`, 15 `arrivals_ms`, 16 `reveal_ms`, 17 `hidden_ms`, 18 `load_ms` |
+| `zp_ready` | 8 `stage`, 9 `graphics`, 10 `app`, 11 `account` | 4 `percent`, 5 `starter`, 6 `retry`, 7 `shader_needed_ms`, 8 `shader_other_ms`, 9 `shader_draw_ms`, 10 `shader_left`, 11 `shader_redraws`, 12 `files_ms`, 13 `scene_ms`, 14 `shaders_ms`, 15 `arrivals_ms`, 16 `reveal_ms`, 17 `hidden_ms`, 18 `load_ms` |
 | `zp_leave` | 8 `stage`, 9 `graphics` | 4 `percent`, 5 `starter`, 6 `retry`, 7 `shader_needed_ms`, 8 `shader_other_ms`, 9 `shader_draw_ms`, 10 `shader_left`, 11 `shader_redraws`, 12 `files_ms`, 13 `scene_ms`, 14 `shaders_ms`, 15 `arrivals_ms`, 16 `reveal_ms`, 17 `hidden_ms`, 18 `waited_ms` |
 | `zp_started` | 8 `referring_domain`, 9 `utm_source`, 10 `utm_medium`, 11 `utm_campaign`, 12 `utm_content`, 13 `utm_term`, 14 `photo_source`, 15 `photo_visitor`, 16 `app` | — |
 | `zp_first_move` | 8 `stage`, 9 `mode`, 10 `photo_source`, 11 `photo_visitor` | — |
 | `zp_first_drive` | 8 `stage`, 9 `mode` | — |
-| `zp_play` | 8 `referring_domain`, 9 `utm_source`, 10 `utm_medium`, 11 `utm_campaign`, 12 `utm_content`, 13 `utm_term`, 14 `vehicle`, 15 `view`, 16 `city`, 17 `app` | 4 `seconds`, 5 `walk_m`, 6 `drive_m`, 7 `ride_m`, 8 `fps`, 9 `slow_s`, 10 `worst_ms`, 11 `script_ms`, 12 `pixel_step`, 13 `relief`, 14 `near`, 15 `near_full`, 16 `online` |
+| `zp_play` | 8 `referring_domain`, 9 `utm_source`, 10 `utm_medium`, 11 `utm_campaign`, 12 `utm_content`, 13 `utm_term`, 14 `vehicle`, 15 `view`, 16 `city`, 17 `app`, 18 `gpu`, 19 `account` | 4 `seconds`, 5 `walk_m`, 6 `drive_m`, 7 `ride_m`, 8 `fps`, 9 `slow_s`, 10 `worst_ms`, 11 `script_ms`, 12 `pixel_step`, 13 `relief`, 14 `near`, 15 `near_full`, 16 `online` |
 | `zp_lag` | — | 4 `pongs`, 5 `gaps`, 6 `late`, 7 `expired`, 8 `browser_stalls`, 9 `stalled_pongs`, 10 `network_pongs`, 11 `browser_stall_max_ms`, 12 `stalled_rtt_max_ms`, 13 `network_rtt_avg_ms`, 14 `network_rtt_max_ms`, 15 `rtt_avg_ms`, 16 `rtt_max_ms`, 17 `gap_avg_ms`, 18 `gap_max_ms` |
 | `zp_use` | 8 `used`, 9 `shown` | — |
-| `zp_fault` | 8 `issue`, 9 `detail`, 10 `resource`, 11 `stage`, 12 `graphics`, 13 `place`, 14 `city`, 15 `app` | 4 `percent`, 5 `starter`, 6 `retry`, 7 `shader_needed_ms`, 8 `shader_other_ms`, 9 `shader_draw_ms`, 10 `shader_left`, 11 `shader_redraws`, 12 `near`, 13 `near_full`, 14 `online`, 15 `peers_10s`, 16 `programs_10s`, 17 `peer_age_s` |
+| `zp_fault` | 8 `issue`, 9 `detail`, 10 `resource`, 11 `stage`, 12 `graphics`, 13 `place`, 14 `city`, 15 `app`, 16 `gpu`, 17 `shown` | 4 `percent`, 5 `starter`, 6 `retry`, 7 `shader_needed_ms`, 8 `shader_other_ms`, 9 `shader_draw_ms`, 10 `shader_left`, 11 `shader_redraws`, 12 `near`, 13 `near_full`, 14 `online`, 15 `peers_10s`, 16 `programs_10s`, 17 `peer_age_s` |
 | `zp_killed` | 8 `stage`, 9 `graphics` | 4 `seconds`, 5 `sure` |
 | `zp_asset_error` | 8 `asset`, 9 `reason`, 10 `kind` | 4 `status` |
 | `zp_connected` | — | 4 `failed_attempts` |
@@ -61,6 +117,8 @@ node qa/telemetrySql.mjs sql "SELECT ..."    # свой запрос
 | `zp_chat_confirmed` | — | 4 `sequence` |
 | `zp_app_download` | 8 `from` | — |
 | `zp_app_first_start` | — | — |
+| `zp_account` | 8 `step`, 9 `way`, 10 `reason` | — |
+| `zp_match` | 8 `came`, 9 `stand`, 10 `flag`, 11 `whistle`, 12 `forced` | 4 `kickoff`, 5 `seconds`, 6 `goals` |
 
 # Запросы к PostHog
 
@@ -131,7 +189,7 @@ SELECT device, if(ready,'ready',last_stage) AS bucket, count() AS runs,
  sum(played) AS street_players
 FROM (
  SELECT distinct_id, properties.run AS rid, properties.device AS device,
-   if(countIf(event='zp_stage')=0,'open',argMaxIf(properties.stage,toInt(properties.run_ms),event='zp_stage')) AS last_stage,
+   if(countIf(event='zp_stage')=0,'open',argMaxIf(properties.stage,toInt(properties.run_ms),event='zp_stage' AND properties.stage NOT LIKE 'lobby-%')) AS last_stage,
    max(event='zp_leave') AS hid, max(event='zp_ready') AS ready, max(event='zp_first_move' AND properties.stage='street') AS played
  FROM events WHERE timestamp>=today()-INTERVAL 8 DAY AND properties.coverage=1
    AND properties.probe='no' AND properties.automation='no'
@@ -149,7 +207,9 @@ FROM events WHERE event='zp_stage' AND properties.coverage=1
 GROUP BY properties.device,properties.stage
 ```
 
-Поля `files_ms` (до 72 %), `scene_ms` (72–91 %), `shaders_ms` (92–94 %), `arrivals_ms` (95–97 %) и `reveal_ms` (от 98 %) в `zp_ready` и `zp_leave` показывают, на что ушло время загрузки города. Считается только открытая страница, фон отдельно в `hidden_ms`. `load_ms` и `waited_ms` включают фон. Поля нет, если шаг не начался. В `zp_leave` последний шаг не закончен: его время — сколько игрок ждал, а не сколько шаг длится.
+Стартовый экран отправляет `zp_stage` с именами `lobby-open`, `lobby-early` (телефон начал загрузку до касания), `lobby-place` (место выбрано), `lobby-weather`, `lobby-ready` (город готов раньше игрока) и `lobby-go` (последняя кнопка). `lobby-press-fast`, `-300`, `-1000`, `-3000` — самый долгий ответ на нажатие в миллисекундах, где браузер умеет его мерить. Сводка: `node qa/telemetrySql.mjs lobby`. Ожидание после кнопки — `run_ms` у `zp_ready` минус `run_ms` у `lobby-go`. Время, пока игрок выбирает, с 1 января 2027 года не входит в поля `*_ms` ниже.
+
+Поля `files_ms` (до 72 %), `scene_ms` (72–91 %), `shaders_ms` (92–94 %), `arrivals_ms` (95–97 %) и `reveal_ms` (от 98 %) в `zp_ready` и `zp_leave` показывают, на что ушло время загрузки города. Считается только открытая страница, фон отдельно в `hidden_ms`. `load_ms` и `waited_ms` включают фон. Поля нет, если шаг не начался. В `zp_leave` последний шаг не закончен: его время — сколько игрок ждал, а не сколько шаг длится. С 1 января 2027 года экран во время сборки шейдеров идёт от 92 до 97 % по мере их запуска, а `percent` и шаги по-прежнему считают её шагом 94 %, поэтому `shaders_ms` сравним со старыми сборками. Смена сезона, языка или ярмарки перезагружает страницу без `zp_leave`: это не уход.
 
 ```sql
 SELECT properties.os AS os, properties.webview AS webview, event, count() AS runs,
@@ -249,3 +309,16 @@ FROM events WHERE event IN ('zp_play','zp_fault') AND properties.device='phone' 
  AND properties.probe='no' AND properties.automation='no' AND timestamp>=now()-INTERVAL 1 DAY
 GROUP BY nearby ORDER BY nearby
 ```
+
+### Голосовой чат
+
+После обновления публичного Worker проверьте `voiceV2:true` в welcome. Событие `zp_voice` отправляется каждые 60 активных секунд и при скрытии страницы или отключении. Поля накапливаются в рамках запуска. Старые клиенты и сервер без поддержки новой версии не дают данных о голосе.
+
+```sh
+node qa/telemetrySql.mjs voice --hours 12 --print
+node qa/telemetrySql.mjs voice --hours 12
+```
+
+Отчёт использует максимум каждого накопительного счётчика по запуску. Не складывайте строки разных интервалов. `runs` — запуски с полученным отчётом, `nearby` — среди них хотя бы 10 секунд с другим игроком ближе 100 м по последним позициям. `two_way` — из них запуски, где за одни 30 с в каждом направлении было хотя бы 9 кадров по 60 мс. `two_way_pct` — доля среди `nearby`. Это признак обмена, он не подтверждает разговор с одним человеком. В выборке `sampled` отмечены запуски с весом выше единицы. Умножать число уникальных запусков на этот вес нельзя. Короткие сессии и потерянные отчёты могут смещать оценки.
+
+Колонки шагов считают запуски с событием, а не число пакетов. `shown` — кнопка видна при проверке, `hint` — появилось приглашение, `listening` — сервер подтвердил подписку, `attempt` — нажатие «Говорити», `granted` — получена дорожка, `ready` — подключён обработчик, `sent` — пакет ушёл, `forwarded` — сервер отправил его хотя бы одному слушателю, `received` — получен пакет, `played` — звук поставлен в очередь воспроизведения. Это не доказывает, что пользователь его услышал. В `entry` хранится первый способ подключения, в `failure` — категория последней ошибки. Содержимое голоса и имена собеседников не отправляются.

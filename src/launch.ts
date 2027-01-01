@@ -4,6 +4,7 @@ import {showLoadingTips} from './loadingTips.ts'
 import {addWords,english,tr} from './i18n.ts'
 import {registerAssetCache} from './assetCache.ts'
 import {leaveReplacedPage} from './replacedPage.ts'
+import {askToLoad,reachedCity,reloadLoop} from './autoReload.ts'
 import {deferPaint,paintCity} from './startupPaint.ts'
 import {inSlices} from './startupWork.ts'
 import {GroundQueue} from './groundQueue.ts'
@@ -40,9 +41,28 @@ const downloadTimeout=30000
 function visibleMap(to:number){
   return startup.stage!=='street'||to===40
 }
+// A phone has no pointer to move before the first tap, so a new player reads the
+// first screen while nothing loads. Fetch what every start needs, run nothing.
+let early:Promise<Uint8Array<ArrayBuffer>|undefined>|undefined,asked=false
+async function preloadCity(){
+  const {connection}=navigator as {connection?:{saveData?:boolean;effectiveType?:string}}
+  if(!device.mobile||connection?.saveData||/2g/.test(connection?.effectiveType??''))return
+  await new Promise(resolve=>setTimeout(resolve,1500))
+  await visible()
+  const {full,code}=document.getElementById('data')?.dataset??{}
+  if(asked||!full)return
+  telemetry?.lobby('early')
+  early=cachedMap(full,()=>downloadMap(full,5,19)).catch(()=>undefined)
+  for(const href of code?.split(' ')??[]){
+    const link=document.createElement('link')
+    link.rel='modulepreload';link.crossOrigin='';link.href=href
+    document.head.append(link)
+  }
+}
 async function fetchMap(url:string,from:number,to:number){
   const download=()=>downloadMap(url,from,to)
-  const bytes=await cachedMap(url,download)
+  const bytes=(to===19?await early:undefined)??await cachedMap(url,download)
+  early=undefined
   if(visibleMap(to))mapBytes()
   progress(to)
   return bytes
@@ -61,11 +81,11 @@ async function downloadMap(url:string,from:number,to:number){
         bump()
         loaded+=chunk.length
         const now=performance.now()
-        if(visibleMap(to)&&now-lastUpdate>=200){
+        if(asked&&visibleMap(to)&&now-lastUpdate>=200){
           mapBytes()
           lastUpdate=now
         }
-        if(length>0)progress(Math.min(to-1,from+Math.floor((to-from)*loaded/length)))
+        if(asked&&length>0)progress(Math.min(to-1,from+Math.floor((to-from)*loaded/length)))
         ctrl.enqueue(chunk)
       }
     }))
@@ -79,6 +99,7 @@ async function downloadMap(url:string,from:number,to:number){
   }
 }
 async function launch(){
+  asked=true
   const {opening,full,links,cover}=document.getElementById('data')!.dataset
   if(full)registerAssetCache()
   // Only surveyed place ids start on foot. Curated photos, guided walks
@@ -175,6 +196,7 @@ async function launch(){
 
 // The next visit loads without waiting for a gesture.
 function played(){
+  reachedCity()
   try{localStorage.setItem('zp-played','1')}catch{/* The next visit waits for a gesture again. */}
 }
 function stored(area:()=>Storage,key:string){
@@ -220,6 +242,12 @@ function showKeys(){
 }
 async function open(){
   rememberReferral()
+  // A tab that keeps opening by itself and never reaches the city waits for the player.
+  if(reloadLoop()){
+    telemetry?.fault('reload_loop')
+    await words
+    await askToLoad()
+  }
   // Starts now and is checked before the city loads, so the request overlaps the invitation.
   const replacedPage=leaveReplacedPage()
   if(new URLSearchParams(location.search).has('survey')){
@@ -254,6 +282,7 @@ async function open(){
     })
     if(!atOnce){
       telemetry?.loading('invite',0)
+      void preloadCity()
       await gesture()
       telemetry?.loading('accepted',0,startup.began)
     }else await visible()

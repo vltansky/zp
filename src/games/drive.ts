@@ -1,6 +1,8 @@
 import type {Pose} from './valet.ts'
 import type {Stage} from './types.ts'
 
+// Middle of the upper square of the Rainbow cascade.
+export const rainbowSquare:[number,number]=[565,1545]
 export const myruStart:[number,number]=[920,213.4]
 
 // Put the player behind the wheel at a chosen pose. Without `exact` the car

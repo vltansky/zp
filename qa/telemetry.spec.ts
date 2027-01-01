@@ -6,7 +6,7 @@ import {blankError,movementMeter,loadingMeter,missionMeter} from '../src/telemet
 import {lagMeter,meter,usageMeter} from '../src/telemetrySummaries.ts'
 
 // The page script as one piece, so a check can run it in a made-up browser.
-const source=['telemetrySummaries','telemetryDelivery','telemetry']
+const source=['appShell','telemetrySummaries','telemetryDelivery','telemetry']
   .map(name=>stripTypeScriptTypes(readFileSync(`src/${name}.ts`,'utf8')).replace(/^import .*$/gm,'').replaceAll('export ','')).join('\n')
 // One text per event, whichever sink ships: the relay takes batches, PostHog single events.
 const each=(body:string):string[]=>{
@@ -98,6 +98,17 @@ test('an abandoned load reports its last milestone once, and a finished load nev
   assert.deepEqual(events,[{event:'zp_leave',stage:'city',percent:40,starter:0,graphics:'normal',retry:0,files_ms:8000,hidden_ms:0,waited_ms:8000}])
 })
 
+test('a reload for another season or language is no abandoned load',()=>{
+  const events:any[]=[]
+  const load=loadingMeter((event,data)=>events.push({event,...data}))
+  load.at('city',40,0,1000)
+  load.navigating()
+  load.leave(5000)
+  assert.deepEqual(events,[])
+  const source=readFileSync('src/season.ts','utf8')+readFileSync('src/i18n.ts','utf8')
+  assert.equal(source.match(/telemetry\?\.navigating\(\)\n\s*(const url|url\.hash)/g)?.length,4,'each switch says so right before it leaves')
+})
+
 test('a load says how long each step was on screen and keeps background time apart',()=>{
   const events:any[]=[]
   const load=loadingMeter((event,data)=>events.push({event,...data}))
@@ -117,6 +128,18 @@ test('a load says how long each step was on screen and keeps background time apa
   assert.deepEqual(load.steps(31500),{files_ms:4000,scene_ms:2000,shaders_ms:3000,arrivals_ms:1000,reveal_ms:500,hidden_ms:20000})
   load.ready()
   assert.equal(events.length,1)
+})
+
+test('the time a player spends in the lobby is no step of loading',()=>{
+  const load=loadingMeter(()=>{})
+  load.at('city',95,0,1000)
+  load.choosing(true,2000)
+  load.choosing(true,3000)
+  load.choosing(false,9000)
+  load.choosing(false,9500)
+  load.at('city',98,0,10000)
+  const {choice_ms,arrivals_ms,reveal_ms}=load.steps(10500)
+  assert.deepEqual([choice_ms,arrivals_ms,reveal_ms],[7000,2000,500])
 })
 
 test('a choice counts once per visit and cannot carry typed text',()=>{
@@ -454,20 +477,21 @@ test('the active minute spans checkpoints but excludes pause and idle',()=>{
   assert.equal(records.filter(e=>e==='zp_active60').length,1)
 })
 
-test('chat exposure observes the composer button on desktop and the phone menu entry',async()=>{
+test('chat exposure observes the corner button players see, and the phone menu entry',async()=>{
   const {runInNewContext}=await import('node:vm')
   const source=stripTypeScriptTypes(readFileSync('src/cityChat.ts','utf8')).replace(/^import .*$/gm,'').replace('export ','')
   for(const touch of [false,true]){
     const observed:string[]=[]
     const elements=new Map<string,object>()
-    const item=(id:string)=>{
-      if(!elements.has(id))elements.set(id,{id,append(){},after(){},querySelector:item,querySelectorAll:()=>[],addEventListener(){}})
+    const blank=(id:string)=>({id,append(){},prepend(){},setAttribute(){},after(){},querySelector:item,querySelectorAll:()=>[],addEventListener(){}})
+    const item=(id:string):object|undefined=>{
+      if(!elements.has(id))elements.set(id,blank(id))
       return elements.get(id)
     }
-    const create=runInNewContext(source+'\ncityChat',{document:Object.assign(new EventTarget(),{createElement:item,getElementById:item}),
-      window:new EventTarget(),tr:(text:string)=>text,tagPicker:()=>({}),telemetry:{expose:(target:Element)=>observed.push(target.id)}})
+    const create=runInNewContext(source+'\ncityChat',{document:Object.assign(new EventTarget(),{createElement:blank,getElementById:item}),
+      window:new EventTarget(),tr:(text:string)=>text,icon:()=>"",tagPicker:()=>({}),telemetry:{expose:(target:Element)=>observed.push(target.id)}})
     create({touch},()=>{},()=>{})
-    assert.ok(observed.includes(touch?'chatMenu':'#speak'),observed.join(','))
+    assert.deepEqual(observed,touch?['chatMenu','barChat']:['barChat'])
   }
 })
 
@@ -687,10 +711,10 @@ test('the Android app is told apart, its first start counts once and downloads n
   }
   // Advance the simulated phone clock independently of the test runner.
   let now=Date.UTC(2026,0,1)
-  function open(referrer:string,localStorage:unknown,sessionStorage:unknown=store(),search='',click?:object,standalone=false,runMs=1){
+  function open(referrer:string,localStorage:unknown,sessionStorage:unknown=store(),search='',click?:object,standalone=false,runMs=1,userAgent=''){
     const events:string[]=[]
     const document=Object.assign(new EventTarget(),{querySelector:()=>null,referrer})
-    runInNewContext(source,{window:new EventTarget(),location:new URL('https://www.vltansky.com/zp/'+search),document,navigator:{},
+    runInNewContext(source,{window:new EventTarget(),location:new URL('https://www.vltansky.com/zp/'+search),document,navigator:{userAgent},
       Date:{now:()=>now},performance:{now:()=>runMs},
       matchMedia:()=>({matches:standalone}),localStorage,sessionStorage,URL,URLSearchParams,crypto,fetch:async(_:string,{body}:{body:string})=>events.push(...each(body))})
     if(click)document.dispatchEvent(Object.defineProperty(new Event('click'),'target',{value:click}))
@@ -713,6 +737,8 @@ test('the Android app is told apart, its first start counts once and downloads n
   // A game installed from the site is not the app. The app itself is standalone too.
   assert.deepEqual(open('',store(),store(),'',undefined,true),[['zp_open','standalone']])
   assert.equal(open(app,store(),store(),'',undefined,true)[0][1],'android')
+  assert.deepEqual(open('',store(),store(),'',undefined,true,1,'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile/15E148 ZaporizhzhiaApp/1.0.0'),[['zp_open','ios']])
+  assert.deepEqual(open('',store(),store(),'',undefined,false,1,'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/156.0.0.0 Safari/537.36 ZaporizhzhiaDesktop/1.0.0'),[['zp_open','desktop']])
   // Chrome on the same phone, and other apps that open the link.
   for(const other of ['','https://t.me/','android-app://org.telegram.messenger/','android-app://com.vltansky.zpfake/'])
     assert.deepEqual(open(other,store()),[['zp_open','none']],other)
@@ -726,4 +752,27 @@ test('the Android app is told apart, its first start counts once and downloads n
   assert.deepEqual(open('',store(),store(),'',link(true)).at(-1),['zp_app_download','none','install'])
   assert.deepEqual(open('',store(),store(),'',link(false)).at(-1),['zp_app_download','none','menu'])
   assert.equal(open('',store(),store(),'',{closest:()=>null}).length,1)
+})
+
+test('GPU family is probed once even if WebGL is unavailable or fails',async()=>{
+  const {runInNewContext}=await import('node:vm')
+  for(const tier of ['nvidia','software','unknown','none']){
+    let contexts=0,queries=0,released=0
+    const gl={
+      RENDERER:1,
+      getExtension:(name:string)=>name==='WEBGL_lose_context'?{loseContext:()=>released++}:
+        tier==='nvidia'?{UNMASKED_RENDERER_WEBGL:2}:null,
+      getParameter:(key:number)=>{
+        queries++
+        if(tier==='unknown')throw new Error('renderer unavailable')
+        return key===2?'GeForce GTX 1080':'ANGLE SwiftShader'
+      },
+    }
+    const document={createElement:()=>({getContext:()=>{contexts++;return tier==='none'?null:gl}})}
+    const values=runInNewContext(source+'\n;[gpu(),gpu(),gpu()]',{document})
+    assert.deepEqual([...values],[tier,tier,tier])
+    assert.equal(contexts,1)
+    assert.equal(queries,tier==='none'?0:1)
+    if(tier==='nvidia'||tier==='software')assert.equal(released,1)
+  }
 })
