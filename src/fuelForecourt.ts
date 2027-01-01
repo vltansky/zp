@@ -4,6 +4,9 @@ import type {Elevation} from './types.ts'
 
 const dark=0x323937
 const liveries={
+  ukrnafta:{body:0xe1e1de,stripe:0x204582,sign:0xf2c845},
+  amber:{body:0xe5e3da,stripe:0xe5a129,sign:0xf0b42a},
+  plain:{body:0xb9bfbc,stripe:0x879390,sign:0x399345},
   wog:{body:0xeeeeea,stripe:0x16803f,sign:0xf9d538},
   zog:{body:0xe0e0d9,stripe:0x328b41,sign:0x268148},
   blue:{body:0xd8dad7,stripe:0x264579,sign:0x264579},green:{body:0xe1e3db,stripe:0x639432,sign:0x639432},grey:{body:0xc9cccc,stripe:0xb23a37,sign:0x20376e}}
@@ -11,16 +14,22 @@ const liveries={
 export function drawFuelForecourt(batch:Batch,roof:FuelCanopy,height:Elevation,lod:number){
   const {p:[x,z],angle,width,depth}=roof
   const {body:cream,stripe:green,sign}=liveries[roof.livery??'green']
+  const low=roof.livery==='amber'||roof.livery==='plain'
   const wog=roof.livery==='wog',zog=roof.livery==='zog'
   const c=Math.cos(angle),s=Math.sin(angle)
   const px=(u:number,v:number)=>x+c*u-s*v
   const pz=(u:number,v:number)=>z+s*u+c*v
   const head=Math.max(height(x,z),height(px(width,0),pz(width,0)),height(px(0,depth),pz(0,depth)),
-    height(px(width,depth),pz(width,depth)))+(wog?4.42:zog?4.22:roof.livery?5:4.55)
+    height(px(width,depth),pz(width,depth)))+(wog?4.42:zog?4.22:low?4.16:roof.livery?5:4.55)
   const roofBox=(u:number,v:number,y:number,sx:number,sy:number,sz:number,color:number)=>
     batch.block(px(u,v),y,pz(u,v),sx,sy,sz,color,-angle)
 
-  if(wog||zog){
+  const blue=roof.livery==='ukrnafta'
+  if(blue||low){
+    roofBox(width/2,depth/2,head+.12,width,.24,depth,cream)
+    roofBox(width/2,depth/2,head+.56,width+.05,.65,depth+.05,green)
+    if(lod<2)roofBox(width/2,depth/2,head+.91,width+.1,.07,depth+.1,cream)
+  }else if(wog||zog){
     roofBox(width/2,depth/2,head+.08,width,.16,depth,cream)
     roofBox(width/2,depth/2,head+.55,width,.8,depth,green)
     roofBox(width/2,depth/2,head+.2,width+.05,.07,depth+.05,wog?sign:cream)
@@ -75,7 +84,12 @@ export function drawFuelForecourt(batch:Batch,roof:FuelCanopy,height:Elevation,l
       continue
     }
     box(0,.09,baseWidth,.18,baseDepth,0xb3b4a7)
-    box(-.68,(head-floor)/2,.45,head-floor,.48,cream)
+    box(-.68,(head-floor)/2,low?.72:.45,head-floor,low?.78:.48,cream)
+    if(blue){
+      box(-.68,head-floor-.75,.84,1.5,.65,green)
+      box(-.68,head-floor-1.46,.85,.09,.66,sign)
+      box(-.68,.68,.47,1.36,.51,green)
+    }
     if(zog||wog){
       box(-.68,1.3,.51,2.6,.54,green)
       if(zog)box(-.68,head-floor-.78,.51,1.56,.54,0xc69132)

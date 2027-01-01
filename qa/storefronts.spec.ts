@@ -50,15 +50,20 @@ test('named retail footprints keep one entrance even without a shop tag',()=>{
   // A mapped tenant takes priority over the less specific outline.
   const tenants=new Map([[413658746,4471778489],[476436604,4163211991],
     [112569922,4550934953],[224730852,2335222341],[224731381,9430357503]])
-  for(const b of named){
-    const fronts=shopfronts.get(b)
-    const signs=[...fronts?.values()??[]].flat()
-    if(b.id===82487561){
-      assert.equal(b.amenity,'marketplace')
-      assert.equal(b.name,'Заводський ринок')
-      assert.equal(signs.length,0)
+  // Height corrections can replace the imported object. The frontage
+  // index uses the rendered building, including the low Термінал cashier.
+  const rendered=new Map(world.city.buildings.map(b=>[b.id,b]))
+  for(const raw of named){
+    if(raw.id===82487561){
+      assert.equal(raw.amenity,'marketplace')
+      assert.equal(raw.name,'Заводський ринок')
+      assert.ok(!rendered.has(raw.id)&&!shopfronts.has(raw))
       continue
     }
+    const b=rendered.get(raw.id)!
+    assert.deepEqual(b.p,raw.p)
+    const fronts=shopfronts.get(b)
+    const signs=[...fronts?.values()??[]].flat()
     assert.equal(signs.length,1,String(b.name))
     const source=signs[0].source
     if(tenants.has(b.id))assert.equal('node' in source&&source.node,tenants.get(b.id))
