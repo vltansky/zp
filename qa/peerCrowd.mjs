@@ -1,8 +1,10 @@
 // What other players nearby cost: draws, triangles and graphics memory with 0 to
-// 30 of them on the street ahead. On a phone only the nearest few are cloned, so
-// a crowd must stay near the price of four. Everybody is still drawn, and
+// 30 of them on the street ahead. Only the nearest few are cloned, so
+// a crowd must stay near the price of four (six on a computer). Everybody is still drawn, and
 // leaving or changing cars gives everything back.
-//   node qa/peerCrowd.mjs [out-dir] [--desktop]
+//   node qa/peerCrowd.mjs [out-dir] [--desktop] [--nodraw]
+// --nodraw counts the draws without making them: no pictures, but a minute or two
+// on a machine without a graphics card.
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {openGame,settle,withBrowser} from './harness.mjs'
@@ -10,14 +12,15 @@ import {devServer} from './servers.mjs'
 import {gpuMemory} from './gpuMemory.mjs'
 import {fakeRelay} from './fakeRelay.mjs'
 
-const desktop=process.argv.includes('--desktop'),dir=process.argv.slice(2).find(a=>!a.startsWith('--'))??'dist/peer-crowd'
+const desktop=process.argv.includes('--desktop'),nodraw=process.argv.includes('--nodraw'),full=desktop?6:4,dir=process.argv.slice(2).find(a=>!a.startsWith('--'))??'dist/peer-crowd'
+const skipDraws=()=>{for(const n of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced'])WebGL2RenderingContext.prototype[n]=()=>{}}
 await mkdir(dir,{recursive:true})
 const server=await devServer()
 try{
   await withBrowser(async browser=>{
     const phone={viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1}
     const {page,errors}=await openGame(browser,{base:server.url,query:'qa&multiplayer=local&traffic=off'+(desktop?'':'&mobile=1'),
-      ...(desktop?{viewport:{width:960,height:600}}:phone),init:[gpuMemory,fakeRelay],timeout:400_000})
+      ...(desktop?{viewport:{width:960,height:600}}:phone),init:[...nodraw?[skipDraws]:[],gpuMemory,fakeRelay],timeout:400_000})
     await settle(page,{timeout:400_000})
     await page.evaluate(()=>{
       const gl=sim.renderer.getContext(),c=window.__count={calls:0,tris:0}
@@ -34,7 +37,7 @@ try{
     // A phone draws stand-ins until the shaders of a body are ready.
     const whole=async(n,pose)=>{
       await page.evaluate(([n,pose])=>__crowd(n,pose),[n,pose])
-      await page.waitForFunction(n=>__peers().filter(o=>o.visible).length===n,desktop?n:Math.min(n,4),{timeout:120_000})
+      await page.waitForFunction(n=>__peers().filter(o=>o.visible).length===n,Math.min(n,full),{timeout:120_000})
     }
     const measure=async(n,pose)=>{
       await whole(n,pose)
@@ -55,7 +58,7 @@ try{
     for(const n of [0,1,4,14,30,0,14,0]){
       const row=await measure(n)
       out.push(row);console.log(JSON.stringify(row))
-      if(n===30||n===14)await page.screenshot({path:dir+'/peers-'+n+'.png'})
+      if(!nodraw&&(n===30||n===14))await page.screenshot({path:dir+'/peers-'+n+'.png'})
     }
     // The same players change between walking and every car. The first round also
     // uploads shared shapes nobody has needed yet, so the second is the test.
@@ -77,12 +80,9 @@ try{
     assert.ok(Math.abs(gone.calls-empty.calls)<40,'draws return when players leave')
     for(const [a,b] of [[rounds[0],rounds[2]],[rounds[1],rounds[3]]])for(const key of ['geometries','textures','programs'])
       assert.ok(b[key]<=a[key]+3,`${key} grew from ${a[key]} to ${b[key]}`)
-    if(desktop)assert.ok(out.every(r=>r.shared===0),'a desktop draws everybody in full')
-    else{
-      assert.ok(out.every(r=>r.cloned<=4),'a phone clones the nearest four')
-      assert.ok(thirty.calls-four.calls<200,`${thirty.calls-four.calls} more draws for 26 more players`)
-      assert.ok(thirty.tris-four.tris<700_000,`${thirty.tris-four.tris} more triangles for 26 more players`)
-    }
+    assert.ok(out.every(r=>r.cloned<=full),`only the nearest ${full} are cloned`)
+    assert.ok(thirty.calls-four.calls<200,`${thirty.calls-four.calls} more draws for 26 more players`)
+    assert.ok(thirty.tris-four.tris<700_000,`${thirty.tris-four.tris} more triangles for 26 more players`)
     assert.deepEqual(errors,[])
   },{args:['--enable-precise-memory-info']})
 }finally{await server.stop()}

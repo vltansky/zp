@@ -5,13 +5,13 @@ import {strides} from './stride.ts'
 import {enamelNames,factoryPaint} from './carPaint.ts'
 import {playerFleet} from './vehiclePose.ts'
 
-// A cloned player costs about 27 draws and 130 thousand triangles, so fourteen
-// of them tripled a phone's frame (qa/peerCrowd.mjs). Phones clone the nearest
-// few. The rest are stand-ins in the batches of traffic and passers-by, which
-// are on the graphics card already.
-export const fullPeers=device.mobile?4:Infinity
+// A cloned player costs about 25 draws and 90 to 130 thousand triangles: fourteen
+// of them tripled a phone's frame, and thirty tripled a computer's (qa/peerCrowd.mjs,
+// #515). Clone the nearest few. The rest are stand-ins in the batches of traffic and
+// passers-by, which are on the graphics card already.
+export const fullPeers=device.mobile?4:6
 // Walking stand-ins drawn at once, on top of the street's own passers-by.
-export const guestLimit=device.mobile?96:0
+export const guestLimit=96
 // Every per-person buffer of the crowd holds this many. None checks for overflow.
 export const crowdRoom=pedestrianLimit+guestLimit
 

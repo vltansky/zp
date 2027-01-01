@@ -45,10 +45,10 @@ test('without a limit everybody is drawn in full at once',()=>{
   assert.deepEqual(frame(set,{a:1,b:2,c:90}),['a','b','c'])
 })
 
-test('desktop keeps its crowd buffers and draws every player in full',()=>{
-  assert.equal(fullPeers,Infinity)
-  assert.equal(guestLimit,0)
-  assert.equal(crowdRoom,pedestrianLimit)
+test('a computer draws six players in full and has room for the rest',()=>{
+  assert.equal(fullPeers,6)
+  assert.equal(guestLimit,96)
+  assert.equal(crowdRoom,pedestrianLimit+guestLimit)
 })
 
 test('every car a player can drive has a shape in the traffic fleet',()=>{
