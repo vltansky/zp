@@ -1,3 +1,4 @@
+import {voiceChat} from './voiceChat.ts'
 import {countdown,launchStand,type Fireworks} from './newYear/showPlan.ts'
 import {tr} from './i18n.ts'
 import {nameSelf} from './playerScan.ts'
@@ -46,7 +47,7 @@ type Peer={name:string,pose?:Pose,role?:Role,score?:Score}
 type Event=
   |Strike|Repair|Fireworks
   |{type:'fireworks-wait',until:number}
-  |{type:'welcome',city?:number,cities?:true,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,badges?:true,scores?:true,moderation?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks}
+  |{type:'welcome',voice?:boolean,city?:number,cities?:true,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,badges?:true,scores?:true,moderation?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks}
   |{type:'chat',name:string,text:string,id:number}
   |{type:'join'|'leave',name:string}
   |{type:'role',name:string,role:Role}
@@ -305,6 +306,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   }
   const chat=cityChat(ui,send,toggle,report,()=>admin.open(),
     ()=>[...peers.keys()].map(name=>({name,label:display(name),me:name===self})))
+  const voice=voiceChat(ui,args[1],bodies,chat.allows)
   const admin=moderation(ui,()=>[...peers.keys()].filter(name=>name!==self).map(name=>{
     const b=bodies.get(name)
     return {name,label:display(name),role:roles.get(name),metres:b&&Math.hypot(b.x-ui.player.x,b.z-ui.player.z)}
@@ -448,6 +450,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     actors.welcome(performance.now(),same,stay,driver)
   }
   function stop(next:Link,reconnecting=false){
+    voice.connect()
     if(!reconnecting||!gap)clearCity()
     clearTimeout(retry)
     clearTimeout(ack)
@@ -511,6 +514,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     if(event.type==='strike')return void damage?.apply(event,event.work==='up')
     if(event.type==='repair')return damage?.repair(event.key)
     if(event.type==='welcome'){
+      voice.connect(event.voice&&event.chat?socket:undefined)
       const kept=!!gap
       if(kept)resume(event)
       if(kept&&event.damage)damage?.sync(event.damage)
@@ -578,6 +582,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       ui.toast(!event.ok?tr('Не вдалося. Гравець міг вийти, бути адміном або сидіти у вашій мережі.'):
         display(event.name)+(event.act==='mute'?tr(' · чат вимкнено на 30 хвилин'):tr(' · прибрано з міста на 30 хвилин')),4500)
     }else if(event.type==='muted'){
+      voice.mute()
       ui.toast(tr('Адмін вимкнув вам чат на 30 хвилин.'),6500)
     }else if(event.type==='role'){
       roles.set(event.name,event.role)
@@ -698,11 +703,13 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     const key=seat.key
     if(key)url.searchParams.set('resume',key)
     const ws=socket=new WebSocket(url)
+    ws.binaryType='arraybuffer'
     budget=sendBudget()
     lastSeen=Date.now()
     ws.onmessage=e=>{
       if(socket!==ws)return
       lastSeen=Date.now()
+      if(e.data instanceof ArrayBuffer)return voice.play(e.data)
       if(e.data==='pong'){
         const now=performance.now(),ms=budget.pong(now)
         if(ms!==undefined){telemetry?.pong(ms,now);lag.pong(ms)}

@@ -1,4 +1,9 @@
 export default {
+  'Голос · 100 м':'Voice · 100 m',
+  'Мікрофон увімкнено':'Mic on',
+  'Увімкнути мікрофон':'Turn mic on',
+  'Голосовий чат недоступний':'Voice chat unavailable',
+  'Не вдалося ввімкнути мікрофон. Перевірте дозвіл браузера.':'Could not turn on the microphone. Check browser permissions.',
   // cityChat.ts
   'Чат і гравці':'Chat and players',
   'Чат міста':'City chat',
