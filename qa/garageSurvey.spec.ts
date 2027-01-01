@@ -19,7 +19,8 @@ test('the complete garage layer has collision, usable gates and finite meshes at
   const rows=(world.city as City).buildings.filter(b=>b.type==='garage'||b.type==='garages')
   const survey=rows.filter(b=>b.garageEdges)
   // The footprint import took the summerhouse at Правди 3-А for a garage.
-  assert.equal(survey.length,1027) // includes both rows at Чумаченка 15-Г
+  assert.equal(survey.length,1028) // includes both rows at Чумаченка 15-Г and one at Європейська 8
+  assert.ok(survey.some(b=>b.id===-10944286301),'Yevropeiska 8')
   assert.equal(new Set(survey.map(b=>b.id)).size,survey.length)
   // Count source rings too: clipping can split a single OSM way.
   const source:City=surveyCity

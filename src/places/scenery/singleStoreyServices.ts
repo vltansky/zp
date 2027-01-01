@@ -26,12 +26,19 @@ const pidrizka:Building={
   p:[[5012.9,3274.0],[5009.7,3270.16],[5015.1,3265.66],[5018.3,3269.5]]
 }
 
+// #769. Only the continuous line of roofs facing the drive at Yevropeiska 8.
+// See docs/places/yevropeiska-garages.md for the inferred gate side and depth.
+const garages:Building={id:-10944286301,type:'garages',levels:1,height:2.85,garageEdges:[0],
+  p:[[7964,7357],[7988,7361.6],[7989.13,7355.7],[7965.13,7351.1]]}
+
 export function withSingleStoreyServices(city:City):City{
-  let corner=false,market=false,west=false,east=false,bar=false
+  let corner=false,market=false,west=false,east=false,bar=false,opposite=false,row=false
   const buildings=city.buildings.map(b=>{
     if(b.id===355344463)west=true
     if(b.id===355344458)east=true
     if(b.id===pidrizka.id)bar=true
+    if(b.id===109442854)opposite=true
+    if(b.id===garages.id)row=true
     if(b.id===381107273)corner=true
     if(b.id===charivna.id)market=true
     if(b.levels!==1||b.type!=='yes')return b
@@ -40,5 +47,6 @@ export function withSingleStoreyServices(city:City):City{
   })
   if(corner&&!market)buildings.push({...charivna})
   if(west&&east&&!bar)buildings.push({...pidrizka})
+  if(opposite&&!row&&city.roads.some(r=>r.id===109442863))buildings.push({...garages})
   return {...city,buildings}
 }
