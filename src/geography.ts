@@ -1,4 +1,5 @@
 import {withTitan} from './places/scenery/titan.ts'
+import {peremohyGrade} from './places/terrain/peremohyApron.ts'
 import {victoryBanks,withVictoryStream} from './places/terrain/victoryStream.ts'
 import {metalurhivCut,metalurhivWalk} from './places/terrain/metalurhivCut.ts'
 import {panelAt} from './damagePanels.ts'
@@ -22,10 +23,14 @@ import {withInstituteSite} from './institutePlan.ts'
 import {withBiriuk} from './places/scenery/biriukPlan.ts'
 import {withPavlokichkaska} from './places/scenery/pavlokichkaskaPlan.ts'
 import {withSymchycha57} from './places/scenery/symchycha57.ts'
+import {withZaitsevaAtb} from './places/scenery/zaitsevaAtb.ts'
 import {withZaitsevaRow} from './places/scenery/zaitsevaRow.ts'
 import {courtyardDoors} from './places/scenery/courtyardDoors.ts'
+import {sorochynska13} from './places/scenery/sorochynska13.ts'
 import {withAvanhardSquare} from './places/scenery/avanhard.ts'
 import {withIstorychnaClinic} from './places/scenery/istorychnaClinic.ts'
+import {withBaburkaCollege} from './places/scenery/baburkaCollege.ts'
+import {withBaburkaHospital} from './places/scenery/baburkaHospital.ts'
 import {withSilpoHalls} from './places/scenery/silpoHalls.ts'
 import {withFortechnaKiosks} from './places/scenery/fortechnaKiosks.ts'
 import {withKichkasStop} from './places/scenery/kichkasStop.ts'
@@ -36,6 +41,10 @@ import {withUkrndiogaz} from './places/scenery/ukrndiogazPlan.ts'
 import {withMotorSich} from './places/scenery/motorSichPlan.ts'
 import {withZaz} from './places/scenery/zazPlan.ts'
 import {withHydroCollege} from './places/scenery/hydroCollegePlan.ts'
+import {withTitanPalace} from './places/scenery/titanPalacePlan.ts'
+import {withYouthTheatre} from './places/scenery/youthTheatrePlan.ts'
+import {withZtr} from './places/scenery/ztrPlan.ts'
+import {withAleksandr} from './places/scenery/aleksandrPlan.ts'
 import {withDiagonalCafe} from './places/scenery/diagonalPlan.ts'
 import {withShkilnaRow} from './places/scenery/shkilnaRowPlan.ts'
 import {withShkilna} from './places/scenery/shkilnaPlan.ts'
@@ -58,6 +67,7 @@ import {withChumachenka} from './places/scenery/chumachenka.ts'
 import {withCityMallParking} from './places/scenery/cityMallParking.ts'
 import {withMyru} from './places/scenery/myruPlan.ts'
 import {withPravdyYards} from './places/scenery/pravdyYards.ts'
+import {withPravoberezhnyiMarket} from './places/scenery/pravoberezhnyiMarket.ts'
 import {withVinter} from './places/scenery/vinterPlan.ts'
 import {withMarketYard} from './places/scenery/marketYard.ts'
 import {withEmbankment} from './places/shore/plan.ts'
@@ -108,6 +118,7 @@ import {courtArches,indexCourtArches,inCourtArch,steelBlocked,steelGround,steelI
 import {parkGround,rainbowGrade} from './parkPlan.ts'
 import {arcadeGround} from './arcadePlan.ts'
 import {resolvedOutlines} from './outlines.ts'
+import {withFuelRoofs} from './places/scenery/fuelRoofs.ts'
 import {avenueForecourts} from './fuelForecourtPlan.ts'
 import {SignalNetwork} from './signalPlan.ts'
 import {indexBulbs,placeBulb} from './lampField.ts'
@@ -167,8 +178,8 @@ import {profiles} from './profiles.ts'
 import type {Area,Building,City,Elevation,Item,Point,Road} from './types.ts'
 import {size,key} from './grid.ts'
 export {size,key}
-import {clamp,distance,random,nearest,distSegSq,within,inside,onDeck,inArea,waterRings,isRail,isDrive,type Deck} from './planar.ts'
-export {clamp,distance,random,nearest,distSegSq,within,inside,onDeck,inArea,isRail,isDrive,type Deck}
+import {clamp,distance,random,nearest,distSegSq,within,inside,onDeck,inArea,waterRings,isRail,isDrive,kerbless,type Deck} from './planar.ts'
+export {clamp,distance,random,nearest,distSegSq,within,inside,onDeck,inArea,isRail,isDrive,kerbless,type Deck}
 // street.ts reaches the lime rule here, under its import ceiling.
 export {limed} from './doorPlan.ts'
 function segmentsCross([ax,az]:Point,[bx,bz]:Point,[cx,cz]:Point,[dx,dz]:Point){
@@ -223,7 +234,8 @@ function buildHeight(city:City,banks:Elevation,damCrossings:Map<number,DamCrossi
   const surface=rainbowGrade(city.river?riverGrade(city.river,banks):banks)
   // Use a single grade for walking, the mesh and the stone bases.
   const unity=unityGrade(surface,city.roads),mound=fortressGrade(surface),balka=balkaGrade(surface),silpo=plazaGrade(surface)
-  const hill=(x:number,z:number)=>unity(x,z)+mound(x,z)+balka(x,z)+silpo(x,z)
+  const apron=peremohyGrade(city,surface)
+  const hill=(x:number,z:number)=>unity(x,z)+mound(x,z)+balka(x,z)+silpo(x,z)+apron(x,z)
   return hydroBanks(damCrossings,poolGrade(city,lockGrade(city,(x,z)=>surface(x,z)+barrowGrade(x,z)+hill(x,z))))
 }
 
@@ -309,6 +321,7 @@ export class World {
     // see the same exterior before any of the spatial indexes are built.
     // Shop points are filtered to the 2015–2016 era on the boulevard and square,
     // after the dated cafe catalogue has renamed, moved or added its venues.
+    city=withFuelRoofs(city)
     const forecourts=avenueForecourts(city.buildings)
     city=withSerednia(withIslandBanks(withLanes(city)))
     city=withVictoryStream(city)
@@ -316,6 +329,10 @@ export class World {
     city=withMotorSich(city)
     city=withZaz(city)
     city=withHydroCollege(city)
+    city=withTitanPalace(city)
+    city=withYouthTheatre(city)
+    city=withZtr(city)
+    city=withAleksandr(city)
     city=withDiagonalCafe(city)
     city=withShkilnaRow(withShkilna(city))
     city=withSobornyiWorks(city)
@@ -340,10 +357,14 @@ export class World {
     city=withFortechnaKiosks(city)
     city=withKichkasStop(city)
     city=withIstorychnaClinic(city)
+    city=withBaburkaCollege(city)
+    city=withBaburkaHospital(city)
     city=withAvanhardSquare(city)
     city=withSymchycha57(city)
+    city=withZaitsevaAtb(city)
+    city=withPravoberezhnyiMarket(city)
     city=withZaitsevaRow(city)
-    const buildings=resolvedOutlines(city.buildings).map(b=>courtyardDoors(lobanovKindergarten(b)))
+    const buildings=resolvedOutlines(city.buildings).map(b=>courtyardDoors(lobanovKindergarten(sorochynska13(b))))
     for(const forecourt of forecourts){
       const index=buildings.findIndex(b=>b.id===forecourt.building.id)
       buildings[index]=forecourt.building

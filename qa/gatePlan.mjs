@@ -1,9 +1,11 @@
 // Classifies changed files since a base ref into verification tiers (T0 / T1 / T2)
 // and prints the minimum required verification commands.
 //   pnpm gate:plan [base] [--json]
+import {availableParallelism,loadavg} from 'node:os'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {changedFiles} from './affectedSpecs.mjs'
+import {queueSnapshot} from './schedule.mjs'
 
 const DOCS_ONLY=/^(?:docs\/|skills\/|adr\/|\.vs\/verify-map\/)|\.md$/
 const T0_OTHER=/^(?:changes\/|src\/en\/|src\/styles\/|src\/game\.css$|qa\/[^/]+\.spec\.ts$|qa\/[^/]+Views\.json$)/
@@ -143,11 +145,20 @@ function main(argv){
   const base=argv.find(a=>!a.startsWith('--'))??'origin/main'
   const changed=changedFiles(base)
   const plan=classifyRisk(changed)
+  const queue=queueSnapshot()
+  const loadRatio=+(loadavg()[0]/Math.max(1,availableParallelism())).toFixed(2)
+  const localBusy=queue.hasExclusive||queue.waiting>0||queue.busyBrowser||loadRatio>=0.75
+  const route=plan.tier==='T0'
+    ?{target:'local',reason:'T0 lightweight check — seconds locally'}
+    :localBusy
+      ?{target:'ci',reason:`local queue/load busy (running=${queue.running}, waiting=${queue.waiting}, load=${loadRatio}) — use pnpm qa:ci`}
+      :{target:'ci',reason:'T1/T2 multi-check workload — use pnpm qa:ci (or pnpm qa:ci --auto for small idle diffs)'}
   if(asJson){
-    console.log(JSON.stringify({base,changed,...plan},null,2))
+    console.log(JSON.stringify({base,changed,...plan,route,queue,loadRatio},null,2))
     return
   }
   console.log(`Gate plan: ${plan.tier} — ${plan.label} (${changed.length} changed files since ${base})`)
+  console.log(`Route: ${route.target} — ${route.reason}`)
   if(plan.triggers.length){
     const preview=plan.triggers.slice(0,8).join(', ')
     const extra=plan.triggers.length>8?` (+${plan.triggers.length-8} more)`:''

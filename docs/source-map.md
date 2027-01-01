@@ -48,7 +48,7 @@
 | Подсказка о новой версии во время игры | `src/newRelease.ts`, `src/districtPacks.ts` |
 | Предел самостоятельных перезагрузок вкладки и защита от цикла загрузок | `src/autoReload.ts`, `index.html`, `qa/entryRetry.spec.ts` |
 | Английский текст и выбор языка | `src/i18n.ts`, `src/en.ts`, `src/en/`, `src/enStart.ts`, `speak()` в `src/previewClient.js` |
-| Звук и радио | `src/citySound.ts`, `src/soundField.ts`, `src/soundScene.ts`, `src/radio.ts` |
+| Звук и радио | `src/citySound.ts`, `src/soundField.ts`, `src/soundScene.ts`, `src/radio.ts`, `src/radioWheel.ts`, `src/radioLogos.ts` (значки станций), `src/radioLevel.ts` (громкость и приглушение под голос) |
 | Качество на телефоне и слабых картах | `src/deviceProfile.ts`, `src/frameBudget.ts`, `src/textureCache.ts` |
 | Сетевая игра | `src/multiplayer.ts`, `src/cityWire.ts`, `src/peerCrowd.ts`, `src/peerWarmup.ts`, `src/peerDrive.ts`, `src/heldPeers.ts`, `src/npcSync.ts`, `src/citySeat.ts`, `src/cityList.ts`, `src/cityServers.ts`, `src/idleSeat.ts`, `src/awayNote.ts`, `src/spawnStreets.ts`, `relay/` |
 | Поездки вместе с другими игроками | `src/sharedRide.ts`, `src/ridePlay.ts`, [ride-together.md](ride-together.md) |
@@ -130,6 +130,7 @@
 | `assets/` | Модели, текстуры, звук и файлы с лицензиями |
 | `changes/` | Одна запись журнала на файл |
 | `chat-page/` | Отдельная страница городского чата, вход для администраторов |
+| `kpi-page/` | Страница главных показателей для администраторов, код в `src/kpiPage.ts` |
 | `desktop/` | Приложение для Windows и Mac, которое открывает сайт игры, [desktop.md](desktop.md) |
 | `docs/` | [Указатель](README.md) |
 | `ios/` | Приложение для iPhone и iPad, которое открывает сайт игры, [ios.md](ios.md) |

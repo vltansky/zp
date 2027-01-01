@@ -1,3 +1,5 @@
+import {baburkaSchoolWings} from './places/scenery/baburkaSchoolCourts.ts'
+import {splitBabury10} from './places/scenery/babury10.ts'
 import {marketId,marketSite} from './places/scenery/molodizhnaMarket.ts'
 import {alignGallery} from './galleryPlan.ts'
 import {coveredHallId,marketTerritoryId} from './bazaarGrounds.ts'
@@ -55,6 +57,7 @@ export function resolvedOutlines(buildings:Building[]){
   // return of 156 within 1 cm. Retain its lane-facing entrance plan.
   const block=byId.get(112577443),wing=byId.get(1285137003)
   const revised=new Map<Building,Building>()
+  splitBabury10(byId,revised)
   // Both school relations retrace an outer way tagged as a separate
   // school. Keep the address-bearing relation and the only mapped count.
   for(const [owner,outer,number,count,levels,name] of [
@@ -86,7 +89,9 @@ export function resolvedOutlines(buildings:Building[]){
       revised.set(wing,{...wing,party:[c,d]})
     }
   }
+  const schoolWings=baburkaSchoolWings(byId,revised)
   const result=buildings.filter(b=>!omit.has(b)).map(b=>revised.get(b)??b)
+  result.push(...schoolWings)
   // The extract omits building:part without a parent. Anchor this single
   // recovery to the shared vertex with No. 4 and yield to a resurvey.
   if(byId.get(6178517)?.p.some(p=>same(p,[2015.66,1214.03]))&&!byId.has(hotelId)&&

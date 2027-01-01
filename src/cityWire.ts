@@ -3,6 +3,7 @@ import {readBadge} from './roleBadge.ts'
 import {readScore,type Score} from './playerScore.ts'
 import {nickname} from './playerProfile.ts'
 import {readFireworks,type Fireworks} from './newYear/showPlan.ts'
+import {readRequest,type RallyRequest} from './rally/plan.ts'
 
 // Bump when coordinates, seat indices or garage ordering change between builds.
 // Also bump when the NPC row layout in npcSync.ts or the relay batch format changes.
@@ -39,7 +40,7 @@ const readLag=(v:unknown)=>Number.isInteger(v)&&(v as number)>=0&&(v as number)<
 export type Pose={type:'pose',seq:number,sent?:number,x:number,y:number,z:number,yaw:number,model:number,jump:boolean,ghost?:true,braking?:boolean,steer?:number,go?:Go,lag?:number,skid?:number,host?:true,nick?:string,seat?:number,sip?:number,cheer?:number}
 const tally=(v:unknown)=>Number.isInteger(v)&&(v as number)>=0&&(v as number)<1000
 // Asks the relay to act on a guest. It carries no message text.
-export type Report={type:'report',name:string}
+export type Report={type:'report',name:string,reportId?:string}
 // Carries the signed pass from the site. Only the relay sees it.
 type Badge={type:'badge',badge:string}
 // Totals for the scoreboard on Tab. The relay passes them on in batches.
@@ -75,7 +76,7 @@ export const carColumns=13,personColumns=16,npcBytes=16384
 const rows=(list:unknown,max:number,width:number)=>Array.isArray(list)&&list.length<=max&&
   list.every(r=>Array.isArray(r)&&r.length===width&&r.every(v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=2**32))
 const size=(raw:string)=>new TextEncoder().encode(raw).length
-export function decode(raw:string):Pose|Chat|Npc|Strike|Fireworks|Report|Badge|Moderate|Tally|{type:'fireworks-request'}|null{
+export function decode(raw:string):Pose|Chat|Npc|Strike|Fireworks|Report|Badge|Moderate|Tally|RallyRequest|{type:'fireworks-request'}|null{
   if(typeof raw!=='string'||raw.length>npcBytes)return null
   let data
   try{data=JSON.parse(raw)}catch{return null}
@@ -90,8 +91,15 @@ export function decode(raw:string):Pose|Chat|Npc|Strike|Fireworks|Report|Badge|M
   }
   if(raw.length>2048||size(raw)>2048)return null
   if(type==='fireworks-request')return {type}
+  if(type==='rally-request')return readRequest(data)??null
   if(type==='fireworks')return readFireworks(data)??null
-  if(type==='report')return guest(data.name)?{type,name:data.name}:null
+  if(type==='report'){
+    if(!guest(data.name))return null
+    const {reportId}=data
+    // Voice and older clients report a player without selecting a chat message.
+    if(reportId===undefined)return {type,name:data.name}
+    return typeof reportId==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(reportId)?{type,name:data.name,reportId}:null
+  }
   if(type==='moderate')return guest(data.name)&&(data.act==='mute'||data.act==='remove')?{type,name:data.name,act:data.act}:null
   if(type==='badge'){
     const badge=readBadge(data.badge)

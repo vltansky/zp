@@ -24,7 +24,7 @@ type Fit={steel?:ReturnType<typeof paintedSteel>;children?:number;cut:{mesh:T.Me
 const lens=71
 // Drivers hold their head up against body roll. The cabin leans around a view
 // that keeps most of its horizon, on top of the slope of the road itself.
-const upright=.65,ahead=new T.Vector3(0,0,1),level=new T.Quaternion()
+const upright=.8,ahead=new T.Vector3(0,0,1),level=new T.Quaternion()
 export function driverHead(out:T.Quaternion,body:T.Quaternion,roll:number,look:T.Quaternion){
   return out.copy(body).multiply(level.setFromAxisAngle(ahead,-roll*upright)).multiply(look)
 }
@@ -147,7 +147,7 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
       turn.set(p.pitch*.9-.138,-p.view,0)
       driverHead(camera.quaternion,body.quaternion,p.lean+p.roadContact.suspension.roll,look.setFromEuler(turn))
       // Straight to the eye: speed and boost are both smoothed by the physics.
-      const wanted=lens+(still?0:4*rushAt(p.speed))+p.tank.boost*5
+      const wanted=lens+(still?0:8*rushAt(p.speed))+p.tank.boost*5
       if(camera.fov!==wanted){camera.fov=wanted;camera.updateProjectionMatrix()}
       applied=wanted
       if(crash)jolt(camera,crash,time,struck)

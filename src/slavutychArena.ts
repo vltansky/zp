@@ -1,7 +1,7 @@
 import {hoistFlag} from './flagCloth.ts'
 import * as T from 'three'
 import {aisle,aisles,arenaCentre,arenaDisplay,arenaFence,arenaLevel,arenaTilt,boxes,columnGap,flight,flightLength,galleries,galleryPosts,
-  masts,office,rise,rowsEnd,seatTop,shelters,standPoint,stands,tread,walkway,type ScoreInfo,type Stand} from './arenaPlan.ts'
+  masts,office,rise,rowsEnd,seatTop,sectorPlates,shelters,standPoint,stands,tread,walkway,type ScoreInfo,type Stand} from './arenaPlan.ts'
 import {device} from './deviceProfile.ts'
 import {goal,pitchPaint} from './football.ts'
 import type {World} from './geography.ts'
@@ -312,14 +312,14 @@ export function slavutychArena(w:World,site:Site,out:T.Group){
       site.put(tu,1.35,tv,2.6,2.7,3.4,0x9aa2a6);site.put(tu+1.32,1.2,tv,.06,2.3,2.6,0x17191b)
       for(const a of [-s.half+7,s.half-7])print.quad(at(a+6,.7,-.1),at(a-6,.7,-.1),at(a-6,3.3,-.1),at(a+6,3.3,-.1),0xffffff,[...cells.board])
       for(let k=0;k<5;k++){
-        const a=-40+k*19,[pl,pt,pr,pb]=plate(k),h=k===0||k===4?14:15.3
+        const a=-40+k*19,[pl,pt,pr,pb]=plate(sectorPlates.west[k]-1),h=k===0||k===4?14:15.3
         print.quad(at(a+.7,h-.7,end-1.05),at(a-.7,h-.7,end-1.05),at(a-.7,h+.7,end-1.05),at(a+.7,h+.7,end-1.05),0xffffff,[pl,pt,pr,pb])
       }
     }else if(s.name==='east')roof(at,metal,site,-s.half,s.half,[8,23],[back+1.6,18.5])
     else roof(at,metal,site,-s.half,s.half,[back-1.4,17.1],[back+2.6,16.5],7)
     if(s.name!=='west'){
       // Sector plates on the columns and three groups of posters under the cap.
-      const signs=s.name==='south'?[1,2,3,16,15,0,14]:s.name==='east'?[0,13,0,0,12,0,0,11,0,0,10,0,0,9]:[0,8,0,0,7,0,0,0,6]
+      const signs=sectorPlates[s.name]
       for(let i=0;i<=columns;i++)if(signs[i]){
         const a=-s.half+.6+i*gap,[l,t,r,b]=plate(signs[i]-1)
         print.quad(at(a-.75,6.7,back+1.15),at(a+.75,6.7,back+1.15),at(a+.75,8.2,back+1.15),at(a-.75,8.2,back+1.15),0xffffff,[l,t,r,b])

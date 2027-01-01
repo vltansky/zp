@@ -16,6 +16,10 @@ ORIGINS = "https://www.vltansky.com,https://vltansky.com"
 AUDIENCE = "zp-player-changes"
 REPOSITORY_ID = "1500256953"
 WORKFLOW = "vltansky/zp/.github/workflows/player-changes.yml@refs/heads/main"
+# Steps of each change, read with "node qa/telemetrySql.mjs aisteps".
+[[analytics_engine_datasets]]
+binding = "EVENTS"
+dataset = "zp_player_changes"
 [[durable_objects.bindings]]
 name = "CHANGES"
 class_name = "Changes"

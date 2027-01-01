@@ -1,6 +1,9 @@
+import {voiceCurve,voiceLevel} from './voiceLevel.ts'
+import {saveVoiceMutes,voiceMutes} from './voiceMutes.ts'
 import {micKey,plainKey,voiceControls} from './voiceControls.ts'
 import {voiceStats} from './voiceStats.ts'
 import {telemetry} from './telemetry.ts'
+import {withTerms} from './termsGate.ts'
 import {Quaternion,Vector3,type Camera} from 'three'
 import {tr} from './i18n.ts'
 import {sound} from './radio.ts'
@@ -55,6 +58,7 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
   try{preference=localStorage.getItem('zp-listen')}catch{/* Session only. */}
   const stats=telemetry&&voiceStats(telemetry.voice)
   const muted=new Set<string>()
+  let pendingMutes:string[]=[]
   const controls=voiceControls(ui.touch,display,muted,(name,flag)=>{
     if(flag&&!report(name))return ui.toast(tr('Немає зв’язку'))
     if(flag||!muted.has(name)){
@@ -63,6 +67,10 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
       if(stats)stats.data[flag?'reports':'mutes']++
       ui.toast(display(name)+(flag?tr(' · скаргу надіслано, голос вимкнено'):tr(' · голос вимкнено')))
     }else muted.delete(name)
+    if(room){
+      const saved=saveVoiceMutes(room,muted)
+      telemetry?.used('voice-mute-save',saved?'ok':'failed')
+    }
     syncMute(name)
   })
   function send(raw:string){
@@ -77,7 +85,8 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
   }
   let input:MediaStreamAudioSourceNode|undefined,node:AudioWorkletNode|undefined
   let timer=0,request=0,waiting=false,loaded=false
-  const sources=new Map<string,{pan:PannerNode,gain:GainNode,end:number}>()
+  let mix:WaveShaperNode|undefined,limited=false
+  const sources=new Map<string,{pan:PannerNode,gain:GainNode,end:number,level:ReturnType<typeof voiceLevel>,audibleUntil:number}>()
   const direction=new Vector3(),rotation=new Quaternion()
   function position(name:string){
     const b=bodies.get(name)
@@ -95,6 +104,7 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
     if(!audio)return
     camera.getWorldQuaternion(rotation).invert()
     const time=audio.currentTime
+    let audible=false
     const voices:{name:string;metres:number}[]=[]
     for(const [name,source] of sources){
       const b=position(name)
@@ -109,11 +119,13 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
       controls.heard(name,performance.now())
       speaking(name,true)
       const {pan,gain}=source
-      gain.gain.setTargetAtTime(voiceGain(direction.length()),time,.015)
+      if(source.audibleUntil>time)audible=true
+      gain.gain.setTargetAtTime(voiceGain(metres),time,.015)
       pan.positionX.setTargetAtTime(direction.x,time,.015)
       pan.positionY.setTargetAtTime(direction.y,time,.015)
       pan.positionZ.setTargetAtTime(direction.z,time,.015)
     }
+    if(ui.engine?.speech(audible)&&ui.player.drive)telemetry?.used('voice-engine-dip')
     controls.active(voices.sort((a,b)=>a.metres-b.metres),performance.now())
     if(!sources.size){clearInterval(timer);timer=0}
   }
@@ -121,21 +133,27 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
     if(!subscribed||!audio||audio.state!=='running'||packet.byteLength!==4+voiceSamples*2)return
     if(stats)stats.data.received++
     const name='Гість '+new DataView(packet).getUint32(0)
-    if(!position(name))return
+    const body=position(name)
+    if(!body)return
     const now=audio.currentTime
     let source=sources.get(name)
+    const first=!source
     if(!source){
       const pan=new PannerNode(audio,{panningModel:'HRTF',rolloffFactor:0})
       const gain=new GainNode(audio,{gain:0})
-      pan.connect(gain).connect(audio.destination)
-      sources.set(name,source={pan,gain,end:now})
-      update()
-      if(!timer)timer=window.setInterval(update,75)
+      if(!mix){
+        mix=audio.createWaveShaper()
+        mix.curve=voiceCurve()
+        mix.connect(audio.destination)
+      }
+      pan.connect(gain).connect(mix)
+      sources.set(name,source={pan,gain,end:now,level:voiceLevel(),audibleUntil:0})
     }
     if(source.end>now+.24)return
     const samples=new Int16Array(packet,4),buffer=audio.createBuffer(1,voiceSamples,voiceRate)
     const data=buffer.getChannelData(0)
-    for(let i=0;i<data.length;i++)data[i]=samples[i]/32768
+    const result=source.level(samples,data)
+    if(result.limited&&!limited){limited=true;telemetry?.used('voice-limited')}
     const chunk=audio.createBufferSource()
     chunk.buffer=buffer
     chunk.connect(source.pan)
@@ -143,6 +161,9 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
     chunk.start(start)
     stats?.frame('played',performance.now())
     source.end=start+buffer.duration
+    if(result.level*voiceGain(voiceDistance(ui.player,body))>.003)source.audibleUntil=source.end+.3
+    if(first)update()
+    if(!timer)timer=window.setInterval(update,75)
   }
   function render(){
     controls.render(!!socket,subscribed,waiting,!!node)
@@ -167,6 +188,9 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
     for(const name of sources.keys())drop(name)
     if(subscribed||watching)send('voice:off')
     subscribed=watching=false
+    ui.engine?.speech(false)
+    mix?.disconnect()
+    mix=undefined
     void audio?.close()
     audio=undefined
     loaded=false
@@ -230,8 +254,11 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
     held=0
     if(long&&(waiting||stream))mute()
   })
-  controls.mic.onclick=async()=>{
+  controls.mic.onclick=()=>{
     if(waiting||stream)return mute()
+    withTerms('voice',()=>{void speak()},ui)
+  }
+  async function speak(){
     const context=start('talk')
     if(!context)return
     if(stats)stats.data.attempt=1
@@ -279,6 +306,9 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
     (controls.mic.checkVisibility?.({visibilityProperty:true,opacityProperty:true})??true)
   function tick(){
     if(!socket||document.hidden)return
+    // A large saved list must not consume the relay's movement budget at join.
+    // Local filtering is immediate, even while the server catches up.
+    if(pendingMutes.length)for(const name of pendingMutes.splice(0,3))syncMute(name)
     if(v2&&!ui.paused&&stats){
       const data=stats.data
       data.seconds++
@@ -336,13 +366,19 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
   return {play,mute,signal,syncMute,connect(ws?:WebSocket,advanced=false,id?:string){
     if(socket)hide()
     clearInterval(clock)
+    pendingMutes=[]
     socket=typeof AudioContext==='function'?ws:undefined
     v2=!!socket&&advanced
     if(socket){
-      if(!id||id!==room)muted.clear()
+      if(!id||id!==room){
+        muted.clear()
+        if(id)for(const name of voiceMutes(id))muted.add(name)
+        if(muted.size)telemetry?.used('voice-mute-restored')
+      }
       room=id
       if(v2){
-        for(const name of new Set([...muted,...blocked]))syncMute(name)
+        pendingMutes=[...new Set([...muted,...blocked])]
+        for(const name of pendingMutes.splice(0,12))syncMute(name)
       }
       clock=window.setInterval(tick,1000)
       restore()

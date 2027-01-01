@@ -15,8 +15,11 @@ export function roofTop(w:Pick<World,'height'>,b:Building):RoofTop{
   for(const [x,z] of b.p){const y=w.height(x,z);base+=y/b.p.length;low=Math.min(low,y)}
   const {levels,rise,flat,small,hall,stall}=style
   const tall=levels*rise+(small?style.levels<2?.2:.14:.66)
-  const pitched=(!b.roof&&peremohyRidges.has(b.id))||b.p.length>=4&&levels<4&&!flat&&!small&&!hall&&!stall&&footprint(b).area<900
-  return {base:low,eaves:base+tall,top:base+Math.max(tall+(pitched?3.2:levels>4?2.6:1),b.height??0),pitched,style}
+  // Keep the conservative allowance for roof equipment even on flat
+  // buildings without a landing deck. Only the aerial mesh loses its ridge.
+  const allowRidge=(!b.roof&&peremohyRidges.has(b.id))||b.p.length>=4&&levels<4&&!flat&&!small&&!hall&&!stall&&footprint(b).area<900
+  const pitched=b.roof!=='flat'&&allowRidge
+  return {base:low,eaves:base+tall,top:base+Math.max(tall+(allowRidge?3.2:levels>4?2.6:1),b.height??0),pitched,style}
 }
 
 // Buildings whose drawn roof is not one level slab at the eaves: towers, tiers,

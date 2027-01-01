@@ -2,6 +2,8 @@
  "modules": [
   "arrivalScene",
   "cityFacts",
+  "cityInspect",
+  "cityReferences",
   "cityRoundProbe",
   "failure",
   "timing",
@@ -16,6 +18,7 @@
   "headlessWorld",
   "mount",
   "passageGeometry",
+  "placeCapture",
   "realismReview",
   "servers"
  ],
@@ -25,11 +28,14 @@
   "ci",
   "ciShard",
   "city",
+  "drawn",
   "evidence",
   "gapCensus",
   "gatePlan",
   "live",
   "lobbyCars",
+  "place",
+  "placeGenerate",
   "run",
   "sobornyiPassages",
   "telemetrySql"
@@ -167,6 +173,7 @@
   "changeRequestPanel": {},
   "chatDelivery": {},
   "chatNotices": {},
+  "playerTerms": {},
   "chatTags": {},
   "cityConnection": {},
   "cityDamage": {
@@ -654,6 +661,7 @@
    "manual": "needs wrangler (npx wrangler@4.59.2) for the local relay; two players, about 2 minutes"
   },
   "lateTraffic": {},
-  "loginRecovery": {}
+  "loginRecovery": {},
+  "controlsGuide": {}
  }
 }

@@ -8,11 +8,17 @@ import type {PhotographedShop,ShopPin} from './eraShops.ts'
 // one to three metres. The order along a wall is reliable, the tones are
 // estimates. Method and list: docs/places/sobornyi-shopfronts.md.
 export const panoramaShops:PhotographedShop[]=[
+  // Вулиця Гагаріна, 10, 17 August 2016. See docs/places/africana.md.
+  {building:60908515,from:3,to:2,at:45.45,name:'AFRICANA',retail:'cafe',fascia:{width:12.45,tone:0x492d28,doorOffset:2.8}},
+  // 16 August 2016, Pivnichnokiltseva 15. The tree hides the right end.
+  {building:195056752,from:0,to:5,at:47.8,name:'Одяг',retail:'clothes',fascia:{width:9.2,tone:0xf1cc28,ink:0x211e27}},
   // August 2016, docs/places/summer-retail.md. WINETIME faces the boulevard.
   {building:115330952,from:1,to:0,at:15,name:'WINETIME',retail:'beverages',fascia:{width:22,tone:0x25303d}},
   {building:60908595,from:0,to:3,at:21,name:'Вина мира',retail:'alcohol',fascia:{width:5.3,tone:0x9a392e}},
   {building:1116646805,from:0,to:3,at:71.2,name:'Брусничка',retail:'supermarket',fascia:{width:12,tone:0x437936}},
   {building:1116646805,from:0,to:3,at:113.1,name:'Продукти',retail:'convenience',fascia:{width:5.5,tone:0xe2b137,ink:0x213245}},
+  // The glass stops before the two dark openings to its right.
+  {building:1116646805,from:0,to:3,at:157.9,name:'Лотос',retail:'chemist',fascia:{width:4.9,tone:0x237940}},
   // Charivna 145-Г. Distances from the south-west corner, 2016.
   {building:381107273,from:12,to:11,at:15,name:'Взуття та сумки',retail:'shoes',fascia:{width:14,tone:0xc23829}},
   {building:381107273,from:12,to:11,at:27,name:'Аптека Благодать',retail:'pharmacy',fascia:{width:8,tone:0x234987}},
@@ -34,7 +40,7 @@ export const panoramaShops:PhotographedShop[]=[
   // The corner of Перемоги and Сталеварів, issue #128.
   {building:47497174,from:3,to:0,at:6.6,name:'PROSTOR',retail:'cosmetics',fascia:{width:12.4,tone:0xc83065}},
   {building:47497174,from:3,to:2,at:4.4,name:'Домовичок',retail:'hardware',fascia:{width:7.4,tone:0xd98a2b}},
-  {building:47497162,from:0,to:4,at:6.6,name:'Для тебе',retail:'cosmetics',fascia:{width:10.4,tone:0xc2407f}},
+  {building:-3423852351,from:1,to:0,at:4.8,name:'Для тебе',retail:'cosmetics',fascia:{width:7.96,tone:0xc2407f}},
   {building:163552839,from:11,to:0,at:57,name:'Салон Обои',retail:'hardware',fascia:{width:9.8,tone:0xe0b52a}},
   {building:163552839,from:11,to:0,at:39.3,name:'SHARA.ZP.UA',retail:'electronics',fascia:{width:5,tone:0x2465ad}},
   {building:163552839,from:11,to:0,at:13.9,name:'VSESVIT.BIZ',retail:'yes',fascia:{width:6.4,tone:0xe58226}},
@@ -104,10 +110,22 @@ export const panoramaShops:PhotographedShop[]=[
 // Mapped points that the same panoramas confirm, or whose bay another tenant
 // held in 2016. A new trade is given only where it changed. A wall is given where the point sits on the wrong bay.
 export const panoramaPins=new Map<number,ShopPin>([
+  // Rustavi 1-А, first street bay under the balconies. The indoor pin falls
+  // in the neighbouring block at no. 3. See docs/places/rustavi-pharmacy.md.
+  [4274166892,['Аптека Благодать',4.65,0xf2eee4,{building:310856407,from:4,to:5,at:2.8},'pharmacy',0xc82f36]],
+  // Європейська, 11. Southern entrance bay under the green sign, August 2016.
+  [3048499412,['Економ продукти',4.9,0xea531a,{building:195056708,from:1,to:0,at:85.56},'convenience']],
+  // The pharmacy is between Лотос and the bank. See docs/places/pharmacy-fronts.md.
+  [3048642024,['Аптека низьких цін',8.3,0xebaf19,{building:1116646805,from:0,to:3,at:171.6},'pharmacy',0x194cbd]],
+  [3048642023,['Ощадбанк',9,0x174638,{building:1116646805,from:0,to:3,at:180.85},'bank']],
+  [4110420989,['Аптека низьких цін',11.8,0xebaf19,{building:1290863501,from:1,to:0,at:6.2},'pharmacy',0x194cbd]],
+  [3423852351,['Лотос',5.6,0x287749,{building:-3423852351,from:0,to:3,at:10.98},'cosmetics']],
   // Keep current pin identities for the approaches, with the 2016 tenants and street walls.
   [617815966,['Сільпо',8,0x25428f,{building:51014118,from:1,to:0,at:136},'supermarket']],
   [7812964860,['Брусничка',11.7,0x437936,{building:6630257,from:5,to:4,at:6.9},'supermarket']],
   [3868914967,['Брусничка',9,0xf4efe4,{building:424071849,from:0,to:3,at:24.9},'supermarket',0xa52332]],
+  // Зайцева, 24. The later toy shop pin projects into the blue АТБ bay beside Буклет.
+  [9163160915,['АТБ',6.2,0x204981,{building:105331197,from:3,to:2,at:65.5},'supermarket']],
   [11093489899,['АТБ',8.3,0x204981,{building:5674894,from:5,to:4,at:21.7},'supermarket']],
   [4384886140,['Стоматологія',3.7,0x28488c,{building:164033452,from:4,to:5,at:19.35},'dentist']],
   [4384886142,['Лотос',12.6,0x2f8a4e,{building:164033423,from:3,to:2,at:17.2},'chemist']],
@@ -134,6 +152,10 @@ export const panoramaPins=new Map<number,ShopPin>([
   [14197265811,['JOOP!',11.2,0x24211f,{building:164362728,from:1,to:2,at:57.6}]],
   [14197265802,['Vodafone',9.4,0xcf2630,{building:164367169,from:1,to:2,at:33}]],
   [14316498796,['Супер Печенюшка',4,0xe3bd35,{building:164367169,from:1,to:2,at:17.8}]],
+  // Sobornyi 151, 17 August. The two ATM points belong to separate branches.
+  // From the north-west corner towards the arch, see docs/places/sobornyi-151-banks.md.
+  [3423852341,['ПриватБанк',6.1,0xf8f8ed,{building:60908481,from:1,to:2,at:6.1},'bank']],
+  [3868629329,['УкрСиббанк',21.5,0xefede6,{building:60908481,from:1,to:2,at:40.1},'bank']],
   [13208100577,['Оптика',4.4,0xb92b2b,{building:60908461,from:1,to:2,at:44.2}]],
   [9430357505,['Eva',20,0xf77921,{building:112577443,from:4,to:0,at:14}]],
   [14155389409,['massa',6.6,0x5c9f2c,{building:112577456,from:2,to:3,at:10.6},'clothes']],

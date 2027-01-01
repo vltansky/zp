@@ -1,4 +1,5 @@
 import {maharFrontage} from './maharPlan.ts'
+import {withSobornyi111a} from './sobornyi111a.ts'
 import type {MapDetail} from '../../mapDetail.ts'
 import {streetFridges} from '../../fridgePlan.ts'
 import type {Area,Building,City,Point} from '../../types.ts'
@@ -18,7 +19,8 @@ function station(city:City):City{
   const at=(u:number,v:number):Point=>[p[0]+c*u-s*v,p[1]+s*u+c*v]
   const detail:MapDetail={id:'fuel/'+stationRoof,kind:'fuel_canopy',p:[p,end,at(width,depth),at(0,depth)],
     fuel:{p,angle,width,depth,livery:'grey',fixtures:[
-      ...[4.2,10.2].flatMap(u=>[4.6,12.4].map(v=>({kind:'pump' as const,p:at(u,v),width:2.25,depth:1.16}))),
+      // Leave room for the turn from 763046214 onto 763046215.
+      ...[4.2,9.8].flatMap(u=>[2.25,12.4].map(v=>({kind:'pump' as const,p:at(u,v),width:2.25,depth:1.16}))),
       {kind:'pylon',p:[391.4,853],width:.65,depth:1.25}]}}
   const paving:Area={type:'pedestrian',use:'forecourt',surface:'asphalt',p:[
     [392.5,846.5],[399,852],[421,869.5],[426,874.5],[417,881],[404,893],[381,879]]}
@@ -63,6 +65,7 @@ const zelinskoho:Area={type:'pedestrian',use:'forecourt',surface:'paving_stones'
 
 export function withPanoramaCorners(city:City):City{
   if(city.buildings.some(b=>b.id===domovychokId))return city
+  city=withSobornyi111a(city)
   city=libraryCorner(lakhti(station(city)))
   const details:MapDetail[]=[]
   // Sobornyi 70. The gate by No. 72 and the street around the corner

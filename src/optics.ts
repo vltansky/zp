@@ -566,10 +566,10 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   // High-DPI Retina buffers (>=1.5x), TAA, and reduced-quality mode skip 2x
   // MSAA on the HalfFloat scene target; keep 2x MSAA at 1x without TAA.
   const sampleCount=(temporal:boolean,reduced:boolean)=>device.mobile||temporal||reduced||renderer.getPixelRatio()>=1.5?0:2
-  // Cache last applied target sizes so steady frames skip 10 redundant
+  // Cache last applied target sizes so steady frames skip redundant
   // WebGLRenderTarget.setSize calls; invalidated on MSAA switches and warm().
   let lastTargetW=0,lastTargetH=0,lastCurrentW=0,lastCurrentH=0
-  let lastPostW=0,lastPostH=0,lastPostBloom=false
+  let lastDepthW=0,lastDepthH=0,lastAoW=0,lastAoH=0,lastShaftW=0,lastShaftH=0,lastBloomW=0,lastBloomH=0
   function resizeTarget(w:number,h:number){
     if(w===lastTargetW&&h===lastTargetH)return
     lastTargetW=w;lastTargetH=h
@@ -589,24 +589,31 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   // Half-rate eye adaptation scheduler (quarter-rate in reduced mode):
   // accumulates dt across skipped frames so exposure decay stays identical.
   let eyeCut:number|undefined,eyeHigh:boolean|undefined,eyeDt=0,eyeWait=0
-  function resizePost(){
+  // Only allocate/resize auxiliary post targets when their pass is actually active,
+  // avoiding multi-FBO driver stalls whenever FrameBudget scales resolution in reduced mode.
+  function resizePost(needAo=true,needShafts=true){
     const w=dims.x,h=dims.y,bloom=doBloom.value
-    if(w===lastPostW&&h===lastPostH){
-      if(bloom&&!lastPostBloom){
-        bloomTarget.setSize(Math.ceil(w*.25),Math.ceil(h*.25))
-        halo.resize()
-        lastPostBloom=true
-      }
-      return
-    }
-    lastPostW=w;lastPostH=h;lastPostBloom=bloom
-    aoSize.set(Math.ceil(w*.5),Math.ceil(h*.5))
+    const halfW=Math.ceil(w*.5),halfH=Math.ceil(h*.5)
+    const qW=Math.ceil(w*.25),qH=Math.ceil(h*.25)
+    aoSize.set(halfW,halfH)
     if(!device.mobile){
-      linearDepth?.setSize(aoSize.x,aoSize.y)
-      shaftTarget?.setSize(Math.ceil(w*.25),Math.ceil(h*.25))
-      ao.setSize(aoSize.x,aoSize.y)
+      if((needAo||needShafts)&&(halfW!==lastDepthW||halfH!==lastDepthH)){
+        linearDepth?.setSize(halfW,halfH)
+        lastDepthW=halfW;lastDepthH=halfH
+      }
+      if(needAo&&(halfW!==lastAoW||halfH!==lastAoH)){
+        ao.setSize(halfW,halfH)
+        lastAoW=halfW;lastAoH=halfH
+      }
+      if(needShafts&&(qW!==lastShaftW||qH!==lastShaftH)){
+        shaftTarget?.setSize(qW,qH)
+        lastShaftW=qW;lastShaftH=qH
+      }
     }
-    if(bloom){bloomTarget.setSize(Math.ceil(w*.25),Math.ceil(h*.25));halo.resize()}
+    if(bloom&&(qW!==lastBloomW||qH!==lastBloomH)){
+      bloomTarget.setSize(qW,qH);halo.resize()
+      lastBloomW=qW;lastBloomH=qH
+    }
   }
   // Leave out what the houses hide. From above the whole city shows.
   const drawScene=()=>renderer.render(scene,cam)
@@ -686,17 +693,17 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     useSmooth.value=!frame?.reduced
     aoSteps.value=quality>1?14:10
     setSamples(sampleCount(active&&!only,!!frame?.reduced))
+    const needAo=!device.mobile&&!frame?.high&&!frame?.reduced
+    const needShafts=!device.mobile&&(sunRays.value>.001||scatterFog.value>0)
     resizeTarget(dims.x,dims.y)
-    resizePost()
+    resizePost(needAo,needShafts)
     const resolved=active?temporal.begin(dims,frame,only):null
     if(!active)temporal.reset()
     try{
       renderer.setRenderTarget(target);city(frame,drawScene)
       // Compile with the same output colour space and tone mapping as the city.
       prepare?.()
-      const needAo=!device.mobile&&!frame?.high&&!frame?.reduced
       useAo.value=needAo
-      const needShafts=!device.mobile&&(sunRays.value>.001||scatterFog.value>0)
       if(linearDepth&&linearDepthScene&&(needAo||needShafts)){
         renderer.setRenderTarget(linearDepth);renderer.render(linearDepthScene,ortho)
       }
@@ -787,7 +794,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         if(linearDepth&&linearDepthScene){renderer.setRenderTarget(linearDepth);renderer.render(linearDepthScene,ortho)}
         if(shaftTarget&&shaftScene){renderer.setRenderTarget(shaftTarget);renderer.render(shaftScene,ortho)}
         renderer.setRenderTarget(ao);renderer.render(ambient,ortho)
-        bloomTarget.setSize(12,12);halo.resize();lastPostBloom=false
+        bloomTarget.setSize(12,12);halo.resize();lastBloomW=lastBloomH=0
         renderer.setRenderTarget(bloomTarget);renderer.render(bloomScene,ortho)
         halo.render(renderer,haloShare(night.value))
         if(eye){
@@ -812,8 +819,8 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         dims.set(innerWidth,innerHeight).multiplyScalar(ratio()).floor()
       }else renderer.getDrawingBufferSize(dims)
       resizeTarget(dims.x,dims.y)
-      lastPostW=0;lastPostH=0;lastPostBloom=false
-      resizePost()
+      lastDepthW=lastDepthH=lastAoW=lastAoH=lastShaftW=lastShaftH=lastBloomW=lastBloomH=0
+      resizePost(true,true)
       for(const buffer of [target,linearDepth,shaftTarget,ao])if(buffer)renderer.initRenderTarget(buffer)
       await completeWarmup(renderer.getContext() as WebGL2RenderingContext)
       return release

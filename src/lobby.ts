@@ -1,3 +1,4 @@
+import {lockedPaint,markPaint,previewPaint} from './paintPreview.ts'
 import {configurePlayerAccount,openPlayerAccount,prepareHostedSignIn,rememberProvider,wixSocialUrl} from './accountEntry.ts'
 import type {Tell} from './carStage.ts'
 import {players} from './playerCount.ts'
@@ -8,6 +9,7 @@ import {askCities,shownCities,startCity,type Cities} from './cityList.ts'
 import {keptCity} from './citySeat.ts'
 import {cityNumber,configuredCity,endpoint} from './cityWire.ts'
 import {commitName,savedNick} from './playerProfile.ts'
+import {nickTerms,signInTerms} from './playerTerms.ts'
 import {activeSeconds} from './playRewards.ts'
 import {paintCount,colours,coloursKey,factory,readColours} from './palette.ts'
 import {accountsEnabled,chosenCarKey,hostedAccounts,playerStore,saveScope} from './playerSave.ts'
@@ -182,6 +184,7 @@ export function openLobby(tips:()=>void):Lobby{
       link.href=wixSocialUrl(id)
       link.onclick=()=>{prepareHostedSignIn('connect',id);rememberProvider(id)}
     }
+    element(dialog,'p','terms').innerHTML=signInTerms()
     button(dialog,'plain',tr('Інші способи входу'),()=>{dialog.close();openPlayerAccount('connect')})
     button(dialog,'quiet',tr('Закрити'),()=>dialog.close())
     dialog.onkeydown=e=>e.stopPropagation()
@@ -325,6 +328,11 @@ export function openLobby(tips:()=>void):Lobby{
     const title=element(head,'div','title')
     element(title,'h1','',tr('Звідки почнемо?'))
     count(title,true)
+    const updates=element(title,'a','lobbyUpdates')
+    updates.href='https://t.me/zp_game_updates'
+    updates.target='_blank'
+    updates.rel='noopener'
+    updates.innerHTML=icon('send')+tr('Новини в Telegram')
     const tools=element(head,'div','tools')
     account(tools)
     const languages=element(tools,'div','languages')
@@ -463,7 +471,8 @@ export function openLobby(tips:()=>void):Lobby{
     // Colours stay on the device. A new one knows only that of the last car, from the account.
     const mine=cars.findIndex(c=>c[0]===last?.car)
     if(mine>=0&&last?.colour&&read(()=>localStorage.getItem(coloursKey))===null)paints[factory[mine][0]]=last.colour
-    const unlocked=paintCount(activeSeconds())
+    const elapsed=activeSeconds(),unlocked=paintCount(elapsed)
+    let preview=0
     const colourOf=(i:number)=>colours.slice(0,unlocked).findIndex(c=>c.id===paints[factory[i][0]])+1
     const saved=cars.findIndex(([name])=>name===read(()=>playerStore.getItem(chosenCarKey)))
     // The last ones first. Somebody new gets our advice instead.
@@ -498,20 +507,30 @@ export function openLobby(tips:()=>void):Lobby{
       if(live)live.show(ride??car,hex())
       else turn.remove()
     }).catch(()=>turn.remove())
-    const hex=()=>ride?undefined:colours[colour-1]?.hex??(car>6?factory[car][1]:undefined)
+    const hex=()=>ride?undefined:colours[(preview||colour)-1]?.hex??(car>6?factory[car][1]:undefined)
 
     const card=element(root,'div','card')
     const name=element(card,'h2'),about=element(card,'p','about')
     const swatches=element(card,'div','paints')
     swatches.setAttribute('role','group');swatches.setAttribute('aria-label',tr('Колір авто'))
-    const paint=[tr('Заводський колір'),...colours.slice(0,unlocked).map(c=>c.name)].map((title,n)=>{
-      const b=button(swatches,n?'':'stock','',()=>{colour=n;draw()})
-      b.title=title;b.setAttribute('aria-label',title)
+    const paint=[tr('Заводський колір'),...colours.map(c=>c.name)].map((title,n)=>{
+      const b=button(swatches,n?'':'stock','',()=>{
+        // Keep the preview out of the start request, prewarm and saved paints.
+        preview=n>unlocked?n:0
+        if(preview)previewPaint(n)
+        else{
+          colour=n
+          if(colours[n-1]?.seconds)telemetry?.used('reward-equip',colours[n-1].id)
+        }
+        draw()
+      })
+      markPaint(b,n,elapsed,title)
       if(n)b.style.setProperty('--paint','#'+colours[n-1].hex.toString(16).padStart(6,'0'))
       return b
     })
     const nickLabel=element(card,'label','',tr('Нік у грі')),nick=element(nickLabel,'input')
     nick.maxLength=20;nick.placeholder=tr('Гість');nick.autocomplete='off';nick.value=savedNick()
+    nickTerms(nick)
     const strip=element(root,'div','strip')
     strip.setAttribute('role','group');strip.setAttribute('aria-label',tr('Авто'))
     const tabs=element(root,'div','kinds')
@@ -525,6 +544,7 @@ export function openLobby(tips:()=>void):Lobby{
     // One kind may stand in two groups, so the open group is kept apart from the choice.
     let group=0,thumbs:HTMLButtonElement[]=[]
     function take(kind:number|Ride,into=group){
+      preview=0
       if(typeof kind==='number'){ride=undefined;car=kind;colour=colourOf(kind)}
       else ride=kind
       if(into!==group){group=into;fill()}
@@ -552,6 +572,7 @@ export function openLobby(tips:()=>void):Lobby{
       else delete all[factory[car][0]]
       read(()=>localStorage.setItem(coloursKey,JSON.stringify(all)))
       read(()=>localStorage.setItem(rideKey,ride??''))
+      if(!ride&&colours[colour-1]?.seconds)telemetry?.used('reward-start',colours[colour-1].id)
       const pick={car,colour,ride,nick:commitName(nick).nick,weather:weather[0]}
       left=true
       clearTimeout(resting)
@@ -587,10 +608,10 @@ export function openLobby(tips:()=>void):Lobby{
       if(!ride&&!shut())resting=window.setTimeout(()=>{lobby.wish.car=car;lobby.wish.colour=colour;wake()},900)
       stage.classList.remove('live')
       const kind=ride??car,other=rides.find(r=>r.id===ride)
-      poster.src=ride?shot(ride):picture('cars/'+car+'-'+colour)
+      poster.src=ride?shot(ride):picture('cars/'+car+'-'+(preview||colour))
       live?.show(kind,hex())
       name.textContent=other?.name??cars[car][1]
-      about.textContent=other?.note??driveNote(car)
+      about.textContent=preview?lockedPaint(preview,elapsed):other?.note??driveNote(car)
       swatches.hidden=!!ride
       kinds.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===group)))
       const at=kindsOf(group).indexOf(kind)

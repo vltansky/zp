@@ -253,5 +253,15 @@ export default {
       // Other towns show this view in their portals, so the address is fixed.
       this.emitFile({ type: 'asset', fileName: 'portal.jpg', source: readFileSync(new URL('./assets/portals/portal.jpg', import.meta.url)) })
     }
+  }, {
+    name: 'security-page',
+    // Vite dev otherwise sends the game SPA for this public directory.
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        if (req.url.split('?')[0] === '/zp/security/')
+          req.url = req.url.replace('/zp/security/', '/zp/security/index.html')
+        next()
+      })
+    }
   }]
 }

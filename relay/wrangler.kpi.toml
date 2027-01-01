@@ -1,0 +1,17 @@
+# The main numbers for the admin page /zp-kpi. Deploying it does not touch the game relay.
+# Two secrets: the account ID, and a token with Account Analytics Read and nothing else:
+#   npx wrangler secret put ACCOUNT_ID --config relay/wrangler.kpi.toml
+#   npx wrangler secret put ANALYTICS_TOKEN --config relay/wrangler.kpi.toml
+name = "zp-kpi"
+main = "kpi.js"
+compatibility_date = "2026-01-01"
+workers_dev = true
+preview_urls = false
+[observability]
+enabled = true
+[observability.logs]
+enabled = true
+invocation_logs = false
+[vars]
+ORIGINS = "https://www.vltansky.com,https://vltansky.com"
+BADGE_KEY = "https://www.vltansky.com/api/zp/account/badge-key"

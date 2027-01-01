@@ -50,15 +50,28 @@ test('named retail footprints keep one entrance even without a shop tag',()=>{
   // A mapped tenant takes priority over the less specific outline.
   const tenants=new Map([[413658746,4471778489],[476436604,4163211991],
     [112569922,4550934953],[224730852,2335222341],[224731381,9430357503]])
-  for(const b of named){
-    const fronts=shopfronts.get(b)
-    const signs=[...fronts?.values()??[]].flat()
-    if(b.id===82487561){
-      assert.equal(b.amenity,'marketplace')
-      assert.equal(b.name,'Заводський ринок')
-      assert.equal(signs.length,0)
+  // Height corrections can replace the imported object. The frontage
+  // index uses the rendered building, including the low Термінал cashier.
+  const rendered=new Map(world.city.buildings.map(b=>[b.id,b]))
+  for(const raw of named){
+    if(raw.id===782601947){
+      // The old west frontage ran right across the open pump lane.
+      const cashier=rendered.get(raw.id)!
+      assert.deepEqual(cashier.p,raw.p.slice(1,8))
+      assert.equal(cashier.name,raw.name)
+      assert.ok(!shopfronts.has(cashier))
       continue
     }
+    if(raw.id===82487561){
+      assert.equal(raw.amenity,'marketplace')
+      assert.equal(raw.name,'Заводський ринок')
+      assert.ok(!rendered.has(raw.id)&&!shopfronts.has(raw))
+      continue
+    }
+    const b=rendered.get(raw.id)!
+    assert.deepEqual(b.p,raw.p)
+    const fronts=shopfronts.get(b)
+    const signs=[...fronts?.values()??[]].flat()
     assert.equal(signs.length,1,String(b.name))
     const source=signs[0].source
     if(tenants.has(b.id))assert.equal('node' in source&&source.node,tenants.get(b.id))
@@ -239,7 +252,10 @@ test('2016 shop pins on walls survive the unnamed import exactly once',()=>{
     [4319211450,[99860880,'Райффайзен Банк Аваль']],
     [1321410809,[119505724,'Сільпо']],
     [1673193998,[112579548,'Сільпо']],
+    [3047120435,[195056712,'Буревестник']],
     [3047120436,[195056712,'Благодія']],
+    [3045854854,[109442871,'Дэнс']],
+    [1143576337,[200241784,'Пошта']],
     [4045571651,[167771403,'Ломбард']],
     [4233401991,[164033423,'Торгівельний']],
     [4239175363,[112577419,'Перукарня']]
@@ -259,7 +275,7 @@ test('August 2016 shop rows follow the Sobornyi walls without spanning a carriag
   const rows:[number,number,string[]][]=[
     [47497960,0,['Unex Bank','Adidas','ALIBI','Тамада']],
     [60908477,4,['IdeaBank','Аптека низьких цін','FLEX','Люксоптика','Аптека Знижки','Art Service','ARISTA','Штори Розпродаж']],
-    [60908481,2,['Ювелирный Луидор','Лексика','Золотий Вік','UkrSibbank','Лотерея Золотий кубок','ПриватБанк']],
+    [60908481,2,['Ювелирный Луидор','Лексика','Золотий Вік','УкрСиббанк','Лотерея Золотий кубок','ПриватБанк']],
     [184431117,0,["Colin's",'Престиж','Дешевая обувь','Одежда Скидки','Салон штор']],
     [52501585,2,['EVA']]
   ]

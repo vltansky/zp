@@ -340,7 +340,8 @@ test('a street that is heavy behind the loading screen opens light, and a fast o
   assert.deepEqual(fast.steps,[0,0])
   const slow=new FrameBudget()
   assert.equal(slow.startFor(.04),true)
-  assert.ok(slow.scale<1&&slow.relief.reach<1)
+  // Relief above one would also hide players and thin out traffic.
+  assert.deepEqual(slow.steps,[4,1])
   feed(slow,1500,1/60)
   assert.deepEqual(slow.steps,[0,0],'a wrong guess does not last')
 })

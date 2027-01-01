@@ -80,7 +80,8 @@ test('the HUD names the shared city and a separate action to leave it',async()=>
   assert.equal(solo.status,'Соло')
   assert.equal(solo.action,'У місто')
   assert.ok(!solo.online&&solo.tone==='offline'&&!solo.name)
-  for(const link of ['outdated','full','noTabs'] as const)assert.equal(hud(link).action,'Повторити')
+  assert.equal(hud('outdated').action,'Оновити')
+  for(const link of ['full','noTabs'] as const)assert.equal(hud(link).action,'Повторити')
   assert.equal(hud('tabs',1).online,false,'a lone tab has nobody to chat with')
 })
 

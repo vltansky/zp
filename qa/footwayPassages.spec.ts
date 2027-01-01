@@ -87,7 +87,7 @@ for(const [id,road,count] of routes){
 test('footway mouths preserve neighbouring ground windows and upper glazing',()=>{
   for(const [id,edge,along,third] of [
     [200241864,20,6.514,5.852],[200241864,4,4.700,4.700],
-    [6152833,13,1.256,1.256],[6152833,3,5.782,5.440],
+    [6152833,7,1.256,1.256],[6152833,3,5.782,5.440],
     [113220540,4,7.394,7.394],[113220540,5,21.490,21.490]
   ]){
     const b=world.city.buildings.find(b=>b.id===id)!

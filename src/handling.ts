@@ -32,6 +32,8 @@ export class Handling{
   natural=false
   // A timed route in free driving: its record was set with the older car.
   timed=false
+  // A drift contest in free driving: with the road tune the car never holds a slide.
+  contest=false
   private tail=0
   // Share of the tyres' grip the current bend takes, 0 to 1.
   private load=0
@@ -45,7 +47,7 @@ export class Handling{
   get bulk():Bulk|undefined{return undefined}
   get wheelbase(){return this.bulk?.wheelbase??this.tune.wheelbase}
   get tune(){return tuneOf(this.model)}
-  private get road(){return this.sport&&this.natural&&!this.timed&&!this.bulk?this.tune.road:undefined}
+  private get road(){return this.sport&&this.natural&&!this.timed&&!this.contest&&!this.bulk?this.tune.road:undefined}
   private axles=new Axles()
   downshift=false
   gear=1
@@ -177,13 +179,13 @@ export class Handling{
       // Full torque off the line, then constant power like a real gearbox.
       const torque=f<0?4:road?Math.min(road.launch+(paved?0:3.6*clamp(1-speed/9,0,1)),road.power/Math.max(speed,1))*(this.kickTime>0?1.12:1)*(1-.45*this.load**2)*
         this.engineDamage.power(speed)*(this.shiftTime?.45:1):(7.6-.083*speed+1.85*pull+extra+(this.kickTime>0?1.7:0))*(bulk?.pull??car.power)*this.engineDamage.power(speed)*(this.shiftTime?(race?.55:.28):1)
-      this.speed+=dt*(f*torque*Math.sqrt(powerGrip)+thrust(burn,this.speed,grip,road&&road.launch*1.15,road&&road.top*1.25)-clamp(grade,-.3,.3)*8)
+      this.speed+=dt*(f*torque*Math.sqrt(powerGrip)+thrust(burn,this.speed,grip,road&&road.launch*.9,road&&road.top*1.17)-clamp(grade,-.3,.3)*8)
       // A slope can slow a coasting car to rest, but only the driver can
       // start it again. Weak uphill thumb input must never engage reverse.
       if(this.speed*(prior||f||Number(burn))<=0)this.speed=0
       this.speed-=Math.sign(this.speed)*Math.min(Math.abs(this.speed),dt*drag)
     }
-    this.speed=clamp(this.speed,-9,speedCap(burn,prior,dt,road&&paved?road.top:this.sport&&paved?42:undefined,road&&road.top*1.25))
+    this.speed=clamp(this.speed,-9,speedCap(burn,prior,dt,road&&paved?road.top:this.sport&&paved?42:undefined,road&&road.top*1.17))
     // Preserve the different transit limits and bleed off the bonus on release.
     if(bulk)this.speed=Math.min(this.speed,Math.max(bulk.top*(burn?1.3:1),prior-dt*4))
     // Gas at the limit of a long bend: a rear-driven car swings its tail a

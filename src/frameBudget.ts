@@ -100,18 +100,24 @@ export class FrameBudget{
     this.reset()
     this.step=this.scales.length-1
   }
+  startLight(){
+    this.reset()
+    this.level=1
+  }
   // `seconds` is one street frame timed behind the loading screen. A card that
-  // needs this long ends up near these steps anyway, seconds into the drive.
+  // needs this long ends up near this step anyway, seconds into the drive.
+  // Higher relief also thins out players and traffic, so leave that to play.
   startFor(seconds:number){
     if(!(seconds>heavyFrame))return false
     this.step=Math.max(this.step,heavyStep)
-    this.level=most
+    this.level=Math.max(this.level,1)
     this.rest=reliefRest
     return true
   }
   get scale(){return this.sharp?this.ceiling:this.scales[this.step]}
   get reduced(){return this.step>0}
   get relief():Relief{return reliefs[this.level]}
+  get reliefLevel(){return this.level}
   // For the anonymous frame statistics: resolution step and relief level.
   get steps(){return [this.step,this.level] as const}
 

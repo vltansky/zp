@@ -31,9 +31,20 @@ export default {
   // motion.ts
   'Вийти з ігротеки':'Leave the computer club',
   'Увійти в ігротеку':'Enter the computer club',
-  // newRelease.ts
-  'Доступне оновлення гри.':'A game update is available.',
-  'Оновити сторінку':'Refresh page',
+  // newRelease.ts, releaseDialog.ts
+  'Вийшло оновлення':'Update shipped',
+  'Оновлення гри':'Game update',
+  'Нових змін':'New changes',
+  'Вийшла нова версія сайту':'A new version of the site is live',
+  'Оновити':'Refresh',
+  'Оновити гру':'Update the game',
+  'Що змінилося за цей час':'What changed since you joined',
+  'Вийшла нова версія гри з технічними покращеннями.':'A new version of the game is live with technical improvements.',
+  'Останні зміни в місті':'Recent changes in the city',
+  'Оновіть сторінку, щоб перейти на нову версію. Ваше місце збережеться.':'Refresh the page to switch to the new version. Your spot will be kept.',
+  'Журнал у Telegram':'Telegram changelog',
+  'Усі зміни':'All changes',
+  'Ще змін у журналі':'More changes in the changelog',
   // overlook.ts
   'Завантажуємо квартали…':'Loading city blocks…',
   'Натисніть на мапу, щоб переміститися · Перетягування — рух · Коліщатко — масштаб · Shift і перетягування — обертання':'Click the map to move there · Drag to pan · Wheel to zoom · Shift and drag to rotate',
@@ -91,7 +102,7 @@ export default {
   'Коло з початку':'Restart the lap',
   'Запросити зміни на карті':'Request a change to the map',
   'Гравці й рахунок (утримуйте)':'Players and scores (hold)',
-  'Перемикати станції · після останньої вимкнути радіо':'Switch stations · after the last one the radio turns off',
+  'Наступна станція · утримуйте, щоб вибрати за логотипом':'Next station · hold to pick by logo',
   'Сховати інтерфейс':'Hide the interface',
   'Геймпад':'Gamepad',
   'Лівий · правий стік':'Left · right stick',

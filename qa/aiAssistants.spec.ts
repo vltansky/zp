@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
 import {chatLink,issueFromRequest,maxLink,promptFor} from '../src/aiAssistants.ts'
+import {steps} from '../relay/playerChangeRules.js'
 import {spot} from '../src/changeRequests.ts'
 
 const id='2af74f10-241b-4e78-ba5b-96e99eb6d6c2'
@@ -53,4 +54,12 @@ test('the prompt sends ChatGPT to the repository skills and to real sources befo
   for(const skill of skills)assert.ok(existsSync(new URL('../'+skill,import.meta.url)),skill)
   assert.match(prompt,/real photos[^\n]*OpenStreetMap[^\n]*never put them/)
   assert.ok(prompt.indexOf('OpenStreetMap')<prompt.indexOf('pnpm check'))
+})
+
+test('the prompt checks without pictures first and reports its steps',()=>{
+  const prompt=promptFor({text:'Лавка'},code)
+  for(const step of steps)assert.ok(prompt.includes(step),step)
+  assert.ok(prompt.indexOf('qa/drawn.mjs')<prompt.indexOf('pnpm check'))
+  assert.ok(existsSync(new URL('./drawn.mjs',import.meta.url)))
+  assert.match(prompt,/Tell me once, at the start, that you send these reports/)
 })

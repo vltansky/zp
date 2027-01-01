@@ -75,6 +75,7 @@ import {crashHaptics,deckHaptics,savedHaptics,saveHaptics} from './haptics.ts'
 import {impacts} from './impact.ts'
 import {telemetry} from './telemetry.ts'
 import {drivingPrompt,hintMode,keyHints} from './keyHints.ts'
+import {controlsGuide} from './controlsGuide.ts'
 import {bindings,escapeAction,forecasts,gestures,links,lookScale,presets,savedLook,saveLook,seasons,sensitivity,tabs,winterNames,winterPresets,type Tab} from './pauseMenu.ts'
 import {cityDay} from './cityDay/mode.ts'
 import {keepSpot,leaveFair,openFair,season,switchSeason,winter,type Season} from './season.ts'
@@ -103,8 +104,7 @@ import {noSmoking,type Smoking} from './smoking.ts'
 import type {Deed,Pastimes} from './pastimes/index.ts'
 import {ranking,type Score} from './playerScore.ts'
 import {showReward} from './profileMilestones.ts'
-import {playSeconds} from './playRewards.ts'
-import {ownScore,scoreCells,scoreHeader} from './scoreboard.ts'
+import {ownScore,scoreCells,scoreHeader,showStyle} from './scoreboard.ts'
 import type {Atmosphere} from './light.ts'
 import type {Place,Point} from './types.ts'
 type View={arrival?:boolean;id:string;x:number;z:number;yaw:number;pitch:number;fov:number;source:string;credit:string}
@@ -190,7 +190,6 @@ export class Controls{
       const row=document.createElement('li')
       const label=document.createElement('bdi')
       label.textContent=player
-      if((scores.get(player)?.[0]??0)>=playSeconds.frame)label.classList.add('veteran')
       markRole(label,roles?.get(player))
       const who=document.createElement('span')
       who.append(label)
@@ -207,6 +206,7 @@ export class Controls{
         left.textContent=tr('Відійшов')
         who.append(left)
       }
+      showStyle(who,scores.get(player))
       row.append(who,...scoreCells(scores.get(player)))
       return row
     }))
@@ -447,6 +447,7 @@ export class Controls{
     <h4>${tr('Звук')}</h4>
     <label>${tr('Звук гри')}<span id="soundSlot"></span></label>
     <label>${tr('Музика й радіо')}<input type="checkbox" id="musicSound" checked></label>
+    <label>${tr('Гучність радіо')}<input type="range" id="radioVolume" min="0" max="100" step="5" value="100"></label>
     <label>${tr('Звук двигуна')}<input type="checkbox" id="sound" checked></label>
     <label>${tr('Звуки міста')}<input type="checkbox" id="citySound" checked></label>
     <label hidden>${tr('Голоси гравців поруч')}<input type="checkbox" id="voiceListen"></label>
@@ -494,7 +495,7 @@ export class Controls{
         try{localStorage.setItem('zp-screen-chat',screenChat.checked?'1':'0')}catch{}
       }
     }
-    this.hints=keyHints(el('hint'),this.touch)
+    this.hints=keyHints(el('hint'),this.touch);controlsGuide(this)
     const canvas=el('game'),places=el<HTMLDialogElement>('places'),settings=el<HTMLDialogElement>('settings')
     this.photo=new Photo(camera,this,sky)
     const atlas=this.atlas=new Atlas(player.world.city,player)
@@ -803,7 +804,8 @@ export class Controls{
       const focus=tab?(singlePane()?'menuBack':'tab-'+tab):'resume'
       el(focus).focus()
       if(!tab&&player.drive)this.installation?.finish()
-      if(!tab)offerSharing(settings)
+      settings.dispatchEvent(new Event('zp-pause'))
+      if(!tab&&!settings.querySelector('.rewardSummary:not([hidden])'))offerSharing(settings)
     }
     const resume=(lock:boolean)=>{
       cancelArrival(settings)
@@ -1226,7 +1228,7 @@ export class Controls{
     el('chooseMenu').onclick=()=>{resume(false);chooser.open()}
     const music=this.radio=radio(menu,(message,ms)=>this.toast(message,ms),ownStations)
     el('music').onclick=music.toggle
-    if(this.touch)radioWheel(music,active=>{
+    const stationWheel=radioWheel(music,active=>{
       if(active)this.release()
       this.paused=active||!!document.querySelector('dialog[open]')
       this.last=0
@@ -1613,7 +1615,7 @@ export class Controls{
       // A focused field keeps its own arrows and letters.
       const target=e.target as HTMLElement|null
       if(target?.isContentEditable||target?.matches?.('input,textarea,select'))return
-      if(e.code==='KeyR'&&!e.repeat&&(!menu.open||settings.open)){music.cycle();return}
+      if(e.code==='KeyR'&&(!menu.open||settings.open)){stationWheel.press(e);return}
       if(e.code==='KeyN'&&!e.repeat&&(!menu.open||settings.open)){music.next();return}
       if(e.code==='KeyK'&&!e.repeat&&(!menu.open||settings.open)){pause('controls');return}
       if(e.code==='KeyU'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){void fullscreen();return}
@@ -2121,7 +2123,7 @@ export class Controls{
     this.last=now
     this.ambience?.frame(p,this.traffic?[...cars,...trams]:[],this.sky.hour,raining(this.sky.weather),
       audible,!this.touch&&p.drive)
-    this.radio.frame(p,{hour:this.sky.hour,weather:this.sky.weather,paused:this.paused})
+    this.radio.frame(p,{hour:this.sky.hour,weather:this.sky.weather,paused:this.paused,talking:this.atlas.talking.size>0})
     const ride=el('ride'),car=p.trip?.car??boardable(p,cars),free=p.nearbyCar?.(),tram=p.trip?.tram
     const rail=!car&&!p.byCar&&!free?p.nearbyTram?.():undefined
     const boarding=rail&&canRideTram(p,rail)

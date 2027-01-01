@@ -65,3 +65,5 @@ const isPath=(r:Road)=>{
 }
 export const isRail=(r:Road)=>r.type==='tram'||r.type==='rail'
 export const isDrive=(r:Road)=>!isRail(r)&&!isPath(r)
+/** A yard drive or a lane across an open lot: no kerb, pavement or road lines. */
+export const kerbless=(r:Road)=>r.type==='service'||!!r.open

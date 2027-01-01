@@ -163,6 +163,8 @@ function draw(g:CanvasRenderingContext2D,r:Road,lod:number,edge:boolean,cell:Cel
     g.strokeStyle=ink
     g.stroke()
   }
+  // The lot around it carries the wear.
+  if(r.open)return
   path(g,r.p)
   // Draw rims first. Filling the union of carriageways afterwards avoids
   // round gutter marks across intersections and joins of adjacent ways.
@@ -221,6 +223,29 @@ function draw(g:CanvasRenderingContext2D,r:Road,lod:number,edge:boolean,cell:Cel
   if(style&&profile!=='yard')streetRepairs(g,r,cell,style.repair)
 }
 
+// Sliding cars rub the same circles over and over. Red is tyre polish: bare wet
+// asphalt through the packed snow in winter. In summer it is barely visible.
+function paintCircles(g:CanvasRenderingContext2D,cell:Cell){
+  for(const {p,parking} of cell.areas){
+    if(!parking?.circles)continue
+    // Roads drawn before end inside the lot. Their worn rims would lie across
+    // the open sheet, and in winter snow piles up on them.
+    path(g,p)
+    g.fillStyle='#000000'
+    g.fill()
+    for(const {x,z,r,from,sweep} of parking.circles){
+      // The front wheels cut inside the sliding rear ones.
+      for(const [inset,width,ink] of [[.7,3.4,'#a000002e'],[0,.62,'#e00000c8'],[1.45,.42,'#d00000a0']] as const){
+        g.beginPath()
+        g.arc(x,z,r-inset,from,from+sweep)
+        g.lineWidth=width
+        g.strokeStyle=ink
+        g.stroke()
+      }
+    }
+  }
+}
+
 // Pages without roads can still meet a street page inside the near field.
 // Share a neutral sample so both sides use identical ground and grass shading.
 export const blankWear=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1)
@@ -232,7 +257,7 @@ const playPlots=(cell:Cell)=>cell.covers.filter(r=>r.play&&r.play[0].kind!=='rop
 // Distant pages carry no wear. Pages without roads or play plots share the blank sample.
 export function wearKind(cell:Cell,lod:number){
   if(lod===2)return 'none'
-  return !playPlots(cell).length&&!cell.areas.some(asphaltSquare)&&!cell.roads.some(r=>!r.bridge&&!isRail(r))?'blank':'paint'
+  return !playPlots(cell).length&&!cell.areas.some(a=>asphaltSquare(a)||a.parking?.circles)&&!cell.roads.some(r=>!r.bridge&&!isRail(r))?'blank':'paint'
 }
 export function roadWear(w:World,cell:Cell,lod:number,walks?:ReturnType<typeof pavement>['walks']){
   const kind=wearKind(cell,lod)
@@ -302,6 +327,7 @@ export function paintWear(w:World,cell:Cell,lod:number,canvas:HTMLCanvasElement|
       for(const r of roads)draw(g,r,lod,true,cell)
       for(const r of roads)draw(g,r,lod,false,cell)
     }
+    if(drive)paintCircles(g,cell)
     // Paint broken patches after overlapping carriageways at junctions.
     // Otherwise a later road can erase the mark while the wheel still hits it.
     if(drive&&lod===0)for(const r of roads){

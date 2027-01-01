@@ -19,7 +19,8 @@
 | Команда | Результат |
 | --- | --- |
 | `pnpm gate:plan` | Классифицирует diff по уровням риска (T0 / T1 / T2) и печатает нужный набор проверок до запуска тяжёлых команд |
-| `pnpm qa:ci [--sweeps] [--dry]` | Выносит `tsc`, `knip`, сборку, `test:affected`, распараллеленный `qa --affected`, `mobile` и `guard` на бесплатные раннеры GitHub Actions (`qa-branch.yml`) через временную ветку `qa/*` с автоудалением после завершения |
+| `pnpm qa:ci [--auto] [--scripts a,b,c\|none] [--guard auto\|smoke\|full] [--mobile auto\|on\|off] [--reason "..."] [--sweeps] [--dry]` | Выносит `tsc`, `knip`, сборку, шардированный `test:affected`, `qa --affected`, `mobile` и `guard` на бесплатные раннеры GitHub Actions (`qa-branch.yml`) с автоудалением временной ветки (`--auto` сам выбирает локальный запуск на свободном Mac для лёгких правок). Не-3D T1 автоматически идёт с `guard=smoke` (`files phone`); сужение набора на T1 требует `--reason`, а T2 всегда держит полный `guard` и `mobile` |
+| `pnpm qa:baseline --ci <script[,script2]>` | Сравнивает упавший браузерный сценарий на `origin/main` и `HEAD` параллельно на 2 раннерах GitHub Actions (`qa-baseline.yml`, 0% нагрузки на Mac, переиспользует кеш `dist/`), печатает `Same failure` или `Regression` |
 | `pnpm typecheck && pnpm lint && pnpm test` | TypeScript, Knip, тесты геометрии и карты |
 | `pnpm check` | Быстрый цикл во время правок: типы и Knip одновременно, затем затронутые тесты. Печатает только падения. Аргументы те же, что у `pnpm test:affected`, для локальных правок `pnpm check --near`, для расширенной проверки `pnpm check --build` (параллельно добавляет `vite` и автономную сборку) |
 | `pnpm land` | Атомарная отправка в быстро движущийся `main`: `fetch`, `rebase`, повтор `pnpm check --near` при пересечении с кодом/данными и `push` с автоповтором при non-fast-forward. Флаги: `--dry`, `--full`, `--no-verify` |

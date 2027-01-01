@@ -27,10 +27,10 @@ const cone=1.15
 // distance, so the forward view completes first, as in Godot's cull-then-load order.
 export const offscreen=180
 
-export function lodAt(d:number,detail:number,prev?:Lod,margin=hold):Lod{
-  const lod:Lod=d<detail?0:d<318?1:2
+export function lodAt(d:number,detail:number,prev?:Lod,margin=hold,mid=318):Lod{
+  const lod:Lod=d<detail?0:d<mid?1:2
   if(prev===undefined||lod<=prev)return lod
-  const relaxed=d-margin<detail?0:d-margin<318?1:2
+  const relaxed=d-margin<detail?0:d-margin<mid?1:2
   return Math.max(prev,relaxed) as Lod
 }
 
@@ -91,13 +91,15 @@ export const streetReach=(mobile:boolean,quality:number,scale:number)=>
 // The car can cover 4.2 m per simulation step on a slow display. A fixed
 // time slice per frame gives the loader less time per metre just when it
 // needs more. Cap catch-up work at 16 ms, even after a long suspension.
-export function drivingBudget(speed:number,dt:number,urgentRoad=false,resident=false,distance=0){
+export function drivingBudget(speed:number,dt:number,urgentRoad=false,resident=false,distance=0,cap=16){
   // A partially assembled upgrade gets first place in the queue, but the old
   // surface still covers the car. Reserve catch-up time for missing roads.
   // Keep the full reserve for collision anchors and fade it towards the
   // arrival boundary. The speed floor still covers a fast approach.
   const reserve=urgentRoad&&!resident?200*MathUtils.clamp((urgent-distance)/(urgent-anchor),0,1):0
-  return MathUtils.clamp(Math.max(reserve,Math.abs(speed)*4)*dt,1.2,16)
+  // Keep full 16 ms catch-up for missing collision anchors; cap distant tiles under relief.
+  const limit=urgentRoad&&!resident&&distance<anchor?16:cap
+  return MathUtils.clamp(Math.max(reserve,Math.abs(speed)*4)*dt,1.2,limit)
 }
 
 // Which pages the viewer needs, and which of them must be (re)built. Pages
@@ -140,8 +142,9 @@ export function select(world:World,pages:ReadonlyMap<number,Loaded>,x:number,z:n
     // that and a 20 m planning stride before shoots become visible at 120 m.
     const onRoute=road&&lateral<size*Math.SQRT1_2+(prev?.lod===0?hold:0)
     const full=onRoute?Math.max(detail,(handheld?220:240)*ring):detail
+    const mid=ring<1?Math.max(full+32,Math.round(318*ring)):318
     // A tighter ring must not take the street from under the player.
-    const lod=ring<1&&!altitude&&rectDistance(x,z,i,j)<anchor?0:lodAt(altitude?Math.hypot(d,altitude):d,full,prev?.lod)
+    const lod=ring<1&&!altitude&&rectDistance(x,z,i,j)<anchor?0:lodAt(altitude?Math.hypot(d,altitude):d,full,prev?.lod,hold,mid)
     const forward=along/(d||1)
     if(lod===1&&forward>.45&&d-full<stride*1.5*forward){
       ahead.push({i,j,lod:0,architecture:0,priority:d})

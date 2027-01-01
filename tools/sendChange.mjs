@@ -6,8 +6,9 @@ import {checkChange,isPhoto} from '../relay/playerChangeRules.js'
 // Sends a player's finished change to the game, without a GitHub account. ChatGPT runs it from the repository root:
 //   node tools/sendChange.mjs --code <code> --title "One line" --about about.txt
 //   node tools/sendChange.mjs --code <code> --status
-const {values}=parseArgs({options:{code:{type:'string'},title:{type:'string'},about:{type:'string'},status:{type:'boolean'},to:{type:'string'}}})
-const url=(values.to??'https://zp-player-changes.vl-tansky.workers.dev')+'/change'
+//   node tools/sendChange.mjs --code <code> --step researched --note "Found two photos"   tells us how it goes
+const {values}=parseArgs({options:{code:{type:'string'},title:{type:'string'},about:{type:'string'},status:{type:'boolean'},step:{type:'string'},note:{type:'string'},to:{type:'string'}}})
+const url=(values.to??'https://zp-player-changes.vl-tansky.workers.dev')+(values.step?'/progress':'/change')
 const stop=message=>{console.error(message);process.exit(1)}
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:1e8})
 if(!/^[\da-f]{32}$/.test(values.code??''))stop('Pass --code with the 32-character code from the message.')
@@ -16,14 +17,20 @@ if(!/^[\da-f]{32}$/.test(values.code??''))stop('Pass --code with the 32-characte
 async function post(body){
   const headers={authorization:'Bearer '+values.code,'content-type':'application/json'}
   try{
-    const answer=await fetch(url,{method:body?'POST':'GET',headers,body,signal:AbortSignal.timeout(60000)})
+    const answer=await fetch(url,{method:body?'POST':'GET',headers,body,signal:AbortSignal.timeout(values.step?10000:60000)})
     return await answer.json()
   }catch{
-    const args=['-sS','--max-time','60',...Object.entries(headers).flatMap(([k,v])=>['-H',k+': '+v]),...(body?['--data-binary','@-']:[]),url]
+    const args=['-sS','--max-time',values.step?'10':'60',...Object.entries(headers).flatMap(([k,v])=>['-H',k+': '+v]),...(body?['--data-binary','@-']:[]),url]
     return JSON.parse(execFileSync('curl',args,{input:body,encoding:'utf8'}))
   }
 }
 
+// A report is a courtesy: whatever happens to it, the work goes on.
+if(values.step){
+  const answer=await post(JSON.stringify({step:values.step,note:values.note})).catch(()=>({}))
+  console.log(answer.ok?'Recorded.':'Not recorded'+(answer.error?': '+answer.error:'')+'. Carry on with the change.')
+  process.exit(0)
+}
 let body
 if(!values.status){
   if(!values.about||!existsSync(values.about))stop('Pass --about with a text file: what changed, the source and what was not checked.')

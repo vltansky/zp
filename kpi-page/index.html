@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10141c">
+<meta name="robots" content="noindex">
+<title>Показники · Запоріжжя</title>
+<link rel="icon" href="/zp/zp-192.png">
+<script>
+// Same language choice as the game: ?lang, the saved choice, then the browser.
+(function(){
+  var p=new URLSearchParams(location.search),ok=function(v){return v==='uk'||v==='en'},lang=p.get('lang');
+  if(!ok(lang))lang=undefined;
+  if(!lang)try{var s=localStorage.getItem('zp-lang');if(ok(s))lang=s;else if(localStorage.getItem('zp-played'))lang='uk'}catch(e){}
+  if(!lang){
+    var zone='';try{zone=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}
+    var list=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||''];
+    lang=[].some.call(list,function(l){return /^(uk|ru|be)\b/i.test(l)})||/^Europe\/(Kyiv|Kiev|Zaporozhye|Uzhgorod|Simferopol)$/.test(zone)?'uk':'en';
+  }
+  if(lang==='en'){document.documentElement.lang='en';document.title='Key numbers · Zaporizhzhia'}
+})();
+</script>
+<link rel="stylesheet" href="/zp-kpi/kpi.css">
+<link rel="stylesheet" href="/zp-kpi/gate.css">
+<script type="module" src="/zp-kpi/kpi.js"></script>
+</head>
+<body>
+<main id="app"></main>
+<noscript>Увімкніть JavaScript, щоб користуватися сторінкою.</noscript>
+</body>
+</html>

@@ -156,12 +156,18 @@ if(!isMainThread){
   // All 127 marks at 2b6db814 survived the map extensions bacb4079 (+22)
   // and 96e05728 (+42). Summer tenant histories restored three Сільпо (46f656da).
   assert.ok(targets.some(t=>t.id===5674894&&t.node===11093489899&&t.name==='АТБ'&&t.mark))
-  assert.ok(targets.some(t=>t.id===311769692&&t.node===10961954482&&t.name==='АТБ'&&t.mark))
+  assert.ok(targets.some(t=>t.id===-311769692&&t.node===10961954482&&t.name==='АТБ'&&t.mark))
   for(const id of [164033378,295806833,293584022])
     assert.ok(targets.some(t=>t.id===id&&t.name==='АТБ-Маркет'&&t.mark),String(id))
   assert.ok(targets.some(t=>t.id===112049990&&t.node===1277150132&&t.name==='АТБ'&&t.mark))
   assert.ok(targets.some(t=>t.id===1159882933&&t.node===4612122591&&t.name==='АТБ-Маркет'&&t.mark))
-  assert.equal(mappedTargets.filter(t=>t.mark).length,207)
+  // These August windows have long yellow signs, before the short chain mark.
+  for(const id of [338852440,300628703,1290863501,1116646805])
+    assert.ok(targets.some(t=>t.id===id&&t.name.startsWith('Аптека')&&t.photo&&!t.mark),String(id))
+  // The August branch on Sobornyi 151 has the green square above its entrance.
+  assert.ok(targets.some(t=>t.id===60908481&&t.node===3868629329&&t.name==='УкрСиббанк'&&t.mark))
+  assert.equal(mappedTargets.filter(t=>t.mark).length,199)
+  assert.ok(mappedTargets.some(t=>t.id===105331197&&t.node===9163160915&&t.name==='АТБ'&&t.mark))
   const annex=targets.find(t=>t.id===154151525&&t.name==='Varus')
   assert.ok(annex?.surveyed&&!annex.mark)
   assert.ok(mappedTargets.some(t=>t.id===200028071&&t.node===358040350&&t.mark))
@@ -170,7 +176,9 @@ if(!isMainThread){
   assert.ok(targets.some(t=>t.id===99858309&&t.name==='УкрСиббанк'&&!t.mark))
   for(const [id,name] of [[310856409,'ПриватБанк'],[378128358,'Ощадбанк']])
     assert.ok(targets.some(t=>t.id===id&&t.name===name&&t.mark),name+' '+id)
-  assert.equal(report.brands,205)
+  // Both freestanding VARUS signs are raised letters, not printed panels.
+  assert.ok(targets.some(t=>t.id===-117092417&&t.name==='Varus'&&t.surveyed&&!t.mark))
+  assert.equal(report.brands,196)
   assert.deepEqual(targets.filter(t=>t.id===516781902).map(t=>interiors[t.cell]),
     ['general','bake','bank','bank','pharmacy'])
   // Verify each claimed atlas cell against its tenant before wall placement.

@@ -47,6 +47,7 @@ function create(stage:Stage):Run{
   restart()
   return {
     captures:false,restart,
+    card:result=>({eyebrow:tr('Квартал Миру · 790 м'),title:!result?tr('Коло на час'):result.met[1]?tr('Новий рекорд!'):result.met[0]?tr('Фініш'):tr('Коло не зараховано')}),
     frame(dt){
       if(!p.drive||p.model!==defaultModel||p.poseVersion!==version)lap.invalid=tr('Зміна авто або позиції')
       if(p.impactDelay>0)lap.invalid=tr('Зіткнення')

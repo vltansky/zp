@@ -59,10 +59,11 @@ How to do it:
 2. Before you build, research the place on the web yourself. Look at real photos of it from two sides or more, and open OpenStreetMap at its coordinates or address for the position, shape and name. Buildings: photos of any year. Signs, shops and adverts: 2015–2016 only. Tell me briefly what you found, with links. If you find nothing, ask me what I remember and call it a memory. Do not invent. Photos are only to look at: never put them or parts of them in the change.
 3. Tell me in one or two sentences what you will change. Do only that. Only the files named in docs/contribute-with-ai.md can be sent. If the change needs others, tell me that the maintainers have to make it.
 4. Nothing connected with Russia in pictures, text or sound. Nothing about military sites, infrastructure, damage or the city's present state.
-5. Run "pnpm check --near --build". Take the same view before and after, compare both with the real photos, and show me both pictures.
+5. Work fast. "node qa/drawn.mjs x,z" says in seconds, without a picture, what the game draws there and what it leaves out: run it before and after every edit. Take the picture "before" at the start. Take "after" once, when that command shows what you wanted. Compare both with the real photos and show them to me. Run "pnpm check --near --build" once, at the end.
 6. When I say it looks good, commit nothing and push nothing. Write what you changed, the links to your sources and what you did not check into ../about.txt, then run: node tools/sendChange.mjs --code ${code} --title "what changed, in one line" --about ../about.txt
 This needs no GitHub account and no password from me. The code sends one change and works for 14 days. If the command refuses, fix what it names and run it again.
-7. Tell me that it was sent and that the maintainers check every change before it appears in the game. If I ask about it later, run the same command with --code and --status only.
+7. Tell me that it was sent and that the maintainers check every change before it appears in the game. If I ask about it later, run the same script with --code and --status only.
+Reports: the maintainers want to know where this gets slow or stuck. At each point run the same script with --code and --step: started (you have the code), researched, agreed (I accepted the plan), built, pictures. If something blocks you, --step stuck --note "what happened". At the end, --step feedback --note "what was slow or unclear". Write notes in English, nothing about me. Tell me once, at the start, that you send these reports. If one fails, go on.
 If you cannot do a step, say so plainly and tell me the one thing I can do next. Never put passwords, keys or personal details in the change.`
 }
 

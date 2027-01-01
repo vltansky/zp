@@ -62,6 +62,48 @@ jobs:
           path: dist
           key: zp-sweep-dist-${{ github.sha }}
 
+  guard:
+    name: Guard (${{ matrix.part }})
+    needs: [build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - files phone
+          - day:courtyard,avenue
+          - day:car
+          - dark
+          - winter
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.22.1'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist
+          key: zp-sweep-dist-${{ github.sha }}
+          fail-on-cache-miss: true
+      - name: Run guard (${{ matrix.part }})
+        run: |
+          touch dist/index.html dist/Zaporizhzhia.html
+          ZP_NO_REBUILD=1 node qa/guard.mjs ${{ matrix.part }} --out dist/qa/guard
+      - name: Upload guard report on failure
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: main-guard-failure-${{ strategy.job-index }}-${{ github.run_id }}
+          path: dist/qa/guard/*.json
+          if-no-files-found: ignore
+          retention-days: 3
+
   sweep:
     name: Sweep ${{ matrix.name }}
     needs: [plan, build]
@@ -89,7 +131,7 @@ jobs:
       - name: Run ${{ matrix.name }}
         run: |
           touch dist/index.html dist/Zaporizhzhia.html
-          ZP_NO_REBUILD=1 ZP_BROWSER_LIMIT=1 node qa/run.mjs --fresh ${{ matrix.name }}
+          ZP_NO_REBUILD=1 ZP_BROWSER_LIMIT=1 ZP_HEADLESS_WORKERS=2 node qa/run.mjs --fresh ${{ matrix.name }}
       - name: Upload log on failure
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

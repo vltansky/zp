@@ -66,6 +66,17 @@ export class ShadowCache{
   dirty=true
   // The breeze moved: only the leaves need new depth.
   stirred=true
+  // When reduced mode turns off leaf breeze, merge swaying canopies into `still`
+  // to drop the extra leafy depth buffer, blit and scene traverse on rebuilds.
+  private _reduced=false
+  get reduced(){return this._reduced}
+  set reduced(value:boolean){
+    if(value===this._reduced)return
+    this._reduced=value
+    this.dirty=true
+    this.lastSwayRevision=NaN
+    if(value&&this.leafy){free(this.leafy);this.leafy=null}
+  }
   dispose(){
     free(this.still);free(this.leafy)
     this.still=this.leafy=null
@@ -201,18 +212,22 @@ export class ShadowCache{
     if(this.dirty||!this.still){
       rebuiltStill=true
       this.still??=shadowTarget(mapSize)
-      if(this.lastSwayRevision!==streamRevision){
-        this.lastSwayRevision=streamRevision
-        this.swaying.length=0
-        scene.traverse(this.collectSway)
+      if(this._reduced){
+        for(let i=0;i<actors.length;i++)this.hide(actors[i])
+      }else{
+        if(this.lastSwayRevision!==streamRevision){
+          this.lastSwayRevision=streamRevision
+          this.swaying.length=0
+          scene.traverse(this.collectSway)
+        }
+        for(let i=0;i<actors.length;i++)this.hide(actors[i])
+        for(let i=0;i<this.swaying.length;i++)this.hide(this.swaying[i])
       }
-      for(let i=0;i<actors.length;i++)this.hide(actors[i])
-      for(let i=0;i<this.swaying.length;i++)this.hide(this.swaying[i])
       this.dirty=this.draw(renderer,base,scene,camera,light,this.still,false)
-      this.stirred=true
+      this.stirred=!this._reduced
     }
     let source=this.still
-    if(this.swaying.length){
+    if(!this._reduced&&this.swaying.length){
       const freshLeafy=!this.leafy
       source=this.leafy??=shadowTarget(mapSize)
       if(this.stirred){

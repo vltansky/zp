@@ -1,8 +1,13 @@
+import {shopMark} from '../chains.ts'
+import {amstor,entry} from './scenery/baburkaAmstor.ts'
+import {collegeLink,southClassrooms,westClassrooms} from './scenery/baburkaCollege.ts'
+import {hospital5,southAnnex,westWing} from './scenery/baburkaHospital.ts'
+import {opening} from '../fittings.ts'
 import {steps} from '../facades.ts'
 import {stairs} from '../entrances.ts'
 import {baburkaPavilions} from '../baburkaMarkets.ts'
 import {markDoor} from '../doorways.ts'
-import {Face} from '../masonry.ts'
+import {Face,type Vertex} from '../masonry.ts'
 import {atbHall} from './metalurhivAtb.ts'
 import type {BuildingHooks,Place} from './place.ts'
 
@@ -66,13 +71,39 @@ const palace:BuildingHooks={shell({building:{p},ring,b,bottom,y,cap,elevation,lo
   return true
 }}
 
-// The long edge opposite the parking aisles, not the short service wall.
-// The name over this entrance changed. Keep the roofline clear.
+// Roof signs on open steel rails. Angles and letter spacing from the two
+// parking-lot views of 15 August, measured along the glass from p[2].
+function mallSigns(f:Face,top:number,lod:number){
+  const red=0xb6252e,steel=0x73777a
+  for(const [x,width] of [[entry,13.4],[87,14]]){
+    if(lod<2){
+      f.box(x,top+.28,width,.07,-.18,.12,steel,true)
+      for(let j=-2;j<=2;j++)f.box(x+width*j*.23,top-.12,.07,1.4,-.23,.08,steel,true)
+    }
+  }
+  for(const [j,c] of [...'АМСТОР'].entries())f.text(c,entry+(j-2.5)*2.23,top+.24,3.18,.1,red,true)
+  // Freestanding green letters with a two-colour separator, no backboard.
+  for(const [j,c] of [...'COMFY'].entries())f.text(c,80.9+j*1.89,top+.21,2.38,.12,0x18713a,true)
+  f.text('UA',93.08,top+.21,2.2,.13,0x18713a,true)
+  const edge=(x:number,a:number,d:number):Vertex=>[x+.63*Math.cos(a),top+1.34+.63*Math.sin(a),d]
+  for(const [x,d,col] of [[89.85,.13,0xababaf],[90.92,.15,0xe34a1d]]){
+    for(let j=0;j<6;j++){
+      const a=j*Math.PI/6,b=(j+1)*Math.PI/6
+      f.poly(edge(x,-a,d),edge(x,a,d),edge(x,b,d),edge(x,-b,d),col)
+    }
+  }
+  shopMark(f,'eva',76.3,top-2.31,5.38,2.3,.19)
+  shopMark(f,'silpo',entry,top-3.33,8.48,3.37,.23)
+  f.panel(46,top-2.24,10.2,2.19,.12,0x86385b)
+}
+
 const mall:BuildingHooks={facade({building:{p},b,bottom,top,elevation,lod}){
   if(p.length!==7)return false
   for(const [i,a] of p.entries()){
     const f=new Face(p[(i+1)%p.length],a,b),w=f.length,x=w/2
-    f.panel(x,bottom,w,top-bottom,0,0xd7dad6)
+    const side=i===2
+    f.panel(x,bottom,w,top-bottom,0,side?0xe1a425:0xd7dad6)
+    if(side)f.panel(x,top-2.3,w,2.3,.04,pale)
     f.box(x,top-.24,w,.24,.15,.18,frame)
     if(i!==1){
       if(lod<2)for(let j=4;j<w;j+=4)f.panel(j,bottom,.055,top-bottom,.025,frame)
@@ -80,11 +111,12 @@ const mall:BuildingHooks={facade({building:{p},b,bottom,top,elevation,lod}){
     }
     const g=elevation(f.x+x*f.u,f.z+x*f.v)
     ribbon(f,x,g-.12,w-.5,top-g-2.12,34,4,lod)
-    f.box(x,g+4.18,33,.8,4.1,4.22,0x9eaaa9,true)
-    f.box(x,g+4.98,33.26,.15,4.24,4.33,pale,true)
-    for(let j=-2;j<=2;j++)f.box(x+j*7.78,g-.4,.54,4.58,.26,.27,frame)
+    mallSigns(f,top,lod)
+    f.box(entry,g+4.18,33,.8,4.1,4.22,0x9eaaa9,true)
+    f.box(entry,g+4.98,33.26,.15,4.24,4.33,pale,true)
+    for(let j=-2;j<=2;j++)f.box(entry+j*7.78,g-.4,.54,4.58,.26,.27,frame)
     if(lod!==2)for(const s of [-1,1]){
-      const door=x+3.89*s
+      const door=entry+3.89*s
       if(!lod)markDoor(f,'shop',door,g,{span:[-2.9,2.9]})
       f.box(door,g-.02,5.8,3.31,.12,.16,glass)
       for(let j=-2;j<=2;j++)f.panel(door+j*1.41,g,.08,3.26,.15,frame)
@@ -212,10 +244,58 @@ const libraryTower:BuildingHooks={
   }
 }
 
+// The south elevation has low window bands and a narrow attic strip.
+// Finish the unseen sides in the same rhythm. Leave both diagonal cuts
+// through the courtyard wing bare, including at the parapet.
+const hospital:BuildingHooks={shell({building:{id,p,levels},ring,b,bottom,y,top,cap,lod}){
+  const wing=Math.abs(id)===westWing,ward=id===hospital5
+  if(!levels||p.length!==(wing?6:ward?33:4))return false
+  cap(b,ring,top,0x858078)
+  const rise=(top-y-.66)/levels
+  for(const [i,a] of p.entries()){
+    if(wing&&(i===2||i===5||id<0&&i===0)||id===southAnnex&&i===3)continue
+    const f=new Face(p[(i+1)%p.length],a,b),w=f.length,m=w/2
+    f.panel(m,bottom,w,y+.58-bottom,0,plinth,b.basement)
+    f.panel(m,y+.58,w,top-y-.58,0,pale,b.stucco)
+    f.panel(m,top-.18,w,.18,.04,frame)
+    if(w<4)continue
+    const span=w-1.25,cols=Math.max(2,Math.round(span/1.55))
+    for(let j=0;j<levels;j++){
+      if(ward&&(i===32&&j<3||i===30&&!j))continue
+      ribbon(f,m,y+(j+.31)*rise,span,wing?2:1.46,cols,1,lod)
+    }
+    if(ward&&i===29)for(let j=0;j<4;j++)f.panel(m+span*(j-1.5)/4,top-.9,span/4-.55,.37,.04,glass)
+  }
+  return true
+}}
+
+// The connector has walls only along its two exposed sides. The taller
+// sections close the junctions without windows inside the adjoining roofs.
+const classrooms:BuildingHooks={shell({building:{id,p,levels},ring,b,bottom,y,top,cap,lod,tint}){
+  const link=id===collegeLink,west=id===westClassrooms
+  if(levels!==(link?1:3)||p.length!==(id===southClassrooms?6:5))return false
+  cap(b,ring,top,0x858078)
+  for(const [i,a] of p.entries()){
+    if(link&&i!==0&&i!==2)continue
+    const f=new Face(p[(i+1)%p.length],a,b),w=f.length,m=w/2
+    f.panel(m,bottom,w,y+.55-bottom,0,plinth,b.basement)
+    f.panel(m,y+.55,w,top-y-.55,0,tint,b.stucco)
+    f.box(m,top-.19,w,.19,.095,.25,0xb2aaa0,true)
+    if(w<4||west&&i===1||id===southClassrooms&&i===5)continue
+    const cols=Math.max(1,Math.round(w/3.5))
+    for(let row=0;row<levels;row++)for(let j=0;j<cols;j++){
+      opening(f,(j+.5)*w/cols,y+1.08+row*3.6,2.16,1.82,id+i+row+j,lod===0,'landing')
+    }
+  }
+  return true
+}}
+
 export const place:Place={name:'baburka',buildings:[
+  [westClassrooms,classrooms],[southClassrooms,classrooms],[collegeLink,classrooms],
+  [hospital5,hospital],[southAnnex,hospital],[westWing,hospital],[-westWing,hospital],
   // Rubana receives the single shop door. Only glass on the highway side.
   [357563055,atbHall(4,3,0,false)],
   [98942006,library],[98942005,libraryTower],
-  [99250334,palace],[99009369,mall],[99982611,twins],[200241785,twins],
+  [99250334,palace],[amstor,mall],[99982611,twins],[200241785,twins],
   ...Array.from(baburkaPavilions.keys(),id=>[id,pavilion] as const)
 ]}

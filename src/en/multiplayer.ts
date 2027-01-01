@@ -50,6 +50,7 @@ export default {
   'Вимкнути повідомлення':'Mute messages',
   'повідомлення вимкнено':'messages muted',
   'Поскаржитися':'Report',
+  'Надіслати повідомлення на перевірку':'Report message for review',
   'скаргу надіслано, повідомлення вимкнено':'report sent, messages muted',
   'У соло':'Play solo',
   'Вийти зі спільного міста й грати самому':'Leave the shared city and play alone',

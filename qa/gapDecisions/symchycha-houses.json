@@ -1,0 +1,6 @@
+{
+ "places": [
+  {"id": 311086272, "name": "Мирослава Симчича, 63", "p": [3139, -5063], "status": "drawn", "why": "Другий поверх біля трамвайної колії. docs/places/symchycha-houses.md"},
+  {"id": 311086791, "name": "Мирослава Симчича, 68", "p": [3299, -5067], "status": "drawn", "why": "Два поверхи замість висоти 2 м. docs/places/symchycha-houses.md"}
+ ]
+}

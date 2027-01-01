@@ -1,4 +1,16 @@
+import {arcade,height as arcadeHeight,paving} from '../entrances/istorychnaArcade.ts'
+import {withPeremohy24} from './peremohy24.ts'
+import {withMetaBank} from './metaBank.ts'
+import {withIstorychna22} from './istorychna22.ts'
+import {withFontan} from './fontan.ts'
+import {withLakhtynskaBooks} from './lakhtynskaBooks.ts'
+import {withBoryspilskaRow} from './boryspilskaRow.ts'
+import {withRetailKiosks} from './retailKiosks.ts'
+import {withPiskyService} from './piskyService.ts'
+import {depot} from './childrenDepot.ts'
 import {deer,emus,zooShelter} from './childrenZooPlan.ts'
+import {cafe,ekonom} from './ekonomPlus.ts'
+import {apron,inside,kiosk,mercury} from './mercuryMarket.ts'
 import {molochnaHome} from './molochnaHomes.ts'
 import {court,foodRow,stalls,west as marketWest} from './zavodskaMarket.ts'
 import type {Building,City} from '../../types.ts'
@@ -7,11 +19,17 @@ import type {Building,City} from '../../types.ts'
 // only for verified single-storey premises that massing treats as slabs.
 export const pharmacy=163553742
 const uses=new Map<number,string>([
+  [310983661,'retail'],[99999769,'retail'], // Baburka, August 2016, docs/places/baburka.md
   [pharmacy,'retail'], // Metalurhiv 7, #333
   [901653412,'commercial'], // Verkhnia 7, #330
   [390550163,'retail'], // Avtozavodska 4, pharmacy wing
   [200241838,'retail'] // Sorochynska 9, see docs/places/chain-shops.md
 ])
+
+// Single rows on July 2016 plans and the low wing against 20-А.
+// Keep their use unknown. Use the generic hall rise from massing.ts,
+// not a stack of three or four flats inferred from footprint depth.
+const baburkaLow=new Set([430049873,200241956,434876752,200241860])
 
 // OSM 293584022 v2 (2015) was mapped as shop=supermarket without building=*.
 // The shop faces the parking aisle beside 145-Г. See docs/places/charivna-44.md.
@@ -28,6 +46,13 @@ export const troya:Building={
   id:124790382,type:'retail',levels:1,height:3.55,roof:'flat',
   p:[[-7530.48,1433.59],[-7514.16,1422.17],[-7513.61,1422.95],
     [-7506.01,1433.77],[-7503.02,1438],[-7519.34,1449.42]]
+}
+
+// Peremohy 57. Two August 2016 camera positions fix the shop line.
+// The rear wall is estimated, see docs/places/lotos.md.
+export const lotos:Building={
+  id:-3423852351,type:'retail',levels:1,height:3.65,roof:'flat',
+  p:[[688.3,1039.5],[694,1032.55],[707.9,1044],[702.2,1050.95]]
 }
 
 // A low bar between the two gabled houses on Persha Lyvarna. The frontage
@@ -55,18 +80,41 @@ const tower:Building={
 }
 
 export function withSingleStoreyServices(city:City):City{
+  city=withIstorychna22(city)
+  city=withFontan(city)
+  city=withMetaBank(city)
+  city=withPeremohy24(city)
+  city=withRetailKiosks(city)
+  city=withBoryspilskaRow(city)
   let corner=false,market=false,west=false,east=false,bar=false,opposite=false,row=false
   let zavodska=false,hasStalls=false
   let fitHaus=false,hasHall=false
+  let stalevariv=false,hasLotos=false
   let kalnyshevskoho=false,hasTroya=false
+  let depotGarages=false,hasDepot=false
+  let hasCafe=false,hasEkonom=false
   let ridingYard=-1,store=-1,hasTower=false
   let areas=city.areas
   const buildings=city.buildings.map((b,i)=>{
+    if(b.id===476610941)depotGarages=true
+    if(b.id===depot.id)hasDepot=true
+    // August 2016, docs/places/pharmacy-fronts.md. The small Motorobudivnykiv
+    // outline covers only the north end of the row beside the crossing.
+    if(b.id===1290863501&&b.p.length===4&&b.p[0][0]===6638.14&&b.p[1][1]===2437.96){
+      const p:Building['p']=[[6637.14,2450.24],b.p[1],b.p[2],[6641.46,2450.84]]
+      areas=[...areas,{id:-b.id,type:'pedestrian',use:'forecourt',surface:'asphalt',
+        p:[p[1],p[0],p[3],[6640.85,2455.1],[6626.8,2452.3],[6629.94,2435.9]]}]
+      return {...b,p,type:'retail',levels:1,height:3.45,roof:'flat',material:'render',colour:'#d6d1c5'}
+    }
+    if((b.id===338852440||b.id===300628703)&&b.amenity==='pharmacy'&&!b.levels&&!b.height)
+      return {...b,type:'retail',levels:1,height:3.55,roof:'flat',material:'render',colour:b.id===300628703?'#699659':'#dfdacb'}
     if(b.id===emus||b.id===deer)return zooShelter(b)
     if(b.id===ivanovaTower)hasTower=true
     if(b.id===supermarket&&b.type==='industrial'&&b.p.length===12&&b.p[0][0]===5660.1&&b.p[0][1]===2170.1)store=i
     if(b.id===384278920)fitHaus=true
     if(b.id===380134493)hasHall=true
+    if(b.id===47497162)stalevariv=true
+    if(b.id===lotos.id)hasLotos=true
     if(b.id===124790380)kalnyshevskoho=true
     if(b.id===troya.id)hasTroya=true
     // Keep the eaves in profiles.ts and reserve the dome above them for flight.
@@ -93,6 +141,11 @@ export function withSingleStoreyServices(city:City):City{
     }
     if(b.id===355344463)west=true
     if(b.id===355344458)east=true
+    if(b.id===ekonom.id)hasEkonom=true
+    if(b.id===cafe){
+      hasCafe=true
+      if(b.levels==null&&b.height==null)return {...b,type:'commercial',levels:1,height:3.55,roof:'flat'}
+    }
     if(b.id===pidrizka.id)bar=true
     if(b.id===109442854)opposite=true
     if(b.id===garages.id)row=true
@@ -129,12 +182,17 @@ export function withSingleStoreyServices(city:City):City{
       return {...b,type:'retail',shop:'supermarket',levels:1,roof:'flat'}
     if(b.type!=='yes')return b
     if(b.levels!==1)return molochnaHome(b)
+    if(b.height==null&&baburkaLow.has(b.id))return {...b,height:5.5}
+    if(b.id===arcade&&b.p.length===4&&!b.height){
+      areas=[...areas,...paving(b.p)]
+      return {...b,type:'retail',height:arcadeHeight,roof:'flat'}
+    }
     const type=uses.get(b.id)
     return type?{...b,type}:b
   })
   if(zavodska&&!hasStalls){
-    buildings.push(...stalls)
-    areas=[...areas,court]
+    buildings.push(...stalls,...mercury,kiosk,...inside)
+    areas=[...areas,court,apron]
   }
   if(store>=0&&!hasTower)buildings[store]={...tower}
   if(ridingYard>=0)buildings.splice(ridingYard,1)
@@ -148,14 +206,27 @@ export function withSingleStoreyServices(city:City):City{
   if(fitHaus&&!hasHall&&!areas.some(a=>a.id===-380134493))
     areas=[...areas,{id:-380134493,type:'pedestrian',use:'forecourt',surface:'asphalt',
       p:[[-7722.37,1807.89],[-7705.1,1802.3],[-7717.77,1766.91],[-7734.42,1773.81]]}]
+  if(stalevariv&&!hasLotos&&city.items.some(i=>i.node===3423852351)){
+    buildings.push({...lotos})
+    areas=[...areas,{id:-lotos.id,type:'pedestrian',use:'forecourt',surface:'paving_stones',
+      p:[lotos.p[1],lotos.p[0],lotos.p[3],[700.7,1052.78],[683.7,1038.41],[691.36,1029.48]]}]
+  }
   if(kalnyshevskoho&&!hasTroya){
     buildings.push({...troya})
     areas=[...areas,{id:-troya.id,type:'pedestrian',use:'forecourt',surface:'asphalt',
       p:[troya.p[0],troya.p[5],troya.p[4],[-7501.65,1440.06],[-7519.4,1452.19],
         [-7522.55,1453.91],[-7536.18,1432]]}]
   }
+  if(depotGarages&&!hasDepot)buildings.push({...depot})
   if(corner&&!market)buildings.push({...charivna})
   if(west&&east&&!bar)buildings.push({...pidrizka})
   if(opposite&&!row&&city.roads.some(r=>r.id===109442863))buildings.push({...garages})
-  return {...city,buildings,areas}
+  // The green fascia stands behind the cafe, across the paved forecourt.
+  if(hasCafe&&!hasEkonom){
+    buildings.push({...ekonom})
+    areas=[...areas,{id:-ekonom.id,type:'pedestrian',use:'forecourt',surface:'asphalt',
+      p:[ekonom.p[3],ekonom.p[2],[7969.34,1289.48],[7935.62,1293.52],[7932.18,1272.76],
+        [7940.4,1267.31]]}]
+  }
+  return withLakhtynskaBooks(withPiskyService({...city,buildings,areas}))
 }

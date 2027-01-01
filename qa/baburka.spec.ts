@@ -6,6 +6,7 @@ import {bazaars} from '../src/bazaarGrounds.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {isDrive} from '../src/geography.ts'
 import {importSource} from './mount.mjs'
+import {withAmstorApron} from '../src/places/scenery/baburkaAmstor.ts'
 import {surveyWorld} from './surveyWorld.ts'
 
 const {world}=surveyWorld
@@ -83,7 +84,7 @@ test('the stepped hall, glass frontage and six cantilevers persist through LOD',
     const views=[0,1,2].map(lod=>render(b,lod))
     for(const q of views){
       assert.equal(q.ok,!tower)
-      assert.equal(q.sign,0)
+      assert.equal(q.sign,id===99009369?15*12:0)
       assert.equal(q.stacks,tower?6:0)
       assert.ok(q.max>=(tower?48:id===99250334?15:12))
     }
@@ -194,4 +195,43 @@ test('ATB at Rubana keeps one shop door and an unsigned glazed highway return',a
     assert.ok(d.nx>.55&&d.nz>.8)
     for(let t=.5;t<6;t+=.25)assert.ok(!world.wall(d.x+d.nx*t,d.z+d.nz*t,.35))
   }
+})
+
+test('Amstor roof lettering and the doors below it face the paved parking approach',async()=>{
+  const {front}=await importSource(`
+    import {buildingHooks} from './src/places/registry.ts'
+    import {doorways} from './src/doorways.ts'
+    import {batches} from './src/masonry.ts'
+    export function front(building,elevation,lod){
+      const b=batches(),doors=[]
+      doorways.set(b,doors)
+      buildingHooks.get(building.id).facade({building,lod,b,top:12,bottom:-1,elevation})
+      return {doors,sign:b.sign.positions}
+    }`)
+  const mall=block(99009369)
+  assert.equal(withAmstorApron(city).areas.filter(a=>a.id===-mall.id).length,1)
+  const [x,z]=mall.p[2],[a,b]=mall.p[1],len=Math.hypot(a-x,b-z),u=(a-x)/len,v=(b-z)/len
+  for(const lod of [0,1,2]){
+    const {doors,sign}=front(mall,world.height.bind(world),lod)
+    for(let i=0;i<sign.length;i+=3){
+      const dx=sign[i]-x,dz=sign[i+2]-z
+      assert.ok(dx*u+dz*v>58&&dx*u+dz*v<95)
+      assert.ok(dz*u-dx*v>0&&dz*u-dx*v<.26)
+    }
+    assert.equal(doors.length,lod===0?2:0)
+    for(const d of doors){
+      assert.ok(Math.abs(Math.abs((d.x-x)*u+(d.z-z)*v-65.5)-3.89)<.02)
+      for(let s=.4;s<=16;s+=.2)assert.ok(!world.wall(d.x-s*v,d.z+s*u,.3))
+    }
+  }
+})
+
+test('Novhorodska 13 reaches the nine-storey roofline without extending across the walks',()=>{
+  const b=block(200241867)
+  assert.equal(b.number,'13')
+  assert.equal(buildingStyle(b).levels,9)
+  assert.equal(b.roof,'flat')
+  assert.ok(world.wall(-5961,3335,.32))
+  assert.ok(!world.wall(-5976,3335,.32))
+  assert.ok(!world.wall(-5948,3335,.32))
 })

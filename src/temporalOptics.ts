@@ -95,7 +95,8 @@ vec3 expose(vec3 p,float depth){
   vec3 old=reproject(p,sky);
   if(old.z<=0.)return center.rgb;
   vec2 velocity=(st+jitterUV-old.xy)*size;
-  float travel=length(velocity)*shutterFraction;
+  // Town speeds move the street only a few pixels a frame, so it stretches them.
+  float travel=length(velocity)*shutterFraction*(1.+rush);
   float edge=smoothstep(.18,.48,abs(st.x-.5))*smoothstep(3.,12.,travel);
   // At road speed the streak may grow to a share of the picture instead of a
   // few pixels, which a sharp screen hides. The vanishing point barely moves,
