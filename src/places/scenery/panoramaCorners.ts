@@ -64,6 +64,16 @@ export function withPanoramaCorners(city:City):City{
   if(city.buildings.some(b=>b.id===domovychokId))return city
   city=libraryCorner(lakhti(station(city)))
   const details:MapDetail[]=[]
+  // Sobornyi 70. The gate by No. 72 and the street around the corner
+  // both stay open beyond the ends of the raised hospital railing.
+  const hospital=city.buildings.find(b=>b.id===353766693)
+  if(hospital?.p.length===8&&hospital.number==='70'){
+    const [x,z]=hospital.p[0],[u,v]=hospital.p[7]
+    const length=Math.hypot(u-x,v-z),dx=(u-x)/length,dz=(v-z)/length
+    const rail=(s:number):Point=>[x+dx*s-dz*5.6,z+dz*s+dx*5.6]
+    details.push({id:'hospital/sobornyi-70',kind:'fence',fenceType:'metal_bars',
+      height:1.14,plinth:.85,estimated:true,p:[rail(-.8),rail(length+.4)]})
+  }
   if(city.buildings.some(b=>b.id===47497173)){
     city={...city,buildings:city.buildings.map(b=>tones.has(b.id)?{...b,colour:tones.get(b.id)}:b)}
     details.push(...stalevarivBooths,
