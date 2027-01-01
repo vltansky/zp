@@ -251,7 +251,7 @@ async function start(){
   if(gentle)await resumeLater()
   const sky=new Atmosphere(scene,Math.min(renderer.capabilities.maxTextureSize,device.shadowMapSize)),district=new District(world,scene,groundQueue,renderer.extensions.has('WEBGL_multi_draw')),player=new Player(world)
   drawnDoors.lists=()=>district.doors()
-  player.sport=true
+  player.sport=player.natural=true
   district.overview(renderer,mesh=>optic.compileAsync(mesh,sky.quality))
   const bounce=new BounceLight(groundQueue)
   sky.steady=params.has('qa');sky.calm=matchMedia('(prefers-reduced-motion: reduce)').matches
