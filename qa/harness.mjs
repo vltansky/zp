@@ -207,11 +207,12 @@ export async function loadGame(page,{file,base,query,hash,init,frames=2,idle=fal
   return page
 }
 
-// A visitor without ?qa or inspect chooses a place and a car before the city
+// A visitor without ?qa or inspect chooses a place, weather and a car before the city
 // loads. Accepts what the lobby offers. Open the page with frames:false first:
 // the game draws nothing until the place is chosen.
 export async function passLobby(page){
   await page.locator('#lobby .open .go').click()
+  await page.locator('#lobby .skyFoot .go').click()
   await page.locator('#lobby>.go').click()
 }
 
