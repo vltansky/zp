@@ -97,7 +97,6 @@ export default {
   'Перейти':'Go there',
   'Слідувати за гравцем':'Follow this player',
   'Поділитися точкою':'Share this point',
-  'Продовжити':'Continue',
   'Швидкі дії':'Quick actions',
   'Розділи меню':'Menu sections',
   'Про гру':'About',

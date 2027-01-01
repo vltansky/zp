@@ -20,7 +20,7 @@ export function routeChoices(flow:Traffic,trams:Trams,from:{x:number;z:number}){
     const add=(s:Service,seed=stop.id*4)=>{
       const ref=boardRef(s)
       if(!ref)return
-      const group=s.trolleybus||s.trolley?electric:s.coach?buses:vans
+      const group={trolley:electric,bus:buses,van:vans}[tourOf(s)]
       const body=trolleyModel(s,seed)
       const model=cityBus(s)?'103.062':body==='laz'?'E183D1':body==='t2'?'T2':body==='dnipro'?tr('Дніпро Т103'):
         s.trolleybus?tr('Високопідлоговий'):s.trolley?tr('Низькопідлоговий'):
@@ -48,6 +48,9 @@ export function routeChoices(flow:Traffic,trams:Trams,from:{x:number;z:number}){
   }
   return [rail,electric,buses,vans].map(group=>group.sort((a,b)=>parseInt(a.ref)-parseInt(b.ref)||a.ref.localeCompare(b.ref)))
 }
+
+/** Which button of the transport menu a service belongs to. */
+export const tourOf=(s:Pick<Service,'trolleybus'|'trolley'|'coach'>)=>s.trolleybus||s.trolley?'trolley':s.coach?'bus':'van'
 
 // After the normal district jump has loaded the street and cleared its old traffic.
 export function driveRoute(p:Player,trams:Trams,{vehicle:c}:Route){

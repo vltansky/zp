@@ -25,6 +25,9 @@ import {basinReflections} from './poolMirror.ts'
 import {advanceWind,leafArraysReady,startLeafNormals} from './foliage.ts'
 import {telemetry} from './telemetry.ts'
 import {trackPlayerStats} from './playerStats.ts'
+import {tourOf} from './routeChoice.ts'
+import {keepVisit} from './lastVisit.ts'
+import {coatOf,colours} from './carPaint.ts'
 import {followService} from './passenger.ts'
 import {multiplayer} from './multiplayer.ts'
 import {FireworkPlay} from './newYear/fireworkPlay.ts'
@@ -41,7 +44,7 @@ import {tyreTracks} from './tyreTracks.ts'
 import {driveEffects} from './driveEffects.ts'
 import {reflectCars} from './carFinish.ts'
 import {initialSpawn} from './homeSave.ts'
-import {spawnDestination} from './spawnDestination.ts'
+import {lastPlace,spawnDestination} from './spawnDestination.ts'
 import {arrivalSpot,clear} from './arrivalSpot.ts'
 import {arrivalCamera} from './arrivalCamera.ts'
 import {showroomCamera} from './showroomCamera.ts'
@@ -82,7 +85,7 @@ import {local} from './localExposure.ts'
 import {parseView} from './photoView.ts'
 import {cityDay} from './cityDay/mode.ts'
 import {fairHint} from './cityDay/hint.ts'
-import {seasonSpot,winter} from './season.ts'
+import {season,seasonSpot,winter} from './season.ts'
 import {askSpawn,facing,playsSolo} from './spawnStreets.ts'
 import {watchReleases} from './newRelease.ts'
 import {wireRows} from './thinWires.ts'
@@ -311,7 +314,7 @@ async function start(){
   // prepares traffic, props and materials. prepare() reuses these jobs.
   const picked=lobby&&await chosen(lobby.place)
   const startAt=picked?.own??(lobby?undefined:await startTask)
-  const personal=picked?.at?{place:picked.at,drive:true}:startAt&&startAt.choice?.kind!=='default'?spawnDestination(world,startAt.choice,startAt.home):undefined
+  const personal=picked?.last?lastPlace(world,picked.last):picked?.at?{place:picked.at,drive:true}:startAt&&startAt.choice?.kind!=='default'?spawnDestination(world,startAt.choice,startAt.home):undefined
   const preferred=personal?.place
   const atHome=preferred&&!lobby&&!startAt?.choice
   const street=preferred?undefined:await spawnTask
@@ -948,6 +951,20 @@ async function start(){
     const driving=player.drive&&!player.trip&&!player.borrowed?.bus&&!vessels.active&&!ui.rides?.seat
     return {x:player.x,z:player.z,cut:cameraCut,car:driving?garageNames[carIndex(player)]??'':''}
   })
+  // Races, clubs, halls and the fair are not places to come back to.
+  // Someone who leaves over the river comes back to the bank they left.
+  let bank:{p:[number,number];yaw:number}|undefined
+  if(!params.has('qa')&&!reference&&!cityDay)keepVisit(()=>{
+    if(frames<opens||!revealed||games.trial||ui.photo.active||ui.overlook.active||lost())return
+    if(player.inClub||player.belowStreet||player.passage||player.swim||player.ride)return
+    const craft=player.craft?.active,service=player.borrowed?.bus?.service,index=carIndex(player)
+    const coat=player.borrowed?.bus?0:coatOf(player)
+    if(!bank||!world.wet(player.x,player.z))bank={p:[player.x,player.z],yaw:player.yaw}
+    const tram=player.trip?.tram?.driver
+    return {...bank,foot:!player.drive&&!tram&&!craft,season,weather:sky.weather,hour:sky.hour,
+      car:garageNames[index],colour:colours[coat-1]?.id,ride:craft??(tram?'tram':service&&tourOf(service)),
+      street:world.street(player.x,player.z,true,true).edge?.r.name}
+  })
   // The first frames ask for a hundred shaders. Drawing at once would build
   // them one by one, so draw what is ready behind the loading picture, wait
   // for the rest to build side by side and draw the same frame again.
@@ -1385,7 +1402,7 @@ async function start(){
         entered=true
         ui.takeCar(pick.car,pick.colour)
         ui.setNick(pick.nick)
-        ui.setWeather(pick.weather)
+        ui.setWeather(pick.weather,pick.hour)
         ride=pick.ride
         // City transport arrives with the traffic. On phones that is after the opening.
         if(ride)await rideOff()

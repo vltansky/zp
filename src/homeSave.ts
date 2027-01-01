@@ -1,4 +1,5 @@
 import type {Point} from './types.ts'
+import {restoreVisit} from './lastVisit.ts'
 import {restoreSpawnChoice,savedSpawnChoice,type SpawnChoice} from './spawnChoice.ts'
 import type {Session} from './playerAccount.ts'
 import {accountPath,homeKey,pendingKeys,playerStore,readSave,saveScope,writeSave} from './playerSave.ts'
@@ -63,6 +64,7 @@ export async function initialSpawn():Promise<{home?:Home;choice?:SpawnChoice}>{
       if(session.member!==saveScope)return {}
       restoreSpawnChoice(saveScope,session.profile?.spawn)
       restoreHome(saveScope,session.profile?.home)
+      restoreVisit(saveScope,session.profile?.last)
     }
   }catch{/* Offline or storage unavailable. Only this tab's scoped save is eligible. */}
   return local()

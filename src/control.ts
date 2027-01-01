@@ -330,7 +330,7 @@ export class Controls{
   welcome!:()=>void
   openArrivalSetup!:(onDone?:()=>void)=>void
   takeCar!:(index:number,coat:number)=>void
-  setWeather!:(id:string)=>void
+  setWeather!:(id:string,hour?:number)=>void
   /** The start picked in the lobby. False when it is not possible here or not yet. */
   startRide!:(ride:Ride)=>Promise<boolean>
   arrivalOpen=()=>false
@@ -1389,9 +1389,11 @@ export class Controls{
       this.clock.reset()
       paint();resize()
     }
-    this.setWeather=id=>{
-      if(id===sky.weather)return
+    this.setWeather=(id,hour=sky.hour)=>{
+      if(id===sky.weather&&hour===sky.hour)return
       el<HTMLSelectElement>('weather').value=sky.weather=id
+      sky.hour=hour
+      this.clock.reset()
       paint()
     }
     for(const b of el('presets').querySelectorAll<HTMLButtonElement>('button'))b.onclick=()=>{time.valueAsNumber=Number(b.dataset.hour);lighting();telemetry?.used('hour',b.dataset.hour)}

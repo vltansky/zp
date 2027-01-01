@@ -3,7 +3,7 @@ import type {Tell} from './carStage.ts'
 import {players} from './playerCount.ts'
 import {garagePhotos} from './garagePhotos.ts'
 import {initialSpawn,saveHome,savedHome,type Home} from './homeSave.ts'
-import {english,switchLanguage,tr} from './i18n.ts'
+import {english,placeName,switchLanguage,tr} from './i18n.ts'
 import {askCities,shownCities,startCity,type Cities} from './cityList.ts'
 import {keptCity} from './citySeat.ts'
 import {cityNumber,configuredCity,endpoint} from './cityWire.ts'
@@ -11,23 +11,26 @@ import {commitName,savedNick} from './playerProfile.ts'
 import {colours,coloursKey,factory,readColours} from './palette.ts'
 import {accountsEnabled,chosenCarKey,hostedAccounts,playerStore,saveScope} from './playerSave.ts'
 import {rides,type Ride} from './rides.ts'
-import {season,switchSeason,winter} from './season.ts'
+import {season,switchSeason,type Season} from './season.ts'
 import {icon} from './controlIcons.ts'
 import {vipCar} from './carChoice.ts'
 import {driveNote,locked,vipNote,watchVip} from './vipCars.ts'
 import {savedSpawnChoice,saveSpawnChoice,type SpawnChoice} from './spawnChoice.ts'
+import {savedVisit,type Visit} from './lastVisit.ts'
 import type {Hit} from './addressSearch.ts'
 import type {Place,Point} from './types.ts'
 
 // The start lobby: pick a place, then a car and its colour, while the city loads
 // behind the pictures. Nothing here needs Three.js, so it answers at once. The
 // car itself is drawn by a worker, see carStage.ts.
-type Pick={car:number;colour:number;nick:string;ride?:Ride;weather:string}
+type Pick={car:number;colour:number;nick:string;ride?:Ride;weather:string;hour?:number}
 type Start={
   /** The pose of a picture. */
   at?:Place
   /** The player's own start: home, an address, a random place. */
   own?:{choice?:SpawnChoice;home?:Home}
+  /** Where the player left off. */
+  last?:Visit
   /** Open the city map on arrival. */
   map?:boolean
 }
@@ -43,14 +46,15 @@ export type Lobby={
 
 type Panel={id:string;title:string;note:string;at?:[from:Point,towards:Point]}
 // `at`: where the car stands and what it faces. The avenue keeps its own start.
-const panels:readonly Panel[]=[
+const places:readonly Panel[]=[
   {id:'april',title:tr('Соборний'),note:tr('Проспект біля 12 Квітня')},
   {id:'dam',title:tr('ДніпроГЕС'),note:tr('Просто на греблі'),at:[[-1453,-1917.6],[-1488.9,-1969.2]]},
   {id:'island',title:tr('Хортиця'),note:tr('Біля Запорозької Січі'),at:[[-2619.5,-796],[-2621,-816]]},
   {id:'bridge',title:tr('Мости'),note:tr('З міста на Хортицю'),at:[[-1610,339.5],[-1748.7,428.6]]},
   {id:'own',title:tr('Своє місце'),note:tr('Дім, адреса або точка на мапі')}
 ]
-const own=panels.length-1
+// Roughly where each picture was taken, to show a familiar one for the last visit.
+const around:readonly (readonly [id:string,at:Point])[]=[['april',[63,-489]],['dam',[-1453,-1918]],['island',[-2620,-796]],['bridge',[-1610,340]]]
 const vaz=english?'VAZ-':'ВАЗ-'
 // The cars of the transport menu in its order: what is kept, what is shown.
 const cars:readonly (readonly [kept:string,shown:string])[]=[
@@ -61,7 +65,7 @@ const cars:readonly (readonly [kept:string,shown:string])[]=[
 ]
 const flying:readonly Ride[]=['stork','heli','boat']
 // The groups of the strip. Cars are numbers in the order above.
-const groups:readonly {title:string;kinds:readonly (number|Ride)[]}[]=[
+const kindGroups:readonly {title:string;kinds:readonly (number|Ride)[]}[]=[
   // The player's own car comes first here, see kindsOf.
   {title:tr('Радимо'),kinds:['stork','heli']},
   {title:tr('Авто'),kinds:cars.map((_,i)=>i)},
@@ -72,9 +76,10 @@ const groups:readonly {title:string;kinds:readonly (number|Ride)[]}[]=[
 // The quick places of the game's own start picker.
 const quick:readonly (readonly [id:string,name:string])[]=[['festival',tr('Площа Фестивальна')],['damba',tr('Дамба')],['station',tr('Запоріжжя I')]]
 // The weather of the pause menu, under the same names. The first is how the season opens.
-const weathers:readonly (readonly [id:string,pic:string,name:string])[]=winter
+const skies=(when:Season):readonly (readonly [id:string,pic:string,name:string])[]=>when==='winter'
   ?[['Rain','snow',tr('Снігопад')],['Clear','sun',tr('Ясно')],['Overcast','cloud',tr('Хмарно')],['Mist','mist',tr('Туман')],['Storm','snow',tr('Хуртовина')]]
   :[['Clear','sun',tr('Ясно')],['Overcast','cloud',tr('Хмарно')],['Rain','rain',tr('Дощ')],['Mist','mist',tr('Туман')],['Storm','storm',tr('Гроза')]]
+const weathers=skies(season)
 const startKey='zp-lobby-start',placeKey='zp-lobby-place',rideKey='zp-lobby-ride'
 const picture=(name:string)=>'/zp/lobby/'+name+'.webp'
 const read=<T>(get:()=>T)=>{try{return get()}catch{return undefined/* Storage may be blocked. */}}
@@ -93,7 +98,23 @@ export function openLobby(tips:()=>void):Lobby{
     return saved&&saved.kind!=='default'?saved:home?{kind:'home'} as const:undefined
   }
   choice=kept()
-  let open=panels.findIndex(p=>p.id===read(()=>localStorage.getItem(placeKey)))
+  // The last visit stands first. An account may bring it a moment later.
+  let last=savedVisit()
+  let panels=listed()
+  function listed():readonly Panel[]{
+    if(!last)return places
+    const {ride,car,street,weather}=last,kind=rides.find(r=>r.id===ride)?.name??cars.find(c=>c[0]===car)?.[1]
+    const sky=skies(last.season).find(w=>w[0]===weather)?.[2]
+    return [{id:'last',title:tr('Продовжити'),note:[street&&placeName(street),last.foot?tr('Пішки'):kind,sky].filter(Boolean).join(' · ')},...places]
+  }
+  function scene({id}:Panel,when=season){
+    if(id!=='last')return picture(id+'-'+when)
+    const far=([,[x,z]]:typeof around[number])=>Math.hypot(x-last!.p[0],z-last!.p[1])
+    const near=around.reduce((a,b)=>far(b)<far(a)?b:a)
+    return picture((far(near)<900?near[0]:'own')+'-'+when)
+  }
+  let own=panels.length-1
+  let open=last?0:panels.findIndex(p=>p.id===read(()=>localStorage.getItem(placeKey)))
   if(open<0||open===own&&!choice)open=choice?own:0
   let stopCounting=()=>{},settleServer=()=>{}
   // The last answer of the relay, so the number is there at once on the next step.
@@ -222,7 +243,7 @@ export function openLobby(tips:()=>void):Lobby{
   function sky(start:Start){
     phase('sky')
     const view=element(root,'div','view')
-    view.style.backgroundImage=`url(${picture(panels[open].id+'-'+season)})`
+    view.style.backgroundImage=`url(${scene(panels[open])})`
     element(root,'div','falling')
     const head=element(root,'header')
     element(head,'h1','',tr('Яка погода?'))
@@ -240,11 +261,12 @@ export function openLobby(tips:()=>void):Lobby{
         if(id===season)return
         read(()=>{
           sessionStorage.setItem('zp-lobby','1')
+          sessionStorage.setItem('zp-retry','1')
           sessionStorage.setItem(startKey,JSON.stringify({open,start}))
         })
         // Show the picture first, so the new page opens with the one already on the screen.
         const image=new Image()
-        image.src=picture(panels[open].id+'-'+id)
+        image.src=scene(panels[open],id)
         void image.decode().catch(()=>{}).then(()=>{
           view.style.backgroundImage=`url(${image.src})`
           switchSeason(id)
@@ -272,7 +294,7 @@ export function openLobby(tips:()=>void):Lobby{
     next.focus({preventScroll:true})
   }
 
-  function places(){
+  function choosePlace(){
     phase('place')
     const head=element(root,'header')
     const title=element(head,'div','title')
@@ -286,10 +308,10 @@ export function openLobby(tips:()=>void):Lobby{
       b.dataset.short=short
       b.setAttribute('aria-pressed',String((id==='en')===english))
     }
-    const row=element(root,'div','places')
+    const row=element(root,'div','places'+(last?' returning':''))
     const items=panels.map((p,i)=>{
       const item=element(row,'section')
-      item.style.backgroundImage=`url(${picture(p.id+'-'+season)})`
+      item.style.backgroundImage=`url(${scene(p)})`
       // The whole picture opens a place. Only the open one shows its buttons.
       const name=button(item,'name',p.title,()=>show(i,true))
       const note=element(item,'p','',p.note)
@@ -335,6 +357,11 @@ export function openLobby(tips:()=>void):Lobby{
     }
     starts()
     void initialSpawn().then(()=>{
+      // The account knows where this player left off on another device.
+      if(!last&&root.contains(row)&&(last=savedVisit())){
+        panels=listed();own=panels.length-1;open=0
+        return choosePlace()
+      }
       const before=home
       home=savedHome()
       if(label||JSON.stringify(before)===JSON.stringify(home)&&choice)return
@@ -352,13 +379,31 @@ export function openLobby(tips:()=>void):Lobby{
       // Nowhere picked yet: the button asks for the address instead.
       if(open===own&&!choice){mine.starts!.querySelector('button')!.click();return}
       const panel=panels[open]
-      read(()=>localStorage.setItem(placeKey,panel.id))
+      if(panel.id!=='last')read(()=>localStorage.setItem(placeKey,panel.id))
       read(()=>sessionStorage.setItem('zp-solo',solo?'1':'0'))
       if(!solo)settleServer()
+      if(panel.id==='last')return goOn()
       const start:Start=open===own?ownStart():{at:panel.at&&{id:panel.id,name:panel.title,current:panel.title,note:'',p:panel.at[0],target:panel.at[1]}}
       settlePlace(start)
       sky(start)
     }
+  }
+  // Everything is as it was, so the only thing left is to wait for the city.
+  function goOn(){
+    const {season:when,car,colour,ride,foot,weather,hour}=last!
+    if(when!==season){
+      read(()=>{
+        sessionStorage.setItem('zp-lobby','1')
+        // The player has pressed already, so the city loads without another gesture.
+        sessionStorage.setItem('zp-retry','1')
+        sessionStorage.setItem(startKey,JSON.stringify({open,start:{last}}))
+      })
+      return switchSeason(when)
+    }
+    wait()
+    settlePlace({last})
+    settleReady({car:Math.max(0,cars.findIndex(c=>c[0]===car)),colour:colours.findIndex(c=>c.id===colour)+1,
+      nick:savedNick(),ride:foot?undefined:ride,weather,hour})
   }
   function ownStart():Start{
     if(!choice||choice.kind==='map')return {map:true}
@@ -377,13 +422,21 @@ export function openLobby(tips:()=>void):Lobby{
   function garage(){
     phase('garage')
     const paints=readColours(read(()=>localStorage.getItem(coloursKey)),read(()=>localStorage.getItem('zp-purse')))
+    // Colours stay on the device. A new one knows only that of the last car, from the account.
+    const mine=cars.findIndex(c=>c[0]===last?.car)
+    if(mine>=0&&last?.colour&&read(()=>localStorage.getItem(coloursKey))===null)paints[factory[mine][0]]=last.colour
     const colourOf=(i:number)=>colours.findIndex(c=>c.id===paints[factory[i][0]])+1
     const saved=cars.findIndex(([name])=>name===read(()=>playerStore.getItem(chosenCarKey)))
+    // The last ones first. Somebody new gets our advice instead.
+    const recent=(last?.recent??[]).map(name=>rides.find(r=>r.id===name)?.id??cars.findIndex(c=>c[0]===name))
+      .filter(k=>k!==-1&&!(typeof k==='number'&&locked(k)))
+    const groups=recent.length?[{title:tr('Недавні'),kinds:recent},...kindGroups]:kindGroups
+    const advice=groups.length-kindGroups.length
     // A member's pass comes a moment later. Until then their VIP car waits here locked.
-    let car=saved<0||locked(saved)&&!saveScope?2:saved,colour=colourOf(car)
+    let car=typeof recent[0]==='number'?recent[0]:saved<0||locked(saved)&&!saveScope?2:saved,colour=colourOf(car)
     // Without a ride the player drives the car. The car stays theirs either way.
-    let ride:Ride|undefined=rides.find(r=>r.id===read(()=>localStorage.getItem(rideKey)))?.id
-    element(root,'div','yard').style.backgroundImage=`url(${picture(panels[open].id+'-'+season)})`
+    let ride:Ride|undefined=recent.length?typeof recent[0]==='string'?recent[0]:undefined:rides.find(r=>r.id===read(()=>localStorage.getItem(rideKey)))?.id
+    element(root,'div','yard').style.backgroundImage=`url(${scene(panels[open])})`
     count(element(root,'header'))
     const stage=element(root,'div','stage')
     // The picture holds the place until the worker has drawn the same car.
@@ -424,7 +477,7 @@ export function openLobby(tips:()=>void):Lobby{
     strip.setAttribute('role','group');strip.setAttribute('aria-label',tr('Авто'))
     const tabs=element(root,'div','kinds')
     tabs.setAttribute('role','group');tabs.setAttribute('aria-label',tr('Транспорт'))
-    const kindsOf=(i:number)=>i?groups[i].kinds:[car,...groups[0].kinds]
+    const kindsOf=(i:number)=>i===advice?[car,...groups[i].kinds]:groups[i].kinds
     const kinds=groups.map((g,i)=>button(tabs,'',g.title,()=>{
       const list=kindsOf(i)
       take([ride??car,car].find(k=>list.includes(k))??list[0],i)
@@ -524,7 +577,7 @@ export function openLobby(tips:()=>void):Lobby{
   function wait(){
     phase('wait')
     root.onkeydown=null
-    if(!overAvenue())root.style.backgroundImage=`url(${picture(panels[open].id+'-'+season)})`
+    if(!overAvenue())root.style.backgroundImage=`url(${scene(panels[open])})`
     tips()
   }
   function leave(riding:boolean){
@@ -538,11 +591,12 @@ export function openLobby(tips:()=>void):Lobby{
   const waiting=read(()=>sessionStorage.getItem(startKey))
   const again=waiting?read(()=>JSON.parse(waiting) as {open:number;start:Start}):undefined
   read(()=>sessionStorage.removeItem(startKey))
-  if(again&&panels[again.open]){
+  if(again?.start.last&&last)goOn()
+  else if(again&&panels[again.open]){
     open=again.open
     choice=again.start.map?{kind:'map'}:again.start.own?.choice??(again.start.own?{kind:'home'}:choice)
     settlePlace(again.start)
     sky(again.start)
-  }else places()
+  }else choosePlace()
   return lobby
 }
