@@ -367,7 +367,6 @@ export default {
   'Без назви':'No name',
   'Зупинка':'Stop',
   'Кінцева в грі':'Last stop in the game',
-  'Далі':'Next',
   'Кінець маршруту':'End of the route',
   'За кермо':'Take the wheel',
   'Біля трамвая на зупинці: за кермо · вийти':'Beside a standing tram: take the wheel · get out',

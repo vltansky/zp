@@ -100,13 +100,13 @@
 #lobby>.go small{color:#22170b;font:600 13px/1 system-ui;font-variant-numeric:tabular-nums}
 
 /* The meter: a line along the top at first, then the button itself, the usual screen after. */
-[data-lobby=place] #lobby::after{content:"";position:absolute;z-index:4;top:0;left:0;width:var(--progress,0%);height:4px;background:var(--accent);transition:width .3s}
+#loading:is([data-lobby=place],[data-lobby=sky]) #lobby::after{content:"";position:absolute;z-index:4;top:0;left:0;width:var(--progress,0%);height:4px;background:var(--accent);transition:width .3s}
 #loading[data-lobby] .loadTrack{z-index:3}
-#loading[data-lobby=place] .loadTrack,#loading[data-lobby=garage][data-ready] .loadTrack{visibility:hidden}
+#loading:is([data-lobby=place],[data-lobby=sky]) .loadTrack,#loading[data-lobby=garage][data-ready] .loadTrack{visibility:hidden}
 #loading[data-lobby=garage] .loadTrack{place-self:start;margin:max(20px,env(safe-area-inset-top)) var(--edge) 0;width:min(300px,78vw)}
 #loading[data-lobby=garage] .loadTrack::before,#loading[data-lobby=garage] .loadTrack span,#loading[data-lobby=garage] .loadTrack small::after{display:none}
 #loading[data-lobby=garage] .loadTrack small{margin-top:0;font-size:14px;line-height:20px}
-#loading[data-lobby] #desktopTip,#loading:is([data-lobby=place],[data-lobby=garage]) .poweredBy{display:none}
+#loading[data-lobby] #desktopTip,#loading:is([data-lobby=place],[data-lobby=sky],[data-lobby=garage]) .poweredBy{display:none}
 /* A failed start must always reach the player. */
 #loading[data-lobby]:has(.loadTrack button) .loadTrack{visibility:visible;padding:12px 16px;border-radius:12px;background:#10131ae6}
 
@@ -175,35 +175,50 @@
 }
 @media(prefers-reduced-motion:reduce){#lobby *,#lobby *::before,#lobby *::after{transition:none!important}}
 
-/* Season and weather: one button, one panel, and what falls over the pictures. */
-#lobby .sky{position:relative;order:-1}
-#lobby .sky button{display:flex;align-items:center;gap:9px;min-height:44px;border:0;border-radius:10px;background:none;color:#fff;font:600 14px/1 system-ui;text-shadow:none;white-space:nowrap}
-#lobby .sky svg{flex:none;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#lobby .sky .skyNow{padding:0 14px;border-radius:12px;background:#10131899}
-#lobby .sky .skyNow:hover{background:#101318d9}
-#lobby .skyNow::after{content:"";width:6px;height:6px;margin-top:-4px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
-#lobby .skyPanel{position:absolute;z-index:1;top:calc(100% + 6px);right:0;width:240px;padding:6px;border-radius:14px;background:#171a20;box-shadow:0 12px 32px #0006}
-#lobby .skyPanel[hidden]{display:none}
-#lobby .seasons{display:flex;margin-bottom:6px;padding:3px;border-radius:11px;background:#ffffff14}
-#lobby .seasons button{flex:1;justify-content:center;min-height:42px}
+/* The weather step: the place on the whole screen and what falls over it. */
+#lobby .view{position:absolute;inset:0;background:center/cover no-repeat}
+#lobby .view::after{content:"";position:absolute;inset:0;background:linear-gradient(#0c0e1259,#0c0e1200 24%,#0c0e1200 40%,#0c0e12e0)}
+#lobby .skyFoot{position:absolute;z-index:1;inset:auto var(--edge) max(30px,env(safe-area-inset-bottom) + 14px);display:grid;grid-template-columns:auto 1fr auto;align-items:end;gap:14px 28px}
+#lobby .skyFoot>:is(p,h2){grid-column:1/-1;margin:0}
+#lobby .skyFoot p{margin-bottom:-12px;font-size:18px;font-weight:600}
+#lobby .skyFoot h2{margin-bottom:6px;font-size:clamp(40px,6vw,84px);line-height:1;letter-spacing:-.035em}
+#lobby .skyFoot button{text-shadow:none}
+#lobby .seasons{display:flex;height:64px;padding:4px;border-radius:14px;background:#10131899}
+#lobby .seasons button{min-width:96px;border:0;border-radius:11px;background:none;color:#fff;font:700 16px/1 system-ui}
 #lobby .seasons [aria-pressed=true]{background:#fff;color:#14171d}
-#lobby .weathers button{justify-content:flex-start;width:100%;padding:0 12px;font-size:15px}
-#lobby .weathers button:hover{background:#ffffff14}
-#lobby .weathers [aria-pressed=true]{background:#ffffff1f}
-#lobby .falling{position:absolute;z-index:0;inset:0;overflow:hidden;pointer-events:none}
-#lobby:is([data-sky$=Overcast],[data-sky$=Rain],[data-sky$=Storm]) .falling{background:#5a667026}
-#lobby[data-sky$=Storm] .falling{background:#3b455080}
-#lobby[data-sky$=Mist] .falling{background:linear-gradient(#c5ccd299,#c5ccd24d)}
-#lobby:is([data-sky$=Rain],[data-sky$=Storm]) .falling::before,#lobby:is([data-sky$=Rain],[data-sky$=Storm]) .falling::after{content:"";position:absolute;inset:-260px 0 0 -260px;animation:lobbyFall 9s linear infinite}
-#lobby[data-sky^=winter] .falling::before{background:radial-gradient(circle at 30px 40px,#fff 2px,#fff0 3.5px),radial-gradient(circle at 150px 90px,#ffffffd9 2.5px,#fff0 4px),radial-gradient(circle at 90px 200px,#fff 1.5px,#fff0 3px),radial-gradient(circle at 225px 170px,#ffffffd9 2px,#fff0 3px),radial-gradient(circle at 200px 24px,#fff 1.5px,#fff0 2.5px),radial-gradient(circle at 48px 128px,#ffffffd9 1.5px,#fff0 2.5px),radial-gradient(circle at 168px 236px,#fff 2px,#fff0 3.5px);background-size:260px 260px}
-#lobby[data-sky^=winter] .falling::after{background:radial-gradient(circle at 60px 20px,#ffffffb3 1px,#fff0 2px),radial-gradient(circle at 10px 110px,#ffffffb3 1.5px,#fff0 2.5px),radial-gradient(circle at 110px 70px,#ffffffb3 1px,#fff0 2px);background-size:130px 130px;animation-duration:14s}
-#lobby[data-sky=winterStorm] .falling::before{animation-duration:2.2s}
-#lobby[data-sky=winterStorm] .falling::after{animation-duration:3.4s}
-#lobby[data-sky^=summer] .falling::before{background:repeating-linear-gradient(100deg,#fff0 0 24px,#ffffff40 24px 25px,#fff0 25px 65px);-webkit-mask:repeating-linear-gradient(#000 0 34px,#0000 34px 130px);mask:repeating-linear-gradient(#000 0 34px,#0000 34px 130px);animation-duration:.7s}
-#lobby[data-sky^=summer] .falling::after{display:none}
-@keyframes lobbyFall{to{transform:translate3d(130px,260px,0)}}
+#lobby .weathers{display:flex;gap:6px}
+#lobby .weathers button{display:flex;flex:0 1 122px;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-width:0;height:64px;padding:0 4px;border:0;border-radius:12px;background:#10131899;color:#fff;font:600 14px/1 system-ui}
+#lobby .weathers button:hover{background:#101318d9}
+#lobby .weathers [aria-pressed=true]{background:#101318d9;box-shadow:inset 0 0 0 2px var(--accent)}
+#lobby .weathers svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#lobby .skyFoot .go{height:64px;min-width:220px}
+#lobby .falling{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#lobby[data-sky$=Storm] .falling{background:#3b455066}
+#lobby[data-sky$=Mist] .falling{background:linear-gradient(#c5ccd2b3,#c5ccd266 70%,#c5ccd200)}
+#lobby:is([data-sky$=Overcast],[data-sky$=Mist]) .view{filter:saturate(.6) brightness(.9)}
+#lobby:is([data-sky=summerRain],[data-sky=summerStorm]) .view{filter:saturate(.45) brightness(.78)}
+#lobby:is([data-sky$=Rain],[data-sky$=Storm]) .falling::before,#lobby:is([data-sky$=Rain],[data-sky$=Storm]) .falling::after{content:"";position:absolute;inset:calc(0px - var(--h)) 0 0 calc(0px - var(--w));animation:lobbyFall var(--t) linear infinite}
+#lobby[data-sky^=winter] .falling::before{--w:430px;--h:520px;--t:11s;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='430' height='520'%3E%3Cg fill='%23fff' fill-opacity='0.9'%3E%3Ccircle cx='173' cy='493' r='2.4'/%3E%3Ccircle cx='85' cy='210' r='2.7'/%3E%3Ccircle cx='341' cy='32' r='1.7'/%3E%3Ccircle cx='45' cy='428' r='2.5'/%3E%3Ccircle cx='282' cy='56' r='1.9'/%3E%3Ccircle cx='195' cy='306' r='2.2'/%3E%3Ccircle cx='267' cy='117' r='3.3'/%3E%3Ccircle cx='27' cy='52' r='2.4'/%3E%3Ccircle cx='230' cy='222' r='3.3'/%3E%3Ccircle cx='43' cy='131' r='1.7'/%3E%3Ccircle cx='54' cy='290' r='2.6'/%3E%3Ccircle cx='225' cy='38' r='3.0'/%3E%3Ccircle cx='122' cy='330' r='3.1'/%3E%3Ccircle cx='329' cy='306' r='2.2'/%3E%3Ccircle cx='307' cy='211' r='2.2'/%3E%3Ccircle cx='33' cy='507' r='2.5'/%3E%3Ccircle cx='121' cy='31' r='3.0'/%3E%3Ccircle cx='293' cy='447' r='1.7'/%3E%3Ccircle cx='357' cy='100' r='1.8'/%3E%3Ccircle cx='262' cy='356' r='2.1'/%3E%3Ccircle cx='405' cy='168' r='2.9'/%3E%3Ccircle cx='161' cy='135' r='1.7'/%3E%3Ccircle cx='414' cy='100' r='2.9'/%3E%3Ccircle cx='365' cy='407' r='2.2'/%3E%3Ccircle cx='276' cy='261' r='2.6'/%3E%3Ccircle cx='183' cy='381' r='2.8'/%3E%3C/g%3E%3C/svg%3E")}
+#lobby[data-sky^=winter] .falling::after{--w:310px;--h:370px;--t:15s;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='310' height='370'%3E%3Cg fill='%23fff' fill-opacity='0.65'%3E%3Ccircle cx='236' cy='153' r='0.9'/%3E%3Ccircle cx='205' cy='350' r='0.8'/%3E%3Ccircle cx='185' cy='19' r='1.5'/%3E%3Ccircle cx='244' cy='189' r='1.2'/%3E%3Ccircle cx='94' cy='320' r='0.9'/%3E%3Ccircle cx='67' cy='260' r='1.2'/%3E%3Ccircle cx='38' cy='119' r='0.8'/%3E%3Ccircle cx='155' cy='74' r='1.2'/%3E%3Ccircle cx='134' cy='211' r='1.5'/%3E%3Ccircle cx='208' cy='262' r='1.4'/%3E%3Ccircle cx='289' cy='150' r='1.3'/%3E%3Ccircle cx='202' cy='126' r='1.0'/%3E%3Ccircle cx='85' cy='50' r='1.1'/%3E%3Ccircle cx='98' cy='85' r='0.9'/%3E%3Ccircle cx='126' cy='345' r='1.3'/%3E%3Ccircle cx='127' cy='14' r='1.2'/%3E%3Ccircle cx='256' cy='309' r='1.3'/%3E%3Ccircle cx='101' cy='142' r='1.0'/%3E%3Ccircle cx='82' cy='222' r='1.0'/%3E%3Ccircle cx='281' cy='197' r='1.4'/%3E%3Ccircle cx='72' cy='361' r='1.5'/%3E%3Ccircle cx='35' cy='241' r='1.4'/%3E%3Ccircle cx='211' cy='212' r='1.4'/%3E%3Ccircle cx='209' cy='61' r='1.4'/%3E%3Ccircle cx='182' cy='315' r='1.3'/%3E%3Ccircle cx='34' cy='60' r='1.0'/%3E%3Ccircle cx='8' cy='298' r='1.2'/%3E%3Ccircle cx='59' cy='194' r='1.0'/%3E%3Ccircle cx='257' cy='246' r='0.8'/%3E%3Ccircle cx='253' cy='362' r='0.8'/%3E%3C/g%3E%3C/svg%3E")}
+#lobby[data-sky=winterStorm] .falling::before{--t:2.6s}
+#lobby[data-sky=winterStorm] .falling::after{--t:3.6s}
+#lobby[data-sky^=summer] .falling::before{inset:-800px -200px -200px!important;animation-name:lobbyRain!important;--h:500px;--t:.75s;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='450' height='500'%3E%3Cpath fill='none' stroke='%23fff' stroke-opacity='0.42' d='M163 257v52M152 115v44M374 325v42M390 194v51M206 57v47M132 68v38M120 188v35M20 261v57M349 59v45M218 416v48M384 400v55M111 238v52M424 341v50M257 221v47M400 59v50M34 93v38M322 254v51M262 352v38M300 296v50M87 26v50M27 425v34M72 285v48M242 115v58M143 407v39'/%3E%3C/svg%3E")}
+#lobby[data-sky^=summer] .falling::after{inset:-800px -200px -200px!important;animation-name:lobbyRain!important;--h:300px;--t:.6s;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='270' height='300'%3E%3Cpath fill='none' stroke='%23fff' stroke-opacity='0.26' d='M175 17v30M218 220v19M58 60v30M56 137v20M178 201v29M35 99v28M194 148v28M155 158v23M143 216v20M218 43v22M90 26v20M133 99v25M71 193v21M90 131v29M244 82v19M163 67v24M235 130v25M191 93v20'/%3E%3C/svg%3E")}
+@keyframes lobbyRain{from{transform:rotate(10deg)}to{transform:rotate(10deg) translateY(var(--h))}}
+@keyframes lobbyFall{to{transform:translate3d(var(--w),var(--h),0)}}
 @media(orientation:portrait){
-#lobby .tools{flex-wrap:wrap;justify-content:flex-end;max-width:190px}
-#lobby .sky{order:1}
-#lobby .sky .skyNow{padding:0 12px;font-size:13px}
+#lobby .skyFoot{grid-template-columns:1fr;gap:12px;bottom:max(18px,env(safe-area-inset-bottom) + 10px)}
+#lobby .skyFoot p{margin-bottom:-8px}
+#lobby .seasons{height:52px}
+#lobby .seasons button{flex:1}
+#lobby .weathers{gap:5px}
+#lobby .weathers button{flex:1 1 auto;height:70px;padding:0 1px;font-size:11.5px;letter-spacing:-.02em}
+#lobby .skyFoot .go{height:58px}
+}
+@media(orientation:landscape) and (max-height:500px){
+#lobby .skyFoot{gap:10px 12px;bottom:14px}
+#lobby .skyFoot :is(.seasons,.go,.weathers button){height:52px}
+#lobby .seasons button{min-width:66px}
+#lobby .weathers button{gap:4px;font-size:12px}
+#lobby .skyFoot .go{min-width:120px;padding:0 20px}
 }
