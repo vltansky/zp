@@ -15,6 +15,7 @@ import {applyFloorGuesses} from '../src/floorGuess.ts'
 import {countedFloors} from '../src/countedFloors.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
 import {Sight,above,aim,area,centre,check,facts,flatten,links,load,problems,project,sample,share,wallOf} from './cityFacts.mjs'
+import {loadDecisions} from './gapDecisions.mjs'
 
 const root=resolve(import.meta.dirname,'..')
 const read=path=>JSON.parse(readFileSync(join(root,path),'utf8'))
@@ -98,8 +99,8 @@ const commands={
     if(differ.length)console.log('Сначала расхождения с увиденным:\n'+differ.map(o=>'  '+words(o)).join('\n'))
     for(const [a,b] of split)console.log(`  спор двух наблюдений ${a.way} ${a.fact}: ${a.value} (${a.batch}) и ${b.value} (${b.batch})`)
     const near=p=>Math.hypot(...p)
-    const gaps=read('qa/gapDecisions.json').places.filter(p=>p.status==='open').sort((a,b)=>near(a.p)-near(b.p))
-    console.log(`\nОткрытые места из qa/gapDecisions.json, ближние к центру первыми, всего ${gaps.length}:`)
+    const gaps=loadDecisions().places.filter(p=>p.status==='open').sort((a,b)=>near(a.p)-near(b.p))
+    console.log(`\nОткрытые места из qa/gapDecisions/, ближние к центру первыми, всего ${gaps.length}:`)
     for(const g of gaps.slice(0,Math.ceil(values.top/3)))console.log(`  ${g.p.join(',')}  ${g.name}: ${g.why}`)
     const list=ranked(houses,sight(world)),names=streets()
     console.log(`\nДома, где догадка дороже всего. Не проверено ${list.waiting} из ${list.total}:`)
@@ -125,7 +126,7 @@ const commands={
     const grep=(text,...paths)=>{try{return execFileSync('git',['grep','-lFw',text,'--',...paths],{cwd:root,encoding:'utf8'}).trim().split('\n')}catch{return []}}
     const files=grep(String(b.id),'src','docs','data/*.md','qa/*.json','skills')
     if(files.length)console.log('Упомянут в: '+files.join(', '))
-    const gaps=read('qa/gapDecisions.json').places.filter(p=>Math.hypot(p.p[0]-c[0],p.p[1]-c[1])<80)
+    const gaps=loadDecisions().places.filter(p=>Math.hypot(p.p[0]-c[0],p.p[1]-c[1])<80)
     for(const g of gaps)console.log(`Рядом решение о пробеле: ${g.name}, ${g.status}: ${g.why}`)
     const views=view.views(b,h.levels)
     if(values.from){
