@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {execFileSync} from 'node:child_process'
 import {usageDelta,usageSnapshot} from './placeUsage.mjs'
-import {summarize,validateFinish} from './place.mjs'
+import {checkEvidence,summarize,validateFinish} from './place.mjs'
 
 test('only the current session contributes, including across repeated token reports',t=>{
   const home=mkdtempSync(join(tmpdir(),'place-counter-'))
@@ -56,4 +56,27 @@ test('audit handoff is local, single-use and counted once even with duplicate pa
   const row=JSON.parse(readFileSync(join(dir,'handoff.json'),'utf8'))
   assert.equal(row.tokens,null)
   assert.equal(JSON.parse(run('batch',dir,dir)).tasks.length,1)
+})
+
+test('only unmodified game frames may be used in the changelog',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'place-frames-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const {fileHash}=await import('./placeBuild.mjs')
+  const poses=join(dir,'poses.json'),views=[{id:'view'}]
+  writeFileSync(poses,JSON.stringify(views))
+  const capture=(key:string)=>{
+    const folder=join(dir,key)
+    mkdirSync(folder)
+    const image=join(folder,'view.png')
+    writeFileSync(image,key)
+    const rows=[{id:'view',sha256:fileHash(image)}]
+    writeFileSync(join(folder,'results.json'),JSON.stringify({key,views,rows}))
+    return {folder,key}
+  }
+  const task={startCapture:capture('start'),verify:capture('verify')}
+  await checkEvidence(task,poses)
+  writeFileSync(join(task.verify.folder,'view.png'),'another image')
+  await assert.rejects(checkEvidence(task,poses),/Frame changed/)
+  writeFileSync(poses,'[]')
+  await assert.rejects(checkEvidence(task,poses),/Camera list changed/)
 })

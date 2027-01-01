@@ -1,4 +1,5 @@
 // One local reconstruction task. See docs/place-workflow.md.
+import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {mkdirSync,mkdtempSync,readFileSync,writeFileSync,renameSync,realpathSync,existsSync} from 'node:fs'
 import {join,resolve,dirname} from 'node:path'
@@ -17,6 +18,7 @@ const node=(...args)=>execFileSync(process.execPath,args,{stdio:'inherit'})
 const pointer=resolve('node_modules/.cache/zp-place/current.json')
 const help=`pnpm place start <way|x,z> [--poses file] [--refs dir] [--kind height|storefront|custom] [--usage] [--audit]
 pnpm place start --spot <x,z> --poses file
+pnpm place resume --dir task
 pnpm place preview | status | record [--dir task]
 pnpm place verify [--test qa/name.spec.ts] [--dir task]
 pnpm place finish --result verified|unchanged|unresolved --note text [--review text] [--source text] [--change "Українською" --view id] [--dir task]
@@ -45,6 +47,23 @@ export function validateFinish(s,v){
   if(v.change&&(!v.view||v.result!=='verified'))throw Error('--change needs verified and --view')
 }
 
+// Changelog photos must come from the two verified game captures, even if a
+// task is handed off and files in its temporary directory have since changed.
+export async function checkEvidence(s,poses){
+  const {fileHash}=await import('./placeBuild.mjs')
+  const views=read(poses)
+  for(const capture of [s.startCapture,s.verify]){
+    const report=read(join(capture.folder,'results.json'))
+    assert.equal(report.key,capture.key,'Capture key changed')
+    assert.deepEqual(report.views,views,'Camera list changed')
+    assert.deepEqual(report.rows.map(r=>r.id),views.map(v=>v.id),'Missing frames')
+    for(const row of report.rows){
+      assert.match(row.id,/^[a-z0-9_-]+$/i)
+      assert.equal(fileHash(join(capture.folder,row.id+'.png')),row.sha256,'Frame changed: '+row.id)
+    }
+  }
+}
+
 async function main([phase,...args]){
   if(!phase||['help','--help','-h'].includes(phase))return console.log(help)
   if(phase==='generate')return node('qa/placeGenerate.mjs',...args)
@@ -54,7 +73,7 @@ async function main([phase,...args]){
     console.log(JSON.stringify({tasks:rows.map(({target,result,head,dirty,note,dir})=>({target,result,head,dirty,note,dir})),groups:summarize(rows)},null,2))
     return
   }
-  const fields={start:['poses','refs','kind','spot'],preview:['refs'],verify:['refs'],finish:['result','note','review','source','change','view'],status:[],record:[]}
+  const fields={start:['poses','refs','kind','spot'],preview:['refs'],verify:['refs'],finish:['result','note','review','source','change','view'],status:[],resume:[],record:[]}
   if(!Object.hasOwn(fields,phase))throw Error(help)
   const options=Object.fromEntries(fields[phase].map(k=>[k,{type:'string'}]))
   if(phase==='verify')options.test={type:'string',multiple:true}
@@ -70,7 +89,7 @@ async function main([phase,...args]){
     if(!['height','storefront','custom'].includes(kind))throw Error(help)
     if(v.spot!==undefined&&(!v.poses||!/^[-+]?\d+(?:\.\d+)?,[-+]?\d+(?:\.\d+)?$/.test(v.spot)))throw Error(help)
     const usage=v.usage?usageSnapshot():null
-    dir=mkdtempSync(join(tmpdir(),'zp-place-'))
+    dir=realpathSync(mkdtempSync(join(tmpdir(),'zp-place-')))
     console.log('Task',dir)
     if(!v.spot)node('qa/city.mjs','inspect',target,'--out',join(dir,'survey'),...(v.refs?['--refs',resolve(v.refs)]:[]))
     const way=v.spot?null:read(join(dir,'survey/inspect.json')).way
@@ -80,11 +99,18 @@ async function main([phase,...args]){
     save(join(dir,'poses.json'),poses)
     s={root,target,kind,way,spot:v.spot,usage,start,audit:v.audit,base:git('rev-parse','HEAD')}
   }else{
+    if(phase==='resume'&&!v.dir)throw Error('Supply --dir from the interrupted start')
+    if(!v.dir&&!existsSync(pointer))throw Error('No current task. Use start or pass --dir')
     dir=realpathSync(v.dir??read(pointer))
     s=read(join(dir,'task.json'))
     if(s.root!==root)throw Error('Use the original worktree')
   }
   const file=join(dir,'task.json'),handoff=join(dir,'handoff.json'),poses=join(dir,'poses.json')
+  if(phase==='resume'){
+    if(!s.pending||s.startCapture||existsSync(handoff))throw Error('Only an interrupted start can resume')
+    if(s.pending!==(await import('./placeBuild.mjs')).buildKey())throw Error('Baseline inputs changed. Restore the original revision before resuming')
+    phase='start'
+  }else if(s.pending)throw Error('Incomplete baseline. Run pnpm place resume --dir '+dir)
   if(phase==='status')return console.log(existsSync(handoff)?read(handoff):{dir,target:s.target,base:s.base,baseline:s.startCapture?.folder,preview:s.preview?.sheet,verified:s.verify?.sheet})
   if(phase==='record'){
     const row=read(handoff)
@@ -102,7 +128,8 @@ async function main([phase,...args]){
   if(phase==='finish'){
     validateFinish(s,v)
     if(v.result==='verified'){
-      const {buildKey}=await import('./placeCapture.mjs')
+      await checkEvidence(s,poses)
+      const {buildKey}=await import('./placeBuild.mjs')
       if(s.verify.key!==await buildKey())throw Error('Build inputs changed. Run verify again')
     }
     if(s.preview&&!s.verify){
@@ -135,11 +162,10 @@ async function main([phase,...args]){
 }
 
 async function runCapture(phase,s,v,dir,file,poses,start){
-  const {capture}=await import('./placeCapture.mjs')
-  if(phase!=='start'){
-    delete s.verify
-    save(file,s)
-  }
+  const {capture,buildKey}=await import('./placeCapture.mjs')
+  if(phase==='start')s.pending??=buildKey()
+  else delete s.verify
+  save(file,s)
   if(phase==='verify'){
     node('qa/gatePlan.mjs')
     node('qa/city.mjs','check')
@@ -149,6 +175,8 @@ async function runCapture(phase,s,v,dir,file,poses,start){
     }
   }
   const result=await capture({dir,phase,way:s.way,poses,refs:s.refs})
+  if(s.pending&&result.key!==s.pending)throw Error('Inputs changed before baseline capture. Start a fresh task')
+  delete s.pending
   s[phase==='start'?'startCapture':phase]={...result,tests:v.test,elapsedMs:Date.now()-start}
   if(phase!=='start')s.firstComparisonMs??=Date.now()-s.start
   console.log({dir,phase,folder:result.folder,sheet:result.sheet,cacheHit:result.cacheHit,buildMs:result.buildMs,elapsedMs:Date.now()-start})
