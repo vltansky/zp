@@ -1,0 +1,12 @@
+{
+ "batch": "maiborody-shop",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "Панорами 2016 на Вроцлавській і Платона Майбороди, docs/places/maiborody-shop.md",
+ "rights": "Only building facts retained.",
+ "captured": "2016",
+ "items": [
+  {"way":311086772,"fact":"levels","value":1,"note":"Один високий ряд вікон та вхід під білим козирком."},
+  {"way":311086772,"fact":"wall","value":"brick","note":"Світла цегла біля службових дверей."}
+ ]
+}
