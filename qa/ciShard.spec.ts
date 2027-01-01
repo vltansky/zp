@@ -1,19 +1,33 @@
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {test} from 'node:test'
-import {listSweeps,needsMobileCheck,packShards} from './ciShard.mjs'
+import {listSweeps,needsGuardCheck,needsMobileCheck,packShards} from './ciShard.mjs'
 
 test('packShards balances heaviest scripts across bounded buckets deterministically',()=>{
   assert.deepEqual(packShards([],6),[])
   const weights=new Map([['a',150],['b',120],['c',80],['d',70],['e',60],['f',50]])
-  const shards=packShards(['f','a','e','b','d','c'],3,weights)
+  const shards=packShards(['f','a','e','b','d','c'],3,weights,200)
   assert.equal(shards.length,3)
   assert.deepEqual(shards.map(s=>s.id),['1','2','3'])
   // Greedy LPT: [a(150)+f(50)=200], [b(120)+e(60)=180], [c(80)+d(70)=150]
   assert.equal(shards[0].names,'a f')
   assert.equal(shards[1].names,'b e')
   assert.equal(shards[2].names,'c d')
-  assert.equal(packShards(['a','b'],6,weights).length,2)
+  assert.equal(packShards(['a','b'],6,weights,150).length,2)
+})
+
+test('packShards collapses small workloads into fewer runners without raising critical path',()=>{
+  const small=['s1','s2','s3','s4','s5']
+  const single=packShards(small,10,new Map(),360)
+  assert.equal(single.length,1)
+  assert.equal(single[0].count,5)
+
+  // One heavy script (500s) + three 100s scripts -> 2 shards [500, 300], not 4.
+  const weights=new Map([['heavy',500],['m1',100],['m2',100],['m3',100]])
+  const packed=packShards(['heavy','m1','m2','m3'],10,weights,360)
+  assert.equal(packed.length,2)
+  assert.equal(packed[0].estSeconds,500)
+  assert.equal(packed[1].estSeconds,300)
 })
 
 test('listSweeps returns all non-manual sweep scripts sorted',()=>{
@@ -36,6 +50,15 @@ test('needsMobileCheck runs on T2 and UI/input T1 edits, skips non-UI T1 edits',
   assert.equal(needsMobileCheck('T1',['src/motion.ts']),true)
   assert.equal(needsMobileCheck('T1',['src/styles/hud.css']),true)
   assert.equal(needsMobileCheck('T1',['package.json']),true)
+})
+
+test('needsGuardCheck skips T0 and pure relay/CI-plumbing edits, runs on game/build/guard edits',()=>{
+  assert.equal(needsGuardCheck('T0',['src/places/mayak.ts']),false)
+  assert.equal(needsGuardCheck('T1',['relay/server.ts']),false)
+  assert.equal(needsGuardCheck('T1',['qa/ciShard.mjs','.github/workflows/qa-branch.yml']),false)
+  assert.equal(needsGuardCheck('T1',['src/multiplayer.ts']),true)
+  assert.equal(needsGuardCheck('T2',['qa/guard.mjs']),true)
+  assert.equal(needsGuardCheck('T2',['build.mjs']),true)
 })
 
 test('ciShard CLI prints valid JSON for --all-sweeps',()=>{

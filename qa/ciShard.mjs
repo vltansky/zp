@@ -26,17 +26,23 @@ export const scriptWeights=new Map([
   ['canopyAudit',40],['benches',40],['lampSleeves',40],['archPassage',30],
 ])
 
-export function packShards(names,maxShards=10,weights=scriptWeights){
+export function packShards(names,maxShards=10,weights=scriptWeights,targetSeconds=360){
   const list=[...names]
   if(!list.length)return []
-  const count=Math.max(1,Math.min(maxShards,list.length))
-  const sorted=list.sort((a,b)=>(weights.get(b)??18)-(weights.get(a)??18)||a.localeCompare(b))
+  const weightOf=name=>weights.get(name)??18
+  const sorted=list.sort((a,b)=>weightOf(b)-weightOf(a)||a.localeCompare(b))
+  const total=sorted.reduce((sum,name)=>sum+weightOf(name),0)
+  // Never spawn more shards than needed to stay near targetSeconds (or the heaviest
+  // single script, which already sets the lower bound on wall-clock duration).
+  const effectiveTarget=Math.max(1,targetSeconds,weightOf(sorted[0]))
+  const needed=Math.ceil(total/effectiveTarget)
+  const count=Math.max(1,Math.min(maxShards,sorted.length,needed))
   const buckets=Array.from({length:count},(_,i)=>({id:String(i+1),names:[],load:0}))
   for(const name of sorted){
     let best=buckets[0]
     for(const b of buckets)if(b.load<best.load)best=b
     best.names.push(name)
-    best.load+=weights.get(name)??18
+    best.load+=weightOf(name)
   }
   return buckets.filter(b=>b.names.length).map(b=>({id:b.id,names:b.names.join(' '),count:b.names.length,estSeconds:b.load}))
 }
@@ -67,6 +73,15 @@ export function needsMobileCheck(tier,changed){
   return changed.some(file=>MOBILE_PATHS.test(file.replace(/^\.\//,'')))
 }
 
+// Guard measures the built game bundle, GPU/JS memory, and rendered views.
+// Pure server (relay/), docs, or unrelated QA plumbing cannot change those metrics.
+const GUARD_INPUTS=/^(?:src|assets|data)\/|^(?:index\.html|package\.json|pnpm-lock\.yaml|[^/]+\.mjs)$|^qa\/(?:guard|gpuMemory|harness)/
+
+export function needsGuardCheck(tier,changed){
+  if(tier==='T0')return false
+  return changed.some(file=>GUARD_INPUTS.test(file.replace(/^\.\//,'')))
+}
+
 export async function buildCiPlan({base='origin/main',maxShards=10,includeSweeps=false}={}){
   const manifest=JSON.parse(readFileSync(join(root,'qa/scripts.json'),'utf8'))
   const scripts=new Map(Object.entries(manifest.scripts))
@@ -92,7 +107,7 @@ export async function buildCiPlan({base='origin/main',maxShards=10,includeSweeps
   const plan=changed.length?browserPlan(scripts,changed,inputs,sources,{includeSweeps,skipped}):new Map()
 
   const runSpecs=specPlan.files.length>0||Boolean(specPlan.bench)
-  const runGuard=risk.tier!=='T0'
+  const runGuard=needsGuardCheck(risk.tier,changed)
   // Run the parallel Mobile matrix on T2, on UI/touch/input edits, or whenever
   // browserPlan selected `mobile` directly (e.g. a T0 CSS edit in src/styles/).
   const runMobile=needsMobileCheck(risk.tier,changed)||plan.has('mobile')
