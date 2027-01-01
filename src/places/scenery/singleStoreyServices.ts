@@ -35,9 +35,12 @@ const garages:Building={id:-10944286301,type:'garages',levels:1,height:2.85,gara
 export function withSingleStoreyServices(city:City):City{
   let corner=false,market=false,west=false,east=false,bar=false,opposite=false,row=false
   let zavodska=false,hasStalls=false
+  let fitHaus=false,hasHall=false
   let ridingYard=-1
   let areas=city.areas
   const buildings=city.buildings.map((b,i)=>{
+    if(b.id===384278920)fitHaus=true
+    if(b.id===380134493)hasHall=true
     // Two low ranges flanked the open court in 2016 (khortytsia-stables.md).
     if(b.id===553319175)ridingYard=i
     if((b.id===553319173||b.id===553319177)&&!b.levels&&!b.height)
@@ -102,6 +105,16 @@ export function withSingleStoreyServices(city:City):City{
     areas=[...areas,court]
   }
   if(ridingYard>=0)buildings.splice(ridingYard,1)
+  // The 2015 mall outline beside FitHaus is missing from the building import.
+  if(fitHaus&&!hasHall)buildings.push({
+    id:380134493,type:'commercial',name:'Нова Лінія',number:'1Е',roof:'flat',levels:1,height:10.5,
+    p:[[-7815.87,1880.22],[-7729.38,1840.01],[-7734.13,1829.39],[-7722.1,1825.48],
+      [-7729.09,1809.83],[-7722.37,1807.89],[-7734.42,1773.81],[-7741.97,1776.32],
+      [-7787.6,1661.25],[-7881.94,1706.49],[-7866.82,1743.08],[-7874.94,1745.88],[-7820.35,1883.86]]
+  })
+  if(fitHaus&&!hasHall&&!areas.some(a=>a.id===-380134493))
+    areas=[...areas,{id:-380134493,type:'pedestrian',use:'forecourt',surface:'asphalt',
+      p:[[-7722.37,1807.89],[-7705.1,1802.3],[-7717.77,1766.91],[-7734.42,1773.81]]}]
   if(corner&&!market)buildings.push({...charivna})
   if(west&&east&&!bar)buildings.push({...pidrizka})
   if(opposite&&!row&&city.roads.some(r=>r.id===109442863))buildings.push({...garages})
