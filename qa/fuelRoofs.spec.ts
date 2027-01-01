@@ -55,8 +55,8 @@ test('Yuvileinyi keeps the cashier solid, the door accessible and the entire lan
   pass([...entry.p.slice(1),...exit.p.slice(1,4)])
 })
 
-test('the overhead link meets the cashier roof at all three distances',()=>{
-  const fuel=roof(379714256,3),shop=city.buildings.find(b=>b.id===379714256)!
+for(const [id,count] of [[379714256,3],[355160902,4]])test('the overhead link meets the cashier roof '+id+' at all three distances',()=>{
+  const fuel=roof(id,count),shop=city.buildings.find(b=>b.id===id)!
   const eaves=roofTop(world,shop).eaves
   for(const lod of [0,1,2]){
     const blocks:number[][]=[]
@@ -112,4 +112,19 @@ test('Peremohy apron correction fades at the pavement and before neighbouring ro
     for(const p of b.p)assert.equal(delta(...p),0)
   }
   assert.equal(peremohyGrade({...city,details:[]},()=>0)(3066,1340),0)
+})
+
+for(const [id,count] of [[113418402,2],[113418405,3]])test('Pivdennyi canopy '+id+' rests on the cashier at every distance',()=>{
+  const fuel=roof(id,count),shop=city.buildings.find(b=>b.id===id)!
+  const {eaves}=roofTop(world,shop)
+  for(const lod of [0,1,2]){
+    let under=Infinity
+    drawFuelForecourt({
+      block(_x:number,y:number,_z:number,w:number,h:number,d:number){
+        if(w===fuel.width&&d===fuel.depth)under=Math.min(under,y-h/2)
+      },shadow(){}
+    } as unknown as Parameters<typeof drawFuelForecourt>[0],fuel,world.height,lod)
+    assert.ok(under<=eaves&&under>=eaves-.6,'roof '+under+' and eaves '+eaves)
+    for(const f of fuel.fixtures)assert.ok(under-world.height(...f.p)>3.5)
+  }
 })

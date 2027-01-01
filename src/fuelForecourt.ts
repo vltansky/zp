@@ -4,6 +4,7 @@ import type {Elevation} from './types.ts'
 
 const dark=0x323937
 const liveries={
+  red:{body:0xedefeb,stripe:0xb62e28,sign:0xe4e5df},
   ukrnafta:{body:0xe1e1de,stripe:0x204582,sign:0xf2c845},
   amber:{body:0xe5e3da,stripe:0xe5a129,sign:0xf0b42a},
   plain:{body:0xb9bfbc,stripe:0x879390,sign:0x399345},
@@ -15,17 +16,18 @@ export function drawFuelForecourt(batch:Batch,roof:FuelCanopy,height:Elevation,l
   const {p:[x,z],angle,width,depth}=roof
   const {body:cream,stripe:green,sign}=liveries[roof.livery??'green']
   const low=roof.livery==='amber'||roof.livery==='plain'
-  const wog=roof.livery==='wog',zog=roof.livery==='zog'
+  const wog=roof.livery==='wog',zog=roof.livery==='zog',red=roof.livery==='red'
   const c=Math.cos(angle),s=Math.sin(angle)
   const px=(u:number,v:number)=>x+c*u-s*v
   const pz=(u:number,v:number)=>z+s*u+c*v
+  const clearance=roof.clearance??(wog?4.42:zog?4.22:low?4.16:roof.livery?5:4.55)
   const head=Math.max(height(x,z),height(px(width,0),pz(width,0)),height(px(0,depth),pz(0,depth)),
-    height(px(width,depth),pz(width,depth)))+(wog?4.42:zog?4.22:low?4.16:roof.livery?5:4.55)
+    height(px(width,depth),pz(width,depth)))+clearance
   const roofBox=(u:number,v:number,y:number,sx:number,sy:number,sz:number,color:number)=>
     batch.block(px(u,v),y,pz(u,v),sx,sy,sz,color,-angle)
 
   const blue=roof.livery==='ukrnafta'
-  if(blue||low){
+  if(blue||low||red){
     roofBox(width/2,depth/2,head+.12,width,.24,depth,cream)
     roofBox(width/2,depth/2,head+.56,width+.05,.65,depth+.05,green)
     if(lod<2)roofBox(width/2,depth/2,head+.91,width+.1,.07,depth+.1,cream)
@@ -33,11 +35,6 @@ export function drawFuelForecourt(batch:Batch,roof:FuelCanopy,height:Elevation,l
     roofBox(width/2,depth/2,head+.08,width,.16,depth,cream)
     roofBox(width/2,depth/2,head+.55,width,.8,depth,green)
     roofBox(width/2,depth/2,head+.2,width+.05,.07,depth+.05,wog?sign:cream)
-    if(roof.link){
-      const {length,start,depth:d}=roof.link
-      roofBox(-length/2,start+d/2,head-.61,length,.2,d,cream)
-      roofBox(-length/2,start+d/2,head-.26,length,.55,d,green)
-    }
     if(lod<2){
       // Three letters on the street face, dotted stripe on Reliefna.
       const mid=wog?width*.31:width*.42,v=wog?depth+.06:-.06
@@ -58,6 +55,11 @@ export function drawFuelForecourt(batch:Batch,roof:FuelCanopy,height:Elevation,l
     roofBox(width/2,depth/2,head+.24,width,.48,depth,cream)
     for(const v of [.04,depth-.04])roofBox(width/2,v,head+.26,width-.45,.30,.09,green)
     for(const u of [.04,width-.04])roofBox(u,depth/2,head+.26,.09,.30,depth-.45,green)
+  }
+  if(roof.link){
+    const {length,start,depth:d}=roof.link
+    roofBox(-length/2,start+d/2,head-.61,length,.2,d,cream)
+    roofBox(-length/2,start+d/2,head-.26,length,.55,d,red?cream:green)
   }
   if(lod<2)batch.shadow(px(width/2,depth/2),height(px(width/2,depth/2),pz(width/2,depth/2)),
     pz(width/2,depth/2),width*1.06,depth*1.13,-angle)
@@ -90,7 +92,7 @@ export function drawFuelForecourt(batch:Batch,roof:FuelCanopy,height:Elevation,l
       box(-.68,head-floor-1.46,.85,.09,.66,sign)
       box(-.68,.68,.47,1.36,.51,green)
     }
-    if(zog||wog){
+    if(zog||wog||red){
       box(-.68,1.3,.51,2.6,.54,green)
       if(zog)box(-.68,head-floor-.78,.51,1.56,.54,0xc69132)
     }

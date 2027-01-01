@@ -13,7 +13,10 @@ const lanes:[number,number,number,number[],number?][]=[
   [162941909,763057092,4,[6,13,19],-1747386750],
   [224769027,883340119,4,[5,10.2,17],224768807],
   [224766771,760133993,2,[8]],
-  [109373803,214194120,2,[13.6],109373803]
+  [109373803,214194120,2,[13.6],109373803],
+  [355160902,355160880,4,[5.8,12,18.2],355160902],
+  [113418402,763042125,2,[8],113418402],
+  [113418405,113453642,3,[4.4,11.5,18],113418405]
 ]
 for(const [source,{world}] of [['survey',surveyWorld],['packed',packedWorld]] as const){
   const {city}=world,driver=new Player(world)
@@ -46,6 +49,28 @@ for(const [source,{world}] of [['survey',surveyWorld],['packed',packedWorld]] as
       assert.ok(!world.wall(u,v,.32),'walking '+[t,d])
       for(const yaw of [angle+Math.PI/2,angle-Math.PI/2])
         assert.ok(driver.free(u,v,true,yaw),'car '+[t,d,u,v])
+    }
+  })
+}
+
+// The central segment of every one of these lanes was entirely inside a
+// solid building. Drive beyond both mapped ends with the normal car model.
+for(const [id,road] of [[355160902,355160880],[113418402,763042125],[113418405,113453642]]){
+  test('cross the old building '+id+' under power in both directions',()=>{
+    const {world}=packedWorld,city=world.city
+    const [a,b]=city.roads.find(r=>r.id===road)!.p
+    for(const [[x,z],[u,v]] of [[a,b],[b,a]]){
+      const length=Math.hypot(u-x,v-z),c=(u-x)/length,s=(v-z)/length
+      const player=new Player(world)
+      player.board(0)
+      player.x=x-3*c;player.z=z-3*s;player.yaw=Math.atan2(c,-s)
+      player.y=world.ground(player.x,player.z)
+      const progress=()=>(player.x-x)*c+(player.z-z)*s
+      for(let t=0;t<300&&progress()<length+3;t++){
+        assert.ok(world.near(player.x,player.z).areas.some(a=>a.use==='forecourt'&&inArea(player.x,player.z,a)))
+        player.tick(1/60,1,0,false,false,false)
+      }
+      assert.ok(progress()>=length+3,'obstruction on '+road+' at '+[player.x,player.z])
     }
   })
 }

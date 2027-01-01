@@ -13,7 +13,8 @@ export interface FuelCanopy {
   width:number
   depth:number
   fixtures:FuelFixture[]
-  livery?:'grey'|'blue'|'zog'|'wog'|'ukrnafta'|'plain'|'amber'
+  clearance?:number
+  livery?:'grey'|'red'|'blue'|'zog'|'wog'|'ukrnafta'|'plain'|'amber'
   link?:{length:number;start:number;depth:number}
 }
 
