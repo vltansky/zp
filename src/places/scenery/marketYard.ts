@@ -6,6 +6,7 @@ import {withAmstorApron} from './baburkaAmstor.ts'
 import {kosmosAprons} from './kosmosPlan.ts'
 import {withRekordnyi} from './rekordnyi.ts'
 import {withPisky} from './piskyPlan.ts'
+import {withPiskyShell} from './piskyShellPlan.ts'
 import {withSilpoPisky} from './silpoPisky.ts'
 import {withBorodynskyiRetail} from './borodynskyiMarket.ts'
 import {withNovhorodskyiMarket} from './novhorodskyiMarket.ts'
@@ -56,7 +57,7 @@ function cinemaPaving():Area{
 export function withMarketYard(city:City):City{
   city=withAmstorApron(city)
   city=withRekordnyi(city)
-  city=withSilpoPisky(withPisky(city))
+  city=withPiskyShell(withSilpoPisky(withPisky(city)))
   city=withBorodynskyiRetail(city)
   city=withLadozkaAtb(city)
   city=withCentralVarus(city)
