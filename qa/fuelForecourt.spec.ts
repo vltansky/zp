@@ -33,13 +33,14 @@ test('canopy belongs to one cell and only the shop and fixtures block movement',
   // Eighth beside the taxi depot on Shkilna.
   // Ninth on Startova, by Virazhna.
   // Tenth on Zrazkova beside Demokratychna.
-  assert.equal(details.length,10)
+  // Reliefna and Yuvileinyi each contribute one fuel canopy.
+  assert.equal(details.length,12)
   const roof=details.find(d=>d.id==='fuel/'+stationId)!.fuel!
   assert.equal(roof.fixtures.filter(f=>f.kind==='pump').length,3)
   for(const f of roof.fixtures)assert.ok(world.wall(...f.p,.32))
   assert.ok(world.wall(5508,5037,.32),'the attendant shop remains solid')
   assert.equal(world.city.buildings.filter(b=>b.id===stationId).length,1)
-  for(const b of city.buildings.filter(b=>![stationId,162950535,354362946,450210520,516995485,1366547789,450211578,1366618236].includes(b.id)&&['fuel','car_wash'].includes(b.amenity??''))){
+  for(const b of city.buildings.filter(b=>![stationId,162950535,354362946,450210520,516995485,1366547789,450211578,1366618236,339739541,379714256].includes(b.id)&&['fuel','car_wash'].includes(b.amenity??''))){
     assert.deepEqual(world.city.buildings.find(a=>a.id===b.id)?.p,b.p,`unexpected change to ${b.id}`)
   }
 })

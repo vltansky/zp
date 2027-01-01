@@ -13,7 +13,8 @@ export interface FuelCanopy {
   width:number
   depth:number
   fixtures:FuelFixture[]
-  livery?:'grey'|'blue'
+  livery?:'grey'|'blue'|'zog'|'wog'
+  link?:{length:number;start:number;depth:number}
 }
 
 const stationId=1366547400
@@ -143,6 +144,23 @@ function shkilnaStation(station:Building){
     detail:{id:'fuel/'+station.id,kind:'fuel_canopy',p:p.slice(2,6),fuel:roof}}
 }
 
+// Yuvileinyi 36. The thin arm between the cashier and the eastern roof
+// is overhead. The through lane runs between the last two pump islands.
+function yuvileinyi(station:Building){
+  const ring=station.p,p=ring[2],q=ring[3]
+  const angle=Math.atan2(q[1]-p[1],q[0]-p[0]),c=Math.cos(angle),s=Math.sin(angle)
+  const at=(x:number,z:number):Point=>[p[0]+c*x-s*z,p[1]+s*x+c*z]
+  const width=Math.hypot(q[0]-p[0],q[1]-p[1]),depth=Math.hypot(ring[4][0]-q[0],ring[4][1]-q[1])
+  const roof:FuelCanopy={p,angle,width,depth,livery:'wog',link:{length:13.3,start:3.7,depth:9.2},
+    fixtures:[3.5,9.8,19.6].map(d=>({kind:'pump',p:at(width/2,d),width:2.25,depth:1.16}))}
+  roof.fixtures.push({kind:'pylon',p:at(13.2,32.9),width:.66,depth:1.7})
+  const paving:Area={type:'pedestrian',use:'forecourt',surface:'asphalt',
+    p:[at(-28,1),at(-13,1),at(-6,-4),at(17,-4),at(35,19),at(35,33),at(14,28),
+      at(-24,28),at(-40,38),at(-45,38),at(-31,21),at(-28,20)]}
+  return {building:{...station,p:[ring[0],at(-13,3.7),ring[8],ring[9]],type:'commercial',height:3.65,levels:1,roof:'flat'},
+    annex:undefined,paving,detail:{id:'fuel/'+station.id,kind:'fuel_canopy',p:ring.slice(2,6),fuel:roof}}
+}
+
 // Two additional composite outlines on the avenue. Keep the enclosed
 // footprints solid and use the intervening roof as overhead geometry.
 // Pump positions and apron margins are estimates, clear of the lane.
@@ -152,6 +170,10 @@ export function avenueForecourts(buildings:Building[]){
   if(first)plans.push({...first,annex:undefined})
   for(const b of buildings){
     if(b.amenity!=='fuel')continue
+    if(b.id===379714256&&b.p.length===10&&b.p[2][0]===-6031.63&&b.p[9][1]===3836.12){
+      plans.push(yuvileinyi(b))
+      continue
+    }
     if(b.id===1366618236&&b.p.length===6&&b.p[0][0]===2697.12&&b.p[5][1]===-3226.03){
       plans.push(zrazkovaStation(b))
       continue

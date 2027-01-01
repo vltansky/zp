@@ -108,6 +108,7 @@ import {courtArches,indexCourtArches,inCourtArch,steelBlocked,steelGround,steelI
 import {parkGround,rainbowGrade} from './parkPlan.ts'
 import {arcadeGround} from './arcadePlan.ts'
 import {resolvedOutlines} from './outlines.ts'
+import {withFuelRoofs} from './places/scenery/fuelRoofs.ts'
 import {avenueForecourts} from './fuelForecourtPlan.ts'
 import {SignalNetwork} from './signalPlan.ts'
 import {indexBulbs,placeBulb} from './lampField.ts'
@@ -309,6 +310,7 @@ export class World {
     // see the same exterior before any of the spatial indexes are built.
     // Shop points are filtered to the 2015–2016 era on the boulevard and square,
     // after the dated cafe catalogue has renamed, moved or added its venues.
+    city=withFuelRoofs(city)
     const forecourts=avenueForecourts(city.buildings)
     city=withSerednia(withIslandBanks(withLanes(city)))
     city=withVictoryStream(city)
