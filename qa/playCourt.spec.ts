@@ -26,6 +26,15 @@ test('the city retains both Shevchenko play points, suppressing the node inside 
   assert.equal(new Set(plots.map(p=>p.id)).size,plots.length)
 })
 
+test('the Avramenka clearing has one playground, with a walk in from either side',()=>{
+  const plot=site('osm/w1598200014')
+  assert.ok(plot.estimated)
+  assert.deepEqual(plot.play?.map(u=>u.kind),['swing','slide'])
+  assert.equal(plots.filter(p=>p.p.some(([x,z])=>Math.hypot(x-9552,z-33)<20)).length,1)
+  for(let z=22;z<=48;z++)assert.ok(!w.wall(9552,z,.4),String(z))
+  for(let x=9541;x<=9566;x++)assert.ok(!w.wall(x,39,.4),String(x))
+})
+
 test('mapped equipment replaces the generic tower and swing pair',()=>{
   const mag=site('osm/w1454964436'),el=site('osm/w1537747800')
   const count=(r:MapDetail,k:string)=>r.play?.filter(p=>p.kind===k).length
