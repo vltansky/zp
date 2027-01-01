@@ -86,7 +86,8 @@ if(ci){
     if(!run){console.error('qa:baseline --ci: workflow qa-baseline.yml did not appear within 60s.');process.exit(1)}
     console.log(`qa:baseline --ci: watching run ${run.databaseId} (${run.url})`)
     await new Promise((resolveExit,reject)=>{
-      const child=spawn('gh',['run','watch',String(run.databaseId),'--interval','10'],{cwd:root,stdio:'inherit'})
+      // 30s polling keeps 10 parallel agents well under GitHub's 5,000/hr REST API limit.
+      const child=spawn('gh',['run','watch',String(run.databaseId),'--interval','30'],{cwd:root,stdio:'inherit'})
       child.once('error',reject)
       child.once('exit',()=>resolveExit())
     })

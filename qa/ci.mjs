@@ -153,7 +153,8 @@ try{
       process.exit(0)
     }
     const code=await new Promise((resolveExit,reject)=>{
-      const child=spawn('gh',['run','watch',String(run.databaseId),'--exit-status','--interval','10'],{cwd:root,stdio:'inherit'})
+      // 30s polling keeps 10 parallel agents well under GitHub's 5,000/hr REST API limit.
+      const child=spawn('gh',['run','watch',String(run.databaseId),'--exit-status','--interval','30'],{cwd:root,stdio:'inherit'})
       child.once('error',reject)
       child.once('exit',c=>resolveExit(c??1))
     })
