@@ -96,6 +96,7 @@
   {"id": 311086590, "name": "Будинок №29 біля Перспективної", "p": [4207, -4539], "status": "drawn", "why": "Два поверхи. #731, docs/places/perspektyvna-houses.md"},
   {"id": 311086507, "name": "Фільтрова біля Посадочної", "p": [4140, -4721], "status": "drawn", "why": "Два поверхи. #731, docs/places/perspektyvna-houses.md"},
   {"id": 311086344, "name": "Посадочна, 24", "p": [4116, -4650], "status": "drawn", "why": "Орієнтовно два поверхи. #731, docs/places/perspektyvna-houses.md"},
+  {"id": 158438473, "name": "Гімназія №93, Полякова, 9", "p": [8990, 214], "status": "drawn", "why": "Навчальний корпус замість квартир, #439, docs/places/poliakova-9.md"},
   {"id": 214149935, "name": "Привокзальна, 7", "p": [4781, 6704], "status": "drawn", "why": "Дев’ять житлових поверхів. #830, docs/places/pryvokzalna-7.md"},
   {"id": 311086621, "name": "Павлокічкаська, 31", "p": [3982, -4491], "status": "drawn", "why": "Дев’ять поверхів за адресною карткою. #788, docs/places/pavlokichkaska.md"},
   {"id": 311086234, "name": "Радіаторна, 50", "p": [3409, -4574], "status": "drawn", "why": "Дев’ять поверхів за адресною карткою. #764, docs/places/radiatorna.md"},

@@ -67,7 +67,7 @@ test('a school number on the map must not stamp a green shop fascia on every lon
   const {sample}=await importSource(source)
   const blocks=city.buildings.filter(isSchool)
   // Keep later identifications separate so they cannot mask a missing original wing.
-  assert.equal(blocks.filter(b=>b.id!==378530127&&b.id!==354840752&&b.id!==164367211&&b.id!==311086256&&b.id!==82513303&&b.id!==154159415&&b.id!==163553753).length,120)
+  assert.equal(blocks.filter(b=>b.id!==378530127&&b.id!==354840752&&b.id!==164367211&&b.id!==311086256&&b.id!==82513303&&b.id!==154159415&&b.id!==163553753&&b.id!==158438473).length,120)
   assert.deepEqual(blocks.filter(b=>b.id===154159415).map(b=>schools.get(b.id)),[109])
   assert.deepEqual(blocks.filter(b=>b.id===164367211).map(b=>b.type),['yes'])
   assert.equal(schools.has(164367211),false)
@@ -111,4 +111,15 @@ test('the photographed school porches rise from the local grade on walkable stai
     }
     assert.ok(Math.abs(previous-a.floor)<.01)
   }
+})
+
+test('Poliakova 9 has one school 93 label and no apartment balconies',async()=>{
+  const {buildingStyle}=await import('../src/buildingStyle.ts')
+  const block=city.buildings.find(b=>b.id===158438473)!
+  assert.equal(block.number,'9')
+  assert.equal(schools.get(block.id),93)
+  assert.equal(civicLabels(city).filter(([,name])=>name==='№93').length,1)
+  const style=buildingStyle(block)
+  assert.ok(style.publicHall&&!style.domesticBalconies)
+  for(const id of [158445503,158445519])assert.ok(!isSchool(city.buildings.find(b=>b.id===id)!))
 })

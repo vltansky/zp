@@ -15,6 +15,7 @@ export const schools=new Map<number,number>([
   [1195063276,36],[311086256,46],[98977339,49],[161851503,12],[163552838,62],
   // Campus way 154388619 «Гімназія №50» has no building tag; the classroom block is 901653413.
   [901653413,50],
+  [158438473,93], // Полякова, 9, docs/places/poliakova-9.md
   [378530127,70],[60905951,1],[60908526,72],[103801283,78],[112577405,94],[475669939,39],
   // Match the separate school POI to its host block, never to the site boundary.
   [353802200,15],[354789990,52],[379096451,65],
