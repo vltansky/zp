@@ -1,0 +1,90 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {nextTuning,validTuning} from '../src/tuning.ts'
+import {applyTuning,loadTuning,tuningOf} from '../src/carTuning.ts'
+import {readScore} from '../src/playerScore.ts'
+import {paintCar,factoryPaint} from '../src/carPaint.ts'
+import {coat} from '../src/carFinish.ts'
+import {writeSave} from '../src/playerSave.ts'
+
+test('every finish unlocks exactly at the cumulative time boundary, including on the relay',()=>{
+  for(const [code,at] of [[1,1800],[4,3600],[8,3600],[2,5400],[12,7200],[3,10800],[16,18000],[19,18000]]){
+    assert.equal(nextTuning(at-1),at)
+    assert.equal(validTuning(code,at-1),false)
+    assert.equal(readScore([at-1,0,0,0,{tuning:code}]),undefined)
+    assert.ok(readScore([at,0,0,0,{tuning:code}]))
+  }
+  assert.equal(nextTuning(18000),undefined)
+  for(const code of [null,{},-1,1.2,20,'4',NaN])assert.equal(validTuning(code,1e7),false)
+})
+
+test('restored trips add up, switching cars preserves each choice, locked edits never persist',()=>{
+  const storage=new Map<string,string>()
+  Object.assign(globalThis,{window:new EventTarget(),localStorage:{getItem:(k:string)=>storage.get(k)??null,setItem:(k:string,v:string)=>storage.set(k,v)}})
+  writeSave('zp-stats',JSON.stringify([['a',3000,0,[],1],['b',600,0,[],1]]))
+  assert.ok(applyTuning(0,5))
+  assert.ok(!applyTuning(0,6))
+  assert.equal(loadTuning(0),5)
+  assert.equal(loadTuning(1),0)
+  assert.ok(applyTuning(1,8))
+  assert.equal(tuningOf(0),5)
+  assert.equal(loadTuning(1),8)
+  assert.equal(loadTuning(0,300),0)
+  assert.equal(loadTuning(0),5)
+  assert.ok(applyTuning(0,0))
+  assert.equal(loadTuning(0),0)
+})
+
+test('glass and rim finishes keep purchased geometry and cannot leak to another driver',()=>{
+  const car=new T.Group(),glass=new T.MeshStandardMaterial(),metal=new T.MeshStandardMaterial()
+  coat(glass,'glass')
+  const wheel=new T.Mesh(new T.BoxGeometry(),metal),pane=new T.Mesh(new T.BoxGeometry(),glass)
+  wheel.userData.rimSurface=true
+  const purchased=wheel.geometry
+  car.add(wheel,pane)
+  paintCar(car,undefined,'',undefined,19)
+  assert.notEqual(wheel.material,metal)
+  assert.notEqual(pane.material,glass)
+  assert.equal(factoryPaint(wheel.material),metal)
+  const peer=car.clone()
+  paintCar(peer)
+  assert.equal((peer.children[0] as T.Mesh).material,metal)
+  assert.equal((peer.children[1] as T.Mesh).material,glass)
+  assert.notEqual(pane.material,glass)
+  paintCar(car)
+  assert.equal(wheel.geometry,purchased)
+  assert.equal(pane.material,glass)
+})
+
+test('the cockpit follows a changed pane without clearing the glass on another car',async()=>{
+  const {playerGlass}=await import('../src/driverSeat.ts')
+  const car=new T.Group(),m=new T.MeshStandardMaterial()
+  m.name='Glass'
+  coat(m,'glass')
+  const glass=new T.Mesh(new T.BoxGeometry(1,.3,.02).translate(0,1,0),m)
+  glass.geometry.computeBoundingBox()
+  car.add(glass)
+  paintCar(car,undefined,'',undefined,1)
+  const panes=playerGlass(car)
+  const peer=car.clone()
+  paintCar(peer,undefined,'',undefined,3)
+  paintCar(car,undefined,'',undefined,3)
+  assert.equal(panes[0],glass)
+  glass.material.opacity=.03
+  assert.notEqual((peer.children[0] as T.Mesh).material.opacity,.03)
+  assert.notEqual(m.opacity,.03)
+})
+
+test('a VIP finish never bypasses tint time, expiry keeps the earned glass',async()=>{
+  const {own}=await import('../src/roleBadge.ts')
+  assert.equal(validTuning(20,99999),false)
+  assert.equal(validTuning(20,0,true),true)
+  assert.equal(validTuning(23,10799,true),false)
+  own.badge='vip.'+(Date.now()+60000)+'.'+'a'.repeat(86)
+  assert.ok(applyTuning(0,21))
+  assert.equal(tuningOf(0),21)
+  own.badge=''
+  assert.equal(tuningOf(0),1)
+  assert.equal(applyTuning(0,20),false)
+})

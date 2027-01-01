@@ -1,3 +1,6 @@
+import {tuningOf} from './carTuning.ts'
+import {carIndex} from './carChoice.ts'
+import {tunedMaterial} from './tuningFinish.ts'
 import {district} from './districtBadge.ts'
 import {longBody} from './bulk.ts'
 import {bikeLean,bikeModel} from './motorcycle.ts'
@@ -172,7 +175,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
   let wear=0
   // The player's selected street model shares its geometry with traffic.
   // Give just its plates a separate instance pool, once per model.
-  let custom=false
+  let custom=false,tuning=0
   const plates=new Map<T.InstancedMesh,T.InstancedMesh>()
   // Only changed colours, wear and matrices go to the GPU, sparing uploads per pool.
   const stage=(batch:T.InstancedMesh,m:T.Matrix4,color:T.Color)=>{
@@ -184,6 +187,23 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
         plates.set(batch,own)
       }
       batch=own
+    }
+    if(tuning&&batch.material instanceof T.MeshStandardMaterial&&(batch.userData.rimSurface||batch.material.userData.carPane)){
+      const material=tunedMaterial(batch.material,!!batch.userData.rimSurface,tuning)
+      if(material!==batch.material){
+        // Keep the single player's surface out of the traffic batch. Reuse
+        // its pool on subsequent edits, sharing immutable vertex buffers.
+        let own=plates.get(batch)
+        if(!own){
+          const g=new T.BufferGeometry()
+          g.setIndex(batch.geometry.index)
+          for(const [name,attr] of Object.entries(batch.geometry.attributes))g.setAttribute(name,attr)
+          own=pool(g,material,1,false,batch.receiveShadow)
+          plates.set(batch,own)
+        }
+        own.material=material
+        batch=own
+      }
     }
     const s=poolState.get(batch)!
     const i=batch.count++
@@ -411,11 +431,12 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       if(model===12)approach(model)
       const close=model===12?detailed[model]:null
       const draw=close??fleet[model]
+      tuning=body.selected?tuningOf(carIndex(player)):0
       custom=!!body.selected&&!!(plateDigits()||district())
       draw(pose,chosen===undefined?weathered(tint,paintOf(body.model,paint),wear):ownPaint.setHex(chosen),body.metres,0,
         driving?Math.tan(player.steer)/player.wheelbase:0,0,support.twist,blurAmount(speed),false,
         body.parked?hash(seed,paint+37):hash(paint,seed+37))
-      custom=false
+      custom=false;tuning=0
       wear=0
       if(model===12&&driving&&!hit)beacon(pose,model,clock,seed,Boolean(close))
       stamp(pose,0,.03,0,5.5,2.9,blob)

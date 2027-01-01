@@ -20,7 +20,7 @@ import {guestCabins,type Guest} from './cabinGuest.ts'
 // and transparent glass, so this adds what a chase camera never needed: a
 // furnished cabin, water on the windscreen and working wipers. Each model's set is
 // built the first time it is asked for and then kept.
-type Fit={steel?:ReturnType<typeof paintedSteel>;children?:number;cut:{mesh:T.Mesh;outside:T.BufferGeometry;inside:T.BufferGeometry}[];parts?:ReturnType<typeof dashParts>;dash?:Dash;panes:T.Material[];screen:ReturnType<typeof windscreen>;hidden:T.Object3D[]}
+type Fit={steel?:ReturnType<typeof paintedSteel>;children?:number;cut:{mesh:T.Mesh;outside:T.BufferGeometry;inside:T.BufferGeometry}[];parts?:ReturnType<typeof dashParts>;dash?:Dash;panes:ReturnType<typeof playerGlass>;screen:ReturnType<typeof windscreen>;hidden:T.Object3D[]}
 const lens=71
 // Drivers hold their head up against body roll. The cabin leans around a view
 // that keeps most of its horizon, on top of the slope of the road itself.
@@ -90,7 +90,7 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
     set.screen.glass.visible=inside
     for(const o of set.hidden)o.visible=!inside&&(occupied||o.name!=='Seated driver')
     // The tint that hides the cabin from the street would dim it from within.
-    for(const m of set.panes)m.opacity=inside?.03:paneTint
+    for(const mesh of set.panes)mesh.material.opacity=inside?.03:paneTint
   }
   // Call after the garage has posed the car and before the sky follows the
   // camera: an eye taken from last frame's pose would swim inside the cabin.

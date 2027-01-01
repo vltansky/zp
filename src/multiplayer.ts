@@ -1,3 +1,5 @@
+import {tuningOf} from './carTuning.ts'
+import {carIndex} from './carChoice.ts'
 import {voiceChat} from './voiceChat.ts'
 import {countdown,launchStand,type Fireworks} from './newYear/showPlan.ts'
 import {tr} from './i18n.ts'
@@ -102,7 +104,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   // Whether this relay checks badges, the pass it has from us, and whether it lets admins act.
   let badges=false,passed='',moderated=false
   // Whether this relay shares scores, the last one sent and when to look again.
-  let styled=false,scored=false,told='',tellAt=0
+  let lastTuning=0,styled=false,scored=false,told='',tellAt=0
   let roomId:string|undefined,fireworks=false
   let fastRetryAt=0
   let socket:WebSocket|undefined,self='',retry=0,attempt=0,ack=0,request=0,waiting=0
@@ -862,10 +864,14 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         passed=own.badge
         post(socket,JSON.stringify({type:'badge',badge:own.badge}))
       }
+      const car=ui.player
+      const tuning=car.borrowed&&!car.borrowed.selected?0:tuningOf(carIndex(car))
+      // Changing car must clear the previous finish on the next score batch.
+      if(tuning!==lastTuning){lastTuning=tuning;tellAt=0}
       // Others see minutes, so once a minute is enough.
       if(scored&&now>=tellAt&&socket&&ready(performance.now())){
         tellAt=now+60000
-        const raw=JSON.stringify({type:'score',score:ownScore(styled)})
+        const raw=JSON.stringify({type:'score',score:ownScore(styled,tuning)})
         if(raw!==told)post(socket,raw)
         told=raw
       }

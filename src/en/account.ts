@@ -24,7 +24,6 @@ export default {
   'Вознесенка':'Voznesenka',
   'Значок і наліпка району':'District badge and sticker',
   'Без району':'No district',
-  'Не збережено':'Could not save',
   'Показувати номер іншим гравцям':'Show plate to other players',
   'Пофарбувати':'Apply paint',
   'На авто':'Applied',

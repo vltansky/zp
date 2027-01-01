@@ -33,7 +33,7 @@ const metals={value:[0xa9adb0,0x4a4d52,0x5d84a3,0x1f2f4a].map(n=>new T.Vector3(.
 export function coat(m:T.MeshStandardMaterial,kind:Coat,enamel?:readonly [number,number,number]){
   finishes.set(m,kind)
   if(enamel)m.userData.enamel=[...enamel]
-  if(kind==='glass'||kind==='glazing')panes.add(m)
+  if(kind==='glass'||kind==='glazing'){panes.add(m);m.userData.carPane=true}
   // Standard materials skip three's clearcoat lobe unless asked. It adds a
   // sharp, shadowed sun glint over the broad base highlight.
   m.defines={...m.defines,USE_CLEARCOAT:''}
@@ -549,6 +549,7 @@ export function fitFinish(car:T.Group){
     for(let node:T.Object3D|null=mesh;node&&node!==car;node=node.parent)if(node.name.startsWith('Wheel'))pivot=node
     const materials=([] as T.Material[]).concat(mesh.material)
     if(!pivot){for(const m of materials)body.add(m);continue}
+    mesh.userData.rimSurface=true
     if(!hubs.has(pivot)){
       hubs.set(pivot,pivot.getWorldPosition(new T.Vector3()))
       const box=new T.Box3().setFromObject(pivot)

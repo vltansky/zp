@@ -1,3 +1,5 @@
+import {sample,tuningPreview} from './tuningPreview.ts'
+import {tuningPanel} from './tuningPanel.ts'
 import {lockedPaint,markPaint,previewPaint} from './paintPreview.ts'
 import {configurePlayerAccount,openPlayerAccount,prepareHostedSignIn,loginOffer,rememberProvider,wixSocialUrl} from './accountEntry.ts'
 import type {Tell} from './carStage.ts'
@@ -25,6 +27,8 @@ import {savedSpawnChoice,saveSpawnChoice,type SpawnChoice} from './spawnChoice.t
 import {savedVisit,type Visit} from './lastVisit.ts'
 import type {Hit} from './addressSearch.ts'
 import type {Place,Point} from './types.ts'
+
+tuningPreview.load=()=>import('./carStage.ts')
 
 // The start lobby: pick a place, then a car and its colour, while the city loads
 // behind the pictures. Nothing here needs Three.js, so it answers at once. The
@@ -494,7 +498,7 @@ export function openLobby(tips:()=>void):Lobby{
     const canvas=element(stage,'canvas')
     const turn=element(stage,'p','hint',tr('Покрутіть'))
     canvas.addEventListener('pointerdown',()=>turn.remove(),{once:true})
-    let live:{show:(model:number|Ride,hex?:number)=>void;stop:()=>void}|undefined,left=false
+    let live:{show:(model:number|Ride,hex?:number,tuning?:number)=>void;stop:()=>void}|undefined,left=false
     const seen=(m:Tell)=>{
       if(m.type==='shown')stage.classList.toggle('live',m.model===(ride??car))
       else{
@@ -502,10 +506,10 @@ export function openLobby(tips:()=>void):Lobby{
         if(m.model===-1){live?.stop();live=undefined;turn.remove()}
       }
     }
-    void import('./carStage.ts').then(({carStage})=>{
+    void tuningPreview.load!().then(({carStage})=>{
       if(left)return
       live=carStage(canvas,seen)
-      if(live)live.show(ride??car,hex())
+      if(live)live.show(ride??car,hex(),draft)
       else turn.remove()
     }).catch(()=>turn.remove())
     const hex=()=>ride?undefined:colours[(preview||colour)-1]?.hex??(car>6?factory[car][1]:undefined)
@@ -529,6 +533,24 @@ export function openLobby(tips:()=>void):Lobby{
       if(n)b.style.setProperty('--paint','#'+colours[n-1].hex.toString(16).padStart(6,'0'))
       return b
     })
+    const sketch=element(stage,'canvas','tuneSketch')
+    sketch.width=360;sketch.height=128
+    let draft=0
+    const tune=tuningPanel(code=>{
+      draft=code
+      const fallback=!ride&&!tune.root.hidden
+      stage.classList.toggle('tuneFallback',fallback)
+      if(fallback)sample(sketch,hex()??factory[car][1],code)
+      if(!ride)live?.show(car,hex(),code)
+    })
+    const change=button(card,'tuneTab',tr('Тюнінг'),()=>{
+      tune.root.hidden=!tune.root.hidden
+      swatches.hidden=!tune.root.hidden
+      change.textContent=tune.root.hidden?tr('Тюнінг'):tr('Фарба')
+      tune.refresh(car)
+    })
+    tune.root.hidden=true
+    card.append(tune.root)
     const nickLabel=element(card,'label','',tr('Нік у грі')),nick=element(nickLabel,'input')
     nick.maxLength=20;nick.placeholder=tr('Гість');nick.autocomplete='off';nick.value=savedNick()
     nickTerms(nick)
@@ -593,7 +615,7 @@ export function openLobby(tips:()=>void):Lobby{
     meter.observe(loading,{attributeFilter:['data-ready']})
     tell()
     const watching=new AbortController()
-    watchVip(lock,watching.signal)
+    watchVip(()=>{lock();if(!ride)tune.refresh(car)},watching.signal)
     function lock(){
       const blocked=shut()
       go.ariaDisabled=String(blocked&&!hostedAccounts)
@@ -610,10 +632,16 @@ export function openLobby(tips:()=>void):Lobby{
       stage.classList.remove('live')
       const kind=ride??car,other=rides.find(r=>r.id===ride)
       poster.src=ride?shot(ride):picture('cars/'+car+'-'+(preview||colour))
-      live?.show(kind,hex())
+      change.hidden=!!ride
+      if(ride){
+        stage.classList.remove('tuneFallback')
+        tune.root.hidden=true
+        change.textContent=tr('Тюнінг')
+        live?.show(kind,hex())
+      }else tune.refresh(car)
       name.textContent=other?.name??cars[car][1]
       about.textContent=preview?lockedPaint(preview,elapsed):other?.note??driveNote(car)
-      swatches.hidden=!!ride
+      swatches.hidden=!!ride||!tune.root.hidden
       kinds.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===group)))
       const at=kindsOf(group).indexOf(kind)
       thumbs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===at)))
