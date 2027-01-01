@@ -1,3 +1,6 @@
+import {voiceControls} from './voiceControls.ts'
+import {voiceStats} from './voiceStats.ts'
+import {telemetry} from './telemetry.ts'
 import {Quaternion,Vector3,type Camera} from 'three'
 import {tr} from './i18n.ts'
 import {sound} from './radio.ts'
@@ -44,45 +47,79 @@ function capture(rate:number,size:number){
   registerProcessor('city-mic',Microphone)
 }
 
-export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,allows:(name:string)=>boolean){
-  const bar=document.querySelector(ui.touch?'.phoneChatRow':'.cityBar')!
-  const listen=document.createElement('button'),mic=document.createElement('button')
-  listen.textContent=tr('Голос · 100 м')
-  listen.hidden=mic.hidden=true
-  listen.className=mic.className='cityVoice'
-  bar.append(listen,mic)
+export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blocked:Set<string>,
+  display:(name:string)=>string,speaking:(name:string,on:boolean)=>void,report:(name:string)=>boolean){
   let socket:WebSocket|undefined,audio:AudioContext|undefined,stream:MediaStream|undefined
+  let room:string|undefined,v2=false,subscribed=false,invited=false,watching=false,clock=0
+  let preference:string|null=null
+  try{preference=localStorage.getItem('zp-listen')}catch{/* Session only. */}
+  const stats=telemetry&&voiceStats(telemetry.voice)
+  const muted=new Set<string>()
+  const controls=voiceControls(ui.touch,display,muted,(name,flag)=>{
+    if(flag&&!report(name))return ui.toast(tr('Немає зв’язку'))
+    if(flag||!muted.has(name)){
+      muted.add(name)
+      drop(name)
+      if(stats)stats.data[flag?'reports':'mutes']++
+      ui.toast(display(name)+(flag?tr(' · скаргу надіслано, голос вимкнено'):tr(' · голос вимкнено')))
+    }else muted.delete(name)
+    syncMute(name)
+  })
+  function send(raw:string){
+    if(socket?.readyState===WebSocket.OPEN)socket.send(raw)
+  }
+  function syncMute(name:string){
+    if(v2)send('voice:'+(muted.has(name)||blocked.has(name)?'mute:':'unmute:')+name.slice('Гість '.length))
+  }
+  function remember(choice:string){
+    preference=choice
+    try{localStorage.setItem('zp-listen',choice)}catch{/* Session only. */}
+  }
   let input:MediaStreamAudioSourceNode|undefined,node:AudioWorkletNode|undefined
   let timer=0,request=0,waiting=false,loaded=false
   const sources=new Map<string,{pan:PannerNode,gain:GainNode,end:number}>()
   const direction=new Vector3(),rotation=new Quaternion()
   function position(name:string){
     const b=bodies.get(name)
-    return b&&!b.away&&allows(name)&&!sound.muted&&!ui.paused&&voiceGain(voiceDistance(ui.player,b))>0?b:undefined
+    return b&&!b.away&&!blocked.has(name)&&!muted.has(name)&&!sound.muted&&!ui.paused&&voiceGain(voiceDistance(ui.player,b))>0?b:undefined
+  }
+  function drop(name:string){
+    const source=sources.get(name)
+    if(!source)return
+    source.gain.disconnect()
+    source.pan.disconnect()
+    sources.delete(name)
+    speaking(name,false)
   }
   function update(){
     if(!audio)return
     camera.getWorldQuaternion(rotation).invert()
     const time=audio.currentTime
+    let closest:string|undefined,distance=Infinity
     for(const [name,source] of sources){
       const b=position(name)
       if(!b||source.end<time-.25){
-        source.gain.disconnect()
-        source.pan.disconnect()
-        sources.delete(name)
+        drop(name)
         continue
       }
       const p=ui.player
       direction.set(b.x-p.x,b.y-p.y,b.z-p.z).applyQuaternion(rotation)
+      const metres=direction.length()
+      if(metres<distance){closest=name;distance=metres}
+      controls.heard(name,performance.now())
+      speaking(name,true)
       const {pan,gain}=source
       gain.gain.setTargetAtTime(voiceGain(direction.length()),time,.015)
       pan.positionX.setTargetAtTime(direction.x,time,.015)
       pan.positionY.setTargetAtTime(direction.y,time,.015)
       pan.positionZ.setTargetAtTime(direction.z,time,.015)
     }
+    controls.active(closest,distance,performance.now())
+    if(!sources.size){clearInterval(timer);timer=0}
   }
   function play(packet:ArrayBuffer){
-    if(!audio||audio.state!=='running'||packet.byteLength!==4+voiceSamples*2)return
+    if(!subscribed||!audio||audio.state!=='running'||packet.byteLength!==4+voiceSamples*2)return
+    if(stats)stats.data.received++
     const name='Гість '+new DataView(packet).getUint32(0)
     if(!position(name))return
     const now=audio.currentTime
@@ -93,6 +130,7 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,all
       pan.connect(gain).connect(audio.destination)
       sources.set(name,source={pan,gain,end:now})
       update()
+      if(!timer)timer=window.setInterval(update,75)
     }
     if(source.end>now+.24)return
     const samples=new Int16Array(packet,4),buffer=audio.createBuffer(1,voiceSamples,voiceRate)
@@ -103,16 +141,14 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,all
     chunk.connect(source.pan)
     const start=source.end<=now?now+.075:source.end
     chunk.start(start)
+    stats?.frame('played',performance.now())
     source.end=start+buffer.duration
   }
   function render(){
-    listen.hidden=!socket
-    listen.setAttribute('aria-pressed',String(!!audio))
-    mic.hidden=!audio
-    mic.textContent=waiting?tr('Скасувати'):stream?tr('Мікрофон увімкнено'):tr('Увімкнути мікрофон')
-    mic.setAttribute('aria-pressed',String(!!stream))
+    controls.render(!!socket,subscribed,waiting,!!node)
   }
   function mute(){
+    if(node&&v2)send('voice:quiet')
     request++
     waiting=false
     stream?.getTracks().forEach(track=>track.stop())
@@ -127,37 +163,66 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,all
   function stop(){
     mute()
     clearInterval(timer)
-    sources.clear()
-    if(audio&&socket?.readyState===WebSocket.OPEN)socket.send('voice:off')
+    timer=0
+    for(const name of sources.keys())drop(name)
+    if(subscribed||watching)send('voice:off')
+    subscribed=watching=false
     void audio?.close()
     audio=undefined
     loaded=false
     render()
+    stats?.resetWindow()
   }
-  listen.onclick=async()=>{
-    if(audio)return stop()
-    if(!socket)return
-    const current=socket
+  function disable(){
+    remember('off')
+    if(stats)stats.data.off=1
+    stop()
+  }
+  function subscribe(context:AudioContext,entry:string){
+    if(context!==audio||subscribed||context.state!=='running'||document.hidden)return
+    subscribed=true
+    watching=false
+    controls.hideHint()
+    send('voice:on')
+    if(entry==='listen'||entry==='hint')remember('on')
+    if(stats)stats.data.entry||=entry
+    render()
+  }
+  function start(entry:string){
+    if(!socket||document.hidden)return
+    controls.hideHint()
     try{
-      const context=audio=new AudioContext()
-      await context.resume()
-      if(context!==audio)return
-      current.send('voice:on')
-      timer=window.setInterval(update,50)
-      render()
+      const context=audio??=new AudioContext()
+      const resume=()=>subscribe(context,entry)
+      context.onstatechange=()=>{
+        if(context!==audio)return
+        if(context.state==='running')resume()
+        else if(subscribed)stop()
+      }
+      if(context.state==='running')resume()
+      else void context.resume().then(resume,()=>{if(context===audio)stop()})
+      return context
     }catch{
-      if(socket===current){stop();ui.toast(tr('Голосовий чат недоступний'))}
+      if(stats)stats.data.failure='audio'
+      stop()
+      ui.toast(tr('Голосовий чат недоступний'))
     }
   }
-  mic.onclick=async()=>{
+  controls.listen.onclick=()=>{if(subscribed)disable();else start('listen')}
+  controls.dismiss.onclick=disable
+  controls.join.onclick=()=>{start('hint')}
+  controls.mic.onclick=async()=>{
     if(waiting||stream)return mute()
-    if(!audio)return
-    const id=++request,context=audio
+    const context=start('talk')
+    if(!context)return
+    if(stats)stats.data.attempt=1
+    const id=++request
     waiting=true
     render()
     try{
       const media=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}})
       if(request!==id)return media.getTracks().forEach(track=>track.stop())
+      if(stats)stats.data.granted=1
       stream=media
       media.getAudioTracks()[0].onended=()=>{if(id===request)mute()}
       if(!loaded){
@@ -169,24 +234,88 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,all
       }
       node=new AudioWorkletNode(context,'city-mic',{numberOfOutputs:0,channelCount:1,channelCountMode:'explicit'})
       node.onprocessorerror=()=>{
-        if(id===request){mute();ui.toast(tr('Голосовий чат недоступний'))}
+        if(id===request){if(stats)stats.data.failure='capture';mute();ui.toast(tr('Голосовий чат недоступний'))}
       }
       node.port.onmessage=({data})=>{
-        if(id===request&&!ui.paused&&!document.hidden&&socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<4096)socket.send(data)
+        if(id!==request||!subscribed||ui.paused||document.hidden||socket?.readyState!==WebSocket.OPEN||socket.bufferedAmount>=4096)return
+        socket.send(data)
+        stats?.frame('sent',performance.now())
       }
       input=context.createMediaStreamSource(media)
       input.connect(node)
       waiting=false
+      if(stats)stats.data.ready=1
       render()
-    }catch{
+      ui.toast(tr('Мікрофон увімкнено · до 100 м'))
+    }catch(error){
+      if(stats&&id===request){
+        const reason=error instanceof DOMException?error.name:''
+        stats.data.failure=reason==='NotAllowedError'?'denied':reason==='NotFoundError'?'missing':reason==='NotReadableError'?'busy':'capture'
+      }
       if(id===request){mute();ui.toast(tr('Не вдалося ввімкнути мікрофон. Перевірте дозвіл браузера.'))}
     }
   }
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
-  window.addEventListener('pagehide',stop)
-  return {play,mute,connect(ws?:WebSocket){
+  const visible=()=>!document.hidden&&!ui.paused&&!document.body.dataset.lesson&&
+    !document.querySelector('dialog[open],#cityChat.writing,#loading')&&
+    (controls.listen.checkVisibility?.({visibilityProperty:true,opacityProperty:true})??true)
+  function tick(){
+    if(!socket||document.hidden)return
+    if(v2&&!ui.paused&&stats){
+      const data=stats.data
+      data.seconds++
+      for(const b of bodies.values())if(!b.away&&voiceGain(voiceDistance(ui.player,b))>0){data.near_s++;break}
+      if(!data.shown&&visible())data.shown=1
+      if(data.seconds%60===0)stats.flush()
+    }
+    if(!sources.size&&subscribed)controls.active(undefined,0,performance.now())
+    if(v2&&!subscribed&&!preference&&!watching&&!invited&&!sound.muted&&visible()){
+      send('voice:watch')
+      watching=true
+    }
+  }
+  function signal(type:string){
+    if(!v2)return false
+    if(type==='voice-ready'){
+      if(stats&&subscribed)stats.data.listening=1
+    }else if(type==='voice-forwarded'){
+      if(stats)stats.data.forwarded=1
+    }else if(type==='voice-near'){
+      watching=false
+      if(!invited&&!preference&&!audio&&!sound.muted&&visible()){
+        invited=true
+        controls.showHint()
+        if(stats)stats.data.hint=1
+      }
+    }else return false
+    return true
+  }
+  function restore(){
+    if(socket&&preference==='on'&&!audio&&!document.hidden&&!sound.muted)start('saved')
+  }
+  function hide(){
+    if(v2&&stats&&(stats.data.seconds||stats.data.attempt))stats.flush()
     stop()
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)hide();else restore()})
+  window.addEventListener('pagehide',()=>{if(!document.hidden)hide()})
+  window.addEventListener('blur',()=>{if(stream)mute()})
+  document.addEventListener('pointerdown',e=>{
+    if(e.isTrusted&&audio?.state==='suspended'&&preference==='on'&&!controls.listen.contains(e.target as Node))start('saved')
+  },true)
+  return {play,mute,signal,syncMute,connect(ws?:WebSocket,advanced=false,id?:string){
+    if(socket)hide()
+    clearInterval(clock)
     socket=typeof AudioContext==='function'?ws:undefined
+    v2=!!socket&&advanced
+    if(socket){
+      if(!id||id!==room)muted.clear()
+      room=id
+      if(v2){
+        for(const name of new Set([...muted,...blocked]))syncMute(name)
+      }
+      clock=window.setInterval(tick,1000)
+      restore()
+    }
     render()
   }}
 }

@@ -436,6 +436,7 @@ function connect(){
       format:'original'|'post'|'story'|'reel',surface:'gallery'|'card'|'telegram'|'instagram',link:'photo'|'published'|'none'='none')=>
       send('zp_photo_share',{action,format,surface,link}),
     idle:(action:'ask'|'away'|'back'|'leave'|'return')=>send('zp_idle',{action}),
+    voice:(data:Record<string,string|number>)=>send('zp_voice',data),
     confirmed:()=>send('zp_chat_confirmed',{sequence:++message}),lag,ping:check,pong,connection,
     loading:stage,street:loading.street,boot:loading.boot,holding:loading.holding,used:usage.used,mission:missionMeter(send),
     killed:(stage:string,seconds:number,sure:boolean,low:boolean)=>send('zp_killed',{stage,seconds,sure:Number(sure),graphics:low?'low':'normal'}),

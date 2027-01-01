@@ -40,6 +40,7 @@ test('only opted-in nearby players hear live audio, with identity assigned by th
   assert.equal(received.length,1)
 })
 
+import {voiceStats} from '../src/voiceStats.ts'
 
 test('a nearby cue requires sustained speech, opt-in and fresh poses, and carries no audio or identity',t=>{
   t.mock.timers.enable({apis:['Date'],now:10000})
@@ -98,6 +99,18 @@ test('four nearest speakers keep complete packets, a block frees a slot and sele
   room.receive(watch,'voice:unmute:2')
   assert.deepEqual(round(),[1,2,3,5])
 })
+
+test('two-way activity requires nine frames in each direction in the same 30 second window',()=>{
+  const records:unknown[]=[]
+  const stats=voiceStats(data=>records.push(data))
+  for(let i=0;i<9;i++)stats.frame('sent',i*60)
+  for(let i=0;i<9;i++)stats.frame('played',31000+i*60)
+  assert.equal(stats.data.exchange,0)
+  for(let i=0;i<9;i++)stats.frame('sent',32000+i*60)
+  stats.flush()
+  assert.deepEqual(records,[{...stats.data,exchange:1,checkpoint:1}])
+})
+
 import {queries,voiceSummary} from './telemetrySql.mjs'
 import {decode,slot} from '../src/telemetryWire.ts'
 
