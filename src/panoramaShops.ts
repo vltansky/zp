@@ -115,6 +115,8 @@ export const panoramaPins=new Map<number,ShopPin>([
   [617815966,['Сільпо',8,0x25428f,{building:51014118,from:1,to:0,at:136},'supermarket']],
   [7812964860,['Брусничка',11.7,0x437936,{building:6630257,from:5,to:4,at:6.9},'supermarket']],
   [3868914967,['Брусничка',9,0xf4efe4,{building:424071849,from:0,to:3,at:24.9},'supermarket',0xa52332]],
+  // Зайцева, 24. The later toy shop pin projects into the blue АТБ bay beside Буклет.
+  [9163160915,['АТБ',6.2,0x204981,{building:105331197,from:3,to:2,at:65.5},'supermarket']],
   [11093489899,['АТБ',8.3,0x204981,{building:5674894,from:5,to:4,at:21.7},'supermarket']],
   [4384886140,['Стоматологія',3.7,0x28488c,{building:164033452,from:4,to:5,at:19.35},'dentist']],
   [4384886142,['Лотос',12.6,0x2f8a4e,{building:164033423,from:3,to:2,at:17.2},'chemist']],
