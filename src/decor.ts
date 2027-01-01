@@ -98,7 +98,8 @@ export function decor(ui:Host,w:World,p:Visitor,site:Site){
   const $=<E extends HTMLElement>(q:string)=>card.querySelector<E>(q)!
   const status=$('p'),place=$<HTMLButtonElement>('.place'),word=$('.place span')
 
-  const ready=()=>!p.drive&&!p.trip&&!p.room&&!ui.paused&&!site.busy()
+  const chooser=document.getElementById('chooser')
+  const ready=()=>chooser?.hidden!==false&&!p.drive&&!p.trip&&!p.room&&!ui.paused&&!site.busy()
   function choose(next?:DecorKind){
     kind=next;last='';stale=true
     card.hidden=!next
