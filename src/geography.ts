@@ -64,6 +64,7 @@ import {withChumachenka} from './places/scenery/chumachenka.ts'
 import {withCityMallParking} from './places/scenery/cityMallParking.ts'
 import {withMyru} from './places/scenery/myruPlan.ts'
 import {withPravdyYards} from './places/scenery/pravdyYards.ts'
+import {withPravoberezhnyiMarket} from './places/scenery/pravoberezhnyiMarket.ts'
 import {withVinter} from './places/scenery/vinterPlan.ts'
 import {withMarketYard} from './places/scenery/marketYard.ts'
 import {withEmbankment} from './places/shore/plan.ts'
@@ -356,6 +357,7 @@ export class World {
     city=withAvanhardSquare(city)
     city=withSymchycha57(city)
     city=withZaitsevaAtb(city)
+    city=withPravoberezhnyiMarket(city)
     city=withZaitsevaRow(city)
     const buildings=resolvedOutlines(city.buildings).map(b=>courtyardDoors(lobanovKindergarten(b)))
     for(const forecourt of forecourts){
