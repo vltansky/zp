@@ -62,7 +62,7 @@ const zelinskoho:Area={type:'pedestrian',use:'forecourt',surface:'paving_stones'
 
 export function withPanoramaCorners(city:City):City{
   if(city.buildings.some(b=>b.id===domovychokId))return city
-  city=station(city)
+  city=lakhti(station(city))
   const details:MapDetail[]=[]
   if(city.buildings.some(b=>b.id===47497173)){
     city={...city,buildings:city.buildings.map(b=>tones.has(b.id)?{...b,colour:tones.get(b.id)}:b)}
@@ -91,4 +91,24 @@ export function withPanoramaCorners(city:City):City{
     areas:beside?[...city.areas,{type:'pedestrian',use:'forecourt',surface:'asphalt',
       p:[pavilionPoint(-6.5,-4),pavilionPoint(6.5,-4),pavilionPoint(6.5,12),pavilionPoint(-6.5,12)]}]:city.areas,
     details:[...city.details??[],...details]}
+}
+
+// Sobornyi 146 and 146-А share one outline in the source. Preserve indices
+// 3–9 for the apartment entrances, bank fronts and the Lancelot terrace.
+function lakhti(city:City):City{
+  const tower=city.buildings.find(b=>b.id===1498754240)
+  if(!tower||tower.p.length!==11||tower.levels!==9||tower.p[0][0]>3950)return city
+  const p=tower.p,t=p.slice()
+  t[0]=[3959.95,2367.61]
+  t[1]=[3969.38,2359.9]
+  t[2]=[3973.91,2365.38]
+  t[10]=[3966.98,2376.17]
+  const mall:Building={id:-tower.id,type:'commercial',levels:2,height:9.1,roof:'flat',
+    p:[p[0],p[1],p[2],p[3],t[2],t[1],t[0],t[10],p[9],p[10]]}
+  const buildings=city.buildings.slice()
+  buildings[buildings.indexOf(tower)]={...tower,p:t}
+  buildings.push(mall)
+  const apron:Area={id:mall.id,type:'pedestrian',use:'forecourt',surface:'paving_stones',
+    p:[p[10],p[0],p[1],[3976.78,2334.63],[3936.82,2367.08],[3959.32,2395.99]]}
+  return {...city,buildings,areas:[...city.areas,apron]}
 }
