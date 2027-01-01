@@ -7,7 +7,7 @@ import {outward,ringAt,rings,spot,step} from './plan.ts'
 import {safeUrl,travelUrl} from './protocol.ts'
 import {water} from './water.ts'
 
-interface Panel {player:Player;paused:boolean;talk?:{readonly offer:string|undefined;use():void};toast(text:string,ms?:number):void;release():void}
+interface Panel {player:Player;paused:boolean;talk?:{readonly offer:string|undefined;readonly card?:{note:string;title:string;go:string};use():void};toast(text:string,ms?:number):void;release():void}
 
 const stand=spot(rings[entry],step)
 /** Where a visitor from another town starts, facing away from the ring. */
@@ -55,6 +55,7 @@ export function townPortals(ui:Panel,calm:boolean,busy:()=>boolean){
   // The same key talks to people in the street. The portal has none beside it.
   ui.talk={
     get offer(){const ring=near();return ring<0?talk?.offer:label(ring)},
+    get card(){return near()<0?talk?.card:undefined},
     use(){const ring=near();if(ring<0)talk?.use();else enter(ring)}
   }
   return {

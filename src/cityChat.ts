@@ -1,4 +1,5 @@
 import {tr} from './i18n.ts'
+import {icon} from './controlIcons.ts'
 import type {Controls} from './control.ts'
 import type {Role} from './roleBadge.ts'
 import {markRole,type Hud} from './cityHud.ts'
@@ -20,14 +21,20 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     <button>${tr('Надіслати')}</button><button type="button" id="cancelChat">Esc</button></form>
     <output></output>`
   document.getElementById('ui')!.append(panel)
-  // Phones: a «Чат» button and the online count under the minimap, with at most
-  // two fresh messages below them. The feed never takes touches.
+  // The chat button and the online count stand first in the corner bar. A phone
+  // shows at most two fresh messages under the minimap, and they never take touches.
   const dock=document.createElement('div')
   dock.id='phoneChat'
   dock.hidden=true
-  dock.innerHTML=`<div class="phoneChatRow"><button type="button" id="phoneChatBtn" aria-label="${tr('Чат')}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4v-4a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z M8 9h8 M8 13h5"/></svg><span>${tr('Чат')}</span></button><button type="button" id="phoneOnline" aria-haspopup="true" aria-expanded="false"><i></i><b></b><span>${tr('онлайн')}</span></button><button type="button" id="phoneModerate" hidden>${tr('Гравці')}</button></div><div id="phoneFeed" aria-hidden="true"></div>`
+  dock.innerHTML=`<div class="phoneChatRow"><button type="button" id="phoneModerate" hidden>${tr('Гравці')}</button></div><div id="phoneFeed" aria-hidden="true"></div>`
   if(ui.touch)document.getElementById('ui')!.append(dock)
-  const phoneBtn=dock.querySelector<HTMLButtonElement>('#phoneChatBtn')!,phoneOnline=dock.querySelector<HTMLButtonElement>('#phoneOnline')!
+  const barChat=document.createElement('button'),barRoom=document.createElement('button')
+  barChat.id='barChat';barChat.hidden=true;barChat.title=tr('Чат');barChat.setAttribute('aria-label',tr('Чат'))
+  barChat.innerHTML=icon('chat')+'<kbd>T</kbd>'
+  barRoom.id='barRoom';barRoom.hidden=true;barRoom.setAttribute('aria-haspopup','true');barRoom.setAttribute('aria-expanded','false')
+  barRoom.innerHTML='<i></i><b></b><kbd>Tab</kbd>'
+  const bar=document.getElementById('bar')
+  bar?.prepend(barChat,barRoom)
   const feed=dock.querySelector<HTMLElement>('#phoneFeed')!
   const quick=panel.querySelector<HTMLElement>('#quickChat')!
   const form=panel.querySelector('form')!,input=panel.querySelector('input')!,notice=panel.querySelector('output')!
@@ -115,7 +122,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   }
   // A clicked button keeps the focus, and the handbrake (Space) would press it
   // again and take the player out of the city. Keyboard presses have no detail.
-  dock.addEventListener('click',e=>{
+  for(const row of [dock,bar])row?.addEventListener('click',e=>{
     const pressed=(e.target as Element).closest('button')
     if(e.detail&&pressed===document.activeElement)pressed?.blur()
   })
@@ -161,13 +168,13 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   function showRoom(show:boolean){
     if(show)ui.showRoom?.()
     else room().hidden=true
-    phoneOnline.setAttribute('aria-expanded',String(show))
+    barRoom.setAttribute('aria-expanded',String(show))
   }
-  phoneBtn.onclick=()=>{showRoom(false);open()}
-  phoneOnline.onclick=()=>showRoom(room().hasAttribute("hidden"))
+  barChat.onclick=()=>{showRoom(false);open()}
+  barRoom.onclick=()=>showRoom(room().hasAttribute("hidden"))
   // A tap anywhere else puts the player list away.
   window.addEventListener('pointerdown',e=>{
-    if(!room().hidden&&!room().contains(e.target as Node)&&!phoneOnline.contains(e.target as Node))showRoom(false)
+    if(!room().hidden&&!room().contains(e.target as Node)&&!barRoom.contains(e.target as Node))showRoom(false)
   },true)
   function peek(name:string,label:string,text:string,known:readonly Person[]){
     if(!ui.touch||silent)return
@@ -401,9 +408,13 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
       status.querySelector('b')!.textContent=view.status
       status.querySelector('small')!.textContent=view.name
       status.title=view.name?tr('Ви: ')+view.name:''
-      phoneOnline.querySelector('b')!.textContent=String(ui.roomSize||'')
-      phoneOnline.dataset.tone=view.tone
-      phoneOnline.setAttribute('aria-label',view.status)
+      // The number alone while there is company, otherwise the reason there is none.
+      barRoom.querySelector('b')!.textContent=onlineNow?String(ui.roomSize||1):ui.touch?'':view.status
+      barRoom.dataset.tone=view.tone
+      barRoom.title=view.status
+      barRoom.setAttribute('aria-label',view.status)
+      barChat.hidden=!onlineNow
+      barRoom.hidden=ui.touch&&!onlineNow
       dock.hidden=!online
       button('connection').textContent=view.action
       button('connection').title=view.action===tr('У соло')?tr('Вийти зі спільного міста й грати самому'):

@@ -39,7 +39,7 @@ interface Panel{
   race?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string;wait?:boolean})=>void
   begin?:(route:{id:string;to:Point;drive:boolean;title:string})=>void
   mapFinds?:(id?:string)=>void
-  talk?:{readonly offer:string|undefined;use():void}
+  talk?:{readonly offer:string|undefined;readonly card?:{note:string;title:string;go:string};use():void}
   openFinds?:()=>void
   toast(s:string,ms?:number):void
   invite?:(p:Point)=>void
@@ -74,7 +74,7 @@ export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:bool
   const p=ui.player,book=diary(()=>playerStore),find=finder(discoveries),talk=ui.talk
   let taken=new Set(found())
   const total=pages.length,known=(id:string)=>book.has(id)||taken.has(id),count=()=>pages.filter(d=>known(d.id)).length
-  let hints=true,since=0,card=0,ask=0,shooting=false,sights:Sight[]=[]
+  let hints=true,since=0,card=0,merged=-1e9,ask=0,shooting=false,sights:Sight[]=[]
   try{hints=localStorage.getItem(hintsKey)!=='0'}catch{/* This visit only. */}
   const sheet=document.createElement('style')
   sheet.textContent=style
@@ -202,6 +202,15 @@ export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:bool
       const d=near()
       return d&&tr('Історія місця · ')+d.title
     },
+    // The prompt and the notice of a new place are one card while the player stands there.
+    get card(){
+      if(talk?.offer)return talk.card
+      const d=near()
+      if(!d)return
+      const fresh=card>0&&chip.dataset.id===d.id
+      if(fresh)merged=performance.now()
+      return {note:fresh?tr('Нове місце')+' · '+count()+tr(' з ')+total:tr('Історія місця'),title:d.title,go:tr('Історія')}
+    },
     use(){
       const d=talk?.offer?undefined:near()
       if(d)story(d)
@@ -292,7 +301,8 @@ export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:bool
       const held=busy()||document.body.classList.contains('learning')
       if(held){find.leave();ask=0;card=0}
       card=Math.max(0,card-dt)
-      if(chip.hidden!==!card)chip.hidden=!card
+      const away=!card||performance.now()-merged<400
+      if(chip.hidden!==away)chip.hidden=away
       since+=dt
       if(since<every)return
       const step=since

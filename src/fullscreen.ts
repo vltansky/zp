@@ -40,8 +40,6 @@ export function fullscreenSupported(doc:Doc){
     (typeof root.requestFullscreen==='function'||typeof root.webkitRequestFullscreen==='function')
 }
 
-export const showFullscreenButton=(doc:Doc)=>fullscreenSupported(doc)&&!inFullscreen(doc)
-
 // Older Safari returns undefined from the prefixed call instead of a promise.
 export async function toggleFullscreen(doc:Document=document){
   const d=doc as Document&{webkitFullscreenElement?:Element|null;webkitExitFullscreen?:()=>void}
