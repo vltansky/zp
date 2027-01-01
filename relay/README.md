@@ -116,6 +116,16 @@
 - Сервер відмовляє, якщо пропуск адміна прострочений (він діє годину, гра оновлює його кожні 40 хв), якщо ціль — адмін або сидить за тією самою адресою. До 20 дій за хвилину.
 - Скасувати дію раніше не можна. Дія поширюється на всі міста. Порожнє місто може про неї забути, коли Cloudflare його вивантажить.
 
+## Private security reports
+
+The standalone security Worker only handles POST /report and CORS preflight. No reports go through the game relay. Enable Cloudflare Email Routing, verify the author-approved destination and choose a sender on the routing domain. In relay/, use the project Cloudflare account and the vl-tansky workers.dev subdomain.
+
+    npx wrangler deploy --config wrangler.security.toml
+    npx wrangler secret put REPORT_FROM --config wrangler.security.toml
+    npx wrangler secret put REPORT_TO --config wrangler.security.toml
+
+Enter one bare address per prompt. Keep both values out of Git and build output. The Worker returns 503 until configured. Verify receipt with a synthetic report from an allowed site origin before release. A 204 means the mail service accepted the message. The per-IP limit is three requests per minute per Cloudflare location. Never log bodies or provider errors.
+
 ## Запити змін від гравців
 
 I, кнопка «Запросити зміни» вгорі екрана, в меню або в налаштуваннях за замовчуванням відкриває форму з текстовим полем, без мікрофона. Гра запам’ятовує вибір гравця між «Текст» і «Голос». Якщо гравець вибрав «Голос», форма починає голосовий запис (MediaRecorder) у тому ж натисканні. Enter або «Надіслати» зупиняє запис, дочікується файлу, надсилає запит і повертає до гри з коротким повідомленням. Enter у першу секунду запису нічого не надсилає. Esc чи хрестик скасовують; I у формі лише друкує літеру, а Tab переходить між кнопками запис без надсилання. «Текст» відкриває поле, де Enter теж надсилає, а Shift+Enter переносить рядок. У голосовому режимі без мікрофона чи дозволу форма коротко пояснює причину й відкриває текстове поле. Можна надіслати лише текст, лише запис або обидва. Логіка: `src/requestFlow.ts`.
