@@ -51,6 +51,16 @@ test(`Building ${building} has one ${chain} entrance on its surveyed street bay`
   }
 })
 
+test('Charivna 145-В has one shopfront facing the pavement',()=>{
+  const cafe=world.city.buildings.find(b=>b.id===840153305)!
+  const fronts=visibleFronts(cafe)!
+  assert.deepEqual([...fronts.keys()],[cafe.p[3]])
+  assert.deepEqual(fronts.get(cafe.p[3])!.map(s=>s.name),['Кафе'])
+  const [x,z]=cafe.p[3],[u,v]=cafe.p[2],length=Math.hypot(u-x,v-z)
+  const door=shopDoor(fronts.get(cafe.p[3])![0])
+  for(let d=.6;d<6;d+=.25)assert.ok(!world.wall(x+((u-x)*door-(v-z)*d)/length,z+((v-z)*door+(u-x)*d)/length,.32))
+})
+
 test('Nova Poshta 28 reuses its 2016 pin on the street return of Zaporizka 2',()=>{
   const block=world.city.buildings.find(b=>b.id===164033365)!
   const branch=shops.filter(s=>'node' in s.source&&s.source.node===4550935208)
@@ -150,7 +160,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // ATB on Charivna 145-Б, missing building tag (#863).
   // Nova Poshta 28 on Zaporizka 2 (#841).
   // One bar on Persha Lyvarna, seen from three player positions.
-  assert.equal(shops.length,1241)
+  // Cafe on Charivna 145-В (#865).
+  assert.equal(shops.length,1242)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!
