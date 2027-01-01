@@ -33,6 +33,7 @@ import {withZalkSquare} from './places/scenery/zalkSquare.ts'
 import {withTenisna} from './places/scenery/tenisnaPlan.ts'
 import {withUkrndiogaz} from './places/scenery/ukrndiogazPlan.ts'
 import {withMotorSich} from './places/scenery/motorSichPlan.ts'
+import {withZaz} from './places/scenery/zazPlan.ts'
 import {withHydroCollege} from './places/scenery/hydroCollegePlan.ts'
 import {withDiagonalCafe} from './places/scenery/diagonalPlan.ts'
 import {withSobornyiWorks} from './places/scenery/sobornyiWorksPlan.ts'
@@ -370,6 +371,7 @@ export class World {
     city=withVictoryStream(city)
     city=withUkrndiogaz(city)
     city=withMotorSich(city)
+    city=withZaz(city)
     city=withHydroCollege(city)
     city=withDiagonalCafe(city)
     city=withSobornyiWorks(city)
