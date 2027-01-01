@@ -1,4 +1,5 @@
 #cityChat{position:absolute;top:var(--pad);left:var(--pad);width:min(440px,100vw - 2 * var(--pad));font-size:14px}
+#silence[hidden]+kbd{display:none}
 .cityBar,#cityChat form{display:flex;align-items:center;width:fit-content;max-width:100%;border-radius:9px;background:var(--panel);overflow:hidden}
 #cityChat button{padding:0 10px;min-height:34px;font-size:13px}
 #cityStatus{display:flex;align-items:center;gap:6px;padding:0 10px;min-height:34px;font-size:13px;white-space:nowrap}

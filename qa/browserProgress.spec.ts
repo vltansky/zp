@@ -334,6 +334,9 @@ test('CLI reuses unaffected full-game pass via tree diff after bundle rebuild an
 
   // Unrelated src edit + rebuilt bundle invalidates exact-key cache; tree diff reuses only traffic.
   put('src/chatFilter.ts','export const filter=2\n')
+  // A same-size rewrite can share the indexed timestamp on filesystems with
+  // second precision. Make the edit observable without a wall-clock sleep.
+  utimesSync(join(root,'src/chatFilter.ts'),946684800,946684800)
   put('dist/Zaporizhzhia.html','bundle-v2')
   const preview=run('--resume','traffic','chatDelivery','gate','--dry')
   assert.equal(preview.status,0,preview.stderr)

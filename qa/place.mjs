@@ -16,10 +16,14 @@ function save(file,data){
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim()
 const node=(...args)=>execFileSync(process.execPath,args,{stdio:'inherit'})
 const pointer=resolve('node_modules/.cache/zp-place/current.json')
-const help=`pnpm place start <way|x,z> [--poses file] [--refs dir] [--kind height|storefront|custom] [--usage] [--audit]
+const help=`pnpm place reconstruct <way|x,z> [start options] | reconstruct --dir task
+pnpm place complete [--dir task] [--observations batch.json] [--test qa/name.spec.ts ...] [--refs dir] [finish options]
+pnpm place queue add|next|ready|prepare|release|done|reopen|status (see docs/place-workflow.md)
+pnpm place dashboard [--split ISO-date] [--json] [task-dir ...]
+pnpm place start <way|x,z> [--poses file] [--refs dir] [--kind height|storefront|custom] [--usage] [--audit]
 pnpm place start --spot <x,z> --poses file
 pnpm place resume --dir task
-pnpm place preview | status | record [--dir task]
+pnpm place preview [--view id ...] | status | record [--dir task]
 pnpm place verify [--test qa/name.spec.ts] [--dir task]
 pnpm place finish --result verified|unchanged|unresolved --note text [--review text] [--source text] [--change "Українською" --view id] [--dir task]
 pnpm place batch <task-dir> ...
@@ -66,6 +70,9 @@ export async function checkEvidence(s,poses){
 
 async function main([phase,...args]){
   if(!phase||['help','--help','-h'].includes(phase))return console.log(help)
+  if(phase==='reconstruct'||phase==='complete')return (await import('./placePipeline.mjs')).runPipeline(phase,args,main)
+  if(phase==='dashboard')return (await import('./placeDashboard.mjs')).dashboard(args)
+  if(phase==='queue')return (await import('./placeQueue.mjs')).queue(args,main)
   if(phase==='generate')return node('qa/placeGenerate.mjs',...args)
   if(phase==='batch'){
     if(!args.length)throw Error('Pass task directories')
@@ -76,6 +83,7 @@ async function main([phase,...args]){
   const fields={start:['poses','refs','kind','spot'],preview:['refs'],verify:['refs'],finish:['result','note','review','source','change','view'],status:[],resume:[],record:[]}
   if(!Object.hasOwn(fields,phase))throw Error(help)
   const options=Object.fromEntries(fields[phase].map(k=>[k,{type:'string'}]))
+  if(phase==='preview')options.view={type:'string',multiple:true}
   if(phase==='verify')options.test={type:'string',multiple:true}
   if(phase==='start')options.usage=options.audit={type:'boolean'}
   else options.dir={type:'string'}
@@ -150,6 +158,8 @@ async function main([phase,...args]){
       before:s.startCapture?.folder,after:s.verify?.folder,sheet:s.verify?.sheet,checks:s.verify?.checks,tests:s.verify?.tests,
       elapsedMs:Date.now()-s.start,firstComparisonMs:s.firstComparisonMs,tokens:usageDelta(s.usage,s.usage&&usageSnapshot())}
     save(handoff,row)
+    try{(await import('./placeDashboard.mjs')).recordBenchmark(s,row)}
+    catch(e){console.warn('Benchmark unavailable:',e.message)}
     console.log({handoff,change,result:v.result,elapsedMs:row.elapsedMs,tokens:row.tokens})
     return
   }
@@ -159,12 +169,15 @@ async function main([phase,...args]){
   save(file,s)
   mkdirSync(dirname(pointer),{recursive:true})
   save(pointer,dir)
+  return dir
 }
 
 async function runCapture(phase,s,v,dir,file,poses,start){
   const {capture,buildKey}=await import('./placeCapture.mjs')
   if(phase==='start')s.pending??=buildKey()
   else delete s.verify
+  s.attempts??={}
+  s.attempts[phase]=(s.attempts[phase]??0)+1
   save(file,s)
   if(phase==='verify'){
     node('qa/gatePlan.mjs')
@@ -174,12 +187,13 @@ async function runCapture(phase,s,v,dir,file,poses,start){
       node('--test',...v.test)
     }
   }
-  const result=await capture({dir,phase,way:s.way,poses,refs:s.refs})
+  const result=await capture({dir,phase,way:s.way,poses,refs:s.refs,viewIds:v.view})
+  s.queueMs=(s.queueMs??0)+(result.waitMs??0)
   if(s.pending&&result.key!==s.pending)throw Error('Inputs changed before baseline capture. Start a fresh task')
   delete s.pending
   s[phase==='start'?'startCapture':phase]={...result,tests:v.test,elapsedMs:Date.now()-start}
   if(phase!=='start')s.firstComparisonMs??=Date.now()-s.start
-  console.log({dir,phase,folder:result.folder,sheet:result.sheet,cacheHit:result.cacheHit,buildMs:result.buildMs,elapsedMs:Date.now()-start})
+  console.log({dir,phase,folder:result.folder,sheet:result.sheet,reusedViews:result.reusedViews,cacheHit:result.cacheHit,buildMs:result.buildMs,elapsedMs:Date.now()-start})
 }
 
 if(import.meta.main)main(process.argv.slice(2)).catch(e=>{console.error(e.message);process.exitCode=e.status||1})

@@ -1,0 +1,21 @@
+{
+ "places": [
+  {"id": 143232583, "name": "Цех капремонтів", "p": [3162, 2725], "status": "open", "why": "Потрібне підтвердження призначення у 2016 році. docs/places/industrial-balconies.md"},
+  {"id": 163211836, "name": "Ангар", "p": [2815, 435], "status": "drawn", "why": "Прибрано типові житлові балкони за призначенням 2016 року. docs/places/industrial-balconies.md"},
+  {"id": 353906742, "name": "Ювелірний завод", "p": [5497, 1574], "status": "open", "why": "Потрібне підтвердження призначення у 2016 році. docs/places/industrial-balconies.md"},
+  {"id": 154736088, "name": "Ангар", "p": [9582, 2772], "status": "drawn", "why": "Прибрано типові житлові балкони за призначенням 2016 року. docs/places/industrial-balconies.md"},
+  {"id": 155135030, "name": "Скляний завод OstGlass", "p": [10265, 2266], "status": "drawn", "why": "Прибрано типові житлові балкони за призначенням 2016 року. docs/places/industrial-balconies.md"},
+  {"id": 375386793, "name": "Ангар", "p": [10634, -1338], "status": "drawn", "why": "Прибрано типові житлові балкони за призначенням 2016 року. docs/places/industrial-balconies.md"},
+  {"id": 385094733, "name": "Ангар", "p": [8637, 5227], "status": "drawn", "why": "Прибрано типові житлові балкони за призначенням 2016 року. docs/places/industrial-balconies.md"},
+  {"id": 385094746, "name": "Ангар", "p": [8698, 5345], "status": "drawn", "why": "Прибрано типові житлові балкони за призначенням 2016 року. docs/places/industrial-balconies.md"},
+  {"id": 385094767, "name": "Ангар", "p": [8737, 5284], "status": "drawn", "why": "Прибрано типові житлові балкони за призначенням 2016 року. docs/places/industrial-balconies.md"},
+  {"id": 385094862, "name": "Ангар", "p": [8631, 5270], "status": "drawn", "why": "Прибрано типові житлові балкони за призначенням 2016 року. docs/places/industrial-balconies.md"},
+  {"id": 385094929, "name": "Ангар", "p": [8852, 5011], "status": "drawn", "why": "Прибрано типові житлові балкони за призначенням 2016 року. docs/places/industrial-balconies.md"},
+  {"id": 440123018, "name": "Виробничий корпус", "p": [8956, -643], "status": "drawn", "why": "Прибрано типові житлові балкони за призначенням 2016 року. docs/places/industrial-balconies.md"},
+  {"id": 409585731, "name": "Швейна фабрика Динамо", "p": [-6043, 3573], "status": "drawn", "why": "Прибрано типові житлові балкони за призначенням 2016 року. docs/places/industrial-balconies.md"},
+  {"id": 476440627, "name": "Ангар", "p": [13998, -1227], "status": "open", "why": "Потрібне підтвердження призначення у 2016 році. docs/places/industrial-balconies.md"},
+  {"id": 476440674, "name": "Ангар", "p": [13659, -1086], "status": "open", "why": "Потрібне підтвердження призначення у 2016 році. docs/places/industrial-balconies.md"},
+  {"id": 1057094281, "name": "Ангар", "p": [13624, -1203], "status": "open", "why": "Потрібне підтвердження призначення у 2016 році. docs/places/industrial-balconies.md"},
+  {"id": 1389242894, "name": "Ангар", "p": [-5679, -4402], "status": "open", "why": "Потрібне підтвердження призначення у 2016 році. docs/places/industrial-balconies.md"}
+ ]
+}

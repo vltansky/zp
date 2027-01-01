@@ -152,7 +152,7 @@ export function inspect(target,options,{game,entrances,batches,sight,poses}){
     const house=houses.get(way),{b,...style}=house,at=centre(b.p)
     // A point in a footprint gives useful search terms but is not a way match.
     const addressPins=(pins.get(b.number)??[]).filter(p=>p.id!=='w'+way&&inside(p.point,b.p))
-    const views=view?.views(b,house.levels).slice(0,3)??[]
+    const views=view?.views(b,house.levels,{alternate:true}).slice(0,3)??[]
     const cameras=poses(views,way)
     frames.push(...cameras)
     return {...base,key,family,at,addressPins,type:b.type,name:b.name,number:b.number,outline:b.p,

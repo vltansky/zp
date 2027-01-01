@@ -35,20 +35,30 @@ const turn=Math.PI*2
 // Seconds the wheels may bite between two slides of one run: a tap of the
 // handbrake or a change of direction does not break it, a straight does.
 const bridge=1.2
-const away=4
+// Long enough to turn round on the boulevard and come back.
+const away=10
 // Same circle over and over: every further lap moves the crowd less.
-const boredom=.35
-// Nobody leaves this early: a first try needs time to find the slide, and one
-// bump at the start must not end the night.
-export const patience=20
+const boredom=.3
+// The crowd waits for the first whole lap this long, and until then neither
+// time nor a bump costs anything. On the first evening 26 of 31 failed runs
+// ended within 30 s: players had not yet found the slide.
+export const warmUp=60
+// The circle widens with speed until it meets the parked cars. Short presses
+// of the handbrake above `fast` keep it tight; below `slow` they stop the car.
+const fast=11,slow=9.5
+// Nose against a parked car or a bank, the gas pedal held: after this long the
+// car goes back to the start. Players sat there until the crowd had left.
+const pinned=2
 const inSquare=(x:number,z:number)=>{
   const dx=x-centre[0],dz=z-centre[1]
   return Math.abs(dx*u[0]+dz*u[1])<58&&Math.abs(dx*v[0]+dz*v[1])<49
 }
 
-export type MeetEvent='lap'|'turned'|'hit'|'full'
+export type MeetEvent='lap'|'turned'|'hit'|'full'|'stuck'
 export class Meet{
   elapsed=0
+  // Seconds since the crowd began to judge: after the first lap or the warm-up.
+  show=0
   started=false
   // 0..1. The run ends when everybody has lost interest.
   mood=.35
@@ -63,9 +73,15 @@ export class Meet{
   private gap=Infinity
   private outside=0
   private yaw?:number
+  private quick=false
+  private bumped=false
+  private still=0
   private contacts=0
   private calm=0
   get sliding(){return this.gap===0}
+  get warming(){return !this.show}
+  // What to do right now. Drives the line in the HUD.
+  get cue():'back'|'brake'|undefined{return this.outside?'back':this.quick?'brake':undefined}
   get laps(){return this.streak/turn}
   get best(){return this.longest/turn}
   get met():[boolean,boolean,boolean]{return [this.best>=3,this.peaked,this.started&&!this.hits]}
@@ -78,12 +94,18 @@ export class Meet{
     const touched=scared||p.contacts!==this.contacts,hit=touched&&!this.calm
     this.calm=touched?1:Math.max(0,this.calm-dt)
     this.contacts=p.contacts
+    const rolling=Math.hypot(p.speed,p.side)
+    this.bumped=touched||this.bumped&&rolling<3
+    this.still=this.bumped&&rolling<1?this.still+dt:0
     if(!p.drive){this.over='left';return}
     this.started||=Math.abs(p.speed)>.5
     if(!this.started)return
     this.elapsed+=dt
+    // The next frame starts from a new pose, so its turn must not count as a spin.
+    if(this.still>pinned){this.still=this.outside=0;this.bumped=false;this.yaw=undefined;return 'stuck'}
     this.outside=inSquare(p.x,p.z)?0:this.outside+dt
     if(this.outside>away){this.over='left';return}
+    this.quick=p.speed>(this.quick?slow:fast)
     let event:MeetEvent|undefined
     const pace=Math.hypot(p.speed,p.side),slide=p.driftingFor>.05&&pace>3
     this.gap=slide?0:this.gap+dt
@@ -110,14 +132,15 @@ export class Meet{
       this.mood+=dt*.16*quality/(1+boredom*this.same/turn*2)
     }
     if(event==='turned')this.mood+=.08
+    if(this.show||this.best>=1||this.elapsed>=warmUp)this.show+=dt
     // Nobody stays all night, so even a perfect run comes to an end.
-    this.mood-=dt*(.03+this.elapsed*.00045)
+    if(this.show)this.mood-=dt*(.02+this.show*.0003)
     if(hit){
-      this.hits++;this.mood-=.2
+      this.hits++;if(this.show)this.mood-=.12
       this.streak=this.same=this.way=this.back=0;this.gap=Infinity
       event='hit'
     }
-    this.mood=Math.max(this.elapsed<patience?.05:0,Math.min(1,this.mood))
+    this.mood=Math.max(0,Math.min(1,this.mood))
     if(this.mood===1&&!this.peaked){this.peaked=true;event='full'}
     if(!this.mood)this.over='bored'
     return event

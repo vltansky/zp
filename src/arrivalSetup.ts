@@ -1,5 +1,5 @@
 import {signInTerms} from './playerTerms.ts'
-import {prepareHostedSignIn,rememberProvider,wixSocialUrl} from './accountEntry.ts'
+import {prepareHostedSignIn,loginOffer,rememberProvider,wixSocialUrl} from './accountEntry.ts'
 import {icon} from './controlIcons.ts'
 import {garagePhotos} from './garagePhotos.ts'
 import {tr} from './i18n.ts'
@@ -130,6 +130,7 @@ export function arrivalSetup(models:string[],profile:ArrivalSetupProfile,done:()
       }
     }
 
+    if(dialog.querySelector('[data-social-login]'))loginOffer('arrival')
     for(const link of dialog.querySelectorAll<HTMLAnchorElement>('[data-social-login]')){
       link.onclick=()=>{
         commitNick()

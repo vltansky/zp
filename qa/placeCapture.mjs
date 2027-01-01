@@ -6,6 +6,7 @@ import {join} from 'node:path'
 import sharp from 'sharp'
 import {probeCell} from './cityRoundProbe.mjs'
 import {withBrowser,openGame,jumpTo,settle} from './harness.mjs'
+import {previewCache,previewSelection} from './placePreview.mjs'
 import {acquire} from './schedule.mjs'
 import {buildKey,fileHash,freezeBuild} from './placeBuild.mjs'
 export {buildKey}
@@ -80,6 +81,7 @@ export default async function frames({page,errors},folder){
         width:innerWidth,pixels:innerHeight,hour:sky.hour,quality:sky.quality,weather:sky.weather,
         free:p.free(p.x,p.z),lost:renderer.getContext().isContextLost()}
     })
+    checkFrame(c,row)
     if(c.clearance)row.clearance=await page.evaluate(sampleClearance,c.clearance)
     const path=join(folder,c.id+'.png')
     await page.screenshot({path,timeout:120_000})
@@ -165,17 +167,19 @@ export async function capture(options){
   }
 }
 
-async function runCapture({dir,phase,way,poses,refs}){
+async function runCapture({dir,phase,way,poses,refs,viewIds}){
   assert.ok(['start','preview','verify'].includes(phase))
-  const views=read(poses),before=join(dir,'before'),preview=join(dir,'preview.html')
-  validateViews(views)
+  const all=read(poses),before=join(dir,'before'),preview=join(dir,'preview.html')
+  validateViews(all)
   const start=phase==='start',warm=phase==='preview'
+  assert.ok(warm||viewIds===undefined,'Only previews can select views')
+  const views=previewSelection(all,viewIds)
   const base=start&&!existsSync(before)?null:read(join(before,'results.json'))
   if(base){
     assert.equal(base.way,way)
-    assert.deepEqual(views,base.views,'Camera or lighting changed. Recapture both builds.')
+    assert.deepEqual(all,base.views,'Camera or lighting changed. Recapture both builds.')
     assert.equal(fileHash(join(before,'Zaporizhzhia.html')),base.sha256,'Baseline build changed')
-    assert.deepEqual(base.rows.map(r=>r.id),views.map(c=>c.id),'Incomplete baseline')
+    assert.deepEqual(base.rows.map(r=>r.id),all.map(c=>c.id),'Incomplete baseline')
     for(const row of base.rows)assert.equal(fileHash(join(before,row.id+'.png')),row.sha256,'Baseline image changed')
     // A crash after publishing the complete baseline may precede the caller's state update.
     if(start){
@@ -187,32 +191,41 @@ async function runCapture({dir,phase,way,poses,refs}){
     }
   }
   const folder=mkdtempSync(join(dir,phase+'-'))
-  write(join(folder,'poses.json'),views)
   const file=warm?preview:join(folder,'Zaporizhzhia.html')
   const build=await freezeBuild(file)
-  const since=Date.now(),release=await acquire('scenario','place '+phase)
-  const waitMs=Date.now()-since
-  let rows,lod
-  try{
-    if(warm){
-      let state=live(file,'start','--query',query)
-      if(state.sha256!==build.sha256)state=live(file,'reload')
-      assert.equal(state.sha256,build.sha256)
-      rows=live(file,'run',import.meta.filename,folder).value
-    }else{
-      await withBrowser(async browser=>{
-        const game=await openGame(browser,{file,viewport:loading,query,deviceScaleFactor:1,console:true,timeout:300_000})
-        rows=await frames(game,folder)
-        lod=await probe(game.page,way,views[0])
-        assert.deepEqual(game.errors,[])
-      })
-    }
-  }finally{release()}
-  write(join(folder,'results.json'),{way,views,rows,lod,...build,waitMs})
-  views.forEach((view,i)=>checkFrame(view,rows[i],base?.rows[i]))
+  const cache=warm?previewCache(dir,folder,base,build,views):null
+  const pending=cache?.pending??views
+  const reusedViews=cache?[...cache.reused.keys()]:[]
+  write(join(folder,'poses.json'),pending)
+  let fresh=[],lod,waitMs=0
+  if(pending.length){
+    const since=Date.now(),release=await acquire('scenario','place '+phase)
+    waitMs=Date.now()-since
+    try{
+      if(warm){
+        let state=live(file,'start','--query',query)
+        if(state.sha256!==build.sha256)state=live(file,'reload')
+        assert.equal(state.sha256,build.sha256)
+        fresh=live(file,'run',import.meta.filename,folder).value
+      }else{
+        await withBrowser(async browser=>{
+          const game=await openGame(browser,{file,viewport:loading,query,deviceScaleFactor:1,console:true,timeout:300_000})
+          fresh=await frames(game,folder)
+          lod=await probe(game.page,way,views[0])
+          assert.deepEqual(game.errors,[])
+        })
+      }
+    }finally{release()}
+  }
+  assert.deepEqual(fresh.map(r=>r.id),pending.map(v=>v.id))
+  const rows=views.map(v=>cache?.reused.get(v.id)??fresh.find(r=>r.id===v.id))
+  if(reusedViews.length)write(join(folder,'poses.json'),views)
+  write(join(folder,'results.json'),{way,views,rows,lod,...build,waitMs,reusedViews})
+  views.forEach((view,i)=>checkFrame(view,rows[i],base?.rows.find(r=>r.id===view.id)))
+  cache?.save(fresh)
   await contactSheet(views,folder,start?null:before,refs)
   if(start)renameSync(folder,before)
   const path=start?before:folder
-  return {folder:path,sheet:join(path,'comparison.jpg'),...build,waitMs,
+  return {folder:path,sheet:join(path,'comparison.jpg'),...build,waitMs,reusedViews,
     checks:{matched:base?views.length:0,free:rows.length,routes:rows.filter(r=>r.clearance).length,lod:lod?.row.map(r=>r[0])??null}}
 }

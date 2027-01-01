@@ -43,8 +43,10 @@ export const riverClearance=4.65
 
 export function withForecourtOffices(city:City):City{
   let svitla:Building|undefined,shop:Building|undefined,canopy:Building|undefined
+  let morflotska:Building|undefined
   let red:Building|undefined,blue:Building|undefined,curve:Building|undefined,corner:Building|undefined,fan:Building|undefined
   for(const b of city.buildings){
+    if(b.id===490693639&&b.amenity==='fuel'&&b.p.length===8&&b.p[0][0]===2964.66)morflotska=b
     if(b.id===riverShop&&b.p.length===8&&b.p[0][0]===4614.08)shop=b
     if(b.id===riverRoof&&b.p.length===13&&b.p[0][0]===4626.69)canopy=b
     if(b.id===preobrazhenskoho&&b.p.length===10&&b.p[0][0]===-3566.61)svitla=b
@@ -58,9 +60,19 @@ export function withForecourtOffices(city:City):City{
   const made=(id:number)=>city.details?.some(d=>d.id==='fuel/'+id)
   function add(shop:Building,p:Point[],id:number,outline:Point[],fuel:FuelCanopy,paving:Point[],name?:string){
     offices.set(shop,{id:shop.id,p,name,number:shop.number,amenity:'fuel',
-      type:'commercial',height:shop.id===portova||shop.id===peremohy?4.2:3.45,levels:1,roof:'flat',material:'render'})
+      type:'commercial',...(shop===morflotska?{colour:'#e2e3df'}:{}),height:shop.id===portova||shop.id===peremohy?4.2:3.45,levels:1,roof:'flat',material:'render'})
     details.push({id:'fuel/'+id,kind:'fuel_canopy',p:outline,fuel})
     areas.push({id:-id,type:'pedestrian',use:'forecourt',surface:'asphalt',p:paving})
+  }
+  if(morflotska&&!made(morflotska.id)){
+    // The west arm of the mapped ring is the drive-through canopy.
+    // Retain the six corners of the low office on the east.
+    const [a,b,c,d,e,f,g]=morflotska.p
+    const {at,angle}=frame(a,b)
+    const width=Math.hypot(b[0]-a[0],b[1]-a[1]),depth=20.5
+    add(morflotska,[b,c,d,e,f,g],morflotska.id,[a,b,at(width,depth),at(0,depth)],
+      {p:a,angle,width,depth,clearance:4.55,fixtures:[pump(at(8,5.5)),pump(at(8,15))]},
+      [[2955,-3590],[2956,-3599],[2980,-3625],[2998,-3621],[3008,-3566],[2992,-3555],[2950,-3567]])
   }
   if(red&&!made(khortytske)){
     // The old rectangle spans the cashier, not the wider assembly. The

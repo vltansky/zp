@@ -29,10 +29,11 @@ export interface GpuTierTargets {
   sky:{quality:number;reduce(value:boolean):void;set(reduceOnly?:boolean):void}
   budget:{startReduced():void;startLight():void}
   scene:{environment:T.Texture|null}
+  district?:{nearLimit:number}
 }
 
 export function applyGpuTier(rendererName:string,mobile:boolean,allowLight:boolean,allowSoftware:boolean,
-  {sky,budget,scene}:GpuTierTargets):GpuTier{
+  {sky,budget,scene,district}:GpuTierTargets):GpuTier{
   const tier=classifyGpu(rendererName,mobile)
   if(tier==='software'&&allowSoftware){
     budget.startReduced()
@@ -43,6 +44,7 @@ export function applyGpuTier(rendererName:string,mobile:boolean,allowLight:boole
     sky.quality=0
     sky.set()
     budget.startLight()
+    if(district)district.nearLimit=mobile?95:115
   }
   return tier
 }

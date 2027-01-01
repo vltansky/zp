@@ -105,6 +105,8 @@ export const style=`
 .touchUi #gameHud .restart{top:106px;padding:0;font-size:1.45rem}
 /* The card before the start already says it. */
 .touchUi.gaming:not(.operating) #gameTip,.touchUi.gaming #ui #place{display:none}
+/* The night meet lights the button at the moment to press it, until the first lap. */
+.touchUi.tapBrake #pad #FootBrake{background:#ffc64d;border-color:#ffc64d;color:#111;text-shadow:none;opacity:1;transition:none}
 .touchUi.operating #gameHud{left:calc(var(--pad) + var(--safeL,0px));background:var(--glass);padding:7px 11px}
 /* The crane's load hangs in the middle, so its strip keeps to the left. */
 .operating:not(.touchUi,:has(.kiosk)) #gameHud{left:var(--pad);transform:none;width:min(400px,42vw)}

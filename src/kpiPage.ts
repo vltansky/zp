@@ -5,8 +5,10 @@ import {addWords,decimal,english,locale,tr} from './i18n.ts'
 // (relay/kpi.js), the number of people online from the game relay itself.
 type Totals={opened:number,reached:number,moved:number,minute:number,hours:number,reachedShare:number|null,minutesEach:number|null}
 type Kpi={hours:number,at:number,start:number,now:Totals&{signups:number},before:(Totals&{signups:number})|null,nextDay:number|null,
-  series:{at:number,players:number,hours:number}[],devices:(Totals&{device:string,fps:number|null})[],sources:{name:string,players:number}[],
-  days:{day:number,players:number,fresh:number,nextDay:number|null,week:number|null}[],faults:{issue:string,players:number}[]}
+  series:{at:number,players:number,hours:number}[],devices:(Totals&{device:string})[],sources:{name:string,players:number}[],
+  days:{day:number,players:number,fresh:number,nextDay:number|null,week:number|null}[],faults:{issue:string,players:number}[],
+  frameRate:{groups:{device:string,os:string,fps:number|null,slow:number|null,players:number,before:number|null}[],series:({at:number}&Record<System,number|null>)[]}}
+type System='ios'|'android'|'win'|'mac'
 
 const local=location.hostname==='localhost'||location.hostname==='127.0.0.1'
 const service=local?'http://127.0.0.1:8789/':'https://zp-kpi.vl-tansky.workers.dev/'
@@ -94,6 +96,71 @@ function columns(title:string,data:{label:string,value:number,open:boolean}[],un
   return [plot,details]
 }
 
+// Lines share one scale that starts near the lowest value: a gain of three frames
+// would be invisible from zero. The lines carry no area, so nothing looks smaller than it is.
+const systems:{key:System,name:string}[]=[{key:'ios',name:'iPhone, iPad'},{key:'android',name:'Android'},{key:'win',name:'Windows'},{key:'mac',name:'Mac'}]
+function lines(data:{label:string,open:boolean,values:(number|null)[]}[]){
+  const all=data.flatMap(d=>d.values).filter(v=>v!==null)
+  if(!all.length)return [el('p','hint',tr('Ще замало даних'))]
+  const low=Math.max(0,Math.floor(Math.min(...all)/10)*10),high=Math.max(low+20,Math.ceil(Math.max(...all)/10)*10)
+  const x=(i:number)=>100*(i+.5)/data.length,y=(v:number)=>100*(high-v)/(high-low)
+  const plot=el('div','plot lines'),every=Math.ceil(data.length/6)
+  for(let v=low;v<=high;v+=10){
+    const rule=el('span','rule',el('small','',count(v)))
+    rule.style.top=y(v)+'%'
+    plot.append(rule)
+  }
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg')
+  svg.setAttribute('viewBox','0 0 100 100')
+  svg.setAttribute('preserveAspectRatio','none')
+  svg.setAttribute('aria-hidden','true')
+  plot.append(svg)
+  systems.forEach((_,s)=>{
+    let path='',pen=false
+    data.forEach((d,i)=>{
+      const v=d.values[s]
+      if(v===null){pen=false;return}
+      path+=(pen?'L':'M')+x(i).toFixed(2)+' '+y(v).toFixed(2)
+      pen=true
+      // The last point, and one with no neighbour to draw a line to.
+      if(d.values[s]!==null&&(data.slice(i+1).every(n=>n.values[s]===null)||data[i-1]?.values[s]==null&&data[i+1]?.values[s]==null)){
+        const dot=el('i','dot')
+        dot.dataset.line=String(s)
+        dot.style.left=x(i)+'%'
+        dot.style.top=y(v)+'%'
+        plot.append(dot)
+      }
+    })
+    const line=document.createElementNS(ns,'path')
+    line.setAttribute('d',path)
+    line.dataset.line=String(s)
+    svg.append(line)
+  })
+  const columns=el('div','columns')
+  data.forEach((d,i)=>{
+    const when=d.label+(d.open?tr(' · ще триває'):''),tip=el('span','tip',el('small','',when),...systems.map((s,n)=>{
+      const mark=el('i','key')
+      mark.dataset.line=String(n)
+      return el('span','',mark,el('b','',d.values[n]===null?'—':tenth(d.values[n])),' '+s.name)
+    }))
+    const column=el('button','column',tip)
+    column.type='button'
+    column.ariaLabel=when+': '+systems.map((s,n)=>s.name+' '+(d.values[n]===null?'—':tenth(d.values[n]))).join(', ')
+    if(x(i)<50)column.dataset.edge='start'
+    else column.dataset.edge='end'
+    if((data.length-1-i)%every===0)column.append(el('small','tick',d.label))
+    columns.append(column)
+  })
+  plot.append(columns)
+  const legend=el('ul','legend',...systems.map((s,n)=>{
+    const mark=el('i','key')
+    mark.dataset.line=String(n)
+    return el('li','',mark,s.name)
+  }))
+  return [legend,plot,el('details','',el('summary','',tr('Таблицею')),table([tr('Час'),...systems.map(s=>s.name)],
+    data.map(d=>[d.label,...d.values.map(v=>v===null?'—':tenth(v))])))]
+}
+
 const sourceNames:Record<string,string>={direct:tr('Напряму'),other:tr('Інші')}
 const deviceNames:Record<string,string>={phone:tr('Телефон'),desktop:tr('Комп’ютер')}
 const faultNames:Record<string,string>={multiplayer:tr('Зв’язок із сервером'),resource:tr('Не завантажився файл'),webgl:tr('Зникла картинка'),
@@ -104,6 +171,12 @@ function draw(kpi:Kpi){
   const label=(at:number)=>hourly?clock.format(at*3600000):dayName(at)
   const line=kpi.series.map((s,i)=>({...s,label:label(s.at),open:i===kpi.series.length-1}))
   const steps:[string,number][]=[[tr('Відкрили сторінку'),now.opened],[tr('Дійшли до міста'),now.reached],[tr('Почали рухатися'),now.moved],[tr('Грали хвилину'),now.minute]]
+  const osNames:Record<string,string>={linux:'Linux',...Object.fromEntries(systems.map(s=>[s.key,s.name]))}
+  const compared=kpi.frameRate.groups.some(g=>g.before!==null)
+  const signed=(n:number)=>(n>0?'+':n<0?'−':'')+tenth(Math.abs(n))
+  const rates=table(['',tr('Кадри'),...(compared?[tr('Зміна')]:[]),tr('Повільний час'),tr('Гравці')],kpi.frameRate.groups.map(g=>[
+    g.os?osNames[g.os]:deviceNames[g.device],g.fps===null?'—':tenth(g.fps),...(compared?[g.fps===null||g.before===null?'—':signed(g.fps-g.before)]:[]),percent(g.slow),count(g.players)]))
+  rates.querySelectorAll('tbody tr').forEach((row,i)=>row.classList.toggle('part',!!kpi.frameRate.groups[i].os))
   const body=el('div','grid',
     tile(tr('Гравці'),count(now.reached),tr('різних людей дійшли до міста'),change(now.reached,before?.reached)),
     tile(tr('Дійшли до міста'),percent(now.reachedShare),tr('з тих, хто відкрив сторінку'),change(now.reachedShare,before?.reachedShare,true)),
@@ -117,9 +190,11 @@ function draw(kpi:Kpi){
     card(tr('Телефон і комп’ютер'),'',table(['',...kpi.devices.map(d=>deviceNames[d.device])],[
       [tr('Гравці'),...kpi.devices.map(d=>count(d.reached))],
       [tr('Дійшли до міста'),...kpi.devices.map(d=>percent(d.reachedShare))],
-      [tr('Хвилин на гравця'),...kpi.devices.map(d=>d.minutesEach===null?'—':tenth(d.minutesEach))],
-      [tr('Кадрів за секунду'),...kpi.devices.map(d=>d.fps===null?'—':count(d.fps))]])),
+      [tr('Хвилин на гравця'),...kpi.devices.map(d=>d.minutesEach===null?'—':tenth(d.minutesEach))]])),
     card(tr('Проблеми'),tr('Скільки гравців бачили кожну хоча б раз'),bars(kpi.faults.map(f=>({name:faultNames[f.issue]??f.issue,value:f.players})))),
+    card(tr('Кадри за секунду за пристроями'),tr('Середнє за весь час гри. Повільний час — частка, коли було менш ніж 20 кадрів.'),rates),
+    card(tr('Як змінюються кадри за секунду'),tr('Точку з менш ніж 10 гравцями пропускаємо'),
+      ...lines(kpi.frameRate.series.map((s,i)=>({...line[i],values:systems.map(({key})=>s[key])})))),
     card(tr('Повернення за днями'),tr('Останні 14 днів, незалежно від вибраного періоду'),table([tr('День'),tr('Гравці'),tr('Нові'),tr('Наступного дня'),tr('Через тиждень')],
       kpi.days.map(d=>[dayName(d.day),count(d.players),count(d.fresh),percent(d.nextDay),percent(d.week)]))))
   body.lastElementChild!.classList.add('wide')

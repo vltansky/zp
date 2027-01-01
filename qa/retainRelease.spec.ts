@@ -72,13 +72,13 @@ test('manifest parsing rejects pages and foreign formats',()=>{
 })
 
 test('plans whole releases, newest first, within age and size caps',()=>{
-  const now=10*hour
+  const now=10*hour,min=60*1000
   const entries=[
-    {name:'a-11111111.js',seen:now-hour,bytes:50},
-    {name:'b-11111111.js',seen:now-hour,bytes:50},
-    {name:'c-22222222.js',seen:now-2*hour,bytes:80},
-    {name:'d-33333333.js',seen:now-7*hour,bytes:10},
-    {name:'same-44444444.js',seen:now-hour,bytes:10}
+    {name:'a-11111111.js',seen:now-20*min,bytes:50},
+    {name:'b-11111111.js',seen:now-20*min,bytes:50},
+    {name:'c-22222222.js',seen:now-40*min,bytes:80},
+    {name:'d-33333333.js',seen:now-2*hour,bytes:10},
+    {name:'same-44444444.js',seen:now-20*min,bytes:10}
   ]
   const plan=planRetention(entries,new Map([['same-44444444.js',10]]),{now,maxExtraBytes:150})
   assert.deepEqual(plan.kept.map(f=>f.name),['a-11111111.js','b-11111111.js'])

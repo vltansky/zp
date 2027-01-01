@@ -1,6 +1,6 @@
 // Plays the mini-games in the built game: the campaign on desktop by keys
 // and mouse, the crane and the kiosk by touch, and a gamepad through the menu.
-//   node qa/games.mjs [out] [game.html] [campaign,round,port,rain,saved,cones,chase,touch,pad]
+//   node qa/games.mjs [out] [game.html] [campaign,round,port,rain,saved,cones,meet,chase,touch,pad]
 // Software WebGL draws about one frame a second, so the script advances the
 // game between drawn frames through the same ui.frame and games.frame calls
 // as the render loop. Every input is a DOM event or a real touch. Traffic is
@@ -10,7 +10,7 @@ import {mkdir} from 'node:fs/promises'
 import {openGame,withBrowser} from './harness.mjs'
 import {bundle} from './mount.mjs'
 
-const [out,file,parts='campaign,round,port,rain,saved,cones,chase,touch,pad']=process.argv.slice(2)
+const [out,file,parts='campaign,round,port,rain,saved,cones,meet,chase,touch,pad']=process.argv.slice(2)
 if(out)await mkdir(out,{recursive:true})
 const pilots=await bundle(`
   export {cranePilot,kioskPilot,parkPilot,planPark,roadPilot,yardFree} from './qa/gamePilots.ts'
@@ -302,6 +302,30 @@ await withBrowser(async browser=>{
     await snap(page,'yard-3-fallen')
     assert.deepEqual(errors,[]);await page.close()
     console.log('cones ok')
+  }
+  if(parts.includes('meet')){
+    const {page,errors}=await open(browser,{viewport:{width:720,height:450}})
+    // A car pinned across the square goes back to the start, over 40 m away.
+    // The desk once took that for a jump on the map and ended the meet.
+    const r=await page.evaluate(async()=>{
+      const {games,player:p}=sim
+      await games.open();document.querySelector('#gameDesk').close()
+      while(sim.ui.paused)await new Promise(r=>setTimeout(r,50))
+      await games.desk.meetStart()
+      while(sim.ui.paused)await new Promise(r=>setTimeout(r,50))
+      const from=[p.x,p.z],g=games.desk.play.play.probe()
+      p.speed=3;games.frame(1/30)
+      const x=p.x+2*(574-p.x),z=p.z+2*(1533-p.z)
+      for(let i=1;i<=4;i++){p.x=from[0]+(x-from[0])*i/4;p.z=from[1]+(z-from[1])*i/4;games.frame(1/30)}
+      p.contacts++;p.speed=p.side=0
+      const far=Math.hypot(p.x-from[0],p.z-from[1])
+      for(let i=0;i<90;i++)games.frame(1/30)
+      return {far,running:games.desk.running,over:g.over,hits:g.hits,home:Math.hypot(p.x-from[0],p.z-from[1])}
+    })
+    assert.ok(r.far>40&&r.running&&!r.over&&r.home<1,JSON.stringify(r))
+    assert.deepEqual(errors,[])
+    console.log('meet: a pinned car is back at the start and the evening goes on')
+    await page.close()
   }
   if(parts.includes('chase')){
     const {page,errors}=await begin(browser,8,'chase-1')

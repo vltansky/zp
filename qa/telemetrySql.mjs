@@ -5,7 +5,7 @@
 //   node qa/telemetrySql.mjs sql "SELECT ..."     run your own
 // Add --json for raw rows, --print to see the SQL without running it.
 import {pathToFileURL} from 'node:url'
-import {dataset,events,slot,slots} from '../src/telemetryWire.ts'
+import {dataset,districtCodes,events,slot,slots} from '../src/telemetryWire.ts'
 
 // A busy dataset keeps one row out of several and says how many it stands for.
 const rows='_sample_interval'
@@ -14,7 +14,7 @@ const is=event=>`index1='${event}'`
 const from=(hours,names)=>`FROM ${dataset}
 WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR AND ${slot('zp_open','traffic')}='player'
   AND index1 IN (${names.map(name=>`'${name}'`).join(',')})`
-const open=field=>slot('zp_open',field),play=field=>slot('zp_play',field),fault=field=>slot('zp_fault',field)
+const open=field=>slot('zp_open',field),play=field=>slot('zp_play',field),perf=field=>slot('zp_perf',field),fault=field=>slot('zp_fault',field)
 // Loads held back in a reload loop arrive as a number on the next open.
 const opens=`sumIf(${rows}*(1+${open('repeats')}),${is('zp_open')})`
 const city=count(is('zp_ready'))
@@ -86,6 +86,27 @@ export function retentionSummary(rows,today=dayNumber(Date.now())){
       back_d7:d7?c.back_d7:null,d7_pct:d7?pct(c.back_d7,c.visitors):null}
   })
 }
+
+// One wide row per device comes back; people read one row per district instead.
+// A visitor counts once in every district they spent time in, so visitors do not add up.
+const districtNames={voz:'Voznesenivskyi',ole:'Oleksandrivskyi',zav:'Zavodskyi',kom:'Komunarskyi',dni:'Dniprovskyi',kho:'Khortytskyi',she:'Shevchenkivskyi',out:'outside the districts'}
+export function districtsSummary(rows){
+  const found=[]
+  for(const device of ['all',...rows.map(row=>row.device)]){
+    const own=rows.filter(row=>device==='all'||row.device===device),sum=field=>own.reduce((n,row)=>n+Number(row[field]),0)
+    const time=districtCodes.map(code=>({code,visitors:sum(code+'_visitors'),walk:sum(code+'_walk'),drive:sum(code+'_drive'),ride:sum(code+'_ride')}))
+    const total=time.reduce((n,t)=>n+t.walk+t.drive+t.ride,0)
+    for(const t of time.sort((a,b)=>b.walk+b.drive+b.ride-a.walk-a.drive-a.ride)){
+      const seconds=t.walk+t.drive+t.ride
+      if(seconds)found.push({device,district:districtNames[t.code],minutes:+(seconds/60).toFixed(1),time_pct:pct(seconds,total),visitors:t.visitors,
+        minutes_each:+(seconds/60/t.visitors).toFixed(1),walk_pct:pct(t.walk,seconds),drive_pct:pct(t.drive,seconds),ride_pct:pct(t.ride,seconds)})
+    }
+  }
+  return found
+}
+const use=field=>slot('zp_use',field)
+const inDistrict=code=>`position(' ${code}:' IN ${use('districts')})`
+const districtSeconds=(code,skip)=>`SUM(${rows}*if(${inDistrict(code)}>0,toUInt32(substring(${use('districts')},${inDistrict(code)}+${5+skip},4)),0))`
 
 export function playersSummary(rows){
   if(rows.length>=10000)throw Error('Players query reached 10,000 rows. Choose a shorter --hours interval.')
@@ -172,6 +193,75 @@ export async function playerPulls(hours,request=fetch){
   return found.filter(p=>p.pull_request&&![935,1062].includes(p.number)&&p.created_at>=since).map(p=>({number:p.number,merged:!!p.pull_request.merged_at}))
 }
 
+// Compare the newest production build against prior builds per (os, gpu) cohort
+// across zp_play, zp_perf and WebGL context losses to flag regressions automatically.
+export function perfCheckSummary(rows){
+  const byBuild=new Map()
+  for(const row of rows){
+    const b=String(row.build||'')
+    if(!b||b==='unknown')continue
+    const first=String(row.first_seen||row.last_seen||'')
+    const playS=Number(row.play_s||0)
+    const cur=byBuild.get(b)??{build:b,first:'9999',playS:0}
+    if(first&&first<cur.first)cur.first=first
+    cur.playS+=playS
+    byBuild.set(b,cur)
+  }
+  const latest=[...byBuild.values()].filter(b=>b.playS>=60).sort((a,b)=>b.first.localeCompare(a.first))[0]?.build
+  if(!latest)return []
+  const fresh=()=>({playS:0,fpsW:0,slowS:0,scriptW:0,renderW:0,drawsW:0,trisW:0,stutter:0,
+    perfS:0,p95W:0,p10W:0,gpuS:0,gpuW:0,shadowW:0,probeW:0,progW:0,heapS:0,heapW:0,webgl:0})
+  const merge=(acc,r)=>{
+    acc.playS+=Number(r.play_s||0);acc.fpsW+=Number(r.fps_w||0);acc.slowS+=Number(r.slow_s||0)
+    acc.scriptW+=Number(r.script_w||0);acc.renderW+=Number(r.render_w||0)
+    acc.drawsW+=Number(r.draws_w||0);acc.trisW+=Number(r.tris_w||0);acc.stutter+=Number(r.stutter||0)
+    acc.perfS+=Number(r.perf_s||0);acc.p95W+=Number(r.p95_w||0);acc.p10W+=Number(r.p10_w||0)
+    acc.gpuS+=Number(r.gpu_s||0);acc.gpuW+=Number(r.gpu_w||0);acc.shadowW+=Number(r.shadow_w||0)
+    acc.probeW+=Number(r.probe_w||0);acc.progW+=Number(r.prog_w||0)
+    acc.heapS+=Number(r.heap_s||0);acc.heapW+=Number(r.heap_w||0);acc.webgl+=Number(r.webgl||0)
+  }
+  const cohorts=new Map()
+  for(const row of rows){
+    const b=String(row.build||'')
+    if(!b||b==='unknown')continue
+    const key=row.os+'/'+row.gpu
+    if(!cohorts.has(key))cohorts.set(key,{os:row.os,gpu:row.gpu,cur:fresh(),base:fresh()})
+    merge(b===latest?cohorts.get(key).cur:cohorts.get(key).base,row)
+  }
+  const r1=(n)=>Number.isFinite(n)?+n.toFixed(1):null
+  const delta=(a,b)=>a!==null&&b!==null?+(a-b).toFixed(1):null
+  const out=[]
+  for(const {os,gpu,cur,base} of cohorts.values()){
+    if(cur.playS<60&&base.playS<300)continue
+    const fps=cur.playS>0?r1(cur.fpsW/cur.playS):null,baseFps=base.playS>0?r1(base.fpsW/base.playS):null
+    const slow=cur.playS>0?r1(100*cur.slowS/cur.playS):null,baseSlow=base.playS>0?r1(100*base.slowS/base.playS):null
+    const p95=cur.perfS>0?r1(cur.p95W/cur.perfS):null,baseP95=base.perfS>0?r1(base.p95W/base.perfS):null
+    const gpuMs=cur.gpuS>0?r1(cur.gpuW/cur.gpuS):null
+    const shadowMs=cur.perfS>0?r1(cur.shadowW/cur.perfS):null
+    const draws=cur.playS>0&&cur.drawsW>0?Math.round(cur.drawsW/cur.playS):null
+    const baseDraws=base.playS>0&&base.drawsW>0?Math.round(base.drawsW/base.playS):null
+    const trisK=cur.playS>0&&cur.trisW>0?Math.round(cur.trisW/cur.playS):null
+    const hitches=cur.playS>0?+(60*cur.stutter/cur.playS).toFixed(2):null
+    const webgl100=cur.playS>0?+(6000*cur.webgl/cur.playS).toFixed(2):null
+    const baseWebgl100=base.playS>0?+(6000*base.webgl/base.playS).toFixed(2):null
+    const reasons=[]
+    const lowSample=cur.playS<300||base.playS<300
+    if(!lowSample){
+      if(fps!==null&&baseFps!==null&&(fps<baseFps*.9||baseFps-fps>=3))reasons.push('fps_drop')
+      if(slow!==null&&baseSlow!==null&&slow-baseSlow>=4)reasons.push('slow_up')
+      if(p95!==null&&baseP95!==null&&p95>baseP95*1.2)reasons.push('p95_up')
+      if(draws!==null&&baseDraws!==null&&draws>baseDraws*1.12)reasons.push('draws_up')
+      if(webgl100!==null&&baseWebgl100!==null&&webgl100>Math.max(1,baseWebgl100*1.5))reasons.push('webgl_up')
+    }
+    const improved=!lowSample&&!reasons.length&&((fps!==null&&baseFps!==null&&fps-baseFps>=2)||(slow!==null&&baseSlow!==null&&baseSlow-slow>=3))
+    out.push({latest,cohort:os+'/'+gpu,cur_min:+(cur.playS/60).toFixed(1),base_min:+(base.playS/60).toFixed(1),
+      fps,d_fps:delta(fps,baseFps),slow_pct:slow,d_slow:delta(slow,baseSlow),dt_p95:p95,gpu_ms:gpuMs,shadow_ms:shadowMs,
+      draws,tris_k:trisK,hitches_m:hitches,webgl_100m:webgl100,
+      status:reasons.length?'REGRESSION:'+reasons.join(','):lowSample?'LOW_SAMPLE':improved?'IMPROVED':'OK'})
+  }
+  return out.sort((a,b)=>(b.status.startsWith('REGRESSION')?1:0)-(a.status.startsWith('REGRESSION')?1:0)||b.cur_min-a.cur_min)
+}
+
 const loginCount=key=>count(slot('zp_use','used')+" LIKE '% login:"+key+" %'")
 
 export const queries={
@@ -248,6 +338,54 @@ ${from(hours,['zp_play'])} AND ${play('fps')} > 0 AND ${play('seconds')} > 0
 GROUP BY build, os, gpu, preset, view
 ORDER BY hours_played DESC
 LIMIT 120`},
+  perfwatch:{about:'sampled zp_perf frame-pacing (dt_p95, fps_p10), GPU/shadow/probe timing and memory by build, OS, GPU, tier and preset',sql:hours=>`SELECT ${perf('build')} AS build, ${perf('os')} AS os, ${perf('gpu')} AS gpu,
+  ${perf('tier')} AS tier, ${perf('preset')} AS preset, count(DISTINCT ${perf('distinct_id')}) AS players,
+  round(SUM(${rows}*${perf('weight')}*${perf('seconds')})/3600,2) AS hours_est,
+  round(SUM(${rows}*${perf('weight')}*${perf('seconds')}*${perf('fps')})/SUM(${rows}*${perf('weight')}*${perf('seconds')}),1) AS fps_avg,
+  round(SUM(${rows}*${perf('weight')}*${perf('seconds')}*${perf('fps_p10')})/SUM(${rows}*${perf('weight')}*${perf('seconds')}),1) AS fps_p10,
+  round(SUM(${rows}*${perf('weight')}*${perf('seconds')}*${perf('dt_p95_ms')})/SUM(${rows}*${perf('weight')}*${perf('seconds')}),1) AS dt_p95_ms,
+  round(sumIf(${rows}*${perf('weight')}*${perf('seconds')}*${perf('gpu_ms')},${perf('gpu_ms')} > 0)/if(sumIf(${rows}*${perf('weight')}*${perf('seconds')},${perf('gpu_ms')} > 0)>0,sumIf(${rows}*${perf('weight')}*${perf('seconds')},${perf('gpu_ms')} > 0),1.0),1) AS gpu_ms,
+  round(SUM(${rows}*${perf('weight')}*${perf('seconds')}*${perf('shadow_ms')})/SUM(${rows}*${perf('weight')}*${perf('seconds')}),2) AS shadow_ms,
+  round(SUM(${rows}*${perf('weight')}*${perf('seconds')}*${perf('probe_ms')})/SUM(${rows}*${perf('weight')}*${perf('seconds')}),2) AS probe_ms,
+  round(SUM(${rows}*${perf('weight')}*${perf('seconds')}*${perf('draws')})/SUM(${rows}*${perf('weight')}*${perf('seconds')})) AS draws,
+  round(SUM(${rows}*${perf('weight')}*${perf('seconds')}*${perf('tris_k')})/SUM(${rows}*${perf('weight')}*${perf('seconds')})) AS tris_k,
+  round(SUM(${rows}*${perf('weight')}*${perf('seconds')}*${perf('programs')})/SUM(${rows}*${perf('weight')}*${perf('seconds')})) AS programs,
+  round(SUM(${rows}*${perf('weight')}*${perf('seconds')}*${perf('geoms')})/SUM(${rows}*${perf('weight')}*${perf('seconds')})) AS geoms,
+  round(SUM(${rows}*${perf('weight')}*${perf('seconds')}*${perf('textures')})/SUM(${rows}*${perf('weight')}*${perf('seconds')})) AS textures,
+  round(sumIf(${rows}*${perf('weight')}*${perf('seconds')}*${perf('heap_mb')},${perf('heap_mb')} > 0)/if(sumIf(${rows}*${perf('weight')}*${perf('seconds')},${perf('heap_mb')} > 0)>0,sumIf(${rows}*${perf('weight')}*${perf('seconds')},${perf('heap_mb')} > 0),1.0)) AS heap_mb,
+  round(60*SUM(${rows}*${perf('weight')}*${perf('stutter_250')})/SUM(${rows}*${perf('weight')}*${perf('seconds')}),2) AS hitches_250_m,
+  round(60*SUM(${rows}*${perf('weight')}*${perf('stutter_500')})/SUM(${rows}*${perf('weight')}*${perf('seconds')}),2) AS hitches_500_m
+${from(hours,['zp_perf'])} AND ${perf('seconds')} > 0
+GROUP BY build, os, gpu, tier, preset
+ORDER BY hours_est DESC
+LIMIT 120`},
+  perfcheck:{about:'automatic regression diff comparing the newest build against prior builds per (os, gpu) across FPS, p95, GPU/shadow ms, draws and WebGL losses',sql:hours=>`SELECT ${play('build')} AS build, ${play('os')} AS os,
+  if(${is('zp_play')},${play('gpu')},if(${is('zp_perf')},${perf('gpu')},${fault('gpu')})) AS gpu,
+  min(timestamp) AS first_seen, max(timestamp) AS last_seen,
+  sumIf(${rows}*${play('seconds')},${is('zp_play')} AND ${play('fps')} > 0) AS play_s,
+  sumIf(${rows}*${play('seconds')}*${play('fps')},${is('zp_play')} AND ${play('fps')} > 0) AS fps_w,
+  sumIf(${rows}*${play('slow_s')},${is('zp_play')} AND ${play('fps')} > 0) AS slow_s,
+  sumIf(${rows}*${play('seconds')}*${play('script_ms')},${is('zp_play')} AND ${play('fps')} > 0) AS script_w,
+  sumIf(${rows}*${play('seconds')}*${play('render_ms')},${is('zp_play')} AND ${play('fps')} > 0) AS render_w,
+  sumIf(${rows}*${play('seconds')}*${play('draws')},${is('zp_play')} AND ${play('draws')} > 0) AS draws_w,
+  sumIf(${rows}*${play('seconds')}*${play('tris_k')},${is('zp_play')} AND ${play('tris_k')} > 0) AS tris_w,
+  sumIf(${rows}*${play('stutter_n')},${is('zp_play')} AND ${play('fps')} > 0) AS stutter,
+  sumIf(${rows}*${perf('weight')}*${perf('seconds')},${is('zp_perf')} AND ${perf('seconds')} > 0) AS perf_s,
+  sumIf(${rows}*${perf('weight')}*${perf('seconds')}*${perf('dt_p95_ms')},${is('zp_perf')} AND ${perf('seconds')} > 0) AS p95_w,
+  sumIf(${rows}*${perf('weight')}*${perf('seconds')}*${perf('fps_p10')},${is('zp_perf')} AND ${perf('seconds')} > 0) AS p10_w,
+  sumIf(${rows}*${perf('weight')}*${perf('seconds')},${is('zp_perf')} AND ${perf('gpu_ms')} > 0) AS gpu_s,
+  sumIf(${rows}*${perf('weight')}*${perf('seconds')}*${perf('gpu_ms')},${is('zp_perf')} AND ${perf('gpu_ms')} > 0) AS gpu_w,
+  sumIf(${rows}*${perf('weight')}*${perf('seconds')}*${perf('shadow_ms')},${is('zp_perf')} AND ${perf('seconds')} > 0) AS shadow_w,
+  sumIf(${rows}*${perf('weight')}*${perf('seconds')}*${perf('probe_ms')},${is('zp_perf')} AND ${perf('seconds')} > 0) AS probe_w,
+  sumIf(${rows}*${perf('weight')}*${perf('seconds')}*${perf('programs')},${is('zp_perf')} AND ${perf('seconds')} > 0) AS prog_w,
+  sumIf(${rows}*${perf('weight')}*${perf('seconds')},${is('zp_perf')} AND ${perf('heap_mb')} > 0) AS heap_s,
+  sumIf(${rows}*${perf('weight')}*${perf('seconds')}*${perf('heap_mb')},${is('zp_perf')} AND ${perf('heap_mb')} > 0) AS heap_w,
+  ${lost} AS webgl
+${from(hours,['zp_play','zp_perf','zp_fault'])}
+GROUP BY build, os, gpu
+HAVING play_s >= 30 OR perf_s >= 30 OR webgl > 0
+ORDER BY last_seen DESC
+LIMIT 500`},
   lobby:{about:'how far people get in the start lobby, and how long they wait for the city after the last button',sql:hours=>`SELECT device, build, sum(w) AS lobbies,
   sum(w*place) AS picked_place, sum(w*weather) AS picked_weather, sum(if(go_ms>0,w,0)) AS pressed_go, sum(if(go_ms>0 AND ready_ms>0,w,0)) AS reached_city,
   round(sum(if(go_ms>0 AND ready_ms>go_ms,w*(ready_ms-go_ms),0.0))/sum(if(go_ms>0 AND ready_ms>0,w,0))/1000,1) AS wait_avg_s,
@@ -332,10 +470,15 @@ ${from(hours,['zp_play'])} AND ${play('os')}='android' AND ${play('fps')} > 0 AN
 GROUP BY gpu, device, view
 ORDER BY hours_played DESC
 LIMIT 100`},
+  referrals:{about:'Referral steps, login retention and server credit by provider and webview',sql:hours=>`SELECT blob8 AS step, blob9 AS way, blob10 AS reason, blob6 AS webview,
+  SUM(${rows}) AS events, count(DISTINCT blob2) AS visitors
+${from(hours,['zp_account'])} AND blob8 LIKE 'ref%'
+GROUP BY step, way, reason, webview
+ORDER BY step, events DESC`},
   accounts:{about:'sign-in and sign-up steps by hour, step, way, reason, build and device (needs the relay update)',sql:hours=>`SELECT intDiv(toUInt32(timestamp),3600)*3600 AS hour,
   blob8 AS step, blob9 AS way, blob10 AS reason, blob3 AS build, blob4 AS device, blob5 AS os,
   SUM(${rows}) AS events, count(DISTINCT blob2) AS visitors
-${from(hours,['zp_account'])}
+${from(hours,['zp_account'])} AND blob8 IN ('start','ok','fail')
 GROUP BY hour, step, way, reason, build, device, os
 ORDER BY hour DESC, events DESC
 LIMIT 500`},
@@ -362,6 +505,12 @@ LIMIT 100000`},
 ${from(hours,['zp_ready'])} AND ${slot('zp_ready','account')} != ''
 GROUP BY who, day, device
 LIMIT 100000`},
+  districts:{about:'active minutes and visitors by city district and device, on foot, driving and riding',sql:hours=>`SELECT ${use('device')} AS device,
+${districtCodes.map(code=>`  count(DISTINCT if(${inDistrict(code)}>0,${use('distinct_id')},''))-max(if(${inDistrict(code)}>0,0,1)) AS ${code}_visitors,
+  ${districtSeconds(code,0)} AS ${code}_walk, ${districtSeconds(code,5)} AS ${code}_drive, ${districtSeconds(code,10)} AS ${code}_ride`).join(',\n')}
+${from(hours,['zp_use'])} AND ${use('districts')} != ''
+GROUP BY device
+LIMIT 10`},
   match:{about:'hourly match at Slavutych: attendance summaries per match, minutes watched, share led by the notice or the map',sql:hours=>`SELECT ${slot('zp_match','kickoff')} AS kickoff, ${slot('zp_match','came')} AS came, ${slot('zp_match','stand')} AS stand,
   ${slot('zp_match','flag')} AS flag, ${slot('zp_match','whistle')} AS whistle, ${slot('zp_match','device')} AS device,
   SUM(${rows}) AS summaries, sum(${rows}*${slot('zp_match','seconds')}) AS seconds, sum(${rows}*${slot('zp_match','goals')}) AS goals
@@ -409,7 +558,8 @@ async function main(args){
   const sql=name==='sql'?rest:queries[name].sql(hours)
   if(print)return console.log(sql)
   const records=await query(sql)
-  const found=name==='voice'?voiceSummary(records):name==='players'?playersSummary(records):name==='match'?matchSummary(records):name==='aisteps'?stepsSummary(records):name==='ai'?aiSummary(records,await playerPulls(hours)):
+  const found=name==='voice'?voiceSummary(records):name==='players'?playersSummary(records):name==='match'?matchSummary(records):name==='districts'?districtsSummary(records):name==='aisteps'?stepsSummary(records):name==='ai'?aiSummary(records,await playerPulls(hours)):
+    name==='perfcheck'?perfCheckSummary(records):
     name==='retention'||name==='retentionaccounts'?retentionSummary(records):records
   if(json)return console.log(JSON.stringify(found,null,1))
   if(!found.length)return console.log('No rows.')

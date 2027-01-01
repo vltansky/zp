@@ -7,6 +7,8 @@ const hourMs=3_600_000
 const preMatchMs=5*60_000
 // Matches loopLength in match.ts (390 + 40 + 396.5 + 40 = 866.5 s).
 const matchDurationMs=867_000
+// The final whistle in match.ts: both halves and the break. The remaining 40 s are the celebration.
+export const matchFinalSeconds=390+40+396.5
 export const matchdayForced=new URLSearchParams(globalThis.location?.search).has('matchday')
 
 type MatchPhaseWindow={

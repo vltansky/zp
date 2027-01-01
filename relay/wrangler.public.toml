@@ -12,6 +12,7 @@ invocation_logs = false
 [vars]
 ORIGINS = "https://www.vltansky.com,https://vltansky.com"
 CHAT = "on"
+RELEASE_URL = "https://www.vltansky.com/zp/"
 # Public half of the key that signs admin and VIP badges. Remove it to turn badges off.
 BADGE_KEY = "https://www.vltansky.com/api/zp/account/badge-key"
 # SHA-256 of the owner's token for /chat-history. The token itself is never stored here.

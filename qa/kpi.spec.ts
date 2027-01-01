@@ -5,7 +5,7 @@ import {kpiQueries,kpiSummary} from '../relay/kpiQueries.js'
 import {badgeClaim} from '../src/roleBadge.ts'
 
 const noon=Date.UTC(2027,0,10,10),today=Math.floor((noon/1000+7200)/86400)
-const empty={start:[{at:String(noon/1000-9*86400)}],steps:[],series:[],sources:[],fps:[],signups:[],faults:[],cohorts:[]}
+const empty={start:[{at:String(noon/1000-9*86400)}],steps:[],series:[],sources:[],fps:[],fpsSeries:[],signups:[],faults:[],cohorts:[]}
 
 test('shares stand on people and add up over devices',()=>{
   const step=(current:number,event:string,device:string,visitors:number,seconds=0)=>({current,event,device,visitors:String(visitors),seconds})
@@ -38,6 +38,17 @@ test('one source keeps one name and the tail is folded',()=>{
   const s=kpiSummary(24,noon,{...empty,sources}).sources
   assert.deepEqual(s.slice(0,3),[{name:'direct',players:9},{name:'threads.com',players:7},{name:'google.com',players:4}])
   assert.deepEqual([s.length,s.at(-1)],[9,{name:'other',players:3}])
+})
+
+test('frame rate is weighed by playing time, and thin points are left out',()=>{
+  const row=(current:number,device:string,os:string,seconds:number,fps:number,slow=0)=>({current,device,os,seconds,frames:seconds*fps,slow,visitors:'20'})
+  const hour=Math.floor(noon/3600000),point=(bucket:number,os:string,visitors:number)=>({bucket:String(bucket),os,frames:600,seconds:20,visitors:String(visitors)})
+  const {groups,series}=kpiSummary(24,noon,{...empty,fps:[row(1,'phone','ios',300,60,30),row(1,'phone','android',100,20),row(0,'phone','ios',100,50)],
+    fpsSeries:[point(hour,'ios',10),point(hour,'mac',9)]}).frameRate
+  assert.deepEqual(groups.map(g=>[g.device,g.os,g.fps,g.before]),[['phone','',50,50],['phone','ios',60,50],['phone','android',20,null]])
+  assert.equal(groups[1].slow,.1)
+  assert.deepEqual(series.at(-1),{at:hour,ios:30,android:null,win:null,mac:null})
+  assert.equal(series.length,24)
 })
 
 test('reload loops and hidden pages do not count as people',()=>{

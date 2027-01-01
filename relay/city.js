@@ -5,7 +5,7 @@ import {cooldown,countdown,galaWindow,launchReach,launchStand,launcherCooldown,o
 import {accepts,needsWork,contactDistance,damageKey,mode,repairs,secondary} from '../src/streetDamage.ts'
 import {cities,citiesPath,cityNumber,decode,revision,dropReason} from '../src/cityWire.ts'
 import {spawnPath,spawnStreets} from '../src/spawnStreets.ts'
-import {blockedChat,sharesContact} from '../src/chatFilter.ts'
+import {blockedChat,blockedMessage,sharesContact} from '../src/chatFilter.ts'
 import {approvedNick,reportMessage,reviewChat} from './luna.js'
 import {assignHosts} from './hosts.js'
 import {banTime,focus,nearHost,plausible,repeated,reportAge,reports,sourceOf,spawnPicker} from './rules.js'
@@ -32,6 +32,8 @@ async function admit(request,env){
   const ask=(n,how='')=>{
     const forwarded=new Request(request)
     forwarded.headers.set('X-City',n+how)
+    // Only the ingress Worker can supply this code. It is not the Durable Object location.
+    forwarded.headers.set('X-Entry-Colo',request.cf?.colo??'')
     return cityOf(env,n).fetch(forwarded)
   }
   const params=new URL(request.url).searchParams
@@ -96,7 +98,8 @@ const poseTick=25
 // approaching from across the city already has a pose. Followers keep a host
 // out to 220 m, so traffic snapshots reach a little farther.
 const near=300,farTicks=2000/poseTick,crowdReach=260
-const midTicks=200/poseTick,choiceTicks=500/poseTick,scoreTicks=10000/poseTick,rallyTicks=100/poseTick
+const midTicks=200/poseTick,choiceTicks=500/poseTick,scoreTicks=10000/poseTick,rallyTicks=100/poseTick,releaseTicks=90000/poseTick
+const releasePattern=/assets\/index-[\w-]+\.js/
 // A name outlives its connection this long, so a dropped player returns as themselves.
 const nameTime=600000,nameLimit=2000,recentChat=1800000
 const close=(a,b,reach)=>!!a&&!!b&&Math.hypot(a.x-b.x,a.z-b.z)<reach
@@ -135,6 +138,27 @@ export class City {
   // Until then guests cut off by a restart may return to a city that is still empty.
   regather=0
   ticks=0
+  releaseScript=undefined
+  releaseEtag=undefined
+  releaseChecking=false
+  async checkRelease(request=fetch){
+    const url=this.env?.RELEASE_URL
+    if(!url||this.releaseChecking)return
+    this.releaseChecking=true
+    try{
+      const headers=this.releaseEtag?{'If-None-Match':this.releaseEtag}:undefined
+      const res=await request(url,{headers,signal:AbortSignal.timeout(4000)})
+      if(res.status===304||!res.ok)return
+      const etag=res.headers?.get?.('etag')
+      if(etag)this.releaseEtag=etag
+      const script=releasePattern.exec(await res.text())?.[0]
+      if(!script)return
+      const changed=!!this.releaseScript&&this.releaseScript!==script
+      this.releaseScript=script
+      if(changed&&this.peers.size)this.broadcast({type:'release',script})
+    }catch{/* Site unreachable or timed out: retry on the next release tick. */}
+    finally{this.releaseChecking=false}
+  }
   constructor(state,env){
     this.env=env
     this.chat=env.CHAT==='on'
@@ -232,15 +256,16 @@ export class City {
       this.joins.set(source,entry)
       const city=this.city=Number(number)
       const {name,key}=this.identify(held,socket,now,prefixOf(city))
-      const peer={name,key,source,address,since:now,voiceV2:this.chat&&params.get('voice')==='2',managed:params.get('host')==='1',leaps:[],fakes:[],reported:new Set(),stream:params.get('stream')==='1',fireworks:params.get('fireworks')==='1',rally:params.get('rally')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
+      const peer={name,key,source,address,cityNumber:city,entryColo:request.headers.get('X-Entry-Colo'),since:now,voiceV2:this.chat&&params.get('voice')==='2',managed:params.get('host')==='1',leaps:[],fakes:[],reported:new Set(),stream:params.get('stream')==='1',fireworks:params.get('fireworks')==='1',rally:params.get('rally')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
       for(const [key,until] of this.mutes)if(until<=now)this.mutes.delete(key)
       peer.quiet=this.mutes.get(source)
       peer.nonick=this.nonicks?.get(source)
       const roster=this.roster(now)
       // Only clients that opt in may send paired frames. Keep older clients at 100 ms.
-      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,voice:this.chat,...peer.voiceV2&&{voiceV2:true},rate:100,resume:key,reports:true,scores:true,styles:true,...this.proven&&{badges:true,moderation:true},cities:true,...city>1&&{city},...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.rally&&{rally:true,rallyNow:now,rallyState:this.rally.hello(now,name)},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
+      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,voice:this.chat,...peer.voiceV2&&{voiceV2:true},rate:100,resume:key,reports:true,scores:true,styles:true,...this.proven&&{badges:true,moderation:true},cities:true,...city>1&&{city},...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.rally&&{rally:true,rallyNow:now,rallyState:this.rally.hello(now,name)},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))},...this.releaseScript&&{release:this.releaseScript}}))
       this.broadcast({type:'join',name})
       this.peers.set(socket,peer)
+      if(!this.releaseScript)void this.checkRelease()
       // Stop the timer with the last socket so an empty room can be evicted.
       this.timer??=setInterval(()=>this.flush(),City.tick)
       socket.addEventListener('message',event=>this.receive(socket,event.data))
@@ -285,6 +310,7 @@ export class City {
     const now=Date.now(),wide=++this.ticks%farTicks===0
     if(this.ticks%scoreTicks===0)this.tally()
     if(this.ticks%rallyTicks===0)this.rally.tick(now)
+    if(this.ticks%releaseTicks===0)void this.checkRelease()
     for(const [s,p] of this.peers)if(now-p.last>30000)this.drop(s,dropReason.idle_timeout)
     if(wide&&this.damage.size){
       const players=[...this.peers.values()].map(p=>p.pose).filter(Boolean)
@@ -472,7 +498,7 @@ export class City {
       if(p.pendingChat.get(event.id)!==event.text)this.send(socket,JSON.stringify({type:'reject',id:event.id}))
     }else if(!this.chat||event.id<=p.id||!allow(p.chats,3,5000)){
       this.send(socket,JSON.stringify({type:'reject',id:event.id}))
-    }else if(blockedChat(event.text)||sharesContact(event.text)||watched(this.watch,'text',event.text)){
+    }else if((this.env.ZP_LUNA_API_KEY?blockedMessage:blockedChat)(event.text)||sharesContact(event.text)||watched(this.watch,'text',event.text)){
       this.send(socket,JSON.stringify({type:'reject',id:event.id,reason:'moderation'}))
     }else{
       const publish=()=>{

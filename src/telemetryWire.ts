@@ -15,6 +15,10 @@ const company=['near','near_full','online']
 const loading=['percent','starter','retry','shader_needed_ms','shader_other_ms','shader_draw_ms','shader_left','shader_redraws']
 const steps=['files_ms','scene_ms','shaders_ms','arrivals_ms','reveal_ms','hidden_ms']
 
+// Time by administrative district: never a coordinate, a street or a house.
+export const districtCodes=['ole','zav','kom','dni','voz','kho','she','out'] as const
+export type DistrictCode=typeof districtCodes[number]
+
 type Slots={readonly blobs?:readonly string[],readonly doubles?:readonly string[]}
 export const events={
   zp_open:{blobs:['nav','shown','framed','tab_seen','browser','id_storage','photo_source',...referral],doubles:['repeats']},
@@ -30,7 +34,9 @@ export const events={
     'script_ms','pixel_step','relief',...company,'render_ms','draws','tris_k','stutter_n']},
   zp_lag:{doubles:['pongs','gaps','late','expired','browser_stalls','stalled_pongs','network_pongs','browser_stall_max_ms','stalled_rtt_max_ms',
     'network_rtt_avg_ms','network_rtt_max_ms','rtt_avg_ms','rtt_max_ms','gap_avg_ms','gap_max_ms']},
-  zp_use:{blobs:['used','shown']},
+  // `districts`: " voz:0120:0030:0000 " is seconds on foot, driving and riding. SQL reads
+  // them by position, so the widths are fixed. zp_play has no free column left.
+  zp_use:{blobs:['used','shown','districts']},
   zp_fault:{blobs:['issue','detail','resource','stage','graphics','place','city','app','gpu','shown'],
     doubles:[...loading,...company,'peers_10s','programs_10s','peer_age_s']},
   zp_killed:{blobs:['stage','graphics'],doubles:['seconds','sure']},
@@ -50,7 +56,11 @@ export const events={
   // Sign-up and sign-in: step start, ok or fail; way google, facebook, email or wix.
   zp_account:{blobs:['step','way','reason']},
   // One summary per player per hourly match at Slavutych Arena.
-  zp_match:{blobs:['came','stand','flag','whistle','forced'],doubles:['kickoff','seconds','goals']}
+  zp_match:{blobs:['came','stand','flag','whistle','forced'],doubles:['kickoff','seconds','goals']},
+  // Sampled (1-in-4, weight=4) frame-pacing, GPU/shadow/probe timing and memory
+  // summary flushed alongside zp_play to catch performance regressions per build.
+  zp_perf:{blobs:['preset','view','gpu','tier'],doubles:['seconds','fps','fps_p10','dt_p95_ms','gpu_ms','shadow_ms','probe_ms',
+    'draws','tris_k','programs','geoms','textures','heap_mb','stutter_250','stutter_500']}
 } as const satisfies Record<string,Slots>
 export type EventName=keyof typeof events
 export type Point={indexes:[string],blobs:string[],doubles:number[]}
@@ -72,8 +82,9 @@ const word=/^[\w .:-]{0,80}$/,id=/^[a-f\d-]{36}$/
 const shapes:Record<string,RegExp>={
   entry:/^(listen|talk|hint|saved)?$/,failure:/^(denied|missing|busy|audio|capture)?$/,
   run:id,distinct_id:id,build:/^[\w-]{1,40}$/,device:/^(phone|desktop)$/,os:/^(ios|android|mac|win|linux|other)$/,webview:/^(yes|no)$/,app:/^(android|ios|desktop|standalone|none)$/,
-  preset:/^(low|medium|high)?$/,
-  referring_domain:/^[\w.$:-]{0,100}$/,account:/^[a-f\d]{16}$/,used:/^[\w :-]{0,4500}$/,shown:/^[\w :-]{0,4500}$/
+  preset:/^(low|medium|high)?$/,tier:/^(standard|light|software)?$/,
+  referring_domain:/^[\w.$:-]{0,100}$/,account:/^[a-f\d]{16}$/,used:/^[\w :-]{0,4500}$/,shown:/^[\w :-]{0,4500}$/,
+  districts:new RegExp(`^(?: (?:${districtCodes.join('|')}):\\d{4}:\\d{4}:\\d{4}){1,${districtCodes.length}} $`)
 }
 function text(field:string,value:unknown){
   if(value===undefined||value===null)return ''

@@ -167,3 +167,34 @@ test('earned VIP signs a short pass for a non-referred inviter, never grants adm
   equal(manual.role,'vip')
   equal(manual.timed,undefined)
 })
+
+test('the server confirms credit and the first play and qualification only once',async()=>{
+  const {store,read,data}=game()
+  const code=await codeOf(store,inviter)
+  equal((await read(friend,'/initialize',{ref:code})).referral,'credited')
+  equal((await read(friend,'/initialize',{ref:code})).referral,'existing')
+  equal((await read(other,'/initialize',{ref:'0123456789'})).referral,'unknown')
+  equal((await read(inviter,'/initialize',{ref:code})).referral,'self')
+  const profile=data.get(friend+'-ref')!.profile!
+  profile.at-=10000
+  equal((await read(friend,'/play',{seconds:5})).referral,'active')
+  Object.assign(data.get(friend+'-ref')!.profile!,{seconds:599,at:Date.now()-5000})
+  equal((await read(friend,'/play',{seconds:5})).referral,'qualified')
+  equal((await read(friend,'/play',{seconds:5})).referral,undefined)
+})
+
+test('a missing tab marker never proves loss and a changed link cannot be silently counted as retained',async()=>{
+  const {markLogin,loginRetention,creditResult}=await import('../src/referralFunnel.ts')
+  const values=new Map<string,string>()
+  Object.assign(globalThis,{sessionStorage:{setItem:(k:string,v:string)=>values.set(k,v),
+    getItem:(k:string)=>values.get(k),removeItem:(k:string)=>values.delete(k)}})
+  const code='0123456789'
+  markLogin(code,1)
+  equal(loginRetention('aaaaaaaaaa',2),'changed')
+  equal(loginRetention(undefined,3),'unknown')
+  equal(loginRetention(code,4),'unmatched')
+  markLogin(code,5)
+  equal(loginRetention(undefined,3600005),'unknown')
+  equal(creditResult(code),'unconfirmed')
+  equal(creditResult(undefined),'unconfirmed')
+})

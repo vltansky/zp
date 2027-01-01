@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {withBrowser} from './harness.mjs'
-import {chatShell,mount} from './mount.mjs'
+import {bundle,chatShell,mount} from './mount.mjs'
 // Usage: node qa/accountReferrals.mjs [folder for pictures]
 const out=process.argv[2]
 if(out)mkdirSync(out,{recursive:true})
@@ -18,6 +18,50 @@ const source=`
   window.account=(entry='menu')=>openPlayerAccount(entry)
 `
 await withBrowser(async browser=>{
+  // The provider returns without ref. Intercept every request, including analytics,
+  // so the real client can navigate across origins without touching live accounts.
+  const script=await bundle(source+`
+    import {prepareHostedSignIn} from './src/accountEntry.ts'
+    window.login=()=>prepareHostedSignIn('connect','google')
+  `)
+  for(const loss of [false,true]){
+    const events=[],bodies=[]
+    const {page}=await mount(browser,'',{html:chatShell,css:false,
+      init:'window.__ZP_WIX_ACCOUNT__=window.__ZP_WIX_HOSTED__=true',
+      route:request=>{
+        const url=new URL(request.url())
+        if(url.pathname==='/t'){
+          for(const {event,data} of request.postDataJSON().events)if(event==='zp_account')events.push(data)
+          return {status:204}
+        }
+        if(url.pathname.endsWith('/session'))return {json:request.headers()['x-zp-login']?
+          {member,profile:null}:bodies.length?{member,profile:{nickname:'Test'}}:{member:null}}
+        if(url.pathname.endsWith('/initialize')){
+          bodies.push(request.postDataJSON())
+          return {json:loss?{}:{referral:'credited'}}
+        }
+      }})
+    const site='https://vltansky.com/zp/'
+    await page.goto(site+'?ref='+code)
+    await page.addScriptTag({content:script})
+    await page.evaluate(lost=>{
+      window.login()
+      if(lost)localStorage.removeItem('zp-ref')
+    },loss)
+    await page.goto('https://login.example.org/')
+    await page.goto(site+'?account=connected')
+    await page.addScriptTag({content:script})
+    for(let i=0;i<60&&!events.some(e=>e.step==='ok');i++)await page.waitForTimeout(100)
+    assert.equal(bodies.length,1)
+    assert.equal(bodies[0].ref,loss?undefined:code)
+    const saw=(step,reason)=>events.some(e=>e.step===step&&e.reason===reason&&e.way==='google')
+    assert.ok(saw('ref_start','present'),JSON.stringify(events))
+    assert.ok(saw('ref_return',loss?'lost':'retained'))
+    assert.equal(saw('ref_credit','credited'),!loss)
+    assert.ok(saw('ok','new'))
+    assert.ok(!JSON.stringify(events).includes(code))
+    await page.close()
+  }
   const open=async(data,viewport,query='x',scope=member,profile={nickname:'Форріс',car:'Таврія'})=>{
     const sent=[]
     const {page,errors}=await mount(browser,source,{html:chatShell,viewport,query,deviceScaleFactor:2,
@@ -42,6 +86,17 @@ await withBrowser(async browser=>{
     const {page,errors}=await open(null,{width:390,height:780},'x','')
     await page.evaluate(()=>window.account('vip'))
     await page.waitForSelector('[data-guest]')
+    for(const provider of ['google','facebook']){
+      const way=await page.evaluate(id=>{
+        const link=document.querySelector('[data-wix-social] a[href*="idp='+id+'"]')
+        link.addEventListener('click',event=>event.preventDefault(),{once:true})
+        link.click()
+        return sessionStorage.getItem('zp-account-way')
+      },provider)
+      assert.equal(way,provider)
+    }
+    await page.evaluate(()=>document.querySelector('[data-wix-email]').dispatchEvent(new Event('submit',{cancelable:true})))
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('zp-account-way')),'email')
     assert.match(await page.innerText('[data-vip-intro]'),/4 години VIP.*за 10 друзів.*Threads/s)
     await page.click('[data-vip-intro] summary')
     assert.match(await page.innerText('[data-vip-intro] dl'),/25 друзів.*[+]3 год VIP.*250 друзів.*VIP назавжди/s)

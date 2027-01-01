@@ -117,6 +117,14 @@ export function blockedChat(text:string){
   return bad
 }
 
+// In chat only, leave interjections to Luna for context. Keep the strict filter for
+// nicknames and check the rest of the message for other profanity and threats.
+export function blockedMessage(text:string){
+  if(!blockedChat(text))return false
+  const rest=text.replace(/(^|[^\p{L}\p{N}])(?:сука+|бля+)(?![\p{L}\p{N}])/giu,'$1 ')
+  return blockedChat(rest)
+}
+
 // Links and phone numbers bring strangers and scams to a chat that children read.
 // The game's own address and its Telegram channel may be shared.
 const own=/(^|[^\p{L}\p{N}.@/-])(?:https?:\/\/)?(?:(?:www\.)?vltansky\.com(?![\p{L}\p{N}.@:-])(?:\/[\w/?#=&%-]*)?|t\.me\/gta_zp(?!\w))/gu

@@ -164,6 +164,7 @@ export function recentChanges(entries = readChanges()) {
     dates.add(entry.date)
     const item = {date: entry.date, id: entry.id, text: entry.text}
     if (entry.photo) item.photo = entry.photo
+    if (entry.points) item.points = entry.points
     list.push(item)
   }
   return list

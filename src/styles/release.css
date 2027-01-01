@@ -41,6 +41,9 @@ body:is(.photograph,.gaming) #release.chatRelease,body:has(dialog[open]) #releas
 #releaseDialog .releaseRow span{min-width:0;overflow-wrap:anywhere}
 #releaseDialog .releasePhoto{display:block;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
 #releaseDialog .releasePhoto img{display:block;width:100%;height:auto}
+#releaseDialog .releaseRoute{justify-self:start;display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:oklch(1 0 0/.07);color:var(--accent);font-size:.82rem;font-weight:650}
+#releaseDialog .releaseRoute:hover{background:oklch(1 0 0/.14);border-color:color-mix(in oklch,var(--accent) 50%,var(--line))}
+#releaseDialog .releaseRoute svg{width:15px;height:15px;flex:none}
 #releaseDialog .releaseActions{display:grid;gap:10px;padding-top:2px}
 #releaseDialog .releaseGo{min-height:44px;border-radius:11px;background:var(--accent);color:#1d1608;font-weight:700;font-size:.95rem}
 #releaseDialog .releaseGo:hover{background:#ffd37e}

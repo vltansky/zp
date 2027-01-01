@@ -1,3 +1,4 @@
+import {kichkasHall} from './kichkasHall.ts'
 import {withKichkasCampuses} from './kichkasCampuses.ts'
 import type {MapDetail} from '../../mapDetail.ts'
 import type {Area,City,Point} from '../../types.ts'
@@ -24,6 +25,12 @@ export function withPavlokichkaska(city:City):City{
   let street43=false,hasTower=false
   let apron:Area|undefined
   for(const [i,b] of city.buildings.entries()){
+    const hall=kichkasHall(b)
+    if(hall!==b){
+      if(buildings===city.buildings)buildings=buildings.slice()
+      buildings[i]=hall
+      continue
+    }
     if(b.id===311086689)street43=true
     if(b.id===tower43)hasTower=true
     if(b.type==='yes'&&!b.shop&&!b.name&&lassaliaHouses.has(b.id)){

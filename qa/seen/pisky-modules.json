@@ -1,0 +1,12 @@
+{
+ "batch": "pisky-modules",
+ "date": "2027-01-01",
+ "pick": "survey",
+ "source": "Панорами Стешенка, 18 від 16.08.2016, номери й ракурси в нотатці",
+ "rights": "reference only, not stored in repo",
+ "captured": "2016-08",
+ "note": "docs/places/pisky.md",
+ "items": [
+  {"way":388156320,"fact":"levels","value":1,"note":"Одноповерхові світлі корпуси з окремими пласкими дахами. Між ними видно наскрізні проходи."}
+ ]
+}

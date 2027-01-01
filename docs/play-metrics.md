@@ -15,7 +15,7 @@ node qa/telemetrySql.mjs slots zp_play       # в какой колонке ка
 node qa/telemetrySql.mjs sql "SELECT ..."    # свой запрос
 ```
 
-Готовые запросы: `accounts`, `accountfaults`, `players`, `retention`, `retentionaccounts`, `match`, `login`, `opens`, `faults`, `webgl`, `fps`, `perfdiag`, `lobby`, `loops`, `android`, `idle`, `restarts`, `voice`, `funnel`, `builds`, `details`, `ioswebgl`, `androidfps`, `volume`. `--print` показывает SQL без отправки, `--json` отдаёт строки целиком. Данные хранятся три месяца.
+Готовые запросы: `accounts`, `accountfaults`, `players`, `retention`, `retentionaccounts`, `match`, `login`, `opens`, `faults`, `webgl`, `fps`, `perfdiag`, `perfwatch`, `perfcheck`, `lobby`, `loops`, `android`, `idle`, `restarts`, `voice`, `funnel`, `builds`, `details`, `ioswebgl`, `androidfps`, `volume`. `--print` показывает SQL без отправки, `--json` отдаёт строки целиком. Данные хранятся три месяца.
 Запрос `login` считает по сборке и устройству отметки `zp_use` при уходе со страницы: `login:authenticated` — Wix подтвердил вход после возврата, `login:ready` — профиль доступен, `login:panel` — открылась карточка, `login:recovered` — помог автоматический повтор. Карточку можно открыть и без нового входа. В `zp_fault` отделены `wix_session`, `wix_profile` и `wix_photos`. Для сеанса и профиля `resource` содержит этап и длительность в секундах.
 
 
@@ -50,6 +50,8 @@ node qa/telemetrySql.mjs sql "SELECT ..."    # свой запрос
 - `ioswebgl` — потери картинки на iOS по устройству, видеочипу, этапу и тому, была ли страница скрыта.
 - `androidfps` — частота кадров на Android по видеочипу и качеству картинки.
 - `perfdiag` — разбор тормозов по сборке, системе, видеочипу, пресету (`preset`: реальный `low`/`medium`/`high` даже при `view='reduced'`) и режиму: средний и медианный FPS, доля `< 20 FPS`, `script_ms`, `render_ms` (время внутри `draw()`), `update_ms` (`script_ms - render_ms`), средние `draws`, `tris_k` и частота подвисаний `hitches_per_min` (кадров `≥ 250 мс` по `stutter_n`). Новые поля записываются после обновления relay.
+- `perfwatch` — сводка `zp_perf` (выборка 1 из 4 с `weight=4`) по сборке, системе, видеочипу, уровню `tier` (`standard`/`light`/`software`) и пресету: `fps_avg`, `fps_p10`, `dt_p95_ms`, `gpu_ms` (`EXT_disjoint_timer_query_webgl2`), `shadow_ms`, `probe_ms`, `draws`, `tris_k`, `programs`, `geoms`, `textures`, `heap_mb` и подвисания `≥ 250 мс` / `≥ 500 мс`.
+- `perfcheck` — автоматическое сравнение самой свежей сборки с предыдущими сборками в окне по `(os, gpu)` из `zp_play`, `zp_perf` и потерь `webgl`: считает дельты (`d_fps`, `d_slow`, `d_dt_p95`, `d_draws`, `d_tris_k`, `d_hitches`, `d_webgl`) и помечает `REGRESSION`, если FPS упал, `slow_pct` / `dt_p95_ms` / `draws` / `tris_k` / потери контекста выросли.
 
 ## Что изменилось в событиях
 
@@ -71,6 +73,12 @@ node qa/telemetrySql.mjs sql "SELECT ..."    # свой запрос
 - `reason` у `ok`: `new` — профиль только что создан (регистрация), `member` — профиль уже был. У `fail`: код ответа сервера (`502`), `no member` — после входа сервер не вернул участника, `error` — вход вернулся с ошибкой, `refused`, `approval`, `captcha`, `timeout` или класс ошибки. У ошибки загрузки окна причина начинается с `load `, у ошибки возвращения после входа — с `return `. Успех считается только после того, как профиль создан, поэтому сбой создания профиля 1 января был бы виден как `fail`.
 - Запросы: `accounts` — шаги по часу, шагу, способу, причине, сборке и устройству; `accountfaults` — ошибки аккаунта и входа из `zp_fault` (`wix_save`, `wix_sign_in_start`, `wix_sign_in_return`, `account`), они есть и до обновления relay.
 
+**Приглашения.** Запрос `node qa/telemetrySql.mjs referrals --hours 24` читает шаги `ref_*` из тех же колонок `zp_account`. Код приглашения, адрес страницы и ID участника в них не попадают.
+- `ref_share` — копирование или передача в системное меню. `ref_landing` — сохранён первый код, повтор, другая ссылка, неверный формат или отказ хранилища. `ref_open=ok` означает HTTP-ответ, сервер молча игнорирует неизвестные коды.
+- `ref_session` — гость или уже вошёл. `ref_guest` — показ входа по месту, `ref_start` — начало с кодом. По возвращении `ref_return` сравнивает код с отметкой во вкладке до перехода (один час). `retained` — тот же, `changed` — другой, `lost` — код исчез или истёк. `added` — появился во время входа. Без отметки `unmatched` (код есть) и `unknown` (нет) не доказывают потерю. Если пропали оба хранилища, отделить приглашённых от остальных нельзя.
+- `ref_fail` — отказ входа или этап ошибки. `ref_profile` различает новый и существующий профиль. После `ref_initialize` ответ `ref_credit` подтверждает запись (`credited`), отказ или сбой. `existing` возможен при повторе после потери ответа. `unconfirmed` — ответ без известного статуса. `ref_play` — первое положительное время и достижение 600 секунд по серверу.
+- Считайте браузеры отдельно на каждом шаге. Группы пересекаются, часть событий не доставляется, повторные открытия и гости без регистрации не равны новым участникам. Для точных итогов сверяйте отчёт владельца по Wix и D1.
+
 **Время по аккаунту.** У вошедшего игрока `zp_play` и `zp_ready` несут `account`: первые 16 знаков SHA-256 от `zp-account:` и ID участника строчными буквами. Ни ID, ни почта, ни ник не отправляются. Ключ один на всех устройствах игрока. Сервер хранит время игры только для приглашённых по ссылке и только пока действует временный VIP, поэтому расширять серверный счёт на всех значило бы писать в базу каждые две минуты за каждого вошедшего. Ключ в уже существующей сводке `zp_play` не добавляет ни запросов, ни событий.
 Чтобы узнать ник по ключу, владелец считает тот же ключ для ID участников в хранилище аккаунтов:
 ```js
@@ -80,6 +88,12 @@ const key = async id => [...new Uint8Array(await crypto.subtle.digest('SHA-256',
 Запрос `players` — до 50 аккаунтов с наибольшим временем игры за `--hours`, число дней с игрой (по израильскому времени), первый день, последняя запись и устройства. Гости без входа в него не попадают.
 
 **Возвращения.** `retention` — посетители, дошедшие до города (`zp_ready`), по браузеру (`distinct_id`); `retentionaccounts` — то же по ключу аккаунта. Для каждого дня (по израильскому времени) и устройства: сколько впервые за период дошли до города в этот день и сколько из них вернулись на следующий день (D+1) и через неделю (D+7). SQL Analytics Engine не умеет JOIN, поэтому скрипт берёт одну строку на посетителя и день и считает когорты сам. Берите период от начала данных: `--hours` от 1 января 14:33. Когорта — первое появление в выбранном периоде. D+1 и D+7 пусты, пока следующий день или седьмой день не закончился. Браузер, который очистил хранилище, считается новым посетителем.
+
+**Районы.** `districts` у `zp_use` — активные секунды по семи административным районам 2016 года ([границы](data.md#районы-в-подписи-улицы)): ` voz:0120:0030:0000 dni:0005:0200:0000 `. Числа — пешком, за рулём, пассажиром, ровно по четыре знака: SQL читает их по месту в строке.
+- Коды: `voz` Вознесеновский, `ole` Александровский, `zav` Заводской, `kom` Коммунарский, `dni` Днепровский, `kho` Хортицкий, `she` Шевченковский, `out` — за пределами районов. Координаты, улицы и дома не отправляются.
+- Район проверяется раз в секунду, пребывание короче половины секунды отбрасывается. Стоянка дольше 30 секунд без ввода не считается, как и в `seconds` у `zp_play`. Сводка уходит, когда страница скрыта или закрыта: вкладка, убитая системой без этого события, теряет своё время.
+- Запрос `districts` — минуты, посетители, минуты на посетителя и доли пешком, за рулём и пассажиром по району и устройству. Посетитель считается в каждом районе, где был, поэтому посетителей по районам не складывайте. Место старта тоже даёт время: много минут ещё не значит, что район выбрали.
+- Поле лежит в `zp_use`, потому что в `zp_play` заняты все 20 текстовых и 20 числовых колонок.
 
 **Матч.** `zp_match` — одна сводка на игрока за часовой матч на Славутич-Арене, когда матч кончился, начался следующий или страница закрылась или скрылась. Считается время на территории стадиона (площадка под полем, трибунами и площадью вокруг) во время матча, не меньше 5 секунд.
 - `kickoff` — время начала матча, секунды Unix; `seconds` — секунды на стадионе во время матча; `goals` — голы, забитые, пока игрок был на стадионе.
@@ -107,7 +121,7 @@ const key = async id => [...new Uint8Array(await crypto.subtle.digest('SHA-256',
 | `zp_first_drive` | 8 `stage`, 9 `mode` | — |
 | `zp_play` | 8 `referring_domain`, 9 `utm_source`, 10 `utm_medium`, 11 `utm_campaign`, 12 `utm_content`, 13 `utm_term`, 14 `vehicle`, 15 `view`, 16 `city`, 17 `app`, 18 `gpu`, 19 `account`, 20 `preset` | 4 `seconds`, 5 `walk_m`, 6 `drive_m`, 7 `ride_m`, 8 `fps`, 9 `slow_s`, 10 `worst_ms`, 11 `script_ms`, 12 `pixel_step`, 13 `relief`, 14 `near`, 15 `near_full`, 16 `online`, 17 `render_ms`, 18 `draws`, 19 `tris_k`, 20 `stutter_n` |
 | `zp_lag` | — | 4 `pongs`, 5 `gaps`, 6 `late`, 7 `expired`, 8 `browser_stalls`, 9 `stalled_pongs`, 10 `network_pongs`, 11 `browser_stall_max_ms`, 12 `stalled_rtt_max_ms`, 13 `network_rtt_avg_ms`, 14 `network_rtt_max_ms`, 15 `rtt_avg_ms`, 16 `rtt_max_ms`, 17 `gap_avg_ms`, 18 `gap_max_ms` |
-| `zp_use` | 8 `used`, 9 `shown` | — |
+| `zp_use` | 8 `used`, 9 `shown`, 10 `districts` | — |
 | `zp_fault` | 8 `issue`, 9 `detail`, 10 `resource`, 11 `stage`, 12 `graphics`, 13 `place`, 14 `city`, 15 `app`, 16 `gpu`, 17 `shown` | 4 `percent`, 5 `starter`, 6 `retry`, 7 `shader_needed_ms`, 8 `shader_other_ms`, 9 `shader_draw_ms`, 10 `shader_left`, 11 `shader_redraws`, 12 `near`, 13 `near_full`, 14 `online`, 15 `peers_10s`, 16 `programs_10s`, 17 `peer_age_s` |
 | `zp_killed` | 8 `stage`, 9 `graphics` | 4 `seconds`, 5 `sure` |
 | `zp_asset_error` | 8 `asset`, 9 `reason`, 10 `kind` | 4 `status` |
@@ -123,6 +137,7 @@ const key = async id => [...new Uint8Array(await crypto.subtle.digest('SHA-256',
 | `zp_app_first_start` | — | — |
 | `zp_account` | 8 `step`, 9 `way`, 10 `reason` | — |
 | `zp_match` | 8 `came`, 9 `stand`, 10 `flag`, 11 `whistle`, 12 `forced` | 4 `kickoff`, 5 `seconds`, 6 `goals` |
+| `zp_perf` | 8 `preset`, 9 `view`, 10 `gpu`, 11 `tier` | 4 `seconds`, 5 `fps`, 6 `fps_p10`, 7 `dt_p95_ms`, 8 `gpu_ms`, 9 `shadow_ms`, 10 `probe_ms`, 11 `draws`, 12 `tris_k`, 13 `programs`, 14 `geoms`, 15 `textures`, 16 `heap_mb`, 17 `stutter_250`, 18 `stutter_500` |
 
 # Запросы к PostHog
 

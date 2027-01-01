@@ -27,11 +27,13 @@ export async function codeOf(store, member) {
 
 /** Called only when the account row has just been created, so old players never count. */
 export async function join(store, member, code, now = Date.now()) {
-  if (typeof code !== 'string' || !referralCode.test(code)) return
+  if (typeof code !== 'string' || !referralCode.test(code)) return 'invalid'
   const inviter = (await store.get('zp-ref-' + code))?.memberId
-  if (!inviter || inviter === member) return
-  await store.insertIfAbsent(rowOf(member), {kind: 'referral', memberId: inviter, date: now, ready: false,
+  if (!inviter) return 'unknown'
+  if (inviter === member) return 'self'
+  const inserted = await store.insertIfAbsent(rowOf(member), {kind: 'referral', memberId: inviter, date: now, ready: false,
     profile: {seconds: 0, at: now}})
+  return inserted ? 'credited' : 'duplicate'
 }
 
 /** Whether this member came through a link, so the game reports play time. */
@@ -42,13 +44,16 @@ export async function counting(store, member) {
 /** Adds reported play time. A client can never add more than the time that has really passed. */
 export async function play(store, member, seconds, now = Date.now()) {
   const row = await store.get(rowOf(member))
-  if (!row) return true
+  if (!row) return {done: true}
   const passed = Math.max(0, (now - row.profile.at) / 1000)
   const total = row.profile.seconds + Math.min(seconds, reportGap, passed)
   const qualifiedAt = row.profile.qualifiedAt ?? (row.profile.seconds < qualifyingSeconds && total >= qualifyingSeconds ? now : undefined)
   await store.save(rowOf(member), {kind: 'referral', memberId: row.memberId, date: row.date, ready: total >= qualifyingSeconds,
     profile: {seconds: total, at: now, ...(qualifiedAt && {qualifiedAt})}})
-  return false
+  // Report crossings after persistence, never on every two-minute heartbeat.
+  const referral = total >= qualifyingSeconds && row.profile.seconds < qualifyingSeconds ? 'qualified'
+    : total > 0 && !row.profile.seconds ? 'active' : undefined
+  return {done: false, referral}
 }
 
 /** Counts a browser that opened a link. Eight rows share the count, so two simultaneous

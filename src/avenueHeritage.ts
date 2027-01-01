@@ -50,7 +50,13 @@ export const avenueHeritage=new Map<number,Elevation>([
 // Unclassified works on industrial plots 198778343 and 198778521.
 // The two overlapping register pins on No. 8 do not identify separate wings.
 // Rekordna 26-А and 26-Г are works and offices on the 2016 panoramas, no balconies.
-export const factoryWings=new Set([354831757,379448271,379448272,91234924,91234927])
+// Match both the 2016 use and the current tag. An explicit housing tag
+// supersedes the survey. See docs/places/industrial-balconies.md.
+export const factoryWings=new Map([
+  ['yes',new Set([354831757,379448271,379448272,91234924,91234927,155135030,409585731])],
+  ['hangar',new Set([154736088,163211836,375386793,385094733,385094746,385094767,385094862,385094929])],
+  ['manufacture',new Set([440123018])]
+])
 
 // Original footprint edges on the avenue. Custom stone fronts (the cinema,
 // the KINTO corner and the spire) keep their own courses. No yard cladding.

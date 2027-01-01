@@ -1,5 +1,6 @@
 // The first link that brought this browser wins and is kept for 30 days. The code
 // stays in the address, so "open in browser" from a messenger does not lose it.
+import {referralStep} from './referralFunnel.ts'
 import {accountPath,hostedAccounts} from './playerSave.ts'
 
 const key='zp-ref'
@@ -17,13 +18,17 @@ export function referral(now=Date.now()){
 export function rememberReferral(now=Date.now()){
   try{
     const code=new URLSearchParams(location.search).get('ref')
-    if(code&&/^[a-f0-9]{10}$/.test(code)&&!referral(now)){
-      localStorage.setItem(key,code+':'+(now+keep))
-      // Once per browser. Test browsers do not count.
-      if(hostedAccounts&&!navigator.webdriver)void fetch(accountPath+'/open',{method:'POST',keepalive:true,
-        headers:{'Content-Type':'application/json'},body:JSON.stringify({code})}).catch(()=>{})
-    }
-  }catch{/* Storage blocked. */}
+    if(code===null)return
+    if(!/^[a-f0-9]{10}$/.test(code))return referralStep('landing','invalid')
+    const first=referral(now)
+    if(first)return referralStep('landing',first===code?'repeat':'other')
+    localStorage.setItem(key,code+':'+(now+keep))
+    referralStep('landing','stored')
+    // Once per browser. Test browsers do not count.
+    if(hostedAccounts&&!navigator.webdriver)void fetch(accountPath+'/open',{method:'POST',keepalive:true,
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({code})})
+      .then(response=>referralStep('open',response.ok?'ok':'http'),()=>referralStep('open','network'))
+  }catch{referralStep('landing','blocked')}
 }
 
 // Active seconds: a visible page with input within the last minute.

@@ -132,10 +132,12 @@ if(!isMainThread){
     if(panes.size)throw Error('Lost opening '+[key,...panes])
     count++
     if(rows[0].closed)scans.push({key,rows})
-    // Hand-modelled returns on Sobornyi 153 and 186 and the Metalurhiv
-    // row keep glazing at skyline distance. Pin each page independently.
+    // Hand-modelled returns keep glazing at skyline distance. Shkilna 7
+    // keeps both sides, while 13 keeps the surveyed street facade only.
     const far=buildings.some(b=>b.id===164367202)?{lit:2,closed:10,returns:18}
       :buildings.some(b=>b.id===112577435)?{lit:3,closed:5,returns:8}
+      :buildings.some(b=>b.id===52500968)?{lit:19,closed:79,returns:137}
+      :buildings.some(b=>b.id===60905870)?{lit:29,closed:70,returns:119}
       :buildings.some(b=>b.id===516781902)?{lit:1,closed:6,returns:9}:{lit:0,closed:0,returns:paired[0]+paired[1]}
     if(JSON.stringify(rows[0])!==JSON.stringify(rows[1])||JSON.stringify(rows[2])!==JSON.stringify(far))throw Error('LOD mismatch '+JSON.stringify([key,rows]))
   }

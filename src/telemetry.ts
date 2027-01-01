@@ -456,7 +456,7 @@ function connect(){
   // One load in ten describes the network well enough. The weight restores the total.
   const weight=probe==='yes'?1:10,measured=weight===1||parseInt(run.slice(0,4),16)%10===0
   const play=meter(send),lag=lagMeter((event,data)=>{if(measured)send(event,{...data,weight})})
-  const loading=loadingMeter(send),usage=usageMeter(send),seen=new Set<string>()
+  const loading=loadingMeter(send),usage=usageMeter(send,play.districts),seen=new Set<string>()
   let clues:(()=>Record<string,string|number>)|undefined
   function fault(issue:string,error?:unknown,resource='',hint='',place?:Place){
     if(seen.size>=12)return
@@ -572,7 +572,7 @@ function connect(){
     confirmed:()=>send('zp_chat_confirmed',{sequence:++message}),
     // Sign-up and sign-in, one point per step. A failure also goes out as zp_fault, which
     // the relay already stores, so it shows even before the relay learns zp_account.
-    account(step:'start'|'ok'|'fail',way:string,reason=''){
+    account(step:'start'|'ok'|'fail'|`ref_${string}`,way:string,reason=''){
       send('zp_account',{step,way,reason})
       if(step==='fail')fault('account',undefined,'',(way+' '+reason).trim())
     },

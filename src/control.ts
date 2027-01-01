@@ -1,3 +1,4 @@
+import {keyCap} from './cardKeys.ts'
 import {mapChanges} from './mapChanges.ts'
 import {Gesture,type Move} from './gesture.ts'
 import {afoot} from './pastimes/solid.ts'
@@ -58,7 +59,7 @@ import {Atlas,type Sight} from './map.ts'
 import {coastSwings} from './swing.ts'
 import {Overlook,type MapTravel} from './overlook.ts'
 import type {MapPerson} from './mapPeople.ts'
-import {addressPanel,travel as arriveAt} from './addressPanel.ts'
+import {addressPanel,travel as arriveAt,travelToMatch as matchTravel} from './addressPanel.ts'
 import {driftBrake,Thumb,keyDrive,sprint,touchMode} from './joystick.ts'
 import {touchGuard} from './touchGuard.ts'
 import {saveSplitPedals,savedSplitPedals,saveSteering,savedSteering,steering,steeringScale} from './steeringSensitivity.ts'
@@ -79,7 +80,7 @@ import {controlsGuide} from './controlsGuide.ts'
 import {bindings,escapeAction,forecasts,gestures,links,lookScale,presets,savedLook,saveLook,seasons,sensitivity,tabs,winterNames,winterPresets,type Tab} from './pauseMenu.ts'
 import {cityDay} from './cityDay/mode.ts'
 import {keepSpot,leaveFair,openFair,season,switchSeason,winter,type Season} from './season.ts'
-import {cityDistrict} from './cityDistrict.ts'
+import {cityDistrict,districtCode} from './cityDistrict.ts'
 import {clamp,distance} from './planar.ts'
 import type {Operator} from './games/types.ts'
 import {fullscreenLabel,fullscreenSupported,platform,shortcutHint,toggleFullscreen} from './fullscreen.ts'
@@ -278,7 +279,7 @@ export class Controls{
   /** The big map with the discoveries, at one of them if named. */
   mapFinds?:(id?:string)=>void
   invite?:(p:Point)=>void
-  arrive?:(p:Point,label:string,then:()=>void)=>void
+  arrive?:(p:Point,label:string,then:()=>void,face?:Point)=>void
   // The page with the history of a place on the map.
   story?:(id:string)=>void
   // With `wait` the player only takes the start line, and `begin` runs the clock.
@@ -499,6 +500,7 @@ export class Controls{
     const canvas=el('game'),places=el<HTMLDialogElement>('places'),settings=el<HTMLDialogElement>('settings')
     this.photo=new Photo(camera,this,sky)
     const atlas=this.atlas=new Atlas(player.world.city,player)
+    telemetry?.district(()=>districtCode(player.x,player.z))
     let pendingArrival:{dialog?:HTMLDialogElement}|undefined
     const cancelArrival=(dialog?:HTMLDialogElement)=>{
       if(!dialog||pendingArrival?.dialog===dialog)pendingArrival=undefined
@@ -1093,10 +1095,12 @@ export class Controls{
       mark(point)
     }
     el('meetHere').onclick=()=>this.invite?.(destination())
-    this.arrive=(target,label,then)=>afterDestination(target,places,()=>{
+    this.arrive=(target,label,then,face)=>afterDestination(target,places,()=>{
       const hit={label,detail:'',target}
-      if(!arriveAt(player,jump,hit)&&!arriveAt(player,jump,hit,false)){this.toast(tr('Немає вільного місця поруч'));return}
-      this.mode();atlas.goal=undefined;this.toast(label);then()
+      if(face){if(this.operator||document.body.classList.contains('gaming')){this.toast(tr('Спершу завершіть завдання'));return}if(!matchTravel(player,jump,target,label,face)){this.toast(tr('Немає вільного місця поруч'));return}}
+      else if(!arriveAt(player,jump,hit)&&!arriveAt(player,jump,hit,false)){this.toast(tr('Немає вільного місця поруч'));return}
+      if(face){places.close();menu.close()}
+      this.mode();atlas.goal=undefined;if(!face)this.toast(label);then()
     })
     el('sharePin').onclick=()=>{
       const point=destination()
@@ -1104,8 +1108,7 @@ export class Controls{
       else el('note').textContent=tr('Не вдалося надіслати точку. Спробуйте ще раз.')
     }
     el('takePin').onclick=()=>{
-      const pin=this.crew?.offered(true)
-      if(pin)mark(pin.point)
+      const pin=this.crew?.offered(true);if(pin)mark(pin.point)
     }
     el('goal').onclick=()=>{atlas.goal=undefined}
     el('layer').onclick=()=>{atlas.satellite=!atlas.satellite;el('layer').textContent=atlas.satellite?tr('Вулиці'):tr('Супутник');atlas.render()}
@@ -2312,7 +2315,7 @@ export class Controls{
       }
       this.shown.html('goal',(mission?'<strong>'+mission+'</strong>':'')+icon(sign)+(way?.ahead===undefined?left:'<b>'+metres(way.ahead)+'</b><small>'+tr('ще')+' '+left+'</small>')+
         (following&&p.craft?.flying?this.convoy.altitude(p.y):'')+
-        (atlas.timed?' · '+duration(atlas.timed.elapsed):''))
+        (atlas.timed?' · '+duration(atlas.timed.elapsed):'')+(gaming?'':' '+keyCap('Backspace',this.touch)))
       el('goal').querySelector('svg')!.style.transform=pose
     }
     if(!document.body.classList.contains('clean'))atlas.render(true)

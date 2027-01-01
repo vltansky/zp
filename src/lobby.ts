@@ -1,5 +1,5 @@
 import {lockedPaint,markPaint,previewPaint} from './paintPreview.ts'
-import {configurePlayerAccount,openPlayerAccount,prepareHostedSignIn,rememberProvider,wixSocialUrl} from './accountEntry.ts'
+import {configurePlayerAccount,openPlayerAccount,prepareHostedSignIn,loginOffer,rememberProvider,wixSocialUrl} from './accountEntry.ts'
 import type {Tell} from './carStage.ts'
 import {players} from './playerCount.ts'
 import {garagePhotos} from './garagePhotos.ts'
@@ -191,6 +191,7 @@ export function openLobby(tips:()=>void):Lobby{
     dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
     dialog.onclose=()=>dialog.remove()
     dialog.showModal()
+    loginOffer('lobby')
   }
   // Everybody online, and which server to join. Without a choice it is the first one with people and a free seat.
   // Later steps show the number only, as the server is settled by then.

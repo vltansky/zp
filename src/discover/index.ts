@@ -1,5 +1,6 @@
 import {matchWay} from '../matchday/attendance.ts'
 import {english,tr} from '../i18n.ts'
+import {keyCap} from '../cardKeys.ts'
 import {icon} from '../controlIcons.ts'
 import {telemetry} from '../telemetry.ts'
 import type {Player} from '../motion.ts'
@@ -20,6 +21,8 @@ import {gathering} from './gather.ts'
 import {crowd,due,soon,type Happening} from './happening.ts'
 import {arenaCentre} from '../arenaPlan.ts'
 import {matchWindow} from '../matchday/schedule.ts'
+import {matchClock,matchGuide,type MatchHost} from './matchGuide.ts'
+import {matchStand} from '../matchday/guide.ts'
 import {storyMarks} from './marks.ts'
 import {invites} from './invite.ts'
 import {closest,finder} from './finder.ts'
@@ -30,13 +33,13 @@ import {photos,type Photo} from './photos.ts'
 import {style} from './style.ts'
 
 interface Panel{
-  pastimes?:{holding?:string|number;look(p:Player):{first?:boolean}|undefined}
+  pastimes?:{holding?:string|number;balls?:Map<string,{x:number;z:number}>;look(p:Player):{first?:boolean}|undefined}
   player:Player
   paused:boolean
   last:number
   touch:boolean
   photo:{readonly active:boolean}
-  overlook:{readonly active:boolean}
+  overlook:{readonly active:boolean}&NonNullable<MatchHost['overlook']>
   atlas:Atlas
   story?:(id:string)=>void
   // Takes the player to the first point and starts the clock.
@@ -47,7 +50,7 @@ interface Panel{
   openFinds?:()=>void
   toast(s:string,ms?:number):void
   invite?:(p:Point)=>void
-  arrive?:(p:Point,label:string,then:()=>void)=>void
+  arrive?:MatchHost['arrive']
   release():void
 }
 const every=.2
@@ -144,8 +147,8 @@ export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:bool
       ...(ui.atlas.people?.()??[]).map(m=>({sort:'player' as const,p:[m.x,m.z] as Point,what:{icon:'people',title:m.name,note:tr('гравець онлайн'),go:lead([m.x,m.z])}})),
       ...(ui.atlas.craft?.()??[]).map(m=>({sort:'craft' as const,p:[m.x,m.z] as Point,what:{icon:m.kind==='heli'?'heli':'boat',title:m.kind==='heli'?tr('Гелікоптер'):tr('Човен'),note:tr('можна взяти'),go:lead([m.x,m.z])}}))]
     return [{icon:'flag',title:joint.title,note:tr('Спільний старт о ')+joint.hour,go:()=>joint.open(()=>list())},
-      ...happenings().filter(h=>h.id!=='start').map(h=>({icon:h.icon,title:h.title,note:h.note+' · '+metres(Math.hypot(h.p[0]-p.x,h.p[1]-p.z)),
-        go:()=>{if(h.id==='match')matchWay('marker');lead(h.p)()}})),
+      ...happenings().filter(h=>h.id!=='start').map(h=>({icon:h.icon,title:h.title,note:h.note+' · '+(h.id==='match'?matchClock()+' · ':'')+metres(Math.hypot(h.p[0]-p.x,h.p[1]-p.z)),
+        go:()=>{if(h.id==='match'){dlg.close();guide.go('stand','marker')}else lead(h.p)()}})),
       ...around(things,[p.x,p.z]).map(({what,d})=>({...what,note:what.note+' · '+metres(d)}))]
   }
   function list(from?:string){
@@ -227,9 +230,9 @@ export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:bool
   const joint=gathering(ui,dlg,page,busy,survey)
   // What starts soon or goes on now, for the card, the list and the small map.
   function timed(now=Date.now()):Happening[]{
-    const w=matchWindow(now,false)
+    const w=matchWindow(now)
     return [
-      {id:'match',icon:'ball',short:tr('Матч'),title:tr('Шахтар – Таврія'),note:tr('Матч на Славутич-Арені'),p:arenaCentre,near:150,at:w.kickoffAt,live:w.state==='live'},
+      {id:'match',icon:'ball',short:tr('Матч'),title:tr('Шахтар – Таврія'),note:tr('Матч на Славутич-Арені'),p:arenaCentre,near:80,at:w.kickoffAt,live:w.state==='live'},
       {id:'start',icon:'flag',short:tr('Старт'),title:joint.title,note:tr('Спільний старт о ')+joint.hour,p:joint.spot,near:45,at:joint.time}
     ]
   }
@@ -241,10 +244,12 @@ export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:bool
   ui.atlas.events=()=>{
     if(document.body.classList.contains('gaming'))return []
     const now=Date.now()
-    if(now-marks.at>1000||now<marks.at)marks={at:now,list:hints?due(timed(now),now,marked,[p.x,p.z]):[]}
+    if(now-marks.at>1000||now<marks.at)marks={at:now,list:hints?[...due(timed(now),now,marked,[p.x,p.z]),...timed(now).filter(h=>h.id==='match'&&h.live)]:[]}
     return marks.list
   }
+  const guide=matchGuide(ui)
   const events=eventCard({
+    join(){guide.go('stand','notice')},
     root:document.getElementById('news')??root,touch:ui.touch,here:()=>[p.x,p.z],list:happenings,timed,
     say:text=>{said.textContent=text},
     lead(h){ui.atlas.goal=h.p;ui.atlas.render();ui.toast(tr('Дорога на мапі'))},
@@ -256,14 +261,24 @@ export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:bool
     matchCheck+=dt
     if(matchCheck<1)return
     matchCheck=0
-    const w=matchWindow(Date.now(),false)
+    const w=matchWindow(Date.now())
     const nextBadge=w.state==='live'?tr('матч триває'):w.state==='soon'?tr('матч за ')+w.minutesUntil+tr(' хв'):undefined
     if(nextBadge!==matchBadge){matchBadge=nextBadge;survey()}
+    else if(matchBadge){
+      const marker=sights.find(s=>s.id===pin+'slavutych')
+      if(marker){
+        const clock=matchClock()
+        marker.name=tr('Матч')+' · '+marker.current+' · '+clock
+        marker.note=tr('Суперкубок 2010. Перейдіть на північну трибуну дивитися матч або на поле — грати своїм м’ячем.')+' '+clock
+        if(document.querySelector('#places[open]'))ui.atlas.render()
+      }
+    }
   }
   function survey(){
     sights=pages.filter(d=>d.at.length).map(d=>{
-      const [x,z]=d.at[d.at.length>>1],seen=known(d.id),start=joint.at(d.id)??(d.id==='slavutych'?matchBadge:undefined)
-      return {id:pin+d.id,name:start?d.title+' · '+start:d.title,current:d.title,p:[x,z],target:[x,z],note:d.story[0],icon:start?'star':mark(d),seen}
+      const match=d.id==='slavutych'&&!!matchBadge
+      const [x,z]=match?matchStand:d.at[d.at.length>>1],seen=known(d.id),start=joint.at(d.id)??(d.id==='slavutych'?matchBadge:undefined)
+      return {id:pin+d.id,name:match?tr('Матч')+' · '+d.title+' · '+matchClock():start?d.title+' · '+start:d.title,current:d.title,p:[x,z],target:[x,z],note:match?tr('Суперкубок 2010. Перейдіть на північну трибуну дивитися матч або на поле — грати своїм м’ячем.')+' '+matchClock():d.story[0],icon:match?'ball':start?'star':mark(d),seen}
     })
     if(document.querySelector('#places[open]'))ui.atlas.render()
   }
@@ -291,7 +306,7 @@ export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:bool
     ask=book.entry(d.id)?.read?offered:Infinity
     if(!first)return
     chip.dataset.id=d.id
-    chip.innerHTML=icon(mark(d))+'<span><small>'+tr('Нове місце')+' · '+count()+tr(' з ')+total+'</small><b>'+esc(d.title)+'</b></span>'
+    chip.innerHTML=icon(mark(d))+'<span><small>'+tr('Нове місце')+' · '+count()+tr(' з ')+total+'</small><b>'+esc(d.title)+'</b></span>'+keyCap('KeyY',ui.touch)
     said.textContent=tr('Нове місце')+': '+d.title
     card=shown
   }
@@ -306,6 +321,7 @@ export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:bool
       if(ui.photo.active)shooting=true
       else if(shooting){shooting=false;taken=new Set(found());survey()}
       signs.frame(ui.paused?0:dt,p.x,p.z,hints&&!busy()&&!ui.atlas.timed&&!ui.photo.active&&!ui.overlook.active&&!p.inClub&&!p.room)
+      guide.frame(dt,!ui.paused&&!ui.photo.active&&!ui.overlook.active&&!ui.atlas.timed&&!busy()&&!document.body.classList.contains('learning'))
       events.frame(dt,hints&&!ui.paused&&!ui.photo.active&&!ui.overlook.active&&!ui.atlas.timed&&!busy()&&!document.body.classList.contains('learning'))
       if(ui.paused||ui.photo.active||ui.overlook.active){if(!chip.hidden)chip.hidden=true;return}
       // A task or the first lesson has the screen for itself. The place waits for the next visit.

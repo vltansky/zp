@@ -141,7 +141,11 @@ function* bake(body:T.Group,skin:Skin,clips:T.AnimationClip[],height:Elevation){
   mixer.stopAllAction()
   mixer.uncacheRoot(body)
   body.updateMatrixWorld(true)
-  const texture=new T.DataTexture(data,stride/4,atlasRows,T.RGBAFormat,T.FloatType)
+  // Pack GPU bone matrices as RGBA16F (sub-mm precision in [-2, 2] m): halves
+  // bone atlas VRAM (6.36 -> 3.18 MB) and vertex-shader fetch bandwidth.
+  const half=new Uint16Array(data.length)
+  for(let i=0;i<data.length;i++)half[i]=T.DataUtils.toHalfFloat(data[i])
+  const texture=new T.DataTexture(half,stride/4,atlasRows,T.RGBAFormat,T.HalfFloatType)
   texture.needsUpdate=true
   return {texture,data,stairs,turns}
 }

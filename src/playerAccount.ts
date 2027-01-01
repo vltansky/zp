@@ -21,7 +21,8 @@ import {restoreHome,takeOpeningSession} from './homeSave.ts'
 import {restoreVisit} from './lastVisit.ts'
 import {mayReload,reopen} from './autoReload.ts'
 import {accountPath,titleKey,hostedAccounts,chosenCarKey,forgetMember,nextSaveScope,readSave,rememberMember,saveScope,writeSave} from './playerSave.ts'
-import {playing,mountProfileSpawn,googleLoginKey,rememberProvider,accountEntryKey as entryKey,pendingProfileKey as pendingProfile,wixReturnTo,wixSocialUrl,type AccountEntry,type AccountProfile} from './accountEntry.ts'
+import {creditResult,loginRetention,referralStep} from './referralFunnel.ts'
+import {startLogin,playing,mountProfileSpawn,googleLoginKey,rememberProvider,accountEntryKey as entryKey,pendingProfileKey as pendingProfile,wixReturnTo,wixSocialUrl,type AccountEntry,type AccountProfile} from './accountEntry.ts'
 
 type Backup={id:string;date:number}
 type WixCredentialReply={loginState?:string;redirectUrl?:string;error?:string;errorCode?:string}
@@ -84,10 +85,11 @@ function applyPass(session:Session){
     clock=undefined
   }else clock??=countPlay(async seconds=>{
     const metered=remaining>0
-    const result=await request<{done:boolean;remaining?:number}>('/play',{
+    const result=await request<{done:boolean;remaining?:number;referral?:string}>('/play',{
       method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
       body:JSON.stringify({seconds}),signal:AbortSignal.timeout(10000),
     })
+    if(result.referral==='active'||result.referral==='qualified')referralStep('play',result.referral)
     if(metered&&result.remaining!==undefined){
       remaining=result.remaining
       if(remaining)setBadge(own.badge,remaining)
@@ -194,6 +196,7 @@ export async function resume(read:()=>AccountProfile,state:string|null,onReady?:
     try{
       const session=await loadSession({signal:AbortSignal.timeout(5000)})
       if(dialog?.open)return
+      if(referral())referralStep('session',session.member?'signed_in':'guest')
       if(session.member&&session.deleting){
         await open('delete',read)
         return
@@ -228,6 +231,7 @@ export async function resume(read:()=>AccountProfile,state:string|null,onReady?:
         reopen(accountURL().href)
       }
     }catch(error){
+      if(referral())referralStep('session','failed')
       console.warn('Wix account restore:',error)
       if(saveScope)telemetry?.account('fail','window','restore '+failReason(error))
     }
@@ -236,6 +240,13 @@ export async function resume(read:()=>AccountProfile,state:string|null,onReady?:
   history.replaceState(history.state,'',accountURL())
   const storedEntry=sessionStorage.getItem(entryKey)
   const entry:AccountEntry=storedEntry==='vip'&&hostedAccounts?'vip':storedEntry==='album'?'album':storedEntry==='connect'?'connect':storedEntry==='delete'?'delete':'menu'
+  if(hostedAccounts&&(state==='connected'||state==='error')){
+    const retention=loginRetention(referral())
+    if(retention!=='none'){
+      referralStep('return',retention,signInWay())
+      if(state==='error')referralStep('fail','callback',signInWay())
+    }
+  }
   if(hostedAccounts&&state==='error'){
     telemetry?.fault('wix_sign_in_return',undefined,'','no member')
     telemetry?.account('fail',signInWay(),'error')
@@ -258,9 +269,14 @@ function dropThumbnails(){
   previewUrls=[]
 }
 
+function loginFailure(way:string,reason:string){
+  if(referral())referralStep('fail',reason,way)
+  telemetry?.account('fail',way,reason)
+}
+
 function bindWixEmail(
   panel:HTMLDialogElement,
-  remember:()=>AccountProfile,
+  remember:(provider:string)=>AccountProfile,
   currentView:()=>boolean,
   status:(message:string,error?:boolean)=>void,
 ){
@@ -279,10 +295,9 @@ function bindWixEmail(
       submit.disabled=true
       let leaving=false
       status(tr('Входимо…'))
-      signInWay('email')
-      telemetry?.account('start','email')
+      if(form===email)startLogin('email')
       try{
-        remember()
+        remember('email')
         // Wix Astro exchanges the credentials and writes the member cookie through its own callback.
         const response=await fetch(form.action,{
           method:'POST',credentials:'same-origin',signal:AbortSignal.timeout(15000),
@@ -308,20 +323,20 @@ function bindWixEmail(
           verification.querySelector('input')?.focus()
           status('')
         }else if(result?.loginState==='OWNER_APPROVAL_REQUIRED'){
-          telemetry?.account('fail','email','approval')
+          loginFailure('email','approval')
           form.reset()
           status(tr('Обліковий запис очікує на підтвердження.'))
         }else if(result?.loginState?.includes('CAPTCHA')||result?.errorCode==='resetPassword'){
-          telemetry?.account('fail','email','captcha')
+          loginFailure('email','captcha')
           status(tr('Скористайтеся іншим способом входу Wix.'),true)
         }else if(response.status>=500||!result){
           throw new Error('Wix sign-in service failed')
         }else{
-          telemetry?.account('fail','email',response.ok?'refused':String(response.status))
+          loginFailure('email',response.ok?'refused':String(response.status))
           status(tr(form===verification?'Перевірте код з електронної пошти.':'Перевірте електронну пошту й пароль.'),true)
         }
       }catch(error){
-        telemetry?.account('fail','email',failReason(error))
+        loginFailure('email',failReason(error))
         telemetry?.fault('wix_sign_in_start',error)
         if(currentView())status(loginMessage(error,false),true)
       }finally{
@@ -379,7 +394,7 @@ function setup(){
       ${hostedAccounts?`
       <div data-wix-social>
         <a data-social-login="google" href="${wixSocialUrl('google').replaceAll('&','&amp;')}">${tr('Увійти через Google')}</a>
-        <a data-social-login href="${wixSocialUrl('facebook').replaceAll('&','&amp;')}">${tr('Увійти через Facebook')}</a>
+        <a data-social-login="facebook" href="${wixSocialUrl('facebook').replaceAll('&','&amp;')}">${tr('Увійти через Facebook')}</a>
       </div>
       <details data-email-options>
         <summary>${tr('Увійти за електронною поштою')}</summary>
@@ -565,6 +580,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
         location.replace(accountURL('ready'))
         return
       }
+      if(hostedAccounts&&referral())referralStep('guest',checkingSignIn?'no_member':'shown',entry)
       guest.hidden=false
       get('[data-vip-intro]').hidden=!vip
       const loginError=initialMessage??(checkingSignIn?tr('Сеанс завершився. Увійдіть знову.'):'')
@@ -580,7 +596,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
       if(hostedAccounts){
         get<HTMLDetailsElement>('[data-email-options]').open=false
         for(const link of panel.querySelectorAll<HTMLAnchorElement>('[data-social-login]')){
-          link.onclick=()=>{remember(link.dataset.socialLogin);telemetry?.account('start',signInWay())}
+          link.onclick=()=>{remember(link.dataset.socialLogin);startLogin(signInWay())}
         }
         bindWixEmail(panel,remember,currentView,status)
       }
@@ -589,10 +605,10 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
         status(tr('Відкриваємо Wix…'))
         try{
           const {url}=await post<{url:string}>('/login',remember())
-          telemetry?.account('start','wix')
+          startLogin('wix')
           if(currentView())location.assign(url)
         }catch(error){
-          telemetry?.account('fail','wix',failReason(error))
+          loginFailure('wix',failReason(error))
           if(hostedAccounts)telemetry?.fault('wix_sign_in_start',error)
           if(currentView()){
             login.disabled=false
@@ -605,10 +621,15 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     signedIn=true
     if(checkingSignIn)telemetry?.used('login','authenticated')
     const fresh=hostedAccounts&&!session.profile&&!session.deleting
+    const ref=hostedAccounts?referral():undefined
+    if(ref)referralStep('profile',session.deleting?'deleting':fresh?'new':'existing',checkingSignIn?signInWay():'window')
     if(fresh){
       phase='initialize'
-      const body=JSON.stringify({...JSON.parse(sessionStorage.getItem(pendingProfile)??'null')??read(),ref:referral()})
-      await recover(signal=>request('/initialize',{signal,method:'POST',headers:{'Content-Type':'application/json','X-ZP-Member':session.member},body}),currentView,retrying)
+      const body=JSON.stringify({...JSON.parse(sessionStorage.getItem(pendingProfile)??'null')??read(),ref})
+      const way=checkingSignIn?signInWay():'window'
+      if(ref)referralStep('initialize','sent',way)
+      const result=await recover(signal=>request<{referral?:string}>('/initialize',{signal,method:'POST',headers:{'Content-Type':'application/json','X-ZP-Member':session.member},body}),currentView,retrying)
+      if(ref)referralStep('credit',creditResult(result?.referral),way)
       phase='reload'
       const initialized=await recover(signal=>request<Session>('/session',{signal}),currentView,retrying)
       if(!currentView())return
@@ -809,6 +830,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     if(!currentView())return
     const code=error instanceof RefusedSave?error.status:error
     // Count the failure even if the player closes the window afterwards.
+    if(phase!=='photos'&&hostedAccounts&&referral())referralStep('fail',phase,checkingSignIn?signInWay():'window')
     if(phase!='photos')telemetry?.account('fail',checkingSignIn?signInWay():'window',(checkingSignIn?'return ':'load ')+failReason(error))
     const seconds=Math.round((performance.now()-started)/1000)
     if(phase==='photos'){

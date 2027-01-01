@@ -1,8 +1,6 @@
+import {closeMark,plainKey} from './cardKeys.ts'
 import {tr} from './i18n.ts'
 
-/** A key meant for the game: no field, no dialog, no shortcut of the browser. */
-export const plainKey=(e:KeyboardEvent)=>!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.isComposing&&
-  !(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,dialog,[contenteditable=true]'))&&!document.querySelector('dialog[open]')
 // Left of the digit 1. An ISO keyboard calls that key or its neighbour IntlBackslash.
 export const micKey=(e:KeyboardEvent)=>e.code==='Backquote'||e.code==='IntlBackslash'
 
@@ -41,6 +39,7 @@ export function voiceControls(touch:boolean,display:(name:string)=>string,muted:
   // passenger view while speaking. Always keep a reachable stop action.
   const stop=button(document.body,tr('Вимкнути мікрофон')+' ×')
   stop.id='voiceStop'
+  if(!touch)stop.insertAdjacentHTML('beforeend',' <kbd>~</kbd>')
   stop.hidden=true
   stop.onclick=()=>mic.click()
   let safety=0
@@ -57,16 +56,17 @@ export function voiceControls(touch:boolean,display:(name:string)=>string,muted:
   hint.setAttribute('role','status')
   hint.innerHTML=icon('wave')+'<span><small>'+tr('Ваш мікрофон вимкнено')+'</small><b>'+tr('Поруч говорять')+'</b></span>'
   news.append(hint)
-  const join=button(hint,tr('Слухати')),dismiss=button(hint,'×')
+  const join=button(hint,tr('Слухати')),dismiss=button(hint,'')
   join.className='go'
   if(!touch)join.insertAdjacentHTML('afterbegin','<kbd>Y</kbd>')
   dismiss.className='x'
+  dismiss.innerHTML=closeMark(touch)
   dismiss.setAttribute('aria-label',tr('Не пропонувати голосовий чат'))
   // The two closest voices. The first also leads to everyone heard lately.
   const chips=[0,1].map(i=>{
     const b=button(area,'')
     b.className='newsChip'
-    b.innerHTML=icon('wave')+'<span></span><small></small>'
+    b.innerHTML=icon('wave')+'<span></span><small></small>'+(touch||i?'':'<kbd>]</kbd>')
     b.hidden=true
     if(!i)b.id='voiceSpeaker'
     b.onclick=()=>menu.hidden?open():close()
@@ -101,7 +101,7 @@ export function voiceControls(touch:boolean,display:(name:string)=>string,muted:
   function open(){
     menu.replaceChildren()
     const names=new Set([...recent.keys(),...muted])
-    for(const name of names){
+    for(const [i,name] of [...names].entries()){
       const row=document.createElement('div'),label=document.createElement('b')
       label.textContent=display(name)
       row.append(label)
@@ -111,14 +111,31 @@ export function voiceControls(touch:boolean,display:(name:string)=>string,muted:
       flag.title=tr('Поскаржитися')
       flag.setAttribute('aria-label',flag.title+' · '+display(name))
       flag.onclick=()=>{change(name,true);close()}
+      if(!touch&&i<4){
+        toggle.insertAdjacentHTML('beforeend','<kbd>'+(i*2+1)+'</kbd>')
+        flag.insertAdjacentHTML('beforeend','<kbd>'+(i*2+2)+'</kbd>')
+      }
       menu.append(row)
     }
     const all=button(menu,tr('Не чути нікого'))
+    if(!touch)all.insertAdjacentHTML('beforeend','<kbd>0</kbd>')
     all.onclick=()=>listen.click()
     menu.hidden=false
     speaker.setAttribute('aria-expanded','true')
   }
   document.addEventListener('pointerdown',e=>{if(!menu.hidden&&!area.contains(e.target as Node))close()},true)
+  // The pointer belongs to the view, so the list of voices answers to the keys on it.
+  if(!touch)window.addEventListener('keydown',e=>{
+    if(!plainKey(e))return
+    const shown=(b:HTMLElement)=>b.checkVisibility({visibilityProperty:true})
+    const digit=menu.hidden||!shown(menu)?undefined:/^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1]
+    if(e.code==='BracketRight'&&shown(speaker))speaker.click()
+    else if(digit==='0')menu.querySelector<HTMLElement>(':scope>button')!.click()
+    else if(digit)menu.querySelectorAll<HTMLElement>('div>button')[+digit-1]?.click()
+    else if(e.code==='Backspace'&&!menu.hidden&&shown(menu))close()
+    else return
+    e.preventDefault();e.stopImmediatePropagation()
+  },true)
   menu.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();close();speaker.focus()}}
   function heard(name:string,now:number){recent.set(name,now)}
   function active(voices:readonly {name:string;metres:number}[],now:number){

@@ -1,6 +1,7 @@
 import {playerStore} from '../playerSave.ts'
 import {locale,tr} from '../i18n.ts'
 import {winter} from '../season.ts'
+import {telemetry} from '../telemetry.ts'
 import {handsFree,lift} from '../handheld.ts'
 import type {Person} from '../footTraffic.ts'
 import {type Motorist} from '../traffic.ts'
@@ -116,15 +117,26 @@ function create(stage:Stage):Run{
   document.body.classList.add('trial','meet')
   const people=crowd(stage)
   let g=new Meet(),cars:Motorist[]=[],driver=rival(),cheer:{car:Motorist;left:number}[]=[],record=best(),improved=false
+  let pressing=false
   const mine=new Set<Motorist>()
   // Street traffic empties its list when it stops, a frame after the start.
   const place=()=>{
     if(!traffic.cars.includes(cars[0]))traffic.cars=[...traffic.cars.filter(c=>!mine.has(c)),...cars]
   }
   const clear=()=>{traffic.cars=traffic.cars.filter(c=>!mine.has(c));mine.clear()}
+  // How far each run got and what it touched: `zp_mission` has no room for it.
+  const report=(end:string)=>{
+    if(g.started)telemetry?.used('raduga',`${end}-${g.best>=1?'lap':g.longest?'slide':'none'}-${g.hits?'hit':'clean'}`)
+  }
   function restart(){
+    if(!g.over)report('quit')
+    g=new Meet();record=best()
+    lineUp()
+  }
+  // Every car back where the evening began, the player's too.
+  function lineUp(){
     clear()
-    g=new Meet();driver=rival();cheer=[];record=best()
+    driver=rival();cheer=[]
     cars=[...parked.map(c=>car(c.x,c.z,c.yaw,c.shape,c.paint,c.seed)),driver.car]
     for(const c of cars)mine.add(c)
     place()
@@ -151,8 +163,12 @@ function create(stage:Stage):Run{
       const event=g.frame(dt,p,people.frame(dt,g.sliding||driver.car.speed>3))
       if(event==='lap')applaud(Math.min(3,Math.floor(g.laps)))
       else if(event==='turned')applaud(3)
+      else if(event==='stuck'){lineUp();stage.toast(tr('Авто знову на старті'))}
       else if(event==='full'){applaud(7);stage.toast(tr('Уся Райдуга дивиться на вас'))}
+      const coach=g.best<1&&g.cue==='brake'
+      if(coach!==pressing)document.body.classList.toggle('tapBrake',pressing=coach)
       if(!g.over)return
+      report(g.over)
       improved=g.best>record&&g.best>=.1
       if(improved)try{playerStore.setItem(recordKey,String(g.best))}catch{/* Storage unavailable. */}
       return {met:g.met,rows:[
@@ -161,19 +177,23 @@ function create(stage:Stage):Run{
         [tr('Час'),time(g.elapsed)]]}
     },
     hud(){
-      return {line:!g.started?tr('Газ для старту'):g.streak?laps(g.laps)+tr(' кола поспіль'):tr('Крутіться боком'),meters:[
+      const line=!g.started?tr('Газ для старту'):g.cue==='back'?tr('Поверніться на площу'):
+        g.best<1?g.cue==='brake'?stage.touch?tr('Торкніться «Гальмо»!'):tr('Натисніть пробіл!'):tr('Газ і кермо вбік до краю'):
+        g.streak?laps(g.laps)+tr(' кола поспіль'):tr('Крутіться боком')
+      return {line,meters:[
         {label:tr('Глядачі'),value:g.mood,low:g.mood<.2},
         {label:tr('Серія'),text:laps(g.best)},
         {label:tr('Рекорд'),text:record?laps(record):'–'}]}
     },
     probe:()=>g,
     dispose(){
+      if(!g.over)report('quit')
       people.dispose();clear()
       restore()
-      document.body.classList.remove('trial','meet')
+      document.body.classList.remove('trial','meet','tapBrake')
     }
   }
 }
 const rules=():[string,string,string]=>[tr('3 кола боком поспіль'),tr('Захопити всіх глядачів'),tr('Нікого не зачепити')]
 export const game:Game={create,goals:rules,
-  help:touch=>touch?tr('Газ і кермо тримайте, «Гальмо» торкайтеся коротко: авто піде боком. Міняйте напрямок.'):tr('Тримайте газ і кермо, пробіл натискайте коротко: авто піде боком. Міняйте напрямок.')}
+  help:touch=>touch?tr('Тримайте газ, кермо вбік до краю. Щойно авто розженеться, коротко торкніться «Гальмо», і так щоразу. Після першого кола міняйте напрямок.'):tr('Тримайте газ і кермо вбік. Щойно авто розженеться, коротко натисніть пробіл, і так щоразу. Після першого кола міняйте напрямок.')}
