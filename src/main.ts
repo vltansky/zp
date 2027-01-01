@@ -17,7 +17,8 @@ import {buildFleet,fleetReady} from './vehicleLod.ts'
 import {peerWarmup} from './peerWarmup.ts'
 import {buildInTurn,lifeTurn} from './lifeShaders.ts'
 import {inSlices,finish,resumeLater,runFor} from './startupWork.ts'
-import {completeWarmup,uniforms} from './warmScene.ts'
+import {uniforms} from './warmScene.ts'
+import {finishShaders,gaugeStreet,pictureDrawn} from './openingFrames.ts'
 import {startup,chosen,progress,failed,land} from './startup.ts'
 import {clubMemory} from './clubMemory.ts'
 import {doorPlay} from './doorPlay.ts'
@@ -870,6 +871,8 @@ async function start(){
     fleet=built
     farCars=far
     if(mobileFast)await resumeLater()
+    // Phones have no memory to spare for what is out of sight.
+    if(!device.mobile)await finishShaders(async()=>{if(!vessels.fleet)await ui.prepareFlight()},()=>optic.primeCity(sky.quality))
     join()
   }
   const accountReturn=params.get('account')
@@ -1448,16 +1451,9 @@ async function start(){
     if(frames===opens){
       if(window.zpArrival){
         progress(98)
-        // Draw submission can precede visible pixels by several seconds on
-        // a busy GPU. Keep the aerial view until the full frame is complete,
-        // capping the fence wait on mobile so a slow driver cannot stall reveal.
-        const warmup=completeWarmup(renderer.getContext() as WebGL2RenderingContext)
-        void warmup.catch(()=>{})
-        let warmupTimer:number|undefined
-        const ready=mobileFast
-          ?Promise.race([warmup,new Promise<void>(resolve=>{warmupTimer=window.setTimeout(resolve,500)})]).finally(()=>clearTimeout(warmupTimer))
-          :warmup
-        void ready.then(()=>{
+        const gl=renderer.getContext() as WebGL2RenderingContext
+        const lighten=(cost:number)=>{const cut=budget.startFor(cost);if(cut){sky.reduce(true);resize()}return cut}
+        void pictureDrawn(gl,mobileFast).then(()=>device.mobile||params.has('qa')?undefined:gaugeStreet(gl,draw,lighten)).then(()=>{
           progress(100)
           // The flight ends over the avenue. Other places open straight from their picture.
           if(lobby&&!lobby.leave(!!lobbyRide.picked))window.zpArrival?.skip()
