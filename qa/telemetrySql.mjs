@@ -542,6 +542,16 @@ ${from(hours,['zp_match'])} AND ${slot('zp_match','forced')} != 'yes'
 GROUP BY kickoff, came, stand, flag, whistle, device
 ORDER BY kickoff DESC
 LIMIT 5000`},
+  creator:{about:'Cops vs Robbers visitors by action. Each column counts distinct players in the selected window.',sql:hours=>`SELECT
+${['shown','open','demo','browse','edit','place','remix','test','won-cops','won-robbers','publish','share','link','detail','community','played','like','dislike','official','blocked'].map(k=>{
+    const seen=`position(' gold:${k} ' IN ${use('used')})>0`
+    return `  count(DISTINCT if(${seen},${use('distinct_id')},''))-max(if(${seen},0,1)) AS ${k.replace('-','_')}_visitors`
+  }).join(',\n')},
+  SUM(if(position(' gold-error:' IN ${use('used')})>0,${rows},0)) AS error_reports
+${from(hours,['zp_use'])}`},
+  goldruns:{about:'Cops vs Robbers outcomes, duration and repeat play by mode and side',sql:hours=>`SELECT blob8 AS mode_side,blob9 AS outcome,SUM(${rows}) AS events,count(DISTINCT blob2) AS visitors,avg(double5) AS seconds
+${from(hours,['zp_mission'])} AND position('gold-' IN blob8)=1
+GROUP BY mode_side,outcome ORDER BY events DESC`},
   rallies:{about:'events of the whole city: invitations seen, answers and results, by kind and step',sql:hours=>`SELECT ${rally('kind')} AS kind, ${rally('step')} AS step, ${rally('detail')} AS detail,
   SUM(${rows}) AS events, count(DISTINCT ${rally('distinct_id')}) AS visitors,
   ${weighed(rally('people'))} AS people_median, ${weighed(rally('mine'))} AS mine_median, ${weighed(rally('rank'))} AS rank_median, ${weighed(rally('lead'))} AS lead_median

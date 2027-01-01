@@ -1,4 +1,5 @@
 import './oldSafari.ts'
+import {workshop} from './games/creator/web.ts'
 import './installPrompt.ts'
 import {showLoadingTips} from './loadingTips.ts'
 import {addWords,english,tr} from './i18n.ts'
@@ -190,6 +191,7 @@ async function launch(){
   }
   if(startup.stage==='street'){startup.stage='city';progress(1)}
   const module=await prepareCity()
+  workshop.load=()=>again(()=>import('./games/creator/index.ts'))
   module.startGame()
   played()
 }

@@ -38,7 +38,7 @@ function outline(level:number){
 
 const rings='<svg class="track" aria-hidden="true" viewBox="0 0 48 48"><path d="M38 24a14 14 0 1 1-6-11.500M33 27a10 10 0 1 1-3-10.500"/></svg>'
 
-export function createDesk(stage:Stage){
+export function createDesk(stage:Stage,create?:()=>void){
   const progress=new Progress(missions,()=>playerStore)
   const racing=new Progress(races,()=>playerStore,'zp-racing')
   const series=(m:Mission)=>m.kind==='race'?racing:progress
@@ -78,7 +78,8 @@ export function createDesk(stage:Stage){
     const next=who?shown.find(m=>!book.stars(m.id)&&book.unlocked(m.id)):book.next
     page({eyebrow:story.season,title:who??story.title,lead:who?undefined:book.complete?story.done:story.lead,back:circuit?()=>list():()=>dlg.close(),focus:!who&&!circuit?'.lapStart':next?'.next':'li button',
       foot:circuit?[[tr('До завдань'),()=>list()]]:who?[[tr('Усі завдання'),()=>list()]]:[[tr('Цікаві місця'),()=>{dlg.close();stage.finds()}]],
-      body:(!who?'<button class="lapStart">'+outline(1)+'<span><b>'+tr('Коло на час')+'</b><small>'+tr('Квартал Миру · 790 м · особистий рекорд')+'</small></span>'+(stage.touch?'›':'<kbd>Shift + J</kbd>')+'</button>':'')+
+      body:(create&&!who&&!circuit?'<button class="cup workshopOpen"><b>'+tr('Поліція та грабіжники')+'</b><span>'+tr('Грати або створити заїзд')+'　›</span></button>':'')+
+        (!who?'<button class="lapStart">'+outline(1)+'<span><b>'+tr('Коло на час')+'</b><small>'+tr('Квартал Миру · 790 м · особистий рекорд')+'</small></span>'+(stage.touch?'›':'<kbd>Shift + J</kbd>')+'</button>':'')+
         (!who&&!circuit?'<button class="lapStart meetStart">'+rings+'<span><b>'+tr('Ніч на Райдузі')+'</b><small>'+tr('Каскад «Райдуга» · дрифт')+'</small></span>›</button>':'')+
         (!who&&!circuit?'<div class="cabList"><button class="taxiStart"><b>'+tr('Таксі')+'</b><span>'+tr('3 поїздки · чайові　›')+'</span></button><button class="turboStart"><b>'+tr('Турбо Таксі')+'</b><span>'+tr('90 с · серії ×5　›')+'</span></button></div>'+(city?'<button class="cup rallyStart"><b>'+city.title+'</b><span>'+city.note+'</span></button>':'')+'<button class="cup circuit"><b>'+tr('Кубок Запоріжжя')+'</b><span>'+tr('Перегони ·')+' '+racing.total+' / 9 ★　›</span></button>':'')+
         '<div class="jar"><b>'+money(book.money)+'</b><i style="--fill:'+Math.round(book.money/sum*100)+'%"></i><small>'+tr('з')+' '+money(sum)+' · '+book.total+tr(' з ')+tasks.length*3+' ★</small></div>'+
@@ -89,6 +90,11 @@ export function createDesk(stage:Stage){
           return '<li><button type="button" data-id="'+m.id+'"'+(open?'':' aria-disabled="true"')+(m===next?' class="next"':'')+'>'+(circuit?outline(m.level):'<span class="no">'+(tasks.indexOf(m)+1)+'</span>')+'<span><b>'+esc(m.title)+'</b><small>'+
             esc(open?m.place+(record?tr(' · Рекорд ')+time(record):''):tr('Спершу «')+tasks.find(o=>o.id===before(m.id))!.title.replace('«','„').replace('»','“')+tr('»'))+'</small></span>'+(open?stars(n):'')+'</button></li>'
         }).join('')+'</ol>'})
+    const workshop=dlg.querySelector<HTMLButtonElement>('.workshopOpen')
+    if(workshop&&create){
+      telemetry?.used('gold','shown')
+      workshop.onclick=()=>{dlg.close();create()}
+    }
     const stall=dlg.querySelector<HTMLButtonElement>('.shopOpen')
     if(stall)stall.onclick=()=>shop()
     const lap=dlg.querySelector<HTMLButtonElement>('.lapStart')

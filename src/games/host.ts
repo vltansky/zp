@@ -1,3 +1,4 @@
+import {workshop} from './creator/web.ts'
 import {playerStore} from '../playerSave.ts'
 import {tr} from '../i18n.ts'
 import type {Object3D,PerspectiveCamera,Scene} from 'three'
@@ -160,11 +161,29 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     get offer(){return near&&!desk?.running?tr('Поговорити · ')+near.who:undefined},
     use(){if(near)void open(near)}
   }
-  const open=async(who?:Giver,quick?:Quick,from:'road'|'key'|'link'='key')=>{
-    if(loading)return
+  let editor:ReturnType<typeof import('./creator/index.ts').creator>|undefined
+  async function create(){
+    if(!workshop.load||loading||desk?.running||editor?.running)return
     loading=true
     try{
-      desk??=(await import('./index.ts')).createDesk(stage)
+      editor??=(await workshop.load()).creator(stage)
+      editor.open()
+    }catch(error){telemetry?.fault('games',error);ui.toast(tr('Завдання не завантажилися. Перевірте з’єднання'))}
+    finally{loading=false}
+  }
+  // Shared links wait for the city to release its first pause before opening the workshop.
+  if(workshop.load&&new URLSearchParams(location.search).has('creator')){
+    const ready=()=>{
+      if(document.getElementById('loading')||document.getElementById('driveStart')){setTimeout(ready,300);return}
+      if(!document.querySelector('dialog[open]'))void create()
+    }
+    ready()
+  }
+  const open=async(who?:Giver,quick?:Quick,from:'road'|'key'|'link'='key')=>{
+    if(loading||editor?.running||editor?.editing)return
+    loading=true
+    try{
+      desk??=(await import('./index.ts')).createDesk(stage,workshop.load?create:undefined)
       telemetry?.used('games',who?'person':quick?from:'menu')
       if(quick&&!desk.running){invitation.hidden=true;await (quick==='meet'?desk.meetStart(from):desk.trialStart(from))}
       else if(who&&!desk.running)desk.meet(who.who,who.host)
@@ -188,8 +207,9 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     startTrial:()=>open(undefined,'lap','link'),
     get trial(){return !!desk?.trial},
     get desk(){return desk},
-    get running(){return !!desk?.running},
+    get running(){return !!desk?.running||!!editor?.running},
     frame(dt:number,elapsed=dt){
+      if(editor?.running){if(!ui.paused)editor.frame(dt);return}
       if(!ui.paused){
         if(since+dt>.2)invite()
         since+=dt
