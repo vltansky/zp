@@ -563,6 +563,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       const a=actors.get(name)
       return a?.drive&&a.position
     },
+    speaking:(name:string,on:boolean)=>labels.get(name)?.classList.toggle('speaking',on),
     setRoad(surface:Surface){road=surface},
     stale(name:string,now:number){
       const actor=actors.get(name)
