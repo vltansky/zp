@@ -1,3 +1,4 @@
+import {withKichkasCampuses} from './kichkasCampuses.ts'
 import type {MapDetail} from '../../mapDetail.ts'
 import type {Area,City,Point} from '../../types.ts'
 
@@ -18,6 +19,7 @@ export function forecourt(s:number,d:number):Point{
 }
 
 export function withPavlokichkaska(city:City):City{
+  city=withKichkasCampuses(city)
   let buildings=city.buildings
   let street43=false,hasTower=false
   let apron:Area|undefined
