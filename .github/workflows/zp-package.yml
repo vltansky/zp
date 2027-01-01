@@ -19,7 +19,7 @@ jobs:
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/vladta/zp-production' &&
       github.actor == 'github-actions[bot]' && vars.ZP_PUBLIC_RELEASE == 'enabled'))
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     environment: ${{ github.event_name == 'workflow_dispatch' && 'zp-production' || 'zp-package-dry-run' }}
     env:
       IMAGE: node:24.22.1-bookworm@sha256:d862bb5d082c5ae0210ac07e8c0344cb8cf7bef6d78e9b8c50c179da923108ea
@@ -58,12 +58,15 @@ jobs:
           test -d "$RUNNER_TEMP/game/dist/assets"
           test -z "$(find "$RUNNER_TEMP/game/dist" ! -type d ! -type f -print -quit)"
       - name: Validate published assets against the live manifest
+        id: retain
         env:
           CACHE_AUTH: ${{ secrets.PUBLISHED_ASSET_CACHE_AUTH }}
         run: |
           node scripts/publishedAssets.mjs "$RUNNER_TEMP/game/dist" "$RUNNER_TEMP/published-zp"
           test -s "$RUNNER_TEMP/game/dist/release-assets.json"
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      - name: Preserve verified downloads even when a retry is needed
+        if: ${{ !cancelled() && (steps.retain.outcome == 'success' || steps.retain.outcome == 'failure') }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ runner.temp }}/published-zp
           key: zp-public-v1-${{ github.run_id }}-${{ github.run_attempt }}

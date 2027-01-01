@@ -1,0 +1,12 @@
+{
+ "batch": "pisky-hospital",
+ "date": "2027-01-01",
+ "pick": "survey",
+ "source": "Панорама з Привокзальної від 25.10.2011, ракурс та номер у нотатці",
+ "rights": "reference only, not stored in repo",
+ "captured": "2011-10",
+ "note": "docs/places/pisky.md",
+ "items": [
+  {"way":214150917,"fact":"levels","value":3,"sure":false,"note":"Три повні ряди вікон за червоними простінками. Під металевою обшивкою є вузькі прорізи, призначення не видно."}
+ ]
+}

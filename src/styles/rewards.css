@@ -1,0 +1,24 @@
+#ui .colours .paintLocked,#lobby .paints .paintLocked{position:relative}
+.paintLocked::after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:10px;height:8px;background:white;border-radius:2px;box-shadow:0 0 0 1px #111,0 -4px 0 -2px #222,0 -5px 0 -1px white,0 -5px 0 0 #111}
+.paintSample{width:min(230px,65vw);height:96px;object-fit:contain}
+#settings .districtPick b{font:bold 14px system-ui;border-radius:5px;padding:4px;color:white}
+#settings .districtPick select{max-width:48%}
+#settings .plateShare[hidden],.rewardSummary[hidden],.rewardNotice[hidden],.rewardList[hidden]{display:none}
+#roomNames li>span:first-child:has(.publicStyle){flex-wrap:wrap;row-gap:4px}
+#roomNames .publicStyle{display:flex;flex-wrap:wrap;align-items:center;gap:5px;flex-basis:100%;color:#fcda86;font-size:.78rem}
+.publicStyle b{padding:2px 5px;border-radius:5px;color:white}
+.rewardSummary,.rewardNotice,.rewardList{background:#21252c;border:1px solid #ffffff24;border-radius:14px;padding:12px;color:#fff}
+.rewardSummary{margin:10px 0}
+.rewardSummary small{display:block;margin-top:5px;color:#d2d6db}
+.rewardSummary strong{display:block;font-size:.94rem}
+.rewardList summary{font-weight:650;cursor:pointer;padding:4px;color:var(--accent)}
+.rewardNotice,.rewardList>div{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.rewardList>div{padding:10px 0;border-top:1px solid #ffffff24}
+.rewardNotice{position:fixed;z-index:35;top:calc(70px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 28px);box-sizing:border-box;pointer-events:auto;box-shadow:0 8px 28px #0007}
+.rewardNotice>div,.rewardList>div>div{flex:1 1 150px;text-align:left}
+.rewardNotice small,.rewardList small{display:block;color:#ddd;margin-top:3px}
+.rewardNotice strong::before,.rewardList strong::before{content:'';display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--swatch,#fcda86);margin-right:6px}
+#settings :is(.rewardSummary,.rewardList) button,.rewardNotice button{display:inline-flex;width:auto;min-height:40px;padding:0 10px;align-items:center;font:600 14px system-ui;background:#ffffff15;color:#fff;border:0;border-radius:9px;cursor:pointer}
+#settings .rewardSummary button:first-of-type,.rewardNotice button:first-of-type,#settings .rewardList button[aria-pressed=true]{background:var(--accent,#ffcc49);color:#201706}
+#settings .rewardSummary button{margin:8px 5px 0 0}
+.rewardNotice button:hover,#settings .rewardList button:hover{outline:1px solid #ffcc49}

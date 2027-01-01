@@ -609,6 +609,8 @@ export class Traffic {
   private around:Neighbour[]=[]
   // Cars this place holds, and the player's course since the last refill.
   private limit=capacity
+  // Scaled down by adaptiveLoad under CPU/GPU relief; 1 keeps full traffic.
+  density=1
   private last?:{x:number;z:number}
   private probe:Body&Pick<Motorist,'lane'>={x:0,z:0,u:0,v:0,service:undefined,lane:undefined as unknown as Lane}
   private probeEdged:Body&Pick<Motorist,'lane'>={x:0,z:0,u:0,v:0,service:undefined,lane:undefined as unknown as Lane}
@@ -797,7 +799,7 @@ export class Traffic {
     const busy=bustle(this.world,p.x,p.z)
     // Buses keep their timetable. Everybody else goes home for the night.
     const crowded=busy>.5,share=outdoors()
-    this.limit=Math.round(capacity+(most-capacity)*busy)
+    this.limit=Math.max(8,Math.round((capacity+(most-capacity)*busy)*this.density))
     // Metres since the last refill a second ago. A longer step is a jump.
     let mx=p.x-(this.last?.x??p.x),mz=p.z-(this.last?.z??p.z),pace=Math.hypot(mx,mz)
     if(pace<5||pace>70||!busy)pace=0

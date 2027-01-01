@@ -20,10 +20,20 @@ import address from '../assets/tip-address.webp'
 import ride from '../assets/tip-ride.webp'
 import swim from '../assets/tip-swim.webp'
 import fluff from '../assets/tip-fluff.webp'
+import match from '../assets/tip-match.webp'
+import fair from '../assets/tip-fair.webp'
+import voice from '../assets/tip-voice.webp'
+import colours from '../assets/tip-colours.webp'
+import taxi from '../assets/tip-taxi.webp'
+import fishing from '../assets/tip-fishing.webp'
+import raiduha from '../assets/tip-raiduha.webp'
+import news from '../assets/tip-news.webp'
+import nitro from '../assets/tip-nitro.webp'
+import salute from '../assets/tip-salute.webp'
 
 // Keep keycaps in the sentence so translations can place them freely.
 function keycaps(text:string){
-  return text.split(/(\b(?:Shift|Space|[ELFPZV])\b|пробіл|\/)/u).map((part,i)=>{
+  return text.split(/(\b(?:Shift|Space|[EFJLMPVYZ])\b|пробіл|[/~])/u).map((part,i)=>{
     if(i%2===0)return part
     const key=document.createElement('kbd')
     key.textContent=part
@@ -62,17 +72,17 @@ export function showLoadingTips(){
       keyboard?tr('Натисніть V, щоб змінити авто. А якщо виберете «Гелікоптер», він з’явиться поруч.')
       :tr('Відкрийте «Транспорт», щоб змінити авто. А якщо виберете «Гелікоптер», він з’явиться поруч.')],
     [bus,tr('Автобус ваш'),
-      keyboard?tr('Підійдіть до автобуса й натисніть F. Так само можна сісти за кермо маршрутки чи тролейбуса.')
-      :tr('Підійдіть до автобуса й натисніть «За кермо». Так само можна вести маршрутку чи тролейбус.')],
+      keyboard?tr('Підійдіть до автобуса й натисніть F. На зупинці відчиніть двері клавішею E, і люди зайдуть до салону.')
+      :tr('Підійдіть до автобуса й натисніть «За кермо». На зупинці відчиніть двері, і люди зайдуть до салону.')],
     [cabin,tr('За кермом'),
       keyboard?tr('Натисніть Z, щоб побачити дорогу з місця водія.')
-      :tr('Торкніться камери в авто, щоб побачити дорогу з місця водія.')],
+      :tr('Зупиніться й торкніться камери поруч із «Вийти», щоб побачити дорогу з місця водія.')],
     [fence,tr('Через паркан'),
       keyboard?tr('Стрибніть у бік паркана, щоб перелізти. Натисніть пробіл ще раз у повітрі для другого стрибка.')
       :tr('Стрибніть у бік паркана, щоб перелізти. Торкніться стрілки вгору ще раз у повітрі для другого стрибка.')],
     [photo,tr('Листівка з міста'),
       keyboard?tr('Натисніть P, щоб відкрити фоторежим. Підніміть камеру над дахами й виберіть час доби для знімка.')
-      :tr('У меню відкрийте «Фоторежим». Підніміть камеру над дахами й виберіть час доби для знімка.')],
+      :tr('Торкніться камери вгорі екрана. Підніміть камеру над дахами й виберіть час доби для знімка.')],
     [address,tr('Двір дитинства'),
       keyboard?tr('Натисніть / і введіть вулицю та номер будинку. Виберіть адресу, щоб опинитися біля свого дому.')
       :tr('Відкрийте «Пошук адреси» в меню. Введіть вулицю й номер будинку та виберіть свій дім.')],
@@ -82,6 +92,33 @@ export function showLoadingTips(){
     [swim,tr('Наввипередки Дніпром'),
       keyboard?tr('Зайдіть у Дніпро з набережної. Коли попливете, затисніть Shift, щоб перейти на кроль.')
       :tr('Зайдіть у Дніпро з набережної. Коли попливете, відхиліть джойстик до краю, щоб перейти на кроль.')],
+    [match,tr('Вісім голів за чверть години'),
+      keyboard?tr('Щогодини на «Славутич-Арені» грають «Шахтар» і «Таврія». Коли з’явиться запрошення, натисніть Y, щоб побачити дорогу.')
+      :tr('Щогодини на «Славутич-Арені» грають «Шахтар» і «Таврія». Коли з’явиться запрошення, натисніть «Дорога».')],
+    [fair,tr('День міста будь-коли'),
+      tr('У меню «Місця» відкрийте «Ярмарок на День міста». Скуштуйте шашлик, візьміть кульку й з’їдьте з надувної гірки.')],
+    [voice,tr('Гукніть сусіда'),
+      keyboard?tr('В онлайні вас чути за 100 метрів. Натисніть ~ зліва від одиниці, щоб увімкнути мікрофон.')
+      :tr('В онлайні вас чути за 100 метрів. Торкніться мікрофона вгорі екрана, щоб заговорити.')],
+    [colours,tr('Жовта чи вишнева?'),
+      keyboard?tr('Натисніть V і виберіть колір під своїм авто. Його побачать усі гравці.')
+      :tr('Відкрийте «Транспорт» і виберіть колір під своїм авто. Його побачать усі гравці.')],
+    [taxi,tr('Вам куди?'),
+      keyboard?tr('Натисніть J і виберіть «Таксі». Відвезіть трьох пасажирів. За плавну їзду дають чайові.')
+      :tr('У меню відкрийте «Перегони» й виберіть «Таксі». Відвезіть трьох пасажирів. За плавну їзду дають чайові.')],
+    [fishing,tr('Риба чекає'),
+      tr('На мапі міста виберіть «Чим зайнятися» й знайдіть риболовлю. Підсікайте, коли поплавець пірне.')],
+    [raiduha,tr('Нічний дрифт'),
+      keyboard?tr('Заїдьте на площу над каскадом «Райдуга» й натисніть Shift + J. Крутіть дрифт у колі фар, доки глядачам цікаво.')
+      :tr('Заїдьте на площу над каскадом «Райдуга» й торкніться запрошення. Крутіть дрифт у колі фар, доки глядачам цікаво.')],
+    [news,tr('Місто змінюється щодня'),
+      keyboard?tr('Натисніть Shift + M і відкрийте «Що нового». Виберіть оновлене місце й перейдіть просто до нього.')
+      :tr('Торкніться мінімапи й відкрийте «Що нового». Виберіть оновлене місце й перейдіть просто до нього.')],
+    [nitro,tr('Нітро не закінчується'),
+      keyboard?tr('У вільній їзді тримайте Shift скільки завгодно. Найкраще на довгому прямому Соборному.')
+      :tr('У вільній їзді тримайте «Нітро» скільки завгодно. Найкраще на довгому прямому Соборному.')],
+    ...winter?[[salute,tr('Салют за вами'),
+      tr('Підійдіть до жовтої кнопки біля ялинки на Фестивальній. Ваш салют побачить усе місто.')]]:[],
     winter?[snow,tr('Сніжкою у вікно'),
         keyboard?tr('Узимку спробуйте влучити сніжкою у вікно. Затисніть E, прицільтеся й відпустіть.')
         :tr('Затисніть «Кинути сніжку», прицільтеся у вікно й відпустіть.')]
@@ -100,7 +137,7 @@ export function showLoadingTips(){
   // Remember recent slots across visits without saving the standalone data URLs.
   const historyKey='zp-recent-tips'
   let recent:string[]=[]
-  try{recent=localStorage.getItem(historyKey)?.split(',').slice(-8)??[]}catch{}
+  try{recent=localStorage.getItem(historyKey)?.split(',').slice(-16)??[]}catch{}
   function next(){
     if(!card.isConnected||card.closest('#loading:has(button,.landing)'))return
     const choices=tips.map((_,i)=>i).filter(i=>!recent.includes(String(i)))
@@ -110,7 +147,7 @@ export function showLoadingTips(){
     image.src=src
     title.textContent=heading
     copy.replaceChildren(title,...(keyboard?keycaps(text):[text]))
-    recent=[...recent,String(index)].slice(-8)
+    recent=[...recent,String(index)].slice(-16)
     try{localStorage.setItem(historyKey,recent.join(','))}catch{}
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches)window.setTimeout(next,7000)
   }

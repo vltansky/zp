@@ -19,16 +19,18 @@ export const crowdRoom=device.pedestrians+guestLimit
 // is, so two at one distance do not swap, and a frame admits one newcomer
 // because cloning a car takes a while.
 export function closest<K>(limit:number,members:K[]=[]){
+  let cap=limit
   let previous:K[]=[]
   const items:K[]=[],scores:number[]=[]
   return {
+    setLimit(next:number){cap=Math.max(0,next)},
     reset(){items.length=scores.length=0},
     offer(item:K,distanceSq:number){
-      if(limit===Infinity)return
+      if(cap===Infinity||cap<=0)return
       const score=distanceSq*(members.includes(item)?.64:1)
-      if(items.length===limit){
-        if(score>=scores[limit-1])return
-        items.pop();scores.pop()
+      if(items.length>=cap){
+        if(score>=scores[cap-1])return
+        while(items.length>=cap){items.pop();scores.pop()}
       }
       let i=items.length
       for(;i>0&&scores[i-1]>score;i--){items[i]=items[i-1];scores[i]=scores[i-1]}
@@ -37,18 +39,21 @@ export function closest<K>(limit:number,members:K[]=[]){
     settle(){
       const old=members
       members=previous;members.length=0
-      let admitted=false
-      for(const item of items){
-        if(!old.includes(item)){
-          if(admitted)continue
-          admitted=true
+      if(cap>0){
+        let admitted=false
+        for(const item of items){
+          if(!old.includes(item)){
+            if(admitted)continue
+            admitted=true
+          }
+          members.push(item)
+          if(members.length>=cap)break
         }
-        members.push(item)
       }
       old.length=0
       previous=old
     },
-    has:(item:K)=>limit===Infinity||members.includes(item)
+    has:(item:K)=>cap===Infinity||cap>0&&members.includes(item)
   }
 }
 

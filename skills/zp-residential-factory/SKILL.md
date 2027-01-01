@@ -35,6 +35,8 @@ node --test "$S"/scripts/*.test.mjs
 
 ## Evidence workflow
 
+After freezing blind labels, use [city inspect](../../docs/place-inspect.md) with `--list ids.json --out <new-external-folder>` to find earlier evidence and unresolved conflicts for the same IDs. Keep the frozen frame intact. Hand confirmed candidates to the [place workflow](../../docs/place-workflow.md) in a separate editing task.
+
 1. Freeze two independent reviews. Give each reviewer only a copy of blank.csv and their own images. Each opaque building key gets access A, B or ? and a reason. In oriented aerial sheets B is above the roof and A below. Require a path traceable to the wall or a second aligned spur. Parking, traffic, roof vents and shadows alone are insufficient. Use ? for both, unclear or obscured sides. Aerial evidence prioritizes street checks only.
 2. For street review use views (JSON lines) as camera hints. The audit moves a camera that would stand in or behind another building; open=false means no clear point was found on that axis, so try pnpm city look for a street position. Verify actual camera, date, building, wall and visible span. Fill street.csv, one row per observation, repeating a key with its wall suffix as needed. Keep source URL, provider, rights, capture date versus publication date, camera, occlusions, visible doors, balconies, courtyard landmarks and independent corroboration. Check shop entrances and cellar doors separately. Never treat an obscured bay as empty.
 3. Follow [methods and archive commands](METHODS.md) for metadata discovery, prior sources, scoring and limitations. Defer reading prior labels and source conclusions until independent labels are frozen. Do not call a second publication of the same photo independent.

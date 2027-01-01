@@ -9,7 +9,6 @@
 #news>:is(#event,#eventTimer,#events){order:0}
 #news>#voiceHint{order:1}
 body:not(.touchUi) #ui:has(#goal:not([hidden]),#fireworkStatus:not([hidden])) #news{top:max(calc(var(--pad) + 54px),var(--matchday-below,0px))}
-body:not(.touchUi) #ui:has(#release) #news{top:calc(var(--pad) + 140px)}
 @media(max-width:1180px){body:not(.touchUi) #news{top:max(calc(var(--pad) + 56px),var(--matchday-below,0px))}}
 body:is(.photograph,.gaming) #news,body:has(dialog[open]) #news,#ui:has(#chooser:not([hidden])) #news{visibility:hidden}
 .learning #news>:not(#phoneChat,#voiceArea){visibility:hidden}
@@ -70,7 +69,6 @@ body:is(.photograph,.gaming) #news,body:has(dialog[open]) #news,#ui:has(#chooser
 .touchUi #news{--under:142px;left:calc(var(--pad) + var(--safeL));right:calc(var(--pad) + var(--safeR));top:max(calc(var(--top) + var(--under)),var(--matchday-below,0px));transform:none;align-items:flex-start;width:auto;max-width:none;z-index:1}
 .touchUi #news>:is(.newsCard,#events,#found){width:100%;max-width:400px}
 .touchUi #ui:has(#fireworkStatus:not([hidden])) #news{--under:172px}
-.touchUi #ui:has(#release) #news{--under:210px}
 /* A chip is low, the finger gets a full size. */
 .touchUi .newsChip{position:relative}
 .touchUi .newsChip::after{content:"";position:absolute;inset:-5px 0}

@@ -98,9 +98,14 @@ export class FrameBudget{
     this.reset()
     this.step=this.scales.length-1
   }
+  startLight(){
+    this.reset()
+    this.level=1
+  }
   get scale(){return this.sharp?this.ceiling:this.scales[this.step]}
   get reduced(){return this.step>0}
   get relief():Relief{return reliefs[this.level]}
+  get reliefLevel(){return this.level}
   // For the anonymous frame statistics: resolution step and relief level.
   get steps(){return [this.step,this.level] as const}
 

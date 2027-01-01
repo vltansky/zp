@@ -123,6 +123,7 @@
 - [Пушки на редуте у музея на Хортице](khortytsia-redoubt-cannons.md)
 - [Хортица, каменные святилища, курганы и Триглав](khortytsia-sanctuaries.md)
 - [Стайні Хортиці біля селища Овочеводів](khortytsia-stables.md)
+- [Школи, дитсадки і лікарні Павло-Кічкаса](kichkas-campuses.md)
 - [Поверховість на Павло-Кічкасі](kichkas-heights.md)
 - [Остановка «Павло-Кічкас» и кафе возле аллеи](kichkas-stop.md)
 - [Киоски](kiosks.md)

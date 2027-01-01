@@ -1,0 +1,12 @@
+{
+ "batch": "baburka-school-courts",
+ "date": "2027-01-01",
+ "pick": "survey",
+ "source": "OpenStreetMap, стан на 31.08.2016, зовнішній контур w99857509 і внутрішні w198366806, w198366808",
+ "rights": "© OpenStreetMap contributors, ODbL. Знімки Esri Wayback тільки для огляду.",
+ "captured": "2016-08",
+ "items": [
+  {"way":2664173,"fact":"entrances","value":null,"note":"На плані ліцею №99 видно два замкнені дворики. За дахом на знімку не визначити кількості входів."},
+  {"way":10918594,"fact":"entrances","value":null,"source":"OpenStreetMap, стан на 31.08.2016, w192423832","note":"За зовнішнім контуром школи №32 і знімком згори неможливо порахувати двері."}
+ ]
+}

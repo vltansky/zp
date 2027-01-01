@@ -20,6 +20,8 @@ await withBrowser(async browser=>{
       })
       window.open=url=>{throw new Error('Unexpected link share: '+url)}
     }})
+  // The one-time invitation follows the reward summary on a later pause.
+  await page.evaluate(()=>localStorage.setItem('zp-rewards-seen','1'))
   await page.evaluate(()=>localStorage.setItem('zp-stats',JSON.stringify([['test',301,0,[],1]])))
   await page.evaluate(()=>document.querySelector('#menuBtn').click())
   const invitation=page.locator('#shareInvitation')
