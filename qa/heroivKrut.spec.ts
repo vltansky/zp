@@ -170,7 +170,7 @@ test('mapped doors visible in the common entrance renderer stay open at distance
   assert.equal(shop.length,1)
   assert.ok(Math.hypot(shop[0].x-8281.95,shop[0].z-7276.5)<1.1)
   for(const set of panes)assert.ok(![...set].some(d=>d.b===varus))
-  for(const [id,n] of [[378139146,5],[154159409,7],[840166621,3],[840166620,4],[840166619,4]]){
+  for(const [id,n] of [[378139146,5],[154159409,7],[840166621,3],[840166620,4],[840166619,4],[162285921,11]]){
     const block=house(id),stairs=nearDoors(block).filter(d=>d.kind==='stair')
     assert.equal(stairs.length,n)
     assert.equal(block.entrances!.length,n)
@@ -193,8 +193,8 @@ test('mapped doors visible in the common entrance renderer stay open at distance
   assert.equal(shopDoors.length,1)
   assert.ok(Math.hypot(shopDoors[0].x-middle[0],shopDoors[0].z-middle[1])<.28)
   for(const set of panes)assert.deepEqual([...set].filter(d=>d.b===row).map(d=>d.p),[first,last])
-  assert.deepEqual(panes.map(set=>set.size),[112,277,277])
-  assert.equal(visible.size,277)
+  assert.deepEqual(panes.map(set=>set.size),[112,288,288])
+  assert.equal(visible.size,288)
   for(const set of panes)assert.deepEqual([...set].filter(d=>d.b.id===311086644).map(d=>d.p),
     [[3419.66,-5160.65],[3427.34,-5176.05]],'clinic 4 tram and Istorychna doors')
   for(const set of panes)assert.ok([...set].some(d=>d.b.id===311086256),'school 46 gated entrance')
