@@ -94,9 +94,31 @@ test('the helicopter above Pidkova clears one storey at the reported spot',()=>{
   assert.ok(w.wall(x,z,.32))
 })
 
+test('the crossing booth has a pitched main roof and a low side wing at every LOD',()=>{
+  const b=w.city.buildings.find((b:Building)=>b.id===-792238497)!
+  assert.equal(b.roof,'gabled')
+  assert.equal(deckOf(b),undefined)
+  const ray=new Raycaster(),down=new Vector3(0,-1,0),solid=new MeshBasicMaterial({side:DoubleSide})
+  const {top}=roofTop(w,b)
+  for(const lod of [0,1,2]){
+    const group=buildBuildings([b],w.height,lod,w.doors)
+    group.updateMatrixWorld(true)
+    group.traverse((o:InstanceType<typeof Mesh>)=>{if(o.isMesh)o.material=solid})
+    const heightAt=(x:number)=>{
+      ray.set(new Vector3(2860+x*Math.cos(.09),top+5,-2601+x*Math.sin(.09)),down)
+      return ray.intersectObject(group,true)[0]?.point.y
+    }
+    const ridge=heightAt(-.78)
+    assert.ok(ridge<=top+.01)
+    for(const x of [-2.1,.55,1.95])assert.ok(ridge-heightAt(x)>.8,String([x,lod]))
+    group.traverse((o:InstanceType<typeof Mesh>)=>o.geometry?.dispose())
+  }
+  solid.dispose()
+})
+
 test('the flat northern tram booths have a roof cap at the flight deck height',()=>{
   const ray=new Raycaster(),down=new Vector3(0,-1,0),solid=new MeshBasicMaterial({side:DoubleSide})
-  for(const id of [-17471539,-792238497,-753216225]){
+  for(const id of [-17471539,-753216225]){
     const b=w.city.buildings.find((b:Building)=>b.id===id)!
     const deck=deckOf(b)!
     assert.ok(Number.isFinite(deck))
