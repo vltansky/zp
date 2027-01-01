@@ -353,14 +353,16 @@ export class Player extends Handling {
     }
     this.y=this.world.ground(this.x,this.z)
   }
-  // A car pushed against the player, or street furniture that arrived with a
-  // late page, can cover the spot they stand on. Every step from there is
+  // A car pushed against the player, a passer-by moved by another player's
+  // game, or street furniture that arrived with a late page, can cover the spot they stand on. Every step from there is
   // blocked, so step aside to the nearest clear spot.
   private stepAside(){
     if(this.free(this.x,this.z,this.drive,this.yaw,true))return
     for(let i=1;i<=90;i++){
       const r=.3*Math.sqrt(i),x=this.x+r*Math.sin(2.4*i),z=this.z+r*Math.cos(2.4*i)
-      if(Math.abs(this.world.ground(x,z,this.y,this.drive)-this.y)<.6&&this.free(x,z)){this.x=x;this.z=z;return}
+      // In an underpass the floor is the gallery's, not the street's above it.
+      const floor=this.passage?.sample(x,z)?.y??this.world.ground(x,z,this.y,this.drive)
+      if(Math.abs(floor-this.y)<.6&&this.free(x,z)){this.x=x;this.z=z;return}
     }
   }
   toggle(start?:'opening'|'garage') {

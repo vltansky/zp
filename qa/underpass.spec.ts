@@ -51,6 +51,22 @@ for(const [name,route] of [
   })
 }
 
+// Online another player's game moves the passers-by, and one of them can stop
+// inside this player. It held people in the Stalevariv gallery for good (#882).
+test('a passer-by who stops inside the player does not hold them underground',()=>{
+  for(const plan of subways){
+    const p=new Player(world),[x,z]=plan.point(plan.length/2)
+    p.passage=new Walkway(plan,world.height)
+    p.x=x;p.z=z;p.y=p.passage.floor
+    p.people=(a,b,r)=>Math.hypot(a-x-.2,b-z-.1)<r+.31
+    assert.ok(!p.free(p.x,p.z))
+    p.yaw=plan.angle+Math.PI/2
+    for(let i=0;i<120;i++)p.tick(1/60,1,0,false,false,false)
+    assert.ok(Math.hypot(p.x-x,p.z-z)>1.5,'held at '+[p.x,p.z])
+    assert.ok(p.belowStreet&&p.y===p.passage!.floor)
+  }
+})
+
 for(const plan of subways){
   test('ordinary walking keeps a brisk stair cadence through underpass '+plan.id,()=>{
     const passage=new Walkway(plan,world.height)
