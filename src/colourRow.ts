@@ -50,7 +50,7 @@ export function colourRow(hosts:Iterable<HTMLElement>,p:Player,title:(colour:str
   function show(){
     const seconds=activeSeconds()
     picker(seconds)
-    tuning()
+    tuning.refresh()
     const n=coatOf(p),stock=factory[carIndex(p)][1]
     for(const {host,name,buttons,sample} of rows){
       sample.hidden=true
@@ -61,7 +61,7 @@ export function colourRow(hosts:Iterable<HTMLElement>,p:Player,title:(colour:str
     }
   }
   show()
-  rewardActions(p,show,available)
+  rewardActions(p,show,available,tuning)
   return {show,available,
     buttons:(root:HTMLElement)=>rows.find(r=>root.contains(r.host))!.buttons,
     next(){

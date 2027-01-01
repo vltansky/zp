@@ -16,6 +16,8 @@ export default {
   'Диски':'Rims',
   'Скло':'Glass',
   'Застосувати':'Apply',
+  'Отримати VIP':'Earn VIP',
+  'НОВЕ':'NEW',
   'Тюнінг':'Customise',
   'Фарба':'Paint',
   'Усі модифікації відкрито':'All modifications unlocked',

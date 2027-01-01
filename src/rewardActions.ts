@@ -1,3 +1,7 @@
+import {tuningAward} from './tuningPanel.ts'
+import {recordEligibility} from './tuningEligibility.ts'
+import {canUseChrome} from './carTuning.ts'
+import type {tuningMenu} from './tuningMenu.ts'
 import {tr} from './i18n.ts'
 import type {Player} from './motion.ts'
 import {carIndex} from './carChoice.ts'
@@ -37,7 +41,7 @@ function restored(p:Player){
   const paint=colours[coatOf(p)-1]
   if(paint?.seconds)telemetry?.used('reward-restored',paint.id)
 }
-export function rewardActions(p:Player,refresh:()=>void,available:()=>boolean){
+export function rewardActions(p:Player,refresh:()=>void,available:()=>boolean,tuning:ReturnType<typeof tuningMenu>){
   const settings=document.querySelector<HTMLDialogElement>('#settings')!
   const rail=settings.querySelector('.quickActions')!,pane=settings.querySelector('#pane-transport')!
   const summary=document.createElement('aside'),list=document.createElement('details')
@@ -151,6 +155,26 @@ export function rewardActions(p:Player,refresh:()=>void,available:()=>boolean){
     notice.hidden=false
     timer=window.setTimeout(hide,12000)
     telemetry?.used('reward-seen',keyOf(a))
+  })
+  window.addEventListener('zp-tuning-unlock',e=>{
+    const {target,after,shared}=(e as CustomEvent<{target:number;after:number;shared:boolean}>).detail
+    recordEligibility(after,canUseChrome())
+    if(document.hidden||document.querySelector('dialog[open]')||!tuning.available())return
+    if(!shared){
+      hide()
+      notice.removeAttribute('style')
+      notice.replaceChildren()
+      button(notice,tr('Пізніше'),hide)
+    }
+    const info=document.createElement('div'),title=document.createElement('strong')
+    title.textContent=tuningAward(target)
+    info.append(title)
+    const tryIt=button(notice,tr('Спробувати'),()=>{hide();tuning.open(target)})
+    notice.prepend(info,tryIt)
+    notice.hidden=false
+    clearTimeout(timer)
+    timer=window.setTimeout(hide,12000)
+    telemetry?.used('reward-seen','tuning-'+target)
   })
   // Sample only active drivers at the existing stats save boundary. A restored
   // swatch alone does not mean that the player actually drove the car.

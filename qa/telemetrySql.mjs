@@ -275,6 +275,19 @@ ORDER BY timestamp DESC LIMIT 200`},
   ${['unlock','seen','open','preview','equip','undo','start','drive','restored','remove','later','failed'].map(action=>count(`${slot('zp_use','used')} LIKE '% reward-${action}:%'`)+' AS reward_'+action).join(', ')}
 ${from(hours,['zp_use'])}
 GROUP BY build ORDER BY summaries DESC LIMIT 100`},
+  tuning:{about:'distinct players eligible for each finish and those who previewed, equipped or drove with it, by build',sql:hours=>{
+    // Analytics Engine counts the empty fallback once if any row misses the marker.
+    const visitor=marker=>{
+      const condition=`${use('used')} LIKE '% ${marker} %'`
+      return `count(DISTINCT if(${condition},${use('distinct_id')},''))-max(if(${condition},0,1))`
+    }
+    const finishes=['tint-light','rim-black','rim-white','tint-medium','rim-bronze','tint-dark','rim-gold','rim-cobalt']
+    const metrics=['eligible','preview','equip','drive']
+    return `SELECT ${use('build')} AS build, SUM(${rows}) AS summaries, max(${rows}) AS max_sampling, ${visitor('reward-eligible:tuning')} AS evaluated, ${visitor('reward-open:tuning')} AS opened, ${visitor('reward-open:tuning-vip')} AS vip_clicks,
+  ${finishes.flatMap(finish=>metrics.map(metric=>`${visitor('reward-'+metric+':'+finish)} AS ${finish.replaceAll('-','_')}_${metric}`)).join(',\n  ')}
+${from(hours,['zp_use'])} AND ${use('used')} LIKE '% reward-%'
+GROUP BY build ORDER BY evaluated DESC LIMIT 100`
+  }},
   ai:{about:'players from a sent note to ChatGPT, a pull request and the game',sql:hours=>`SELECT timestamp, ${slot('zp_use','distinct_id')} AS who, ${slot('zp_use','device')} AS device, ${slot('zp_use','used')} AS used, ${rows} AS sampling
 ${from(hours,['zp_use'])} AND (${slot('zp_use','used')} LIKE '% request:%' OR ${slot('zp_use','used')} LIKE '% ai:%')
 ORDER BY timestamp LIMIT 10000`},
