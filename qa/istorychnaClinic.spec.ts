@@ -14,7 +14,7 @@ test('Istorychna 65 keeps the clinic plan and both mapped entrances across the g
   assert.equal(clinic.number,'65')
   const i=institutions.get(clinic)!
   assert.equal(i.kind,'clinic')
-  assert.equal(buildingStyle(clinic).levels,3)
+  assert.equal(buildingStyle(clinic).levels,2)
   assert.deepEqual(clinicDoor(clinic,3)!.point(0,0),i.front!.door)
   const once=withIstorychnaClinic(city)
   assert.equal(withIstorychnaClinic(once),once)
@@ -40,17 +40,19 @@ test('doors and period medical lettering are on the two street faces',async()=>{
       const b=batches(),doors=[],signs=[]
       doorways.set(b,doors)
       institutions.set(building,plan)
-      const text=Face.prototype.text
+      const text=Face.prototype.text,window=Face.prototype.roomWindow,rows=new Set()
+      Face.prototype.roomWindow=function(x,y,...rest){rows.add(y);return window.call(this,x,y,...rest)}
       Face.prototype.text=str=>signs.push(str)
       try{
-        const ok=buildingHooks.get(building.id).facade({b,building,lod,y:0,bottom:-1,top:11,elevation:()=>0})
-        return {ok,doors,signs}
-      }finally{Face.prototype.text=text}
+        const ok=buildingHooks.get(building.id).facade({b,building,lod,y:0,bottom:-1,top:7.5,elevation:()=>0})
+        return {ok,doors,signs,rows:rows.size}
+      }finally{Face.prototype.text=text;Face.prototype.roomWindow=window}
     }`)
   for(const lod of [0,1,2]){
-    const {ok,doors,signs}=sample(clinic,institutions.get(clinic),lod)
+    const {ok,doors,signs,rows}=sample(clinic,institutions.get(clinic),lod)
     assert.ok(ok)
     assert.equal(doors.length,2)
+    assert.equal(rows,2)
     for(const [a,c] of clinic.entrances!)
       assert.ok(doors.some(({x,z}:typeof doors[number])=>Math.hypot(x-a,z-c)<.21))
     assert.deepEqual(signs,lod===2?[]:['ПОЛІКЛІНІКА №4','ПОЛІКЛІНІКА №4'])
