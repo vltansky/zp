@@ -1,4 +1,5 @@
-import {voiceDistance,voiceSamples,voiceRange} from '../src/voiceWire.ts'
+import {routeVoice,voiceControl} from './voice.js'
+import {voiceSamples} from '../src/voiceWire.ts'
 import {overlappingCars,staleCar} from '../src/driveGhost.ts'
 import {cooldown,countdown,galaWindow,launchReach,launchStand,launcherCooldown,overlapsGala,roomCooldown,showDuration} from '../src/newYear/showPlan.ts'
 import {accepts,needsWork,contactDistance,damageKey,mode,repairs,secondary} from '../src/streetDamage.ts'
@@ -207,12 +208,12 @@ export class City {
       this.joins.set(source,entry)
       const city=this.city=Number(number)
       const {name,key}=this.identify(held,socket,now,prefixOf(city))
-      const peer={name,key,source,address,since:now,managed:params.get('host')==='1',leaps:[],fakes:[],reported:new Set(),stream:params.get('stream')==='1',fireworks:params.get('fireworks')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
+      const peer={name,key,source,address,since:now,voiceV2:this.chat&&params.get('voice')==='2',managed:params.get('host')==='1',leaps:[],fakes:[],reported:new Set(),stream:params.get('stream')==='1',fireworks:params.get('fireworks')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
       for(const [key,until] of this.mutes)if(until<=now)this.mutes.delete(key)
       peer.quiet=this.mutes.get(source)
       const roster=this.roster(now)
       // Only clients that opt in may send paired frames. Keep older clients at 100 ms.
-      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,voice:this.chat,rate:100,resume:key,reports:true,scores:true,...this.proven&&{badges:true,moderation:true},cities:true,...city>1&&{city},...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
+      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,voice:this.chat,...peer.voiceV2&&{voiceV2:true},rate:100,resume:key,reports:true,scores:true,...this.proven&&{badges:true,moderation:true},cities:true,...city>1&&{city},...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))}}))
       this.broadcast({type:'join',name})
       this.peers.set(socket,peer)
       // Stop the timer with the last socket so an empty room can be evicted.
@@ -320,21 +321,7 @@ export class City {
     }
     // Audio has its own budget so talking cannot displace motion or ping.
     if(this.chat&&p.voice&&raw instanceof ArrayBuffer&&raw.byteLength===voiceSamples*2){
-      if(!allow(p.audio??=[],220,10000))return this.drop(socket,dropReason.peer_rate)
-      if(!allow(p.speech??=[],22))return
-      if(p.quiet>now||!p.pose||!(now-p.sample<7500))return
-      let packet
-      for(const [target,q] of this.peers){
-        if(q===p||!q.voice||!q.pose||!(now-q.sample<7500)||voiceDistance(p.pose,q.pose)>=voiceRange)continue
-        // Limit incoming bandwidth even if a whole crowd talks at once.
-        if(!allow(q.heard??=[],100))continue
-        if(!packet){
-          packet=new ArrayBuffer(raw.byteLength+4)
-          new DataView(packet).setUint32(0,Number(p.name.slice('Гість '.length)))
-          new Uint8Array(packet,4).set(new Uint8Array(raw))
-        }
-        this.send(target,packet)
-      }
+      if(!routeVoice(this,socket,p,raw,now,allow))this.drop(socket,dropReason.peer_rate)
       return
     }
     const room=this.room
@@ -343,7 +330,7 @@ export class City {
     // The peer limit is an average over 10 s: a phone that lost signal delivers its backlog at once.
     if(!allow(p.frames,p.stream?320:240,10000))return this.drop(socket,dropReason.peer_rate)
     if(++room.count>seats*32)return this.drop(socket,dropReason.room_rate)
-    if(this.chat&&(raw==='voice:on'||raw==='voice:off')){p.voice=raw==='voice:on';return}
+    if(this.chat&&voiceControl(this,socket,p,raw))return
     if(raw==='ping')return this.send(socket,'pong')
     // Only one pose followed by one NPC snapshot may share a frame. Decode
     // both before touching state and retain each type's size and rate limit.
