@@ -275,7 +275,7 @@ export async function settle(page,{frames=5,glazing=true,drain=false,timeout=pat
     // Name what was still busy. Without it every slow or stuck check reads the same.
     const state=await page.evaluate(start=>({drawn:sim.stats.frames-start,queued:sim.district.queue.length,
       building:!!sim.district.pending,glazing:!!sim.glazing.busy,bounce:!!sim.bounce?.busy}),start).catch(()=>undefined)
-    if(state)error.message+='\nStill settling: '+JSON.stringify(state)
+    if(state)error.stack+='\nStill settling: '+JSON.stringify(state)
     throw error
   })
   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(1)))))

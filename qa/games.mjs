@@ -61,7 +61,7 @@ function install(){
     if(document.querySelector('#gameKeys')){hold('up',false,902);hold('down',false,903)}
     for(const k in debt)delete debt[k]
   }
-  let now=performance.now(),mind,mine,loaded=[1e9,0]
+  let now=performance.now(),mind,mine,parked,loaded=[1e9,0]
   const stream=()=>{
     if(Math.hypot(p.x-loaded[0],p.z-loaded[1])<45)return
     loaded=[p.x,p.z];sim.district.update(p.x,p.z,p.yaw,sim.sky.quality);sim.district.load(Infinity)
@@ -84,6 +84,9 @@ function install(){
         }
       }
     }
+    // Slow frames between two calls let the car roll away with nobody steering,
+    // and a parking plan cannot recover from that. Resume where the last call ended.
+    if(parked?.g===g&&p.drive)Object.assign(p,parked.pose)
     let t=0,leg=-1
     for(;t<seconds&&desk.running&&!ui.paused;t+=dt){
       if(kind==='delivery'||kind==='valet')stream()
@@ -111,6 +114,7 @@ function install(){
       if(when?.(g,p)){t+=dt;break}
     }
     if(!desk.running||ui.paused)letGo()
+    parked=p.drive?{g,pose:{x:p.x,z:p.z,yaw:p.yaw,speed:p.speed}}:undefined
     return {running:desk.running,t:+t.toFixed(1),left:g.left,x:+p.x.toFixed(1),z:+p.z.toFixed(1),speed:+p.speed.toFixed(1)}
   }
   window.rest=letGo
