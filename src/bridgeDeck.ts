@@ -12,27 +12,29 @@ export const ownsDeck=(id:number)=>modernBridgeIds.has(id)
 
 // Rail beds and bridge decks along one street edge, stamped every ~6 m.
 export function railAndDeck(batch:Batch,w:World,c:Cell,e:Edge,near:boolean,inside:(x:number,z:number)=>boolean){
-  const {a,b,len,r,start}=e
-  const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,ang=-Math.atan2(dz,dx)
-  const at=(d:number,offset:number):Point=>[a[0]+dx*d-dz*offset,a[1]+dz*d+dx*offset]
+  const {a,b,r,start}=e
+  const stairs=w.deckProfiles.get(r)?.stairs,inset=stairs?.inset
+  const len=inset?e.len-inset[0]-inset[1]:e.len
+  const dx=(b[0]-a[0])/e.len,dz=(b[1]-a[1])/e.len,ang=-Math.atan2(dz,dx)
+  const at=(d:number,offset:number):Point=>[a[0]+dx*(d+(inset?.[0]??0))-dz*offset,a[1]+dz*(d+(inset?.[0]??0))+dx*offset]
   const pal=bridgePalette()
   const yawQ=new T.Quaternion().setFromAxisAngle(up,ang)
   const upright=(x:number,y:number,z:number,sx:number,sy:number,sz:number,col:number,mat:T.Material)=>
     batch.stamp(box,mat,x,y,z,sx,sy,sz,yawQ,col)
   const n=Math.ceil(len/6),segLen=len/n
-  const stairs=w.deckProfiles.get(r)?.stairs
   const landing=stairs&&(stairs.end?start+len===e.total:start===0)
-  if(stairs&&landing&&inside(...(stairs.end?b:a))){
-    const top=w.deck(e,stairs.end)+.17
-    const [x,z]=at(stairs.end?len+.9:-.9,0)
+  if(stairs&&landing)for(const end of inset?[0,1]:[stairs.end]){
+    if(!inside(...at(end?len:0,0)))continue
+    const top=w.deck(e,end)+.17
+    const [x,z]=at(end?len+.9:-.9,0)
     upright(x,top-.42,z,1.82,.84,r.w+3.5,0x969188,pal.concrete)
     upright(x,w.height(x,z)+(top-w.height(x,z))*.5,z,.86,top-w.height(x,z),1.15,0x969188,pal.concrete)
-    const back=stairs.end?len+1.71:-1.71,half=r.w/2+1.59
+    const back=end?len+1.71:-1.71,half=r.w/2+1.59
     const [bx,bz]=at(back,0)
     if(stairs.inline){
       // Keep the stair mouth open across the back of the landing.
       for(const side of [-half,half]){
-        const [px,pz]=at((back+(stairs.end?len:0))*.5,side)
+        const [px,pz]=at((back+(end?len:0))*.5,side)
         for(const h of [.24,.54,.96])upright(px,top+h,pz,1.75,.075,.075,0x6e7880,pal.galvanized)
       }
     }else for(const h of [.24,.54,.96])upright(bx,top+h,bz,.075,.075,2*half,0x6e7880,pal.galvanized)
@@ -40,7 +42,7 @@ export function railAndDeck(batch:Batch,w:World,c:Cell,e:Edge,near:boolean,insid
       const [px,pz]=at(back,side)
       upright(px,top+.48,pz,.1,1.02,.1,0x626c74,pal.galvanized)
     }
-    for(const flight of stairs.flights){
+    for(const flight of inset?[stairs.flights[end]]:stairs.flights){
       const {turn}=flight
       if(turn){
         const {toe,u,v,width,base}=flight,{depth,offset}=turn
@@ -75,9 +77,9 @@ export function railAndDeck(batch:Batch,w:World,c:Cell,e:Edge,near:boolean,insid
           const t=side*(width/2-.05),x=toe[0]-t*v,z=toe[1]+t*u
           // Link both stair handrails to the landing despite the skew
           // between the mapped stair axis and the deck.
-          const outer=(-v*dx+u*dz)*side*(stairs.end?1:-1)>0
-          const join=outer?back:stairs.end?len-1.8:1.8
-          const [jx,jz]=stairs.inline?at(back,side*half):at(join,Math.sign(u*dz-v*dx)*half)
+          const outer=(-v*dx+u*dz)*side*(end?1:-1)>0
+          const join=outer?back:end?len-1.8:1.8
+          const [jx,jz]=stairs.inline?at(back,side*half*(end?-1:1)):at(join,Math.sign(u*dz-v*dx)*half)
           for(const h of [.55,1.04]){
             batch.rod(x,base+h,z,x+u*run,base+rise+h,z+v*run,.07,0x6e7880)
             if(f!==flight)continue

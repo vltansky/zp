@@ -21,6 +21,7 @@ import {eyeAdaptation,eyeOpen,eyeSampler as eyeCode,exposeEye} from './eyeAdapta
 import {ATMOSPHERE_LUT_MAX} from './atmosphereLut.ts'
 import {cloudLight} from './skyLighting.ts'
 import * as T from 'three'
+import {bodyPrimer} from './primeBody.ts'
 const displayLook=`
   #include <tonemapping_fragment>
   // AgX handles the film shoulder. Keep the final summer grade in
@@ -840,6 +841,12 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     renderer.setRenderTarget(quality&&supported?target:null)
     try{await renderer.compileAsync(object,cam,scene)}
     finally{renderer.setRenderTarget(prev)}
+  }
+  // Also draws the mesh once out of sight, see primeBody.ts.
+  const primeBody=bodyPrimer(renderer,scene,target)
+  render.prime=async(mesh:T.Mesh,quality:number)=>{
+    await render.compileAsync(mesh,quality)
+    return quality&&supported?primeBody(mesh):0
   }
   render.motion=temporal.motion
   return render

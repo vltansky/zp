@@ -1,4 +1,4 @@
-import {busOffset,type BusNetwork,type Service} from './busNetwork.ts'
+import {busOffset,callsAt,type BusNetwork,type Service} from './busNetwork.ts'
 import {lostContact} from './trolleyContact.ts'
 import type {Player} from './motion.ts'
 import type {Lane} from './trafficLanes.ts'
@@ -6,19 +6,22 @@ import type {Motorist,Traffic} from './traffic.ts'
 
 const noLane=undefined as unknown as Lane
 
-// A copy for the player to drive. The original leaves the street, and in a
+// A copy for the player to drive. A bus past its terminus goes back into service,
+// or its number would be gone the moment the player takes it (#630). The original leaves the street, and in a
 // shared city it goes on driving for the player whose traffic it belongs to.
 export function takeBus(c:Motorist):Motorist{
   return {...c,lane:noLane,exit:noLane,waiting:undefined,knock:undefined,committed:undefined,drift:undefined,dodge:undefined,startled:false,braking:false,
-    service:{...c.service!,atStop:undefined,entering:undefined,onboard:undefined,passenger:false,remaining:0}}
+    service:{...c.service!,atStop:undefined,entering:undefined,onboard:undefined,passenger:false,remaining:0,
+      terminal:false,noMoreStops:false,outOfService:!c.service!.line.id}}
 }
 
 // Only the platforms the scheduled vehicle would call at, on its own
 // carriageway. Some older relations have paths but no ordered node list.
+// One that only passes through has no line and may call anywhere.
 function platforms(network:BusNetwork,s:Service){
   const stops=[]
   for(const list of network.stops.values())for(const b of list){
-    if(!(s.trolley?b.lines:b.trolleys).includes(s.line))continue
+    if(s.line.id&&!callsAt(b,s.line))continue
     const {lane,at,id}=b,{a,u,v}=lane,side=busOffset(lane,at)
     stops.push({id,u,v,x:a[0]+at*u-side*v,z:a[1]+at*v+side*u})
   }
@@ -36,14 +39,15 @@ function approach(bus:Motorist,s:Service,stops:ReturnType<typeof platforms>){
     gap=d;id=b.id;at=d<6&&Math.abs(x*b.v-z*b.u)<2.5
   }
   const dest=s.destination??={id:0,gap:0,at:false,open:false,served:0}
-  if(!at||id!==dest.id||bus.speed>.1)dest.open=false
+  if(bus.speed>.1)dest.open=false
   dest.id=id;dest.gap=gap;dest.at=at
 }
 
+// The driver opens anywhere at a standstill. Only a stop counts as served.
 export function trolleyDoors(s:Service){
   const dest=s.destination
-  if(!dest?.at)return
-  if(dest.open){
+  if(!dest)return
+  if(dest.open&&dest.at){
     dest.served++
     s.last=dest.id
   }
@@ -64,7 +68,7 @@ export function takenBus(){
       return
     }
     const s=bus.service!
-    const network=s.trolley?traffic.trolleys:s.trolleybus?traffic.buses:undefined
+    const network=s.trolley?traffic.trolleys:traffic.buses
     if(mine!==bus&&network)stops=platforms(network,s)
     traffic.worn=mine=bus
     const yaw=Math.atan2(bus.u,-bus.v),turn=Math.atan2(Math.sin(at.yaw-yaw),Math.cos(at.yaw-yaw))

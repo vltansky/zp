@@ -142,7 +142,7 @@ export class Handling{
     this.braking=brake||stopping
     this.handbrake=brake
     // Nitro burns only while rolling or pulling forward, never on a pedal.
-    const burn=this.tank.step(dt,boost&&!bulk,!this.braking&&f>=0&&this.speed>-.5&&(f>0||this.speed>2))
+    const burn=this.tank.step(dt,boost,!this.braking&&f>=0&&this.speed>-.5&&(f>0||this.speed>2))
     const prior=this.speed
     const pace=clamp((speed-10)/17,0,1)
     // A light trigger pull trims speed. Keep the familiar low-speed stop
@@ -168,7 +168,8 @@ export class Handling{
       this.speed-=Math.sign(this.speed)*Math.min(Math.abs(this.speed),dt*drag)
     }
     this.speed=clamp(this.speed,-9,speedCap(burn,prior,dt,this.sport&&paved?42:undefined))
-    if(bulk)this.speed=Math.min(this.speed,Math.max(bulk.top,prior-dt*4))
+    // Preserve the different transit limits and bleed off the bonus on release.
+    if(bulk)this.speed=Math.min(this.speed,Math.max(bulk.top*(burn?1.3:1),prior-dt*4))
     const correction=this.rearGrip(dt,speed,f,s,paved,grip)
     // At speed, a quick digital tap is a lane adjustment. A sustained
     // press still gets full lock. Never delay a correction during a slide.

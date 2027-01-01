@@ -384,10 +384,10 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
     let drawn=0,guests=0
     // Other players come first and have places of their own, so a full street
     // never hides one.
-    const peers=standIns.walkers,cast=flow.cast,people=flow.people,staged=peers.length+cast.length,street=staged+people.length,throng=flow.throng,total=street+throng.length
+    const peers=standIns.walkers,cast=flow.cast,riders=flow.riders,people=flow.people,played=peers.length+cast.length,staged=played+riders.length,street=staged+people.length,throng=flow.throng,total=street+throng.length
     for(let wi=0;wi<total;wi++){
       const guest=wi<peers.length
-      const mass=wi>=street,w=guest?peers[wi]:wi<staged?cast[wi-peers.length]:mass?throng[wi-street]:people[wi-staged]
+      const mass=wi>=street,w=guest?peers[wi]:wi<played?cast[wi-peers.length]:wi<staged?riders[wi-played]:mass?throng[wi-street]:people[wi-staged]
       sphere.center.set(w.x,w.y+.9,w.z)
       const range=sphere.center.distanceTo(cam.position)
       // A crowd of players steps down to the plain figure sooner.

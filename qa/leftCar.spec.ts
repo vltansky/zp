@@ -109,9 +109,19 @@ test('a bus, a minibus and a trolleybus can be taken, driven and left standing (
     assert.ok(worn!==bus&&worn.service!.line.ref==='93'&&worn.service!.atStop===undefined)
     assert.equal(bus.service!.atStop,7,'the shared original was changed')
     // It pulls away, slower than a car, and the picture follows.
-    for(let i=0;i<4000;i++)p.tick(.01,1,0,true,false,false)
+    for(let i=0;i<4000;i++)p.tick(.01,1,0,false,false,false)
     assert.ok(p.speed>6&&p.speed<=bulk.top+.01,kind+' '+p.speed)
     assert.equal(p.tank.active,false)
+    const cruise=p.speed
+    for(let i=0;i<300;i++)p.tick(.01,1,0,true,false,false)
+    assert.ok(p.tank.active&&p.speed>cruise+2&&p.speed<=bulk.top*1.3+.01,kind+' '+p.speed)
+    const peak=p.speed
+    p.tick(.01,1,0,false,false,false)
+    assert.ok(!p.tank.active&&p.speed<peak&&p.speed>peak-.5)
+    p.tick(.01,1,0,true,true,false)
+    assert.equal(p.tank.active,false)
+    for(let i=0;i<300;i++)p.tick(.01,1,0,false,false,false)
+    assert.ok(p.speed<=bulk.top+.01)
     frame(p,traffic,.01)
     assert.deepEqual([worn.x,worn.z],[p.x,p.z])
     assert.equal(worn.service!.door<1,true)
@@ -161,16 +171,25 @@ test('the Aveo can be taken from traffic, left on the kerb and driven again',()=
   assert.equal(p.borrowed?.model,10)
 })
 
-test('an emergency vehicle is never offered as a private car',()=>{
-  const {p,traffic,car}=roadside()
-  for(const seed of [63290576,40137071]){
-    traffic.cars=[{...car(.8),seed}]
-    assert.equal(p.nearbyCar!(),undefined)
-  }
-})
-
 test('a passing rider cannot be taken as the car selected by its underlying shape',()=>{
   const {p,traffic,car}=roadside()
   traffic.cars=[{...car(.8),bike:true}]
   assert.equal(p.nearbyCar!(),undefined)
+})
+
+test('F takes the ambulance, keeps its body after parking and leaves patrol cars alone',()=>{
+  const {p,traffic,car}=roadside()
+  const patrol={...car(.8),seed:63290576},van={...car(1.8),seed:40137071}
+  traffic.cars=[patrol]
+  assert.equal(p.nearbyCar!(),undefined)
+  traffic.cars.push(van)
+  assert.ok(p.toggle())
+  assert.deepEqual(traffic.cars,[patrol])
+  assert.equal(p.borrowed?.model,12)
+  assert.equal(p.speed,van.speed)
+  p.tick(.01,1,0,false,false,false)
+  assert.ok(p.speed>van.speed)
+  p.speed=0
+  assert.ok(p.toggle()&&p.byCar&&p.toggle())
+  assert.equal(p.borrowed?.model,12)
 })

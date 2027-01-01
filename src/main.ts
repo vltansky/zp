@@ -5,6 +5,7 @@ import {tr} from './i18n.ts'
 import {carIndex,carNames} from './carChoice.ts'
 import {nearbyCar} from './takeCar.ts'
 import {takenBus} from './takenBus.ts'
+import {Riders,busStand,tramStand} from './riders.ts'
 import {followTram,nearbyTram} from './tramDrive.ts'
 import {drivingHud} from './drivingSkills.ts'
 import {poplarFluff} from './poplarFluff.ts'
@@ -13,6 +14,7 @@ import {prepareWorld} from './startupWorld.ts'
 import {preparePalette} from './masonry.ts'
 import VehicleWorker from './vehicleWorker.ts?worker&inline'
 import {buildFleet,fleetReady} from './vehicleLod.ts'
+import {peerWarmup} from './peerWarmup.ts'
 import {buildInTurn,lifeTurn} from './lifeShaders.ts'
 import {tours,type Ride} from './rides.ts'
 import {inSlices,finish,resumeLater,runFor} from './startupWork.ts'
@@ -531,7 +533,10 @@ async function start(){
   }
   const optic=optics(renderer,cam,scene,glazing.road,params.has('taa'),params.has('qa')&&!params.has('eye'))
   optic.begin(sky.quality)
-  const warmPeer=device.mobile?(o:T.Object3D)=>optic.compileAsync(o,sky.quality):undefined
+  // Standing for a moment, in the menu, or still in the lobby.
+  let movedAt=0
+  const peerShaders=device.mobile?peerWarmup(o=>optic.compileAsync(o,sky.quality))
+    :peerWarmup(o=>optic.prime(o,sky.quality),()=>ui.paused||performance.now()-movedAt>1500)
   const clues=pictureClues(world.city.places)
   telemetry?.clues(()=>clues.report(performance.now()))
   // The answers arrive a few frames late, so held test pictures go without.
@@ -728,13 +733,14 @@ async function start(){
   ui.onFireworks=(event,mine,tabs)=>fireworks?.offer(event,mine,tabs)
   ui.onFireworksWait=until=>fireworks?.wait(until)
   ui.onFireworksDismiss=()=>fireworks?.dismiss()??false
-  if(pedestrian)session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery,surface,tracks.trace,warmPeer)
+  if(pedestrian)session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery,surface,tracks.trace,peerShaders)
   // A change request draws one extra frame on I and copies it before the buffer is discarded.
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})
   const skills=ui.touch?undefined:drivingHud()
   const games=gameHost(ui,world,scene,cam,jump,traffic,foot.cast,group=>optic.compileAsync(group,sky.quality),on=>crowd.alone(on))
   player.nearbyCar=()=>fleet&&!games.running?nearbyCar(player,traffic,fleet.nearby,loose,crowd.drop):undefined
   const frameBus=takenBus()
+  const riders=new Riders(world,(x,z,r)=>scenery(x,z,r)||traffic.obstacle(x,z,r)||trams.obstacle(x,z,r))
   player.nearbyTram=()=>fleet&&!games.running?nearbyTram(player,trams.trams):undefined
   ui.routeFleet=()=>fleet&&!games.running?trams:undefined
   ui.orderTram=(x,z)=>trams.order(x,z)
@@ -780,8 +786,9 @@ async function start(){
     // The shared city needs no traffic to be ready. Until it is seeded, this
     // player is not offered as a host.
     const join=turn.byOpening(()=>{
-      session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,ped.body,ped.animations,scenery,surface,tracks.trace,warmPeer)
+      session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,ped.body,ped.animations,scenery,surface,tracks.trace,peerShaders)
       if(session)sessionGroup.add(session.group)
+      warmInLobby()
     })
     await resumeLater()
     fitDriver(garageFleet.choices,ped.riders)
@@ -865,6 +872,11 @@ async function start(){
     accountReturn!=='connected'&&accountReturn!=='ready'&&accountReturn!=='error'
   let revealed=false,arrivalPrompted=false
   let entered=!lobby,ride:Ride|undefined,riding=false
+  // While the player is still choosing, nobody sees the pauses. Once they have
+  // pressed the button, the work must not hold the opening of the city.
+  let choosing=!!lobby
+  void lobby?.ready.then(()=>{choosing=false})
+  function warmInLobby(){if(!device.mobile&&choosing)void session?.warmAhead(()=>choosing)}
   async function rideOff(){
     if(!ride||riding)return
     try{riding=await ui.startRide(ride)}catch(error){console.error('start ride',error)}
@@ -1150,6 +1162,12 @@ async function start(){
     }
     skills?.(p,traffic,dt,driving&&!games.running&&!traffic.worn&&!p.trip&&!referenceCapture&&!reference,
       ui.paused||document.hidden)
+    const street={people:foot.people,riders:foot.riders,following:crowd.following,hide:crowd.hide}
+    if(!ui.traffic)riders.clear(street)
+    else if(fleet&&pedestrian&&!referenceCapture&&!ui.paused){
+      const mine=p.drive&&p.borrowed?.bus
+      riders.frame(seen,[mine?busStand(mine,true):undefined,...traffic.cars.map(c=>busStand(c)),...trams.trams.map(tramStand)],street,dt)
+    }
     if(p.trip&&!ui.paused){
       if(!p.trip.tram){followService(p);ui.checkExit()}
       else if(!followTram(p,trams.trams))ui.mode()
@@ -1226,6 +1244,7 @@ async function start(){
     party?.frame(pedestrian?.body)
     const crashFx=!calm&&!sky.reduced&&sky.quality>0&&!photo.active&&!overlook
     tracks.update(p,ui.paused?0:dt,slippery(sky.weather))
+    if(Math.hypot(p.x-x,p.z-z)>.02)movedAt=performance.now()
     district.damage.frame(p)
     newYear?.frame(now*.001,cam.position,district.heads)
     fireworks?.frame(ui.paused,cam.position,dt)
@@ -1398,6 +1417,7 @@ async function start(){
     if(frames===opens&&lobby&&!entered){
       // The city is ready before the player. Take the picked car and draw it behind the picture.
       lobby.loaded()
+      warmInLobby()
       void chosen(lobby.ready).then(async pick=>{
         entered=true
         ui.takeCar(pick.car,pick.colour)

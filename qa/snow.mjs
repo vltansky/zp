@@ -91,11 +91,11 @@ await withBrowser(async browser=>{
     page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())})
     const result=await page.evaluate(()=>window.probe())
     assert.deepEqual(errors,[])
-    const max=mobile?7600:20000
+    const max=mobile?7600:13500
     assert.deepEqual(result,[
-      {calls:1,points:mobile?2040:4250,lit:true},
+      {calls:1,points:mobile?2040:3400,lit:true},
       {calls:1,points:max,lit:true},
-      {calls:1,points:mobile?2400:5000,lit:true},
+      {calls:1,points:mobile?2400:4000,lit:true},
       {calls:1,points:max,lit:true},
       {calls:1,points:max,lit:false},
       {calls:0,points:0,lit:false},true,false,true,false,

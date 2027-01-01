@@ -26,6 +26,10 @@
   {"match": "amenity=(parcel_locker|charging_station|bicycle_rental|recycling)|advertising=(poster_box|billboard|totem)|amenity=post_box", "status": "later", "why": "Почтоматы и зарядки появились после 2016 года. Реклама ведётся по реестру 2016 года, docs/places/roadside-advertising.md"}
  ],
  "places": [
+  {"id": 891490418, "name": "Перехід над проїздом 475604182", "p": [5351, -2801], "status": "open", "why": "Уточнити межі прольоту і підходи довгої доріжки, docs/places/footbridge.md"},
+  {"id": 891490421, "name": "Другий перехід над проїздом 475604182", "p": [5404, -2817], "status": "open", "why": "Уточнити висоту і розташування підходів, docs/places/footbridge.md"},
+  {"id": 214173266, "name": "Перехід біля Серікова", "p": [5942, 5438], "status": "drawn", "why": "Піднято над обома напрямками Космічної, додано сходи. #807, docs/places/footbridge.md"},
+  {"id": 214173262, "name": "Перехід над Космічною", "p": [6370, 5628], "status": "drawn", "why": "Проліт над тролейбусною лінією, сходи до місцевих вулиць. #807, docs/places/footbridge.md"},
   {"id": 378625072, "name": "Ліцей сервісу", "p": [9069, 6969], "status": "drawn", "why": "Вхід з Космічної, #838, docs/places/service-lyceum.md"},
   {"id": 353746709, "name": "McFoxy", "p": [5385, 4260], "status": "drawn", "why": "Два поверхи й майданчик, #837, docs/places/mcfoxy.md"},
   {"id": 82509789, "name": "Павлокічкаська, 15", "p": [4118, -4081], "status": "drawn", "why": "Лоджії східного фасаду вежі. #651, docs/places/pavlokichkaska-eva.md"},

@@ -989,8 +989,9 @@ export class World {
       }else if(!isDrive(e.r)&&!this.waterWalks.has(e.r))continue
       const dx=x-e.a[0],dz=z-e.a[1],u=(e.b[0]-e.a[0])/e.len,v=(e.b[1]-e.a[1])/e.len
       const along=dx*u+dz*v,side=Math.abs(dx*v-dz*u)
-      const outside=Math.max(0,-along-(stairs?.end===0&&e.start===0?1.8:0),
-        along-e.len-(stairs?.end===1&&e.start+e.len===e.total?1.8:0),side-e.r.w/2-1.65)
+      const inset=stairs?.inset
+      const outside=Math.max(0,-along+(inset?.[0]??0)-(stairs?.end===0&&e.start===0?1.8:0),
+        along-e.len+(inset?.[1]??0)-((inset||stairs?.end===1)&&e.start+e.len===e.total?1.8:0),side-e.r.w/2-1.65)
       if(outside>=(stairs?.2:2.5))continue
       // A walking deck can cross a road far below it. Keep the footway
       // over open water when it is the only surface supporting the player.

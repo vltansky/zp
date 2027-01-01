@@ -458,3 +458,7 @@ body:not(.touchUi) .cityBar{width:max-content;max-width:calc(100vw - 2 * var(--p
 #servers li em{text-align:center;font-style:normal;font-size:13px;color:var(--muted)}
 #servers li[aria-current] :is(b,em){color:var(--accent);font-weight:700}
 #servers li button{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:9px;font-size:13px}
+.cityVoice{white-space:nowrap}
+:is(#cityChat,#phoneChat) button.cityVoice[aria-pressed=true]{background:#126044;color:white}
+:is(#cityChat,#phoneChat) button.cityVoice:last-child[aria-pressed=true]{background:#a32239;color:white}
+.phoneChatRow:has(.cityVoice:not([hidden])){flex-wrap:wrap}

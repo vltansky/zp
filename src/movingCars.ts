@@ -387,10 +387,15 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       // A colour the player chose is fresh paint.
       const chosen=hexOf(coatOf(player)),age=chosen===undefined?carWear(body.model,paint,seed):.1
       wear=age+(driving?2:0)
-      fleet[model](pose,chosen===undefined?weathered(tint,paintOf(body.model,paint),wear):ownPaint.setHex(chosen),body.metres,0,
+      // Keep the same ambulance when the driver takes over or steps out.
+      if(model===12)approach(model)
+      const close=model===12?detailed[model]:null
+      const draw=close??fleet[model]
+      draw(pose,chosen===undefined?weathered(tint,paintOf(body.model,paint),wear):ownPaint.setHex(chosen),body.metres,0,
         driving?Math.tan(player.steer)/player.wheelbase:0,0,support.twist,blurAmount(speed),false,
         body.parked?hash(seed,paint+37):hash(paint,seed+37))
       wear=0
+      if(model===12&&driving&&!hit)beacon(pose,model,clock,seed,Boolean(close))
       stamp(pose,0,.03,0,5.5,2.9,blob)
       if(!hit?.air)tyres(pose,model,.012,true,support)
       if(driving)lamps(pose,model,night,player.braking,0,false,false,reversing(speed))

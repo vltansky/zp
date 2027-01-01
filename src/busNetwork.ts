@@ -20,7 +20,7 @@ type Line=typeof lines[number]&{to?:string}
 type Berth={id:number;lane:Lane;at:number;lines:Line[];trolleys:Line[]}
 // An unnumbered vehicle on the original road relation can still stop
 // at platforms now served by the documented 38. Never infer the reverse.
-function callsAt(b:Berth,line:Line){
+export function callsAt(b:Berth,line:Line){
   return b.lines.includes(line)||b.trolleys.includes(line)||
     line.id===metalurhivApproach&&b.lines.some(l=>l.id===metalurhivBus.id)
 }

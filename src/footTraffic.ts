@@ -108,6 +108,8 @@ export class FootTraffic{
   readonly cast:Person[]=[]
   // A mass of people staged at an event and too far for a close figure.
   readonly throng:Person[]=[]
+  // Getting on or off a tram or a bus, see riders.ts.
+  readonly riders:Person[]=[]
   guests:readonly Guest[]=[]
   private world:World
   private blocked:Blocked

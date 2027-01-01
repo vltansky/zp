@@ -14,7 +14,9 @@ const deep=3
 // Metres per second. Large flakes float down; a blizzard drives them sideways.
 const fall=new T.Vector3(-.55,-1.55,.35)
 const stormFall=new T.Vector3(-7.4,-2.9,4.3)
-const flakes=device.mobile?[2400,5200,7600]:[5000,13500,20000]
+// A third fewer than on the first winter day: a MacBook Air ran hot (#640), and
+// the eye reads the fall from the near flakes, not from their number.
+const flakes=device.mobile?[2400,5200,7600]:[4000,9500,13500]
 
 export class Snowfall{
   group=new T.Group()
