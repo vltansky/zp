@@ -38,6 +38,7 @@ import {withUkrndiogaz} from './places/scenery/ukrndiogazPlan.ts'
 import {withMotorSich} from './places/scenery/motorSichPlan.ts'
 import {withZaz} from './places/scenery/zazPlan.ts'
 import {withHydroCollege} from './places/scenery/hydroCollegePlan.ts'
+import {withTitanPalace} from './places/scenery/titanPalacePlan.ts'
 import {withYouthTheatre} from './places/scenery/youthTheatrePlan.ts'
 import {withZtr} from './places/scenery/ztrPlan.ts'
 import {withAleksandr} from './places/scenery/aleksandrPlan.ts'
@@ -324,6 +325,7 @@ export class World {
     city=withMotorSich(city)
     city=withZaz(city)
     city=withHydroCollege(city)
+    city=withTitanPalace(city)
     city=withYouthTheatre(city)
     city=withZtr(city)
     city=withAleksandr(city)
