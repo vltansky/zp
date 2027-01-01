@@ -49,6 +49,9 @@ export function withSingleStoreyServices(city:City):City{
       if(b.id===402132689||b.id===420164323)return {...b,type:'retail',levels:1,height:4.4}
       if(b.id===387320198||b.id===1162062571)return {...b,type:'retail',levels:1,roof:'flat'}
     }
+    // Khortytsia restaurant, #480. Keep the unmeasured height with massing.
+    if(b.id===553318911&&b.type==='yes'&&b.p.length===12)
+      return {...b,type:'commercial',roof:b.roof??'flat'}
     // Duplet shares the car-wash access. Only the main hall has two levels.
     // See docs/places/duplet.md for the unmeasured side extension.
     if(b.id===419708522&&b.type==='yes'&&b.levels==null&&b.height==null)

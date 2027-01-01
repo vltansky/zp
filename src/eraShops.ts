@@ -174,6 +174,9 @@ const datedPins=new Map<number,ShopPin>([
 export const photographed:readonly PhotographedShop[]=[
   ...september,
   ...panoramaShops,
+  // Budynku Vidpochynku 42. Restaurant confirmed in April and September
+  // 2016. West entrance and sign width estimated, docs/places/khortytsia-club.md.
+  {building:553318911,from:0,to:11,at:2.74,name:'Запорізька Січ',retail:'restaurant'},
   // Радистів, 54. The April 2016 opening notice and store locator
   // identify the premises. Width and paint estimated, docs/places/radystiv-54.md.
   {building:378838349,from:4,to:3,at:9.6,name:'DETALI.ZP.UA',retail:'car_parts',fascia:{width:10,tone:0x254875}},

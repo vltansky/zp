@@ -1,0 +1,13 @@
+{
+ "batch": "khortytsia-club",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "Esri Wayback, архівний випуск 11351, docs/places/khortytsia-club.md",
+ "rights": "Observations only, images are not included.",
+ "captured": "2017",
+ "note": "Рік випуску архіву, дата зйомки невідома. Перевірено тільки контур та напрям входу з боку дороги.",
+ "items": [
+  {"way":553318911,"fact":"levels","value":null,"note":"Зверху видно плаский дах і західний виступ. Поверхи не видно."},
+  {"way":553318911,"fact":"wall","value":null,"note":"Вид згори, матеріал стіни встановити неможливо."}
+ ]
+}

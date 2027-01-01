@@ -1,5 +1,6 @@
 import {importSource} from './mount.mjs'
 import {withSingleStoreyServices} from '../src/places/scenery/singleStoreyServices.ts'
+import {buildingStyle} from '../src/buildingStyle.ts'
 import {Player} from '../src/motion.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -17,6 +18,22 @@ test('Avramenka 5 has one salon facing the end approach, not the courtyard',()=>
   const salon=end.find(f=>'node' in f.source&&f.source.node===4319752295)
   assert.equal(salon?.name,'Модна цирюльня')
   assert.equal(shops.filter(f=>'node' in f.source&&f.source.node===4319752295).length,1)
+})
+
+test('the Khortytsia restaurant occupies one hall with an entrance towards the west path',()=>{
+  const b=world.city.buildings.find(b=>b.id===553318911)!
+  const style=buildingStyle(b)
+  assert.ok(style.publicHall&&!style.domesticBalconies)
+  const fronts=visibleFronts(b)!
+  assert.deepEqual([...fronts.keys()],[b.p[0]])
+  const [shop]=fronts.get(b.p[0])!
+  assert.equal(shop.name,'Запорізька Січ')
+  assert.equal(shops.filter(f=>f.name===shop.name).length,1)
+  assert.equal(displayKind(shop.source),'cafe')
+  const [x,z]=b.p[0],[u,v]=b.p[11],length=Math.hypot(u-x,v-z),door=shopDoor(shop)
+  for(let d=.6;d<12;d+=.25)
+    assert.ok(!world.wall(x+((u-x)*door-(v-z)*d)/length,z+((v-z)*door+(u-x)*d)/length,.32))
+  assert.ok(!world.wall(-3479,-1013,.32))
 })
 
 test('Radystiv 54 has a single auto parts storefront on the recessed street wall',()=>{
@@ -200,7 +217,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Single-storey ATB west of 14 Zhovtnia (#493).
   // ATB on Motorobudivnykiv 62-А (#606).
   // Pereval on Charivna 64 (#868).
-  assert.equal(shops.length,1249)
+  // Khortytsia restaurant facing the west path (#480).
+  assert.equal(shops.length,1250)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!
