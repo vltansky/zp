@@ -1,7 +1,7 @@
 import {hoistFlag} from './flagCloth.ts'
 import * as T from 'three'
 import {aisle,aisles,arenaCentre,arenaDisplay,arenaFence,arenaLevel,arenaTilt,boxes,columnGap,flight,flightLength,galleries,galleryPosts,
-  masts,office,rise,rowsEnd,seatTop,shelters,standPoint,stands,tread,walkway,type Stand} from './arenaPlan.ts'
+  masts,office,rise,rowsEnd,seatTop,shelters,standPoint,stands,tread,walkway,type ScoreInfo,type Stand} from './arenaPlan.ts'
 import {device} from './deviceProfile.ts'
 import {goal,pitchPaint} from './football.ts'
 import type {World} from './geography.ts'
@@ -88,7 +88,7 @@ const seatMap=()=>canvasMap(64,64,g=>{
 // Printed boards share one sheet: 16 sector plates, the beer board of 2015 and the score.
 const cells={board:[0,.5,.75,.75],crest:[0,.75,.5,1],score:[.5,.75,1,1],poster:[.75,.5,1,.75],fans:[0,.125,1,.25],letters:[0,0,1,.125]} as const
 const plate=(n:number)=>[(n%8)/8,.25+Math.floor(n/8)*.125,(n%8+1)/8,.375+Math.floor(n/8)*.125] as const
-function drawPrints(g:CanvasRenderingContext2D,home=0,away=0){
+function drawPrints(g:CanvasRenderingContext2D,home=0,away=0,info?:ScoreInfo){
   g.fillStyle='#fff';g.fillRect(0,0,1024,1024)
   g.textAlign='center';g.textBaseline='middle'
   const box=([l,t,r,b]:readonly [number,number,number,number],fill:string)=>{
@@ -110,8 +110,17 @@ function drawPrints(g:CanvasRenderingContext2D,home=0,away=0){
   g.fillStyle='#4f8d8a';g.fillRect(x-200,y+30,400,78)
   g.fillStyle='#e9dfbd';g.font='bold 70px Arial';g.fillText('АРЕНА',x-20,y+71)
   ;[x,y]=box(cells.score,'#0b0d0f')
-  g.fillStyle='#e8a33a';g.font='bold 46px Arial';g.fillText('МЕТАЛУРГ',x-120,y-64);g.fillText('ГОСТІ',x+140,y-64)
-  g.font='bold 120px Arial';g.fillText(home+' : '+away,x,y+40)
+  if(info){
+    // A scripted match: both names, the score, and the clock or the break below.
+    g.fillStyle='#e8a33a';g.font='bold 44px Arial'
+    g.fillText(info.homeName??'',x-124,y-84,220);g.fillText(info.awayName??'',x+124,y-84,220)
+    g.fillStyle='#fff';g.font='bold 104px Arial';g.fillText(home+' : '+away,x,y+2)
+    g.fillStyle='#e8a33a';g.font='bold 46px Arial';g.fillText(info.clock??'',x,y+84,460)
+    if(info.subtitle){g.fillStyle='#8d959c';g.font='bold 20px Arial';g.fillText(info.subtitle,x,y+117,480)}
+  }else{
+    g.fillStyle='#e8a33a';g.font='bold 46px Arial';g.fillText('МЕТАЛУРГ',x-120,y-64);g.fillText('ГОСТІ',x+140,y-64)
+    g.font='bold 120px Arial';g.fillText(home+' : '+away,x,y+40)
+  }
   ;[x,y]=box(cells.poster,'#4a3f9c')
   g.fillStyle='#fff';g.font='italic bold 52px Georgia';g.fillText('Славутич',x,y-26)
   g.font='bold 34px Arial';g.fillText('АРЕНА',x,y+34)
@@ -128,7 +137,7 @@ function drawPrints(g:CanvasRenderingContext2D,home=0,away=0){
 }
 function prints(w:World){
   const map=canvasMap(1024,1024,drawPrints),canvas=map.image as HTMLCanvasElement,width=canvas.width
-  arenaDisplay.set(w,(home,away)=>{
+  arenaDisplay.set(w,(home,away,info)=>{
     // uploadOnce clears mobile canvases. Restore the same scaled sheet
     // for the score change and release its pixels again after upload.
     if(!canvas.width){
@@ -136,7 +145,7 @@ function prints(w:World){
       canvas.getContext('2d')!.scale(width/1024,width/1024)
       uploadOnce(map)
     }
-    drawPrints(canvas.getContext('2d')!,home,away)
+    drawPrints(canvas.getContext('2d')!,home,away,info)
     map.needsUpdate=true
   })
   return map

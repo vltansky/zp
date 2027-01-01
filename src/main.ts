@@ -28,6 +28,8 @@ import {trackPlayerStats} from './playerStats.ts'
 import {followService} from './passenger.ts'
 import {multiplayer} from './multiplayer.ts'
 import {FireworkPlay} from './newYear/fireworkPlay.ts'
+import {arenaCentre} from './arenaPlan.ts'
+import {matchActive,matchdayForced} from './matchday/schedule.ts'
 import {galaPreview} from './newYear/showPlan.ts'
 import {changeRequestPanel} from './changeRequestPanel.ts'
 import {gameHost} from './games/host.ts'
@@ -754,8 +756,8 @@ async function start(){
     complete:(x,z,r)=>district.paged(x,z,r)&&landmarkStream.settled(x,z,r)})
   let gestures:ReturnType<typeof gesturePose>|undefined
   let throwing:ReturnType<typeof stoneArm>|undefined
-  // ?matchday: the full-stadium prototype, loaded once the walker exists.
-  let matchday:import('./matchday/index.ts').Matchday|undefined,matchdayWanted=params.has('matchday')
+  // Hourly Super Cup 2010 match at Slavutych Arena (or ?matchday dev override).
+  let matchday:import('./matchday/index.ts').Matchday|undefined,matchdayLoading=false
   const swimmers=swimScene(vessels.group,ui,g=>optic.compileAsync(g,sky.quality))
   const sessionGroup=new T.Group()
   scene.add(sessionGroup)
@@ -1182,11 +1184,11 @@ async function start(){
     matchday?.restore()
     pedestrian?.frame(p,!obscured&&!p.trip,photo.active?0:dt,p.x-x,p.z-z,drink)
     smokes.frame(pedestrian??gestureModel,ui.paused||photo.active?0:dt,!!overlook,p.x-x,p.z-z)
-    if(matchdayWanted&&pedestrian){
-      matchdayWanted=false
+    if(!matchday&&!matchdayLoading&&pedestrian&&matchActive()&&(matchdayForced||Math.hypot(p.x-arenaCentre[0],p.z-arenaCentre[1])<480)){
+      matchdayLoading=true
       const walker=pedestrian
-      void import('./matchday/index.ts').then(m=>{matchday=m.matchday({scene,renderer,walker,parent:armsGroup,pastimes,calm,stats})})
-        .catch(error=>console.warn('Matchday did not load',error))
+      void import('./matchday/index.ts').then(m=>{matchday=m.matchday({scene,renderer,world,walker,parent:armsGroup,pastimes,calm,stats})})
+        .catch(error=>{matchdayLoading=false;console.warn('Matchday did not load',error)})
     }
     matchday?.frame(ui.paused?0:dt,cam,p)
     if(!overlook&&!photo.active)matchday?.hold(cam,p)

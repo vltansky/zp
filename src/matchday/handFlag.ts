@@ -85,12 +85,16 @@ export function handFlag(body:T.Group,arms:T.Group,parent:T.Group,calm:boolean,t
       for(const s of saved){s.q.copy(s.node.quaternion);s.p.copy(s.node.position)}
       posed=true
       const w=t*(calm?1.6:3.9),sweep=Math.sin(w),lag=Math.cos(w)
+      // A narrow portrait screen sees less to the sides: a smaller flag swung
+      // closer to the middle, so the cloth stays in the frame.
+      const narrow=Math.min(1,Math.max(.45,cam.aspect/1.5))
+      pivot.scale.setScalar(body.visible?1:.62+.38*narrow)
       if(!body.visible){
         const dir=(x:number,y:number,z:number)=>new T.Vector3(x,y,z).applyQuaternion(cam.quaternion)
         // The pole leans away, so the cloth flies across the top of the view.
-        axis.set(-.22+.5*sweep,.6,-.8).normalize()
+        axis.set((-.2+.42*sweep)*narrow,.72,-.7).normalize()
         orient(cam.quaternion,dir(-1,.05*lag,.3*lag).normalize())
-        const wrist=cam.position.clone().add(dir(.26+.04*sweep,-.25,-.5))
+        const wrist=cam.position.clone().add(dir((.18+.08*narrow)+.04*sweep,-.27,-.5))
         const joint=wrist.clone().add(dir(.16,-.24,.24))
         elbow.position.copy(upper.worldToLocal(joint.clone()))
         aim(elbow,pos(hand).sub(joint),wrist.clone().sub(joint))
