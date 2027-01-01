@@ -1,6 +1,7 @@
 import {tread} from './entrances.ts'
 import {schools} from './schoolSites.ts'
 import {postFeet,railDepth,vaultBlock} from './porchPlan.ts'
+import {shkilna7} from './places/scenery/shkilnaPlan.ts'
 import {clearThreshold,facadeEntry} from './stairBays.ts'
 import {courtArches} from './courtyardArchPlan.ts'
 import {rows} from './passageRows.ts'
@@ -126,6 +127,8 @@ function supportPairs(world:World,b:Building,faces:Wall[],doors:Door[]){
     return
   }
   if(sealed(b)||visibleFronts(b)?.size)return
+  // Shkilna 7 draws its own doors straight onto the pavement (docs/places/shkilna.md).
+  if(b.id===shkilna7&&b.p.length===4)return
   if(b.id!==52500958&&(b.type!=='apartments'||b.levels!==5&&!precast(b)))return
   for(const d of doors){
     if(!d.to||d.source==='type'||distance(d.p,d.to)<5.4)continue

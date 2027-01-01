@@ -21,6 +21,7 @@ test('Shkilna 7 opens eight stairs to the street and its shops are solid',()=>{
   assert.equal(b.entrances?.length,stairs.length)
   for(const s of stairs)assert.ok(!world.wall(...riverside(b.p,edge,s,.8),.3),`door at ${s}`)
   for(const shop of shops)assert.ok(world.wall(...riverside(b.p,edge,(shop.from+shop.to)/2,.7),.2),`shop at ${shop.from}`)
+  assert.ok(!world.doors.get(b)?.some(d=>d.posts),'generic porch posts have no matching canopy')
 })
 
 test('the heating main and chimney of the boiler house stop a walker',()=>{
