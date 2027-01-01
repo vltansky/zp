@@ -61,7 +61,7 @@ export function brief(dir,s){
   assert.equal(a.way,s.way,'Wrong survey')
   const {way,addresses,name,type,at,area,levels,wall,entrances,similar,aerial,views}=a
   const code=a.code??[]
-  const owner=code.find(p=>/^src\/places\/[^/]+\.ts:/.test(p))
+  const owner=code.find(p=>/^src\/places\/.+\.ts:/.test(p))
   const route=owner?'inspect existing module':s.kind==='height'?'generate levels':
     s.kind==='storefront'?'generate storefronts from 2016 evidence':'custom'
   const sources=[...a.local,...a.photos,...a.references]

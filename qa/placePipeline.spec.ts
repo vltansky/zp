@@ -42,7 +42,9 @@ test('reconstruction preserves source material and reopens a resumed task withou
   assert.deepEqual(data.sources[0],{local:'a.jpg',captured:'2016',side:'street',findings:'brick',occluded:'trees'})
   assert.equal(data.cameras[0].id,'a')
   assert.equal(read('observations.json').existing,true)
+  write('survey/inspect.json',{...read('survey/inspect.json'),code:['src/places/scenery/example.ts:8']})
   await runPipeline('reconstruct',['-12','--audit'],run)
+  assert.equal(read('brief.json').route,'inspect existing module')
   assert.deepEqual(calls[1],['start','-12','--audit'])
 })
 
