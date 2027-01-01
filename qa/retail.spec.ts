@@ -36,6 +36,7 @@ for(const [building,from,to,chain] of [
   [295806833,7,6,'atb'],[293586308,3,2,'eva'],[296930077,5,4,'silpo'], // Charivna
   [112049990,1,0,'atb'], // Budivelnykiv, west side
   [293584022,9,8,'atb'], // Charivna 145-Б
+  [1159882933,1,0,'atb'], // Motorobudivnykiv 62-А
   [164033378,1,0,'atb'], // Zaporizka 4
 ] as const)
 test(`Building ${building} has one ${chain} entrance on its surveyed street bay`,()=>{
@@ -197,7 +198,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Grocery next to Chumachenka 124 (#836).
   // Cashier at Charivna 54 (#895).
   // Single-storey ATB west of 14 Zhovtnia (#493).
-  assert.equal(shops.length,1246)
+  // ATB on Motorobudivnykiv 62-А (#606).
+  assert.equal(shops.length,1247)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!

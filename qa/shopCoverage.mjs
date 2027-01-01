@@ -158,10 +158,11 @@ if(!isMainThread){
   for(const id of [164033378,295806833,293584022])
     assert.ok(targets.some(t=>t.id===id&&t.name==='АТБ-Маркет'&&t.mark),String(id))
   assert.ok(targets.some(t=>t.id===112049990&&t.node===1277150132&&t.name==='АТБ'&&t.mark))
-  assert.equal(mappedTargets.filter(t=>t.mark).length,199)
+  assert.ok(targets.some(t=>t.id===1159882933&&t.node===4612122591&&t.name==='АТБ-Маркет'&&t.mark))
+  assert.equal(mappedTargets.filter(t=>t.mark).length,200)
   const annex=targets.find(t=>t.id===154151525&&t.name==='Varus')
   assert.ok(annex?.surveyed&&!annex.mark)
-  assert.equal(report.brands,198)
+  assert.equal(report.brands,199)
   assert.deepEqual(targets.filter(t=>t.id===516781902).map(t=>interiors[t.cell]),
     ['general','bake','bank','bank','pharmacy'])
   // Verify each claimed atlas cell against its tenant before wall placement.

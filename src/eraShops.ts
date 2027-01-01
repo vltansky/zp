@@ -144,6 +144,8 @@ const datedPins=new Map<number,ShopPin>([
   [10242932793,['Varus',17.6,0xfffcf4,{building:195056679,from:2,to:1,at:9},'supermarket']],
   // Чумаченка, west of no. 124. Blue supermarket sign, not the pharmacy chain.
   [4407407394,['Копійка',8.8,0x214c78,{building:-4407407394,from:0,to:1,at:5}]],
+  // Моторобудівників, 62-А. The interior supermarket pin is beyond the era cutoff.
+  [4612122591,['АТБ-Маркет',9.2,0x204981,{building:1159882933,from:1,to:0,at:6.1}]],
   // Запорізька, 2. The December 2016 pin sat off the wall, on the open approach.
   [4550935208,['Нова Пошта №28',7,0xc12b26,{building:164033365,from:3,to:2,at:4.6}]],
   // The 2022 indoor pin replaces Silpo on way 353906841 from December 2015.
