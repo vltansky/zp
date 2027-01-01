@@ -387,6 +387,7 @@ export class Controls{
     <button id="gamesBtn" class="touch" title="${tr('Перегони й завдання')}" aria-label="${tr('Перегони й завдання')}">${icon('star')}</button><button id="find" class="touch" title="${tr('Пошук адреси (/)')}" aria-label="${tr('Пошук адреси (/)')}">${icon('search')}</button>
     <div id="action"><button id="ride" hidden></button><button id="sit" hidden></button><button id="alternate" hidden></button><button id="sip" hidden></button><button id="cheer" hidden></button><button id="puff" hidden></button><button id="stub" hidden></button><button id="viewSeat" hidden aria-label="${tr('Вид із салону')}" title="${tr('Вид із салону')}">${icon('camera')}</button><button id="horn" aria-label="${tr('Сигнал (G)')}" title="${tr('Сигнал (G)')}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h5l6-5v16l-6-5H3zM17 9q3 3 0 6m3-9q5 6 0 12"/></svg></button><button id="transport" title="${tr('Транспорт (V)')}" aria-label="${tr('Вибір транспорту (V)')}" aria-haspopup="dialog">${icon('swap')}<span>${tr('Транспорт')}</span><kbd>V</kbd></button><button id="mode"></button></div>
     <div id="speed" hidden><svg aria-hidden="true" viewBox="0 0 160 128"><path pathLength="100" d="M18.8 113.9A70 70 0 1 1 141.2 113.9"/><path id="dial" pathLength="100" d="M18.8 113.9A70 70 0 1 1 141.2 113.9"/><g id="nitro"><path pathLength="100" d="M29.3 108.1A58 58 0 1 1 130.7 108.1"/><path class="left" pathLength="100" d="M29.3 108.1A58 58 0 1 1 130.7 108.1"/></g></svg><b id="kmh">0</b><small>${tr('км/год')}</small><div><span id="gear" title="${tr('Передача')}">N</span><span id="boost"></span></div></div>
+    <div id="news"></div>
     <button id="radar" title="${tr('Мапа місць (Shift+M)')}" aria-label="${tr('Відкрити мапу міста')}"><canvas id="mini"></canvas><span id="north">${tr('Пн')}</span><kbd>M</kbd></button>
     <div id="hint"></div>
     <button id="goal" title="${tr('Прибрати позначку')}" hidden></button><div id="stoneScore" hidden></div><div id="toast" role="status" hidden></div>
@@ -454,6 +455,7 @@ export class Controls{
     <label>${tr('Музика й радіо')}<input type="checkbox" id="musicSound" checked></label>
     <label>${tr('Звук двигуна')}<input type="checkbox" id="sound" checked></label>
     <label>${tr('Звуки міста')}<input type="checkbox" id="citySound" checked></label>
+    <label hidden>${tr('Голоси гравців поруч')}<input type="checkbox" id="voiceListen"></label>
     <h4>${tr('Чутливість')}</h4>
     <label>${tr('Чутливість')} ${this.touch?tr('огляду'):tr('миші')}<input id="sensitivity" type="range" min="${sensitivity.min}" max="${sensitivity.max}" step=".1" value="${this.sensitivity}"></label>
     <label class="touch">${tr('Чутливість керма')}<input id="steering" type="range" min="${steering.min}" max="${steering.max}" step=".1" value="${this.thumb.sensitivity}"></label>

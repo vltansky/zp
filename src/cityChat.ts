@@ -27,7 +27,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   dock.id='phoneChat'
   dock.hidden=true
   dock.innerHTML=`<div class="phoneChatRow"><button type="button" id="phoneModerate" hidden>${tr('Гравці')}</button></div><div id="phoneFeed" aria-hidden="true"></div>`
-  if(ui.touch)document.getElementById('ui')!.append(dock)
+  if(ui.touch)document.getElementById('news')!.append(dock)
   const barChat=document.createElement('button'),barRoom=document.createElement('button')
   barChat.id='barChat';barChat.hidden=true;barChat.title=tr('Чат');barChat.setAttribute('aria-label',tr('Чат'))
   barChat.innerHTML=icon('chat')+'<kbd>T</kbd>'

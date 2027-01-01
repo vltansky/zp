@@ -80,6 +80,10 @@ export class Atlas{
   callers?:()=>readonly {who:string;p:Point}[]
   // Everyone else in the shared city.
   people?:()=>readonly MapPerson[]
+  /** Whose voice is heard now, by peer. */
+  readonly talking=new Set<string>()
+  /** What starts soon somewhere in the city, see discover/happening.ts. */
+  events?:()=>readonly {icon:string;p:Point}[]
   // Places with a story. Every map shows them all, been there or not.
   sights?:()=>readonly Sight[]
   private exploring=false
@@ -309,6 +313,7 @@ export class Atlas{
     }
     if(mini)this.drawSights(g,cx,cz,k,width,height,true,ratio)
     if(mini)this.drawPeople(g,cx,cz,radius,k)
+    if(mini)this.drawEvents(g,cx,cz,k,width)
     if(!own&&!document.body.classList.contains('gaming'))this.drawCallers(g,x,z,k,mini,width,ratio)
     // Show the physical obstruction across the lane at street scale.
     // Keep the player arrow above it and leave citywide navigation uncluttered.
@@ -344,13 +349,28 @@ export class Atlas{
     if(!mini){this.news?.(g,k);this.showPeople()}
   }
   private drawPeople(g:CanvasRenderingContext2D,cx:number,cz:number,radius:number,k:number){
-    for(const {x,z,yaw,drive} of this.people?.()??[]){
+    for(const {x,z,yaw,drive,peer} of this.people?.()??[]){
       if(Math.abs(x-cx)>radius||Math.abs(z-cz)>radius)continue
       g.save();g.translate(x,z);g.scale(1/k,1/k)
+      if(peer&&this.talking.has(peer)){g.beginPath();g.arc(0,0,13,0,TAU);g.fillStyle='#ffc24d80';g.fill()}
       g.beginPath()
       if(drive){g.rotate(yaw);g.moveTo(0,-8);g.lineTo(6,6);g.lineTo(0,3.4);g.lineTo(-6,6);g.closePath()}
       else g.arc(0,0,4.6,0,TAU)
       g.lineWidth=2.5;g.strokeStyle='#152321';g.stroke();g.fillStyle='#ff9ad5';g.fill();g.restore()
+    }
+  }
+  // Near ones stand in their place, far ones wait at the rim and show the way.
+  private drawEvents(g:CanvasRenderingContext2D,cx:number,cz:number,k:number,width:number){
+    const rim=width/2-11
+    for(const {icon,p} of this.events?.()??[]){
+      const x=(p[0]-cx)*k,y=(p[1]-cz)*k,t=Math.min(1,rim/(Math.hypot(x,y)||1))
+      let badge=this.badges.get(icon)
+      if(!badge)this.badges.set(icon,badge=new Path2D(shape(icon)))
+      g.save();g.translate(cx,cz);g.scale(1/k,1/k);g.translate(x*t,y*t)
+      g.beginPath();g.arc(0,0,9,0,TAU);g.fillStyle='#ffc24d';g.fill()
+      g.lineWidth=1.5;g.strokeStyle='#152321';g.stroke()
+      g.scale(.46,.46);g.translate(-12,-12);g.lineWidth=2.4;g.stroke(badge)
+      g.restore()
     }
   }
   // Marks lie over the canvas, so they can move without redrawing the city.

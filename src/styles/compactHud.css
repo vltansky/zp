@@ -15,7 +15,7 @@ body:not(.touchUi) #cityChat:not(.writing):has([data-tone=online]) .cityBar:not(
 body.looking:not(.touchUi) #cityChat:not(.writing) .cityBar{display:none}
 body:has(#loading,#cityMenu[open]) #hint{display:none!important}
 .compactHud #toast{bottom:calc(var(--pad) + 74px)}
-@media(max-width:790px){body:not(.touchUi) #cityChat:not(.writing){max-width:calc(50vw - 64px - var(--pad))}}
+@media(max-width:790px){body:not(.touchUi) #cityChat:not(.writing){max-width:calc(50vw - 110px - var(--pad))}}
 @media(max-width:850px){
   .compactHud #radar{width:128px;height:128px}
   .compactHud #place{left:calc(var(--pad) + 146px);max-width:26vw}
@@ -66,6 +66,6 @@ body:has(#loading,#cityMenu[open]) #hint{display:none!important}
 .sailing #toast{bottom:calc(var(--pad) + 118px)}
 .touchUi #craftHud{bottom:auto;top:calc(var(--top) + 94px);padding:5px 12px;background:var(--glass)}
 .touchUi #craftHud #craftKeys{display:none}
-@media(orientation:portrait){.touchUi #craftHud{top:calc(var(--top) + 142px)}.touchUi.sailing #ui #phoneChat{top:calc(var(--top) + 226px)}}
+@media(orientation:portrait){.touchUi #craftHud{top:calc(var(--top) + 142px)}}
 @media(max-width:560px){#craftHud #craftKeys{display:none}}
 

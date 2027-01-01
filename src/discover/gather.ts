@@ -10,7 +10,7 @@ import type {Point} from '../types.ts'
 import type {Atlas} from '../map.ts'
 import {challenges} from './challenges.ts'
 import {discoveries} from './places.ts'
-import {called,marked,nextStart,ring,starter} from './joint.ts'
+import {marked,nextStart,ring,starter} from './joint.ts'
 
 interface Host{
   player:Player
@@ -24,11 +24,11 @@ type Page=(title:string,eyebrow:string,body:string,back?:()=>void)=>void
 // A route may also end at a place that only the camera hunt knows.
 const place=(id:string)=>[...discoveries,...album].find(d=>d.id===id)!
 
-// The shared start: a line on the map and one quiet card. Nobody is moved or
+// The shared start: a line on the map. The card comes from eventCard.ts. Nobody is moved or
 // signed up. Who stands at the start when the clock strikes, goes.
-export function gathering(ui:Host,dlg:HTMLDialogElement,page:Page,busy:()=>boolean,changed:()=>void,call:(eyebrow:string,title:string)=>void){
+export function gathering(ui:Host,dlg:HTMLDialogElement,page:Page,busy:()=>boolean,changed:()=>void){
   const p=ui.player,follow=starter(),spots=new Map<number,Point>()
-  let next=nextStart(Date.now(),challenges.length),since=0,near=false,announced=0
+  let next=nextStart(Date.now(),challenges.length),since=0,near=false
   const route=(i=next.index)=>challenges[i]
   // Its own record: these runs start anywhere in the ring, not on the line.
   const run=(i=next.index)=>{
@@ -60,10 +60,12 @@ export function gathering(ui:Host,dlg:HTMLDialogElement,page:Page,busy:()=>boole
     open,
     get hour(){return hour()},
     get title(){return route().title},
+    get time(){return next.at},
+    get spot(){return spot()},
     /** The place to mark on the maps now, and what to write there. */
     at:(id:string)=>near&&route().from===id?tr('старт о ')+hour():undefined,
     is:(id:string)=>route().id===id,
-    frame(dt:number,hints:boolean){
+    frame(dt:number){
       since+=dt
       if(since<.25)return
       since=0
@@ -80,10 +82,6 @@ export function gathering(ui:Host,dlg:HTMLDialogElement,page:Page,busy:()=>boole
       next=plan
       const mark=plan.at-now<marked
       if(mark!==near){near=mark;changed()}
-      if(hints&&announced!==plan.at&&plan.at-now<called&&!ui.atlas.timed&&!busy()&&!document.body.classList.contains('learning')){
-        announced=plan.at
-        call(tr('Спільний старт о ')+hour(),route().title)
-      }
     }
   }
 }
