@@ -1,3 +1,4 @@
+import {withLadozkaAtb} from './ladozkaAtb.ts'
 import {withZvenyhorodskaMarket} from './zvenyhorodskaMarket.ts'
 import {withAmstorApron} from './baburkaAmstor.ts'
 import {kosmosAprons} from './kosmosPlan.ts'
@@ -55,6 +56,7 @@ export function withMarketYard(city:City):City{
   city=withRekordnyi(city)
   city=withSilpoPisky(withPisky(city))
   city=withBorodynskyiRetail(city)
+  city=withLadozkaAtb(city)
   city=withNovhorodskyiMarket(city)
   city=withZvenyhorodskaMarket(city)
   city=withSerhiienkaMarket(city)
