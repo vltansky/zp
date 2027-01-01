@@ -7,6 +7,8 @@ import type {PhotographedShop,ShopPin} from './eraShops.ts'
 // one to three metres. The order along a wall is reliable, the tones are
 // estimates. Method and list: docs/places/sobornyi-shopfronts.md.
 export const panoramaShops:PhotographedShop[]=[
+  // Profspilok 1, between the dentist and the basement stair.
+  {building:164033452,from:4,to:5,at:13.4,name:'Baffo',retail:'clothes',fascia:{width:5.8,tone:0x635d58}},
   // The corner of Перемоги and Сталеварів, issue #128.
   {building:47497174,from:3,to:0,at:6.6,name:'PROSTOR',retail:'cosmetics',fascia:{width:12.4,tone:0xc83065}},
   {building:47497174,from:3,to:2,at:4.4,name:'Домовичок',retail:'hardware',fascia:{width:7.4,tone:0xd98a2b}},
@@ -79,6 +81,7 @@ export const panoramaShops:PhotographedShop[]=[
 // Mapped points that the same panoramas confirm, or whose bay another tenant
 // held in 2016. A new trade is given only where it changed. A wall is given where the point sits on the wrong bay.
 export const panoramaPins=new Map<number,ShopPin>([
+  [4384886140,['Стоматологія',3.7,0x28488c,{building:164033452,from:4,to:5,at:19.35},'dentist']],
   [4384886142,['Лотос',12.6,0x2f8a4e,{building:164033423,from:3,to:2,at:17.2},'chemist']],
   [4233401991,['Торгівельний',18.4,0x7f9484,{building:164033423,from:3,to:2,at:33.4},'convenience']],
   [2022776372,['Продовольча крамниця',10.5,0xd0602b,{building:164372298,from:1,to:0,at:25.5},'convenience']],

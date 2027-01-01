@@ -287,6 +287,8 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
     // The 2015 donation ledger identifies the branch. Keep the mapped
     // entrance and the original anonymous bay width at Sobornyi 228.
     if(i.node===705716127&&i.retail==='pharmacy')return {...i,name:'Народная аптека',fascia:{width:3.46,tone:0xfffdf4}}
+    // Profspilok 1. The basement shop has a stair sign, no street-level glazing.
+    if(i.node===4384886151)return {...i,type:'basement',name:'Палітра смаку'}
     const pin=datedPins.get(i.node)
     if(pin){
       const [name,width,tone,wall,retail=i.retail]=pin
