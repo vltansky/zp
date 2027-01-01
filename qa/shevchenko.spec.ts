@@ -75,7 +75,7 @@ test('shop points on the boulevard and square are limited to the 2015–2016 era
   // The adjacent doorways of Symchycha 57 reuse both existing pins (#272).
   // VARUS on Samsona 10-А uses its mapped shop node (#644).
   assert.deepEqual(signed.flatMap(i=>i.node&&!panoramaPins.has(i.node)?[i.node]:[]).sort(),
-    [705716127,1013328535,2088778494,3166315683,4319752295,4965892942,6328486889,6328503186,10108749104,10242932793,10961954482,11169830108,11435610418,13313040969].sort())
+    [705716127,1013328535,2088778494,3166315683,4319752295,4550935208,4965892942,6328486889,6328503186,10108749104,10242932793,10961954482,11169830108,11435610418,13313040969].sort())
   const extra=signed.filter(i=>i.node===undefined)
   assert.deepEqual(extra.map(i=>i.name).filter(n=>n==='PROSTOR'||!panorama.has(n!)).sort(),['Престиж','Дешевая обувь','Одежда Скидки','Салон штор','Пижама всем','PROSTOR','PROSTOR','PROSTOR',
     'Аптека','otpbank','Ломбард 24','Зірка','Мебельный салон','Кінотеатр','Unex Bank','Банк Хрещатик','БігДент','DETALI.ZP.UA','АТБ-Маркет','Eva','Сільпо','АТБ-Маркет','Крамниця','Золота Осінь'].sort())

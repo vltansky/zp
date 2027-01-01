@@ -51,6 +51,17 @@ test(`Building ${building} has one ${chain} entrance on its surveyed street bay`
   }
 })
 
+test('Nova Poshta 28 reuses its 2016 pin on the street return of Zaporizka 2',()=>{
+  const block=world.city.buildings.find(b=>b.id===164033365)!
+  const branch=shops.filter(s=>'node' in s.source&&s.source.node===4550935208)
+  assert.equal(branch.length,1)
+  assert.equal(branch[0].name,'Нова Пошта №28')
+  assert.ok(visibleFronts(block)?.get(block.p[3])?.includes(branch[0]))
+  const [x,z]=block.p[3],[u,v]=block.p[2],length=Math.hypot(u-x,v-z)
+  const door=shopDoor(branch[0])
+  for(let d=.6;d<10;d+=.25)assert.ok(!world.wall(x+((u-x)*door-(v-z)*d)/length,z+((v-z)*door+(u-x)*d)/length,.32))
+})
+
 test('the 2015 ATB outline fills the gap at Charivna 145-Б without blocking its drive',()=>{
   const buildings=world.city.buildings.filter(b=>b.id===293584022)
   assert.equal(buildings.length,1)
@@ -137,7 +148,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // ATB by the restaurant at Zaporizka 4 (#840).
   // One-storey shop on the Nasosna corner (#790).
   // ATB on Charivna 145-Б, missing building tag (#863).
-  assert.equal(shops.length,1238)
+  // Nova Poshta 28 on Zaporizka 2 (#841).
+  assert.equal(shops.length,1239)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!
