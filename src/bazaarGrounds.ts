@@ -1,3 +1,4 @@
+import {molodizhna} from './places/scenery/molodizhnaMarket.ts'
 import {baburkaMarkets} from './baburkaMarkets.ts'
 import {standaloneMarketRows} from './places/scenery/standaloneMarketRows.ts'
 import type {Building,Point} from './types.ts'
@@ -90,6 +91,7 @@ export const bazaars:Bazaar[]=[
   {id:'avto',osm:'w513552272',name:'Авторинок «Слов’янський»',limit:40,
     ground:[[2097.1,-225.8],[2127,-200.3],[2087.2,-151.7],[2100.2,-141.1],[2049.7,-81.5],[1933.3,-175.3],[1966.8,-214.1],[1955.6,-225.4],[1986.7,-263.8],[2020.1,-235.6],[2007,-219.9],[2057.9,-178.3]],
     gate:{at:[2000,-128],sign:'avto'},styles:[['tent',2],['rack',1]],trades:[['parts',1]]},
+  molodizhna,
   ...baburkaMarkets
 ]
 

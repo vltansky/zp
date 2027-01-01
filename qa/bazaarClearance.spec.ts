@@ -1,3 +1,4 @@
+import {marketPoint,molodizhna} from '../src/places/scenery/molodizhnaMarket.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {World,distance,nearest} from '../src/geography.ts'
@@ -57,7 +58,9 @@ test('shoppers pass the two affected trees without losing either aisle',()=>{
   const trading=lines.filter(line=>line.every(p=>within(...p,malyi.ground)))
   assert.equal(trading.length,7)
   assert.ok(trading.some(line=>line.some(([x,z])=>Math.hypot(x-4116,z-2791)<16)))
-  assert.equal(lines.length-added.length-covered.length-rows.length-trading.length,67)
+  const market=lines.filter(line=>line.every(p=>within(...p,molodizhna.ground)))
+  assert.equal(market.length,9)
+  assert.equal(lines.length-added.length-covered.length-rows.length-trading.length-market.length,67)
   for(const p of trunks.slice(4,6)){
     assert.ok(lines.some(([a,b])=>distance(p,nearest(...p,a,b))<1),String(p))
   }
@@ -101,6 +104,23 @@ test('Poshtova reaches a Malyi market aisle on foot between the two low pavilion
   assert.ok(aisle)
   const [start,end]=[...aisle].sort((a,b)=>distance(east,a)-distance(east,b))
   for(const [a,b,r] of [[east,start,1],[start,end,.4]] as const){
+    for(let i=0;i<=160;i++){
+      const x=a[0]+(b[0]-a[0])*i/160,z=a[1]+(b[1]-a[1])*i/160
+      assert.ok(!w.wall(x,z,r)&&!nearStem(w,x,z,r),String([x,z]))
+      assert.ok(!blocks.some(([u,v,d])=>Math.hypot(u-x,v-z)<r+d),String([x,z]))
+    }
+  }
+})
+
+test('Molodizhna stays drivable and both reported positions reach the rows',()=>{
+  const blocks=obstacles(0)
+  for(const [a,b,r] of [
+    [marketPoint(-4,8),marketPoint(-4,56),1.2],
+    [[3819,-5095],marketPoint(0,13),.4],
+    [marketPoint(0,13),marketPoint(35,13),.4],
+    [[3848,-5096],marketPoint(22,22),.4],
+    [marketPoint(0,22),marketPoint(35,22),.4]
+  ] as const){
     for(let i=0;i<=160;i++){
       const x=a[0]+(b[0]-a[0])*i/160,z=a[1]+(b[1]-a[1])*i/160
       assert.ok(!w.wall(x,z,r)&&!nearStem(w,x,z,r),String([x,z]))
