@@ -1,3 +1,4 @@
+import {mapChanges} from './mapChanges.ts'
 import {Gesture,type Move} from './gesture.ts'
 import {afoot} from './pastimes/solid.ts'
 import {homePicker} from './homePicker.ts'
@@ -527,6 +528,15 @@ export class Controls{
       }
       void ready.then(()=>settle(action),()=>settle(failure))
     }
+    const news=mapChanges(atlas,places,target=>{
+      afterDestination(target,places,()=>{
+        const hit={label:tr('Що нового'),detail:'',target}
+        const spot=arriveAt(player,jump,hit)??arriveAt(player,jump,hit,false)
+        telemetry?.used('map-news',spot?'travel':'blocked')
+        if(!spot){this.toast(tr('Немає вільного місця поруч'));return}
+        this.mode();atlas.goal=undefined;places.close();menu.close()
+      })
+    },()=>cancelArrival(places),action=>telemetry?.used('map-news',action))
     const search=addressPanel(el('ui'),[fireworkPlace,...player.world.city.places],()=>[player.x,player.z],hit=>{
       if(departure.point(hit.target,hit.label)){
         search.dialog.close()
@@ -555,6 +565,7 @@ export class Controls{
       telemetry?.used('open',dlg===search.dialog?'search':dlg===places?'map':dlg===intro.dialog?'welcome':dlg===connect.dialog?'arrival':'settings')
       if(dlg===search.dialog)search.opened()
       if(dlg===places){
+        void news.load()
         this.mapCompany()
         // The rows lead to the nearest things, and the player has moved since.
         if(group.value==='activities'){fillList();select(atlas.selection)}
@@ -1118,6 +1129,7 @@ export class Controls{
       const tap=atlas.point(e)
       // A memory can sit inside a building or on water. Navigation would snap it to a POI.
       if(this.memoryTap){this.memoryTap(tap);return}
+      if(news.tap(tap))return
       const place=atlas.hit(tap)??atlas.sight(tap),caller=atlas.caller(tap),who=atlas.person(tap)
       const p:Point=who?[who.x,who.z]:tap
       if(who?.peer){
