@@ -54,6 +54,8 @@ const ownFront=b=>b.id===9298377||b.id===1464310031||buildingStyle(b).stall
 // car shop. Its glazed entrance is checked at all three distances in kosmos.spec.ts.
 // Soho draws its curved glazing and door at the stop (soho.spec.ts).
 const bespoke=new Map([[300601884,300601884],[442483737,1434634361],[442483760,1434634368],[4314526192,49046997],[428980449,428980449],[91234451,91234451],
+  // The north door and individual rooftop letters are verified by fontan.spec.ts.
+  [2394364488,109373489],
   // Boryspilska has split glazed doors and individual panes at every LOD.
   // boryspilskaRow.spec.ts checks these instead of a single retail atlas quad.
   [346370533,346370533],[346370779,346370779],
