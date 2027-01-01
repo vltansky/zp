@@ -1,7 +1,7 @@
 // Immutable offline snapshots, shared only between worktrees of this checkout.
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {constants,copyFileSync,existsSync,globSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,renameSync,rmSync,statSync,writeFileSync} from 'node:fs'
+import {constants,copyFileSync,existsSync,globSync,lstatSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,renameSync,rmSync,statSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {acquire} from './schedule.mjs'
@@ -30,8 +30,8 @@ function sharedCache(){
   const repo=execFileSync('git',['rev-parse','--path-format=absolute','--git-common-dir'],{cwd:root,encoding:'utf8'}).trim()
   const path=join(tmpdir(),'zp-place-'+hash(repo).slice(0,16))
   mkdirSync(path,{mode:0o700,recursive:true})
-  const info=statSync(path)
-  if(process.getuid&&(info.uid!==process.getuid()||(info.mode&0o077)))throw Error('Unsafe permissions on '+path)
+  const info=lstatSync(path)
+  if(!info.isDirectory()||process.getuid&&(info.uid!==process.getuid()||(info.mode&0o077)))throw Error('Unsafe permissions on '+path)
   return path
 }
 

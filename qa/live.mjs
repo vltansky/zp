@@ -58,7 +58,7 @@ async function serve(){
   // Probes look at a place, not at how it streams in.
   const quick={frames:2,drain:true}
   const browser=await launch(reel?{args:['--enable-gpu']}:undefined)
-  const {page,errors}=await openGame(browser,{...load,init:pausable,viewport:{width,height},hasTouch:mobile,isMobile:mobile,console:true,maxLength:500})
+  const {page,errors}=await openGame(browser,{...load,init:pausable,viewport:{width,height},hasTouch:mobile,isMobile:mobile,console:true,maxLength:500}).catch(async e=>{await browser.close();throw e})
   let build=base?undefined:await hashStandalone(file)
   const stale=async()=>!base&&await staleBuild(build.path)
   const evaluate=(fn,arg)=>page.evaluate(fn,arg)
@@ -161,7 +161,7 @@ async function start(){
     if(!failure)return console.error('Already running; stop it first to change options.')
     if(await state())throw failure
   }
-  await mkdir(dir,{recursive:true})
+  if(!file)await mkdir(dir,{recursive:true})
   const log=openSync(logFile,'w')
   // Detached so the session outlives this command; it removes its record when it exits.
   spawn(process.execPath,[fileURLToPath(import.meta.url),'serve',...rest],{cwd:root,detached:true,stdio:['ignore',log,log]}).unref()

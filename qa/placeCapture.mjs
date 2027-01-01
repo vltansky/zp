@@ -1,17 +1,18 @@
 // Capture once at full fidelity and send only a compact sheet back for review.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
-import {existsSync,mkdirSync,mkdtempSync,readFileSync,renameSync,writeFileSync} from 'node:fs'
+import {existsSync,realpathSync,mkdtempSync,readFileSync,renameSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import sharp from 'sharp'
 import {probeCell} from './cityRoundProbe.mjs'
 import {withBrowser,openGame,jumpTo,settle} from './harness.mjs'
 import {acquire} from './schedule.mjs'
-import {fileHash,freezeBuild} from './placeBuild.mjs'
-export {buildKey} from './placeBuild.mjs'
+import {buildKey,fileHash,freezeBuild} from './placeBuild.mjs'
+export {buildKey}
 
 const read=path=>JSON.parse(readFileSync(path,'utf8'))
 const write=(path,data)=>writeFileSync(path,JSON.stringify(data,null,2)+'\n')
+const query='qa&reference&reel&season=summer'
 const loading={width:320,height:194}
 const settled={drain:true,timeout:240_000}
 const tiny=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<.001
@@ -25,6 +26,11 @@ export function validateViews(views){
     ids.add(c.id.toLowerCase())
     assert.ok([c.x,c.z,c.yaw,c.pitch,c.fov].every(Number.isFinite)&&c.fov>0&&c.fov<180,'Invalid pose '+c.id)
     for(const size of [c.viewportWidth??1120,c.viewportHeight??680])assert.ok(Number.isInteger(size)&&size>0&&size<=8192)
+    if(c.clearance){
+      const {from,to,mode}=c.clearance
+      assert.ok(['walk','drive'].includes(mode),'clearance needs walk or drive')
+      for(const p of [from,to])assert.ok(Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.hypot(c.x-p[0],c.z-p[1])<=50,'clearance must stay within 50 m of the camera')
+    }
     if(c.crop)assert.ok(Array.isArray(c.crop)&&c.crop.length===2&&c.crop.every(n=>Number.isFinite(n)&&n>=0&&n<=1),'crop needs normalized [u,v]')
   }
 }
@@ -33,9 +39,25 @@ export function checkFrame(c,r,base){
   assert.ok(r.free&&!r.lost,c.id+' blocked or WebGL context lost')
   for(const k of ['x','z','yaw','pitch','fov'])assert.ok(tiny(c[k],r[k]),c.id+' drifted '+k+' '+r[k]+' expected '+c[k])
   if(base){
+    if(c.clearance)assert.equal(r.clearance?.blocked,0,c.id+' blocked along '+c.clearance.mode+' route')
     for(const k of ['eye','height','hour'])assert.ok(tiny(base[k],r[k]),c.id+' changed '+k)
     for(const k of ['weather','quality','width','pixels'])assert.equal(r[k],base[k],c.id+' changed '+k)
   }
+}
+
+// A static local line at the current player's level. Driving checks both headings.
+export function sampleClearance({from:[x,z],to:[u,v],mode},player=sim.player){
+  const dx=u-x,dz=v-z,yaw=Math.atan2(dx,-dz),drive=mode==='drive'
+  const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.2))
+  let blocked=0,first
+  for(let i=0;i<=n;i++){
+    const a=x+dx*i/n,b=z+dz*i/n
+    if(!player.free(a,b,drive,yaw)||drive&&!player.free(a,b,true,yaw+Math.PI)){
+      first??=[a,b]
+      blocked++
+    }
+  }
+  return {samples:n+1,blocked,first}
 }
 
 // Used by qa:live run and by the standalone comparisons. Keep the real player
@@ -58,6 +80,7 @@ export default async function frames({page,errors},folder){
         width:innerWidth,pixels:innerHeight,hour:sky.hour,quality:sky.quality,weather:sky.weather,
         free:p.free(p.x,p.z),lost:renderer.getContext().isContextLost()}
     })
+    if(c.clearance)row.clearance=await page.evaluate(sampleClearance,c.clearance)
     const path=join(folder,c.id+'.png')
     await page.screenshot({path,timeout:120_000})
     rows.push({...row,id:c.id,sha256:fileHash(path)})
@@ -129,26 +152,42 @@ function live(file,...args){
 
 export function stopPreview(dir){
   const file=join(dir,'preview.html')
-  if(existsSync(file))live(file,'stop')
+  if(existsSync(file))live(realpathSync(file),'stop')
 }
 
-export async function capture({dir,phase,way,poses,refs}){
+export async function capture(options){
+  const dir=realpathSync(options.dir)
+  if(options.phase==='verify')stopPreview(dir)
+  try{return await runCapture({...options,dir})}
+  catch(e){
+    if(options.phase==='preview')stopPreview(dir)
+    throw e
+  }
+}
+
+async function runCapture({dir,phase,way,poses,refs}){
   assert.ok(['start','preview','verify'].includes(phase))
   const views=read(poses),before=join(dir,'before'),preview=join(dir,'preview.html')
   validateViews(views)
   const start=phase==='start',warm=phase==='preview'
-  const base=start?null:read(join(before,'results.json'))
-  if(start){
-    assert.ok(!existsSync(before),'Baseline already captured. Start in a new directory.')
-  }else{
+  const base=start&&!existsSync(before)?null:read(join(before,'results.json'))
+  if(base){
     assert.equal(base.way,way)
     assert.deepEqual(views,base.views,'Camera or lighting changed. Recapture both builds.')
     assert.equal(fileHash(join(before,'Zaporizhzhia.html')),base.sha256,'Baseline build changed')
+    assert.deepEqual(base.rows.map(r=>r.id),views.map(c=>c.id),'Incomplete baseline')
     for(const row of base.rows)assert.equal(fileHash(join(before,row.id+'.png')),row.sha256,'Baseline image changed')
+    // A crash after publishing the complete baseline may precede the caller's state update.
+    if(start){
+      assert.equal(base.key,buildKey(),'Baseline already captured on different inputs. Start in a new directory.')
+      const sheet=join(before,'comparison.jpg')
+      assert.ok(existsSync(sheet),'Missing baseline sheet')
+      return {folder:before,sheet,sha256:base.sha256,key:base.key,cacheHit:true,buildMs:0,waitMs:0,
+        checks:{matched:0,free:base.rows.length,routes:base.rows.filter(r=>r.clearance).length,lod:base.lod.row.map(r=>r[0])}}
+    }
   }
   const folder=mkdtempSync(join(dir,phase+'-'))
   write(join(folder,'poses.json'),views)
-  if(phase==='verify')stopPreview(dir)
   const file=warm?preview:join(folder,'Zaporizhzhia.html')
   const build=await freezeBuild(file)
   const since=Date.now(),release=await acquire('scenario','place '+phase)
@@ -156,13 +195,13 @@ export async function capture({dir,phase,way,poses,refs}){
   let rows,lod
   try{
     if(warm){
-      let state=live(file,'start')
+      let state=live(file,'start','--query',query)
       if(state.sha256!==build.sha256)state=live(file,'reload')
       assert.equal(state.sha256,build.sha256)
       rows=live(file,'run',import.meta.filename,folder).value
     }else{
       await withBrowser(async browser=>{
-        const game=await openGame(browser,{file,viewport:loading,query:'qa&reference&reel&season=summer',deviceScaleFactor:1,console:true,timeout:300_000})
+        const game=await openGame(browser,{file,viewport:loading,query,deviceScaleFactor:1,console:true,timeout:300_000})
         rows=await frames(game,folder)
         lod=await probe(game.page,way,views[0])
         assert.deepEqual(game.errors,[])
@@ -175,5 +214,5 @@ export async function capture({dir,phase,way,poses,refs}){
   if(start)renameSync(folder,before)
   const path=start?before:folder
   return {folder:path,sheet:join(path,'comparison.jpg'),...build,waitMs,
-    checks:{matched:base?views.length:0,free:rows.length,lod:lod?.row.map(r=>r[0])??null}}
+    checks:{matched:base?views.length:0,free:rows.length,routes:rows.filter(r=>r.clearance).length,lod:lod?.row.map(r=>r[0])??null}}
 }
