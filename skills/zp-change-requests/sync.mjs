@@ -13,7 +13,7 @@ import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {promisify} from 'node:util'
-import {call,decodeDataUrl,extensionFor,fieldsPatch,getRequest,listRequests} from './fetch.mjs'
+import {call,decodeDataUrl,extensionFor,fieldsPatch,getRequest,jobToken,listRequests} from './fetch.mjs'
 import {sensitive} from './sensitive.mjs'
 
 export const label='player-request'
@@ -208,15 +208,6 @@ async function markReviewed(id,url,{key,send},skipped){
   try{await call(send,key,'PATCH','/items/'+encodeURIComponent(id),fieldsPatch(id,{status:'reviewed',resolution:url}))}
   catch(e){return {id,url,skipped,warning:'CMS not updated: '+e.message}}
   return {id,url,skipped}
-}
-
-// In the workflow GitHub vouches for the run (relay/githubJob.js), so the Worker needs no shared secret.
-async function jobToken(){
-  const {ACTIONS_ID_TOKEN_REQUEST_URL:url,ACTIONS_ID_TOKEN_REQUEST_TOKEN:token}=process.env
-  if(!url)return
-  const response=await fetch(url+'&audience=zp-player-notes',{headers:{authorization:'Bearer '+token}})
-  if(!response.ok)throw new Error('Job token → '+response.status)
-  return (await response.json()).value
 }
 
 export async function sync(o,{key=process.env.ZP_NOTES_TOKEN||jobToken,mediaKey=process.env.WIX_API_KEY,token=process.env.GITHUB_TOKEN,send=fetch,transcode=toMp3}={}){

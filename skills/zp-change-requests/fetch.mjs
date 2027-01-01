@@ -169,6 +169,15 @@ export function describe(r,saved,shot){
     ...claimLine(r)?['  '+claimLine(r)]:[]].join('\n')
 }
 
+// In the workflow GitHub vouches for the run (relay/githubJob.js), so the Worker needs no shared secret.
+export async function jobToken(){
+  const {ACTIONS_ID_TOKEN_REQUEST_URL:url,ACTIONS_ID_TOKEN_REQUEST_TOKEN:token}=process.env
+  if(!url)return
+  const response=await fetch(url+'&audience=zp-player-notes',{headers:{authorization:'Bearer '+token}})
+  if(!response.ok)throw new Error('Job token → '+response.status)
+  return (await response.json()).value
+}
+
 // `key` may be a function: a job's token lives for minutes, so it asks for a fresh one.
 async function headers(key,base){
   const value=typeof key==='function'?await key():key

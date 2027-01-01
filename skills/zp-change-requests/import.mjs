@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Copies every note from the old Wix collection to the zp-player-notes Worker, with its id, date, status and media.
 // Wix is only read. A note that is already in the Worker stays as it is there, so running this again is safe.
+// The workflow does it with `gh workflow run change-requests.yml -f import=true`, or by hand:
 //   WIX_API_KEY=... ZP_NOTES_TOKEN=... node skills/zp-change-requests/import.mjs
-import {call,notesApi,wixSite} from './fetch.mjs'
+import {call,jobToken,notesApi,wixSite} from './fetch.mjs'
 
-const {WIX_API_KEY:wix,ZP_NOTES_TOKEN:token}=process.env,size=20
+const {WIX_API_KEY:wix,ZP_NOTES_TOKEN:token=jobToken}=process.env,size=20
 let offset=0,added=0,total
 do{
   const page=await call(fetch,wix,'POST','/items/query',{dataCollectionId:wixSite.collection,returnTotalCount:true,

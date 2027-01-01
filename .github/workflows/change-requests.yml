@@ -11,6 +11,10 @@ on:
         description: Print the issues without uploading media, filing or updating the CMS
         type: boolean
         default: false
+      import:
+        description: Copy the old notes from Wix to the Worker instead (safe to repeat, Wix is only read)
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -45,11 +49,13 @@ jobs:
           WIX_API_KEY: ${{ secrets.WIX_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ inputs.dry_run }}
+          IMPORT: ${{ inputs.import }}
         run: |
           if [[ -z "$WIX_API_KEY" ]]; then
             echo "::error::Add the WIX_API_KEY repository secret (Wix API key with Media Manager permissions)"
             exit 1
           fi
+          if [[ "$IMPORT" == true ]]; then exec node skills/zp-change-requests/import.mjs; fi
           args=()
           if [[ "$DRY_RUN" == true ]]; then args+=(--dry-run); fi
           node skills/zp-change-requests/sync.mjs "${args[@]}"
