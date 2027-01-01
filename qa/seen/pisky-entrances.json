@@ -1,0 +1,13 @@
+{
+ "batch": "pisky-entrances",
+ "date": "2027-01-01",
+ "pick": "survey",
+ "source": "Панорама зі Стешенка від 16.08.2016, ракурс та номер у нотатці",
+ "rights": "reference only, not stored in repo",
+ "captured": "2016-08",
+ "note": "docs/places/pisky.md",
+ "items": [
+  {"way":112565559,"fact":"levels","value":4,"note":"Чотири ряди вікон, по шість на південному торці ліворуч від заглибленого входу."},
+  {"way":112605943,"fact":"levels","value":null,"note":"З вулиці вид на дитсадок №295 затуляють дерева й торговий ряд."}
+ ]
+}
