@@ -127,9 +127,50 @@ export function matchSummary(rows){
     flag_pct:pct(m.flag,m.rows),whistle_pct:pct(m.whistle,m.rows),goals_avg:+(m.goals/m.rows).toFixed(1)}))
 }
 
+// From a sent note to the game. A player counts once per step, on the device of the latest visit.
+// `offer` is absent in builds before 1 January 2027, 23:00 in Israel, and for voice notes, which get no offer.
+export function aiSummary(rows,pulls=[]){
+  if(rows.length>=10000)throw Error('The AI query reached 10,000 rows. Choose a shorter --hours interval.')
+  const players=new Map()
+  for(const row of rows){
+    const p=players.get(row.who)??{device:'',used:new Set()}
+    p.device=row.device
+    for(const word of String(row.used).split(' '))if(word)p.used.add(word)
+    players.set(row.who,p)
+  }
+  const went=u=>u.has('ai:chatgpt')||u.has('ai:copy')
+  const line=(device,group)=>{
+    const noted=group.filter(u=>u.has('request:sent')||u.has('request:queued')),opened=noted.filter(u=>u.has('ai:note'))
+    // Shares stand on players who saw the offer: older builds and voice notes do not lower them.
+    const offered=noted.filter(u=>u.has('ai:offer'))
+    return {device,sent_note:noted.length,offered:offered.length,opened:opened.length,opened_pct:pct(offered.filter(u=>u.has('ai:note')).length,offered.length),
+      to_chatgpt:opened.filter(went).length,chatgpt_pct:pct(offered.filter(u=>u.has('ai:note')&&went(u)).length,offered.length),
+      from_menu:group.filter(u=>u.has('ai:menu')).length,no_code:group.filter(u=>u.has('ai:nocode')).length}
+  }
+  const all=[...players.values()],devices=[...new Set(all.map(p=>p.device))].sort()
+  return [...devices.map(d=>line(d,all.filter(p=>p.device===d).map(p=>p.used))),
+    {...line('all',all.map(p=>p.used)),sampling:Math.max(1,...rows.map(r=>Number(r.sampling)||1)),pull_requests:pulls.length,landed:pulls.filter(p=>p.merged).length}]
+}
+
+/** Pull requests that players' ChatGPT made, without our own trial. They are public, so no key is needed. */
+export async function playerPulls(hours,request=fetch){
+  const since=new Date(Date.now()-hours*3600000).toISOString(),found=[]
+  for(let page=1;;page++){
+    const response=await request(`https://api.github.com/repos/vltansky/zp/issues?labels=player-change&state=all&since=${since}&per_page=100&page=${page}`,{headers:{accept:'application/vnd.github+json'}})
+    if(!response.ok)throw Error(`GitHub answered ${response.status} about players' pull requests.`)
+    const list=await response.json()
+    found.push(...list)
+    if(list.length<100)break
+  }
+  return found.filter(p=>p.pull_request&&p.number!==935&&p.created_at>=since).map(p=>({number:p.number,merged:!!p.pull_request.merged_at}))
+}
+
 const loginCount=key=>count(slot('zp_use','used')+" LIKE '% login:"+key+" %'")
 
 export const queries={
+  ai:{about:'players from a sent note to ChatGPT, a pull request and the game',sql:hours=>`SELECT timestamp, ${slot('zp_use','distinct_id')} AS who, ${slot('zp_use','device')} AS device, ${slot('zp_use','used')} AS used, ${rows} AS sampling
+${from(hours,['zp_use'])} AND (${slot('zp_use','used')} LIKE '% request:%' OR ${slot('zp_use','used')} LIKE '% ai:%')
+ORDER BY timestamp LIMIT 10000`},
   login:{about:'Wix callback, profile, account panel and automatic recovery per visit',sql:hours=>`SELECT blob3 AS build, blob4 AS device,
   ${loginCount('authenticated')} AS authenticated, ${loginCount('ready')} AS profile_ready,
   ${loginCount('panel')} AS panel_opened, ${loginCount('recovered')} AS recovered,
@@ -327,7 +368,7 @@ async function main(args){
   const sql=name==='sql'?rest:queries[name].sql(hours)
   if(print)return console.log(sql)
   const records=await query(sql)
-  const found=name==='voice'?voiceSummary(records):name==='players'?playersSummary(records):name==='match'?matchSummary(records):
+  const found=name==='voice'?voiceSummary(records):name==='players'?playersSummary(records):name==='match'?matchSummary(records):name==='ai'?aiSummary(records,await playerPulls(hours)):
     name==='retention'||name==='retentionaccounts'?retentionSummary(records):records
   if(json)return console.log(JSON.stringify(found,null,1))
   if(!found.length)return console.log('No rows.')

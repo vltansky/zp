@@ -30,7 +30,6 @@ export default {
   'Не вдалося зберегти зміни.':'Could not save changes.',
   // radioLevel.ts
   'Гучність радіо':'Radio volume',
-  'Гучність прямого ефіру на цьому пристрої змінюють його кнопки.':'On this device, live radio volume follows its own buttons.',
   // installGame.ts
   'Відкривайте гру в окремому вікні зі списку програм.':'Launch the game in its own window from your apps.',
   'Більше місця для гри':'More room to play',

@@ -128,6 +128,7 @@ export function aiContribute(ui:Controls){
   return (thanks:string,next:Task)=>{
     withdraw()
     offered=next
+    telemetry?.used('ai','offer')
     offer.querySelector('span')!.textContent=thanks
     offer.hidden=false
     timer=window.setTimeout(withdraw,offerMs)

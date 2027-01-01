@@ -39,6 +39,6 @@
 
 ## Як це влаштовано в грі
 
-Посилання й текст для ChatGPT — у `src/aiAssistants.ts`, вікно — у `src/aiContribute.ts`. Посилання `chatgpt.com/?q=` OpenAI не описує, тому кнопка ще й копіює текст. У посиланні довгий опис скорочено, у скопійованому тексті він повний. Статистика: `zp_use` зі значеннями `ai:note`, `ai:menu`, `ai:chatgpt`, `ai:copy`, `ai:nocode` (сервер не дав коду).
+Посилання й текст для ChatGPT — у `src/aiAssistants.ts`, вікно — у `src/aiContribute.ts`. Посилання `chatgpt.com/?q=` OpenAI не описує, тому кнопка ще й копіює текст. У посиланні довгий опис скорочено, у скопійованому тексті він повний. Статистика: `zp_use` зі значеннями `ai:offer` (рядок після запиту показано), `ai:note`, `ai:menu`, `ai:chatgpt`, `ai:copy`, `ai:nocode` (сервер не дав коду). Увесь шлях від запиту до pull request і гри показує `node qa/telemetrySql.mjs ai`.
 
 Зміни приймає окремий Worker `zp-player-changes` (`relay/playerChanges.js`), правила для файлів — у `relay/playerChangeRules.js`. Ключа від GitHub він не має. Тричі на годину завдання `.github/workflows/player-changes.yml` забирає зміни і відкриває чернетки pull request з міткою `player-change`. Код гравця воно не запускає, а pull request від токена завдання не запускає інших перевірок. Перед запуском коду прочитайте його. Скільки змін прийнято: `gh api -X GET search/issues -f q='repo:vltansky/zp is:pr label:player-change'`. Обмеження й вимикач описано в [relay/README.md](../relay/README.md#зміни-від-гравців). Id запиту в CMS є і в issue, і в pull request, тож пошук за ним на GitHub знаходить обидва.

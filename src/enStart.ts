@@ -214,6 +214,7 @@ export default {
   'Наступна станція':'Next station',
   'У водія грає':'The driver is playing',
   'Музику вимкнено в налаштуваннях':'Music is turned off in the settings',
+  'Гучність прямого ефіру на цьому пристрої змінюють його кнопки.':'On this device, live radio volume follows its own buttons.',
   'Вимкнути радіо':'Turn the radio off',
   'Увімкнути радіо':'Turn the radio on',
   'Прямий ефір недоступний · грає':'Live radio is unavailable · now playing',
