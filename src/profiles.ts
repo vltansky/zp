@@ -17,6 +17,7 @@ export const HOME=138150860
 export const yuvileinyiFloors=9 // Соборний, 111, docs/places/sobornyi-111.md
 export const profiles = new Map<number, [number,number,number]>([
   ...baburkaPavilionProfiles,
+  [164033407,[2,6.74,0xb4a58e]], // Youth Theatre, including pediment. docs/places/youth-theatre.md
   [119030694,[3,4.1,0xe0ddd4]], // ZTR glazed wing. The stage rises above it (docs/places/ztr.md).
   [360828828,[1,3.84,0xe3d8c1]], // Café and terrace under a fabric awning (docs/places/aleksandr.md).
   [113199747,[2,3.63,0xedd499]], // Сахара. Two-storey wing behind the low club, docs/places/sahara.md
