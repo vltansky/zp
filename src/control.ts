@@ -2023,6 +2023,7 @@ export class Controls{
       this.operator({f,s,lift:dt>0?clamp(pad.look[1]/(1.6*dt),-1,1):0,act:!!has('Space')||pad.brake,keys:this.keys})
     }else if(!this.paused&&!this.photo.active){
       if((atlas.walk||atlas.timed)&&(p.trip||p.drive!==(atlas.timed?.drive??false)))atlas.goal=undefined
+      p.timed=!!atlas.timed?.drive
       if(this.look?.edge&&p.drive&&!p.rear&&!inCabin(p,false)&&!document.pointerLockElement)
         this.turn(this.look.edge*2.6*dt*this.sensitivity,0)
       this.turn(...pad.look)

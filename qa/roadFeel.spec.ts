@@ -6,8 +6,8 @@ import {tuneOf} from '../src/carTune.ts'
 import type {World} from '../src/geography.ts'
 
 const cars=[0,1,2,3,4,5,6],degrees=180/Math.PI
-function rig(model:number,kmh:number,natural=true,wet=false){
-  const p=new Player({crossingAt:()=>undefined,street:()=>({edge:{r:{w:10}},d:0}),
+function rig(model:number,kmh:number,natural=true,wet=false,paved=true){
+  const p=new Player({crossingAt:()=>undefined,street:()=>({edge:{r:{w:10}},d:paved?0:99}),
     ground:()=>0,wall:()=>false,wet:()=>false} as unknown as World)
   p.model=model;p.drive=p.sport=true;p.natural=natural;p.speed=kmh/3.6
   const input=new KeyboardDrive(),held=new Set<string>()
@@ -60,16 +60,16 @@ test('a full bend on full gas costs speed instead of gaining it',()=>{
 })
 
 test('on gas a rear-driven car swings its tail in a long bend, a front-driven one runs wide',()=>{
-  for(const wet of [false,true])for(const model of cars){
-    const {p,hold,slip}=rig(model,60,true,wet)
+  for(const wet of [false,true])for(const speed of [70,90])for(const model of cars){
+    const {p,hold,slip}=rig(model,speed,true,wet)
     let most=0
     hold(3,['KeyW','KeyD'],()=>{most=Math.max(most,slip())})
-    if(tuneOf(model).drive==='rear')assert.ok(most>8&&most<22,model+' '+most)
+    if(tuneOf(model).drive==='rear')assert.ok(most>4&&most<9,model+' '+most)
     else{
       assert.ok(most<4,model+' '+most)
-      const eased=rig(model,60,true,wet)
+      const eased=rig(model,speed,true,wet)
       eased.hold(1,['KeyD'])
-      const pushed=rig(model,60,true,wet)
+      const pushed=rig(model,speed,true,wet)
       pushed.hold(1,['KeyW','KeyD'])
       assert.ok(eased.p.yaw>pushed.p.yaw,'lifting tightens the line')
     }
@@ -102,4 +102,75 @@ test('tasks keep the tune their goals were set with',()=>{
   const {p,hold}=rig(2,0,false)
   hold(4.5,['KeyW'])
   assert.ok(p.speed>100/3.6)
+})
+
+test('a right-angle turn on full gas never becomes a big slide or a line of marks',()=>{
+  for(const wet of [false,true])for(const speed of [50,60,70,80])for(const model of cars){
+    const {p,hold,slip}=rig(model,speed,true,wet)
+    let most=0,marks=0,steps=0
+    while(p.yaw<Math.PI/2&&steps<400)hold(1/60,['KeyW','KeyD'],()=>{steps++;most=Math.max(most,slip());if(p.skid>.3)marks++})
+    assert.ok(most<9,`${model} ${speed} ${most}`)
+    assert.ok(marks/steps<.05,`${model} ${speed} marks ${marks/steps}`)
+  }
+})
+
+test('two quick taps move the car towards the first one, never away',()=>{
+  for(const speed of [60,80,100])for(const model of cars){
+    const {p,hold}=rig(model,speed)
+    hold(.25,['KeyW','KeyD']);hold(.25,['KeyW','KeyA']);hold(1,['KeyW'])
+    assert.ok(p.x>(speed===60?.6:.2),`${model} ${speed} ${p.x}`)
+    assert.ok(Math.abs(p.yaw)*degrees<1.5,`${model} ${speed} ${p.yaw}`)
+  }
+})
+
+test('grass never turns better than asphalt and never stops a car much sooner',()=>{
+  for(const model of cars){
+    const stop=(paved:boolean)=>{const {p,hold}=rig(model,70,true,false,paved);hold(6,['KeyS']);return Math.abs(p.z)}
+    assert.ok(stop(false)>stop(true)*.9,model+' '+stop(false)+' '+stop(true))
+    const turn=(paved:boolean)=>{const {p,hold}=rig(model,50,true,false,paved);hold(1,['KeyD']);return p.yaw}
+    assert.ok(turn(false)<turn(true),String(model))
+  }
+})
+
+test('the verge slows a car a little by little, with no step where asphalt ends',()=>{
+  const rate=(firm?:number)=>{
+    const {p}=rig(0,90),grip=firm===undefined?undefined:{firm,front:firm,rear:firm,split:0}
+    const from=p.speed
+    ;(p as unknown as {driveStep:(...a:unknown[])=>void}).driveStep(.01,0,0,false,false,true,0,false,grip)
+    return (from-p.speed)*100
+  }
+  assert.ok(Math.abs(rate(1)-rate())<.01)
+  assert.ok(rate(.75)>rate(1)&&rate(.5)>rate(.75)&&rate(0)>rate(.5))
+})
+
+test('nitro is strong but each car keeps its own weight and ceiling',()=>{
+  const run=(model:number)=>{
+    const {p,hold}=rig(model,0)
+    let top=0
+    for(let i=0;i<1200;i++){p.tick(1/60,1,0,true,false,false);top=Math.max(top,p.speed)}
+    void hold
+    return top*3.6
+  }
+  const light=run(5),quick=run(3)
+  assert.ok(light<146&&quick>light+15,light+' '+quick)
+})
+
+test('a timed route keeps the car its record was set with',()=>{
+  const {p,hold}=rig(2,0)
+  p.timed=true
+  hold(4.5,['KeyW'])
+  assert.ok(p.speed>100/3.6)
+})
+
+test('the body leans with the load, a soft car more, and settles straight',()=>{
+  const lean=(model:number)=>{
+    const {p,hold}=rig(model,60)
+    let most=0
+    hold(1.5,['KeyW','KeyD'],()=>{most=Math.max(most,Math.abs(p.lean))})
+    hold(1.5,['KeyW'])
+    assert.ok(Math.abs(p.lean)<.004,'settles '+p.lean)
+    return most
+  }
+  assert.ok(lean(0)>lean(1))
+  assert.ok(lean(0)<.08)
 })

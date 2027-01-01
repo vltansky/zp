@@ -30,18 +30,22 @@ export class Handling{
   // between gas and cornering, so bends cost speed. Races, taxi and the other
   // tasks keep the tune their goals were set with.
   natural=false
+  // A timed route in free driving: its record was set with the older car.
+  timed=false
   private tail=0
   // Share of the tyres' grip the current bend takes, 0 to 1.
   private load=0
+  private sway=0
   speed=0;model=defaultModel;steer=0;side=0
   grade=0
-  get acceleration(){return this.dive/pitchPerAcceleration}
+  get acceleration(){return this.dive/this.pitching}
+  private get pitching(){return pitchPerAcceleration*(this.road?1.4:1)}
   get compression(){return this.sport?Math.max(0,this.dive)*.48:0}
   // Set while the player drives a minibus, a bus or a trolleybus.
   get bulk():Bulk|undefined{return undefined}
   get wheelbase(){return this.bulk?.wheelbase??this.tune.wheelbase}
   get tune(){return tuneOf(this.model)}
-  private get road(){return this.sport&&this.natural&&!this.bulk?this.tune.road:undefined}
+  private get road(){return this.sport&&this.natural&&!this.timed&&!this.bulk?this.tune.road:undefined}
   private axles=new Axles()
   downshift=false
   gear=1
@@ -66,7 +70,7 @@ export class Handling{
   // Counts completed slides across physics substeps for the race HUD.
   driftExits=0
   protected resetHandling(){
-    this.kickTime=this.lastGas=this.tail=this.load=0
+    this.kickTime=this.lastGas=this.tail=this.load=this.sway=0
     this.grade=0
     this.steeringHold=0
     this.cancelSlide()
@@ -132,8 +136,8 @@ export class Handling{
     const grip=weather*(shoulder ? .73+.27*shoulder.firm : paved?1:.73)
     const powerGrip=shoulder?weather*(.73+.27*(car.drive==='all'?(shoulder.rear+shoulder.front)/2:shoulder[car.drive])):grip
     // Rough ground settles near 60 km/h, about half the paved top speed.
-    const road=paved?this.road:undefined
-    const drag=road&&!shoulder?.3+speed**2*.0012:shoulder?1.4-.78*shoulder.firm+speed**2*(.012-.0084*shoulder.firm):
+    const road=this.road,firm=road&&.3+speed**2*.0012
+    const drag=firm!==undefined&&(paved||shoulder)?shoulder?firm+(1.4+speed**2*.012-firm)*(1-shoulder.firm):firm:shoulder?1.4-.78*shoulder.firm+speed**2*(.012-.0084*shoulder.firm):
       (paved?.62:1.4)+speed**2*(paved?.0036:.012)
     this.shiftDelay=Math.max(0,this.shiftDelay-dt)
     this.shiftTime=Math.max(0,this.shiftTime-dt)
@@ -171,23 +175,24 @@ export class Handling{
       const race=this.sport&&paved
       const extra=race?Math.max(0,f)*(2.5+1.6*pace):0
       // Full torque off the line, then constant power like a real gearbox.
-      const torque=f<0?4:road?Math.min(road.launch,road.power/Math.max(speed,1))*(this.kickTime>0?1.12:1)*(1-.45*this.load**2*(1-this.slip))*
+      const torque=f<0?4:road?Math.min(road.launch,road.power/Math.max(speed,1))*(this.kickTime>0?1.12:1)*(1-.45*this.load**2)*
         this.engineDamage.power(speed)*(this.shiftTime?.45:1):(7.6-.083*speed+1.85*pull+extra+(this.kickTime>0?1.7:0))*(bulk?.pull??car.power)*this.engineDamage.power(speed)*(this.shiftTime?(race?.55:.28):1)
-      this.speed+=dt*(f*torque*Math.sqrt(powerGrip)+thrust(burn,this.speed,grip)-clamp(grade,-.3,.3)*8)
+      this.speed+=dt*(f*torque*Math.sqrt(powerGrip)+thrust(burn,this.speed,grip,road&&road.launch*1.15,road&&road.top*1.25)-clamp(grade,-.3,.3)*8)
       // A slope can slow a coasting car to rest, but only the driver can
       // start it again. Weak uphill thumb input must never engage reverse.
       if(this.speed*(prior||f||Number(burn))<=0)this.speed=0
       this.speed-=Math.sign(this.speed)*Math.min(Math.abs(this.speed),dt*drag)
     }
-    this.speed=clamp(this.speed,-9,speedCap(burn,prior,dt,road?road.top:this.sport&&paved?42:undefined))
+    this.speed=clamp(this.speed,-9,speedCap(burn,prior,dt,road&&paved?road.top:this.sport&&paved?42:undefined,road&&road.top*1.25))
     // Preserve the different transit limits and bleed off the bonus on release.
     if(bulk)this.speed=Math.min(this.speed,Math.max(bulk.top*(burn?1.3:1),prior-dt*4))
     // Gas at the limit of a long bend: a rear-driven car swings its tail a
     // little. A short press or a slow corner never does.
-    const rear=road&&car.drive!=='front'?(car.drive==='all'?.4:1)*clamp((f-.55)/.35,0,1)*clamp((speed-11)/5,0,1)*
-      clamp((this.load-.7)/.2,0,1)*clamp((Math.abs(this.steeringHold)-.9)/.1,0,1):0
-    this.tail+=(rear-this.tail)*(1-Math.exp(-dt*(rear>this.tail?1.5:7)))
-    const correction=this.rearGrip(dt,speed,f,s,paved,grip,road?this.tail*(.27+.1*(1-weather)):0)
+    const rear=road&&paved&&car.drive!=='front'?(car.drive==='all'?.4:1)*clamp((f-.55)/.35,0,1)*clamp((speed-11)/5,0,1)*
+      clamp((this.load-.6)/.35,0,1)*clamp((Math.abs(this.steeringHold)-.9)/.1,0,1)*
+      clamp(1.5-Math.abs(Math.atan2(this.side,speed))/.1,0,1):0
+    this.tail+=(rear-this.tail)*(1-Math.exp(-dt*(rear>this.tail?1.5:f<.3?16:9)))
+    const correction=this.rearGrip(dt,speed,f,s,paved,grip,road?this.tail*.07:0)
     // At speed, a quick digital tap is a lane adjustment. A sustained
     // press still gets full lock. Never delay a correction during a slide.
     if(this.steeringHold*s<=0)this.steeringHold=0
@@ -206,7 +211,7 @@ export class Handling{
     const target=clamp(s*lock*tap+correction,-.62,.62)
     // Unwind faster through centre, then resume the normal turn-in spring.
     // Bound inherited velocity so a small opposite thumb input cannot overshoot.
-    const k=this.sport?(!s?52:s*this.steer<0?48:(road?24:30)-9*pace):(!s?40:s*this.steer<0?30:19)
+    const k=this.sport?(!s?52:s*this.steer<0?(road&&this.slip<.2?34:48):30-9*pace):(!s?40:s*this.steer<0?30:19)
     const delta=this.steer-target,limit=k*Math.abs(delta)
     const rate=clamp(this.steerRate,-limit,limit),v=rate+k*delta,decay=Math.exp(-k*dt)
     this.steer=target+(delta+v*dt)*decay
@@ -236,15 +241,21 @@ export class Handling{
     if(shoulder&&stopping&&!brake)yawRate+=.064*shoulder.split*pressure*weather
     const used=clamp(Math.abs(yawRate)*speed/capacity,0,1)
     this.load+=(used-this.load)*(1-Math.exp(-dt*9))
-    const loss=(road?road.scrub*used**2*grip*(1-.75*this.slip):0)+2.8*scrub**2+Math.min(3,Math.abs(this.side)*.36)*this.slip
+    const loss=(road?road.scrub*used**2*grip*(1-.4*this.slip):0)+2.8*scrub**2+Math.min(3,Math.abs(this.side)*.36)*this.slip
     this.speed-=Math.sign(this.speed)*Math.min(Math.abs(this.speed),dt*loss)
 
     const follow=1-Math.exp(-dt*9)
-    this.dive+=(clamp((this.speed-prior)/dt*pitchPerAcceleration,-.038,.024)-this.dive)*follow
-    this.lean+=(clamp(yawRate*this.speed*.003,-.048,.048)-this.lean)*follow
+    this.dive+=(clamp((this.speed-prior)/dt*this.pitching,-.038,.024)-this.dive)*follow
+    // Softer springs in free driving: the body leans further, arrives late and
+    // settles once. It shows the load without touching the grip.
+    if(road){
+      const lean=clamp(yawRate*this.speed*.0042*road.soft,-.075,.075)
+      this.sway+=dt*(90*(lean-this.lean)-11*this.sway)
+      this.lean+=dt*this.sway
+    }else this.lean+=(clamp(yawRate*this.speed*.003,-.048,.048)-this.lean)*follow
     const rubber=brake?1:stopping?.84*pressure:0
     const slipAngle=Math.atan2(Math.abs(this.side),Math.max(1,speed))
-    const slideNoise=clamp((slipAngle-slipPeak)/.12,0,1)
+    const slideNoise=clamp((slipAngle-(road?.115:slipPeak))/.12,0,1)
     this.skid=paved?clamp((speed-1)/7,0,1)*Math.max(rubber,slideNoise,clamp(scrub-.05,0,1)*.8):0
     return {turn:yawRate*dt,grip,blend,lateralForce,carry:this.slip}
   }
