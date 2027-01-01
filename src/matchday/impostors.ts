@@ -28,8 +28,10 @@ export async function bakeAtlas(renderer:T.WebGLRenderer,scans:Scan[],baked:Bake
   camera.updateMatrixWorld()
   const saved={target:renderer.getRenderTarget(),color:renderer.getClearColor(new T.Color()),alpha:renderer.getClearAlpha(),auto:renderer.autoClear}
   const lod=c.fanLod.value.clone(),pockets=c.fanPocket.value.map(p=>p.clone()),time=c.fanTime.value
+  const mood=[c.fanBeat.value.clone(),c.fanLift.value.clone(),c.fanRoar.value.clone()]
   c.fanLod.value.set(0,0,1e6,1);for(const p of c.fanPocket.value)p.set(0,0,0,0);c.fanTime.value=0
-  const slots:Slot[]=looks.map((_,i)=>({x:(i-(V-1)/2)*W,y:0,z:0,yaw:0,stand:'north',row:0,sector:0,a:0,d:0,look:i,phase:0,rate:0,jump:0,scale:1,seed:i}))
+  c.fanBeat.value.set(0,0,0);c.fanLift.value.set(1,1,1);c.fanRoar.value.set(0,0,0)
+  const slots:Slot[]=looks.map((_,i)=>({x:(i-(V-1)/2)*W,y:0,z:0,yaw:0,stand:'north',row:0,sector:0,a:0,d:0,look:i,phase:0,rate:0,jump:0,side:0,scale:1,seed:i}))
   const list:FanWrite[]=slots.map((slot,i)=>({slot,look:looks[i],near:true}))
   await renderer.compileAsync(scene,camera).catch(()=>undefined)
   // Dark cloth colour behind the figures keeps the mipmapped edges from glowing.
@@ -48,6 +50,7 @@ export async function bakeAtlas(renderer:T.WebGLRenderer,scans:Scan[],baked:Bake
   renderer.setClearColor(saved.color,saved.alpha)
   renderer.autoClear=saved.auto
   c.fanLod.value.copy(lod);c.fanPocket.value.forEach((p,i)=>p.copy(pockets[i]));c.fanTime.value=time
+  c.fanBeat.value.copy(mood[0]);c.fanLift.value.copy(mood[1]);c.fanRoar.value.copy(mood[2])
   fans.dispose()
   target.texture.anisotropy=1
   return {texture:target.texture,looks:V,dispose:()=>target.dispose()}
@@ -61,7 +64,7 @@ export function cards(atlas:Atlas,slots:readonly Slot[],first:number,c:Clock){
   const at=new Float32Array(slots.length*4),look=new Float32Array(slots.length*4)
   slots.forEach((s,i)=>{
     at.set([s.x,s.y,s.z,s.yaw],i*4)
-    look.set([s.look-first,s.phase,s.rate,s.jump],i*4)
+    look.set([s.look-first,s.phase,s.rate,s.jump+10*s.side],i*4)
   })
   g.setAttribute('cardAt',new T.InstancedBufferAttribute(at,4))
   g.setAttribute('cardLook',new T.InstancedBufferAttribute(look,4))
@@ -99,7 +102,7 @@ export function cards(atlas:Atlas,slots:readonly Slot[],first:number,c:Clock){
       `)
       .replace('#include <beginnormal_vertex>','vec3 objectNormal=normalize(vec3(cardFlat.x,.45,cardFlat.y));')
       .replace('#include <begin_vertex>',`
-        vec3 transformed=cardAt.xyz+cardRight*position.x*${W.toFixed(3)}+vec3(0.,position.y*${H.toFixed(3)}-${margin}+fanPose.w*fanHop(),0.);
+        vec3 transformed=cardAt.xyz+cardRight*position.x*${W.toFixed(3)}+vec3(0.,position.y*${H.toFixed(3)}-${margin}+fanLiftY(),0.);
         if(vFanFade<=0.)transformed=cardAt.xyz;
       `)
     s.fragmentShader=`

@@ -6,12 +6,12 @@ import type {Area,City,Point} from './types.ts'
 // Plan from a satellite view tied to eight neighbouring houses, heights from
 // two street panoramas of August 2016. Evidence and gaps: docs/places/slavutych-arena.md
 // The pitch and its independently streamed stand share the existing display.
-export const arenaDisplay=new WeakMap<World,(home:number,away:number)=>void>()
+/** Names, clock and a line under the score for a scripted match (`?matchday`).
+ * Without it the board shows the usual Metalurh screen. */
+export type ScoreInfo={homeName?:string;awayName?:string;clock?:string;subtitle?:string}
+export const arenaDisplay=new WeakMap<World,(home:number,away:number,info?:ScoreInfo)=>void>()
 export const arenaCampus='w95359781'
 export const arenaCentre:Point=[-981,-1068],arenaTilt=.033,arenaLevel=74
-/** `?matchday`: the visual prototype of a full stadium, src/matchday/. The
- * north stand then has no solid seat blocks, so the player can stand among fans. */
-const matchday=new URLSearchParams(globalThis.location?.search).has('matchday')
 const cos=Math.cos(arenaTilt),sin=Math.sin(arenaTilt)
 /** u runs across the pitch towards the east stand, v along it to the south. */
 export const arenaPoint=(u:number,v:number):Point=>
@@ -105,7 +105,7 @@ export const office:Point[]=[[-63,-27],[-71,-27],[-71,-15.5],[-74.5,-15],[-75.5,
   [-78,3.4],[-75.5,8.3],[-74.5,15.8],[-71,16.3],[-71,28],[-63,28]]
 export const shelters=[-21,-12,17,29]
 
-export function arenaBarriers(line:(p:Point,q:Point,r:number)=>void,open=matchday){
+export function arenaBarriers(line:(p:Point,q:Point,r:number)=>void,open=true){
   for(const s of stands){
     const at=(a:number,d:number)=>standWorld(s,a,d)
     const steps=aisles(s),end=rowsEnd(s),shut=s.name==='west'?end:s.back

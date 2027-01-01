@@ -14,6 +14,8 @@ import {ghostRunner} from './ghost.ts'
 import {load} from './trace.ts'
 import {around,type Thing} from './around.ts'
 import {gathering} from './gather.ts'
+import {arenaCentre} from '../arenaPlan.ts'
+import {matchdayForced,matchWindow} from '../matchday/schedule.ts'
 import {storyMarks} from './marks.ts'
 import {invites} from './invite.ts'
 import {closest,finder} from './finder.ts'
@@ -173,7 +175,7 @@ export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:bool
     if(e.code==='KeyE'&&!e.repeat&&!(e.target instanceof HTMLInputElement)){e.preventDefault();dlg.close()}
     e.stopPropagation()
   })
-  chip.onclick=()=>{if(chip.dataset.id==='joint'){joint.open();return}const d=discoveries.find(d=>d.id===chip.dataset.id);if(d)story(d)}
+  chip.onclick=()=>{if(chip.dataset.id==='joint'){joint.open();return}if(chip.dataset.id==='matchday'){ui.atlas.goal=arenaCentre;ui.atlas.render();ui.toast(tr('Дорога на мапі'));return}const d=discoveries.find(d=>d.id===chip.dataset.id);if(d)story(d)}
   // A tap on the sign itself. The captured mouse has no place on the screen, E is for it.
   let press:{x:number;y:number;at:number}|undefined
   const game=document.getElementById('game')
@@ -213,9 +215,35 @@ export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:bool
     card=shown
   })
   // Built anew only when a visit or a photograph changes something.
+  let matchBadge:string|undefined,matchCheck=0,matchSoonHour=0,matchLiveHour=0
+  function matchStep(dt:number){
+    matchCheck+=dt
+    if(matchCheck<1)return
+    matchCheck=0
+    const w=matchWindow(Date.now(),false)
+    const nextBadge=w.state==='live'?tr('матч триває'):w.state==='soon'?tr('матч за ')+w.minutesUntil+tr(' хв'):undefined
+    if(nextBadge!==matchBadge){matchBadge=nextBadge;survey()}
+    if(!hints||matchdayForced||ui.atlas.timed||busy()||document.body.classList.contains('learning'))return
+    const nearArena=Math.hypot(p.x-arenaCentre[0],p.z-arenaCentre[1])<150
+    if(w.state==='soon'&&matchSoonHour!==w.hourKey){
+      matchSoonHour=w.hourKey
+      const title=tr('Матч на Славутич-Арені через 5 хв'),sub=tr('Суперкубок України 2010 · Шахтар – Таврія')
+      chip.dataset.id='matchday'
+      chip.innerHTML=icon('star')+'<span><small>'+esc(title)+'</small><b>'+esc(sub)+'</b></span>'
+      said.textContent=title+': '+sub;card=shown
+      if(!nearArena)ui.toast(title,4500)
+    }else if(w.state==='live'&&w.seconds<90&&matchLiveHour!==w.hourKey){
+      matchLiveHour=w.hourKey
+      const title=tr('Матч на Славутич-Арені почався'),sub=tr('Суперкубок України 2010 · Шахтар – Таврія')
+      chip.dataset.id='matchday'
+      chip.innerHTML=icon('star')+'<span><small>'+esc(title)+'</small><b>'+esc(sub)+'</b></span>'
+      said.textContent=title+': '+sub;card=shown
+      if(!nearArena)ui.toast(title,4500)
+    }
+  }
   function survey(){
     sights=pages.filter(d=>d.at.length).map(d=>{
-      const [x,z]=d.at[d.at.length>>1],seen=known(d.id),start=joint.at(d.id)
+      const [x,z]=d.at[d.at.length>>1],seen=known(d.id),start=joint.at(d.id)??(d.id==='slavutych'?matchBadge:undefined)
       return {id:pin+d.id,name:start?d.title+' · '+start:d.title,current:d.title,p:[x,z],target:[x,z],note:d.story[0],icon:start?'star':mark(d),seen}
     })
     if(document.querySelector('#places[open]'))ui.atlas.render()
@@ -255,7 +283,7 @@ export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:bool
   return {
     frame(dt:number){
       rival.frame()
-      if(!ui.paused){meeting.frame(dt);joint.frame(dt,hints)}
+      if(!ui.paused){meeting.frame(dt);joint.frame(dt,hints);matchStep(dt)}
       if(ui.photo.active)shooting=true
       else if(shooting){shooting=false;taken=new Set(found());survey()}
       signs.frame(ui.paused?0:dt,p.x,p.z,hints&&!busy()&&!ui.atlas.timed&&!ui.photo.active&&!ui.overlook.active&&!p.inClub&&!p.room)

@@ -43,7 +43,7 @@ test('every stand has two flights from the track to its top row, and its seats a
     const at=(u:number,d:number)=>standWorld(s,u,d)
     const y=walk([at(foot+1,-.75),at(a,-.75),at(a,.7),at(a,rowsEnd(s)-.6)],arenaLevel)
     assert.ok(y-arenaLevel>seatTop(s)-.6,s.name)
-    assert.ok(shut(...at(a+aisle/2+1,rowsEnd(s)/2)),s.name)
+    assert.equal(shut(...at(a+aisle/2+1,rowsEnd(s)/2)),s.name!=='north',s.name)
     // From below, a stand is a wall and never lifts anybody.
     assert.equal(world.ground(...at(a,6*tread),arenaLevel),world.height(...at(a,6*tread)))
   }

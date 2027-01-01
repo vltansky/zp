@@ -33,9 +33,15 @@ export function findScans(root:T.Object3D):Scan[]|undefined{
   })
 }
 
-export type Clock={fanTime:{value:number};fanPoses:{value:T.Texture};fanPocket:{value:T.Vector4[]};fanLod:{value:T.Vector4};fanLetters:{value:T.Texture}}
+/** The crowd follows the match by allegiance: x neutral, y Shakhtar, z Tavriya.
+ * `fanBeat` is each side's own clock of the songs, so a faster tempo never
+ * jumps the phase; `fanLift` scales the hops, `fanRoar` adds quick hops even
+ * to seated people after a goal. */
+type Mood={fanBeat:{value:T.Vector3};fanLift:{value:T.Vector3};fanRoar:{value:T.Vector3}}
+export type Clock={fanTime:{value:number};fanPoses:{value:T.Texture};fanPocket:{value:T.Vector4[]};fanLod:{value:T.Vector4};fanLetters:{value:T.Texture}}&Mood
 export function clock(baked:Baked,letters:T.Texture):Clock{
-  return {fanTime:{value:0},fanPoses:{value:baked.texture},fanPocket:{value:[new T.Vector4(),new T.Vector4()]},fanLod:{value:new T.Vector4(0,0,1e6,1)},fanLetters:{value:letters}}
+  return {fanTime:{value:0},fanPoses:{value:baked.texture},fanPocket:{value:[new T.Vector4(),new T.Vector4()]},fanLod:{value:new T.Vector4(0,0,1e6,1)},fanLetters:{value:letters},
+    fanBeat:{value:new T.Vector3()},fanLift:{value:new T.Vector3(1,1,1)},fanRoar:{value:new T.Vector3()}}
 }
 
 // Pose lookup, the pocket round the player and the fade to the impostors.
@@ -46,9 +52,13 @@ export const fanPars=`
   uniform float fanTime;
   uniform vec4 fanPocket[2];
   uniform vec4 fanLod;
+  uniform vec3 fanBeat,fanLift,fanRoar;
   float fanCycle;
   vec3 fanShift;
   float fanFade;
+  // fanPose.w is the hop height plus ten times the side the fan is on.
+  float fanSide(){return floor(fanPose.w/10.+.001);}
+  vec3 fanPick(){float s=fanSide();return vec3(step(s,.5),step(.5,s)*step(s,1.5),step(1.5,s));}
   vec4 fanJoint(int x,float t){
     int y=int(t);
     return mix(texelFetch(fanPoses,ivec2(x,y),0),texelFetch(fanPoses,ivec2(x,y+1),0),fract(t));
@@ -59,12 +69,20 @@ export const fanPars=`
     return mat4(fanJoint(x,t),fanJoint(x+1,t),fanJoint(x+2,t),fanJoint(x+3,t));
   }
   float fanHop(){float h=fanCycle*2.;return h<1.?4.*h*(1.-h):0.;}
+  // The song's hop, louder or quieter with the match, and after a goal a
+  // quick jump for everyone on the scoring side, in a seat or not.
+  float fanLiftY(){
+    vec3 k=fanPick();
+    float jump=fanPose.w-fanSide()*10.;
+    float q=fract(fanTime*2.3+fanPose.y)*2.,quick=q<1.?4.*q*(1.-q):0.;
+    return jump*dot(fanLift,k)*fanHop()+dot(fanRoar,k)*quick;
+  }
   float fanScore(vec3 at,vec2 facing){
     vec2 rel=at.xz-fanLod.xy;
     return length(rel)*(dot(rel,facing)<0.?1.6:1.);
   }
   void fanPlace(vec3 at,vec2 facing){
-    fanCycle=fract(fanTime*fanPose.z+fanPose.y);
+    fanCycle=fract(dot(fanBeat,fanPick())*fanPose.z+fanPose.y);
     fanShift=vec3(0.);fanFade=1.;
     // Round the player's eye, and in the chase view along the line from the
     // camera to the player too. Fans step aside and fade before they fill the lens.
@@ -134,7 +152,7 @@ function fanBody(m:T.MeshStandardMaterial,c:Clock,baked:Baked,scan:Scan){
       `)
       .replace('#include <skinning_vertex>',`
         #include <skinning_vertex>
-        transformed.y+=fanPose.w*fanHop();
+        transformed.y+=fanLiftY();
         transformed+=fanLocal(fanShift);
       `)
     // Alpha marks what may be dyed, as in realPeople.ts: hair on the head,
@@ -154,7 +172,9 @@ function fanBody(m:T.MeshStandardMaterial,c:Clock,baked:Baked,scan:Scan){
       else{
         vec3 cloth=vFanDye.rgb,b=vFanBody;
         float pattern=mod(vFanTrim.w,10.),word=floor(vFanTrim.w/10.+.01);
-        float trim=pattern>3.5?step(.5,fract(b.y*6.5)):pattern>2.5?smoothstep(.165,.185,abs(b.x)):
+        // 5: the vertical stripes of Shakhtar, 6: a broad band over the chest.
+        float trim=pattern>5.5?step(1.29,b.y)*step(b.y,1.42):pattern>4.5?step(.5,fract(b.x*5.5+.25)):
+          pattern>3.5?step(.5,fract(b.y*6.5)):pattern>2.5?smoothstep(.165,.185,abs(b.x)):
           pattern>1.5?step(0.,b.x):pattern>.5?step(abs(b.y-1.25),.05):0.;
         if(word>.5&&b.z< -.02){
           vec2 q=vec2((.16-b.x)/.32,(b.y-1.06)/.32);
@@ -219,7 +239,7 @@ function scarfCloth(m:T.MeshStandardMaterial,c:Clock,baked:Baked,held:boolean){
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,c)
     s.vertexShader=`
-      varying float vFanFade;
+      varying float vFanFade,vFanScarf;
       ${fanPars}
     `+s.vertexShader
       .replace('#include <beginnormal_vertex>',fanStart+(held?`
@@ -236,14 +256,16 @@ function scarfCloth(m:T.MeshStandardMaterial,c:Clock,baked:Baked,held:boolean){
       `))
       .replace('#include <begin_vertex>',`
         vec3 transformed=fanAt;
-        transformed.y+=fanPose.w*fanHop();
+        transformed.y+=fanLiftY();
         transformed+=fanLocal(fanShift);
         vFanFade=fanFade;
+        vFanScarf=step(1.5,fanSide());
       `)
-    // Knitted on both faces, so the name reads from behind as well.
-    s.fragmentShader=dither+s.fragmentShader.replace('#include <map_fragment>',`
+    // Knitted on both faces, so the name reads from behind as well. The
+    // upper half of the map is Shakhtar's scarf, the lower one Tavriya's.
+    s.fragmentShader='varying float vFanScarf;\n'+dither+s.fragmentShader.replace('#include <map_fragment>',`
       if(fanNoise()>vFanFade)discard;
-      vec2 fanUv=vMapUv;
+      vec2 fanUv=vec2(vMapUv.x,.5+.5*vMapUv.y-.5*vFanScarf);
       if(!gl_FrontFacing)fanUv.x=1.-fanUv.x;
       diffuseColor*=texture2D(map,fanUv);
     `)
@@ -300,7 +322,7 @@ export function fanMeshes(scans:Scan[],baked:Baked,c:Clock,size:number,scarfMap:
         at.set(slot.x,slot.y,slot.z)
         room.expandByPoint(at)
         matrix.compose(at,q.setFromAxisAngle(up,slot.yaw),scale.setScalar(slot.scale))
-        const pose=[poseRow(look.pose),slot.phase,slot.rate,slot.jump] as const
+        const pose=[poseRow(look.pose),slot.phase,slot.rate,slot.jump+10*slot.side] as const
         const body=bodies[look.kind][near?0:1],i=body.mesh.count++
         body.mesh.setMatrixAt(i,matrix)
         const [p,dye,trim,crown]=body.attributes,scan=scans[look.kind]
