@@ -106,11 +106,11 @@ function create(stage:Stage,level:number):Run{
       if(ticks>.25){ticks=0;stage.guide([x,z],[[x,z],course.finish] as Point[])}
     },
     hud(){
-      const lead=Math.round(duel.lead),rest=Math.max(0,Math.round(duel.length-Math.max(0,duel.own)))
+      const lead=Math.round(duel.lead)
       return {left:Math.max(0,duel.left),
-        line:!p.drive?tr('Поверніться в авто'):tr('Фініш')+' · '+rest+tr(' м'),
-        meters:[{label:Math.abs(lead)<3?tr('Рома поруч'):lead>0?tr('Рома позаду'):tr('Рома попереду'),text:Math.abs(lead)+tr(' м'),low:lead<-60},
-          {label:tr('Дистанція'),text:Math.round(Math.max(0,Math.min(1,duel.own/duel.length))*100)+' %',value:duel.own/duel.length}]}
+        line:!p.drive?tr('Поверніться в авто'):tr('Фініш'),
+        // The arrow beside it counts the metres to the finish.
+        meters:[{label:Math.abs(lead)<3?tr('Рома поруч'):lead>0?tr('Рома позаду'):tr('Рома попереду'),text:Math.abs(lead)+tr(' м'),low:lead<-60,value:Math.max(0,duel.own/duel.length)}]}
     },
     probe:()=>({duel,rival}),
     dispose(){

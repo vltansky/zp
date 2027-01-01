@@ -506,7 +506,6 @@ export default {
   'Рома поруч':'Roma beside you',
   'Рома позаду':'Roma behind',
   'Рома попереду':'Roma ahead',
-  'Дистанція':'Distance',
   'На проспекті звичайний потік, а світлофори для вас зелені. Проїзд упритул повз авто додає 20 % нітро, дрифт 15 %.':'The avenue has ordinary traffic and green lights all the way. A close pass adds 20 % nitro, a drift 15 %.',
   'Хто перший до міськради':'First to the city hall',
   'Площа Фестивальна → міськрада':'Festyvalna Square → city hall',
