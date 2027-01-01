@@ -15,7 +15,7 @@ node qa/telemetrySql.mjs slots zp_play       # в какой колонке ка
 node qa/telemetrySql.mjs sql "SELECT ..."    # свой запрос
 ```
 
-Готовые запросы: `accounts`, `accountfaults`, `players`, `retention`, `retentionaccounts`, `match`, `login`, `opens`, `faults`, `webgl`, `fps`, `perfdiag`, `lobby`, `loops`, `android`, `idle`, `restarts`, `voice`, `funnel`, `builds`, `details`, `ioswebgl`, `androidfps`, `volume`. `--print` показывает SQL без отправки, `--json` отдаёт строки целиком. Данные хранятся три месяца.
+Готовые запросы: `accounts`, `accountfaults`, `players`, `retention`, `retentionaccounts`, `match`, `login`, `opens`, `faults`, `webgl`, `fps`, `perfdiag`, `perfwatch`, `perfcheck`, `lobby`, `loops`, `android`, `idle`, `restarts`, `voice`, `funnel`, `builds`, `details`, `ioswebgl`, `androidfps`, `volume`. `--print` показывает SQL без отправки, `--json` отдаёт строки целиком. Данные хранятся три месяца.
 Запрос `login` считает по сборке и устройству отметки `zp_use` при уходе со страницы: `login:authenticated` — Wix подтвердил вход после возврата, `login:ready` — профиль доступен, `login:panel` — открылась карточка, `login:recovered` — помог автоматический повтор. Карточку можно открыть и без нового входа. В `zp_fault` отделены `wix_session`, `wix_profile` и `wix_photos`. Для сеанса и профиля `resource` содержит этап и длительность в секундах.
 
 
@@ -50,6 +50,8 @@ node qa/telemetrySql.mjs sql "SELECT ..."    # свой запрос
 - `ioswebgl` — потери картинки на iOS по устройству, видеочипу, этапу и тому, была ли страница скрыта.
 - `androidfps` — частота кадров на Android по видеочипу и качеству картинки.
 - `perfdiag` — разбор тормозов по сборке, системе, видеочипу, пресету (`preset`: реальный `low`/`medium`/`high` даже при `view='reduced'`) и режиму: средний и медианный FPS, доля `< 20 FPS`, `script_ms`, `render_ms` (время внутри `draw()`), `update_ms` (`script_ms - render_ms`), средние `draws`, `tris_k` и частота подвисаний `hitches_per_min` (кадров `≥ 250 мс` по `stutter_n`). Новые поля записываются после обновления relay.
+- `perfwatch` — сводка `zp_perf` (выборка 1 из 4 с `weight=4`) по сборке, системе, видеочипу, уровню `tier` (`standard`/`light`/`software`) и пресету: `fps_avg`, `fps_p10`, `dt_p95_ms`, `gpu_ms` (`EXT_disjoint_timer_query_webgl2`), `shadow_ms`, `probe_ms`, `draws`, `tris_k`, `programs`, `geoms`, `textures`, `heap_mb` и подвисания `≥ 250 мс` / `≥ 500 мс`.
+- `perfcheck` — автоматическое сравнение самой свежей сборки с предыдущими сборками в окне по `(os, gpu)` из `zp_play`, `zp_perf` и потерь `webgl`: считает дельты (`d_fps`, `d_slow`, `d_dt_p95`, `d_draws`, `d_tris_k`, `d_hitches`, `d_webgl`) и помечает `REGRESSION`, если FPS упал, `slow_pct` / `dt_p95_ms` / `draws` / `tris_k` / потери контекста выросли.
 
 ## Что изменилось в событиях
 
@@ -135,6 +137,7 @@ const key = async id => [...new Uint8Array(await crypto.subtle.digest('SHA-256',
 | `zp_app_first_start` | — | — |
 | `zp_account` | 8 `step`, 9 `way`, 10 `reason` | — |
 | `zp_match` | 8 `came`, 9 `stand`, 10 `flag`, 11 `whistle`, 12 `forced` | 4 `kickoff`, 5 `seconds`, 6 `goals` |
+| `zp_perf` | 8 `preset`, 9 `view`, 10 `gpu`, 11 `tier` | 4 `seconds`, 5 `fps`, 6 `fps_p10`, 7 `dt_p95_ms`, 8 `gpu_ms`, 9 `shadow_ms`, 10 `probe_ms`, 11 `draws`, 12 `tris_k`, 13 `programs`, 14 `geoms`, 15 `textures`, 16 `heap_mb`, 17 `stutter_250`, 18 `stutter_500` |
 
 # Запросы к PostHog
 

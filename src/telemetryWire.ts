@@ -56,7 +56,11 @@ export const events={
   // Sign-up and sign-in: step start, ok or fail; way google, facebook, email or wix.
   zp_account:{blobs:['step','way','reason']},
   // One summary per player per hourly match at Slavutych Arena.
-  zp_match:{blobs:['came','stand','flag','whistle','forced'],doubles:['kickoff','seconds','goals']}
+  zp_match:{blobs:['came','stand','flag','whistle','forced'],doubles:['kickoff','seconds','goals']},
+  // Sampled (1-in-4, weight=4) frame-pacing, GPU/shadow/probe timing and memory
+  // summary flushed alongside zp_play to catch performance regressions per build.
+  zp_perf:{blobs:['preset','view','gpu','tier'],doubles:['seconds','fps','fps_p10','dt_p95_ms','gpu_ms','shadow_ms','probe_ms',
+    'draws','tris_k','programs','geoms','textures','heap_mb','stutter_250','stutter_500']}
 } as const satisfies Record<string,Slots>
 export type EventName=keyof typeof events
 export type Point={indexes:[string],blobs:string[],doubles:number[]}
@@ -78,7 +82,7 @@ const word=/^[\w .:-]{0,80}$/,id=/^[a-f\d-]{36}$/
 const shapes:Record<string,RegExp>={
   entry:/^(listen|talk|hint|saved)?$/,failure:/^(denied|missing|busy|audio|capture)?$/,
   run:id,distinct_id:id,build:/^[\w-]{1,40}$/,device:/^(phone|desktop)$/,os:/^(ios|android|mac|win|linux|other)$/,webview:/^(yes|no)$/,app:/^(android|ios|desktop|standalone|none)$/,
-  preset:/^(low|medium|high)?$/,
+  preset:/^(low|medium|high)?$/,tier:/^(standard|light|software)?$/,
   referring_domain:/^[\w.$:-]{0,100}$/,account:/^[a-f\d]{16}$/,used:/^[\w :-]{0,4500}$/,shown:/^[\w :-]{0,4500}$/,
   districts:new RegExp(`^(?: (?:${districtCodes.join('|')}):\\d{4}:\\d{4}:\\d{4}){1,${districtCodes.length}} $`)
 }
