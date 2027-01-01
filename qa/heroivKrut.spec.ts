@@ -314,3 +314,18 @@ test('the plinth of No 3 turns back to the wall under a rounded lip',async()=>{
   const [a,c,d,e,f]=depths
   assert.ok(a<c&&c<d&&d>e&&e>f,`roll at 1.39 m from door: ${depths}`)
 })
+
+test('Pavlokichkaska 15 has three glazed spans and two brick piers above the street entrances',()=>{
+  for(const lod of lods){
+    const {pts,len}=face(82509789,2,lod)
+    const panes=pts.filter(p=>p.material==='glass'&&Math.abs(p.out-.46)<.002)
+    const stairs=pts.filter(p=>p.material==='glass'&&Math.abs(p.out-.79)<.002)
+    assert.equal(panes.length,13*12*4)
+    assert.equal(stairs.length,13*4*4)
+    assert.ok([...panes,...stairs].every(p=>p.h>3))
+    for(const x of [len*.25,len*.75]){
+      assert.ok(stairs.some(p=>Math.abs(p.along-x)<2))
+      assert.ok(panes.every(p=>Math.abs(p.along-x)>2.9))
+    }
+  }
+})

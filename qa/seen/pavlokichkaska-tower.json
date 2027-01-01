@@ -1,0 +1,12 @@
+{
+ "batch": "pavlokichkaska-tower",
+ "date": "2027-01-01",
+ "pick": "player",
+ "captured": "2016",
+ "source": "Панорами Yandex на Павлокічкаській, два ракурси у docs/places/pavlokichkaska-eva.md",
+ "rights": "Лише звірка без перенесення фото",
+ "items": [
+  {"way":82509789,"fact":"wall","value":"brick","accepted":"Цегла лише на виступах з боку вулиці в pavlokichkaskaTower.ts. Загальний матеріал решти стін збережено.","note":"Два світлі цегляні виступи й три смуги лоджій на східному фасаді."},
+  {"way":82509789,"fact":"entrances","value":null,"note":"Перший поверх частково закритий деревами, двору не видно."}
+ ]
+}
