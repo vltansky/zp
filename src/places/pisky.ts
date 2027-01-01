@@ -1,7 +1,7 @@
 import {Face,type Vertex} from '../masonry.ts'
 import type {BuildingHooks,Place} from './place.ts'
 import {halfDisc} from '../turnedForms.ts'
-import {fronts,rows,schoolDoor} from './scenery/piskyPlan.ts'
+import {canopyId,canopyPost,fronts,rows,schoolDoor} from './scenery/piskyPlan.ts'
 
 const white=0xece8db,zinc=0xa4a9a5,slate=0x465154,glass=0x35474e,brick=0xa35f48
 type Shell=Parameters<NonNullable<BuildingHooks['facade']>>[0]
@@ -318,8 +318,28 @@ const schoolAnnex:BuildingHooks={facade(c){
   return true
 }}
 
+// Plain pale walls and a dark blue fascia. No legible sign in either view.
+const forecourt:BuildingHooks={shell(c){
+  const {building:{p},bottom,top,b,ring,cap,y}=c
+  if(p.length!==4)return false
+  const low=y+3.25,blue=0x344e6a
+  cap(b,ring,low,slate)
+  for(let i=0;i<4;i++){
+    const f=wall(c,i),w=f.length,m=w/2
+    f.panel(m,bottom,w,low-bottom,0,0xc7ccca,b.paint)
+    f.panel(m,low-.19,w,.19,.03,slate)
+    if(i===0)for(const x of [m-1,m+1])f.pane(x,y+.98,1.38,1.52,.05,5,glass)
+    if(i!==1)continue
+    const [offset,d,width,depth]=canopyPost
+    f.box(m+offset,bottom,width,top-bottom-.34,d+depth/2,depth,blue,true)
+    f.box(m,low,w,top-low-.34,0,.48,0xb5bbc0,true)
+    f.box(m-2.2,top-.35,w+4.4,.35,5.84,6.36,blue,true)
+  }
+  return true
+}}
+
 export const place:Place={name:'pisky',buildings:[
-  [476610909,blueRoof],[112565560,schoolAnnex],
+  [canopyId,forecourt],[476610909,blueRoof],[112565560,schoolAnnex],
   [1586481,classrooms],[112579543,classrooms],[372857613,real],
   [112619600,corner],[113385785,amstor],[112678890,gymnasium],[385354803,tower],
   ...rows.map(r=>[r.id,pavilion(r.roof)] as const)
