@@ -18,7 +18,7 @@ import tavria from '../assets/tavria.glb'
 import {prepareRadio} from './radio.ts'
 import {hasHomeScope} from './homeSave.ts'
 import {directStart,openingId} from './menu.ts'
-import {startup,progress,mapBytes,failed,openingInput} from './startup.ts'
+import {startup,progress,mapBytes,failed,openingInput,stillArrival} from './startup.ts'
 import {desktopTip} from './landscape.ts'
 import {poweredBy} from './poweredBy.ts'
 import {loadsAtOnce,robot} from './launchPolicy.ts'
@@ -87,7 +87,7 @@ async function launch(){
     ?new Map<string,string>(JSON.parse(links)).get(location.hash.slice(1)):undefined
   // The aerial view hands off to the full city on every device. Landing on a
   // starter street zoomed phones into a bare block long before the map loaded.
-  // Without the flight (reduced motion) the starter is still playable at once.
+  // Without the flight and the lobby (a retry with reduced motion) the starter is playable at once.
   const street=linked??(device.mobile&&directStart&&openingId==='april'&&!window.zpArrival&&!hasHomeScope()?opening:undefined)
   // These images gate the first terrain draw. Discover them before module
   // evaluation starts the optional facade and vegetation downloads.
@@ -243,9 +243,10 @@ async function open(){
   const query=new URLSearchParams(location.search)
   const asked=stored(()=>sessionStorage,'zp-lobby')
   if(asked)sessionStorage.removeItem('zp-lobby')
-  const lobby=directStart&&!!window.zpArrival&&(!retry||asked)&&!seasonSpot&&!['trial','meet','portal','inspect'].some(k=>query.has(k))&&
+  const lobby=directStart&&(!retry||asked)&&!seasonSpot&&!['trial','meet','portal','inspect'].some(k=>query.has(k))&&
     !navigator.webdriver&&!robot(navigator.userAgent)
   if(lobby){
+    stillArrival()
     await words
     startup.lobby=openLobby(()=>{
       if(!stored(()=>localStorage,'zp-played'))showKeys()

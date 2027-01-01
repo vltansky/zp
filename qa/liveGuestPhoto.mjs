@@ -55,8 +55,7 @@ await withBrowser(async browser=>{
     if(await page.locator('#playCity').isVisible())await activate('#playCity')
     if(await page.locator('#resume').isVisible())await activate('#resume')
     reached('street')
-    // With reduced motion a phone first drives a small street. The menu and
-    // Photo Mode exist only once the whole city has loaded behind it.
+    // The menu and Photo Mode exist only once the whole city has loaded.
     stage='load the city'
     await page.waitForFunction(()=>document.querySelector('#menuBtn')&&!document.querySelector('#cityProgress'),null,{timeout:240_000,polling:500})
     reached('city')

@@ -14,7 +14,10 @@ const cases={
   servers:{...desktop,counts:[200,64,0,7,0,0,0,0,0,9],pick:'Сервер 4',wants:'4'},
   default:{...phone,counts:[200,64,0,0,0,0,0,0,0,0],wants:'2',ride:'Лелека'},
   iphone:{...phone,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1',flat:true},
-  oldIphone:{...phone,strip:true}
+  oldIphone:{...phone,strip:true},
+  // Less motion removes the flight, never the choice of place and transport.
+  stillPhone:{...phone,reducedMotion:'reduce',ride:'Лелека'},
+  stillDesktop:{...desktop,reducedMotion:'reduce',festival:true}
 }
 const server=await previewServer()
 try{
