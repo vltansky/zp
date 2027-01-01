@@ -26,6 +26,7 @@ import {withSymchycha57} from './places/scenery/symchycha57.ts'
 import {withZaitsevaAtb} from './places/scenery/zaitsevaAtb.ts'
 import {withZaitsevaRow} from './places/scenery/zaitsevaRow.ts'
 import {courtyardDoors} from './places/scenery/courtyardDoors.ts'
+import {sorochynska13} from './places/scenery/sorochynska13.ts'
 import {withAvanhardSquare} from './places/scenery/avanhard.ts'
 import {withIstorychnaClinic} from './places/scenery/istorychnaClinic.ts'
 import {withBaburkaCollege} from './places/scenery/baburkaCollege.ts'
@@ -363,7 +364,7 @@ export class World {
     city=withZaitsevaAtb(city)
     city=withPravoberezhnyiMarket(city)
     city=withZaitsevaRow(city)
-    const buildings=resolvedOutlines(city.buildings).map(b=>courtyardDoors(lobanovKindergarten(b)))
+    const buildings=resolvedOutlines(city.buildings).map(b=>courtyardDoors(lobanovKindergarten(sorochynska13(b))))
     for(const forecourt of forecourts){
       const index=buildings.findIndex(b=>b.id===forecourt.building.id)
       buildings[index]=forecourt.building

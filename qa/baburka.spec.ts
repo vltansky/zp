@@ -225,3 +225,13 @@ test('Amstor roof lettering and the doors below it face the paved parking approa
     }
   }
 })
+
+test('Novhorodska 13 reaches the nine-storey roofline without extending across the walks',()=>{
+  const b=block(200241867)
+  assert.equal(b.number,'13')
+  assert.equal(buildingStyle(b).levels,9)
+  assert.equal(b.roof,'flat')
+  assert.ok(world.wall(-5961,3335,.32))
+  assert.ok(!world.wall(-5976,3335,.32))
+  assert.ok(!world.wall(-5948,3335,.32))
+})
