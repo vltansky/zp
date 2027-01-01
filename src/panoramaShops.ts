@@ -111,6 +111,8 @@ export const panoramaPins=new Map<number,ShopPin>([
   // Rustavi 1-А, first street bay under the balconies. The indoor pin falls
   // in the neighbouring block at no. 3. See docs/places/rustavi-pharmacy.md.
   [4274166892,['Аптека Благодать',4.65,0xf2eee4,{building:310856407,from:4,to:5,at:2.8},'pharmacy',0xc82f36]],
+  // Європейська, 11. Southern entrance bay under the green sign, August 2016.
+  [3048499412,['Економ продукти',4.9,0xea531a,{building:195056708,from:1,to:0,at:85.56},'convenience']],
   // The pharmacy is between Лотос and the bank. See docs/places/pharmacy-fronts.md.
   [3048642024,['Аптека низьких цін',8.3,0xebaf19,{building:1116646805,from:0,to:3,at:171.6},'pharmacy',0x194cbd]],
   [3048642023,['Ощадбанк',9,0x174638,{building:1116646805,from:0,to:3,at:180.85},'bank']],
