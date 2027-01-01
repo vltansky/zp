@@ -17,7 +17,7 @@ export function startSync(send:(change:Change)=>Promise<unknown>,failure:(error:
   if(!member)return
   let timer=0
   let running:Promise<void>|undefined
-  let revision=0
+  let revision=0,failures=0
   const schedule=(delay:number)=>{
     clearTimeout(timer)
     timer=window.setTimeout(()=>void flush(),delay)
@@ -38,11 +38,15 @@ export function startSync(send:(change:Change)=>Promise<unknown>,failure:(error:
     if(keys.delete(avatarKey))profile.avatar=readSave(avatarKey)??''
     if(keys.delete(chosenCarKey))profile.car=readSave(chosenCarKey)??''
     running=send({profile,...(keys.size?{progress:readProgress(member!)}:{})}).then(()=>{
+      failures=0
       if(version===revision)writeSave(pending,'')
       else schedule(0)
     }).catch(error=>{
-      failure(error)
-      schedule(15000)
+      // Re-read pending changes on retry. A brief disconnect should not
+      // interrupt play and a long outage should only warn once.
+      failures++
+      if(failures===2)failure(error)
+      schedule(failures===1?1500:15000)
     }).finally(()=>{running=undefined})
     return running
   }
