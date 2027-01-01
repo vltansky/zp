@@ -17,6 +17,7 @@ export const HOME=138150860
 export const yuvileinyiFloors=9 // Соборний, 111, docs/places/sobornyi-111.md
 export const profiles = new Map<number, [number,number,number]>([
   ...baburkaPavilionProfiles,
+  [300601884,[1,4.8,0xc4a982]], // Soho, including the shallow roof (docs/places/soho.md)
   [1011546417,[2,4.8,0x92bee0]], // ТРК Алекс, includes the raised entrance parapet (docs/places/aleks.md)
   [235262443,[1,18,0xad5f2e]], // Wooden church at the market, crosses included.
   [283632961,[1,23.4,0xfff1db]], // Sanctuary: include the crosses in flight clearance.
