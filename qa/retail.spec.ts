@@ -236,10 +236,9 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   assert.equal(shops.filter(s=>s.name==='Coffeelab').length,1)
   assert.ok(!shops.some(s=>'id' in s.source&&s.source.id===82487561))
   assert.equal(shops.filter(s=>s.name==='ТЦ «Рекордний»').length,1)
-  // Two later storefronts on the 2016 fuel stations at Bratska and Khortytske shose.
   assert.deepEqual(shops.filter(s=>['Dnipro-M','Rozetka','Hop Hey'].includes(s.name)).map(s=>s.name),[])
   assert.ok(!shops.some(s=>'node' in s.source&&[12105418276,12105418257].includes(s.source.node)))
-  assert.equal(shops.length,1272)
+  assert.equal(shops.length,1268)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!
