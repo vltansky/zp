@@ -26,6 +26,8 @@
   {"match": "amenity=(parcel_locker|charging_station|bicycle_rental|recycling)|advertising=(poster_box|billboard|totem)|amenity=post_box", "status": "later", "why": "Почтоматы и зарядки появились после 2016 года. Реклама ведётся по реестру 2016 года, docs/places/roadside-advertising.md"}
  ],
  "places": [
+  {"id": 429170923, "name": "Світлофори на Соборному", "p": [-735, -1136], "status": "drawn", "why": "Сім опор стоять за межами смуг руху. #594, docs/places/road-lanes.md"},
+  {"id": 1013336738, "name": "Опора на Гребельній", "p": [-2736, -2969], "status": "open", "why": "Виступає на 0,25 м у проїзну частину без розділювальної смуги. Уточнити місце біля краю дороги."},
   {"id": 235262443, "name": "Церква біля Малого ринку", "p": [4112, 2874], "status": "drawn", "why": "Дерев’яні стіни і позолочені бані на старому контурі. #773, docs/places/malyi-church.md."},
   {"id": 311086243, "name": "Історична, 43", "p": [3646, -4568], "status": "drawn", "why": "Недобудова з відкритими перекриттями, #796, docs/places/istorychna-tower.md"},
   {"id": 200028071, "name": "Амстор на Чарівній", "p": [9617, 273], "status": "drawn", "why": "Засклена дуга й обидві вивіски. #878, docs/places/charivna-shops.md"},
