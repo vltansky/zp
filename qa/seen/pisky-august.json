@@ -1,0 +1,13 @@
+{
+ "batch": "pisky-august",
+ "date": "2027-01-01",
+ "pick": "survey",
+ "source": "Панорами Пісків 16.08.2016, див. номери кадрів у нотатці",
+ "rights": "reference only, not stored in repo",
+ "captured": "2016-08",
+ "note": "docs/places/pisky.md",
+ "items": [
+  {"way":113194801,"fact":"levels","value":9,"note":"На торці біля №5 видно перший поверх та вісім рядів балконів."},
+  {"way":1465188506,"fact":"levels","value":7,"sure":false,"note":"Зовні перший поверх і шість високих рядів лоджій. Внутрішні рівні дворівневих квартир не враховані."}
+ ]
+}

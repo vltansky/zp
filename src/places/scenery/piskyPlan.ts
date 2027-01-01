@@ -69,6 +69,13 @@ export function withPisky(city:City):City{
       const door:Point=[a+(x-a)*t,d+(z-d)*t]
       return {...b,entrances:[door]}
     }
+    // August 2016 panoramas, docs/places/pisky.md. No. 3 has eight balcony
+    // rows over the ground floor. No. 15 has six taller maisonette rows
+    // beneath roughly the same roofline as the adjoining nine-storey block.
+    if(b.levels==null&&b.height==null&&b.type==='apartments'){
+      if(b.id===113194801)return {...b,levels:9}
+      if(b.id===1465188506)return {...b,levels:7,height:9*3.05}
+    }
     // No. 48, not the adjacent 16-storey tower. Keep the generated doors,
     // room cells and balcony rhythm. Only the photographed wall tone changes.
     if(b.id===112569895&&!b.colour)return {...b,colour:'#b96353'}
