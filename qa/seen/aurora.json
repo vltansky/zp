@@ -1,0 +1,12 @@
+{
+ "batch": "aurora",
+ "date": "2027-01-01",
+ "pick": "player",
+ "source": "https://zabor.zp.ua/www/content/stali-izvestny-podrobnosti-prazdnichnogo-otkrytiya-trts-avrora-v-zaporozhe",
+ "rights": "Reading only, no image copied.",
+ "captured": "2027-01",
+ "note": "Місяць перевірки опису відкриття центру у 2013 році. docs/places/aurora.md",
+ "items": [
+  {"way":300598215,"fact":"levels","value":5,"note":"П'ять поверхів для відвідувачів без технічного і паркінгу."}
+ ]
+}
