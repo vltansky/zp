@@ -11,10 +11,6 @@ on:
         description: Print the issues without uploading media, filing or updating the CMS
         type: boolean
         default: false
-      import:
-        description: Copy the old notes from Wix to the Worker instead (safe to repeat, Wix is only read)
-        type: boolean
-        default: false
 
 permissions: {}
 
@@ -32,7 +28,7 @@ jobs:
       # Proves to the Worker that this job asks.
       id-token: write
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,18 +40,23 @@ jobs:
       # Browsers record voice notes as webm/Opus, which the Wix Media Manager refuses; sync.mjs converts them to mp3.
       - name: Ensure ffmpeg
         run: command -v ffmpeg || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+      # One copy of the full Wix collection. Delete this step and import.mjs once a run says there is nothing to copy.
+      - name: Copy old notes from Wix
+        if: '!inputs.dry_run'
+        continue-on-error: true
+        env:
+          WIX_API_KEY: ${{ secrets.WIX_API_KEY }}
+        run: node skills/zp-change-requests/import.mjs --if-missing
       - name: File new requests
         env:
           WIX_API_KEY: ${{ secrets.WIX_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ inputs.dry_run }}
-          IMPORT: ${{ inputs.import }}
         run: |
           if [[ -z "$WIX_API_KEY" ]]; then
             echo "::error::Add the WIX_API_KEY repository secret (Wix API key with Media Manager permissions)"
             exit 1
           fi
-          if [[ "$IMPORT" == true ]]; then exec node skills/zp-change-requests/import.mjs; fi
           args=()
           if [[ "$DRY_RUN" == true ]]; then args+=(--dry-run); fi
           node skills/zp-change-requests/sync.mjs "${args[@]}"
