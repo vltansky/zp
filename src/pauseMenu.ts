@@ -25,7 +25,7 @@ export const forecasts=[['Clear','sun',tr('Ясно')],['Overcast','cloud',tr('�
 // A December day lasts from 7:25 to 15:55, and what falls is snow.
 export const winterPresets=[[tr('Світанок'),7.5],[tr('День'),12],[tr('Сутінки'),15.75],[tr('Вечір'),18.5],[tr('Ніч'),23]] as const
 export const winterNames:Partial<Record<string,readonly [icon:string,name:string]>>={Rain:['snow',tr('Снігопад')],Storm:['snow',tr('Хуртовина')]}
-export const seasons=[['summer','sun',tr('Літо')],['winter','snow',tr('Зима')]] as const
+export const seasons=[['summer','sun',tr('Літо')],['winter','snow',tr('Зима')],['fair','tent',tr('Ярмарок')]] as const
 
 export const bindings:[string,[string,string][]][]=[
   [tr('Рух'),[['W A S D',tr('Рух і керування')],['↑ ↓ ← →',tr('Рух стрілками')],[tr('Миша'),tr('Огляд')],['Shift',tr('Біг')],[tr('Пробіл'),tr('Стрибок (тримай — вище), у повітрі ще раз, на паркан — перелізти, або ручник')]]],

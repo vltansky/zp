@@ -18,6 +18,16 @@ test('the fair opens only when asked and always in the warm season',()=>{
   assert.equal(pickSeason('','winter'),'winter')
 })
 
+test('the fair opens by itself in the first half of October only',()=>{
+  const day=(month:number,date:number)=>new Date(2027,month-1,date,12)
+  for(const date of [1,3,14])assert.ok(asked('',day(10,date)))
+  for(const [month,date] of [[9,30],[10,15],[1,1],[12,31]])assert.ok(!asked('',day(month,date)))
+  assert.ok(asked('?fair=1',day(1,1)))
+  // Whoever picked a season in the menu keeps the ordinary city.
+  for(const search of ['?season=winter','?season=summer','?qa'])assert.ok(!asked(search,day(10,3)),search)
+  assert.equal(pickSeason('','winter',undefined,true),'summer')
+})
+
 test('the fair follows the mapped carriageways',()=>{
   for(const side of ['river','park'] as const)for(let s=0;s<=length[side];s+=20){
     const {x,z}=spot(side,s,0),road=world.city.roads.find(r=>r.id===ways[side])!

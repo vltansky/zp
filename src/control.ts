@@ -74,7 +74,8 @@ import {impacts} from './impact.ts'
 import {telemetry} from './telemetry.ts'
 import {drivingPrompt,hintMode,keyHints} from './keyHints.ts'
 import {bindings,escapeAction,forecasts,gestures,links,lookScale,presets,savedLook,saveLook,seasons,sensitivity,tabs,winterNames,winterPresets,type Tab} from './pauseMenu.ts'
-import {keepSpot,season,switchSeason,winter,type Season} from './season.ts'
+import {cityDay} from './cityDay/mode.ts'
+import {keepSpot,openFair,season,switchSeason,winter,type Season} from './season.ts'
 import {clamp,distance} from './geography.ts'
 import type {Operator} from './games/types.ts'
 import {fullscreenLabel,fullscreenSupported,platform,shortcutHint,showFullscreenButton,toggleFullscreen} from './fullscreen.ts'
@@ -405,7 +406,7 @@ export class Controls{
     <div class="panes">
     <section role="tabpanel" id="pane-world" aria-labelledby="tab-world"><h3>${tr('Сезон, погода й час')}</h3>
     <div class="worldTop"><div class="clockPick"><output id="weatherClock"></output><input id="hour" type="time" aria-label="${tr('Точний час')}"></div>
-    <div class="chips" id="seasons">${seasons.map(([id,pic,name])=>'<button data-season="'+id+'" aria-pressed="'+(id===season)+'">'+icon(pic)+name+'</button>').join('')}</div></div>
+    <div class="chips" id="seasons">${seasons.map(([id,pic,name])=>'<button data-season="'+id+'" aria-pressed="'+(id===(cityDay?'fair':season))+'">'+icon(pic)+name+'</button>').join('')}</div></div>
     <input id="time" type="range" aria-label="${tr('Час доби')}" min="0" max="23.983333333333334" step="any" value="${sky.hour}">
     <div class="chips" id="presets">${(winter?winterPresets:presets).map(([name,h])=>'<button data-hour="'+h+'">'+name+' <small>'+clock(h)+'</small></button>').join('')}</div>
     <div class="chips" id="forecasts" role="group" aria-label="${tr('Погода й атмосфера')}">${forecasts.map(([id,pic,name])=>[id,...(winter&&winterNames[id]||[pic,name])]).map(([id,pic,name])=>'<button data-weather="'+id+'" aria-pressed="false">'+icon(pic)+name+'</button>').join('')}</div>
@@ -1374,7 +1375,8 @@ export class Controls{
     for(const b of el('presets').querySelectorAll<HTMLButtonElement>('button'))b.onclick=()=>{time.valueAsNumber=Number(b.dataset.hour);lighting();telemetry?.used('hour',b.dataset.hour)}
     for(const b of el('seasons').querySelectorAll<HTMLButtonElement>('button'))b.onclick=()=>{
       telemetry?.used('season',b.dataset.season)
-      switchSeason(b.dataset.season as Season,{x:player.x,z:player.z,yaw:player.yaw})
+      if(b.dataset.season==='fair')openFair()
+      else switchSeason(b.dataset.season as Season,{x:player.x,z:player.z,yaw:player.yaw})
     }
     for(const b of el('forecasts').querySelectorAll<HTMLButtonElement>('button'))b.onclick=()=>{el<HTMLSelectElement>('weather').value=b.dataset.weather!;lighting();telemetry?.used('weather',b.dataset.weather)}
     el<HTMLSelectElement>('language').onchange=e=>{

@@ -22,7 +22,7 @@ test('an address wins over a saved season, and checks ignore what was saved',()=
   assert.equal(pickSeason('?qa','winter'),'summer')
   assert.equal(pickSeason('',null),defaultSeason)
   assert.equal(pickSeason('?season=autumn','spring'),defaultSeason)
-  assert.deepEqual(seasons.map(s=>s[0]),['summer','winter'])
+  assert.deepEqual(seasons.map(s=>s[0]),['summer','winter','fair'])
 })
 
 // Player note #241: the far blocks hung crisp above a street lost in the snow,

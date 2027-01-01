@@ -625,7 +625,7 @@ async function start(){
   }else{
     jump(boot,view)
     if(!walk&&!view&&opening){
-      if(personal?.drive===false||player.toggle('opening'))player.protection.spawn()
+      if(personal?.drive===false||seasonSpot?.foot||player.toggle('opening'))player.protection.spawn()
       if(directStart){
         progress(90)
         await district.warmStart(player,sky.quality)
