@@ -6,7 +6,7 @@ import {markRole,type Hud} from './cityHud.ts'
 import {telemetry} from './telemetry.ts'
 import {tagPicker,writeTags,type Person} from './chatTags.ts'
 
-export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,toggle:()=>void,report:(name:string)=>boolean=()=>false,moderate:()=>void=()=>{},people:()=>Person[]=()=>[]){
+export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,toggle:()=>void,report:(name:string,reportId?:string)=>boolean=()=>false,moderate:()=>void=()=>{},people:()=>Person[]=()=>[]){
   const panel=document.createElement('section')
   panel.id='cityChat'
   panel.innerHTML=`
@@ -46,7 +46,9 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   const muted=new Set<string>(),lines=new Map<string,string>(),expires=new Map<string,number>()
   let pending=false,uncertain=false,available=false,silent=false,relock=false,online=false
   if(ui.touch)button('cancelChat').textContent=tr('Закрити')
+  const lineIds=new Map<string,string>()
   function clearLine(name:string){
+    lineIds.delete(name)
     clearTimeout(expires.get(name))
     expires.delete(name)
     lines.delete(name)
@@ -178,11 +180,12 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   window.addEventListener('pointerdown',e=>{
     if(!room().hidden&&!room().contains(e.target as Node)&&!barRoom.contains(e.target as Node))showRoom(false)
   },true)
-  function peek(name:string,label:string,text:string,known:readonly Person[]){
+  function peek(name:string,label:string,text:string,known:readonly Person[],reportId?:string){
     if(!ui.touch||silent)return
     const row=document.createElement('div')
     row.dataset.sender=name
     row.dataset.text=text
+    if(reportId)row.dataset.reportId=reportId
     const who=document.createElement('b'),what=document.createElement('span')
     who.textContent=label
     if(writeTags(what,text,known))row.classList.add('tagged')
@@ -221,11 +224,12 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     if(!failure)input.value=''
     notice.value=failure
   }
-  function append(name:string,text:string,self:boolean,label=name,reportable=false,role?:Role){
+  function append(name:string,text:string,self:boolean,label=name,reportable=false,role?:Role,reportId?:string){
     if(silent||muted.has(name))return
     const row=document.createElement('div'),sender=document.createElement('button')
     row.dataset.sender=name
     row.dataset.text=text
+    if(reportId)row.dataset.reportId=reportId
     sender.textContent=label
     markRole(sender,role)
     sender.disabled=self
@@ -251,10 +255,10 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
       const flag=document.createElement('button')
       flag.className='report'
       flag.textContent='⚑'
-      flag.title=tr('Поскаржитися')
-      flag.setAttribute('aria-label',tr('Поскаржитися'))
+      flag.title=reportId?tr('Надіслати повідомлення на перевірку'):tr('Поскаржитися')
+      flag.setAttribute('aria-label',flag.title)
       flag.onclick=()=>{
-        if(report(name))mute(tr(' · скаргу надіслано, повідомлення вимкнено'))
+        if(report(name,reportId))mute(tr(' · скаргу надіслано, повідомлення вимкнено'))
         else ui.toast(tr('Немає зв’язку'))
       }
       row.append(' ',flag)
@@ -265,8 +269,9 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     setTimeout(()=>row.classList.add('old'),called?30000:12000)
     clearLine(name)
     lines.set(name,text)
+    if(reportId)lineIds.set(name,reportId)
     expires.set(name,window.setTimeout(()=>clearLine(name),5000))
-    if(!self)peek(name,label,text,known)
+    if(!self)peek(name,label,text,known,reportId)
   }
   // Local notices only: never sent to the relay or shown as a player's speech bubble.
   // Every notice appears on connection, then once in `every` rounds of five minutes.
@@ -397,14 +402,14 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
 
   return {admin(on:boolean){for(const b of adminButtons)b.hidden=!on},
     set onMute(fn:(name:string)=>void){onMute=fn},muted,lines,append,finish,clearLine,system,allows:(name:string)=>!silent&&!muted.has(name),get writing(){return !form.hidden},
-    // The owner deleted messages: by sender and text, or everything from a sender.
-    erase(items:{name:string,text:string}[],names:string[]=[]){
+    // Model reviews retract one delivery, while owner actions match text or a whole sender.
+    erase(items:{name:string,text:string}[],names:string[]=[],reportId?:string){
       const gone=(el:Element)=>{
         const d=(el as HTMLElement).dataset
-        return !!d.sender&&(names.includes(d.sender)||items.some(i=>i.name===d.sender&&i.text===d.text))
+        return !!d.sender&&(reportId&&reportId===d.reportId||names.includes(d.sender)||items.some(i=>i.name===d.sender&&i.text===d.text))
       }
       for(const item of [...log.children,...feed.children])if(gone(item))item.remove()
-      for(const [name,text] of lines)if(names.includes(name)||items.some(i=>i.name===name&&i.text===text))clearLine(name)
+      for(const [name,text] of lines)if(reportId&&lineIds.get(name)===reportId||names.includes(name)||items.some(i=>i.name===name&&i.text===text))clearLine(name)
     },
     resetHistory(){
       log.replaceChildren()

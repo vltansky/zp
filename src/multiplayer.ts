@@ -48,8 +48,8 @@ type Event=
   |Strike|Repair|Fireworks
   |{type:'fireworks-wait',until:number}
   |{type:'welcome',voiceV2?:boolean,voice?:boolean,city?:number,cities?:true,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,badges?:true,scores?:true,moderation?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks}
-  |{type:'chat',name:string,text:string,id:number}
-  |{type:'chat-erase',items:{name:string,text:string}[],names?:string[]}
+  |{type:'chat',name:string,text:string,id:number,reportId?:string}
+  |{type:'chat-erase',reportId?:string,items:{name:string,text:string}[],names?:string[]}
   |{type:'join'|'leave',name:string}
   |{type:'role',name:string,role:Role}
   |{type:'scores',list:[string,Score][]}
@@ -300,9 +300,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(address)ui.toast(tr('Ви граєте соло. «У місто» повертає до спільного міста.'))
     }else connect()
   }
-  function report(name:string){
+  function report(name:string,reportId?:string){
     if(!socket||socket.readyState!==WebSocket.OPEN)return false
-    post(socket,JSON.stringify({type:'report',name}))
+    try{post(socket,JSON.stringify({type:'report',name,reportId}))}catch{return false}
     return true
   }
   const chat=cityChat(ui,send,toggle,report,()=>admin.open(),
@@ -654,7 +654,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     else if(event.type==='chat-erase'){
       const items=Array.isArray(event.items)?event.items.filter((i:{name?:unknown,text?:unknown})=>typeof i?.name==='string'&&typeof i?.text==='string'):[]
       const names=Array.isArray(event.names)?event.names.filter((n:unknown)=>typeof n==='string'):[]
-      chat.erase(items,names)
+      chat.erase(items,names,event.reportId)
     }
     else if(event.type==='chat'||event.type==='reject'){
       if(event.type==='chat'&&(blockedChat(event.text)||sharesContact(event.text)))return
@@ -679,7 +679,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
             return
           }
         }
-        chat.append(event.name,event.text,event.name===self,display(event.name),reports,roles.get(event.name))
+        chat.append(event.name,event.text,event.name===self,display(event.name),reports,roles.get(event.name),event.reportId)
       }
     }
   }
