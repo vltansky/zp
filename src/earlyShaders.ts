@@ -28,13 +28,12 @@ function* inView(scene:T.Scene,eye:T.PerspectiveCamera){
   }
 }
 
-// A Mac opens the city sooner this way. A Windows machine without a graphics
-// card did not clearly, so every second load keeps the old order and the two
-// are compared at real players: node qa/telemetrySql.mjs shaders.
-// ?shaders=early and ?shaders=late fix the choice, checks always load early.
-export function chosen(search:string,chance=Math.random()){
-  const params=new URLSearchParams(search),fixed=params.get('shaders')
-  return fixed?fixed!=='late':params.has('qa')||chance<.5
+// Off for players. In the first minutes of a trial on half of computer loads,
+// 1 January 2027, Windows assembled the city slower with it: about 10 s
+// against 4 s. Until that is explained only ?shaders=early turns it on.
+export function chosen(search:string,share=0,chance=Math.random()){
+  const fixed=new URLSearchParams(search).get('shaders')
+  return fixed?fixed!=='late':chance<share
 }
 
 // A driver builds programs on its own threads, but the city used to ask for all

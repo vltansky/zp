@@ -178,7 +178,7 @@ GROUP BY properties.device,properties.stage
 
 Стартовый экран отправляет `zp_stage` с именами `lobby-open`, `lobby-early` (телефон начал загрузку до касания), `lobby-place` (место выбрано), `lobby-weather`, `lobby-ready` (город готов раньше игрока) и `lobby-go` (последняя кнопка). `lobby-press-fast`, `-300`, `-1000`, `-3000` — самый долгий ответ на нажатие в миллисекундах, где браузер умеет его мерить. Сводка: `node qa/telemetrySql.mjs lobby`. Ожидание после кнопки — `run_ms` у `zp_ready` минус `run_ms` у `lobby-go`. Время, пока игрок выбирает, с 1 января 2027 года не входит в поля `*_ms` ниже.
 
-`shaders-early` и `shaders-late` в `zp_stage` — сравнение на компьютерах с 1 января 2027 года: половина загрузок запрашивает программы заранее (`src/earlyShaders.ts`), половина по-старому. Сводка: `node qa/telemetrySql.mjs shaders`. Закрепить вариант: `?shaders=early` или `?shaders=late`.
+`shaders-early` и `shaders-late` в `zp_stage` — сравнение на компьютерах с 1 января 2027 года: около 20 минут половина загрузок запрашивала программы заранее (`src/earlyShaders.ts`), теперь все идут по-старому. Сводка: `node qa/telemetrySql.mjs shaders`. Закрепить вариант: `?shaders=early` или `?shaders=late`.
 
 Поля `files_ms` (до 72 %), `scene_ms` (72–91 %), `shaders_ms` (92–94 %), `arrivals_ms` (95–97 %) и `reveal_ms` (от 98 %) в `zp_ready` и `zp_leave` показывают, на что ушло время загрузки города. Считается только открытая страница, фон отдельно в `hidden_ms`. `load_ms` и `waited_ms` включают фон. Поля нет, если шаг не начался. В `zp_leave` последний шаг не закончен: его время — сколько игрок ждал, а не сколько шаг длится.
 
