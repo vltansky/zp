@@ -1,8 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {DatabaseSync} from 'node:sqlite'
 import worker,{Changes,quota} from '../relay/playerChanges.js'
-import {checkChange,limits} from '../relay/playerChangeRules.js'
+import {checkChange,checkReport,limits} from '../relay/playerChangeRules.js'
 import {describe as body,open} from '../relay/openPlayerChanges.mjs'
 
 const base='a'.repeat(40),id='2af74f10-241b-4e78-ba5b-96e99eb6d6c2',entry='changes/2027-01-01-'+id
@@ -11,8 +12,9 @@ const change={title:'Лавка біля входу',about:'Added a bench. Sourc
 const workflow='vltansky/zp/.github/workflows/player-changes.yml@refs/heads/main'
 
 function setup(vars={}){
+  const points:{indexes:string[],blobs:string[]}[]=[]
   const db=new DatabaseSync(':memory:')
-  const store=new Changes({storage:{sql:{exec(query:string,...args:unknown[]){const rows=db.prepare(query).all(...(args as never[])).map(r=>({...r}));return {toArray:()=>rows}}}}})
+  const store=new Changes({storage:{sql:{exec(query:string,...args:unknown[]){const rows=db.prepare(query).all(...(args as never[])).map(r=>({...r}));return {toArray:()=>rows}}}}},{EVENTS:{writeDataPoint:(p:never)=>{points.push(p)}}})
   const env={OPEN:'on',ORIGINS:'https://www.vltansky.com',AUDIENCE:'zp-player-changes',REPOSITORY_ID:'1500256953',WORKFLOW:workflow,...vars,
     CHANGES:{idFromName:(n:string)=>n,get:()=>({fetch:(url:string,init?:RequestInit)=>store.fetch(new Request(url,init))})}}
   const call=async(method:string,path:string,data?:unknown,headers:Record<string,string>={})=>{
@@ -21,7 +23,7 @@ function setup(vars={}){
   }
   const code=async(ip='1.1.1.1',data:unknown={request:id,nick:'Козак @1'})=>call('POST','/code',data,{Origin:'https://www.vltansky.com','CF-Connecting-IP':ip})
   const send=(key:string,data:unknown=change)=>call('POST','/change',data,{Authorization:'Bearer '+key})
-  return {db,env,call,code,send}
+  return {db,env,call,code,send,points}
 }
 
 test('only places, words, notes and changelog files are accepted, and nothing can hide in them',()=>{
@@ -37,6 +39,29 @@ test('only places, words, notes and changelog files are accepted, and nothing ca
   assert.match(checkChange({...change,files:[files[0]]}).error!,/pnpm change/)
   assert.ok(checkChange({...change,base:'main'}).error)
   assert.equal(checkChange({...change,title:'Fixes #1 @vltansky\nx'}).change!.title,'Fixes 1 vltansky x')
+})
+
+test('a house file may change, but not the files that start the game or reach the page, the network or storage',()=>{
+  const one=(path:string,content:string)=>checkChange({...change,files:[...files,{path,content}]})
+  for(const path of ['src/mayak.ts','src/street.ts','src/khortytsia/banks.ts','src/shopBoards.ts'])assert.ok(one(path,readFileSync(path,'utf8')).change,path)
+  for(const path of ['src/main.ts','src/control.ts','src/telemetry.ts','src/stream.ts','src/groundWorker.ts','src/playerAccount.ts','src/mayak.js','src/styles/ai.css'])assert.match(one(path,'x').error!,/cannot be changed this way/,path)
+  for(const code of ['fetch("/x")','window.open(a)','document.cookie','el.innerHTML=a','localStorage.x','import("https://x")','const a="https://evil.example/a.js"','eval(a)'])assert.match(one('src/mayak.ts',code).error!,/only the maintainers/,code)
+  assert.ok(one('src/mayak.ts','// https://www.openstreetmap.org/way/1 and a window in the wall\nexport const windows=3').change)
+})
+
+test('reports are counted for the change, carry no contacts and stop at the limit',async()=>{
+  const {call,code,send,points}=setup(),key=(await code()).json.code
+  const tell=(data:unknown,who=key)=>call('POST','/progress',data,{Authorization:'Bearer '+who})
+  assert.equal((await tell({step:'researched',note:'Two photos.\nAsk me@example.com or +380 50 123 45 67, https://x.example/a'})).status,200)
+  assert.equal((await send(key)).status,202)
+  assert.equal((await tell({step:'feedback',note:'Slow'})).status,200,'also after the change is sent')
+  assert.deepEqual(points.map(p=>p.blobs),[['code','',id],['researched','Two photos. Ask … or …, …',id],['sent','',id],['feedback','Slow',id]])
+  assert.equal(new Set(points.map(p=>p.indexes[0])).size,1)
+  assert.equal((await tell({step:'done'})).status,422)
+  assert.equal((await tell({step:'stuck'},'0'.repeat(32))).status,401)
+  for(let i=2;i<quota.reportsPerCode;i++)await tell({step:'stuck'})
+  assert.equal((await tell({step:'stuck'})).status,429)
+  assert.equal(checkReport({step:'stuck',note:'я'.repeat(900)}).report!.note.length,400)
 })
 
 test('a code sends one change; a refusal does not use it up',async()=>{

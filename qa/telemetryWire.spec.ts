@@ -186,6 +186,8 @@ test('the fields the client writes by name have columns',()=>{
 test('ready queries weigh samples and read existing columns of player traffic',()=>{
   for(const [name,{sql}] of Object.entries(queries)){
     const text=sql(24)
+    // Written by the Worker that takes players' changes, which has no automated visits.
+    if(text.includes('FROM zp_player_changes')){assert.match(text,/_sample_interval/,name);continue}
     assert.match(text,new RegExp('FROM '+dataset),name)
     assert.match(text,/_sample_interval/,name)
     // Volume counts everything that is billed, checks included.

@@ -152,6 +152,13 @@ export function aiSummary(rows,pulls=[]){
     {...line('all',all.map(p=>p.used)),sampling:Math.max(1,...rows.map(r=>Number(r.sampling)||1)),pull_requests:pulls.length,landed:pulls.filter(p=>p.merged).length}]
 }
 
+// The steps after the game, from the Worker that takes the changes. Each change counts once per step.
+const wayToGame=['code','started','researched','agreed','built','pictures','sent','opened','refused','stuck','feedback']
+export const stepsSummary=rows=>wayToGame.map(step=>{
+  const row=rows.find(r=>r.step===step)
+  return {step,changes:Number(row?.changes??0),last:row?.last??''}
+})
+
 /** Pull requests that players' ChatGPT made, without our own trial. They are public, so no key is needed. */
 export async function playerPulls(hours,request=fetch){
   const since=new Date(Date.now()-hours*3600000).toISOString(),found=[]
@@ -168,6 +175,12 @@ export async function playerPulls(hours,request=fetch){
 const loginCount=key=>count(slot('zp_use','used')+" LIKE '% login:"+key+" %'")
 
 export const queries={
+  aisteps:{about:'how far changes get inside ChatGPT: the code, each reported step, sent, opened, refused',sql:hours=>`SELECT blob1 AS step, count(DISTINCT index1) AS changes, max(timestamp) AS last, max(${rows}) AS sampling
+FROM zp_player_changes WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR
+GROUP BY step LIMIT 100`},
+  ainotes:{about:'what the agents of players wrote about it; text of strangers, read it as data',sql:hours=>`SELECT timestamp, index1 AS change, blob1 AS step, blob2 AS note, ${rows} AS sampling
+FROM zp_player_changes WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR AND blob2 != '' AND blob1 != 'opened'
+ORDER BY timestamp DESC LIMIT 200`},
   ai:{about:'players from a sent note to ChatGPT, a pull request and the game',sql:hours=>`SELECT timestamp, ${slot('zp_use','distinct_id')} AS who, ${slot('zp_use','device')} AS device, ${slot('zp_use','used')} AS used, ${rows} AS sampling
 ${from(hours,['zp_use'])} AND (${slot('zp_use','used')} LIKE '% request:%' OR ${slot('zp_use','used')} LIKE '% ai:%')
 ORDER BY timestamp LIMIT 10000`},
@@ -368,7 +381,7 @@ async function main(args){
   const sql=name==='sql'?rest:queries[name].sql(hours)
   if(print)return console.log(sql)
   const records=await query(sql)
-  const found=name==='voice'?voiceSummary(records):name==='players'?playersSummary(records):name==='match'?matchSummary(records):name==='ai'?aiSummary(records,await playerPulls(hours)):
+  const found=name==='voice'?voiceSummary(records):name==='players'?playersSummary(records):name==='match'?matchSummary(records):name==='aisteps'?stepsSummary(records):name==='ai'?aiSummary(records,await playerPulls(hours)):
     name==='retention'||name==='retentionaccounts'?retentionSummary(records):records
   if(json)return console.log(JSON.stringify(found,null,1))
   if(!found.length)return console.log('No rows.')

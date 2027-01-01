@@ -1,11 +1,11 @@
 import {fromJob} from './githubJob.js'
-import {checkChange,plainLine} from './playerChangeRules.js'
+import {checkChange,checkReport,plainLine} from './playerChangeRules.js'
 
 // Takes changes that players made with ChatGPT, so they need no GitHub account. A Worker of its own: updating it
 // disconnects nobody, and it holds no key to GitHub. A job in the repository collects the changes and opens draft
 // pull requests (.github/workflows/player-changes.yml); it proves itself with GitHub's signed token.
 const day=86400000
-export const quota={codesPerPlayer:10,sentPerPlayer:3,sentPerDay:40,waiting:60,codeLife:14*day}
+export const quota={codesPerPlayer:10,sentPerPlayer:3,sentPerDay:40,waiting:60,codeLife:14*day,reportsPerCode:30}
 const maxBody=3200000
 const uuid=/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i
 const random=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>b.toString(16).padStart(2,'0')).join('')
@@ -61,6 +61,12 @@ export default {
       if(error)return reply({ok:false,error},422)
       return ask('send',{code,change})
     }
+    if(url.pathname==='/progress'){
+      if(!bearer)return reply({ok:false},401)
+      if(method!=='POST')return reply({ok:false},405)
+      const {report,error}=checkReport(await read(request,4000))
+      return error?reply({ok:false,error},422):ask('report',{code:await digest(bearer),...report})
+    }
     const entry=/^\/queue(?:\/([\da-f]{12}))?$/.exec(url.pathname)
     if(entry){
       if(!await fromJob(request.headers.get('Authorization'),env))return reply({ok:false},401)
@@ -77,13 +83,20 @@ export default {
 
 // `codes` outlives the change, so the player's ChatGPT can ask what became of it. Files go once the pull request is open.
 export class Changes{
-  constructor(ctx){
+  constructor(ctx,env){
+    this.events=env?.EVENTS
     this.sql=ctx.storage.sql
     this.sql.exec('CREATE TABLE IF NOT EXISTS codes(code TEXT PRIMARY KEY,id TEXT UNIQUE,who TEXT,request TEXT,nick TEXT,created INTEGER,sent INTEGER,title TEXT,about TEXT,base TEXT,pr INTEGER,refused TEXT)')
     this.sql.exec('CREATE TABLE IF NOT EXISTS files(id TEXT,path TEXT,content TEXT,PRIMARY KEY(id,path))')
+    this.sql.exec('CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY,n INTEGER)')
     this.sql.exec('CREATE TABLE IF NOT EXISTS salt(one INTEGER PRIMARY KEY,day INTEGER,value TEXT)')
   }
   rows(query,...args){return this.sql.exec(query,...args).toArray()}
+  // One row per step in the statistics (dataset zp_player_changes): the change, the step, the note of the agent, the request.
+  // A failure here must not cost the player the change.
+  event(id,step,note='',request=''){
+    try{this.events?.writeDataPoint({indexes:[id],blobs:[step,note,request??'']})}catch{/* Statistics only. */}
+  }
   // Addresses are kept only as hashes with a salt that changes every day, so yesterday's cannot be matched.
   salt(now){
     const today=Math.floor(now/day)
@@ -116,7 +129,9 @@ export class Changes{
       const code=random(16),hash=await digest(code),who=data.who?await digest(this.salt(now)+data.who):''
       this.sql.exec('DELETE FROM codes WHERE sent IS NULL AND created<?',now-quota.codeLife)
       if(this.rows('SELECT count(*) n FROM codes WHERE who=? AND created>?',who,now-day)[0].n>=quota.codesPerPlayer)return reply({ok:false,error:'limit'},429)
-      this.sql.exec('INSERT INTO codes(code,id,who,request,nick,created) VALUES(?,?,?,?,?,?)',hash,random(6),who,data.request,data.nick,now)
+      const id=random(6)
+      this.sql.exec('INSERT INTO codes(code,id,who,request,nick,created) VALUES(?,?,?,?,?,?)',hash,id,who,data.request,data.nick,now)
+      this.event(id,'code','',data.request)
       return reply({ok:true,code},201)
     }
     if(action==='usable')return this.usable(data.code,now).error??reply({ok:true})
@@ -126,8 +141,18 @@ export class Changes{
       const {title,about,base,files}=data.change
       for(const f of files)this.sql.exec('INSERT OR REPLACE INTO files VALUES(?,?,?)',row.id,f.path,f.content)
       this.sql.exec('UPDATE codes SET sent=?,title=?,about=?,base=? WHERE code=?',now,title,about,base,data.code)
+      this.event(row.id,'sent','',row.request)
       console.log(JSON.stringify({change:'sent',id:row.id,files:files.length}))
       return reply({ok:true,state:'waiting',message:'Received. A draft pull request appears within about an hour. A person checks it before anything reaches the game.'},202)
+    }
+    if(action==='report'){
+      const {row,error}=this.code(data.code,now)
+      if(error)return error
+      const n=this.rows('SELECT n FROM reports WHERE id=?',row.id)[0]?.n??0
+      if(n>=quota.reportsPerCode)return reply({ok:false,error:'limit'},429)
+      this.sql.exec('INSERT OR REPLACE INTO reports VALUES(?,?)',row.id,n+1)
+      this.event(row.id,data.step,data.note,row.request)
+      return reply({ok:true})
     }
     if(action==='status'){
       const {row,error}=this.code(data.code,now)
@@ -144,6 +169,7 @@ export class Changes{
     if(action==='settle'){
       this.sql.exec('UPDATE codes SET pr=?,refused=? WHERE id=?',data.pr||null,data.refused||null,row.id)
       this.sql.exec('DELETE FROM files WHERE id=?',row.id)
+      this.event(row.id,data.pr?'opened':'refused',data.pr?String(data.pr):data.refused,row.request)
       console.log(JSON.stringify({change:data.pr?'opened':'refused',id:row.id,pr:data.pr}))
       return reply({ok:true})
     }
