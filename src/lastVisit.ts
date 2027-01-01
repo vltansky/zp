@@ -24,7 +24,7 @@ export type Visit={
 export const visitKey='zp-last-visit'
 const weathers=['Clear','Overcast','Rain','Storm','Mist']
 const vehicles:readonly Ride[]=['stork','heli','boat','tram','trolley','bus','van']
-export const recentLimit=6
+const recentLimit=6
 
 const text=(value:unknown,limit:number)=>typeof value==='string'&&value.length>0&&value.length<=limit?value:undefined
 

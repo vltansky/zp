@@ -1,3 +1,4 @@
+// Own process: the signed-in member is read once, when playerSave.ts loads.
 import {test} from 'node:test'
 import {deepEqual,equal} from 'node:assert/strict'
 
