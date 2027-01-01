@@ -1,0 +1,12 @@
+{
+ "batch": "pisky-nursery",
+ "date": "2027-01-01",
+ "pick": "survey",
+ "source": "Панорами за східною огорожею дитсадка №285 від 16.08.2016, ракурси та номери у нотатці",
+ "rights": "reference only, not stored in repo",
+ "captured": "2016-08",
+ "note": "docs/places/pisky.md",
+ "items": [
+  {"way":113194782,"fact":"levels","value":2,"note":"Видно два поверхи в глибині двору та на обох крилах. Ворота виходять у двір між крилами."}
+ ]
+}
