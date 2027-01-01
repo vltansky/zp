@@ -15,6 +15,7 @@ import {telemetry} from './telemetry.ts'
 import {season,switchSeason,type Season} from './season.ts'
 import {icon} from './controlIcons.ts'
 import {vipCar} from './carChoice.ts'
+import {poweredBy} from './poweredBy.ts'
 import {driveNote,locked,vipNote,watchVip} from './vipCars.ts'
 import {savedSpawnChoice,saveSpawnChoice,type SpawnChoice} from './spawnChoice.ts'
 import {savedVisit,type Visit} from './lastVisit.ts'
@@ -318,6 +319,7 @@ export function openLobby(tips:()=>void):Lobby{
       b.dataset.short=short
       b.setAttribute('aria-pressed',String((id==='en')===english))
     }
+    tools.insertAdjacentHTML('beforeend',poweredBy)
     const row=element(root,'div','places'+(last?' returning':''))
     const items=panels.map((p,i)=>{
       const item=element(row,'section')
