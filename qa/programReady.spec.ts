@@ -213,3 +213,24 @@ test('a stuck shader does not hide the ones the driver has finished',()=>{
   assert.deepEqual(drawn,many)
   assert.equal(gate.linking,true)
 })
+
+test('a page in use gives one pass only a share of new meshes',()=>{
+  let clock=0
+  const programs:Fake[]=[],drawn:unknown[]=[],scene={}
+  const renderer={info:{programs},renderBufferDirect(_c:unknown,_s:unknown,_g:unknown,material:unknown){clock+=30;drawn.push(material)}}
+  const gate=programReady(renderer as unknown as T.WebGLRenderer,scene as T.Scene,()=>clock)
+  const meshes=Array.from({length:4},()=>({material:{},geometry:{}}))
+  const pass=()=>{gate.frame();for(const m of meshes)renderer.renderBufferDirect(0,scene,m.geometry,m.material)}
+  gate.active=true;gate.share=40
+  pass()
+  assert.equal(drawn.length,2)
+  assert.ok(gate.unmet)
+  pass()
+  assert.equal(drawn.length,6,'the first two draw again and two more join')
+  pass()
+  assert.equal(drawn.length,10)
+  assert.ok(!gate.unmet)
+  gate.share=Infinity
+  pass()
+  assert.equal(drawn.length,14)
+})

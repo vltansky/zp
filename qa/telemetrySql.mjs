@@ -20,6 +20,7 @@ const opens=`sumIf(${rows}*(1+${open('repeats')}),${is('zp_open')})`
 const city=count(`${is('zp_ready')} AND ${slot('zp_ready','stage')}='city'`)
 const played=`sumIf(${rows}*${play('seconds')},${is('zp_play')})`
 const lost=count(`${is('zp_fault')} AND ${fault('issue')}='webgl'`)
+const step=name=>`(${is('zp_stage')} AND ${slot('zp_stage','stage')}='lobby-${name}')`
 // A new room id means the relay itself restarted, not one player's network. Other
 // reconnects get weight 0 below so they cannot skew the recovery time.
 const back=field=>slot('zp_reconnect',field)
@@ -84,6 +85,20 @@ LIMIT 100`},
 ${from(hours,['zp_play'])} AND ${play('fps')} > 0 AND ${play('seconds')} > 0
 GROUP BY device, os
 ORDER BY hours_played DESC
+LIMIT 100`},
+  lobby:{about:'how far people get in the start lobby, and how long they wait for the city after the last button',sql:hours=>`SELECT device, build, sum(w) AS lobbies,
+  sum(w*place) AS picked_place, sum(w*weather) AS picked_weather, sum(if(go_ms>0,w,0)) AS pressed_go, sum(if(go_ms>0 AND ready_ms>0,w,0)) AS reached_city,
+  round(sum(if(go_ms>0 AND ready_ms>go_ms,w*(ready_ms-go_ms),0))/sum(if(go_ms>0 AND ready_ms>0,w,0))/1000,1) AS wait_avg_s,
+  sum(if(go_ms>0 AND ready_ms>go_ms+5000,w,0)) AS waited_over_5s, sum(w*slow) AS press_over_1s
+FROM (SELECT ${open('run')} AS run, ${open('device')} AS device, ${open('build')} AS build, max(${rows}) AS w,
+  max(if(${step('place')},1,0)) AS place, max(if(${step('weather')},1,0)) AS weather,
+  max(if(${step('go')},${open('run_ms')},0)) AS go_ms, max(if(${is('zp_ready')},${open('run_ms')},0)) AS ready_ms,
+  max(if(${step('press-1000')} OR ${step('press-3000')},1,0)) AS slow, max(if(${step('open')},1,0)) AS seen
+${from(hours,['zp_stage','zp_ready'])}
+GROUP BY run, device, build)
+WHERE seen = 1
+GROUP BY device, build
+ORDER BY lobbies DESC
 LIMIT 100`},
   loops:{about:'visitors whose page keeps reloading without reaching the city',sql:hours=>`SELECT ${open('distinct_id')} AS visitor, ${open('device')} AS device, ${open('os')} AS os, ${open('build')} AS build,
   ${opens} AS opens, ${city} AS reached_city, ${count(is('zp_fault'))} AS faults

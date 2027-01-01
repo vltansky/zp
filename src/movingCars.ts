@@ -10,7 +10,7 @@ import {enamels,glassCar} from './trafficGlass.ts'
 import {isVipModel,vipBody,type VipModel} from './vipBodies.ts'
 import {movingModel,markLift,WheelSupport,type Surface,tracks,trafficCarPose,vehiclePose} from './vehiclePose.ts'
 import type {Riders} from './seated.ts'
-import {busFleet} from './busFleet.ts'
+import {busFleetSteps} from './busFleet.ts'
 import {contactBack,trolleyAxles,trolleyLength} from './trolleybusBody.ts'
 import {wireLateral} from './trolleyContact.ts'
 import {tramFleet} from './tramFleet.ts'
@@ -227,7 +227,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
   const lamps=trafficLamps(pool,stage)
   const glass=sharedGlass??new T.MeshStandardMaterial({color:0x303f45,side:T.DoubleSide,transparent:true,depthWrite:false,roughness:.29,metalness:.1})
   const drawCabin=cabin(pool,stage,riders)
-  const drawBus=busFleet(pool,stage,riders,glass,buses,c=>wireLateral(w,c.x,c.z,c.u,c.v,contactBack),w,drawCabin)
+  const drawBus=yield* busFleetSteps(pool,stage,riders,glass,buses,c=>wireLateral(w,c.x,c.z,c.u,c.v,contactBack),w,drawCabin)
   // Keep the model order used by traffic indices, yielding between cars.
   const fleet:ReturnType<typeof trafficModel>[]=[]
   for(const car of [source,...models]){
