@@ -241,7 +241,7 @@ export class Handling{
     if(shoulder&&stopping&&!brake)yawRate+=.064*shoulder.split*pressure*weather
     const used=clamp(Math.abs(yawRate)*speed/capacity,0,1)
     this.load+=(used-this.load)*(1-Math.exp(-dt*9))
-    const loss=(road?road.scrub*used**2*grip*(1-.4*this.slip):0)+2.8*scrub**2+Math.min(3,Math.abs(this.side)*.36)*this.slip
+    const loss=(road?road.scrub*used**2*grip*(1-(this.slideDirection?.75:.4)*this.slip):0)+2.8*scrub**2+Math.min(3,Math.abs(this.side)*.36)*this.slip
     this.speed-=Math.sign(this.speed)*Math.min(Math.abs(this.speed),dt*loss)
 
     const follow=1-Math.exp(-dt*9)

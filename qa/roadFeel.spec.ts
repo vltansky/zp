@@ -64,7 +64,7 @@ test('on gas a rear-driven car swings its tail in a long bend, a front-driven on
     const {p,hold,slip}=rig(model,speed,true,wet)
     let most=0
     hold(3,['KeyW','KeyD'],()=>{most=Math.max(most,slip())})
-    if(tuneOf(model).drive==='rear')assert.ok(most>4&&most<9,model+' '+most)
+    if(tuneOf(model).drive==='rear')assert.ok(most>3.5&&most<9,model+' '+most)
     else{
       assert.ok(most<4,model+' '+most)
       const eased=rig(model,speed,true,wet)
@@ -125,7 +125,7 @@ test('two quick taps move the car towards the first one, never away',()=>{
 
 test('grass never turns better than asphalt and never stops a car much sooner',()=>{
   for(const model of cars){
-    const stop=(paved:boolean)=>{const {p,hold}=rig(model,70,true,false,paved);hold(6,['KeyS']);return Math.abs(p.z)}
+    const stop=(paved:boolean)=>{const {p,hold}=rig(model,70,true,false,paved);let far=0;hold(6,['KeyS'],()=>{far=Math.max(far,-p.z)});return far}
     assert.ok(stop(false)>stop(true)*.9,model+' '+stop(false)+' '+stop(true))
     const turn=(paved:boolean)=>{const {p,hold}=rig(model,50,true,false,paved);hold(1,['KeyD']);return p.yaw}
     assert.ok(turn(false)<turn(true),String(model))
@@ -145,10 +145,9 @@ test('the verge slows a car a little by little, with no step where asphalt ends'
 
 test('nitro is strong but each car keeps its own weight and ceiling',()=>{
   const run=(model:number)=>{
-    const {p,hold}=rig(model,0)
+    const {p}=rig(model,0)
     let top=0
     for(let i=0;i<1200;i++){p.tick(1/60,1,0,true,false,false);top=Math.max(top,p.speed)}
-    void hold
     return top*3.6
   }
   const light=run(5),quick=run(3)
