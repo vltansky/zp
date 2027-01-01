@@ -45,13 +45,14 @@ import {sharedSpawn,spawnSlot,spawnSlots} from './spawnSlots.ts'
 import {playsSolo} from './spawnStreets.ts'
 import {cafeSeats,wireSeats,seatAtPose} from './cafeSeats.ts'
 import {clink} from './clink.ts'
+import {isRally,type Act as RallyAct,type Kind as RallyKind,type Rally,type RallyEvent} from './rally/plan.ts'
 import {sound} from './radio.ts'
 
 type Peer={name:string,pose?:Pose,role?:Role,score?:Score}
 type Event=
-  |Strike|Repair|Fireworks
+  |Strike|Repair|Fireworks|RallyEvent
   |{type:'fireworks-wait',until:number}
-  |{type:'welcome',voiceV2?:boolean,voice?:boolean,city?:number,cities?:true,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,meetups?:true,badges?:true,scores?:true,styles?:true,moderation?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks,release?:string}
+  |{type:'welcome',voiceV2?:boolean,voice?:boolean,city?:number,cities?:true,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,meetups?:true,badges?:true,scores?:true,styles?:true,moderation?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks,rally?:true,rallyNow?:number,rallyState?:Rally,release?:string}
   |{type:'release',script:string}
   |{type:'chat',name:string,text:string,id:number,reportId?:string}
   |{type:'chat-erase',reportId?:string,items:{name:string,text:string}[],names?:string[]}
@@ -108,7 +109,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   let badges=false,passed='',moderated=false
   // Whether this relay shares scores, the last one sent and when to look again.
   let lastTuning=0,styled=false,scored=false,told='',tellAt=0
-  let roomId:string|undefined,fireworks=false
+  let roomId:string|undefined,fireworks=false,rally=false
   let fastRetryAt=0
   let socket:WebSocket|undefined,self='',retry=0,attempt=0,ack=0,request=0,waiting=0
   let budget=sendBudget()
@@ -490,7 +491,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     old?.close()
     tabs?.close()
     tabs=undefined
-    fireworks=false
+    fireworks=rally=false
+    ui.rally?.gone(reconnecting)
     stream=false
     lag.reset()
     self=previous=''
@@ -537,6 +539,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     if(event.type==='release'&&typeof event.script==='string')return void globalThis.dispatchEvent?.(new CustomEvent('zp-release',{detail:{script:event.script,relay:true}}))
     if(event.type==='meetups')return board.receive(event)
     if(event.type==='meetup-no')return board.refused(event)
+    if(isRally(event))return ui.rally?.receive(event)
     if(event.type==='fireworks')return ui.onFireworks?.(event,event.name===self,!!tabs)
     if(event.type==='fireworks-wait')return ui.onFireworksWait?.(event.until)
     if(event.type==='strike')return void damage?.apply(event,event.work==='up')
@@ -565,6 +568,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(typeof event.fireworksNow==='number')ui.onFireworksClock?.(event.fireworksNow)
       if(event.show)receive(event.show)
       if(typeof event.release==='string')globalThis.dispatchEvent?.(new CustomEvent('zp-release',{detail:{script:event.release,relay:true}}))
+      rally=event.rally===true
+      ui.rally?.welcome(rally,event.rallyNow,event.rallyState)
       attempt=0
       roster(peers,event,self)
       badges=event.badges===true
@@ -735,6 +740,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     url.searchParams.set('v',revision)
     url.searchParams.set('damage','2')
     url.searchParams.set('fireworks','1')
+    url.searchParams.set('rally','1')
     url.searchParams.set('stream','1')
     url.searchParams.set('host','1')
     url.searchParams.set('voice','2')
@@ -857,6 +863,12 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         return true
       }
       return false
+    },
+    // An older relay drops a client for a message it does not know, so ask only after its welcome allowed it.
+    rally(kind:RallyKind,act:RallyAct){
+      if(!socket||!rally||!ready(performance.now()))return false
+      post(socket,JSON.stringify({type:'rally-request',kind,act}))
+      return true
     },
     group:actors.group,
     swimmers:actors.swimmers,

@@ -35,6 +35,7 @@ import {multiplayer} from './multiplayer.ts'
 import {FireworkPlay} from './newYear/fireworkPlay.ts'
 import {arenaCentre} from './arenaPlan.ts'
 import {matchActive,matchdayForced} from './matchday/schedule.ts'
+import {cityEvents} from './cityEvents.ts'
 import {galaPreview} from './newYear/showPlan.ts'
 import {changeRequestPanel} from './changeRequestPanel.ts'
 import {gameHost} from './games/host.ts'
@@ -727,10 +728,7 @@ async function start(){
   const visitors=cityDay?(await import('./cityDay/people.ts')).visitors(world,foot):undefined
   ui.onCityJoin=()=>fireworks?.welcome()
   ui.pictureLost=lost
-  ui.onFireworksClock=now=>fireworks?.sync(now)
-  ui.onFireworks=(event,mine,tabs)=>fireworks?.offer(event,mine,tabs)
-  ui.onFireworksWait=until=>fireworks?.wait(until)
-  ui.onFireworksDismiss=()=>fireworks?.dismiss()??false
+  const rally=cityEvents(ui,scene,world,group=>optic.compileAsync(group,sky.quality),{fireworks,session:()=>session,busy:()=>!!games?.running})
   if(pedestrian)session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery,surface,tracks.trace,peerShaders)
   // A change request draws one extra frame on I and copies it before the buffer is discarded.
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})
@@ -748,7 +746,7 @@ async function start(){
   const pin=goalBeacon(scene,world,calm,group=>optic.compileAsync(group,sky.quality))
   const fairThings=new T.Group(),fairPlay=cityDay?new (await import('./cityDay/play.ts')).FairPlay(ui,fairThings,foot,g=>optic.compileAsync(g,sky.quality)):undefined
   const pastimes=new Pastimes(ui,{foot,fair:fairPlay,carAt:(x,z,y)=>traffic.carAt(x,z,.03,undefined,y),still:{world,obstacle:scenery},compile:g=>optic.compileAsync(g,sky.quality),cars:()=>fleet&&garageFleet.choices,
-    party,fireworks:p=>fireworks?.deed(p)??party?.deed(p),traffic:(x,y,z)=>y-world.ground(x,z,y)<2.4&&(traffic.obstacle(x,z,.03,undefined,y)||trams.obstacle(x,z,.03))})
+    party,fireworks:p=>fireworks?.deed(p)??party?.deed(p)??rally.deed(p),traffic:(x,y,z)=>y-world.ground(x,z,y)<2.4&&(traffic.obstacle(x,z,.03,undefined,y)||trams.obstacle(x,z,.03))})
   pastimes.group.add(fairThings)
   scene.add(pastimes.group)
   const hintFair=fairHint(ui,()=>ui.paused||ui.photo.active||games.running||ui.overlook.active||document.body.classList.contains('clean')||!!document.getElementById('loading'))
@@ -1241,6 +1239,7 @@ async function start(){
     district.damage.frame(p)
     newYear?.frame(now*.001,cam.position,district.heads)
     fireworks?.frame(ui.paused,cam.position,dt)
+    rally.frame(ui.paused)
     if(fireworks)celebrate?.(cam.position,ui.paused?0:dt,fireworks.gathering,fireworks.looking,winter||holiday)
     visitors?.(cam,p,ui.paused?0:dt)
     drifts?.frame(cam.position)
@@ -1474,7 +1473,7 @@ async function start(){
   }
   function firstFrame(now:number){try{render(now)}catch(error){failStartup(error)}}
   function nextFrame(){frames<opens?loadingFrame(firstFrame,entered&&frames+1===opens):requestAnimationFrame(render)}
-  if(location.search.includes('qa'))Object.assign(window,{sim:{fireworks,party,budget,replay,birds,fluff,frost,snowTrail,drifts,bounce,local,grass,loose,vessels,tracks,pastimes,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
+  if(location.search.includes('qa'))Object.assign(window,{sim:{fireworks,party,rally,budget,replay,birds,fluff,frost,snowTrail,drifts,bounce,local,grass,loose,vessels,tracks,pastimes,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
   progress(92)
   nextFrame()
 }

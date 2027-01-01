@@ -73,13 +73,14 @@ export function createDesk(stage:Stage){
   function list(who?:string,circuit=false){
     const tasks=circuit?races:missions,book=circuit?racing:progress,story=circuit?cup:campaign
     const sum=tasks.reduce((s,m)=>s+m.pay,0)
+    const city=!who&&!circuit?stage.rally?.():undefined
     const shown=who?tasks.filter(m=>m.who===who):tasks
     const next=who?shown.find(m=>!book.stars(m.id)&&book.unlocked(m.id)):book.next
     page({eyebrow:story.season,title:who??story.title,lead:who?undefined:book.complete?story.done:story.lead,back:circuit?()=>list():()=>dlg.close(),focus:!who&&!circuit?'.lapStart':next?'.next':'li button',
       foot:circuit?[[tr('До завдань'),()=>list()]]:who?[[tr('Усі завдання'),()=>list()]]:[[tr('Цікаві місця'),()=>{dlg.close();stage.finds()}]],
       body:(!who?'<button class="lapStart">'+outline(1)+'<span><b>'+tr('Коло на час')+'</b><small>'+tr('Квартал Миру · 790 м · особистий рекорд')+'</small></span>'+(stage.touch?'›':'<kbd>Shift + J</kbd>')+'</button>':'')+
         (!who&&!circuit?'<button class="lapStart meetStart">'+rings+'<span><b>'+tr('Ніч на Райдузі')+'</b><small>'+tr('Каскад «Райдуга» · дрифт')+'</small></span>›</button>':'')+
-        (!who&&!circuit?'<div class="cabList"><button class="taxiStart"><b>'+tr('Таксі')+'</b><span>'+tr('3 поїздки · чайові　›')+'</span></button><button class="turboStart"><b>'+tr('Турбо Таксі')+'</b><span>'+tr('90 с · серії ×5　›')+'</span></button></div><button class="cup"><b>'+tr('Кубок Запоріжжя')+'</b><span>'+tr('Перегони ·')+' '+racing.total+' / 9 ★　›</span></button>':'')+
+        (!who&&!circuit?'<div class="cabList"><button class="taxiStart"><b>'+tr('Таксі')+'</b><span>'+tr('3 поїздки · чайові　›')+'</span></button><button class="turboStart"><b>'+tr('Турбо Таксі')+'</b><span>'+tr('90 с · серії ×5　›')+'</span></button></div>'+(city?'<button class="cup rallyStart"><b>'+city.title+'</b><span>'+city.note+'</span></button>':'')+'<button class="cup circuit"><b>'+tr('Кубок Запоріжжя')+'</b><span>'+tr('Перегони ·')+' '+racing.total+' / 9 ★　›</span></button>':'')+
         '<div class="jar"><b>'+money(book.money)+'</b><i style="--fill:'+Math.round(book.money/sum*100)+'%"></i><small>'+tr('з')+' '+money(sum)+' · '+book.total+tr(' з ')+tasks.length*3+' ★</small></div>'+
         (book.saved?'':'<p class="help">'+tr('Браузер не зберігає дані цієї сторінки. Успіхи зникнуть, коли її закриєте.')+'</p>')+
         (!who&&!circuit?'<button class="lapStart shopOpen"><span><b>'+tr('Крамниця')+'</b><small>'+tr('Колеса, вудка · у гаманці ')+money(left())+'</small></span></button>':'')+
@@ -98,8 +99,10 @@ export function createDesk(stage:Stage){
     if(cab)cab.onclick=()=>void taxiBrief(cab)
     const fast=dlg.querySelector<HTMLButtonElement>('.turboStart')
     if(fast)fast.onclick=()=>void taxiBrief(fast,turbo)
-    const banner=dlg.querySelector<HTMLButtonElement>('.cup')
+    const banner=dlg.querySelector<HTMLButtonElement>('.circuit')
     if(banner)banner.onclick=()=>list(undefined,true)
+    const call=dlg.querySelector<HTMLButtonElement>('.rallyStart')
+    if(call)call.onclick=()=>{dlg.close();city!.use()}
     for(const b of dlg.querySelectorAll<HTMLButtonElement>('li button[data-id]'))b.onclick=()=>{
       if(b.getAttribute('aria-disabled')!=='true')void brief(tasks.find(m=>m.id===b.dataset.id)!)
     }
@@ -139,6 +142,7 @@ export function createDesk(stage:Stage){
   }
   async function meetStart(){
     if(run||starting)return
+    if(stage.drifting?.())return stage.toast(tr('Спершу завершіть змагання з дрифту'))
     const {meet,game}=await import('./rainbowMeetRun.ts')
     if(!run)start(meet,game)
   }

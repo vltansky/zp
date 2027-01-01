@@ -148,7 +148,7 @@ export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:bool
       ...(ui.atlas.craft?.()??[]).map(m=>({sort:'craft' as const,p:[m.x,m.z] as Point,what:{icon:m.kind==='heli'?'heli':'boat',title:m.kind==='heli'?tr('Гелікоптер'):tr('Човен'),note:tr('можна взяти'),go:lead([m.x,m.z])}}))]
     return [{icon:'flag',title:joint.title,note:tr('Спільний старт о ')+joint.hour,go:()=>joint.open(()=>list())},
       ...happenings().filter(h=>h.id!=='start').map(h=>({icon:h.icon,title:h.title,note:h.note+' · '+(h.id==='match'?matchClock()+' · ':'')+metres(Math.hypot(h.p[0]-p.x,h.p[1]-p.z)),
-        go:()=>{if(h.id==='match'){dlg.close();guide.go('stand','marker')}else lead(h.p)()}})),
+        go:()=>{if(h.id==='rally'){dlg.close();ui.atlas.rally?.()?.open()}else if(h.id==='match'){dlg.close();guide.go('stand','marker')}else lead(h.p)()}})),
       ...around(things,[p.x,p.z]).map(({what,d})=>({...what,note:what.note+' · '+metres(d)}))]
   }
   function list(from?:string){
@@ -238,7 +238,10 @@ export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:bool
   }
   function happenings():Happening[]{
     const group=crowd((ui.atlas.people?.()??[]).filter(m=>!m.away),[p.x,p.z])
-    return [...timed().filter(h=>soon(h,Date.now())),...(group?[{id:'crowd' as const,icon:'people',short:'',title:tr('Гравці разом: ')+group.count,note:tr('Гурт гравців'),p:group.p,near:60}]:[])]
+    // Everyone in the city is called to it, so it leads the list. A member has the card already.
+    const call=ui.atlas.rally?.()
+    return [...(call?.mark&&!call.joined?[{id:'rally' as const,icon:'people',short:'',title:call.title,note:tr('Подія для всього міста'),p:call.mark,near:60}]:[]),
+      ...timed().filter(h=>soon(h,Date.now())),...(group?[{id:'crowd' as const,icon:'people',short:'',title:tr('Гравці разом: ')+group.count,note:tr('Гурт гравців'),p:group.p,near:60}]:[])]
   }
   let marks:{at:number;list:Happening[]}={at:0,list:[]}
   ui.atlas.events=()=>{
@@ -252,7 +255,7 @@ export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:bool
     join(){guide.go('stand','notice')},
     root:document.getElementById('news')??root,touch:ui.touch,here:()=>[p.x,p.z],list:happenings,timed,
     say:text=>{said.textContent=text},
-    lead(h){ui.atlas.goal=h.p;ui.atlas.render();ui.toast(tr('Дорога на мапі'))},
+    lead(h){if(h.id==='rally'){ui.atlas.rally?.()?.open();return}ui.atlas.goal=h.p;ui.atlas.render();ui.toast(tr('Дорога на мапі'))},
     open(h){if(h.id==='start')joint.open();else return false;return true}
   })
   // Built anew only when a visit or a photograph changes something.

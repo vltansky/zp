@@ -1,9 +1,9 @@
 import {sound} from '../radio.ts'
 
-// Knocks of things thrown and kicked. Shaped noise and a falling tone,
+// Knocks of things thrown and kicked. Shaped noise and a sliding tone,
 // synthesized like clink.ts.
 let noise:AudioBuffer|undefined
-export type Knock='snow'|'metal'|'throw'|'kick'|'bounce'|'rim'|'net'|'wood'|'rug'
+export type Knock='snow'|'metal'|'throw'|'kick'|'bounce'|'rim'|'net'|'wood'|'rug'|'checkpoint'
 const kinds:Record<Knock,{band:number;q:number;time:number;level:number;tone?:[number,number,number]}>={
   snow:{band:900,q:.6,time:.13,level:.3},
   metal:{band:1400,q:1.3,time:.16,level:.22,tone:[210,120,.2]},
@@ -13,6 +13,7 @@ const kinds:Record<Knock,{band:number;q:number;time:number;level:number;tone?:[n
   rim:{band:2300,q:4,time:.3,level:.1,tone:[610,590,.09]},
   net:{band:3100,q:.7,time:.28,level:.09},
   wood:{band:1900,q:2,time:.05,level:.3,tone:[760,520,.08]},
+  checkpoint:{band:2600,q:2,time:.22,level:.02,tone:[880,1320,.16]},
   rug:{band:330,q:.7,time:.17,level:.6,tone:[92,48,.3]}
 }
 export function knock(kind:Knock,audio:AudioContext|undefined,distance=0,power=1){

@@ -131,6 +131,12 @@ export function missionMeter(send:Send){
   }
 }
 
+// A gathering of the city, src/rally. The player's own steps and their result.
+function rallyMeter(send:Send){
+  return (what:{kind:string,step:string,detail:string},size:{people:number,mine:number,rank:number,lead:number,seconds:number})=>
+    send('zp_rally',{...what,...size})
+}
+
 // Shared across the street-to-city handoff. Callers sample only player-controlled
 // physics, excluding passengers, respawns and camera movement.
 export function movementMeter(send:Send){
@@ -582,7 +588,7 @@ function connect(){
     perf:(data:Record<string,string|number>)=>send('zp_perf',{gpu:gpu(),...data}),
     onFlush:(fn:()=>void)=>{flushes.push(fn)},
     lag,ping:check,pong,connection,
-    loading:stage,street:loading.street,boot:loading.boot,holding:loading.holding,navigating:loading.navigating,used:usage.used,mission:missionMeter(send),
+    loading:stage,street:loading.street,boot:loading.boot,holding:loading.holding,navigating:loading.navigating,used:usage.used,mission:missionMeter(send),rally:rallyMeter(send),
     killed:(stage:string,seconds:number,sure:boolean,low:boolean)=>send('zp_killed',{stage,seconds,sure:Number(sure),graphics:low?'low':'normal'}),
     ready(began=0){
       const now=performance.now(),times=loading.steps(now)

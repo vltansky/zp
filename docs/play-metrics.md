@@ -133,6 +133,7 @@ const key = async id => [...new Uint8Array(await crypto.subtle.digest('SHA-256',
 | `zp_join_failed` | 8 `reason` | 4 `code` |
 | `zp_disconnect` | 8 `reason` | 4 `code`, 5 `connected_ms` |
 | `zp_mission` | 8 `id`, 9 `outcome` | 4 `stars`, 5 `seconds` |
+| `zp_rally` | 8 `kind`, 9 `step`, 10 `detail` | 4 `people`, 5 `mine`, 6 `rank`, 7 `lead`, 8 `seconds` |
 | `zp_photo_share` | 8 `action`, 9 `format`, 10 `surface`, 11 `link` | — |
 | `zp_idle` | 8 `action` | — |
 | `zp_chat_confirmed` | — | 4 `sequence` |

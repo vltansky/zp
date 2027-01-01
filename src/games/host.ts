@@ -30,6 +30,7 @@ interface Panel{
   audio?:AudioContext
   touch:boolean
   operator?:Operator
+  rally?:{readonly live:boolean;readonly taking:boolean;readonly checkpoints:ReturnType<NonNullable<Stage['rally']>>}
   openGames?:()=>void
   talk?:{readonly offer:string|undefined;use():void}
   toast(text:string):void
@@ -69,6 +70,8 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     toast:text=>ui.toast(text),
     audio:()=>ui.audio,
     finds:()=>ui.openFinds?.(),
+    rally:()=>ui.rally?.checkpoints,
+    drifting:()=>!!ui.rally?.taking,
     guide(pos,path){
       if(!path){ui.atlas.goal=undefined;return}
       const end=path.at(-1)!
@@ -128,7 +131,8 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
   stage.root.append(invitation)
   const invite=()=>{
     const p=ui.player,idle=!desk?.running&&p.drive&&!p.ride&&Math.abs(p.speed)<=8
-    offer=idle?offers.find(o=>Math.hypot(p.x-o.p[0],p.z-o.p[1])<=o.reach):undefined
+    // The city's own drift on this square goes first.
+    offer=idle?offers.find(o=>!(o.quick==='meet'&&ui.rally?.live)&&Math.hypot(p.x-o.p[0],p.z-o.p[1])<=o.reach):undefined
     invitation.hidden=!offer
     const text=offer?offer.text+(ui.touch?'':' · Shift + J'):''
     if(offer&&invitation.textContent!==text)invitation.textContent=text

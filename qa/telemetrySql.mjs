@@ -14,7 +14,7 @@ const is=event=>`index1='${event}'`
 const from=(hours,names)=>`FROM ${dataset}
 WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR AND ${slot('zp_open','traffic')}='player'
   AND index1 IN (${names.map(name=>`'${name}'`).join(',')})`
-const open=field=>slot('zp_open',field),play=field=>slot('zp_play',field),perf=field=>slot('zp_perf',field),fault=field=>slot('zp_fault',field)
+const open=field=>slot('zp_open',field),play=field=>slot('zp_play',field),perf=field=>slot('zp_perf',field),fault=field=>slot('zp_fault',field),rally=field=>slot('zp_rally',field)
 // Loads held back in a reload loop arrive as a number on the next open.
 const opens=`sumIf(${rows}*(1+${open('repeats')}),${is('zp_open')})`
 const city=count(is('zp_ready'))
@@ -529,6 +529,13 @@ ${from(hours,['zp_match'])} AND ${slot('zp_match','forced')} != 'yes'
 GROUP BY kickoff, came, stand, flag, whistle, device
 ORDER BY kickoff DESC
 LIMIT 5000`},
+  rallies:{about:'events of the whole city: invitations seen, answers and results, by kind and step',sql:hours=>`SELECT ${rally('kind')} AS kind, ${rally('step')} AS step, ${rally('detail')} AS detail,
+  SUM(${rows}) AS events, count(DISTINCT ${rally('distinct_id')}) AS visitors,
+  ${weighed(rally('people'))} AS people_median, ${weighed(rally('mine'))} AS mine_median, ${weighed(rally('rank'))} AS rank_median, ${weighed(rally('lead'))} AS lead_median
+${from(hours,['zp_rally'])}
+GROUP BY kind, step, detail
+ORDER BY kind, events DESC
+LIMIT 100`},
   volume:{about:'points written per event, to compare with the plan limits',sql:hours=>`SELECT index1 AS event, SUM(${rows}) AS points
 FROM ${dataset}
 WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR

@@ -15,6 +15,7 @@ const styleTargets=new Map([
   ['src/styles/loading.css',new Set(['arrival','launchGate','welcome'])],
   ['src/styles/overlook.css',new Set(['arrival','arrivalSetup','welcome'])],
   ['src/styles/fireworks.css',new Set(['cityRound','arrival','mobile'])],
+  ['src/styles/rally.css',new Set(['cityRound','arrival','mobile'])],
 ])
 // Common JS, Playwright and English words match dozens of unrelated scripts as
 // bare tokens (page.screenshot, page.route, import.meta.main, "still", etc.).

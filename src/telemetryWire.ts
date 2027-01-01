@@ -46,6 +46,7 @@ export const events={
   zp_join_failed:{blobs:['reason'],doubles:['code']},
   zp_disconnect:{blobs:['reason'],doubles:['code','connected_ms']},
   zp_mission:{blobs:['id','outcome'],doubles:['stars','seconds']},
+  zp_rally:{blobs:['kind','step','detail'],doubles:['people','mine','rank','lead','seconds']},
   zp_photo_share:{blobs:['action','format','surface','link']},
   zp_idle:{blobs:['action']},
   zp_voice:{blobs:['entry','failure'],doubles:['checkpoint','seconds','near_s','shown','hint','listening','attempt','granted','ready',

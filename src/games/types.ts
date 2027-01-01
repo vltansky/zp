@@ -35,6 +35,10 @@ export interface Stage{
   audio?:()=>AudioContext|undefined
   // The diary of places found by visiting and by camera, src/discover.
   finds:()=>void
+  // The checkpoints the whole shared city can race for, src/rally. Undefined without such a city.
+  rally?:()=>{title:string,note:string,use:()=>void}|undefined
+  // The player is in the city's drift contest on the square of the drift mission.
+  drifting?:()=>boolean
   // The dashed line on the minimap and the arrow chip. Nothing clears it.
   guide:(pos:Point,path?:Point[])=>void
   // The first call remembers the player's own hour and weather.
