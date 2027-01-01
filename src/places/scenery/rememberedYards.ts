@@ -49,6 +49,12 @@ export function rememberedYards(city:City){
   city=withIntradeParking(withCharivnaParking(withSkelnaParking(practiceCourse(city))))
   if(city.roads.some(r=>r.id===132637283)&&!city.roads.some(r=>r.id===avramenkaWalk.id))
     city={...city,roads:[...city.roads,avramenkaWalk]}
+  // #892. Yard edges estimated from the 2017 archive, not the building
+  // polygon itself. Leave the walk west of the yard and the east drive clear.
+  const lily=city.buildings.find(b=>b.id===450219198&&b.type==='kindergarten')
+  if(lily&&!city.campuses?.some(c=>c.id==='lileia244'||c.type==='kindergarten'&&lily.name&&c.name===lily.name))
+    city={...city,campuses:[...city.campuses??[],{id:'lileia244',type:'kindergarten',name:lily.name,
+      p:[[7555,1470],[7650,1457],[7660,1525],[7641,1553],[7573,1563],[7567,1509]]}]}
   const additions:MapDetail[]=[]
   // The August 2016 panoramas on 12 Квітня replace the recalled railing by
   // 173 with low concrete walls on both sides of the yard drive, issue #192.

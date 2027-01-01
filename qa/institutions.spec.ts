@@ -208,11 +208,29 @@ test('typical storeys apply only without OSM levels or a use/depth rule', () => 
   assert.equal(buildingStyle(tagged).levels,tagged.levels)
 })
 
+test('kindergarten 244 has its own yard, an open eastern gate and a clear western approach',()=>{
+  const site=institutions.get(byId.get(450219198)!)!
+  assert.equal(site.number,244)
+  assert.equal(site.campus?.id,'lileia244')
+  assert.ok(site.main&&site.kind==='kindergarten')
+  assert.equal(world.city.campuses!.filter(c=>c.id===site.campus!.id).length,1)
+  for(const c of city.campuses!)assert.ok(world.city.campuses!.includes(c))
+  const yard=site.campus!.p
+  assert.ok(inside(7616,1510,yard)&&!inside(7520,1534,yard))
+  assert.ok(!world.wall(7507,1512,.32))
+  assert.ok(!world.wall(7546,1516,.32))
+  assert.ok(world.wall(7567,1509,.32))
+  const {door:[x,z],normal:[u,v]}=site.front!
+  assert.ok(u>.98)
+  for(let d=.5;d<=13;d+=.25)
+    for(const side of [-1,0,1])assert.ok(!world.wall(x+d*u-side*v,z+d*v+side*u,.32),String(d))
+})
+
 test('campus fences follow the boundary, avoid walls and roads, and leave a gate', () => {
   const {fences,walks}=world.campus
   assert.ok(fences.length>300)
   assert.equal(new Set(fences.map(f=>f.id)).size,fences.length)
-  const rings=new Map(city.campuses!.map(c=>[c.id,c.p]))
+  const rings=new Map(world.city.campuses!.map(c=>[c.id,c.p]))
   const drives=world.city.roads.filter(r=>!['footway','pedestrian','path','cycleway','steps','track','bridleway','tram','rail'].includes(r.type))
     // Bounds of everything nearer than the limit below, a metre wider.
     .map(r=>{
