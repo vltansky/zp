@@ -255,7 +255,7 @@ export function buildingStyle(building:Building){
   const publicHall=school||!!civic&&!street&&!/гуртожит/iu.test(building.name??'')&&(!!institutionKind(building)||levels<5)||heritage?.[4]==='civic'||publicUses.has(type)||id===60905925||type==='yes'&&!!building.name&&
     /^(автовокзал|автостанція|річковий вокзал|музей|театр|кінотеатр|палац|бібліотека)(?: |$)/iu.test(building.name)
   const flat=stall||hall||!profile&&!heritage&&!seen&&!centres.has(id)&&levels<5&&parapet(building)
-  const domesticBalconies=!small&&!publicHall&&!stall&&(!heritage||heritage[4]==='block')&&!(type==='yes'&&factoryWings.has(id))
+  const domesticBalconies=!small&&!publicHall&&!stall&&(!heritage||heritage[4]==='block')&&!factoryWings.get(type)?.has(id)
   return {domesticBalconies,mass,flat,type,heritage,publicHall,market,stall,hall,profile,small,compact,survey,brick,estimated,levels,steel,rise,tiled,tint,block}
 }
 
