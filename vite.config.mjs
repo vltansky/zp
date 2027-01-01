@@ -21,6 +21,7 @@ import {assetCache} from './assetCache.mjs'
 import {retainRelease} from './retainRelease.mjs'
 import {faultMap} from './faultMap.mjs'
 import {shaderComments} from './shaderComments.mjs'
+import {banner} from './ownership.mjs'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
@@ -180,9 +181,9 @@ let maps
 export default {
   base: '/zp/',
   // Keep the web and worker chunks on the same Safari floor as the standalone build.
-  build: { target: browserTarget, reportCompressedSize: false, sourcemap: 'hidden' },
+  build: { target: browserTarget, reportCompressedSize: false, sourcemap: 'hidden', rolldownOptions: {output: {postBanner: banner}} },
   assetsInclude: ['**/*.glb','**/*.hdr'],
-  worker: { plugins: () => [packedModels, workerTextures, shaderComments] },
+  worker: { rolldownOptions: {output: {postBanner: banner}}, plugins: () => [packedModels, workerTextures, shaderComments] },
   plugins: [faultMap(), gameCode, wixAccount(), changelog, accountPage(), appLoginPage(), assetCache, retainRelease, shaderComments, streetTextures, packedModels, {
     name: 'city-survey',
     async buildStart() {

@@ -88,6 +88,7 @@
 | `cityPayload.mjs` | Упаковка карты |
 | `districtPayload.mjs`, `districtBuildings.mjs`, `districtGeometry.mjs` | Карта по районам: что грузить сразу, а что рядом с игроком |
 | `indexedPayload.mjs` | Повторы в JSON хранятся один раз |
+| `ownership.mjs` | Автор, лицензия и адрес кода в начале каждого собранного скрипта |
 | `payloadCache.mjs` | Готовая упакованная карта между сборками, пока не изменились данные и код мира |
 | `homeSurvey.mjs` | Контуры крыш, которых нет в OSM, и оценочные заборы |
 | `openingCity.mjs` | Срез карты для стартовой улицы |
