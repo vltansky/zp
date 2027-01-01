@@ -680,11 +680,12 @@ test('the Android app is told apart, its first start counts once and downloads n
   }
   // Advance the simulated phone clock independently of the test runner.
   let now=Date.UTC(2026,0,1)
-  function open(referrer:string,localStorage:unknown,sessionStorage:unknown=store(),search='',click?:object,standalone=false){
+  function open(referrer:string,localStorage:unknown,sessionStorage:unknown=store(),search='',click?:object,standalone=false,runMs=1){
     const events:string[]=[]
     const document=Object.assign(new EventTarget(),{querySelector:()=>null,referrer})
     runInNewContext(source,{window:new EventTarget(),location:new URL('https://www.vltansky.com/zp/'+search),document,navigator:{},
-      Date:{now:()=>now},matchMedia:()=>({matches:standalone}),localStorage,sessionStorage,URL,URLSearchParams,crypto,performance,fetch:async(_:string,{body}:{body:string})=>events.push(body)})
+      Date:{now:()=>now},performance:{now:()=>runMs},
+      matchMedia:()=>({matches:standalone}),localStorage,sessionStorage,URL,URLSearchParams,crypto,fetch:async(_:string,{body}:{body:string})=>events.push(body)})
     if(click)document.dispatchEvent(Object.defineProperty(new Event('click'),'target',{value:click}))
     return events.map(body=>JSON.parse(body)).map(({event,properties:p})=>[event,p.app,...p.from?[p.from]:[]])
   }
@@ -699,6 +700,9 @@ test('the Android app is told apart, its first start counts once and downloads n
   open('',quick)
   now+=30_000
   assert.deepEqual(open(app,quick),[['zp_app_first_start','android']])
+  // Page uptime starts over on reload. At ten seconds delivery releases
+  // the opening even if the previous page was seen less than a minute ago.
+  assert.deepEqual(open(app,quick,store(),'',undefined,false,10_000),[['zp_open','android']])
   // A game installed from the site is not the app. The app itself is standalone too.
   assert.deepEqual(open('',store(),store(),'',undefined,true),[['zp_open','standalone']])
   assert.equal(open(app,store(),store(),'',undefined,true)[0][1],'android')
