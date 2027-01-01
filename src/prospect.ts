@@ -1,3 +1,4 @@
+import {yuvileinyiFloors} from './profiles.ts'
 import {metalurhivPlaster} from './metalurhivPlaster.ts'
 import {dkFront,dkRear,dkPosters} from './dkPalace.ts'
 import {sideSteps,stepBase} from './dkCourt.ts'
@@ -207,30 +208,20 @@ function factory(f:Face,y:number,top:number,tall:boolean,lod:Lod){
 
 // The five white slab edges sit behind paired brick piers. The dark
 // infill represents the earlier occupied building before glazing was lost.
-function institute(f:Face,y:number,top:number,lod:Lod){
-  const m=f.length/2,n=Math.max(1,Math.round(f.length/10)),w=f.length/n
-  const rise=(top-y-.74)/5
+// Соборний, 111. Continuous dark spandrels with slender aluminium mullions.
+// Only the street elevation is visible in 2016. Keep the short returns solid.
+function yuvileinyi(f:Face,y:number,top:number,lod:Lod){
   if(f.length<6)return
-  for(let j=0;j<5;j++){
+  const m=f.length/2,n=Math.round(f.length/6),w=f.length/n
+  const rise=(top-y-.74)/yuvileinyiFloors
+  for(let j=0;j<yuvileinyiFloors;j++){
     const h=y+rise*j
-    f.box(m,h,f.length,.91,.28,.32,0xe7e1d5)
-    for(let i=0;i<n;i++){
-      const x=(i+.5)*w
-      f.pane(x,h+.91,w-.1,rise-.91,.06,(i+3*j)%12,0x525763)
-      if(lod<2)for(const d of [-.25,0,.25])f.box(x+d*w,h+.91,.085,rise-.91,.18,.21,iron)
-    }
+    f.panel(m,h,f.length,rise*.44,.03,j?0x252d37:0xc7b69e)
+    for(let i=0;i<n;i++)f.pane((i+.5)*w,h+rise*.44,w-.05,rise*.56,.06,(i+3*j)%12,0x68747b)
   }
-  f.box(m,top-.74,2*m,.75,.29,.35,cream,true)
-  for(let i=0;i<=n;i++){
-    const x=i*w
-    for(const side of [-1,1]){
-      if(!i&&side<0||i===n&&side>0)continue
-      const u=x+side*w*.161,h=top-y+1.4
-      f.box(u,y-.91,w*.172,h,.83,.92,0x964e3c,true)
-      if(lod<2)f.panel(u,y-.9,w*.17,h,.84,0xc08268,f.batches.brick,3)
-      f.box(u,top+.48,w*.18,.12,.89,.98,0x65443c,true)
-    }
-  }
+  f.panel(m,top-.74,f.length,.75,.08,cream)
+  if(lod<2)for(let i=1;i<n*4;i++)f.panel(i*w/4,y,.095,top-y-.74,.1,0xb5afa5)
+  for(const x of [.22,f.length-.22])f.panel(x,y-.91,.44,top-y+.91,.12,cream)
 }
 
 const civic=new Set([162939762,163553722,52501586,5390583,5390584,162939761])
@@ -257,7 +248,7 @@ export function prospectBuilding(b:Batches,building:Building,ring:Point[],bottom
       else if(a===building.p[3])dkRear(f,y,top,lod)
       else dkPosters(f,y,top,lod)
     }else if(id===5390583)registry(f,y,top)
-    else if(id===5390584)institute(f,y,top,lod)
+    else if(id===5390584)yuvileinyi(f,y,top,lod)
     else factory(f,y,top,id===162939762,lod)
   }
   return true

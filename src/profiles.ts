@@ -14,6 +14,7 @@ export const quarterColors = new Map<number,number>([
 ])
 
 export const HOME=138150860
+export const yuvileinyiFloors=9 // Соборний, 111, docs/places/sobornyi-111.md
 export const profiles = new Map<number, [number,number,number]>([
   ...baburkaPavilionProfiles,
   [283632961,[1,23.4,0xfff1db]], // Sanctuary: include the crosses in flight clearance.
@@ -35,7 +36,7 @@ export const profiles = new Map<number, [number,number,number]>([
   [9298377,[6,3.54,0xe5ddd0]], [9298378,[4,3.54,0xcac2b4]],
   [163553722,[7,3.74,0xedd2a7]], [164367166,[4,3.52,0xce976f]],
   [52501586,[3,4.62,0xc8bca3]], [5390583,[2,4.68,0xe6e1d5]],
-  [5390584,[5,3.38,0xd2c7b3]], [162939761,[4,3.91,0xc6b79f]], [162939762,[6,4.42,0xc1b9a7]],
+  [5390584,[yuvileinyiFloors,3.38,0xd2c7b3]], [162939761,[4,3.91,0xc6b79f]], [162939762,[6,4.42,0xc1b9a7]],
   [312042813,[3,4.75,0xd0aa74]], [163553678,[3,3.66,0xbc8b69]], [163559988,[3,3.73,0xc4d8d5]],
   [113560155,[2,4.12,0x735447]],
   [clinic7,[2,3.35,0xe5d8b8]],
