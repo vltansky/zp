@@ -7,7 +7,7 @@ import {telemetry} from './telemetry.ts'
 import {mergeProgress,readProgress,storeProgress,type AccountProgress} from './accountProgress.ts'
 import {avatarKey} from './accountAvatar.ts'
 import {seedProfile,type Defaults} from './googleProfile.ts'
-import {pauseSync,startSync,pendingKeys} from './accountSync.ts'
+import {pauseSync,RefusedSave,startSync,pendingKeys} from './accountSync.ts'
 import {nickname} from './playerProfile.ts'
 import {flushPlayerStats} from './playerStats.ts'
 import {showCard} from './accountCard.ts'
@@ -36,8 +36,9 @@ export async function request<T>(endpoint:string,options?:RequestInit):Promise<T
   // Cookies are shared across tabs. Bind requests to the account shown in this tab.
   if(saveScope&&!headers.has('X-ZP-Member'))headers.set('X-ZP-Member',saveScope)
   const res=await fetch(accountPath+endpoint,{...options,headers})
-  const body=await res.json()
-  if(!res.ok)throw new Error(body.error)
+  // A busy site may answer with a page of HTML.
+  const body=await res.json().catch(error=>{if(res.ok)throw error})
+  if(!res.ok)throw new RefusedSave(res.status,body?.error??'HTTP '+res.status)
   return body as T
 }
 
@@ -115,10 +116,14 @@ function switchAccount(member:string,state:SessionProfile,restore=false){
 
 export async function resume(read:()=>AccountProfile,state:string|null,onReady?:(message:string)=>void){
   flush=startSync(change=>request('/save',{
-    method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify(change),
+    method:'POST',keepalive:true,signal:AbortSignal.timeout(20000),
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(change),
   }),error=>{
     console.error('Wix account save:',error)
-    const message=tr('Не вдалося синхронізувати прогрес.')
+    // The status tells an expired sign-in from a busy site.
+    telemetry?.fault('wix_save',error instanceof RefusedSave?error.status:error)
+    const message=tr(error instanceof RefusedSave&&error.status===401?'Вхід завершився. Увійдіть знову, щоб зберігати прогрес у хмарі.'
+      :'Хмара не відповідає. Прогрес збережено на цьому пристрої.')
     if(dialog?.open)dialog.querySelector('[data-note]')?.replaceChildren(message)
     else onReady?.(message)
   })

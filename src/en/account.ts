@@ -86,6 +86,8 @@ export default {
   'Немає нових фото для копіювання.':'No new photos to back up.',
   'Деякі фото не скопійовано. Спробуйте ще раз.':'Some photos could not be backed up. Try again.',
   'Не вдалося синхронізувати прогрес.':'Could not sync progress.',
+  'Хмара не відповідає. Прогрес збережено на цьому пристрої.':'The cloud is not responding. Your progress is saved on this device.',
+  'Вхід завершився. Увійдіть знову, щоб зберігати прогрес у хмарі.':'You have been signed out. Sign in again to save progress to the cloud.',
   'Не вдалося увійти через Wix.':'Could not sign in with Wix.',
   'Не вдалося вийти з облікового запису.':'Could not sign out.',
   'Не вдалося завантажити фото.':'Could not download the photo.',
