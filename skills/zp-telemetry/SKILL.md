@@ -34,6 +34,11 @@ description: Read ZP player statistics, funnels, faults and FPS from Cloudflare 
 
 Успешный POST /t (204) подтверждает приём пакета. Отдельно проверьте свежие строки SQL по времени и типу события. Пакет может содержать несколько точек. При изменении контракта сначала обновите [Worker](../../relay/README.md), затем клиент.
 
-1. Для `volume` укажите фактические границы данных в UTC через `min(timestamp)` и `max(timestamp)`. Сравнивайте полные часы или дни. При короткой истории пометьте экстраполяцию как предварительную.
+1. Проверьте распределение по часам UTC. Одиночная проба до запуска может вдвое занизить средний темп. Для короткой истории замените оба 3600 на 600 и сравните полные десятиминутные интервалы. Проверьте паузы между строками и пометьте прогноз как предварительный.
+
+   ```bash
+   node qa/telemetrySql.mjs sql "SELECT intDiv(toUInt32(timestamp),3600)*3600 AS bucket, min(timestamp) AS first_seen, max(timestamp) AS last_seen, SUM(_sample_interval) AS points FROM zp_events WHERE timestamp > NOW() - INTERVAL '24' HOUR GROUP BY bucket ORDER BY bucket DESC"
+   ```
+
 2. В Cloudflare проверьте подписку и расход за расчётный период по всем наборам аккаунта. Сверьте [условия Analytics Engine](https://developers.cloudflare.com/analytics/analytics-engine/pricing/). Записи, SQL-запросы и вызовы Worker учитываются отдельно. `volume` оценивает только записи ZP.
 3. При отказе Billing API укажите, что удалось проверить. Косвенные признаки — `default_usage_model` и лимиты D1 из GET /accounts/{id}/entitlements в сравнении с [таблицей Cloudflare](https://developers.cloudflare.com/d1/platform/limits/). По ним нельзя определить остаток. Не меняйте подписку без явного разрешения на конкретную покупку.
