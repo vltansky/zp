@@ -17,7 +17,7 @@ export function smoke(fires:readonly (readonly number[])[]){
     vertexShader:`attribute vec4 fire;uniform float windTime;uniform vec2 wind;varying vec2 st;varying float fade;
       void main(){
         float seed=fract(fire.x*.713+fire.z*.137),t=fract(fire.w+windTime*.085+seed),a=6.283*fract(fire.w*7.3+seed);
-        vec3 p=fire.xyz+vec3(wind.x,0.,wind.y)*t*t*7.+vec3(sin(a+t*3.)*.35*t,3.9*t,cos(a+t*2.)*.35*t);
+        vec3 p=fire.xyz+vec3(wind.x,0.,wind.y)*t*t*3.2+vec3(sin(a+t*3.)*.35*t,3.9*t,cos(a+t*2.)*.35*t);
         vec4 v=viewMatrix*vec4(p,1.);
         float s=.35+2.7*t,c=cos(a),n=sin(a);
         v.xy+=mat2(c,-n,n,c)*position.xy*s;
@@ -29,7 +29,7 @@ export function smoke(fires:readonly (readonly number[])[]){
         float r=dot(st,st);
         if(r>1.)discard;
         float puff=(1.-r)*(1.-r)*(.8+.2*sin(st.x*7.)*sin(st.y*6.));
-        gl_FragColor=vec4(vec3(.62,.65,.69),puff*fade*.42);
+        gl_FragColor=vec4(vec3(.62,.65,.69),puff*fade*.55);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`})

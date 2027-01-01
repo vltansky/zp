@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {asked} from '../src/cityDay/mode.ts'
-import {cafes,fairBarriers,gates,length,openRoads,spot,stalls,stands,type Side} from '../src/cityDay/plan.ts'
+import {cafes,fairBarriers,gates,grills,lanes,length,openRoads,spot,stalls,stands,type Side} from '../src/cityDay/plan.ts'
 import {distance,nearest} from '../src/geography.ts'
 import {pickSeason} from '../src/season.ts'
 import {lanesFor} from '../src/trafficLanes.ts'
@@ -61,4 +61,5 @@ test('the middle of both carriageways stays walkable past the barriers',()=>{
     assert.ok(free,side+' is blocked at '+s)
   }
   assert.equal(gates.length,12)
+  for(const g of grills)for(const [out] of lanes)assert.ok(Math.abs(g.out-out)>.45,'visitors walk through the grill at '+g.s)
 })

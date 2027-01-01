@@ -51,8 +51,13 @@ export const stalls:readonly Stall[]=[
 
 /** Big beer-garden tents with peaked roofs, tables on the road in front. */
 export const cafes=Array.from({length:9},(_,i)=>({s:22+i*8.4,out:4.4,size:6.6,tints:i%3===2?[green,green]:i%3?[yellow,yellow]:[yellow,0x2f7fc0]}))
-export const grills=[...cafes.filter((_,i)=>i%2===0).map(c=>({side:'river' as Side,s:c.s+4.2,out:1.5})),
+export const grills=[...cafes.filter((_,i)=>i%2===0).map(c=>({side:'river' as Side,s:c.s+4.2,out:.85})),
   {side:'park' as Side,s:209,out:2.6},{side:'river' as Side,s:293,out:2.4},{side:'river' as Side,s:320,out:2.4}]
+
+/** Lanes across the free part of the road: distance from its middle and
+ * direction. Everybody in a lane walks at the same pace, so nobody has to be
+ * avoided. */
+export const lanes:readonly (readonly [out:number,dir:1|-1])[]=[[-2.9,1],[-2.1,1],[-1.3,-1],[-.5,-1],[.35,1]]
 
 export type Stand={kind:'stage'|'harvest'|'hut'|'round';s:number;out:number;half:number;depth:number}
 /** Stands of the districts, all with their backs to the river. */

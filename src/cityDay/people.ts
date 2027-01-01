@@ -3,7 +3,7 @@ import type {World} from '../geography.ts'
 import {random} from '../geography.ts'
 import {pedestrianLimit,type FootTraffic,type Person} from '../footTraffic.ts'
 import {castSeed,customer} from '../games/customers.ts'
-import {cafes,counter,grills,length,spot,stalls,stands,type Side} from './plan.ts'
+import {cafes,counter,grills,lanes,length,spot,stalls,stands,type Side} from './plan.ts'
 import {throngRoom} from './mode.ts'
 
 // The visitors. The nearest are drawn with faces like any passer-by, the rest
@@ -11,9 +11,6 @@ import {throngRoom} from './mode.ts'
 // players: everyone sees a crowd of their own.
 type Stroller={person:Person;side:Side;s:number;out:number;dir:1|-1}
 const pace=.85,from=14
-/** Lanes across the free part of the road. Everybody in a lane walks at the
- * same pace, so nobody has to be avoided. */
-const lanes:readonly (readonly [out:number,dir:1|-1])[]=[[-2.9,1],[-2,1],[-1.05,-1],[-.15,-1],[.7,1]]
 
 export function visitors(w:World,foot:FootTraffic){
   const r=random(1770),all:Person[]=[],strollers:Stroller[]=[]
