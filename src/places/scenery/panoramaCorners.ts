@@ -1,3 +1,4 @@
+import {maharFrontage} from './maharPlan.ts'
 import type {MapDetail} from '../../mapDetail.ts'
 import {streetFridges} from '../../fridgePlan.ts'
 import type {Area,Building,City,Point} from '../../types.ts'
@@ -74,8 +75,11 @@ export function withPanoramaCorners(city:City):City{
     details.push({id:'hospital/sobornyi-70',kind:'fence',fenceType:'metal_bars',
       height:1.14,plinth:.85,estimated:true,p:[rail(-.8),rail(length+.4)]})
   }
-  if(city.buildings.some(b=>b.id===47497173)){
-    city={...city,buildings:city.buildings.map(b=>tones.has(b.id)?{...b,colour:tones.get(b.id)}:b)}
+  const booths=city.buildings.some(b=>b.id===47497173)
+  if(booths||city.buildings.some(b=>b.id===235264257||b.id===127596501)){
+    city={...city,buildings:city.buildings.map(b=>booths&&tones.has(b.id)?{...b,colour:tones.get(b.id)}:maharFrontage(b))}
+  }
+  if(booths){
     details.push(...stalevarivBooths,
       ...streetFridges('stalevariv/21',[[860.3,826.5,-2.478,'cola'],[861.4,827.3,-2.478,'green'],[859.9,831.6,-2.478,'green']]),
       ...streetFridges('stalevariv/112',[[731.6,959.1,-1.36,'pepsi'],[731.75,958.35,-1.36,'cola'],[731.9,957.6,-1.36,'cola']]),
