@@ -134,7 +134,7 @@ import {filmCurve} from './filmCurve.ts'
 import {raining,slippery,wetRoads} from './wetness.ts'
 import {clock} from './bustle.ts'
 import {polyakWalk} from './polyakWalk.ts'
-import {device,pixelRatio,recovering} from './deviceProfile.ts'
+import {device,pixelRatio,recovering,softwareGraphics} from './deviceProfile.ts'
 import {cacheArrayUniforms} from './uniformCache.ts'
 import {craftScene} from './craftScene.ts'
 import {standing,type Stand} from './craft.ts'
@@ -262,14 +262,11 @@ async function start(){
   const budget=new FrameBudget(failedGraphics?1:device.sharpRatio/device.ratios[1],device.mobile)
   const retina=new RetinaBudget()
   const pacer=new ProMotionPacer()
-  if(drive?.player.drive||flying){
-    const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info')
-    if(info&&/SwiftShader|llvmpipe|softpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))){
-      budget.startReduced()
-      sky.quality=0
-      sky.reduce(true)
-      scene.environment=null
-    }
+  if((drive?.player.drive||flying)&&softwareGraphics(renderer.getContext())){
+    budget.startReduced()
+    sky.quality=0
+    sky.reduce(true)
+    scene.environment=null
   }
   // A hidden tab may receive no animation callbacks until it resumes.
   document.addEventListener('visibilitychange',()=>{budget.pause();pacer.pause()})

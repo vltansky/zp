@@ -7,8 +7,10 @@ const serve=dir=>new Promise(d=>{const s=http.createServer((q,r)=>{let p=decodeU
 const args=['--disable-gpu-program-cache','--disable-gpu-shader-disk-cache','--ignore-gpu-blocklist','--use-angle='+(process.platform==='darwin'?'metal':'d3d11'),'--disable-background-timer-throttling','--disable-renderer-backgrounding']
 for(const name of process.argv.slice(2)){
   const s=await serve('dist-'+name.replace(/\d$/,'')),b=await chromium.launch({channel:'chrome',headless:true,args})
+  let page
   try{
-    const c=await b.newContext({viewport:{width:1366,height:768},serviceWorkers:'block',userAgent:'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36'}),page=await c.newPage()
+    const c=await b.newContext({viewport:{width:1366,height:768},serviceWorkers:'block',userAgent:'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36'});page=await c.newPage()
+    page.setDefaultTimeout(150000)
     page.on('pageerror',e=>console.log('PAGEERROR',String(e).slice(0,200)))
     await page.route(u=>u.hostname!=='127.0.0.1',r=>r.abort())
     await page.addInitScript(()=>{
@@ -21,10 +23,10 @@ for(const name of process.argv.slice(2)){
     })
     await page.goto(`http://127.0.0.1:${s.address().port}/zp/`,{waitUntil:'domcontentloaded'})
     await page.locator('#lobby .open .go').waitFor();await page.mouse.move(300,200);await page.mouse.move(320,210);await page.waitForTimeout(500)
-    await page.locator('#lobby .open .go').click();await page.locator('.skyFoot .go').click()
+    for(const q of ['#lobby .open .go','.skyFoot .go']){await page.locator(q).waitFor();await page.evaluate(q=>document.querySelector(q).click(),q);console.log('clicked',q,await page.evaluate(()=>Math.round(performance.now())))}
     await page.waitForFunction(()=>'ready' in document.getElementById('loading').dataset,null,{timeout:240000})
     console.log('RESULT',name,JSON.stringify(await page.evaluate(()=>[Math.round(performance.now()),E,n])))
-  }catch(e){console.log('ERR',name,String(e).slice(0,300))}
+  }catch(e){console.log('ERR',name,String(e).slice(0,300),JSON.stringify(await page?.evaluate(()=>[Math.round(performance.now()),E,n]).catch(String)))}
   await b.close();s.close()
 }
 process.exit(0)

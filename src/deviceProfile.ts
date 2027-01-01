@@ -120,3 +120,9 @@ export const device=typeof window==='undefined'&&(globalThis as {name?:string}).
   matchMedia('(pointer:coarse)').matches,matchMedia('(hover:hover)').matches),browser&&retryGraphics(),
   browser?(navigator as Navigator&{deviceMemory?:number}).deviceMemory:undefined)
 export const recovering=device===recovery
+
+// Software rasterizers spend seconds on a shadowed HDR frame.
+export function softwareGraphics(gl:WebGLRenderingContext|WebGL2RenderingContext){
+  const info=gl.getExtension('WEBGL_debug_renderer_info')
+  return !!info&&/SwiftShader|llvmpipe|softpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
+}
