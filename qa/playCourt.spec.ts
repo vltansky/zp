@@ -26,6 +26,16 @@ test('the city retains both Shevchenko play points, suppressing the node inside 
   assert.equal(new Set(plots.map(p=>p.id)).size,plots.length)
 })
 
+test('Sudtsia has one play plot beyond the drive and an open approach',()=>{
+  const plot=site('sudtsia/1')
+  assert.ok(plot.estimated)
+  assert.deepEqual(plot.play?.map(u=>u.kind),['swing','slide'])
+  assert.equal(plots.filter(p=>p.p.some(([x,z])=>Math.hypot(x+6361,z-2222)<20)).length,1)
+  const drive=w.city.roads.find(r=>r.id===1118638123)!
+  assert.ok(plot.p.every(([x])=>x>Math.max(...drive.p.map(p=>p[0]))+drive.w/2))
+  for(let x=-6379;x<=-6346;x++)assert.ok(!w.wall(x,2225,.4),String(x))
+})
+
 test('the Avramenka clearing has one playground, with a walk in from either side',()=>{
   const plot=site('osm/w1598200014')
   assert.ok(plot.estimated)

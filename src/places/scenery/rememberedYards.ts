@@ -71,6 +71,12 @@ export function rememberedYards(city:City){
     {id:'krut/kiosk-wall',kind:'wall',estimated:true,height:.62,p:[[20.2,-345.4],[17.9,-341.2]]},
     ...streetFridges('krut/kiosk',[[11.9,-341.9,.916,'green'],[11.4,-341.2,.916,'cola'],[10.9,-340.5,.916,'cola'],
       [8.6,-337.4,.916,'dark'],[8.1,-336.7,.916,'cola']]))
+  // #860. Clearing east of the end of the drive, facing НВК «Молодь».
+  // The equipment and spacing are estimates. See docs/places/baburka.md.
+  if(city.roads.some(r=>r.id===1118638123))additions.push(ground('sudtsia/1',-6361,2222,7,5,[
+    {kind:'swing',x:-6365,z:2222,angle:0,length:3.6,width:2},
+    {kind:'slide',x:-6358,z:2222,angle:.2,length:3.1,width:.65}
+  ]))
   // #880. The worn clearing north of the Avramenka walk. Equipment is estimated.
   if(city.roads.some(r=>r.id===1161329502))additions.push(ground('osm/w1598200014',9552,33,7,5,[
     {kind:'swing',x:9548,z:31,angle:.25,length:3.6,width:2},
