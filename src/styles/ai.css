@@ -30,4 +30,6 @@
 #aiOffer kbd{min-width:20px;height:20px;padding:0 5px;display:inline-grid;place-items:center;border:0;border-radius:5px;background:#fffffff0;color:#16191e;font-size:12px;line-height:1;font-weight:700}
 .touchUi #aiOffer{bottom:auto;top:24%;flex-direction:column;gap:6px;padding:10px;text-align:center;width:max-content}
 .touchUi #aiOffer button{min-height:44px}
+/* On a phone the event card comes down to the same place. It waits until the line has left. */
+.touchUi #ui:has(#aiOffer:not([hidden])) #news{visibility:hidden}
 .touchUi #aiOffer kbd{display:none}
