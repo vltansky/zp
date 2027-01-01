@@ -58,7 +58,7 @@ import {Atlas,type Sight} from './map.ts'
 import {coastSwings} from './swing.ts'
 import {Overlook,type MapTravel} from './overlook.ts'
 import type {MapPerson} from './mapPeople.ts'
-import {addressPanel,travel as arriveAt} from './addressPanel.ts'
+import {addressPanel,travel as arriveAt,travelToMatch as matchTravel} from './addressPanel.ts'
 import {driftBrake,Thumb,keyDrive,sprint,touchMode} from './joystick.ts'
 import {touchGuard} from './touchGuard.ts'
 import {saveSplitPedals,savedSplitPedals,saveSteering,savedSteering,steering,steeringScale} from './steeringSensitivity.ts'
@@ -278,7 +278,7 @@ export class Controls{
   /** The big map with the discoveries, at one of them if named. */
   mapFinds?:(id?:string)=>void
   invite?:(p:Point)=>void
-  arrive?:(p:Point,label:string,then:()=>void)=>void
+  arrive?:(p:Point,label:string,then:()=>void,face?:Point)=>void
   // The page with the history of a place on the map.
   story?:(id:string)=>void
   // With `wait` the player only takes the start line, and `begin` runs the clock.
@@ -1093,10 +1093,12 @@ export class Controls{
       mark(point)
     }
     el('meetHere').onclick=()=>this.invite?.(destination())
-    this.arrive=(target,label,then)=>afterDestination(target,places,()=>{
+    this.arrive=(target,label,then,face)=>afterDestination(target,places,()=>{
       const hit={label,detail:'',target}
-      if(!arriveAt(player,jump,hit)&&!arriveAt(player,jump,hit,false)){this.toast(tr('Немає вільного місця поруч'));return}
-      this.mode();atlas.goal=undefined;this.toast(label);then()
+      if(face){if(this.operator||document.body.classList.contains('gaming')){this.toast(tr('Спершу завершіть завдання'));return}if(!matchTravel(player,jump,target,label,face)){this.toast(tr('Немає вільного місця поруч'));return}}
+      else if(!arriveAt(player,jump,hit)&&!arriveAt(player,jump,hit,false)){this.toast(tr('Немає вільного місця поруч'));return}
+      if(face){places.close();menu.close()}
+      this.mode();atlas.goal=undefined;if(!face)this.toast(label);then()
     })
     el('sharePin').onclick=()=>{
       const point=destination()

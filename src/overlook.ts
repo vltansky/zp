@@ -333,6 +333,9 @@ export class Overlook{
     this.dialog.setAttribute('aria-busy','true')
   }
 
+  /** Leave the overview at once: the player chose the match on another route to the arena. */
+  leave(){this.finish()}
+
   private finish(){
     const saved=this.saved
     if(!saved)return
