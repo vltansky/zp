@@ -111,8 +111,8 @@ export class Handling{
     const holding=this.slideDirection*s>.16&&f>.2&&this.speed>7&&paved&&!burn
     if(!brake&&!holding)this.slideDirection=0
     const counter=s*lateral>.015
-    const rear=!!this.road&&this.tune.drive==='rear'
-    const sustain=this.sport?(rear?.3:.14)+.42*f:.65+.15*f
+    const road=this.road,rear=!!road&&this.tune.drive==='rear'
+    const sustain=this.sport?(rear?.3:road?.26:.14)+.42*f:.65+.15*f
     const drift=brake?clamp((speed-2)/4,0,1):holding?sustain:tail
     const recovery=counter?(this.sport?16:10):6
     // Quicker breakaway on paved turns only. Keep straight stops, the
@@ -163,7 +163,7 @@ export class Handling{
     // and full pressure on digital brakes.
     const pressure=1-pace*(1-Math.abs(f))*.78
     if(this.braking){
-      this.speed-=Math.sign(this.speed)*Math.min(speed,dt*((brake?5.5:(road?.stop??13)*pressure)*(bulk?.stop??1)*grip+drag))
+      this.speed-=Math.sign(this.speed)*Math.min(speed,dt*((brake?5.5:(road?road.stop*(paved?1:.72):13)*pressure)*(bulk?.stop??1)*grip+drag))
       if(!this.speed&&stopping){
         this.shiftDirection=Math.sign(f)
         this.shiftDelay=.18
@@ -175,7 +175,7 @@ export class Handling{
       const race=this.sport&&paved
       const extra=race?Math.max(0,f)*(2.5+1.6*pace):0
       // Full torque off the line, then constant power like a real gearbox.
-      const torque=f<0?4:road?Math.min(road.launch,road.power/Math.max(speed,1))*(this.kickTime>0?1.12:1)*(1-.45*this.load**2)*
+      const torque=f<0?4:road?Math.min(road.launch+(paved?0:3.6*clamp(1-speed/9,0,1)),road.power/Math.max(speed,1))*(this.kickTime>0?1.12:1)*(1-.45*this.load**2)*
         this.engineDamage.power(speed)*(this.shiftTime?.45:1):(7.6-.083*speed+1.85*pull+extra+(this.kickTime>0?1.7:0))*(bulk?.pull??car.power)*this.engineDamage.power(speed)*(this.shiftTime?(race?.55:.28):1)
       this.speed+=dt*(f*torque*Math.sqrt(powerGrip)+thrust(burn,this.speed,grip,road&&road.launch*1.15,road&&road.top*1.25)-clamp(grade,-.3,.3)*8)
       // A slope can slow a coasting car to rest, but only the driver can
@@ -201,7 +201,7 @@ export class Handling{
     // Front tyres share their grip between steering and pedal forces.
     const pedal=stopping?pressure:Math.max(0,f)
     // A front-driven car on gas asks the same tyres for both, so it runs wide.
-    const push=road&&car.drive==='front'?pedal*clamp((speed-8)/8,0,1):0
+    const push=road&&car.drive==='front'?pedal*clamp((speed-8)/8,0,1)*(1-clamp(this.slip/.3,0,1)):0
     const capacity=road?(road.grip*(1-.17*push)-(burn?1.2:0))*grip:(20-(this.sport?1:4)*pedal**2-(burn?2:0))*grip
     // Full input lands at the edge of grip. A slide needs the whole lock
     // to catch it, so the limit fades out with rear grip.
@@ -255,7 +255,7 @@ export class Handling{
     }else this.lean+=(clamp(yawRate*this.speed*.003,-.048,.048)-this.lean)*follow
     const rubber=brake?1:stopping?.84*pressure:0
     const slipAngle=Math.atan2(Math.abs(this.side),Math.max(1,speed))
-    const slideNoise=clamp((slipAngle-(road?.115:slipPeak))/.12,0,1)
+    const slideNoise=clamp((slipAngle-(road?.135:slipPeak))/.12,0,1)
     this.skid=paved?clamp((speed-1)/7,0,1)*Math.max(rubber,slideNoise,clamp(scrub-.05,0,1)*.8):0
     return {turn:yawRate*dt,grip,blend,lateralForce,carry:this.slip}
   }

@@ -1,5 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {KeyboardDrive} from '../src/keyboardDrive.ts'
 import {Player} from '../src/motion.ts'
 import {tuneOf} from '../src/carTune.ts'
@@ -71,7 +72,7 @@ test('on gas a rear-driven car swings its tail in a long bend, a front-driven on
       eased.hold(1,['KeyD'])
       const pushed=rig(model,speed,true,wet)
       pushed.hold(1,['KeyW','KeyD'])
-      assert.ok(eased.p.yaw>pushed.p.yaw,'lifting tightens the line')
+      assert.ok(pushed.p.yaw<eased.p.yaw*.8,'lifting tightens the line')
     }
     hold(1,['KeyW'])
     assert.ok(slip()<1,'straightens by itself on release: '+slip())
@@ -88,8 +89,8 @@ test('an ordinary street corner leaves no marks in any car',()=>{
 })
 
 test('a handbrake slide still holds on gas and ends on release',()=>{
-  for(const model of cars){
-    const {hold,slip}=rig(model,70)
+  for(const speed of [60,70,90])for(const model of cars){
+    const {hold,slip}=rig(model,speed)
     hold(.45,['KeyD','Space'])
     hold(2,['KeyW','KeyD'])
     assert.ok(slip()>10&&slip()<35,model+' '+slip())
@@ -108,7 +109,7 @@ test('a right-angle turn on full gas never becomes a big slide or a line of mark
   for(const wet of [false,true])for(const speed of [50,60,70,80])for(const model of cars){
     const {p,hold,slip}=rig(model,speed,true,wet)
     let most=0,marks=0,steps=0
-    while(p.yaw<Math.PI/2&&steps<400)hold(1/60,['KeyW','KeyD'],()=>{steps++;most=Math.max(most,slip());if(p.skid>.3)marks++})
+    while(p.yaw<Math.PI/2&&steps<400)hold(1/60,['KeyW','KeyD'],()=>{steps++;most=Math.max(most,slip());if(p.skid>.05)marks++})
     assert.ok(most<9,`${model} ${speed} ${most}`)
     assert.ok(marks/steps<.05,`${model} ${speed} marks ${marks/steps}`)
   }
@@ -124,10 +125,10 @@ test('two quick taps move the car towards the first one, never away',()=>{
 })
 
 test('grass never turns better than asphalt and never stops a car much sooner',()=>{
-  for(const model of cars){
-    const stop=(paved:boolean)=>{const {p,hold}=rig(model,70,true,false,paved);let far=0;hold(6,['KeyS'],()=>{far=Math.max(far,-p.z)});return far}
+  for(const wet of [false,true])for(const model of cars){
+    const stop=(paved:boolean)=>{const {p,hold}=rig(model,70,true,wet,paved);let far=0;hold(6,['KeyS'],()=>{far=Math.max(far,-p.z)});return far}
     assert.ok(stop(false)>stop(true)*.9,model+' '+stop(false)+' '+stop(true))
-    const turn=(paved:boolean)=>{const {p,hold}=rig(model,50,true,false,paved);hold(1,['KeyD']);return p.yaw}
+    const turn=(paved:boolean)=>{const {p,hold}=rig(model,50,true,wet,paved);hold(1,['KeyD']);return p.yaw}
     assert.ok(turn(false)<turn(true),String(model))
   }
 })
@@ -141,6 +142,7 @@ test('the verge slows a car a little by little, with no step where asphalt ends'
   }
   assert.ok(Math.abs(rate(1)-rate())<.01)
   assert.ok(rate(.75)>rate(1)&&rate(.5)>rate(.75)&&rate(0)>rate(.5))
+  assert.ok(rate(0)<14,'a soft verge is no wall: '+rate(0))
 })
 
 test('nitro is strong but each car keeps its own weight and ceiling',()=>{
@@ -150,6 +152,13 @@ test('nitro is strong but each car keeps its own weight and ceiling',()=>{
     for(let i=0;i<1200;i++){p.tick(1/60,1,0,true,false,false);top=Math.max(top,p.speed)}
     return top*3.6
   }
+  const reach=(model:number)=>{
+    const {p}=rig(model,0)
+    let steps=0
+    while(p.speed<100/3.6&&steps<1200){p.tick(1/60,1,0,true,false,false);steps++}
+    return steps/60
+  }
+  for(const model of cars)assert.ok(reach(model)>2.4&&reach(model)<4.5,model+' '+reach(model))
   const light=run(5),quick=run(3)
   assert.ok(light<146&&quick>light+15,light+' '+quick)
 })
@@ -171,5 +180,22 @@ test('the body leans with the load, a soft car more, and settles straight',()=>{
     return most
   }
   assert.ok(lean(0)>lean(1))
-  assert.ok(lean(0)<.08)
+  assert.ok(lean(0)>.06&&lean(0)<.08)
+})
+
+test('every car still climbs a steep grass slope from rest',()=>{
+  for(const wet of [false,true])for(const model of cars){
+    const p=new Player({crossingAt:()=>undefined,street:()=>({edge:{r:{w:10}},d:99}),
+      ground:(_x:number,z:number)=>-z*.3,wall:()=>false,wet:()=>false} as unknown as World)
+    p.model=model;p.drive=p.sport=p.natural=true
+    for(let i=0;i<360;i++)p.tick(1/60,1,0,false,false,wet)
+    assert.ok(p.speed*3.6>8,model+' '+p.speed*3.6)
+  }
+})
+
+// The saved records and the goals of tasks depend on these two lines.
+test('timed routes and tasks switch the road tune off',()=>{
+  const read=(file:string)=>readFileSync(new URL(`../src/${file}`,import.meta.url),'utf8')
+  assert.match(read('control.ts'),/p\.timed=!!atlas\.timed\?\.drive/)
+  assert.match(read('games/index.ts'),/player\.natural=false/)
 })
