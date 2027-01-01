@@ -2115,9 +2115,8 @@ export class Controls{
     el('KeyQ').hidden=!photo
     el('pad').classList.toggle('pedals',drive&&!photo)
     el('FootBrake').hidden=!drive||photo
-    // Buses have no nitro.
-    el('Nitro').hidden=!drive||photo||!!this.player.bulk
-    el('nitro').style.visibility=this.player.bulk||tram?'hidden':''
+    el('Nitro').hidden=!drive||photo
+    el('nitro').style.visibility=tram?'hidden':''
     this.touchExit()
     action('KeyQ',photo?'down':'rear',photo?tr('Нижче'):tr('Вид назад'))
     document.body.classList.toggle('passenger',!!this.player.trip&&!tram||!!ride)
