@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {stripTypeScriptTypes} from 'node:module'
 import {runInNewContext} from 'node:vm'
-import {districtCodes,commonBlobs,commonDoubles,dataset,decode,events,maxEvents,path,slot,slots,type EventName} from '../src/telemetryWire.ts'
+import {districtCodes,commonBlobs,commonDoubles,dataset,decode,events,maxEvents,path,slot,slots,type DistrictCode,type EventName} from '../src/telemetryWire.ts'
 import relay from '../relay/public.js'
 import {districtsSummary,aiSummary,playerPulls,queries,query} from './telemetrySql.mjs'
 
@@ -200,7 +200,8 @@ test('only district codes with fixed-width seconds reach the dataset, in zp_use'
 })
 
 test('district time adds up over devices and sorts by minutes',()=>{
-  const row=(device:string,own:Record<string,number>)=>({device,...Object.fromEntries(districtCodes.flatMap(c=>['visitors','walk','drive','ride'].map(f=>[c+'_'+f,0]))),...own})
+  type Metric=`${DistrictCode}_${'visitors'|'walk'|'drive'|'ride'}`
+  const row=(device:string,own:Partial<Record<Metric,number>>)=>({device,...Object.fromEntries(districtCodes.flatMap(c=>['visitors','walk','drive','ride'].map(f=>[c+'_'+f,0]))),...own})
   const found=districtsSummary([row('desktop',{voz_visitors:2,voz_walk:60,voz_drive:60}),row('phone',{voz_visitors:1,voz_walk:120,dni_visitors:3,dni_ride:720})])
   assert.deepEqual(found.filter(r=>r.device==='all').map(r=>[r.district,r.minutes,r.time_pct,r.visitors,r.minutes_each,r.walk_pct,r.drive_pct,r.ride_pct]),
     [['Dniprovskyi',12,75,3,4,0,0,100],['Voznesenivskyi',4,25,3,1.3,75,25,0]])
