@@ -27,7 +27,36 @@ const back=field=>slot('zp_reconnect',field)
 const restarted=`${is('zp_reconnect')} AND ${back('room_changed')}=1`
 const weighed=field=>`quantileExactWeighted(0.5)(${field},${rows})`
 
+// Checkpoints are cumulative. Group by run without selecting its identifier,
+// then count observed runs locally. Sample weights can't reconstruct unique runs.
+const voice=field=>slot('zp_voice',field)
+const stages=['shown','hint','listening','attempt','granted','ready','sent','forwarded','received','played','exchange','mutes','reports','off']
+export function voiceSummary(rows){
+  if(rows.length>=10000)throw Error('Voice query reached 10,000 runs. Choose a shorter --hours interval.')
+  const groups=new Map()
+  for(const row of rows){
+    const key=row.device+' '+row.build
+    if(!groups.has(key))groups.set(key,{device:row.device,build:row.build,runs:0,nearby:0,two_way:0,sampled:0,
+      ...Object.fromEntries(stages.map(field=>[field,0]))})
+    const summary=groups.get(key)
+    summary.runs++
+    if(Number(row.sampling)>1)summary.sampled++
+    for(const field of stages)if(Number(row['v_'+field])>0)summary[field]++
+    if(Number(row.near_s)>=10){
+      summary.nearby++
+      if(Number(row.v_exchange)>0)summary.two_way++
+    }
+  }
+  return [...groups.values()].map(g=>({...g,two_way_pct:g.nearby?+(100*g.two_way/g.nearby).toFixed(1):null}))
+}
+
 export const queries={
+  voice:{about:'observed runs at each voice stage, by build and device',sql:hours=>`SELECT ${voice('build')} AS build, ${voice('device')} AS device,
+  max(${rows}) AS sampling, max(${voice('near_s')}) AS near_s,
+  ${stages.map(key=>'max('+voice(key)+') AS v_'+key).join(', ')}
+${from(hours,['zp_voice'])}
+GROUP BY ${voice('run')}, ${voice('build')}, ${voice('device')}
+LIMIT 10000`},
   opens:{about:'page loads and the share that reached the city, by hour, device and build',sql:hours=>`SELECT intDiv(toUInt32(timestamp),3600)*3600 AS hour, ${open('device')} AS device, ${open('build')} AS build,
   ${opens} AS opens, ${city} AS reached_city, round(100*${city}/${opens},1) AS reached_pct
 ${from(hours,['zp_open','zp_ready'])}
@@ -127,7 +156,8 @@ async function main(args){
   if(name!=='sql'&&!Object.hasOwn(queries,name))throw Error(`No query ${name}. Ready ones: ${Object.keys(queries).join(', ')}, or use sql "SELECT ..."`)
   const sql=name==='sql'?rest:queries[name].sql(hours)
   if(print)return console.log(sql)
-  const found=await query(sql)
+  const records=await query(sql)
+  const found=name==='voice'?voiceSummary(records):records
   if(json)return console.log(JSON.stringify(found,null,1))
   if(!found.length)return console.log('No rows.')
   console.table(found.map(row=>'hour' in row?{...row,hour:new Date(row.hour*1000).toISOString().slice(0,13)+'h'}:
