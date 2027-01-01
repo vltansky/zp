@@ -1,3 +1,5 @@
+import {DatabaseSync} from 'node:sqlite'
+import {CityMemory} from '../relay/memory.js'
 import {test,type TestContext} from 'node:test'
 import assert from 'node:assert/strict'
 import {City} from '../relay/city.js'
@@ -132,4 +134,87 @@ if(process.env.ZP_LUNA_LIVE==='1')test('live reports retain the interjection exc
     await reportMessage({env,recent,broadcast(){}},{name:'b'},{name:'a',reportId:'probe'},3,100)
     assert.equal(result,expected,text)
   }
+})
+
+function persistent(t:TestContext){
+  const db=new DatabaseSync(':memory:')
+  t.after(()=>db.close())
+  const state={storage:{sql:{exec(query:string,...args:never[]){
+    const rows=db.prepare(query).all(...args)
+    return {toArray:()=>rows}
+  }}}}
+  // Recreate the object on every request. Only the SQLite file survives.
+  const memory={idFromName:(name:string)=>name,get:()=>({fetch:(url:string,init:RequestInit)=>
+    new CityMemory(state).fetch(new Request(url,init))})}
+  const session=setup(t)
+  session.room.env.MEMORY=memory
+  return {...session,db}
+}
+
+test('exact approved text survives restarts with independent fixed nickname and chat lifetimes',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.now()})
+  const {room,calls,chat,db,points}=persistent(t)
+  const {approvedNick}=await import('../relay/luna.js')
+  async function nick(){
+    const done=Promise.withResolvers<void>()
+    const peer={reviewed:undefined as {ok:boolean}|undefined}
+    approvedNick({...room.env,ZP_EVENTS:{writeDataPoint:()=>done.resolve()}},peer,'Maple',Date.now(),()=>true)
+    await done.promise
+    await Promise.resolve()
+    assert.ok(peer.reviewed?.ok)
+  }
+  await nick()
+  await chat(1,'Maple')
+  await nick()
+  await chat(2,'Maple')
+  assert.equal(calls.length,2)
+  assert.doesNotMatch(JSON.stringify([points,db.prepare('SELECT * FROM luna').all()]),/Maple/)
+  await chat(3,'maple')
+  assert.equal(calls.length,3)
+  const day=86400000
+  t.mock.timers.tick(day)
+  await chat(4,'Maple')
+  await nick()
+  assert.equal(calls.length,4)
+  t.mock.timers.tick(29*day)
+  await nick()
+  assert.equal(calls.length,5)
+})
+
+test('a confirmed fresh report revokes the cached message and failed decisions never seed it',async t=>{
+  const {a,chat,fetch,sender}=persistent(t)
+  await chat(1,'selected')
+  const report=await chat(2,'selected')
+  assert.equal(fetch.mock.callCount(),1)
+  fetch.mock.mockImplementationOnce(async()=>answer(.99))
+  await a.send(report)
+  assert.equal(a.events.at(-1)?.type,'chat-erase')
+  fetch.mock.mockImplementationOnce(async()=>Response.json({},{status:403}))
+  await sender.send({type:'chat',text:'selected',id:3})
+  assert.equal(sender.events.at(-1)?.type,'reject')
+  assert.equal(fetch.mock.callCount(),3)
+})
+
+test('quick chat and casual shortcuts still go to Luna on report',async t=>{
+  const {a,chat,calls}=setup(t)
+  for(const [i,text] of ['Привіт!','Thanks','бл'].entries()){
+    const report=await chat(i+1,text)
+    assert.equal(calls.length,i)
+    await a.send(report)
+    assert.equal(JSON.parse(calls[i].input).reported,text)
+  }
+})
+
+test('a failed API call or missing cache cannot approve a message',async t=>{
+  const {room,sender,fetch,chat}=persistent(t)
+  fetch.mock.mockImplementationOnce(async()=>Response.json({},{status:503}))
+  await sender.send({type:'chat',text:'Maple',id:1})
+  assert.equal(sender.events.at(-1)?.type,'reject')
+  await chat(2,'Maple')
+  assert.equal(fetch.mock.callCount(),2)
+  room.env.MEMORY.get=()=>{throw Error('down')}
+  fetch.mock.mockImplementationOnce(async()=>answer(.99))
+  await sender.send({type:'chat',text:'Maple',id:3})
+  assert.equal(sender.events.at(-1)?.type,'reject')
+  assert.equal(fetch.mock.callCount(),3)
 })
