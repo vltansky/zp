@@ -6,7 +6,7 @@ import {playClock,referral,rememberReferral} from '../src/referral.ts'
 
 const id=(letter:string)=>[8,4,4,4,12].map(n=>letter.repeat(n)).join('-')
 const [inviter,friend,other]=[id('a'),id('b'),id('c')]
-type Row={kind:string;memberId?:string;ready?:boolean;date?:number;profile?:{seconds:number;at:number;nickname?:string}}
+type Row={kind:string;memberId?:string;ready?:boolean;date?:number;profile?:{seconds?:number;at:number;nickname?:string;best?:number;bonusSeconds?:number}}
 
 function game(owners:string[]=[],on=true){
   const data=new Map<string,Row>()
@@ -197,4 +197,30 @@ test('a missing tab marker never proves loss and a changed link cannot be silent
   equal(loginRetention(undefined,3600005),'unknown')
   equal(creditResult(code),'unconfirmed')
   equal(creditResult(undefined),'unconfirmed')
+})
+
+test('a goodwill pass spends playtime once without changing referrals or consuming the first milestone',async t=>{
+  let now=Date.now()
+  t.mock.method(Date,'now',()=>now)
+  const {data,read}=game()
+  await read(inviter,'/initialize',{nickname:'Player',bonusSeconds:14400})
+  equal((await read(inviter,'/referrals')).remaining,0)
+  const grant={kind:'referral-vip',memberId:inviter,profile:{best:0,bonusSeconds:14400,at:now}}
+  data.set(inviter+'-vip',grant)
+  data.set('friend',{kind:'referral',memberId:inviter,profile:{seconds:600,at:now}})
+  const session=await read(inviter,'/session')
+  equal(session.role,'vip')
+  equal(session.remaining,14400)
+  const counts=await read(inviter,'/referrals')
+  deepEqual([counts.joined,counts.played,counts.remaining],[1,1,14400])
+  now+=3600000
+  equal((await read(inviter,'/play',{seconds:120})).remaining,14280)
+  for(let i=0;i<48;i++){
+    now+=300000
+    await read(inviter,'/play',{seconds:300})
+  }
+  equal((await read(inviter,'/session')).badge,undefined)
+  for(let i=1;i<10;i++)data.set('ref'+i,{kind:'referral',memberId:inviter,profile:{seconds:600,at:now}})
+  equal((await read(inviter,'/session')).remaining,14400)
+  equal((await read(inviter,'/referrals')).remaining,14400)
 })
