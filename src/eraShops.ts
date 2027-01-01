@@ -182,6 +182,8 @@ const photographed:PhotographedShop[]=[
   {building:164033378,from:1,to:0,at:6.88,name:'АТБ-Маркет',retail:'supermarket',fascia:{width:6,tone:0x204981}},
   // Павлокічкаська at Насосна. Yellow sign by the middle of three mapped doors.
   {building:311086789,from:0,to:12,at:17.25,name:'Крамниця',retail:'convenience',fascia:{width:5,tone:0xe2b14a}},
+  // Підрізка, Перша Ливарна. The pale sign above the double doors in 2016.
+  {building:-355344458,from:0,to:3,at:3.5,name:'Підрізка',retail:'bar',fascia:{width:4.6,tone:0xf4eddb}},
   // Чарівна, 145-Б. Blue storefront facing the parking aisle in 2016.
   {building:293584022,from:9,to:8,at:6.9,name:'АТБ-Маркет',retail:'supermarket',fascia:{width:12.9,tone:0x204981}},
   // Чарівна, 64-А. After the forecourt split edge 0–3 faces the fuel pumps.

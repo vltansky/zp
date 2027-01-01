@@ -149,7 +149,8 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // One-storey shop on the Nasosna corner (#790).
   // ATB on Charivna 145-Б, missing building tag (#863).
   // Nova Poshta 28 on Zaporizka 2 (#841).
-  assert.equal(shops.length,1240)
+  // One bar on Persha Lyvarna, seen from three player positions.
+  assert.equal(shops.length,1241)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!
@@ -412,4 +413,18 @@ test('the September 2015 BILLA banner stays above the mapped door at every dista
     }
     assert.ok(Math.max(...b.plain.positions.filter((_:number,i:number)=>i%3===1))>top+3)
   }
+})
+
+test('the three reports on Persha Lyvarna lead to one bar with a free street approach',()=>{
+  const b=world.city.buildings.find(b=>b.id===-355344458)!
+  assert.equal(withSingleStoreyServices(world.city).buildings.filter(o=>o.id===b.id).length,1)
+  const fronts=visibleFronts(b)!
+  assert.deepEqual([...fronts.keys()],[b.p[0]])
+  const bar=fronts.get(b.p[0])![0]
+  assert.equal(bar.name,'Підрізка')
+  assert.equal(shops.filter(s=>s.name===bar.name).length,1)
+  assert.equal(interiors[retailStyle(bar.source,31).index],'cafe')
+  const [[x,z],,,[u,v]]=b.p,length=Math.hypot(u-x,v-z),door=shopDoor(bar)
+  for(let d=.6;d<8;d+=.25)
+    assert.ok(!world.wall(x+((u-x)*door-(v-z)*d)/length,z+((v-z)*door+(u-x)*d)/length,.32))
 })

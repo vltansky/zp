@@ -18,9 +18,20 @@ const charivna:Building={
     [8346.20,1058.84],[8362.24,1044.96],[8383.05,1068.87],[8355.90,1092.37],
     [8357.02,1093.67],[8346.60,1102.69],[8342.77,1098.30],[8344.04,1097.20]]
 }
+
+// A low bar between the two gabled houses on Persha Lyvarna. The frontage
+// faces south-east. The depth is estimated (docs/places/pidrizka.md).
+const pidrizka:Building={
+  id:-355344458,type:'retail',levels:1,height:3.45,roof:'flat',
+  p:[[5012.9,3274.0],[5009.7,3270.16],[5015.1,3265.66],[5018.3,3269.5]]
+}
+
 export function withSingleStoreyServices(city:City):City{
-  let corner=false,market=false
+  let corner=false,market=false,west=false,east=false,bar=false
   const buildings=city.buildings.map(b=>{
+    if(b.id===355344463)west=true
+    if(b.id===355344458)east=true
+    if(b.id===pidrizka.id)bar=true
     if(b.id===381107273)corner=true
     if(b.id===charivna.id)market=true
     if(b.levels!==1||b.type!=='yes')return b
@@ -28,5 +39,6 @@ export function withSingleStoreyServices(city:City):City{
     return type?{...b,type}:b
   })
   if(corner&&!market)buildings.push({...charivna})
+  if(west&&east&&!bar)buildings.push({...pidrizka})
   return {...city,buildings}
 }

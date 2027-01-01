@@ -1,0 +1,13 @@
+{
+ "batch": "pidrizka",
+ "date": "2027-01-01",
+ "pick": "player",
+ "captured": "2016",
+ "source": "https://yandex.com/maps/?l=stv%2Csta&ll=35.177467%2C47.820470&panorama%5Bdirection%5D=291.189556%2C0.138922&panorama%5Bfull%5D=true&panorama%5Bpoint%5D=35.177467%2C47.820471&z=18",
+ "rights": "Yandex, вид із перехрестя на 291°. Лише обміри, без копіювання знімка.",
+ "items": [
+  {"way":-355344458,"fact":"levels","value":1,"note":"Низький одноповерховий вхідний об’єм із пласкою покрівлею між будинками."},
+  {"way":-355344458,"fact":"entrances","value":null,"note":"Один видимий вхід із вулиці під світлою вивіскою. Двір не видно."},
+  {"way":-355344458,"fact":"wall","value":null,"note":"Конструкцію за обшивкою та вивіскою не видно."}
+ ]
+}
