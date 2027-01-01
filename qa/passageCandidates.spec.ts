@@ -3,17 +3,20 @@ import {execFileSync} from 'node:child_process'
 import {test} from 'node:test'
 
 // The ZNU campus fence (institutionPlan.ts) closes one side of the 24-А / 22 gap.
-test('review retains both sides of the 870 leads, with local evidence and no automatic openings',()=>{
+test('review retains both sides of the 868 leads, with local evidence and no automatic openings',()=>{
   const report=execFileSync(process.execPath,['qa/passageCandidates.mjs','--review'],{encoding:'utf8'})
   const [header,...rows]=report.trim().split('\n').map(line=>line.split('\t'))
   // Епіцентр К (199519505, restored with the 2016 ruins, data/ruins.json)
   // adds 13 service-road stubs at its loading walls.
-  assert.equal(rows.length,870)
+  assert.equal(rows.length,868)
   assert.ok(rows.every(row=>row.length===header.length))
-  for(const [kind,total] of [['gap',676],['stub',142],['pair',52]] as const){
+  for(const [kind,total] of [['gap',674],['stub',142],['pair',52]] as const){
     assert.equal(rows.filter(row=>row[0]===kind).length,total)
   }
   const group=(key:string)=>rows.filter(row=>row[1]===key)
+  // Both ends of the single-storey pharmacy entrance at Dniprovske Shose 4/15
+  // had been counted as joints between residential blocks.
+  assert.equal(group('117348332/338852440').length,0)
   // The two ranges on Dniprovski Porohy 29-А are garages, not housing.
   assert.equal(group('475887378/475887381').length,0)
   // Both projections of the joint at Istorychna 43 / 45 require review.
