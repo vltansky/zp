@@ -15,6 +15,10 @@ export function isFlagman(source:Frontage['source']):boolean {
 }
 
 export function shopDoor(shop:Frontage):number {
+  // Custom storefronts share the surveyed door with paving and interaction.
+  // Signed metres from the fascia centre along the clockwise wall.
+  if('fascia' in shop.source&&shop.source.fascia?.doorOffset!==undefined)
+    return shop.center+shop.source.fascia.doorOffset
   const venue=cafeFor(shop.source)?.id
   if(venue==='ohara'||venue==='presto'||venue==='ryno'||venue==='virnyi')return shop.center
   if(venue==='meet-street')return shop.center+shop.width/2-.94

@@ -8,6 +8,13 @@ import {shopPaving,shopPlots,onShopPlot} from '../src/shopPaving.ts'
 import type {Building,City,Point} from '../src/types.ts'
 import {packedWorld} from './packedWorld.ts'
 
+test('measured shop doors use the signed distance from the centre, including zero',()=>{
+  for(const doorOffset of [-3,0,2.5]){
+    const source={type:'shop',p:[0,0] as Point,fascia:{width:9,tone:0,doorOffset}}
+    assert.equal(shopDoor({center:15,width:9,name:'',source}),15+doorOffset)
+  }
+})
+
 const w=packedWorld.world
 function atDoor(node:number){
   for(const b of w.city.buildings){
