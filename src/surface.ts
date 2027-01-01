@@ -237,9 +237,8 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
   const beach=cell.areas.some(a=>a.type==='sand')
   const river=cell.water.length>0,bank=lod===0&&river
   const aprilFinish=aprilBlockTile(cell.i,cell.j)
-  // Keep the full substrate where water or an interior can expose it.
+  // Keep the full substrate where water can expose it. Rooms lay their own floor.
   const powder=winter&&!rock&&!river&&!beach&&!cell.areas.some(a=>a.type==='water')
-    &&!cell.walls?.some(b=>w.rooms.has(b))
   const key=powder?'ground-snow':'ground'
   m.customProgramCacheKey=()=>padCap===18&&cutCap===4?key:`${key}-${padCap}-${cutCap}`
   m.onBeforeCompile=(shader,renderer)=>{
