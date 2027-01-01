@@ -44,7 +44,16 @@ export function withPisky(city:City):City{
   const site=city.campuses?.find(c=>c.id==='w112605947'&&c.type==='marketplace')
   if(!site||Math.hypot(site.p[0][0]-5521.16,site.p[0][1]-7390.13)>1||city.areas.some(a=>a.id===-112605947))return city
   const aprons:City['areas']=[]
-  const buildings=city.buildings.map(b=>{
+  let yard=-1,hasHall=false
+  const buildings=city.buildings.map((b,i)=>{
+    // The larger outline includes open ground on all four sides of the
+    // blue roof beside school 103. August 2016 views in docs/places/pisky.md.
+    if(b.id===917203993&&b.type==='yes')yard=i
+    if(b.id===476610909&&b.p.length===8){
+      hasHall=true
+      return {...b,levels:4,height:15,roof:'gabled'}
+    }
+    if(b.id===112565560&&b.p.length===4)return {...b,levels:1,height:3.4,roof:'flat'}
     // Сахара, 16 August 2016. The corner entrance opens on the path
     // by the avenue. Leave the planting strip outside the long north wall.
     if(b.id===113199747&&b.p.length===18){
@@ -81,6 +90,7 @@ export function withPisky(city:City):City{
     if(b.id===112569895&&!b.colour)return {...b,colour:'#b96353'}
     return b
   })
+  if(hasHall&&yard>=0)buildings.splice(yard,1)
   for(const {id,west,east,north,south,height} of rows){
     const p=[marketPoint(west,north),marketPoint(east,north),marketPoint(east,south),marketPoint(west,south)]
     const row:Building={id,p,type:'kiosk',levels:1,roof:'flat',height}
