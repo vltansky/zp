@@ -40,30 +40,34 @@ export function engineSound(audio:AudioContext,world?:World){
   const out=audio.createGain()
   out.gain.value=1
   out.connect(audio.destination)
+  // Lower the engine and starter only. Brakes, impacts and tyres remain audible.
+  const engine=audio.createGain()
+  engine.connect(out)
+  let dipped=false
   const note=audio.createGain(),low=audio.createBiquadFilter(),pipe=audio.createBiquadFilter()
   low.type='lowpass';low.Q.value=-3
   pipe.type='peaking';pipe.Q.value=1.25;pipe.gain.value=5
   note.gain.value=0
   const motor=audio.createGain(),intake=audio.createBiquadFilter(),breath=audio.createGain()
   intake.type='bandpass';intake.Q.value=.8;breath.gain.value=0
-  motor.connect(pipe).connect(low).connect(note).connect(out)
-  motor.connect(intake).connect(breath).connect(out)
+  motor.connect(pipe).connect(low).connect(note).connect(engine)
+  motor.connect(intake).connect(breath).connect(engine)
   // Soft saturation adds harmonics tied to the recorded crank, with a
   // broad midrange resonance that follows the firing rate between gears.
   const drive=audio.createWaveShaper(),body=audio.createBiquadFilter(),growl=audio.createGain()
   drive.curve=Float32Array.from({length:1025},(_,i)=>Math.tanh(5*(i/512-1)))
   body.type='bandpass';body.Q.value=.85
   growl.gain.value=0
-  motor.connect(drive).connect(body).connect(growl).connect(out)
-  const echo=room&&reflections(audio,note,out)
+  motor.connect(drive).connect(body).connect(growl).connect(engine)
+  const echo=room&&reflections(audio,note,engine)
   const dash=audio.createBiquadFilter(),rattle=audio.createGain()
   dash.type='bandpass';dash.Q.value=4;rattle.gain.value=0
-  motor.connect(dash).connect(rattle).connect(out)
+  motor.connect(dash).connect(rattle).connect(engine)
   const start=audio.currentTime+.02
   const turnKey=ignition(),crank=samples(starter),key=audio.createGain()
   const clip=audio.createBuffer(1,crank.length,recordingRate)
   clip.getChannelData(0).set(crank)
-  key.gain.value=.074;key.connect(out)
+  key.gain.value=.074;key.connect(engine)
   let starterVoice:AudioBufferSourceNode|undefined,started=-Infinity
   // A separate closed-throttle take fades in above idle. Match crank
   // speed throughout so a pedal lift never causes a sudden pitch step.
@@ -135,6 +139,12 @@ export function engineSound(audio:AudioContext,world?:World){
   let wetness=0,nextProbe=0
   let wobble=0,lastJoints:number|undefined
   return {
+    speech(active:boolean){
+      if(active===dipped)return false
+      dipped=active
+      engine.gain.setTargetAtTime(active?.45:1,audio.currentTime,active?.055:.35)
+      return active&&audio.state==='running'
+    },
     frame(input:EngineInput,dt:number){
       wetness=roadWetness(wetness,input.wet?1:damp.value,dt)
       const m=engineMix({...input,wetness},lastJoints),t=audio.currentTime

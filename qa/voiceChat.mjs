@@ -15,6 +15,17 @@ async function player(activated,desktop=false){
   // Playwright evaluation can itself grant activation. Exercise both possible
   // orders of the Play gesture and server welcome deterministically.
   await page.addInitScript(active=>{
+    window.played=0
+    window.loudest=0
+    const start=AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start=function(...args){
+      if(this.buffer?.sampleRate===16000&&this.buffer.length===960&&this.buffer.getChannelData(0).some(v=>Math.abs(v)>.01)){
+        window.played++
+        window.loudest=Math.max(window.loudest,...this.buffer.getChannelData(0).map(Math.abs))
+      }
+      return start.apply(this,args)
+    }
+
     Object.defineProperty(navigator,'userActivation',{value:{hasBeenActive:active}})
     navigator.mediaDevices.getUserMedia=async()=>{window.unexpectedMic=true;throw new Error('Unexpected mic request')}
   },activated)
@@ -33,12 +44,6 @@ async function player(activated,desktop=false){
       tone.start()
       window.track=out.stream.getAudioTracks()[0]
       return out.stream
-    }
-    window.played=0
-    const start=AudioBufferSourceNode.prototype.start
-    AudioBufferSourceNode.prototype.start=function(...args){
-      if(this.buffer?.sampleRate===16000&&this.buffer.length===960&&this.buffer.getChannelData(0).some(v=>Math.abs(v)>.01))window.played++
-      return start.apply(this,args)
     }
   })
   await page.locator('#voiceMic').waitFor()
@@ -62,23 +67,38 @@ try{
   assert.equal(await b.evaluate(()=>localStorage.getItem('zp-listen')),null)
   if(process.env.VOICE_SHOTS)await b.screenshot({path:process.env.VOICE_SHOTS+'-after.png'})
   await a.waitForFunction(()=>citySocket.readyState===1)
+  await b.waitForFunction(()=>!!sim.ui.engine)
+  await b.evaluate(()=>{
+    const engine=sim.ui.engine,original=engine.speech.bind(engine)
+    engine.speech=on=>{window.dipped=on;return original(on)}
+  })
   await mic.tap()
   assert.ok(await b.evaluate(()=>document.querySelector('#place').getBoundingClientRect().bottom<=
     document.querySelector('#news').getBoundingClientRect().top),'the news covers street or district')
-  await b.waitForFunction(()=>window.played>=3)
+  await b.waitForFunction(()=>window.played>=3&&window.dipped)
+  const peak=await b.evaluate(()=>window.loudest)
+  assert.ok(peak>.05&&peak<=.5,'loud test tone is limited before spatialization: '+peak)
   assert.equal(await b.evaluate(()=>!!window.track||!!window.unexpectedMic),false)
   assert.equal(await b.locator('#voiceHint').isVisible(),false)
   await b.locator('#voiceSpeaker.talking').waitFor()
   if(process.env.VOICE_SHOTS)await b.screenshot({path:process.env.VOICE_SHOTS+'-speaker.png'})
   await b.locator('#voiceSpeaker').tap()
   await b.locator('#voicePeople button').first().tap()
-  await b.waitForTimeout(300)
+  await b.waitForFunction(()=>!window.dipped)
   const count=await b.evaluate(()=>window.played)
   await b.waitForTimeout(550)
   assert.equal(await b.evaluate(()=>window.played),count)
+  // Reload the listener while the same guest is still transmitting.
+  await b.reload()
+  await b.locator('#voiceMic').waitFor({timeout:180000})
+  await b.touchscreen.tap(180,405)
   await b.locator('#voiceSpeaker').tap()
-  await b.locator('#voicePeople button').first().tap()
-  await b.waitForFunction(n=>window.played>n,count)
+  const unmute=b.locator('#voicePeople button').first()
+  assert.equal(await unmute.textContent(),'Повернути голос')
+  assert.equal(await b.evaluate(()=>window.played),0)
+  await unmute.tap()
+  await b.waitForFunction(()=>window.played>=3)
+  assert.equal(await b.evaluate(()=>localStorage.getItem('zp-voice-mutes')),null)
   await b.evaluate(()=>{navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('Denied','NotAllowedError')}})
   await b.locator('#voiceMic').tap()
   await b.waitForFunction(()=>document.querySelector('#voiceMic').textContent.includes('Говорити'))
