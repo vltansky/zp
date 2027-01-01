@@ -13,11 +13,13 @@ export const liveSite='https://www.vltansky.com/zp/'
 
 const hour=60*60*1000
 export const limits={
-  // Longer than any open page seen in telemetry (the oldest error came 3.5 h after opening).
-  maxAgeMs:6*hour,
-  // Wix accepts at most 5,000 static files per release; the site ships about 1,580.
+  // 96.3% of real sessions finish within 1 h (48 h telemetry, 9,267 runs); longer tabs get
+  // live relay notices and silent reload after 10 min hidden.
+  maxAgeMs:1*hour,
+  // Wix accepts at most 5,000 static files per release; the site ships ~865 per build.
   maxExtraFiles:1500,
-  maxExtraBytes:200*1024*1024,
+  // Covers ~10 deploys/h (~18 MB JS each) plus occasional district pack rebuilds for a full hour.
+  maxExtraBytes:250*1024*1024,
   // The whole step, manifest and downloads together.
   budgetMs:75000,
   parallel:16

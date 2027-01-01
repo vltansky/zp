@@ -6,8 +6,8 @@ import {telemetry} from './telemetry.ts'
 declare const __ZP_RELEASE_CHANGES__:readonly string[]|undefined
 
 // A release replaces every hashed file on the site. Active tabs keep working
-// inside retainRelease.mjs's 6 h window, so routine deploys stay non-intrusive:
-// silent reload on long tab return, relay-pushed batched chat notice with a
+// inside retainRelease.mjs's 1 h window, so routine deploys stay non-intrusive:
+// silent reload on background tab return, relay-pushed batched chat notice with a
 // changelog modal during play, returning-player recap on visit, and an urgent
 // prompt only on real 404 / protocol mismatch.
 const script=/assets\/index-[\w-]+\.js/
@@ -15,7 +15,7 @@ const seenKey='zp-seen-changes'
 
 const pollMs=5*60_000
 const returnCheckMs=2*60_000
-export const silentReloadMs=20*60_000
+export const silentReloadMs=10*60_000
 export const noticeCooldownMs=15*60_000
 const urgentThrottleMs=30_000
 const urgentQuietMs=10*60_000
