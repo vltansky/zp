@@ -40,6 +40,12 @@ test('a point keeps known fields in their columns and marks the kind of traffic'
   assert.deepEqual([traffic({}),traffic({probe:'yes'}),traffic({probe:'yes',automation:'yes'})],['player','probe','automation'])
   const started=(app:unknown)=>read('zp_started',decode(body('zp_started',{},{app}))![0]).app
   assert.deepEqual([started('android'),started('none'),started('com.example')],['android','none','other'])
+  const play=(data:Record<string,unknown>)=>read('zp_play',decode(body('zp_play',data))![0])
+  assert.deepEqual([slot('zp_play','preset'),slot('zp_play','render_ms'),slot('zp_play','draws'),slot('zp_play','tris_k'),slot('zp_play','stutter_n')],
+    ['blob20','double17','double18','double19','double20'])
+  const diag=play({preset:'low',render_ms:14.2,draws:245,tris_k:612,stutter_n:3})
+  assert.deepEqual([diag.preset,diag.render_ms,diag.draws,diag.tris_k,diag.stutter_n],['low',14.2,245,612,3])
+  assert.equal(play({preset:'ultra'}).preset,'other')
   // A batch cannot pass an event off as somebody else's.
   assert.equal(read('zp_open',decode(body('zp_open',{distinct_id:'x',run:'y'}))![0]).run,run)
 })

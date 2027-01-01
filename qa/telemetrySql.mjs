@@ -230,6 +230,24 @@ ${from(hours,['zp_play'])} AND ${play('fps')} > 0 AND ${play('seconds')} > 0
 GROUP BY device, os
 ORDER BY hours_played DESC
 LIMIT 100`},
+  perfdiag:{about:'CPU vs WebGL render split, draw calls, triangles and 250 ms+ hitches by build, OS, GPU and preset',sql:hours=>`SELECT ${play('build')} AS build, ${play('os')} AS os, ${play('gpu')} AS gpu,
+  ${play('preset')} AS preset, ${play('view')} AS view, count(DISTINCT ${play('distinct_id')}) AS players,
+  round(SUM(${rows}*${play('seconds')})/3600,2) AS hours_played,
+  round(SUM(${rows}*${play('seconds')}*${play('fps')})/SUM(${rows}*${play('seconds')}),1) AS fps_avg,
+  ${weighed(play('fps'))} AS fps_median,
+  round(100*SUM(${rows}*${play('slow_s')})/SUM(${rows}*${play('seconds')}),1) AS slow_pct,
+  round(SUM(${rows}*${play('seconds')}*${play('script_ms')})/SUM(${rows}*${play('seconds')}),1) AS script_ms,
+  round(SUM(${rows}*${play('seconds')}*${play('render_ms')})/SUM(${rows}*${play('seconds')}),1) AS render_ms,
+  round(SUM(${rows}*${play('seconds')}*(${play('script_ms')}-${play('render_ms')}))/SUM(${rows}*${play('seconds')}),1) AS update_ms,
+  round(SUM(${rows}*${play('seconds')}*${play('draws')})/SUM(${rows}*${play('seconds')})) AS draws,
+  round(SUM(${rows}*${play('seconds')}*${play('tris_k')})/SUM(${rows}*${play('seconds')})) AS tris_k,
+  round(60*SUM(${rows}*${play('stutter_n')})/SUM(${rows}*${play('seconds')}),2) AS hitches_per_min,
+  round(SUM(${rows}*${play('seconds')}*${play('pixel_step')})/SUM(${rows}*${play('seconds')}),2) AS px_step,
+  round(SUM(${rows}*${play('seconds')}*${play('relief')})/SUM(${rows}*${play('seconds')}),2) AS relief
+${from(hours,['zp_play'])} AND ${play('fps')} > 0 AND ${play('seconds')} > 0
+GROUP BY build, os, gpu, preset, view
+ORDER BY hours_played DESC
+LIMIT 120`},
   lobby:{about:'how far people get in the start lobby, and how long they wait for the city after the last button',sql:hours=>`SELECT device, build, sum(w) AS lobbies,
   sum(w*place) AS picked_place, sum(w*weather) AS picked_weather, sum(if(go_ms>0,w,0)) AS pressed_go, sum(if(go_ms>0 AND ready_ms>0,w,0)) AS reached_city,
   round(sum(if(go_ms>0 AND ready_ms>go_ms,w*(ready_ms-go_ms),0.0))/sum(if(go_ms>0 AND ready_ms>0,w,0))/1000,1) AS wait_avg_s,
