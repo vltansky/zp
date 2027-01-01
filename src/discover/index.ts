@@ -142,7 +142,7 @@ export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:bool
   function nearby(){
     const lead=(p:Point)=>()=>{dlg.close();ui.atlas.goal=p;ui.atlas.render();ui.toast(tr('Дорога на мапі'))}
     const fresh=pages.filter(d=>d.at.length&&!known(d.id)),things:Thing<Near>[]=[
-      ...(ui.atlas.callers?.()??[]).map(c=>({sort:'task' as const,p:c.p,what:{icon:'star',title:c.who,note:tr('має для вас завдання'),go:lead(c.p)}})),
+      ...(ui.atlas.callers?.()??[]).map(c=>({sort:c.note?'game' as const:'task' as const,p:c.p,what:{icon:'star',title:c.who,note:c.note?tr('гра на місці'):tr('має для вас завдання'),go:()=>{c.picked?.();lead(c.p)()}}})),
       ...(fresh.length?fresh:pages.filter(d=>d.at.length)).map(d=>({sort:'place' as const,p:closest(d,p.x,p.z).p,what:{icon:mark(d),title:d.title,note:fresh.length?tr('ви тут ще не були'):sort(d),go:()=>story(d,()=>list())}})),
       ...(ui.atlas.people?.()??[]).map(m=>({sort:'player' as const,p:[m.x,m.z] as Point,what:{icon:'people',title:m.name,note:tr('гравець онлайн'),go:lead([m.x,m.z])}})),
       ...(ui.atlas.craft?.()??[]).map(m=>({sort:'craft' as const,p:[m.x,m.z] as Point,what:{icon:m.kind==='heli'?'heli':'boat',title:m.kind==='heli'?tr('Гелікоптер'):tr('Човен'),note:tr('можна взяти'),go:lead([m.x,m.z])}}))]

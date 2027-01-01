@@ -27,6 +27,8 @@ export interface Stage{
   camera:PerspectiveCamera
   touch:boolean
   mobile:boolean
+  // A game has just put the player behind the wheel: buttons and pedals follow.
+  seated:()=>void
   // The system asks for reduced motion: no camera sway, no pulsing marks.
   calm:boolean
   jump:(place:Place)=>void

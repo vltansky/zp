@@ -1139,8 +1139,8 @@ export class Controls{
       }
       if(place){select(place);return}
       if(caller){
-        const [x,z]=caller.p
-        select({id:'pin',name:caller.who,current:caller.who,p:caller.p,target:[x,z-12],note:tr('Має для вас завдання. Позначте місце, щоб доїхати, або перейдіть одразу.')})
+        const [x,z]=caller.p;caller.picked?.()
+        select({id:'pin',name:caller.who,current:caller.who,p:caller.p,target:[x,z-12],note:caller.note??tr('Має для вас завдання. Позначте місце, щоб доїхати, або перейдіть одразу.')})
         return
       }
       const [l,t,r,b]=atlas.city.bounds

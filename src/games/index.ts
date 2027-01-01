@@ -135,14 +135,17 @@ export function createDesk(stage:Stage){
         foot:[[tr('Почати зміну'),()=>start(job,game)],[tr('До списку'),menuFor(job)]]})
     }catch(error){telemetry?.fault('games',error);stage.toast(tr('Не вдалося завантажити гру. Перевірте з’єднання'))}
   }
-  async function trialStart(){
+  // `from` says where the player found the game: the list, the roadside or a link.
+  async function trialStart(from='menu'){
     if(run||starting)return
+    telemetry?.used('myru','from-'+from)
     const {trial,game}=await import('./trialRun.ts')
     if(!run)start(trial,game)
   }
-  async function meetStart(){
+  async function meetStart(from='menu'){
     if(run||starting)return
     if(stage.drifting?.())return stage.toast(tr('Спершу завершіть змагання з дрифту'))
+    telemetry?.used('raduga','from-'+from)
     const {meet,game}=await import('./rainbowMeetRun.ts')
     if(!run)start(meet,game)
   }
@@ -152,6 +155,8 @@ export function createDesk(stage:Stage){
     // Counted like every other job: a finished run has already been reported.
     report(run.mission.id,'restart');report(run.mission.id,'start')
     run.play.restart()
+    // A run may end on foot, and the restart puts the player back in the car.
+    stage.seated()
     ;({x,z}=stage.player)
     if(dlg.open)dlg.close()
   }

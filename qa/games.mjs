@@ -333,6 +333,37 @@ await withBrowser(async browser=>{
       return {far,running:games.desk.running,over:g.over,hits:g.hits,home:Math.hypot(p.x-from[0],p.z-from[1])}
     })
     assert.ok(r.far>40&&r.running&&!r.over&&r.home<1,JSON.stringify(r))
+    // Out of the car in the first minute: back behind the wheel, with its
+    // buttons. Later it ends the run, and the restart seats the player again.
+    // A restart once left the walking buttons on, and the first tap got out.
+    const w=await page.evaluate(async()=>{
+      const {games,player:p}=sim,g=()=>games.desk.play.play.probe(),wheel=()=>p.drive&&document.body.classList.contains('driving')
+      const out=()=>{p.speed=0;p.toggle();sim.ui.mode();games.frame(1/30)}
+      const before=wheel()
+      out();const first={over:g().over,wheel:wheel()}
+      g().show=1;out();const later={over:g().over,wheel:wheel()}
+      games.desk.restart();const again={over:g().over,wheel:wheel()}
+      while(sim.ui.paused)await new Promise(r=>setTimeout(r,50))
+      return {before,first,later,again}
+    })
+    assert.deepEqual(w,{before:true,first:{over:undefined,wheel:true},later:{over:'out',wheel:false},again:{over:undefined,wheel:true}},JSON.stringify(w))
+    // The square calls people on foot and at speed; Myru only slow drivers.
+    const calls=await page.evaluate(async()=>{
+      const {games,player:p,ui}=sim
+      document.querySelector('#gameHud .quit:not(.restart)').click()
+      ;[...document.querySelectorAll('#gameDesk footer button')].at(-1).click()
+      while(ui.paused)await new Promise(r=>setTimeout(r,50))
+      const shown=(x,z,drive,speed)=>{Object.assign(p,{x,z,drive,speed});p.y=sim.world.ground(x,z);games.frame(.3);return !document.getElementById('myruStart').hidden}
+      const r={walk:shown(565,1545,false,0),fast:shown(565,1545,true,20),far:shown(565,1620,true,20),myruFast:shown(920,213.4,true,20),myruSlow:shown(920,213.4,true,5),
+        // The event card covered it on a phone while it stood outside this column.
+        column:document.getElementById('myruStart').parentElement.id}
+      shown(565,1545,false,0)
+      dispatchEvent(new KeyboardEvent('keydown',{code:'KeyJ',shiftKey:true}))
+      for(let i=0;i<200&&!games.running;i++)await new Promise(r=>setTimeout(r,50))
+      return {...r,started:games.desk.play?.mission.id,wheel:p.drive&&document.body.classList.contains('driving'),
+        marked:ui.atlas.callers().some(c=>c.note&&c.p[0]===565&&c.p[1]===1545)}
+    })
+    assert.deepEqual(calls,{walk:true,fast:true,far:false,myruFast:false,myruSlow:true,column:'news',started:'rainbow-meet',wheel:true,marked:true},JSON.stringify(calls))
     assert.deepEqual(errors,[])
     console.log('meet: a pinned car is back at the start and the evening goes on')
     await page.close()

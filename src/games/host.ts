@@ -7,6 +7,7 @@ import type {Player} from '../motion.ts'
 import type {Traffic} from '../traffic.ts'
 import type {Person} from '../footTraffic.ts'
 import type {Place,Point} from '../types.ts'
+import type {Caller} from '../map.ts'
 import {device} from '../deviceProfile.ts'
 import {walkGuide} from '../polyakWalk.ts'
 import {along} from '../navigation.ts'
@@ -22,7 +23,7 @@ import type {Operator,Stage} from './types.ts'
 interface Panel{
   player:Player
   sky:{hour:number;weather:string}
-  atlas:{callers?:()=>readonly Pick<Giver,'who'|'p'>[];goal:Point|undefined;guide?:ReturnType<typeof walkGuide>}
+  atlas:{callers?:()=>readonly Caller[];goal:Point|undefined;guide?:ReturnType<typeof walkGuide>}
   openFinds?:()=>void
   paused:boolean
   traffic:boolean
@@ -67,6 +68,7 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     player:ui.player,world,scene,camera,traffic,cast,touch:ui.touch,mobile:device.mobile,root:document.getElementById('ui')!,
     calm:matchMedia('(prefers-reduced-motion: reduce)').matches,
     jump(place){jump(place);ui.release();ui.mode();ui.atlas.goal=undefined},
+    seated:()=>ui.mode(),
     toast:text=>ui.toast(text),
     audio:()=>ui.audio,
     finds:()=>ui.openFinds?.(),
@@ -117,22 +119,29 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
   const ask=()=>{callers=givers.filter(g=>waiting(g,stars))}
   try{saved0=parse(playerStore.getItem(storageKey))}catch{saved0=undefined}// Blocked storage: everyone starts afresh.
   ask()
-  ui.atlas.callers=()=>callers
-  // Two places invite a driver who slows down there. One button serves both.
+  // The night meet waits on the map next to the people with a task. It stays out
+  // of `callers`: those turn to the player in the street and wear an arrow.
+  const night:Caller={who:tr('Ніч на Райдузі'),p:rainbowSquare,tone:'#ff8f5a',reach:600,
+    note:tr('Дрифт на площі. Кнопка старту з’явиться на місці.'),picked:()=>telemetry?.used('raduga','marker')}
+  ui.atlas.callers=()=>[...callers,night]
+  // Two places invite whoever comes by. One button serves both. The square also
+  // calls people on foot and at speed: the boulevard passes 52 m from its middle.
   const offers=[
-    {p:myruStart,reach:26,quick:'lap' as Quick,text:tr('Коло на час · Квартал Миру')},
-    {p:rainbowSquare,reach:45,quick:'meet' as Quick,text:tr('Ніч на Райдузі · дрифт')}
+    {p:myruStart,reach:26,slow:true,quick:'lap' as Quick,text:tr('Коло на час · Квартал Миру')},
+    {p:rainbowSquare,reach:60,slow:false,quick:'meet' as Quick,text:tr('Ніч на Райдузі · дрифт')}
   ]
   let offer:typeof offers[number]|undefined
   const invitation=document.createElement('button')
   invitation.id='myruStart'
   invitation.hidden=true
-  invitation.onclick=()=>void open(undefined,offer?.quick)
-  stage.root.append(invitation)
+  invitation.onclick=()=>void open(undefined,offer?.quick,'road')
+  // The shared column keeps it below the event card instead of underneath it.
+  ;(document.getElementById('news')??stage.root).append(invitation)
   const invite=()=>{
-    const p=ui.player,idle=!desk?.running&&p.drive&&!p.ride&&Math.abs(p.speed)<=8
+    const p=ui.player,idle=!desk?.running&&!p.ride&&!p.trip&&!p.craft?.active&&!p.belowStreet&&!p.seat&&!p.inClub&&!p.swim
+    const slow=p.drive&&Math.abs(p.speed)<=8
     // The city's own drift on this square goes first.
-    offer=idle?offers.find(o=>!(o.quick==='meet'&&ui.rally?.live)&&Math.hypot(p.x-o.p[0],p.z-o.p[1])<=o.reach):undefined
+    offer=idle?offers.find(o=>(slow||!o.slow)&&!(o.quick==='meet'&&ui.rally?.live)&&Math.hypot(p.x-o.p[0],p.z-o.p[1])<=o.reach):undefined
     invitation.hidden=!offer
     const text=offer?offer.text+(ui.touch?'':' · Shift + J'):''
     if(offer&&invitation.textContent!==text)invitation.textContent=text
@@ -151,13 +160,13 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     get offer(){return near&&!desk?.running?tr('Поговорити · ')+near.who:undefined},
     use(){if(near)void open(near)}
   }
-  const open=async(who?:Giver,quick?:Quick)=>{
+  const open=async(who?:Giver,quick?:Quick,from:'road'|'key'|'link'='key')=>{
     if(loading)return
     loading=true
     try{
       desk??=(await import('./index.ts')).createDesk(stage)
-      telemetry?.used('games',who?'person':'menu')
-      if(quick&&!desk.running){invitation.hidden=true;await (quick==='meet'?desk.meetStart():desk.trialStart())}
+      telemetry?.used('games',who?'person':quick?from:'menu')
+      if(quick&&!desk.running){invitation.hidden=true;await (quick==='meet'?desk.meetStart(from):desk.trialStart(from))}
       else if(who&&!desk.running)desk.meet(who.who,who.host)
       else desk.open()
     }
@@ -172,11 +181,11 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     if(e.code==='Backspace'){
       e.preventDefault()
       if(!e.repeat)desk?.restart()
-    }else if(!e.repeat)void open(undefined,e.shiftKey?offer?.quick??'lap':undefined)
+    }else if(!e.repeat)void open(undefined,e.shiftKey?offer?.quick??'lap':undefined,offer?'road':'key')
   })
   return {
     open:()=>open(),
-    startTrial:()=>open(undefined,'lap'),
+    startTrial:()=>open(undefined,'lap','link'),
     get trial(){return !!desk?.trial},
     get desk(){return desk},
     get running(){return !!desk?.running},

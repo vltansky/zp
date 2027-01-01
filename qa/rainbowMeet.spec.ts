@@ -165,14 +165,37 @@ test('a car pinned after a bump goes back to the start',()=>{
   assert.deepEqual(seen,['hit','stuck'])
   assert.ok(!g.over&&!g.longest)
 })
-test('leaving the square or the car ends the run',()=>{
-  const p={x:middle[0],z:middle[1],yaw:0,speed:8,side:0,driftingFor:0,contacts:0,drive:true}
-  const walk=new Meet();walk.frame(1/60,p);walk.frame(1/60,{...p,drive:false});assert.equal(walk.over,'left')
-  const road=new Meet()
-  const away={...p,x:middle[0]+200}
-  for(let i=0;i<480;i++)road.frame(1/60,away)
+const still={x:middle[0],z:middle[1],yaw:0,speed:8,side:0,driftingFor:0,contacts:0,drive:true}
+test('leaving the square or the car during the warm-up puts the car back at the start',()=>{
+  const walk=new Meet()
+  walk.frame(1/60,still)
+  assert.equal(walk.frame(1/60,{...still,drive:false}),'out')
+  assert.ok(!walk.over&&walk.warming)
+  // The new pose is not a spin.
+  walk.frame(1/60,{...still,yaw:3});assert.equal(walk.longest,0)
+  const road=new Meet(),away={...still,x:middle[0]+200}
+  for(let i=0;i<480;i++)assert.equal(road.frame(1/60,away),undefined)
   assert.ok(!road.over&&road.cue==='back','there is time to turn round')
-  for(let i=0;i<180;i++)road.frame(1/60,away)
+  const seen:unknown[]=[]
+  for(let i=0;i<180;i++){const e=road.frame(1/60,road.cue||!seen.length?away:still);if(e)seen.push(e)}
+  assert.deepEqual(seen,['astray']);assert.ok(!road.over&&!road.cue)
+})
+test('someone who keeps stepping out is let go after the warm-up',()=>{
+  // Even if the car never moved: nobody is held behind the wheel.
+  const g=new Meet(),p={...still,speed:0}
+  let back=0,t=0
+  for(;t<warmUp*2&&!g.over;t+=1/60)if(g.frame(1/60,{...p,drive:Math.round(t*60)%120!==0})==='out')back++
+  assert.equal(g.over,'out');assert.ok(back>20&&t>warmUp-1&&t<warmUp+3,`${back} ${t}`)
+})
+test('once the show is on, leaving the square and leaving the car end the run apart',()=>{
+  const shown=()=>{
+    const g=new Meet(),p={...still,side:5,driftingFor:1}
+    for(let i=0;i<300;i++){p.yaw+=.025;g.frame(1/60,p)}
+    assert.ok(!g.warming);return g
+  }
+  const walk=shown();walk.frame(1/60,{...still,drive:false});assert.equal(walk.over,'out')
+  const road=shown()
+  for(let i=0;i<660;i++)road.frame(1/60,{...still,x:middle[0]+200})
   assert.equal(road.over,'left')
 })
 test('nothing counts until the car moves',()=>{
