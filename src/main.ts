@@ -94,6 +94,7 @@ import {Pastimes} from './pastimes/index.ts'
 import {goalBeacon} from './goalBeacon.ts'
 import {arrivalPlace,townPortals} from './portal/index.ts'
 import {cabinView,inCabin} from './cabinView.ts'
+import {rushAt} from './speedView.ts'
 import {walker,preloadWalker} from './walker.ts'
 import {cafeDrink} from './cafeDrink.ts'
 import {smokeBreak} from './smokeBreak.ts'
@@ -1150,11 +1151,11 @@ async function start(){
       if(!ui.traffic&&!ui.paused&&!referenceCapture)world.signals.time=(world.signals.time+dt)%period
       signalTime.value=world.signals.time
     }
-    const dynamicChase=!ui.touch&&!ui.steady&&!still&&!inCabin(p,false)
+    const speedChase=!ui.steady&&!still&&!inCabin(p,false),dynamicChase=speedChase&&!ui.touch
     if(!ui.paused)ui.gesture.frame(p,now,!!ui.smoke?.lit||!!pastimes.inHand)
     const tilt=p.drive?clamp((world.ground(p.x+Math.sin(p.yaw)*2,p.z-Math.cos(p.yaw)*2,p.y,true)-p.y)/2,-.21,.21):0
     if(!overlook&&!photo.active)streetObscured=vessels.craft?.view(cam,p,ui.paused?0:dt)||games.look(dt,
-      swimCamera(cam,p,ui.paused?0:dt,frameCamera(p,referenceCapture||reference,ui.paused?0:dt,!!traffic.worn,dynamicChase)))
+      swimCamera(cam,p,ui.paused?0:dt,frameCamera(p,referenceCapture||reference,ui.paused?0:dt,!!traffic.worn,speedChase,ui.touch)))
     if(matchday&&!overlook&&!photo.active&&matchday.chase(cam,p))streetObscured=false
     showroom.setActive(ui.arrivalOpen()&&p.drive&&!overlook&&!photo.active&&!games.running)
     const showingCar=!overlook&&!photo.active&&showroom.frame(cam,p,dt)
@@ -1238,7 +1239,7 @@ async function start(){
     wasHigh=mapHeight>90
     partLimit.value=photo.active||overlook?0:budget.relief.parts
     optic.motion.start()
-    const motion=!device.mobile&&sky.quality>1&&!sky.reduced&&!wasHigh?optic.motion:undefined
+    const motion=!device.mobile&&(sky.quality>1||sky.quality===1&&p.drive&&speedChase)&&!sky.reduced&&!wasHigh?optic.motion:undefined
     if(motion&&p.drive&&garageFleet.car.visible){
       const body=garageFleet.choices[p.model]
       if(body?.parent===garageFleet.car){
@@ -1306,6 +1307,8 @@ async function start(){
     temporalFrame.seated=seated
     temporalFrame.blur=!sky.calm&&!photo.active&&!seated&&!ui.paused&&!reference&&!referenceCapture
     temporalFrame.high=wasHigh
+    // The steady camera option also keeps the street sharp.
+    temporalFrame.rush=p.drive&&speedChase&&!seated&&!photo.active&&!overlook?rushAt(p.speed):undefined
     temporalFrame.cut=cameraCut
     const restoreLight=warmLight(sky.lights[3])
     const pulse=fireworks?.light,ambient=sky.ambient,power=ambient.intensity

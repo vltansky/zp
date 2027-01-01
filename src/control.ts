@@ -2286,7 +2286,7 @@ export class Controls{
         try{navigator.vibrate?.(14)}catch{/* Vibration can be disabled by the host. */}
       }
     }
-    this.engine?.frame({desktop:!this.touch,model:p.model,impact:p.impact,scrape:p.scrape,speed:p.speed,gear:p.gear,throttle:p.braking?0:Math.abs(f),shifting:p.shiftTime>0,downshift:p.downshift,side:p.side,skid:p.skid,
+    this.engine?.frame({desktop:!this.touch,outside:!inCabin(p,false),model:p.model,impact:p.impact,scrape:p.scrape,speed:p.speed,gear:p.gear,throttle:p.braking?0:Math.abs(f),shifting:p.shiftTime>0,downshift:p.downshift,side:p.side,skid:p.skid,
       grade:p.grade,acceleration:p.acceleration,braking:p.braking,handbrake:p.handbrake,steer:p.steer,wheelbase:p.wheelbase,pose:p,
       distance:p.roadContact.distance,iron:p.drive&&p.roadContact.surface==='asphalt'&&crossesIron(p.world,startX,startZ,p.x,p.z),
       surface:p.roadContact.surface,joints:p.roadContact.joints,wheelImpact:Math.max(0,-p.roadContact.kick),wet:raining(this.sky.weather),

@@ -23,7 +23,8 @@ Fields (camelCase; the relay uses the same names in snake_case):
 | `heading` | NUMBER | Bearing in degrees, clockwise from north |
 | `mode`, `vehicleModel` | TEXT | `foot` or `car`, and the car or `Автобус` |
 | `placeLabel` | TEXT | `street · district` |
-| `playerName`, `userAgent`, `clientVersion` | TEXT | Context |
+| `playerName` | TEXT | In-game nickname, shown to the player in the form and published in the issue; absent without a nickname and before 2027-01-01 |
+| `userAgent`, `clientVersion` | TEXT | Context; `userAgent` is never published |
 | `status` | TEXT | `new` on insert, then `in_progress` (claimed), `reviewed`, `done` or `archived` |
 | `claimedBy` | TEXT | Agent or worker that took the request (`zp-bot`, `claude-ws2`, `vlad`); `''` once released |
 | `claimedAt` | TEXT | ISO-8601 time of the claim; `''` once released |

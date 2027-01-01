@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Turns new player change requests from the Wix CMS into public GitHub issues, so any agent can pick them up
 // with `gh` alone. Voice notes and screenshots go to the Wix Media Manager and the issue links their public URLs.
-// The player name and user agent are never published. Node built-ins only.
+// The nickname the player chose in the game is published, the user agent never. Node built-ins only.
 //
 //   WIX_API_KEY=... GITHUB_TOKEN=... node skills/zp-change-requests/sync.mjs --repo vltansky/zp
 //   WIX_API_KEY=... node skills/zp-change-requests/sync.mjs --dry-run      print the issues, upload and write nothing
@@ -88,6 +88,13 @@ export function fenced(text){
 // Any CMS field can be written by a visitor, so short values outside the fence go in code spans.
 export const code=v=>'`'+String(v).replace(/[`\p{Cc}]/gu,' ').trim().slice(0,120)+'`'
 
+// The form sends the nickname only after showing it in the public notice. The same characters and length as
+// nickname() in src/playerProfile.ts: a visitor can write this CMS field without the game.
+export const author=r=>{
+  const name=[...String(r.playerName??'').normalize('NFC').replace(/[^\p{L}\p{M}\p{N} _.’'-]/gu,'').trim().replace(/ +/g,' ')].slice(0,20).join('')
+  return sensitive(name)?'':name
+}
+
 const street=r=>String(r.placeLabel??'').split('·')[0].trim()
 export function issueTitle(r){
   const first=String(r.text??'').split('\n').map(s=>s.trim()).find(Boolean)
@@ -106,6 +113,7 @@ export function issueBody(r,{audioUrl,screenshotUrl,audioError,screenshotError}=
     audioError?`Voice note not uploaded (${audioError}); it is in the CMS item.`:''
   const shot=screenshotUrl?`![View when the request was sent](${screenshotUrl})`:screenshotError?`Screenshot not uploaded (${screenshotError}).`:''
   return [r.text?fenced(r.text):'_No text: listen to the voice note._','',
+    author(r)?'**Player:** '+code(author(r))+'\n':'',
     '**Place:** '+(place||'unknown'),
     audio,shot,'',
     `<sub>CMS ${code(r.id)}${r.createdDate?' · '+code(r.createdDate):''}${r.clientVersion?' · client '+code(r.clientVersion):''}${r.inputMethod?' · '+code(r.inputMethod):''}</sub>`,

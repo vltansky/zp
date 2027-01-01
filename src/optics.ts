@@ -615,6 +615,22 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     hidden?.begin(cam,frame?.cut??0)
     try{render.drawCity(draw)}finally{hidden?.end()}
   }
+  // Medium quality draws straight to the screen until the car first moves.
+  // Build the two passes of the shutter in the background, never mid-drive.
+  let rolling=false,shutterReady=false,shutterAsked=false
+  function prepareShutter(){
+    if(shutterAsked||device.mobile||!supported)return
+    shutterAsked=true
+    const prev=renderer.getRenderTarget()
+    const buffer=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
+    renderer.setRenderTarget(buffer)
+    const passes=[renderer.compileAsync(post,ortho)]
+    renderer.setRenderTarget(null)
+    passes.push(renderer.compileAsync(display,ortho))
+    renderer.setRenderTarget(prev)
+    // Without them the street simply stays sharp.
+    void Promise.all(passes).then(()=>{shutterReady=true},()=>{}).finally(()=>buffer.dispose())
+  }
   renderer.info.autoReset=false
   const render=(quality:number,darkness:number,wet:boolean,sun?:{dir:T.Vector3,color:T.Color,rays:number,cloudTime?:number,mist?:number,glow?:number,disc?:number,air?:number,stops?:number,haze?:T.Color,lut?:T.DataTexture},prepare?:()=>void,frame?:TemporalFrame)=>{
     const detail=quality>0&&!device.mobile&&!frame?.reduced&&!frame?.high
@@ -657,17 +673,21 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     screen.release()
     if(render.internal)dims.copy(render.internal)
     else renderer.getDrawingBufferSize(dims)
-    const mode=temporalMode(quality,device.mobile,frame?.reduced??true,trial,frame?.seated)
-    const active=mode!=='off'&&!!frame
+    // Keep the buffer through a stop at the lights, and release it on foot.
+    if(frame?.rush===undefined)rolling=false
+    else if(frame.rush>0)rolling=true
+    if(frame?.rush!==undefined&&quality===1&&!frame.reduced)prepareShutter()
+    const mode=temporalMode(quality,device.mobile,frame?.reduced??true,trial,frame?.seated,rolling&&shutterReady&&!frame?.high)
+    const active=mode!=='off'&&!!frame,only=mode==='shutter'
     resizeCurrent(active?dims.x:1,active?dims.y:1)
     useHistory.value=active
     doBloom.value=!device.mobile&&!frame?.reduced
     useSmooth.value=!frame?.reduced
     aoSteps.value=quality>1?14:10
-    setSamples(sampleCount(active,!!frame?.reduced))
+    setSamples(sampleCount(active&&!only,!!frame?.reduced))
     resizeTarget(dims.x,dims.y)
     resizePost()
-    const resolved=active?temporal.begin(dims,frame):null
+    const resolved=active?temporal.begin(dims,frame,only):null
     if(!active)temporal.reset()
     try{
       renderer.setRenderTarget(target);city(frame,drawScene)

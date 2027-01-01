@@ -140,7 +140,7 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
   let heading=0,following=false,lastX=0,lastZ=0
   let reach=1,lastRear=false,time=0,lastReset=-1
   // A minibus is a metre taller than a car and longer behind the wheel.
-  return (p:Player,fixed:boolean,dt=1/60,minibus=false,dynamic=false)=>{
+  return (p:Player,fixed:boolean,dt=1/60,minibus=false,dynamic=false,phone=false)=>{
     const framed=firstPerson(p,fixed)
     // Smooth the chassis heading only. Mouse look, rear view, and
     // teleports stay immediate and the wall test runs on the final ray.
@@ -155,7 +155,7 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
     }
     const rail=p.trip?.tram,chase=dynamic&&!still&&!framed&&!minibus&&!rail&&!p.rear
     const roll=bank(p,dt,chase&&!reset)
-    speedView.frame(camera,p,dt,chase,reset)
+    speedView.frame(camera,p,dt,chase,reset,phone)
     const moved=Math.hypot(p.x-lastX,p.z-lastZ)
     const hit=hits(p.impact)
     if(hit)struck=hit
@@ -192,9 +192,9 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
     time+=dt
     // Under the overhead wire and beside it: along the lens it is a black wedge.
     const boom=rail?17.5:p.bulk?.boom??(minibus?9.2:6.85+speedView.pull)
-    const elevation=clamp((chase?.205:rail?.15:.265)-p.pitch*.68,.12,1.12)
+    const elevation=clamp((chase&&!phone?.205:rail?.15:.265)-p.pitch*.68,.12,1.12)
     anchor.set(p.x,p.y+(rail?1.9:p.bulk?.lift??(minibus?1.9:1.05)),p.z)
-    offset.set(-forwardX*boom*Math.cos(elevation),boom*Math.sin(elevation)-speedView.drop,-forwardZ*boom*Math.cos(elevation))
+    offset.set(-forwardX*boom*Math.cos(elevation),(boom-(rail||p.bulk||minibus?0:speedView.trail))*Math.sin(elevation)-speedView.drop,-forwardZ*boom*Math.cos(elevation))
     if(rail){offset.x-=forwardZ*1.5;offset.z+=forwardX*1.5}
     // Handling already smooths load transfer. Keep the lag along the car
     // axes even while looking sideways, then test the displaced boom.

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {PerspectiveCamera} from 'three'
 import {World} from '../src/geography.ts'
 import {followCamera} from '../src/followCamera.ts'
-import {steadyChase,saveSteadyChase} from '../src/speedView.ts'
+import {rushAt,steadyChase,saveSteadyChase} from '../src/speedView.ts'
 import {Player} from '../src/motion.ts'
 import {KeyboardDrive} from '../src/keyboardDrive.ts'
 import {courtArches} from '../src/courtyardArchPlan.ts'
@@ -322,7 +322,7 @@ test('desktop surge settles, braking closes the gap and walls still win',()=>{
   assert.equal(stable.cam.fov,original)
 })
 
-test('desktop camera looks into sustained bends without shifting the car boom or fighting manual look',()=>{
+test('desktop camera looks into sustained bends without swinging the car boom or fighting manual look',()=>{
   for(const sign of [1,-1]){
     const {p,cam,follow}=rig()
     const control=rig()
@@ -334,7 +334,9 @@ test('desktop camera looks into sustained bends without shifting the car boom or
       control.p.yaw=p.yaw
       follow(p,false,1/60,false,true)
       control.follow(control.p,false,1/60,false,true)
-      assert.ok(cam.position.distanceTo(control.cam.position)<1e-8)
+      // Speed lengthens the boom. The bend itself must not move it sideways.
+      const side=(c:PerspectiveCamera)=>Math.atan2(c.position.x-p.x,c.position.z-p.z)
+      assert.ok(Math.abs(side(cam)-side(control.cam))<1e-8)
       const a=cam.getWorldDirection(cam.position.clone()),b=control.cam.getWorldDirection(cam.position.clone())
       return (a.z*b.x-a.x*b.z)*sign
     }
@@ -412,6 +414,38 @@ test('fast chase lowers smoothly by at most 20 cm, then clears on rear view',()=
   normal.p.rear=true
   normal.follow(normal.p,false)
   assert.equal(cam.position.y,normal.cam.position.y)
+})
+
+test('the camera falls back with speed, returns after it and never jumps, on desktop and phone',()=>{
+  for(const phone of [false,true]){
+    const {p,cam,follow,wall}=rig()
+    const drive=()=>follow(p,false,1/60,false,true,phone)
+    p.speed=0
+    drive()
+    const rest=boom(cam,p)
+    if(phone)assert.equal(cam.fov,62)
+    let last=rest
+    const settle=(speed:number)=>{
+      p.speed=speed
+      for(let i=0;i<300;i++){
+        drive()
+        assert.ok(Math.abs(boom(cam,p)-last)<.08,'no jump')
+        last=boom(cam,p)
+      }
+      return last
+    }
+    assert.ok(settle(8)-rest<.01,'unchanged in a yard')
+    const far=settle(42)
+    assert.ok(far>rest+1.2&&far<rest+1.7,`${far-rest} m`)
+    assert.ok(cam.fov>=74)
+    assert.ok(Math.abs(settle(0)-rest)<.03)
+    p.speed=42
+    wall(3)
+    drive()
+    assert.ok(cam.position.z<=3,'a wall still wins')
+  }
+  assert.deepEqual([0,30/3.6,110/3.6,50].map(v=>+rushAt(v).toFixed(9)),[0,0,1,1])
+  assert.ok(rushAt(20)>.3&&rushAt(20)<.7)
 })
 
 test('only dynamic chase banks on handbrake slip and settles on grip recovery',()=>{

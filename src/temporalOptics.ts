@@ -76,7 +76,18 @@ vec4 accumulateHDR(vec3 color,vec3 p,float depth,float surface,vec3 lo,vec3 hi){
 
 export const shutter=`
 uniform sampler2D resolved;
-uniform float shutterFraction;
+uniform float shutterFraction,rush;
+// The player's car is tracked first. It travels with the lens, so a long
+// streak of road or facade must not pick up its paint.
+bool ownCar(vec2 uv,float encoded){
+  if(movingCount<1||encoded<=0.)return false;
+  float z=exp2(encoded)-1.;
+  vec2 xy=(uv*2.-1.+previousProjection[2].xy)/vec2(previousProjection[0].x,previousProjection[1].y);
+  vec3 q=(bodyLocal[0]*vec4(xy*z,-z,1.)).xyz;
+  // The road under the sills is not the car: leaving it out cut a hard edge
+  // into the shadow and the nitro glow behind the bumper.
+  return q.y>.075&&all(lessThan(abs(q),bodyExtent[0]+.06));
+}
 vec3 expose(vec3 p,float depth){
   vec4 center=texture2D(resolved,st);
   if(shutterFraction<=0.||p.z> -3.)return center.rgb;
@@ -86,17 +97,29 @@ vec3 expose(vec3 p,float depth){
   vec2 velocity=(st+jitterUV-old.xy)*size;
   float travel=length(velocity)*shutterFraction;
   float edge=smoothstep(.18,.48,abs(st.x-.5))*smoothstep(3.,12.,travel);
-  float pixels=min(travel*(1.+.6*edge),8.+8.*edge);
+  // At road speed the streak may grow to a share of the picture instead of a
+  // few pixels, which a sharp screen hides. The vanishing point barely moves,
+  // so the way ahead stays clear on its own.
+  float pixels=min(travel*(1.+.6*edge),mix(8.+8.*edge,max(16.,.034*size.y),rush));
   if(pixels<.6)return center.rgb;
+  float streak=rush*smoothstep(10.,24.,pixels);
+  int taps=pixels>14.?10:4;
+  // Offset long streaks from pixel to pixel, or the taps show as ghosts.
+  float shift=pixels>14.?fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5:0.;
   vec2 spread=normalize(velocity)*pixels/size;
   vec3 sum=center.rgb*2.;
   float total=2.;
-  for(int i=0;i<4;i++){
-    float stepAlong=(float(i)+.5)*.25-.5;
+  for(int i=0;i<10;i++){
+    if(i>=taps)break;
+    float stepAlong=(float(i)+.5+shift)/float(taps)-.5;
     vec2 uv=st+spread*stepAlong;
     vec4 sampleColor=texture2D(resolved,uv);
     // Keep foreground, skyline and roadside detail out of unrelated pixels.
-    float weight=(1.-smoothstep(.016,.065,abs(sampleColor.a-center.a)))*(1.-abs(stepAlong));
+    // The road crosses many depths along one streak, so a long one only
+    // leaves out the player's own car.
+    float near=1.-smoothstep(.016,.065,abs(sampleColor.a-center.a));
+    if(streak>0.)near=ownCar(uv,sampleColor.a)?0.:mix(near,1.,streak);
+    float weight=near*(1.-abs(stepAlong));
     sum+=weight*sampleColor.rgb;
     total+=weight;
   }
@@ -139,15 +162,16 @@ void main(){
 }
 `
 
-export function temporalMode(quality:number,mobile:boolean,reduced:boolean,trial:boolean,seated=false){
+export function temporalMode(quality:number,mobile:boolean,reduced:boolean,trial:boolean,seated=false,driving=false){
   // Glass and dashboard move with the lens. Reprojecting them as street geometry
   // drags previous frames across the windshield even with the shutter off.
   if(!quality||mobile||reduced||seated)return 'off'
   if(trial)return 'neighborhood'
-  return quality>1?'high':'off'
+  // Medium quality keeps no history. A moving car only borrows the shutter.
+  return quality>1?'high':driving?'shutter':'off'
 }
 
-export type TemporalFrame={key:string,seconds:number,blur:boolean,seated?:boolean,reduced:boolean,high?:boolean,cut?:number}
+export type TemporalFrame={key:string,seconds:number,blur:boolean,seated?:boolean,reduced:boolean,high?:boolean,cut?:number,rush?:number}
 
 // Render history is owned by the full city camera. Startup, probe and
 // shadow cameras never advance it. RGBA16F alpha stores logarithmic depth.
@@ -158,7 +182,8 @@ export function temporalOptics(cam:T.PerspectiveCamera){
   const previousProjection=new T.Matrix4(),lastView=new T.Matrix4(),currentProjection=new T.Matrix4()
   const previousView=new T.Matrix4(),jitterUV=new T.Vector2()
   const historyValid={value:false},history={value:read.texture},resolved={value:write.texture}
-  const shutterFraction={value:0}
+  const shutterFraction={value:0},rush={value:0}
+  let single=false
   const samples=[[-.25,-1/6],[.25,1/6],[-.375,7/18],[.375,-7/18],[-.125,5/18],[.125,-5/18],[-.4375,-1/18],[.4375,1/18]] as const
   function reset(){
     // Release both full-size buffers if the adaptive budget leaves the
@@ -166,9 +191,11 @@ export function temporalOptics(cam:T.PerspectiveCamera){
     if(sequence){read.setSize(1,1);write.setSize(1,1)}
     key='';sequence=0
   }
-  function begin(size:T.Vector2,frame:TemporalFrame){
-    const resized=read.width!==size.x||read.height!==size.y
-    if(resized){read.setSize(size.x,size.y);write.setSize(size.x,size.y)}
+  // `only` exposes the finished frame without history: one buffer, no jitter.
+  function begin(size:T.Vector2,frame:TemporalFrame,only=false){
+    const resized=single!==only||write.width!==size.x||write.height!==size.y
+    single=only
+    if(resized){read.setSize(only?1:size.x,only?1:size.y);write.setSize(size.x,size.y)}
     cam.updateMatrixWorld()
     currentProjection.copy(cam.projectionMatrix)
     previousView.multiplyMatrices(lastView,cam.matrixWorld)
@@ -177,16 +204,23 @@ export function temporalOptics(cam:T.PerspectiveCamera){
     const moved=Math.hypot(relative[12],relative[13],relative[14])
     // Cuts and long frames cannot produce useful velocity. Never reuse
     // history across a resize, teleport, abrupt turn or lens change.
-    historyValid.value=sequence>0&&!resized&&key===frame.key&&frame.seconds>0&&frame.seconds<.12
-      &&moved<5&&relative[10]>.92&&currentProjection.elements[5]===previousProjection.elements[5]
-    if(!historyValid.value)sequence=0
+    // The old projection reprojects a lens that widens with speed. Only a cut
+    // to another lens is useless, or the blur would stop while accelerating.
+    const zoom=currentProjection.elements[5]/previousProjection.elements[5]
+    const valid=sequence>0&&!resized&&key===frame.key&&frame.seconds>0&&frame.seconds<.12
+      &&moved<5&&relative[10]>.92&&Math.abs(zoom-1)<.02
+    historyValid.value=valid&&!only
+    if(!valid)sequence=0
     key=frame.key
-    const [x,y]=samples[sequence%samples.length]
+    const [x,y]=only?[0,0]:samples[sequence%samples.length]
     jitterUV.set(x/size.x,y/size.y)
     cam.projectionMatrix.elements[8]+=2*jitterUV.x
     cam.projectionMatrix.elements[9]+=2*jitterUV.y
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
-    shutterFraction.value=historyValid.value&&frame.blur&&!frame.reduced?Math.min(.65,1/(120*frame.seconds)):0
+    // The same exposure time at 60 and 120 Hz, a third longer at full speed.
+    rush.value=frame.rush??0
+    shutterFraction.value=valid&&frame.blur&&!frame.reduced?
+      Math.min(.65+.35*rush.value,(1+.35*rush.value)/(120*frame.seconds)):0
     history.value=read.texture
     resolved.value=write.texture
     return write
@@ -196,11 +230,13 @@ export function temporalOptics(cam:T.PerspectiveCamera){
     cam.projectionMatrixInverse.copy(currentProjection).invert()
     previousProjection.copy(currentProjection)
     lastView.copy(cam.matrixWorldInverse)
-    const old=read
-    read=write
-    write=old
+    if(!single){
+      const old=read
+      read=write
+      write=old
+    }
     sequence++
   }
   return {begin,end,reset,motion,uniforms:{...motion.uniforms,previousProjection:{value:previousProjection},previousView:{value:previousView},
-    jitterUV:{value:jitterUV},historyValid,history,resolved,shutterFraction}}
+    jitterUV:{value:jitterUV},historyValid,history,resolved,shutterFraction,rush}}
 }

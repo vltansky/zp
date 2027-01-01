@@ -1,5 +1,6 @@
 import {carIndex,carNames} from './carChoice.ts'
 import {placeName,tr} from './i18n.ts'
+import {savedNick} from './playerProfile.ts'
 import {mapMemory,type MemoryMark} from './mapMemory.ts'
 import type {Controls} from './control.ts'
 import {telemetry} from './telemetry.ts'
@@ -34,7 +35,7 @@ export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCa
   dlg.setAttribute('aria-labelledby','changeTitle')
   dlg.setAttribute('aria-describedby','changeAbout')
   // The copy describes what the code really does: sync.mjs publishes the voice note, text, picture and place as a GitHub issue
-  // without the player name and user agent; the outbox waits for a connection.
+  // with the nickname if there is one and without the user agent; the outbox waits for a connection.
   dlg.innerHTML=`<form method="dialog"><header><div><h2 id="changeTitle">${tr('Запросити зміни')}</h2><p class="lead">${tr('У грі — Запоріжжя 2015–2016 років. Чого бракує або що не працює?')}</p></div>
     <button type="button" class="close" aria-label="${tr('Скасувати (Esc)')}">${cross}</button></header>
     <div class="modes" role="group" aria-label="${tr('Спосіб запиту')}"><button type="button" data-mode="text" aria-pressed="true">${tr('Текст')}</button><button type="button" data-mode="voice" aria-pressed="false">${tr('Голос')}</button></div>
@@ -50,7 +51,7 @@ export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCa
     <span class="chip spot" title="${tr('Місце додається автоматично')}"></span>
     <span class="chip clipChip" hidden>${mic}<span class="clipLen"></span><button type="button" class="x unclip" aria-label="${tr('Видалити голосове')}">${cross}</button></span>
     <button type="button" class="chip textChip" hidden></button></div>
-    <p class="public" id="changeAbout"><b>${tr('Запит буде публічним.')}</b> ${tr('Запис, текст, кадр, фото й місце з’являться відкрито на GitHub, без вашого імені. Не називайте себе та інших людей.')}</p>
+    <p class="public" id="changeAbout"><b>${tr('Запит буде публічним.')}</b> <span class="signed"></span></p>
     <details class="more"><summary>${tr('Що ще додається?')}</summary><ul><li>${tr('Напрямок погляду, пішки чи авто, версія гри.')}</li>
     <li>${tr('Дані браузера бачимо тільки ми, вони не публікуються.')}</li><li>${tr('Без зв’язку запит чекає на пристрої й надішлеться пізніше.')}</li></ul></details>
     <output role="status"></output>
@@ -65,6 +66,7 @@ export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCa
   const surface=document.createElement('canvas'),scratch=()=>document.createElement('canvas') as Surface
   let encode:ReturnType<typeof shotEncoder>|undefined
   const draft=loadDraft(store)
+  let nick=''
   let method:InputMethod|undefined=draft.method,here:Spot|undefined,wasPaused=false,relock=false
   text.value=draft.text
   // `chosen` is the player's pick and survives reloads; `mode` may fall back to text for one opening.
@@ -159,7 +161,7 @@ export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCa
     let audio:Audio|undefined
     if(clip)audio={dataUrl:await dataUrl(clip.blob,clip.mime),mime:clip.mime,durationSec:clip.durationSec,sizeBytes:clip.sizeBytes}
     // Without dictation the speech language is found at transcription; this is the interface language.
-    const body=payload(request.text,request.method,here,document.documentElement.lang||'uk',{userAgent:navigator.userAgent,clientVersion:revision,audio})
+    const body=payload(request.text,request.method,here,document.documentElement.lang||'uk',{playerName:nick,userAgent:navigator.userAgent,clientVersion:revision,audio})
     // The picture shrinks to the room the voice note and the text leave.
     const shot=photo?shotEncoder(withPhoto(photo,encode?surface:undefined),scratch):encode
     // The relay also limits the decoded image to 100 KB.
@@ -270,6 +272,10 @@ export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCa
     $('.spot').textContent=mark?tr('Позначка · x ')+here.x+', z '+here.z:placeName(placeLine(here))
     $('.spot').title=mark?tr('Точка на мапі'):tr('Місце додається автоматично')
     $('.shotChip span').textContent=mark?tr('Мапа'):tr('Кадр')
+    // The notice names exactly what will be sent, so the nickname is read once per opening.
+    nick=savedNick()
+    $('.signed').textContent=nick?tr('Запис, текст, кадр, фото, місце й ваш нікнейм з’являться відкрито на GitHub. Нікнейм: ')+nick+tr('. Не називайте справжніх імен.'):
+      tr('Запис, текст, кадр, фото й місце з’являться відкрито на GitHub, без вашого імені. Не називайте себе та інших людей.')
     ui.release()
     relock=!!document.pointerLockElement
     if(relock)document.exitPointerLock()
