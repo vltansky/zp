@@ -9,6 +9,7 @@ import {blockedChat,blockedMessage,sharesContact} from '../src/chatFilter.ts'
 import {approvedNick,reportMessage,reviewChat} from './luna.js'
 import {assignHosts} from './hosts.js'
 import {banTime,focus,nearHost,plausible,repeated,reportAge,reports,sourceOf,spawnPicker} from './rules.js'
+import {tintOf,vipRim} from '../src/tuning.ts'
 import {badgeCheck} from './badge.js'
 import {changeRequests,path} from './requests.js'
 import {chatHistory,chatLocation,historyPath,record} from './history.js'
@@ -204,11 +205,25 @@ export class City {
     this.names.delete(key)
     void this.memory?.save({op:'forget',key})
   }
+  // Scores may arrive before pass verification. Publish a normal rim until
+  // the signature checks out, then update the same score in the next batch.
+  publicScore(p,now){
+    const score=p.score,style=score?.[4]
+    if(!style?.tuning||!vipRim(style.tuning)||p.role&&p.proven>now)return score
+    const copy=score.slice(0,4),safe={...style}
+    safe.tuning=tintOf(style.tuning)
+    if(!safe.tuning)delete safe.tuning
+    if(Object.keys(safe).length)copy.push(safe)
+    return copy
+  }
   roster(now){
     // A new observer has no local pose history to detect a suspended tab.
-    return Array.from(this.peers.values(),({name,pose,sample,role,score})=>({
-      name,...role&&{role},...score&&{score},pose:pose?.model>=0&&staleCar(now,sample)?{...pose,ghost:true}:pose
-    }))
+    return Array.from(this.peers.values(),p=>{
+      const {name,pose,sample,role}=p,score=this.publicScore(p,now)
+      return {
+        name,...role&&{role},...score&&{score},pose:pose?.model>=0&&staleCar(now,sample)?{...pose,ghost:true}:pose
+      }
+    })
   }
   fetch(request){
     const asked=request.headers.get('X-City')
@@ -348,7 +363,13 @@ export class City {
   // One message with every changed score, so a full room costs a send per player, not per pair.
   tally(){
     const list=[]
-    for(const p of this.peers.values())if(p.scored){p.scored=false;list.push([p.name,p.score])}
+    const now=Date.now()
+    for(const p of this.peers.values()){
+      const vip=!!(p.role&&p.proven>now)
+      if(!p.scored&&!(p.score?.[4]?.tuning&&vipRim(p.score[4].tuning)&&p.lastVip!==vip))continue
+      p.scored=false;p.lastVip=vip
+      list.push([p.name,this.publicScore(p,now)])
+    }
     if(list.length)this.broadcast({type:'scores',list})
   }
   // Whom each player watches closely. Unset while everyone near fits.

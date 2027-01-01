@@ -67,3 +67,34 @@ test('public cosmetics preserve leading zeroes, reject free text and respect tim
   }
   assert.equal(readScore([3599,0,0,0,{plate:'1234'}]),undefined)
 })
+
+test('VIP chrome is filtered for the roster and batches until verified and on expiry',t=>{
+  const room=new City(null,{CHAT:'on'})
+  const a=join(room)
+  t.after(()=>{for(const s of [...room.peers.keys()])room.drop(s,'left')})
+  const score=[1800,0,0,0,{district:'kosmos',tuning:21}]
+  const plain=[1800,0,0,0,{district:'kosmos',tuning:1}]
+  a.say({type:'score',score})
+  room.tally()
+  assert.deepEqual(a.of('scores').at(-1)?.list?.[0][1],plain)
+  assert.deepEqual(join(room).of('welcome')[0].roster[0].score,plain)
+  const peer=[...room.peers.values()][0]
+  Object.assign(peer,{role:'vip',proven:Date.now()+60000})
+  room.tally()
+  assert.deepEqual(a.of('scores').at(-1)?.list?.[0][1],score)
+  assert.deepEqual(join(room).of('welcome')[0].roster[0].score,score)
+  peer.proven=Date.now()-1
+  room.tally()
+  assert.deepEqual(a.of('scores').at(-1)?.list?.[0][1],plain)
+})
+
+test('finish catalogue keeps the six time gates separate from the VIP pass',async()=>{
+  const {rimOf,nextTuning,validTuning,rimPaint,rimTimes,glassTimes,tuningTime}=await import('../src/tuning.ts')
+  assert.equal(rimPaint.length,rimTimes.length)
+  assert.equal(glassTimes.length,4)
+  assert.deepEqual([0,1800,3600,5400,7200,10800,18000].map(nextTuning),[1800,3600,5400,7200,10800,18000,undefined])
+  assert.equal(rimPaint[rimOf(23)],0x3486ff)
+  assert.equal(tuningTime(23),10800)
+  assert.equal(validTuning(23,18000),false)
+  assert.equal(validTuning(23,10800,true),true)
+})
