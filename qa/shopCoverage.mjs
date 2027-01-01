@@ -164,7 +164,7 @@ if(!isMainThread){
   // These August windows have long yellow signs, before the short chain mark.
   for(const id of [338852440,300628703,1290863501,1116646805])
     assert.ok(targets.some(t=>t.id===id&&t.name.startsWith('Аптека')&&t.photo&&!t.mark),String(id))
-  assert.equal(mappedTargets.filter(t=>t.mark).length,204)
+  assert.equal(mappedTargets.filter(t=>t.mark).length,198)
   assert.ok(mappedTargets.some(t=>t.id===105331197&&t.node===9163160915&&t.name==='АТБ'&&t.mark))
   const annex=targets.find(t=>t.id===154151525&&t.name==='Varus')
   assert.ok(annex?.surveyed&&!annex.mark)
@@ -174,7 +174,7 @@ if(!isMainThread){
   assert.ok(targets.some(t=>t.id===99858309&&t.name==='УкрСиббанк'&&!t.mark))
   for(const [id,name] of [[310856409,'ПриватБанк'],[378128358,'Ощадбанк']])
     assert.ok(targets.some(t=>t.id===id&&t.name===name&&t.mark),name+' '+id)
-  assert.equal(report.brands,202)
+  assert.equal(report.brands,196)
   assert.deepEqual(targets.filter(t=>t.id===516781902).map(t=>interiors[t.cell]),
     ['general','bake','bank','bank','pharmacy'])
   // Verify each claimed atlas cell against its tenant before wall placement.

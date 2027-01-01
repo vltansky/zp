@@ -65,6 +65,12 @@ const summerShops=new Map([
 // Independent dates in docs/sobornyi-tenants.md also cover retail outside
 // the category filter. A reused OSM pin may carry a different tenant later.
 const sobornyiLater=new Map(sobornyiTenants.later.map(({node,name})=>[node,name]))
+// These chains had no branded shops in Zaporizhzhia in summer 2016.
+// Match the tenant rather than the pin, which may have changed hands.
+// The other two bay names are absent on the continuous BILLA front.
+// See docs/places/retail-dates.md and docs/places/billa.md.
+const laterChains=new Set(['Dnipro-M','Rozetka','Hop Hey','HOP HEY','HopHey'])
+const billaLater=new Map([[12105418276,'Leprekon'],[12105418257,'Моби дик']])
 // The shop openings are known here, but the 2015–16 occupants are not.
 // Retain the node to locate the unsigned glass, including the pair at 196.
 const unverified=new Map(sobornyiTenants.unverified.map(({node,name})=>[node,name]))
@@ -326,7 +332,8 @@ export function eraItems(items:Item[],buildings:Building[]):Item[]{
     const historical=succeeded.get(i.node)
     if(historical&&historical.current===i.name)return {...i,name:historical.name,retail:historical.retail}
     const key='n'+i.node
-    const verifiedLater=i.name!==undefined&&sobornyiLater.get(i.node)===i.name
+    const verifiedLater=i.name!==undefined&&(sobornyiLater.get(i.node)===i.name||
+      laterChains.has(i.name)||billaLater.get(i.node)===i.name)
     if(verifiedLater||i.node>eraLimit&&counted(i)||laterTenants.has(key))return {type:'frontage',p:i.p} as Item
     if(unsigned.has(i.node)){const {name:_,...rest}=i;return rest}
     const trade=wallTrades.get(i.node)

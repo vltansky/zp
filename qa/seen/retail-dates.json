@@ -1,0 +1,16 @@
+{
+ "batch": "retail-dates",
+ "date": "2027-01-01",
+ "pick": "survey",
+ "source": "Панорами Яндекса 16–17.08.2016. Ракурси у docs/places/retail-dates.md та docs/places/billa.md",
+ "rights": "Лише для перевірки, фото не поширюються",
+ "captured": "2016-08",
+ "items": [
+  {"way":195056752,"fact":"levels","value":5,"note":"Над жовтою вивіскою видно чотири ряди вікон."},
+  {"way":195056752,"fact":"wall","value":null,"note":"Стиків за оздобленням не розрізнити."},
+  {"way":195056752,"fact":"entrances","value":null,"note":"Дерево закриває праву частину вітрини."},
+  {"way":112577418,"fact":"levels","value":null,"note":"Під навісом за склом перекриття не видно."},
+  {"way":112577418,"fact":"wall","value":null,"note":"На фасаді скло й рекламні панелі."},
+  {"way":112577418,"fact":"entrances","value":null,"note":"Головний вхід праворуч від синьої вивіски. Тил не видно."}
+ ]
+}
