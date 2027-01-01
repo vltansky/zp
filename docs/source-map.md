@@ -34,8 +34,9 @@
 | Козаки и «Посвята в козаки» | `src/khortytsia/cossacks.ts`, `src/cossackRite.ts`, `src/cossackCostume.ts` |
 | Порталы в другие города | `src/portal/index.ts`, `src/portal/gates.ts` |
 | Клавиши, сенсорное управление, меню | `src/control.ts`, `src/menu.ts`, `src/pauseMenu.ts`, `src/padMenu.ts` |
+| Выбор транспорта: клавиша V и стартовый экран | `src/transportChooser.ts`, `src/lobbyRide.ts` |
 | Занятия пешком: снежки, мяч, двор, рыбалка, крамница | `src/pastimes/`, [pastimes.md](pastimes.md) |
-| Карта и обзор сверху | `src/map.ts`, `src/activities.ts`, `src/mapLayer.ts`, `src/overlook.ts` |
+| Карта и обзор сверху | `src/map.ts`, `src/activities.ts`, `src/mapLayer.ts`, `src/mapLanding.ts`, `src/overlook.ts` |
 | Другие игроки на картах | `src/mapPeople.ts` |
 | Интерфейс на экране | `src/cityHud.ts` |
 | Мини-игры | `src/games/index.ts` |
@@ -47,7 +48,7 @@
 | Ярмарка на День города, `?fair` | `src/cityDay/plan.ts`, `src/cityDay/index.ts`, `src/cityDay/play.ts`, `src/cityDay/hint.ts`, `src/cityDay/people.ts` |
 | Подсказка о новой версии во время игры | `src/newRelease.ts`, `src/districtPacks.ts` |
 | Английский текст и выбор языка | `src/i18n.ts`, `src/en.ts`, `src/en/`, `src/enStart.ts`, `speak()` в `src/previewClient.js` |
-| Звук и радио | `src/citySound.ts`, `src/soundField.ts`, `src/soundScene.ts`, `src/radio.ts` |
+| Звук и радио | `src/soundSwitches.ts`, `src/citySound.ts`, `src/soundField.ts`, `src/soundScene.ts`, `src/radio.ts` |
 | Качество на телефоне и слабых картах | `src/deviceProfile.ts`, `src/frameBudget.ts`, `src/textureCache.ts` |
 | Сетевая игра | `src/multiplayer.ts`, `src/cityWire.ts`, `src/peerCrowd.ts`, `src/peerWarmup.ts`, `src/peerDrive.ts`, `src/heldPeers.ts`, `src/npcSync.ts`, `src/citySeat.ts`, `src/cityList.ts`, `src/cityServers.ts`, `src/idleSeat.ts`, `src/awayNote.ts`, `src/spawnStreets.ts`, `relay/` |
 | Поездки вместе с другими игроками | `src/sharedRide.ts`, `src/ridePlay.ts`, [ride-together.md](ride-together.md) |

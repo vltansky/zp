@@ -58,6 +58,15 @@ test('engine modules load first without an import-cycle crash',async()=>{
   }
 })
 
+// The interface and the startup grow with every feature. New ones get their own
+// module; lower the number whenever a part moves out.
+test('control.ts and main.ts only shrink',()=>{
+  for(const [file,max] of [['src/control.ts',2324],['src/main.ts',1494]] as const){
+    const lines=readFileSync(file,'utf8').split('\n').length
+    assert.ok(lines<=max,`${file}: ${lines} lines > ${max}. Put the feature in its own module and connect it here`)
+  }
+})
+
 // Ceilings only go down. Add place code in src/places/, not here.
 const ceilings:Record<string,{imports:number,ids:number,lines:number}>={
   'src/buildings.ts':{imports:60,ids:11,lines:500},
