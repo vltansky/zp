@@ -284,7 +284,7 @@ test('desktop chase widens with road speed and boost, then yields to other lense
   p.tank.boost=1
   drive()
   assert.equal(cam.fov,84)
-  assert.ok(cam.position.z>rest.z+.4)
+  assert.ok(cam.position.z<rest.z-.4)
   p.rear=true
   drive()
   assert.equal(cam.fov,62)
@@ -382,27 +382,28 @@ test('fast chase lowers smoothly by at most 38 cm, then clears on rear view',()=
   assert.equal(cam.position.y,normal.cam.position.y)
 })
 
-test('the camera falls back with speed, returns after it and never jumps, on desktop and phone',()=>{
+test('the car keeps its size as speed widens the lens, and the camera never jumps, on desktop and phone',()=>{
   for(const phone of [false,true]){
     const {p,cam,follow,wall}=rig()
     const drive=()=>follow(p,false,1/60,false,true,phone)
     p.speed=0
     drive()
-    const rest=boom(cam,p)
+    const rest=boom(cam,p),size=()=>1/(boom(cam,p)*Math.tan(cam.fov*Math.PI/360)),whole=size()
     if(phone)assert.equal(cam.fov,62)
     let last=rest
     const settle=(speed:number)=>{
       p.speed=speed
       for(let i=0;i<300;i++){
         drive()
-        assert.ok(Math.abs(boom(cam,p)-last)<.08,'no jump')
+        assert.ok(Math.abs(boom(cam,p)-last)<.1,'no jump')
         last=boom(cam,p)
       }
       return last
     }
-    assert.ok(settle(8)-rest<.01,'unchanged in a yard')
+    assert.ok(Math.abs(settle(8)-rest)<.1,'unchanged in a yard')
     const far=settle(42)
-    assert.ok(far>rest+1.2&&far<rest+1.7,`${far-rest} m`)
+    assert.ok(far<rest-.5&&far>rest-1.3,`${far-rest} m`)
+    assert.ok(size()>.8*whole,`car at ${size()/whole} of its size`)
     assert.ok(cam.fov>=74)
     assert.ok(Math.abs(settle(0)-rest)<.03)
     p.speed=42

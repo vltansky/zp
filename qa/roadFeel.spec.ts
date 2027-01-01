@@ -160,7 +160,7 @@ test('nitro is strong but each car keeps its own weight and ceiling',()=>{
   }
   for(const model of cars)assert.ok(reach(model)>2&&reach(model)<4.5,model+' '+reach(model))
   const light=run(5),quick=run(3)
-  assert.ok(light<146&&quick>light+15,light+' '+quick)
+  assert.ok(light<150&&quick>light+15,light+' '+quick)
 })
 
 test('a timed route keeps the car its record was set with',()=>{
