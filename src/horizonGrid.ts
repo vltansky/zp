@@ -1,11 +1,44 @@
 // World distances are measured from the north-west of the map. Treat the
-// middle of each 10 m sample as its anchor, including at the outer border.
-export function coastWeight(pixels:Uint8Array,width:number,height:number,x:number,z:number){
-  if(x<0||z<0||x>=width*10||z>=height*10)return 0
-  const u=Math.max(0,Math.min(width-1,x*.1-.5)),v=Math.max(0,Math.min(height-1,z*.1-.5))
+// middle of each sample cell as its anchor, including at the outer border.
+export function coastWeight(pixels:Uint8Array,width:number,height:number,x:number,z:number,cell=10){
+  if(x<0||z<0||x>=width*cell||z>=height*cell)return 0
+  const u=Math.max(0,Math.min(width-1,x/cell-.5)),v=Math.max(0,Math.min(height-1,z/cell-.5))
   const i=Math.min(width-2,Math.floor(u)),j=Math.min(height-2,Math.floor(v))
   const a=u-i,b=v-j,k=4*(j*width+i)+2,step=width*4
   return ((1-b)*(pixels[k]*(1-a)+pixels[k+4]*a)+b*(pixels[k+step]*(1-a)+pixels[k+step+4]*a))/255
+}
+
+// Downsample the 10 m RGBA horizon survey by an integer factor while keeping
+// the green water sentinel (>=128) strictly separate from tree crowns (<128),
+// so shoreline blocks never average into tall trees or mix river and cliff heights.
+export function downsampleHorizon(pixels:Uint8Array,width:number,height:number,step:number){
+  const outW=Math.ceil(width/step),outH=Math.ceil(height/step)
+  const out=new Uint8Array(outW*outH*4)
+  for(let oy=0;oy<outH;oy++){
+    const y0=oy*step,y1=Math.min(height,y0+step)
+    for(let ox=0;ox<outW;ox++){
+      const x0=ox*step,x1=Math.min(width,x0+step)
+      let total=0,waterN=0,waterR=0,landN=0,landR=0,landG=0,sumB=0,maxA=0
+      for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+        const k=4*(y*width+x),r=pixels[k],g=pixels[k+1],b=pixels[k+2],a=pixels[k+3]
+        total++;sumB+=b
+        if(a>maxA)maxA=a
+        if(g>=128){waterN++;waterR+=r}
+        else{landN++;landR+=r;landG+=g}
+      }
+      const dst=4*(oy*outW+ox)
+      if(waterN*2>=total&&waterN>0){
+        out[dst]=Math.round(waterR/waterN)
+        out[dst+1]=255
+      }else{
+        out[dst]=landN?Math.round(landR/landN):0
+        out[dst+1]=landN?Math.min(127,Math.round(landG/landN)):0
+      }
+      out[dst+2]=total?Math.round(sumB/total):0
+      out[dst+3]=maxA
+    }
+  }
+  return {pixels:out,width:outW,height:outH}
 }
 
 // Outer strips are submitted first. Interpolating a range on a logarithmic
@@ -48,13 +81,13 @@ export function projectGranite(pixels:Uint8Array,width:number,height:number,left
 // Angular height of the opposite bank seen from the waterline. The green
 // channel marks water (255) or tree cover. Start each sightline only after
 // crossing open water so a high embankment behind the viewer can't reflect.
-export function bankProfile(pixels:Uint8Array,width:number,height:number,x:number,z:number,profile:Float32Array){
+export function bankProfile(pixels:Uint8Array,width:number,height:number,x:number,z:number,profile:Float32Array,cell=10){
   profile.fill(0)
   for(let i=0;i<profile.length;i++){
     const angle=2*Math.PI*i/profile.length,dx=Math.cos(angle),dz=Math.sin(angle)
     let level=0,wet=0
     for(let r=10;r<3500;r+=r<600?10:25){
-      const u=Math.floor((x+dx*r)/10),v=Math.floor((z+dz*r)/10)
+      const u=Math.floor((x+dx*r)/cell),v=Math.floor((z+dz*r)/cell)
       if(u<0||v<0||u>=width||v>=height)break
       const k=4*(v*width+u)
       if(pixels[k+1]===255){

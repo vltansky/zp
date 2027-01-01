@@ -110,6 +110,14 @@ test('time splits by picture quality under the longest vehicle, and stutter show
   for(const script of [.03,.02])m.frame(.05,true,1,'drive','VAZ-2101','reduced',{script,steps:[1,2]})
   m.flush()
   assert.deepEqual([records[0].script_ms,records[0].pixel_step,records[0].relief],[25,1,2])
+  // Render split, draw/triangle averages, preset and 250 ms+ stutter counts stay separate per preset.
+  records.length=0
+  m.frame(.3,true,1,'drive','VAZ-2101','reduced',{script:.04,steps:[2,2],render:.018,draws:280,tris:620000,preset:'low'})
+  m.frame(.02,true,1,'drive','VAZ-2101','reduced',{script:.02,steps:[2,2],render:.012,draws:320,tris:580000,preset:'low'})
+  m.frame(.26,true,1,'drive','VAZ-2101','reduced',{script:.05,steps:[2,2],render:.025,draws:410,tris:810000,preset:'medium'})
+  m.flush()
+  assert.deepEqual(records.map(r=>[r.preset,r.render_ms,r.draws,r.tris_k,r.stutter_n]),
+    [['low',15,300,600,1],['medium',25,410,810,1]])
 })
 
 test('an abandoned load reports its last milestone once, and a finished load never does',()=>{

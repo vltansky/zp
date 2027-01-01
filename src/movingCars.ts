@@ -39,6 +39,7 @@ import {standIns,type StandInCar} from './peerCrowd.ts'
 import {personalPlate} from './plateMaterial.ts'
 import {plateDigits} from './personalPlate.ts'
 import {coatOf,hexOf} from './carCoat.ts'
+import type {LoadProfile} from './adaptiveLoad.ts'
 
 // Zaporizhzhia street mix around 2015: white and silver dominate, then dark
 // and faded Soviet enamels. Repeats weight the common shades.
@@ -313,7 +314,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
   // A car behind houses keeps its shadow and its marks on the road. Only the
   // body, some thirty draws per model, is left out.
   const rollMatrix=new T.Matrix4(),groundPose=new T.Matrix4()
-  function update(camera:T.PerspectiveCamera,sight?:HiddenDraws,trace?:ReturnType<typeof tyreTracks>['trace'],motion?:VehicleMotion,reduced=false,player?:Player,dt=0){
+  function update(camera:T.PerspectiveCamera,sight?:HiddenDraws,trace?:ReturnType<typeof tyreTracks>['trace'],motion?:VehicleMotion,reduced=false,player?:Player,dt=0,load?:LoadProfile){
     camera.getWorldDirection(direction)
     view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     camX=camera.position.x;camZ=camera.position.z
@@ -325,9 +326,13 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       s.mEnd=s.cEnd=s.wEnd=0
     }
     const night=nightPower.value,clock=performance.now()/1000
-    const maxParkedRange=(parkedRange+(parkedAfterDark-parkedRange)*night)*(reduced?.72:1)
-    const activeParkedLimit=reduced?Math.round(parkedLimit*.55):parkedLimit
-    const activeTyreRange=reduced?tyreRange*.6:tyreRange
+    const rangeScale=Math.min(reduced?.72:1,load?.parkedRange??1)
+    const countScale=Math.min(reduced?.55:1,load?.parkedShare??1)
+    const activeLodScale=movingLodScale*(load?.vehicleLod??1)
+    const maxParkedRange=(parkedRange+(parkedAfterDark-parkedRange)*night)*rangeScale
+    const activeParkedLimit=Math.round(parkedLimit*countScale)
+    const activeTyreRange=load&&load.relief>=2?Math.min(10,tyreRange*.6):reduced?tyreRange*.6:tyreRange
+    const activeGlassRange=load&&load.relief>=2?12:34
     maxParkedRangeSq=maxParkedRange*maxParkedRange
     // Without the sun only sky light grounds a car, so the soft blob is
     // the main cue and is drawn darker; the tyre cores stay constant.
@@ -355,7 +360,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       }
       // Rows stand still and far apart from the eye: past 20 m they step down
       // sooner, which pays for the cars of vergeCars.ts.
-      const parkedLod=device.mobile?Math.max(range*1.8,range*2.5-10):Math.max(range*1.5,range*2.1-10)
+      const parkedLod=(device.mobile?Math.max(range*1.8,range*2.5-10):Math.max(range*1.5,range*2.1-10))*(load?.vehicleLod??1)
       const tier=parkedTiers.pick(car,screenRange(parkedLod,camera.fov,reduced))
       const loose=drift.size?drift.get(car):undefined
       if(loose){
@@ -428,12 +433,12 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       const response=responseModel(car),model=car.bike?bikeModel:response||movingModel(car.shape),service=car.service
       if(service)vehiclePose(pose,w,car)
       else trafficCarPose(pose,w,car,model,road,support)
-      if(!service&&!car.bike&&range<34)glassCar(range,x,pose.elements[13],z,car.u,car.v,paintOf(model,car.paint),!!car.braking,car.speed)
+      if(!service&&!car.bike&&range<activeGlassRange)glassCar(range,x,pose.elements[13],z,car.u,car.v,paintOf(model,car.paint),!!car.braking,car.speed)
       bounds.center.set(x,pose.elements[13]+1,z);bounds.radius=longBody(service)?6.5:service?5:model===12?3.5:3
       const visible=view.intersectsSphere(bounds)
       if(!visible&&range>18)continue
       // Off-screen cars keep their tier, so only on-screen ranges switch it.
-      const tier=visible?tiers.pick(car,screenRange(range*movingLodScale,camera.fov,reduced)):farthest
+      const tier=visible?tiers.pick(car,screenRange(range*activeLodScale,camera.fov,reduced)):farthest
       if(service){
         wear=.3+hash(car.seed,7)*.5
         if(visible)motion?.track(car,pose,range,longBody(service)?6.1:4.4,3.25,1.27)

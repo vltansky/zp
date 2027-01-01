@@ -76,6 +76,7 @@ export class District{
   pages=new Map<number,Page>()
   queue:Request[]=[]
   last=''
+  nearLimit=device.nearPages
   scene:T.Scene
   world:World
   private readonly headsA:number[]=[]
@@ -244,7 +245,7 @@ export class District{
     this.here=[x,z]
     this.overlookStreet=this.overlookShown=this.overlookTarget=this.overlookRequired=undefined
     this.overlookLanding=undefined
-    this.schedule(select(this.world,this.pages,x,z,yaw,quality,travel,device.nearPages,altitude,reachScale,up?flightPages(altitude):Infinity,driving&&!flying,ring))
+    this.schedule(select(this.world,this.pages,x,z,yaw,quality,travel,this.nearLimit,altitude,reachScale,up?flightPages(altitude):Infinity,driving&&!flying,ring))
     if(this.map&&!up)this.leaveMap()
   }
   updateOverlook(camera:T.PerspectiveCamera,focus:T.Vector3,parked:readonly [number,number],quality:number,flying=false,landing=!flying){
@@ -290,7 +291,7 @@ export class District{
       this.packs.request(tile,landingPackRadius)
       return false
     }
-    const selection=select(this.world,this.pages,x,z,yaw,quality,yaw,device.nearPages)
+    const selection=select(this.world,this.pages,x,z,yaw,quality,yaw,this.nearLimit)
     for(const request of selection.queue){
       if(request.i>=Math.floor((x-landingCollisionReach)/size)&&request.i<=Math.floor((x+landingCollisionReach)/size)&&
         request.j>=Math.floor((z-landingCollisionReach)/size)&&request.j<=Math.floor((z+landingCollisionReach)/size))request.priority=-2

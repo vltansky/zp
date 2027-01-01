@@ -265,7 +265,7 @@ async function start(){
   const pacer=new ProMotionPacer()
   const glInfo=glContext.getExtension('WEBGL_debug_renderer_info')
   const rendererName=glInfo?String(glContext.getParameter(glInfo.UNMASKED_RENDERER_WEBGL)??''):''
-  applyGpuTier(rendererName,device.mobile,!params.has('qa')&&!params.has('graphics'),!!drive?.player.drive||flying,{sky,budget,scene})
+  applyGpuTier(rendererName,device.mobile,!params.has('qa')&&!params.has('graphics'),!!drive?.player.drive||flying,{sky,budget,scene,district})
   // A hidden tab may receive no animation callbacks until it resumes.
   document.addEventListener('visibilitychange',()=>{budget.pause();pacer.pause()})
   // Three downsamples larger images on upload, e.g. the 4096 sky on a phone.
@@ -967,7 +967,7 @@ async function start(){
   // Cap initial landmark wait before frame 0 so a slow landmark cannot hang #loading on mobile.
   const landmarkEnds=bootStart+(device.mobile&&!params.has('qa')?3000:60_000)
   // Script time of the last drawn frame, in seconds.
-  let script=0,birdDt=0,birdSkip=false
+  let script=0,renderSec=0,birdDt=0,birdSkip=false
   let settling=0,last=performance.now(),frames=0,streetObscured=false,landmarkCut=-1,wasHigh=false
   // Skip redundant GPU renders after 45 static paused frames (idle pacing).
   const idleMatrix=new T.Matrix4(),idleNow=new T.Matrix4()
@@ -1163,10 +1163,11 @@ async function start(){
       else if(!followTram(p,trams.trams))ui.mode()
       else if(p.trip.tram.passenger)ui.checkExit()
     }
+    const qualityPreset=(['low','medium','high'] as const)[sky.quality??1]
     telemetry?.frame(elapsed,frames>=opens&&!menu.open&&!ui.paused&&!document.hidden&&!referenceCapture,
       Math.hypot(p.x-x,p.z-z),p.trip||vessels.active?'ride':p.drive?'drive':'walk',
       p.trip?p.trip.tram?'tram':'bus':vessels.active??(p.drive?garageFleet.choices[p.model]?.name:'foot'),
-      budget.reduced?'reduced':(['low','medium','high'] as const)[sky.quality??1],{script,steps:budget.steps})
+      budget.reduced?'reduced':qualityPreset,{script,steps:budget.steps,render:renderSec,draws:stats.draws,tris:stats.triangles,preset:qualityPreset})
     // Keep the same phase clock when traffic is disabled. Paused and
     // reference frames remain frozen, including newly streamed signals.
     // The clock uses real elapsed time, not the 0.1 s physics clamp, so slow
@@ -1276,7 +1277,7 @@ async function start(){
       }
     }
     beginGlass(!wasHigh&&sky.quality>0&&!sky.reduced&&(!device.mobile||seated),1-sky.light,p)
-    fleet?.update(cam,optic.hidden,tracks.trace,motion,sky.reduced,streetBody,ui.paused?0:dt)
+    fleet?.update(cam,optic.hidden,tracks.trace,motion,sky.reduced,streetBody,ui.paused?0:dt,load)
     effects.update(p,ui.paused?0:dt,crashFx,slippery(sky.weather),traffic)
     // A device that had to reduce its frame gets the smallest set.
     farCars?.frame(ui.paused||referenceCapture?0:dt,p.x,p.z,farBudget(device,sky.reduced?0:sky.quality),ui.traffic&&!aerial)
@@ -1345,14 +1346,13 @@ async function start(){
       ambient.color.lerp(pulse.colour,pulse.strength*.41)
       ambient.intensity+=pulse.strength*.58
     }
+    const drawStart=performance.now()
     try{
       draw(frames>=2&&!turnCompiling&&district.queue.length<=10&&!ui.paused&&!document.hidden?prepareTurn:undefined,temporalFrame)
     }finally{
+      renderSec=(performance.now()-drawStart)/1000
       restoreLight?.()
-      if(pulse?.strength){
-        ambient.color.copy(ambientBefore)
-        ambient.intensity=power
-      }
+      if(pulse?.strength){ambient.color.copy(ambientBefore);ambient.intensity=power}
     }
     const spent=performance.now()-frameStart
     script=spent/1000

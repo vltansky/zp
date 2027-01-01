@@ -50,6 +50,7 @@ export function porchShader(s:Program,lens=false,wash=true){
   `+s.fragmentShader.replace('#include <lights_fragment_end>',`
     #include <lights_fragment_end>
     ${wash?wallBalance:''}
+    if(${wash?'lampPower>.001||':''}porchCount>0){
     vec3 porchPosition=cameraPosition-transpose(mat3(viewMatrix))*vViewPosition;
     vec3 porchNormal=transpose(mat3(viewMatrix))*normal;
     ${wash?lampWash:''}
@@ -101,6 +102,7 @@ export function porchShader(s:Program,lens=false,wash=true){
         flux*=1.-.88*glass;
         reflectedLight.directDiffuse+=flux*bulb*diffuseColor.rgb;
       }
+    }
     }
   `)
 }

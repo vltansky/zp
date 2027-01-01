@@ -79,8 +79,9 @@ export function lagMeter(send:Send){
 }
 
 // Whether the processor or the graphics card holds the frames up: script time
-// of a frame in seconds, and how far the frame budget has already stepped down.
-type Effort={script:number;steps:readonly [number,number]}
+// and draw-call time of a frame in seconds, draw/triangle counts, and how far
+// the frame budget has already stepped down.
+type Effort={script:number;steps:readonly [number,number];render?:number;draws?:number;tris?:number;preset?:'low'|'medium'|'high'}
 
 export function meter(send:Send){
   let total=0,started=false,idle=Infinity,kept=0
@@ -89,7 +90,8 @@ export function meter(send:Send){
   let near:number|undefined,whole=0,others=0,city:'solo'|'shared'='solo'
   // One record is either solo or shared and has one picture quality, so losses divide
   // by the right play time and quality levels compare. Trips between them add up.
-  const fresh=(city:string,view?:string)=>({city,view,seconds:0,frames:0,slow:0,worst:0,script:0,near:0,whole:0,others:0,
+  const fresh=(city:string,view?:string,preset?:string)=>({city,view,preset,seconds:0,frames:0,slow:0,stutters:0,worst:0,script:0,
+    render:0,draws:0,tris:0,drawn:0,near:0,whole:0,others:0,
     walk:0,drive:0,ride:0,effort:undefined as Effort|undefined,vehicles:new Map<string,number>()})
   const parts=new Map<string,ReturnType<typeof fresh>>()
   // Time by district leaves with the usage summary: zp_play has no free column.
@@ -103,8 +105,10 @@ export function meter(send:Send){
       send('zp_play',{seconds:+p.seconds.toFixed(3),walk_m:+p.walk.toFixed(2),drive_m:+p.drive.toFixed(2),ride_m:+p.ride.toFixed(2),
         fps:Math.round(p.frames/p.seconds),slow_s:+p.slow.toFixed(3),worst_ms:Math.round(p.worst*1000),city:p.city,
         // The vehicle that took the most time; the rest of the trip shares its record.
-        ...vehicle&&{vehicle},...p.view&&{view:p.view},
+        ...vehicle&&{vehicle},...p.view&&{view:p.view},...p.preset&&{preset:p.preset},
+        ...p.stutters&&{stutter_n:p.stutters},
         ...p.effort&&{script_ms:+(1000*p.script/p.frames).toFixed(1),pixel_step:p.effort.steps[0],relief:p.effort.steps[1]},
+        ...p.drawn&&{render_ms:+(1000*p.render/p.drawn).toFixed(1),draws:Math.round(p.draws/p.drawn),tris_k:+(p.tris/p.drawn/1000).toFixed(1)},
         ...p.city==='shared'&&{near:+(p.near/p.seconds).toFixed(1),near_full:+(p.whole/p.seconds).toFixed(1),online:Math.round(p.others/p.seconds)}})
     }
     parts.clear()
@@ -137,9 +141,10 @@ export function meter(send:Send){
       if(idle>30)return
       if(!started){started=true;send('zp_started')}
       if(total<60&&(total+=dt)>=60)send('zp_active60')
-      const key=city+' '+(quality??'')
+      const preset=now?.preset
+      const key=city+' '+(quality??'')+' '+(preset??'')
       let p=parts.get(key)
-      if(!p)parts.set(key,p=fresh(city,quality))
+      if(!p)parts.set(key,p=fresh(city,quality,preset))
       p[mode]+=step
       p.seconds+=dt
       p.frames++
@@ -147,7 +152,15 @@ export function meter(send:Send){
       p.whole+=whole*dt
       p.others+=others*dt
       p.effort=now
-      if(now)p.script+=now.script
+      if(now){
+        p.script+=now.script
+        if(now.render!==undefined){
+          p.render+=now.render
+          p.draws+=now.draws??0
+          p.tris+=now.tris??0
+          p.drawn++
+        }
+      }
       if(district){
         if((looked+=dt)>=1){here=district();looked=0}
         let t=spent.get(here!)
@@ -157,6 +170,7 @@ export function meter(send:Send){
       if(by)p.vehicles.set(by,(p.vehicles.get(by)??0)+dt)
       // An average hides stutter. Below 20 fps the car stops feeling connected to the wheel.
       if(dt>.05)p.slow+=dt
+      if(dt>=.25)p.stutters++
       if(dt>p.worst)p.worst=dt
       if((kept+=dt)>=summaryPeriod)flush()
     }

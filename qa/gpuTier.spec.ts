@@ -37,7 +37,8 @@ test('applyGpuTier boots light GPUs on low quality with recoverable level-1 reli
     const sky={quality:1,reduce(v:boolean){reduced=v},set(){setCalls++}}
     const budget=new FrameBudget()
     const scene:{environment:T.Texture|null}={environment:env}
-    return {sky,budget,scene,env,state:()=>({setCalls,reduced})}
+    const district={nearLimit:Infinity}
+    return {sky,budget,scene,district,env,state:()=>({setCalls,reduced})}
   }
 
   const light=make()
@@ -45,15 +46,21 @@ test('applyGpuTier boots light GPUs on low quality with recoverable level-1 reli
   assert.equal(light.sky.quality,0)
   assert.equal(light.state().setCalls,1)
   assert.equal(light.budget.reliefLevel,1)
+  assert.equal(light.district.nearLimit,95)
   assert.equal(light.scene.environment,light.env)
   // Level-1 light boot still recovers to level 0 when frames hold 60 FPS.
   for(let i=0;i<240;i++)light.budget.sample(1/60,true,.004)
   assert.equal(light.budget.reliefLevel,0)
 
+  const intelDesktop=make()
+  assert.equal(applyGpuTier('Intel(R) UHD Graphics 620',false,true,true,intelDesktop),'light')
+  assert.equal(intelDesktop.district.nearLimit,115)
+
   const gated=make()
   assert.equal(applyGpuTier('Intel(R) UHD Graphics 620',false,false,true,gated),'light')
   assert.equal(gated.sky.quality,1)
   assert.equal(gated.budget.reliefLevel,0)
+  assert.equal(gated.district.nearLimit,Infinity)
 
   const soft=make()
   assert.equal(applyGpuTier('SwiftShader',false,true,true,soft),'software')
@@ -63,12 +70,12 @@ test('applyGpuTier boots light GPUs on low quality with recoverable level-1 reli
   assert.ok(soft.budget.reduced)
 })
 
-test('adaptiveLoad progressively scales peers, density, substeps and driveCap across relief levels',()=>{
-  assert.deepEqual(adaptiveLoad(0,6),{peers:6,density:1,substeps:3,driveCap:16})
-  assert.deepEqual(adaptiveLoad(1,6),{peers:3,density:.82,substeps:2,driveCap:10})
-  assert.deepEqual(adaptiveLoad(2,6),{peers:2,density:.65,substeps:1,driveCap:6})
-  assert.deepEqual(adaptiveLoad(3,6),{peers:0,density:.5,substeps:1,driveCap:5})
-  assert.deepEqual(adaptiveLoad(2,4),{peers:1,density:.65,substeps:1,driveCap:6})
+test('adaptiveLoad progressively scales peers, density, substeps, driveCap and vehicle LOD across relief levels',()=>{
+  assert.deepEqual(adaptiveLoad(0,6),{relief:0,peers:6,density:1,substeps:3,driveCap:16,parkedShare:1,parkedRange:1,vehicleLod:1})
+  assert.deepEqual(adaptiveLoad(1,6),{relief:1,peers:3,density:.82,substeps:2,driveCap:10,parkedShare:.75,parkedRange:.86,vehicleLod:1.25})
+  assert.deepEqual(adaptiveLoad(2,6),{relief:2,peers:2,density:.65,substeps:1,driveCap:6,parkedShare:.5,parkedRange:.72,vehicleLod:1.6})
+  assert.deepEqual(adaptiveLoad(3,6),{relief:3,peers:0,density:.5,substeps:1,driveCap:5,parkedShare:.28,parkedRange:.58,vehicleLod:2.1})
+  assert.deepEqual(adaptiveLoad(2,4),{relief:2,peers:1,density:.65,substeps:1,driveCap:6,parkedShare:.5,parkedRange:.72,vehicleLod:1.6})
 
   const traffic={density:1},foot={density:1}
   let peerLimit=-1
