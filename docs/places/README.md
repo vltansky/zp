@@ -136,6 +136,7 @@
 - [Проспект, школы и дворы](prospect-schools-yards.md)
 - [Маяковского, 4-А, гараж с балконом](prymachenko-garage.md)
 - [Театр кукол, Университетская, 60](puppet-theatre.md)
+- [Радіаторна, 48 і 50](radiatorna.md)
 - [Магазин автозапчастин на Радистів, 54](radystiv-54.md)
 - [Железнодорожные мосты и насыпи](rail-levels.md)
 - [Каскад «Райдуга»](rainbow-cascade.md)

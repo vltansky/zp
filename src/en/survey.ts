@@ -59,6 +59,7 @@ export default {
   'Перевірені будинки':'Surveyed buildings',
   'Номер на плані відкриває картку. Жовтим позначено непевні або приховані дані. Назви в адресному покажчику можуть бути сучасними.':'Select a number to open its card. Yellow marks uncertain or obscured details. Address names may be modern.',
   'В оголошеннях вказано 11 або 12 поверхів.':'Listings give either 11 or 12 storeys.',
+  'Дані перевірено у січні 2027':'Records checked in January 2027',
   'Дані перевірено у грудні 2026':'Records checked in December 2026',
   'Панорама':'Panorama',
   'Ознака':'Feature',

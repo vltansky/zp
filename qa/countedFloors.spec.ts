@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import type {City} from '../src/types.ts'
 import {countedFloors} from '../src/countedFloors.ts'
 import {applyFloorGuesses,floorGuesses} from '../src/floorGuess.ts'
+import {inside} from '../src/geography.ts'
 import {buildingStyle} from '../src/buildingStyle.ts'
 
 const read=():City=>JSON.parse(readFileSync('data/city.json','utf8'))
@@ -43,5 +44,15 @@ test('the Perspektyvna block has two floors including both smaller houses',()=>{
   const houses=[311086312,311086478,311086590,311086507,311086344,1451573401,1451573404]
   for(const id of houses){
     assert.equal(buildingStyle(buildings.find(b=>b.id===id)!).levels,2,String(id))
+  }
+})
+
+test('the two flights over Radiatorna identify different roofs and counts',()=>{
+  const {buildings}=read()
+  applyFloorGuesses(buildings)
+  for(const [x,z,number,floors] of [[3391,-4608,'50',9],[3351,-4558,'48',5]] as const){
+    const roofs=buildings.filter(b=>inside(x,z,b.p))
+    assert.deepEqual(roofs.map(b=>b.number),[number])
+    assert.equal(buildingStyle(roofs[0]).levels,floors)
   }
 })
