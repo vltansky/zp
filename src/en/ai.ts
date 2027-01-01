@@ -17,7 +17,5 @@ export default {
   'Не вдалося скопіювати. Текст виділено: скопіюйте його вручну.':'Could not copy. The message is selected: copy it by hand.',
   'Якщо в ChatGPT порожньо, вставте текст: ми його скопіювали.':'If ChatGPT is empty, paste the message: we copied it for you.',
   'Скопійовано. Вставте текст у ChatGPT.':'Copied. Paste the message into ChatGPT.',
-  'Зробити самому з ChatGPT':'Build it yourself with ChatGPT',
-  // pauseMenu.ts
-  'Зробити зміну з ChatGPT':'Make a change with ChatGPT'
+  'Зробити самому з ChatGPT':'Build it yourself with ChatGPT'
 }
