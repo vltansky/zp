@@ -1,6 +1,8 @@
 import {sample,tuningPreview} from './tuningPreview.ts'
-import {tuningPanel,recordTuning} from './tuningPanel.ts'
-import {loadTuning,tuningOf} from './carTuning.ts'
+import {tuningPanel,recordTuning,tuningAward} from './tuningPanel.ts'
+import {nextTuning} from './tuning.ts'
+import {recordEligibility} from './tuningEligibility.ts'
+import {canUseChrome,loadTuning,tuningOf} from './carTuning.ts'
 import {carIndex} from './carChoice.ts'
 import {coatOf,hexOf,factory} from './carCoat.ts'
 import {activeSeconds} from './playRewards.ts'
@@ -20,9 +22,20 @@ export function tuningMenu(host:HTMLElement,p:Player){
   view.className='tuneView'
   let live:ReturnType<typeof carStage>,generation=0
   let draft=0
+  const shortcut=document.createElement('button')
+  shortcut.type='button'
+  shortcut.id='quickTuning'
+  shortcut.className='tuneShortcut'
+  const label=document.createElement('b'),goal=document.createElement('span')
+  label.textContent=title.textContent
+  shortcut.append(label,goal)
   const panel=tuningPanel(code=>{
     draft=code
     next.textContent=panel.heading.textContent
+    const fresh=panel.root.querySelector('[data-fresh]')
+    label.textContent=title.textContent+(fresh?' · '+tr('НОВЕ'):'')
+    const seconds=activeSeconds(),target=nextTuning(seconds)
+    goal.textContent=target?tuningAward(target)+' · '+Math.ceil((target-seconds)/60)+tr(' хв'):panel.heading.textContent
     if(!details.open)return
     const index=carIndex(p),hex=hexOf(coatOf(p))
     sample(fallback,hex??factory[index][1],code)
@@ -31,13 +44,28 @@ export function tuningMenu(host:HTMLElement,p:Player){
   details.append(summary,view,panel.root)
   host.after(details)
   function refresh(){
-    details.hidden=!!(p.trip||p.ride||p.borrowed&&!p.borrowed.selected)
+    details.hidden=!available()
+    shortcut.hidden=details.open||details.hidden
     if(details.hidden)details.open=false
     else panel.refresh(carIndex(p))
   }
   const settings=host.closest('dialog')!
+  const available=()=>!p.trip&&!p.ride&&(!p.borrowed||!!p.borrowed.selected)
+  let pending=0
+  function open(at=0){
+    if(!available())return
+    if(!settings.open)document.getElementById('menuBtn')!.click()
+    if(!settings.open)return
+    document.getElementById('tab-transport')!.click()
+    pending=at
+    details.open=true
+    summary.focus({preventScroll:true})
+  }
+  settings.querySelector('.quickActions')!.after(shortcut)
+  shortcut.onclick=()=>open()
   const restore=()=>{
     const seconds=activeSeconds()
+    recordEligibility(seconds,canUseChrome())
     factory.forEach((_,i)=>loadTuning(i,seconds))
     refresh()
   }
@@ -45,9 +73,12 @@ export function tuningMenu(host:HTMLElement,p:Player){
   recordTuning('reward-restored',tuningOf(carIndex(p)))
   settings.addEventListener('zp-pause',refresh)
   window.addEventListener('zp-progress-restored',restore)
-  window.addEventListener('zp-badge',refresh)
+  window.addEventListener('zp-badge',()=>{
+    recordEligibility(activeSeconds(),canUseChrome())
+    refresh()
+  })
   window.addEventListener('zp-reward-drive',()=>{
-    if(!details.hidden&&(!p.borrowed||p.borrowed.selected))recordTuning('reward-drive',tuningOf(carIndex(p)))
+    if(available())recordTuning('reward-drive',tuningOf(carIndex(p)))
   })
   // A paused city still owns its GPU resources. Release the preview on tab
   // change or resume, including a late worker import after the user left.
@@ -57,11 +88,14 @@ export function tuningMenu(host:HTMLElement,p:Player){
   new MutationObserver(()=>{if(pane.hidden)details.open=false}).observe(pane,{attributes:true,attributeFilter:['hidden']})
   details.ontoggle=async()=>{
     stop()
-    if(!details.open)return
+    shortcut.hidden=details.open||!available()
+    if(!details.open){pending=0;return}
     const ticket=generation,canvas=document.createElement('canvas')
     telemetry?.used('reward-open','tuning')
     view.append(fallback,canvas);fallback.hidden=false
     refresh()
+    // Refresh resets the draft, so preview the reward only after the pane opens.
+    if(pending){panel.tryFinish(pending);pending=0}
     panel.root.scrollIntoView({block:'nearest'})
     try{
       if(!tuningPreview.load)return
@@ -75,5 +109,5 @@ export function tuningMenu(host:HTMLElement,p:Player){
       if(live)live.show(carIndex(p),hexOf(coatOf(p)),draft)
     }catch{telemetry?.used('reward-failed','tuning-preview')}
   }
-  return refresh
+  return {refresh,available,open}
 }

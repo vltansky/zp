@@ -28,6 +28,7 @@ export default {
   'Пофарбувати':'Apply paint',
   'На авто':'Applied',
   'Номер':'Plate',
+  'Спробувати':'Try it',
   'Нагороди за час у грі':'Playtime rewards',
   'Переглянути':'View',
   'Пізніше':'Later',
