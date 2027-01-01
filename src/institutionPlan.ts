@@ -1,4 +1,5 @@
 import {apron71,campus71,court71,gate71,gateOpening71,gatePosts71,yard71} from './edu/threeSchoolPlans.ts'
+import {piskyEntry} from './places/scenery/piskyCampuses.ts'
 import {nurseryEntrance} from './places/scenery/krakivskaNursery.ts'
 import {universityGate} from './places/scenery/polytechnicGate.ts'
 import {academy226,academyAccess,academyCampus} from './academy226Plan.ts'
@@ -356,8 +357,9 @@ export function* planCampuses(city:City,bespoke:(id:number)=>boolean,surveyOnly=
   for(const c of campuses){
     yield
     const list=members.get(c)!.sort((p,q)=>q.size-p.size)
-    // The largest claimed block is the main entrance; annexes keep the facade only.
-    const main=list.map(m=>institutions.get(m.b)).find(Boolean)
+    // Prefer a surveyed street entrance to the largest claimed block.
+    const entry=piskyEntry(c,list)
+    const main=(entry&&institutions.get(entry.building))??list.map(m=>institutions.get(m.b)).find(Boolean)
     if(main)main.main=true
     if(surveyOnly)continue
     // Gymnasium №50 and landmark places (the institute, the college, the station) have hand-built grounds.
@@ -375,7 +377,7 @@ export function* planCampuses(city:City,bespoke:(id:number)=>boolean,surveyOnly=
       for(const [points,width] of [[lyceum79FrontWalk,3.0],[lyceum79YardWalk,2.45]] as const)
         for(let j=1;j<points.length;j++)plan.walks.push({a:points[j-1],b:points[j],width})
     }else if(main&&host){
-      main.front=orient(host,main,roads)
+      main.front=entry?.front??orient(host,main,roads)
       const f=main.front
       if(f){
         const step:Point=[f.door[0]+f.normal[0]*(f.out+2.6),f.door[1]+f.normal[1]*(f.out+2.6)]

@@ -28,7 +28,7 @@ First pass the review in [zp-github-issues](../zp-github-issues/SKILL.md). Work 
    ```
 
 3. A voice note is an mp3 link until someone transcribes it: follow [zp-transcribe-voice](../zp-transcribe-voice/SKILL.md).
-4. Open the player's spot with the player's heading, in degrees as the issue gives it, and confirm you see what they describe. Look at the screenshot for which side of which object they mean. The game may have changed since: check the history of that place too. How to run it: [verify map](../../.vs/verify-map/README.md).
+4. For a building or place correction, follow the [place workflow](../../docs/place-workflow.md) after claiming the request. Preserve the player's camera as a custom pose. Open the player's spot with the player's heading, in degrees as the issue gives it, and confirm you see what they describe. Look at the screenshot for which side of which object they mean. The game may have changed since: check the history of that place too. How to run it: [verify map](../../.vs/verify-map/README.md).
 
    ```bash
    node qa/live.mjs jump '{"x":385,"z":-220,"heading":139}'

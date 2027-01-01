@@ -125,3 +125,19 @@ test('a school relation and its identical outer way render once with one public 
     }
   }
 })
+
+test('three Baburka school courts stay open without a second public entrance',()=>{
+  for(const {world,city} of [surveyWorld,packedWorld]){
+    for(const [id,area,doorX,doorZ] of [[2664173,961,-5039.465,3187.27],[10918594,369.68,-6134.94,2276.44]]){
+      const raw=city.buildings.find(b=>b.id===id)!
+      const main=world.city.buildings.find(b=>b.id===id)!,wing=world.city.buildings.find(b=>b.id===-id)!
+      assert.ok(Math.abs(footprint(raw).area-footprint(main).area-footprint(wing).area-area)<.01)
+      assert.ok(!institutions.get(wing)?.front)
+      const front=institutions.get(main)!.front!
+      assert.ok(Math.hypot(front.door[0]-doorX,front.door[1]-doorZ)<.01)
+      for(let d=2;d<10;d++)assert.ok(!world.wall(doorX+d*front.normal[0],doorZ+d*front.normal[1],.32))
+    }
+    for(const [x,z] of [[-5047,3226],[-5041,3260],[-6188,2256]])assert.ok(!world.wall(x,z,.32))
+    for(const [x,z] of [[-5047,3243],[-6205,2255]])assert.ok(world.wall(x,z,.32))
+  }
+})

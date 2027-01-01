@@ -1,6 +1,7 @@
 // The city harness: what to look at next, where to stand, what was seen, does the game agree.
 //   pnpm city next [--top N] [--near x,z,r]        ranked list: contradictions, open gaps, doubtful houses
 //   pnpm city look <way | x,z> [--from lon,lat] [--poses file]   everything known about one house and the camera pairs for it
+//   pnpm city inspect <way | x,z | --list ids.json | --district name> [--out dir] [--discrepancies]
 //   pnpm city sample <N> --seed <word> --out <dir> blind random houses, for an honest accuracy score
 //   pnpm city add <batch.json>                     check a batch of observations and store it in qa/seen/
 //   pnpm city check                                does the game still draw what was seen; exit 1 if not
@@ -19,15 +20,20 @@ import {loadDecisions} from './gapDecisions.mjs'
 
 const root=resolve(import.meta.dirname,'..')
 const read=path=>JSON.parse(readFileSync(join(root,path),'utf8'))
-const {positionals:[command,target],values}=parseArgs({allowPositionals:true,options:{
+// parseArgs treats a negative x coordinate like a flag. Move just the target
+// behind -- so the common 'inspect -x,z --out dir' form remains valid.
+const args=process.argv.slice(2)
+if(args[0]==='inspect'&&/^-\d/.test(args[1]))args.push('--',...args.splice(1,1))
+const {positionals:[command,target,...extra],values}=parseArgs({args,allowPositionals:true,options:{
+  district:{type:'string'},list:{type:'string'},refs:{type:'string'},discrepancies:{type:'boolean'},compact:{type:'boolean'},
   top:{type:'string',default:'15'},near:{type:'string'},from:{type:'string'},poses:{type:'string'},seed:{type:'string'},out:{type:'string'}
 }})
 const fail=text=>{console.error(text);process.exit(2)}
 
-function game(){
-  const city=read('data/city.json')
+function game(packed){
+  const city=packed??read('data/city.json')
   const mapped=new Map(city.buildings.map(b=>[b.id,b.levels]))
-  applyFloorGuesses(city.buildings)
+  if(!packed)applyFloorGuesses(city.buildings)
   const world=new World(city),houses=new Map()
   for(const b of world.city.buildings){
     const s=buildingStyle(b)
@@ -39,13 +45,17 @@ function game(){
   return {world,houses}
 }
 // Entrances need the real wall generator, so only observed houses are measured.
-function entrances(rows,houses){
+function entrances(rows,houses,packed=false){
   const ways=[...new Set(rows.filter(o=>o.fact==='entrances'&&o.value!==null&&houses.has(o.way)).map(o=>o.way))]
   if(!ways.length)return
-  const out=execFileSync(process.execPath,['skills/zp-residential-factory/scripts/probe.mjs'],{cwd:root,input:JSON.stringify(ways),maxBuffer:1<<26})
-  for(const b of JSON.parse(out))houses.get(b.id).entrances=b.entries
+  const out=execFileSync(process.execPath,['skills/zp-residential-factory/scripts/probe.mjs',...(packed?['--packed']:[])],{cwd:root,input:JSON.stringify(ways),maxBuffer:1<<26})
+  for(const b of JSON.parse(out)){
+    const house=houses.get(b.id)
+    house.entrances=b.entries
+    if(packed)house.facade={shared:b.shared,entrySites:b.sides,balconies:b.bal}
+  }
 }
-const rows=flatten(load())
+const batches=load(),rows=flatten(batches)
 const words=o=>`${o.way} ${o.fact}: видно ${o.value}, в игре ${o.drawn} (${o.source}, ${o.captured}${o.sure===false?', неуверенно':''})`
 // Trees whose position is known. Yard trees without a survey are missing, so a clear ray is a hope, not a promise.
 const sight=world=>new Sight(world.city,read('data/streetCrowns.json'))
@@ -86,12 +96,20 @@ function ranked(houses,view){
 }
 
 // Poses for qa/layers.mjs, in the size of a full-screen street panorama so that the two can be laid side by side.
+function poses(views,id){
+  return views.map((v,i)=>({id:`h${id}-${i+1}`,...links(v).game,hour:13,viewportWidth:1211,viewportHeight:636}))
+}
 function save(views,id){
   if(!values.poses)return
-  writeFileSync(values.poses,JSON.stringify(views.map((v,i)=>({id:`h${id}-${i+1}`,...links(v).game,hour:13,viewportWidth:1211,viewportHeight:636})),null,1))
+  writeFileSync(values.poses,JSON.stringify(poses(views,id),null,1))
   console.log(`\nПозы записаны. До и после правки: pnpm layers <новая папка> <сборка.html> ${values.poses}`)
 }
 const commands={
+  async inspect(){
+    if(extra.length)fail('Use --list ids.json to inspect several buildings.')
+    const {inspect}=await import('./cityInspect.mjs')
+    await inspect(target,values,{game,entrances,batches,sight,poses})
+  },
   next(){
     const {world,houses}=game()
     entrances(rows,houses)
@@ -217,5 +235,5 @@ function report(list,houses){
   for(const [a,b] of r.split)console.log(`  спор ${a.way} ${a.fact}: ${a.value} (${a.batch}) и ${b.value} (${b.batch})`)
   return [...r.differ,...r.gone]
 }
-if(!commands[command])fail(readFileSync(import.meta.filename,'utf8').split('\n').filter((l,i)=>i<9).map(l=>l.replace(/^\/\/ ?/,'')).join('\n'))
+if(!commands[command])fail(readFileSync(import.meta.filename,'utf8').split('\n').filter((l,i)=>i<10).map(l=>l.replace(/^\/\/ ?/,'')).join('\n'))
 await commands[command]()

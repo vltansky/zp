@@ -1,3 +1,4 @@
+import {district} from './districtBadge.ts'
 import {longBody} from './bulk.ts'
 import {bikeLean,bikeModel} from './motorcycle.ts'
 import {motorcycleBody,supportLeg} from './motorcycleBody.ts'
@@ -405,7 +406,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       if(model===12)approach(model)
       const close=model===12?detailed[model]:null
       const draw=close??fleet[model]
-      custom=!!body.selected&&!!plateDigits()
+      custom=!!body.selected&&!!(plateDigits()||district())
       draw(pose,chosen===undefined?weathered(tint,paintOf(body.model,paint),wear):ownPaint.setHex(chosen),body.metres,0,
         driving?Math.tan(player.steer)/player.wheelbase:0,0,support.twist,blurAmount(speed),false,
         body.parked?hash(seed,paint+37):hash(paint,seed+37))

@@ -47,7 +47,7 @@ type Peer={name:string,pose?:Pose,role?:Role,score?:Score}
 type Event=
   |Strike|Repair|Fireworks
   |{type:'fireworks-wait',until:number}
-  |{type:'welcome',voiceV2?:boolean,voice?:boolean,city?:number,cities?:true,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,badges?:true,scores?:true,moderation?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks}
+  |{type:'welcome',voiceV2?:boolean,voice?:boolean,city?:number,cities?:true,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,badges?:true,scores?:true,styles?:true,moderation?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks}
   |{type:'chat',name:string,text:string,id:number,reportId?:string}
   |{type:'chat-erase',reportId?:string,items:{name:string,text:string}[],names?:string[]}
   |{type:'join'|'leave',name:string}
@@ -101,7 +101,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   // Whether this relay checks badges, the pass it has from us, and whether it lets admins act.
   let badges=false,passed='',moderated=false
   // Whether this relay shares scores, the last one sent and when to look again.
-  let scored=false,told='',tellAt=0
+  let styled=false,scored=false,told='',tellAt=0
   let roomId:string|undefined,fireworks=false
   let fastRetryAt=0
   let socket:WebSocket|undefined,self='',retry=0,attempt=0,ack=0,request=0,waiting=0
@@ -292,6 +292,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     ack=window.setTimeout(()=>chat.finish(tr('Доставку не підтверджено'),true),5000)
   }
   function toggle(){
+    if(link==='outdated'){globalThis.dispatchEvent?.(new Event('zp-reload-requested'));return}
     solo=!!tabs||!!socket||link==='reconnecting'
     idle?.forget()
     try{sessionStorage.setItem('zp-solo',solo?'1':'0')}catch{/* The choice then lasts until a reload. */}
@@ -548,6 +549,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       moderated=event.moderation===true
       passed=''
       roles.clear()
+      styled=event.styles===true
       scored=event.scores===true
       told='';tellAt=0
       scores.clear()
@@ -741,7 +743,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     const now=performance.now()
     telemetry?.connection.close(code,reason,now)
     telemetry?.fault('multiplayer',code)
-    if(code===4001)return stop('outdated')
+    if(code===4001){globalThis.dispatchEvent?.(new Event('zp-outdated'));return stop('outdated')}
     if(code===4005){
       stop('banned')
       return ui.toast(tr('Вас прибрали з міста через скарги або рішення адміна. Спробуйте за пів години.'),6500)
@@ -774,6 +776,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   document.addEventListener('visibilitychange',availability)
   // The relay binds a verified badge to the connection. Rejoin without
   // it when the last paid second is spent, keeping the current city.
+  // An edit must reach the next relay batch, even in a short visit.
+  window.addEventListener('zp-style-changed',()=>{tellAt=0})
   window.addEventListener('zp-badge',()=>{
     if(!own.badge&&passed&&socket){
       stop('reconnecting',true)
@@ -807,7 +811,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   const tagged=(name:string)=>display(name)+(bodies.get(name)?.away?tr(' · відійшов'):'')
   function draw(dt:number,now:number,visible:boolean){
     const p=ui.player,active=p.craft?.active
-    return actors.frame(dt,now,tabs?0:lag.ms,chat.lines,self,bodies,me.set(p.x,p.y,p.z),active==='heli'?3.95:active==='boat'?1.7:p.drive?1.78:1.99,visible,rides.driver,tagged,roles)
+    return actors.frame(dt,now,tabs?0:lag.ms,chat.lines,self,bodies,me.set(p.x,p.y,p.z),active==='heli'?3.95:active==='boat'?1.7:p.drive?1.78:1.99,visible,rides.driver,tagged,roles,scores)
   }
   if(solo){
     stop('solo')
@@ -832,6 +836,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     group:actors.group,
     swimmers:actors.swimmers,
     arrived:actors.arrived,
+    setPeerLimit:actors.setLimit,
     jump(){
       jump=true
       origin=undefined
@@ -854,7 +859,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       // Others see minutes, so once a minute is enough.
       if(scored&&now>=tellAt&&socket&&ready(performance.now())){
         tellAt=now+60000
-        const raw=JSON.stringify({type:'score',score:ownScore()})
+        const raw=JSON.stringify({type:'score',score:ownScore(styled)})
         if(raw!==told)post(socket,raw)
         told=raw
       }

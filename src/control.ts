@@ -75,6 +75,7 @@ import {crashHaptics,deckHaptics,savedHaptics,saveHaptics} from './haptics.ts'
 import {impacts} from './impact.ts'
 import {telemetry} from './telemetry.ts'
 import {drivingPrompt,hintMode,keyHints} from './keyHints.ts'
+import {controlsGuide} from './controlsGuide.ts'
 import {bindings,escapeAction,forecasts,gestures,links,lookScale,presets,savedLook,saveLook,seasons,sensitivity,tabs,winterNames,winterPresets,type Tab} from './pauseMenu.ts'
 import {cityDay} from './cityDay/mode.ts'
 import {keepSpot,leaveFair,openFair,season,switchSeason,winter,type Season} from './season.ts'
@@ -103,8 +104,7 @@ import {noSmoking,type Smoking} from './smoking.ts'
 import type {Deed,Pastimes} from './pastimes/index.ts'
 import {ranking,type Score} from './playerScore.ts'
 import {showReward} from './profileMilestones.ts'
-import {playSeconds} from './playRewards.ts'
-import {ownScore,scoreCells,scoreHeader} from './scoreboard.ts'
+import {ownScore,scoreCells,scoreHeader,showStyle} from './scoreboard.ts'
 import type {Atmosphere} from './light.ts'
 import type {Place,Point} from './types.ts'
 type View={arrival?:boolean;id:string;x:number;z:number;yaw:number;pitch:number;fov:number;source:string;credit:string}
@@ -190,7 +190,6 @@ export class Controls{
       const row=document.createElement('li')
       const label=document.createElement('bdi')
       label.textContent=player
-      if((scores.get(player)?.[0]??0)>=playSeconds.frame)label.classList.add('veteran')
       markRole(label,roles?.get(player))
       const who=document.createElement('span')
       who.append(label)
@@ -207,6 +206,7 @@ export class Controls{
         left.textContent=tr('Відійшов')
         who.append(left)
       }
+      showStyle(who,scores.get(player))
       row.append(who,...scoreCells(scores.get(player)))
       return row
     }))
@@ -495,7 +495,7 @@ export class Controls{
         try{localStorage.setItem('zp-screen-chat',screenChat.checked?'1':'0')}catch{}
       }
     }
-    this.hints=keyHints(el('hint'),this.touch)
+    this.hints=keyHints(el('hint'),this.touch);controlsGuide(this)
     const canvas=el('game'),places=el<HTMLDialogElement>('places'),settings=el<HTMLDialogElement>('settings')
     this.photo=new Photo(camera,this,sky)
     const atlas=this.atlas=new Atlas(player.world.city,player)
@@ -804,7 +804,8 @@ export class Controls{
       const focus=tab?(singlePane()?'menuBack':'tab-'+tab):'resume'
       el(focus).focus()
       if(!tab&&player.drive)this.installation?.finish()
-      if(!tab)offerSharing(settings)
+      settings.dispatchEvent(new Event('zp-pause'))
+      if(!tab&&!settings.querySelector('.rewardSummary:not([hidden])'))offerSharing(settings)
     }
     const resume=(lock:boolean)=>{
       cancelArrival(settings)

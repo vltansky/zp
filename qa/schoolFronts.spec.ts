@@ -89,7 +89,7 @@ test('a school number on the map must not stamp a green shop fascia on every lon
   assert.deepEqual(sample(sports).signs,[
     [163207055,0,'ШКОЛА ФІЗИЧНОЇ КУЛЬТУРИ №18'],[163207055,1,'ШКОЛА ФІЗИЧНОЇ КУЛЬТУРИ №18']
   ])
-  const music=surveyWorld.city.buildings.filter(b=>b.id===82513303)
+  const music=surveyWorld.world.city.buildings.filter(b=>b.id===82513303)
   assert.deepEqual(sample(music).signs,[
     [82513303,0,'МУЗИЧНА ШКОЛА №4'],[82513303,1,'МУЗИЧНА ШКОЛА №4']
   ])

@@ -103,6 +103,8 @@ export class FootTraffic{
   private tick=0
   private previousSpeed?:number
   people:Person[]=[]
+  // Scaled down by adaptiveLoad under CPU/GPU relief; 1 keeps full crowd.
+  density=1
   // People a running game stages itself. The crowd draws them first, but
   // nothing here moves, retires or shares them with other players.
   readonly cast:Person[]=[]
@@ -310,7 +312,8 @@ export class FootTraffic{
     const rank=(s:typeof starts[number])=>s.post?.named?-1:s.step.edge.crossing ? s.d*.23 : s.post||s.visit ? s.d*.5 : s.stop ? s.d-3.4 : s.d
     // Someone with a task must be there when the player arrives, so walkers
     // leave places free for them a little before they come into range.
-    const room=pedestrianLimit-givers.filter(g=>Math.hypot(g.p[0]-p.x,g.p[1]-p.z)<220&&!this.people.some(w=>w.seed===g.seed)).length
+    const cap=Math.max(6,Math.round(pedestrianLimit*this.density))
+    const room=cap-givers.filter(g=>Math.hypot(g.p[0]-p.x,g.p[1]-p.z)<220&&!this.people.some(w=>w.seed===g.seed)).length
     starts.sort((a,b)=>rank(a)-rank(b)||a.seed-b.seed)
     for(const {step,seed,x,z,d,face,stop,look,seated,jersey,post,visit} of starts){
       if(this.people.length>=(post?.named?pedestrianLimit:room))break

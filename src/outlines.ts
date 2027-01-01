@@ -1,3 +1,4 @@
+import {baburkaSchoolWings} from './places/scenery/baburkaSchoolCourts.ts'
 import {splitBabury10} from './places/scenery/babury10.ts'
 import {marketId,marketSite} from './places/scenery/molodizhnaMarket.ts'
 import {alignGallery} from './galleryPlan.ts'
@@ -88,7 +89,9 @@ export function resolvedOutlines(buildings:Building[]){
       revised.set(wing,{...wing,party:[c,d]})
     }
   }
+  const schoolWings=baburkaSchoolWings(byId,revised)
   const result=buildings.filter(b=>!omit.has(b)).map(b=>revised.get(b)??b)
+  result.push(...schoolWings)
   // The extract omits building:part without a parent. Anchor this single
   // recovery to the shared vertex with No. 4 and yield to a resurvey.
   if(byId.get(6178517)?.p.some(p=>same(p,[2015.66,1214.03]))&&!byId.has(hotelId)&&

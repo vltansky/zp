@@ -1,5 +1,5 @@
 {
- "reason": "Refresh dark baseline on main (d5b2157f) after landed standalone bundle models and features since last dark measurement (d7a5caa5): Prius/Boxer traffic, City Day fair, Slavutych Arena matchday, lobby weather/continue, spatial voice chat, bus/tram passengers, peerWarmup, and cityDistricts.json",
+ "reason": "Refresh code size and phone heap from main 0ecf2511 after city, rally and rewards additions. Clean main and the reconstruction tools produced identical standalone builds on add37a09. Existing tolerances and visual baselines retained.",
  "views": {
   "phone courtyard": {
    "numbers": {
@@ -14,7 +14,7 @@
     "textureMB": 178.4,
     "bufferMB": 0,
     "geometryMB": 71.3,
-    "heapMB": 145.1
+    "heapMB": 162.6
    },
    "picture": {
     "light": 102.1,
@@ -37,7 +37,7 @@
     "textureMB": 182.3,
     "bufferMB": 0.4,
     "geometryMB": 65.9,
-    "heapMB": 145.2
+    "heapMB": 162.6
    },
    "picture": {
     "light": 126.4,
@@ -49,7 +49,7 @@
   },
   "files": {
    "numbers": {
-    "code": 17.5,
+    "code": 18.1,
     "map": 22.9,
     "media": 15.6,
     "model": 40.5

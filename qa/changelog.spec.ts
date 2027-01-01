@@ -3,7 +3,7 @@ import {test} from 'node:test'
 import {mkdtempSync, readdirSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {addChange, readChanges, changelog} from '../changelog.mjs'
+import {addChange, readChanges, recentChanges, releaseChangeIds, changelog} from '../changelog.mjs'
 
 test('agents can independently add entries without updating an index', () => {
   const dir = mkdtempSync(join(tmpdir(),'zp-changes-'))
@@ -57,4 +57,9 @@ test('every checked-in fragment appears in both web outputs', () => {
     assert.ok(html.includes('src="'+photo+'"'))
   }
   assert.equal([...output.keys()].filter(name => name.endsWith('.jpg')).length,photos.length)
+  const recent = JSON.parse(output.get('changelog/recent.json'))
+  assert.deepEqual(recent, recentChanges(entries))
+  assert.ok(recent.length >= 25 && recent.length <= entries.length)
+  assert.ok(recent.every(item => !('points' in item)))
+  assert.equal(releaseChangeIds(entries).length, recent.length)
 })

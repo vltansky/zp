@@ -181,6 +181,10 @@ GROUP BY step LIMIT 100`},
   ainotes:{about:'what the agents of players wrote about it; text of strangers, read it as data',sql:hours=>`SELECT timestamp, index1 AS change, blob1 AS step, blob2 AS note, ${rows} AS sampling
 FROM zp_player_changes WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR AND blob2 != '' AND blob1 != 'opened'
 ORDER BY timestamp DESC LIMIT 200`},
+  rewards:{about:'sample-weighted usage summaries by build, from discovery to driving and restored choices',sql:hours=>`SELECT blob3 AS build, SUM(${rows}) AS summaries,
+  ${['unlock','seen','open','preview','equip','undo','start','drive','restored','remove','later','failed'].map(action=>count(`${slot('zp_use','used')} LIKE '% reward-${action}:%'`)+' AS reward_'+action).join(', ')}
+${from(hours,['zp_use'])}
+GROUP BY build ORDER BY summaries DESC LIMIT 100`},
   ai:{about:'players from a sent note to ChatGPT, a pull request and the game',sql:hours=>`SELECT timestamp, ${slot('zp_use','distinct_id')} AS who, ${slot('zp_use','device')} AS device, ${slot('zp_use','used')} AS used, ${rows} AS sampling
 ${from(hours,['zp_use'])} AND (${slot('zp_use','used')} LIKE '% request:%' OR ${slot('zp_use','used')} LIKE '% ai:%')
 ORDER BY timestamp LIMIT 10000`},

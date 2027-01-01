@@ -17,7 +17,12 @@ await withBrowser(async browser=>{
       paintCar(car,undefined,plateDigits())
       const peer=car.clone()
       paintCar(peer)
-      return car.material!==stock&&peer.material===stock
+      const plain=peer.material===stock
+      paintCar(peer,undefined,'5678','kosmos')
+      const separate=peer.material!==car.material&&peer.material.userData.digits==='5678'&&
+        peer.material.userData.area==='kosmos'&&car.material.userData.digits==='0123'
+      paintCar(peer)
+      return plain&&separate&&car.material!==stock&&peer.material===stock
     }
   `)
   const digits=plate.page.locator('.plateDigits input')
@@ -46,6 +51,38 @@ await withBrowser(async browser=>{
     window.setPlayers=names=>{controls.room={...hud('online',names.length,names[0]),names}}
     menuReady()
   `
+  const prizes=await mount(browser,source+`
+    import {timeAwards} from './src/playerBadges.ts'
+    import {ownScore} from './src/scoreboard.ts'
+    window.score=ownScore
+    window.notify=()=>window.dispatchEvent(new CustomEvent('zp-reward',{detail:timeAwards(4000)[1]}))
+  `,{viewport:{width:1100,height:760},init:()=>localStorage.setItem('zp-stats',JSON.stringify([['a',4000,100,[],1]]))})
+  const earned=prizes.page
+  await earned.keyboard.press('Escape')
+  assert.equal(await earned.locator('#shareInvitation').count(),0)
+  await earned.locator('.rewardSummary button').first().click({timeout:3000})
+  assert.equal(await earned.locator('.rewardList>div').count(),4)
+  await earned.locator('.rewardList>div').first().locator('button').last().click()
+  assert.equal(await earned.evaluate(()=>window.score()[4].title),'time-plate')
+  await earned.locator('.districtPick select').selectOption('kosmos')
+  await earned.locator('.plateDigits input').fill('0123')
+  assert.equal(await earned.evaluate(()=>window.score()[4].plate),undefined)
+  await earned.locator('.plateShare input').check({force:true})
+  assert.deepEqual(await earned.evaluate(()=>window.score()[4]),{title:'time-plate',plate:'0123',district:'kosmos'})
+  await earned.locator('#pane-transport .paintLocked').first().click()
+  assert.match(await earned.locator('#pane-transport .colours span').innerText(),/54 хв/)
+  assert.equal(await earned.evaluate(()=>localStorage.getItem('zp-car-colours')),null)
+  await earned.keyboard.press('Escape')
+  await earned.evaluate(()=>window.notify())
+  await earned.locator('.rewardNotice button').first().click({timeout:2500})
+  assert.match(await earned.evaluate(()=>localStorage.getItem('zp-car-colours')),/mint/)
+  await earned.locator('.rewardNotice button').first().click()
+  assert.doesNotMatch(await earned.evaluate(()=>localStorage.getItem('zp-car-colours')),/mint/)
+  await earned.keyboard.press('Escape')
+  await earned.waitForTimeout(100)
+  assert.equal(await earned.locator('.rewardSummary').isHidden(),true)
+  assert.deepEqual(prizes.errors,[])
+  await earned.close()
   const streetOpacity=page=>page.evaluate(()=>{
     const place=document.getElementById('place')
     place.classList.add('arrived')

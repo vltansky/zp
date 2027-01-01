@@ -29,7 +29,9 @@ import {launch,openGame,loadGame,settle,jumpTo,shot,staleBuild,standalone,hashSt
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..')
 const dir=join(root,'dist/qa')
 // Outside dist/, which `pnpm build` empties: losing this record would leave Chrome running with no way to reach it. One per worktree.
-const session=join(tmpdir(),'zp-live-'+createHash('sha256').update(root).digest('hex').slice(0,12))
+// A task-local preview must never reuse or stop the developer's interactive session.
+const file=process.env.ZP_LIVE_FILE&&resolve(process.env.ZP_LIVE_FILE)
+const session=join(tmpdir(),'zp-live-'+createHash('sha256').update(file?root+'\0'+file:root).digest('hex').slice(0,12))
 const stateFile=session+'.json'
 const logFile=session+'.log'
 const [command='status',...rest]=process.argv.slice(2)
@@ -52,12 +54,12 @@ async function serve(){
   const mobile=rest.includes('--mobile')
   const [width,height]=option('size',mobile?'390x844':'640x360').split('x').map(Number)
   const reel=rest.includes('--reel')
-  const load={base,query:option('query',reel?'qa&reel&season=summer':'qa&reference'),hash:option('hash',reel?'home':undefined),idle:!reel,drain:true,timeout:300_000}
+  const load={base,file,query:option('query',reel?'qa&reel&season=summer':'qa&reference'),hash:option('hash',reel?'home':undefined),idle:!reel,drain:true,timeout:300_000}
   // Probes look at a place, not at how it streams in.
   const quick={frames:2,drain:true}
   const browser=await launch(reel?{args:['--enable-gpu']}:undefined)
-  const {page,errors}=await openGame(browser,{...load,init:pausable,viewport:{width,height},hasTouch:mobile,isMobile:mobile,console:true,maxLength:500})
-  let build=base?undefined:await hashStandalone()
+  const {page,errors}=await openGame(browser,{...load,init:pausable,viewport:{width,height},hasTouch:mobile,isMobile:mobile,console:true,maxLength:500}).catch(async e=>{await browser.close();throw e})
+  let build=base?undefined:await hashStandalone(file)
   const stale=async()=>!base&&await staleBuild(build.path)
   const evaluate=(fn,arg)=>page.evaluate(fn,arg)
   const handlers={
@@ -81,7 +83,7 @@ async function serve(){
       // The same address with a #hash only scrolls: the page would keep the old build.
       await page.goto('about:blank')
       await loadGame(page,load)
-      if(!base)build=await hashStandalone()
+      if(!base)build=await hashStandalone(file)
       return {sha256:build?.sha256}
     },
     // Imported fresh on every call, so an edited probe runs without restarting Chrome.
@@ -118,7 +120,7 @@ async function serve(){
     finally{clearTimeout(later);if(released&&!--active)await hold(true)}
   }).listen(0,'127.0.0.1')
   await new Promise(r=>server.once('listening',r))
-  await writeFile(stateFile,JSON.stringify({port:server.address().port,token,pid:process.pid,base:base??standalone,sha256:build?.sha256}))
+  await writeFile(stateFile,JSON.stringify({port:server.address().port,token,pid:process.pid,base:base??file??standalone,sha256:build?.sha256}))
   browser.on('disconnected',async()=>{await rm(stateFile,{force:true});process.exit(1)})
 }
 
@@ -159,7 +161,7 @@ async function start(){
     if(!failure)return console.error('Already running; stop it first to change options.')
     if(await state())throw failure
   }
-  await mkdir(dir,{recursive:true})
+  if(!file)await mkdir(dir,{recursive:true})
   const log=openSync(logFile,'w')
   // Detached so the session outlives this command; it removes its record when it exits.
   spawn(process.execPath,[fileURLToPath(import.meta.url),'serve',...rest],{cwd:root,detached:true,stdio:['ignore',log,log]}).unref()

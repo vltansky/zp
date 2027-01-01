@@ -9,13 +9,13 @@
 // The base checkout is kept in .qa-baseline and moved to the base
 // commit on each run, so only the first run pays for the checkout and build.
 import {signature} from './failure.mjs'
+import {discoverWorkflowRun,watchWorkflowRun} from './ghWatch.mjs'
 import {acquire} from './schedule.mjs'
 import {execFileSync,spawn,spawnSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {createWriteStream,existsSync} from 'node:fs'
 import {mkdir,readdir,readFile,rm,symlink,writeFile} from 'node:fs/promises'
 import {dirname,join,relative,resolve} from 'node:path'
-import {setTimeout as sleep} from 'node:timers/promises'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..')
@@ -58,9 +58,9 @@ if(ci){
   const short=headSha.slice(0,8)
   const branch=(git(['rev-parse','--abbrev-ref','HEAD'])||'head').replace(/^t3\//,'').replace(/[^a-zA-Z0-9-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,24)||'work'
   const remoteBranch=`qa-baseline/${branch}-${short}`
-  let pushed=false
+  let pushed=false,keepOnError=false
   const cleanup=()=>{
-    if(!pushed)return
+    if(!pushed||keepOnError)return
     pushed=false
     const res=spawnSync('git',['push','origin','--delete',remoteBranch],{cwd:root,stdio:'pipe',encoding:'utf8'})
     if(res.status===0)console.log(`qa:baseline --ci: deleted remote branch ${remoteBranch}`)
@@ -71,26 +71,30 @@ if(ci){
     console.log(`qa:baseline --ci: comparing ${names.join(', ')} on ${ref} (${baseSha.slice(0,9)}) vs HEAD (${short})`)
     execFileSync('git',['push','--force','origin',`HEAD:refs/heads/${remoteBranch}`],{cwd:root,stdio:'inherit'})
     pushed=true
-    execFileSync('gh',['workflow','run','qa-baseline.yml','--ref',remoteBranch,'-f',`base=${baseSha}`,'-f',`scripts=${names.join(' ')}`],{cwd:root,stdio:'inherit'})
-    let run
-    const deadline=Date.now()+60_000
-    while(Date.now()<deadline){
-      const raw=spawnSync('gh',['run','list','--workflow','qa-baseline.yml','--branch',remoteBranch,'--commit',headSha,'--json','databaseId,url,headBranch','--limit','5'],{cwd:root,encoding:'utf8'})
-      if(raw.status===0&&raw.stdout.trim()){
-        const list=JSON.parse(raw.stdout)
-        run=list.find(r=>r.headBranch===remoteBranch)??list[0]
-        if(run)break
-      }
-      await sleep(3000)
-    }
-    if(!run){console.error('qa:baseline --ci: workflow qa-baseline.yml did not appear within 60s.');process.exit(1)}
-    console.log(`qa:baseline --ci: watching run ${run.databaseId} (${run.url})`)
-    await new Promise((resolveExit,reject)=>{
-      // 30s polling keeps 10 parallel agents well under GitHub's 5,000/hr REST API limit.
-      const child=spawn('gh',['run','watch',String(run.databaseId),'--interval','30'],{cwd:root,stdio:'inherit'})
-      child.once('error',reject)
-      child.once('exit',()=>resolveExit())
+    const dispatched=spawnSync('gh',['workflow','run','qa-baseline.yml','--ref',remoteBranch,'-f',`base=${baseSha}`,'-f',`scripts=${names.join(' ')}`],{cwd:root,encoding:'utf8'})
+    if(dispatched.stdout)process.stdout.write(dispatched.stdout)
+    if(dispatched.stderr)process.stderr.write(dispatched.stderr)
+    if(dispatched.status!==0)process.exit(dispatched.status??1)
+    const {run,keepBranch,error}=await discoverWorkflowRun({
+      workflow:'qa-baseline.yml',remoteBranch,sha:headSha,cwd:root,prefix:'qa:baseline --ci',
+      initialOutput:`${dispatched.stdout||''}\n${dispatched.stderr||''}`,
     })
+    if(!run){
+      if(keepBranch){
+        keepOnError=true
+        console.error(`qa:baseline --ci: GitHub API rate-limited; kept origin/${remoteBranch} so the started run can finish.`)
+      }else{
+        console.error(`qa:baseline --ci: workflow qa-baseline.yml did not appear${error?`: ${error.split('\n')[0]}`:''}.`)
+      }
+      process.exit(1)
+    }
+    console.log(`qa:baseline --ci: watching run ${run.databaseId} (${run.url})`)
+    const {rateLimited}=await watchWorkflowRun(run.databaseId,{cwd:root,prefix:'qa:baseline --ci',exitStatus:false,intervalSec:30})
+    if(rateLimited){
+      keepOnError=true
+      console.error(`qa:baseline --ci: gh run watch hit rate limit (${run.url}); kept origin/${remoteBranch}.`)
+      process.exit(1)
+    }
     const outDir=join(root,'dist/qa/baseline',`ci-${run.databaseId}`)
     await rm(outDir,{recursive:true,force:true})
     await mkdir(outDir,{recursive:true})

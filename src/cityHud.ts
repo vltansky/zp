@@ -33,7 +33,7 @@ export function hud(link:Link,count=0,name=''):Hud{
   case 'tabs':return {status:tr('Вкладки · ')+players(count),action:tr('У соло'),tone:count>1?'online':'pending',online:count>1,name}
   case 'connecting':return {status:tr('З’єднання…'),action:tr('У соло'),tone:'pending',online:false,name:''}
   case 'reconnecting':return {status:tr('Відновлення…'),action:tr('У соло'),tone:'pending',online:false,name:''}
-  case 'outdated':return off(tr('Оновіть гру'),tr('Повторити'))
+  case 'outdated':return off(tr('Оновіть гру'),tr('Оновити'))
   case 'full':return off(tr('Місто зайняте'),tr('Повторити'))
   case 'banned':return off(tr('Вхід призупинено'),tr('Повторити'))
   case 'noTabs':return off(tr('Вкладки недоступні'),tr('Повторити'))

@@ -4,8 +4,8 @@ import {decode} from '../src/cityWire.ts'
 import {inside} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {bays,centre,inSquare,joinTime,limit,points,runTime,sliding,square} from '../src/rally/drift.ts'
-import {aloneGap,cityGap,kindGap,phaseOf,readRally,resultTime,starterGap,type Rally} from '../src/rally/plan.ts'
-import {ask,epoch,park,setup,type Socket} from './rallyCity.ts'
+import {aloneGap,cityGap,isRally,kindGap,phaseOf,readRally,resultTime,starterGap,type Rally,type RallyEvent} from '../src/rally/plan.ts'
+import {ask,park,setup,type Socket} from './rallyCity.ts'
 import {surveyWorld} from './surveyWorld.ts'
 
 // Circles of 4 m with the tail out.
@@ -56,6 +56,16 @@ test('the wire takes known requests only',()=>{
   assert.equal(readRally(r),r)
   for(const bad of [undefined,null,{},{...r,kind:'race'},{...r,ends:5},{...r,people:-1},{...r,people:undefined},{...r,place:'1'},{...r,taken:['1']},{...r,rank:-1},{...r,lead:['a']},{...r,top:[['a']]}])assert.equal(readRally(bad),undefined)
   assert.deepEqual([phaseOf(r,4),phaseOf(r,5),phaseOf({...r,over:8},8)],['gathering','running','over'])
+})
+
+test('the rally event guard picks up the full relay lifecycle without the welcome or city traffic',t=>{
+  const c=setup(t),a=c.join()
+  park(a);ask(a,'start')
+  c.run(joinTime+600)
+  ask(a,'start');ask(a,'leave')
+  const messages:{type:string}[]=a.got
+  const events:RallyEvent[]=messages.filter(isRally)
+  assert.deepEqual([...new Set(events.map(e=>e.type))],['rally','rally-progress','rally-wait','rally-clear'])
 })
 
 test('one player starts in the square, others join until it begins',t=>{
@@ -148,19 +158,22 @@ test('the starter can leave or lose the connection',t=>{
   assert.equal(c.join().welcome.rallyState,undefined)
 })
 
-test('a rally nobody waits for is cancelled, and time passes in an empty city',t=>{
+test('a rally nobody waits for is cancelled',t=>{
   const c=setup(t),a=c.join(),b=c.join()
   park(a);ask(a,'start')
   a.gone()
   c.run(joinTime+100)
   assert.ok(b.last('rally-clear'))
   assert.equal(b.count('rally-progress'),0)
-  // The timer stops with the last player, so the next welcome has to settle it.
+})
+
+// Each setup mocks Date.now. Stacking mocks in one test leaks its clock to the next pooled spec.
+test('the first welcome after an empty city settles the expired rally',t=>{
   const d=setup(t),e=d.join()
   park(e);ask(e,'start')
   e.gone()
   clearInterval(d.city.timer)
-  t.mock.method(Date,'now',()=>epoch+joinTime+runTime+1000)
+  d.idle(joinTime+runTime+1000)
   assert.equal(d.join('&rally=1&resume='+e.welcome.resume).welcome.rallyState,undefined)
 })
 
