@@ -1,4 +1,4 @@
-import {clamp} from './geography.ts'
+import {clamp} from './planar.ts'
 import {playerFleet,tracks} from './vehiclePose.ts'
 import {asphaltRepairs} from './roadFinish.ts'
 import {avenueWear,bowls,depression} from './yardWear.ts'

@@ -1,7 +1,7 @@
 import {current} from './boatRoutes.ts'
 import type {Waterway} from './waterway.ts'
 import type {Point} from './types.ts'
-import {clamp} from './geography.ts'
+import {clamp} from './planar.ts'
 
 // The player's runabout: throttle, helm, inertia, current and contact. No
 // scene or DOM here, so qa/boating.spec.ts can run it at any frame rate.

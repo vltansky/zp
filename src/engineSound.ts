@@ -5,7 +5,8 @@ import starter from '../assets/starter.json' with {type:'json'}
 import overrun from '../assets/overrun.json' with {type:'json'}
 import {gripReturn,engineMix,idleRpm,redline,roadWetness,type EngineInput} from './engineMix.ts'
 export {engineMix,idleRpm,redline,roadWetness,type EngineInput}
-import {clamp,type World} from './geography.ts'
+import type {World} from './geography.ts'
+import {clamp} from './planar.ts'
 import {reflections,streetAcoustics} from './streetAcoustics.ts'
 import {cabinEvents} from './cabinSound.ts'
 import {crashSound} from './crashSound.ts'

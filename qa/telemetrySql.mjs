@@ -21,6 +21,10 @@ const city=count(`${is('zp_ready')} AND ${slot('zp_ready','stage')}='city'`)
 const played=`sumIf(${rows}*${play('seconds')},${is('zp_play')})`
 const lost=count(`${is('zp_fault')} AND ${fault('issue')}='webgl'`)
 const step=name=>`(${is('zp_stage')} AND ${slot('zp_stage','stage')}='lobby-${name}')`
+// A new room id means the relay itself restarted, not one player's network. Other
+// reconnects get weight 0 below so they cannot skew the recovery time.
+const back=field=>slot('zp_reconnect',field)
+const restarted=`${is('zp_reconnect')} AND ${back('room_changed')}=1`
 const weighed=field=>`quantileExactWeighted(0.5)(${field},${rows})`
 
 export const queries={
@@ -53,11 +57,11 @@ ${from(hours,['zp_play'])} AND ${play('fps')} > 0 AND ${play('seconds')} > 0
 GROUP BY device, os
 ORDER BY hours_played DESC
 LIMIT 100`},
-  lobby:{about:'how far people get in the start lobby, and how long they wait for the city after the last button',sql:hours=>`SELECT device, build, count() AS lobbies,
-  sum(place) AS picked_place, sum(weather) AS picked_weather, sum(if(go_ms>0,1,0)) AS pressed_go, sum(if(go_ms>0 AND ready_ms>0,1,0)) AS reached_city,
-  round(sum(if(go_ms>0 AND ready_ms>go_ms,ready_ms-go_ms,0))/sum(if(go_ms>0 AND ready_ms>0,1,0))/1000,1) AS wait_avg_s,
-  sum(if(go_ms>0 AND ready_ms>go_ms+5000,1,0)) AS waited_over_5s, sum(slow) AS press_over_1s
-FROM (SELECT ${open('run')} AS run, ${open('device')} AS device, ${open('build')} AS build,
+  lobby:{about:'how far people get in the start lobby, and how long they wait for the city after the last button',sql:hours=>`SELECT device, build, sum(w) AS lobbies,
+  sum(w*place) AS picked_place, sum(w*weather) AS picked_weather, sum(if(go_ms>0,w,0)) AS pressed_go, sum(if(go_ms>0 AND ready_ms>0,w,0)) AS reached_city,
+  round(sum(if(go_ms>0 AND ready_ms>go_ms,w*(ready_ms-go_ms),0))/sum(if(go_ms>0 AND ready_ms>0,w,0))/1000,1) AS wait_avg_s,
+  sum(if(go_ms>0 AND ready_ms>go_ms+5000,w,0)) AS waited_over_5s, sum(w*slow) AS press_over_1s
+FROM (SELECT ${open('run')} AS run, ${open('device')} AS device, ${open('build')} AS build, max(${rows}) AS w,
   max(if(${step('place')},1,0)) AS place, max(if(${step('weather')},1,0)) AS weather,
   max(if(${step('go')},${open('run_ms')},0)) AS go_ms, max(if(${is('zp_ready')},${open('run_ms')},0)) AS ready_ms,
   max(if(${step('press-1000')} OR ${step('press-3000')},1,0)) AS slow, max(if(${step('open')},1,0)) AS seen
@@ -80,6 +84,15 @@ ${from(hours,['zp_app_download','zp_app_first_start','zp_started'])} AND (index1
 GROUP BY day, event
 ORDER BY day DESC, event
 LIMIT 300`},
+  restarts:{about:'minutes when 10 or more players lost the city together, and how fast they came back',sql:hours=>`SELECT formatDateTime(timestamp,'%Y-%m-%d %H:%i') AS minute,
+  ${count(is('zp_disconnect'))} AS disconnects, ${count(is('zp_reconnect'))} AS reconnects, ${count(restarted)} AS restarts,
+  quantileExactWeighted(0.5)(${back('duration_ms')},if(${restarted},${rows},0)) AS p50_ms,
+  quantileExactWeighted(0.95)(${back('duration_ms')},if(${restarted},${rows},0)) AS p95_ms
+${from(hours,['zp_disconnect','zp_reconnect'])}
+GROUP BY minute
+HAVING disconnects >= 10
+ORDER BY minute DESC
+LIMIT 100`},
   volume:{about:'points written per event, to compare with the plan limits',sql:hours=>`SELECT index1 AS event, SUM(${rows}) AS points
 FROM ${dataset}
 WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR

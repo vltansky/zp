@@ -1,5 +1,5 @@
 import {Vector4,Color} from 'three'
-import {coatOf,factory,hexOf} from './carPaint.ts'
+import {coatOf,factory,hexOf} from './carCoat.ts'
 import {playerFleet} from './vehiclePose.ts'
 import type {Player} from './motion.ts'
 

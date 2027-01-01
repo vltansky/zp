@@ -1,7 +1,7 @@
 import {finish} from './startupWork.ts'
 import type {Building,City,Point,Road} from './types.ts'
 import type {Frontage} from './storefronts.ts'
-import {distance,inside,nearest} from './geography.ts'
+import {distance,inside,nearest} from './planar.ts'
 import {entryOffsets,facadeEntry} from './stairBays.ts'
 import {pairedStairs} from './residential.ts'
 import {buildingStyle} from './buildingStyle.ts'

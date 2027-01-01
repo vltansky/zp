@@ -1,5 +1,5 @@
 import hits from '../assets/body-hits.json' with {type:'json'}
-import {clamp} from './geography.ts'
+import {clamp} from './planar.ts'
 import type {Impact} from './impact.ts'
 import {recordingRate,samples} from './recordings.ts'
 

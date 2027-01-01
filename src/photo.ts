@@ -1,6 +1,6 @@
 import {tr} from './i18n.ts'
 import {Vector3,type PerspectiveCamera} from 'three'
-import {clamp} from './geography.ts'
+import {clamp} from './planar.ts'
 import type {Atmosphere} from './light.ts'
 import type {Player} from './motion.ts'
 import type {Controls} from './control.ts'

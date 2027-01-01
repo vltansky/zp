@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import {writeFile} from 'node:fs/promises'
 import {isMainThread,parentPort,workerData} from 'node:worker_threads'
-import {createHeadlessScene,defaultWorkers,indexedCityJson,runWorkers} from './headlessDom.mjs'
+import {defaultWorkers,indexedCityJson,runWorkers} from './headlessDom.mjs'
+import {createHeadlessWorld} from './headlessWorld.mjs'
 import {squareMast} from '../src/aprilPlan.ts'
 
 if(!isMainThread){
   const {city:rawCity,shard,shards}=workerData
-  const {world,district}=await createHeadlessScene(rawCity)
+  const {world,district}=await createHeadlessWorld(rawCity)
   const edges=new Set([...world.cells.values()].flatMap(c=>c.edges))
   const cells=new Map(),bad=[]
   let count=0,painted=0,grey=0,visible=0,masts=0

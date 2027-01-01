@@ -2,6 +2,7 @@
 //   pnpm qa                       list scripts and their flags
 //   pnpm qa gate roads            run these (extra args after -- replace manifest args)
 //   pnpm qa --affected [base]     scripts touched by changes since base (default origin/main)
+//   pnpm qa --affected --sweeps   also include city-wide sweeps (otherwise only run on owner edits)
 //   pnpm qa --all | --failed      everything runnable | what failed in the last run
 //   pnpm qa --resume              continue the last plan, or add --resume to an explicit selection
 //   pnpm qa --known               the recorded known failures, to see which still fail and why
@@ -43,7 +44,7 @@ const named=flags.filter((f,i)=>!f.startsWith('--')&&!['--jobs','--affected'].in
 
 function list(){
   for(const [name,e] of scripts){
-    const tags=[e.timing&&'timing',e.smoke&&'smoke',e.manual&&'manual',e.args&&'args '+e.args.join(' ')].filter(Boolean).join(', ')
+    const tags=[e.timing&&'timing',e.smoke&&'smoke',e.sweep&&'sweep',e.manual&&'manual',e.args&&'args '+e.args.join(' ')].filter(Boolean).join(', ')
     console.log(name.padEnd(22),tags.padEnd(28),e.known?'known: '+e.known.reason:e.manual??'')
   }
 }
@@ -64,13 +65,16 @@ async function scanInputs(){
   return inputs
 }
 
-async function affected(base){
+async function affected(base,includeSweeps){
   const changed=changedFiles(base)
   const runnable=[...scripts].filter(([,e])=>!e.manual).map(([n])=>n)
   const inputs=await browserInputs()
   const sources=new Map(await Promise.all(runnable.map(async n=>[n,await readFile(join(root,'qa',n+'.mjs'),'utf8')])))
   console.log(`${changed.length} changed files since ${base}`)
-  return browserPlan(scripts,changed,inputs,sources)
+  const skipped=new Map()
+  const plan=browserPlan(scripts,changed,inputs,sources,{includeSweeps,skipped})
+  if(skipped.size)console.log(`Skipped ${skipped.size} city-wide sweeps (pass --sweeps to include): ${[...skipped.keys()].join(', ')}`)
+  return plan
 }
 
 // Scripts that explicitly test file://, standalone packaging, or offline mode.
@@ -238,6 +242,7 @@ if(!Number.isSafeInteger(requested)||requested<1)throw Error('--jobs needs a pos
 const jobs=Math.min(requested,browserLimit)
 const all=implicit?last.all:flags.includes('--all')
 const known=implicit?last.known:flags.includes('--known')
+const includeSweeps=implicit?Boolean(last.sweeps):flags.includes('--sweeps')
 const ref=implicit?last.base:affectedBase===true?'origin/main':affectedBase
 // A background fetch must not move the base of an interrupted --affected run.
 const base=ref&&execFileSync('git',['rev-parse','--verify','--end-of-options',ref+'^{commit}'],{cwd:root,encoding:'utf8'}).trim()
@@ -247,7 +252,7 @@ else if(known)plan=new Map([...scripts].filter(([,e])=>e.known&&!e.manual).map((
 else if(flags.includes('--failed')){
   const previous=JSON.parse(await readFile(join(logs,'summary.json'),'utf8').catch(()=>'null'))??readProgress(checkpoint)??{results:[]}
   plan=new Map(previous.results.filter(r=>r.status==='FAIL').map(r=>[r.name,'failed last run']))
-}else if(base)plan=await affected(base)
+}else if(base)plan=await affected(base,includeSweeps)
 else if(implicit)plan=new Map(last.names.map(n=>[n,'previous plan']))
 else if(named.length)plan=new Map(named.map(n=>[n,'named']))
 else{list();process.exit(0)}
@@ -310,7 +315,7 @@ try{
         }
       }
     }
-    const record={key,keys,base,all,known,requested,names,results,durations,treeWaitMs,complete:done.size===names.length}
+    const record={key,keys,base,all,known,sweeps:includeSweeps,requested,names,results,durations,treeWaitMs,complete:done.size===names.length}
     if(!custom)saveProgress(checkpoint,record)
     saveProgress(join(logs,'summary.json'),record)
     progress()

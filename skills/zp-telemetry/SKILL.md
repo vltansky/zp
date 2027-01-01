@@ -1,6 +1,6 @@
 ---
 name: zp-telemetry
-description: Read ZP player statistics, funnels, faults and FPS from Cloudflare Workers Analytics Engine, verify telemetry delivery and estimate quota usage. Use for live game analytics and historical PostHog comparisons.
+description: Read ZP player statistics, funnels, faults and FPS from Cloudflare Workers Analytics Engine, add events for new or changed game and relay behaviour, compare a release before and after, verify telemetry delivery and estimate quota usage. Use for live game analytics, when shipping any game or relay change, after a relay deploy, and for historical PostHog comparisons.
 ---
 
 # Статистика ZP
@@ -28,7 +28,19 @@ description: Read ZP player statistics, funnels, faults and FPS from Cloudflare 
 - `opens` — открытия и достижение города по сборке и устройству. Для общей доли делите суммы, не усредняйте проценты.
 - `faults` — ошибки, включая вход и фото. Старые уведомления PostHog их не видят. `loops` — перезагрузки. Не публикуйте идентификаторы посетителей.
 - `fps`, `webgl`, `android` — производительность, потери контекста и запуски приложения.
+- `restarts` — минуты, когда город одновременно потеряли 10 и более игроков, и скорость возвращения. Запускайте через 10 минут после [обновления relay](../../relay/README.md#оновлення-без-узгодження).
 - Для своего SELECT сначала выполните `node qa/telemetrySql.mjs slots zp_play`. Сверяйте поля для каждого события с [контрактом](../../src/telemetryWire.ts). Для игроков фильтруйте `blob7='player'`, для квоты учитывайте весь трафик. Используйте `SUM(_sample_interval)` для оценки числа событий. Уникальных пользователей нельзя суммировать между группами.
+
+## Добавить измерение
+
+1. Сформулируйте вопрос, на который ответит событие: дошёл ли игрок до результата, почему не дошёл, сколько ждал. Сначала проверьте имеющиеся события. Частое действие добавьте в сводку (`zp_use`, `zp_play`), не отправляйте его по одному и не отправляйте ничего из кадра.
+2. Опишите поле в конце списка своего события в [контракте](../../src/telemetryWire.ts) и в [таблице колонок](../../docs/play-metrics.md#колонки). Номера колонок не переиспользуйте. Не отправляйте имена, текст чата, координаты и адреса.
+3. Для повторяемого вопроса добавьте готовый запрос в `qa/telemetrySql.mjs`. Выполните `node --test qa/telemetryWire.spec.ts qa/telemetry.spec.ts`.
+4. Сначала [обновите relay](../../relay/README.md#оновлення-без-узгодження) отдельным коммитом, затем отправьте игру: старый Worker отбрасывает неизвестные события и поля.
+
+## Проверить выпуск
+
+До правки сохраните числа за сопоставимый период. После публикации проверьте, что строки новой сборки приходят, и сравните её с прежней по `blob3` (`build`) на тех же устройствах. Смотрите и на `faults`. Отсутствие строк — не ноль ошибок: сначала проверьте доставку. Малую выборку отметьте как предварительную.
 
 ## Доставка и квота
 

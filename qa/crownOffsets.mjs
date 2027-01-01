@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {isMainThread,parentPort,workerData} from 'node:worker_threads'
-import {createHeadlessScene,defaultWorkers,indexedCityJson,runWorkers} from './headlessDom.mjs'
+import {defaultWorkers,indexedCityJson,runWorkers} from './headlessDom.mjs'
+import {createHeadlessWorld} from './headlessWorld.mjs'
 
 if(!isMainThread){
   const {city:rawCity,rows,mode,excluded,shard,shards}=workerData
-  const {district,world}=await createHeadlessScene(rawCity)
+  const {district,world}=await createHeadlessWorld(rawCity)
   const omitted=new Set(excluded)
   const groups=new Map(),bad=[],seen=[]
   for(const [ox,oz,h,d,,x,z] of rows){

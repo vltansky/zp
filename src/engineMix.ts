@@ -1,4 +1,4 @@
-import {clamp} from './geography.ts'
+import {clamp} from './planar.ts'
 import type {Impact,Scrape} from './impact.ts'
 
 // Final drive times gear ratio, folded into crank rpm per m/s. Taken so

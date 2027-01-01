@@ -51,25 +51,6 @@ export async function indexedCityJson(){
   return gunzipSync(Buffer.from(await cachedPayload(indexedPayload),'base64')).toString()
 }
 
-export async function createHeadlessScene(cityInput){
-  const [{World},{District},{GroundQueue},{Player},{buildLandmarkObstacles},T]=await loadHeadless(()=>Promise.all([
-    import('../src/geography.ts'),
-    import('../src/stream.ts'),
-    import('../src/groundQueue.ts'),
-    import('../src/motion.ts'),
-    import('../src/landmark-collision.ts'),
-    import('three'),
-  ]))
-  const city=typeof cityInput==='string'?JSON.parse(cityInput):cityInput
-  const world=new World(city)
-  const scene=new T.Scene()
-  const district=new District(world,scene,new GroundQueue('local'),false)
-  const player=new Player(world)
-  const landmark=buildLandmarkObstacles(world.city)
-  player.obstacle=(x,z,r,_moving,climb)=>district.playerObstacle(x,z,r,climb)||landmark(x,z,r,player.y,climb)
-  return {city:world.city,world,scene,district,player}
-}
-
 // Keep headless worker pools bounded so parallel agents and Chrome frames
 // stay responsive; scale down automatically when host 1m load is already high.
 export const defaultWorkers=(max=4)=>{

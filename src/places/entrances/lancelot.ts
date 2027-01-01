@@ -1,10 +1,11 @@
+import type {World} from '../../geography.ts'
 import type {EntrancePlace,Solid} from '../place.ts'
 
 // OSM 622289897 projects onto edge 7 of the shared 144/146 frontage.
 // Keep the tent between the two parallel walks and NW of path 162944461.
 export const tower=1498754240,axis=151.8,span=6.1,near=5.2,far=14.3
 export const rows=[7.7,11.9],columns=[-1.53,1.53]
-export function tentTables(world:import('../../geography.ts').World){
+export function tentTables(world:World){
   const tent=world.approaches.find(a=>a.buildingId===tower&&a.solids[0]?.[1]===far)
   if(!tent)return []
   const {x,z,u,v}=tent

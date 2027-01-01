@@ -1,4 +1,4 @@
-import {clamp} from './geography.ts'
+import {clamp} from './planar.ts'
 import {rumble,type PadState} from './gamepad.ts'
 
 // A crash in the hands: both motors of the pad, or the phone's own. Browsers

@@ -13,7 +13,7 @@ import {crashTrauma,jolt} from './followCamera.ts'
 import type {Arms} from './cabinHands.ts'
 import {impacts} from './impact.ts'
 import {rushAt} from './speedView.ts'
-import {coatOf,hexOf} from './carPaint.ts'
+import {coatOf,hexOf} from './carCoat.ts'
 import {guestCabins,type Guest} from './cabinGuest.ts'
 
 // The view from the driver's seat. The car bodies already have inner faces

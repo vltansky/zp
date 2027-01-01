@@ -1,5 +1,6 @@
 import type {Player} from '../motion.ts'
-import {distSegSq,inside,type World} from '../geography.ts'
+import type {World} from '../geography.ts'
+import {distSegSq,inside} from '../planar.ts'
 
 // What a thrown thing can hit. Walls in the city are outlines, so a building
 // ends at its roof and lower things a little over a person's head.

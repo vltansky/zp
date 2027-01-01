@@ -1,4 +1,5 @@
-import {clamp,type World} from './geography.ts'
+import type {World} from './geography.ts'
+import {clamp} from './planar.ts'
 import {current} from './boatRoutes.ts'
 import {climbReach,tuck,type Climb,type Vault} from './fenceClimb.ts'
 import type {Point} from './types.ts'

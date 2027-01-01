@@ -34,6 +34,7 @@
     "perf:mobile": "node qa/schedule.mjs exclusive --import ./qa/timing.mjs qa/mobileBootProfile.mjs",
     "perf:retina": "node qa/schedule.mjs exclusive --import ./qa/timing.mjs qa/perf.mjs local --retina",
     "gate": "node qa/schedule.mjs browser qa/gate.mjs",
+    "gate:plan": "node qa/gatePlan.mjs",
     "dvir": "node qa/dvir.mjs",
     "site": "node qa/schedule.mjs browser qa/site.mjs",
     "layers": "node qa/layers.mjs",

@@ -1,5 +1,6 @@
 import type {Pose} from './cityWire.ts'
-import {clamp} from './geography.ts'
+import type {SwingSeat} from './swing.ts'
+import {clamp} from './planar.ts'
 
 // Riding together: one player drives, others take the seats beside them.
 // Nothing here owns state on the server. Every player announces the vehicle
@@ -10,7 +11,7 @@ export type RideKind='car'|'boat'|'heli'
 export type Hull={kind:'boat'|'heli'|'stork';index:number;landed:boolean;pitch:number;roll:number;power:number}
 // Whose passenger somebody is, by the short code of the driver's name.
 export type Berth={code:number;place:number}
-export type Rider=Pose&{carousel?:import('./swing.ts').SwingSeat;hull?:Hull;ride?:Berth;coat?:number;away?:true}
+export type Rider=Pose&{carousel?:SwingSeat;hull?:Hull;ride?:Berth;coat?:number;away?:true}
 
 // Passenger seats beside the driver. Place 1 is the front one.
 export const places:Record<RideKind,number>={car:4,boat:3,heli:5}

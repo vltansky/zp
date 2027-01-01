@@ -1,3 +1,4 @@
+import type * as RadioOwn from './radioOwn.ts'
 import {tr} from './i18n.ts'
 import themeUrl from '../assets/khorta-menu.mp3'
 import type {Player} from './motion.ts'
@@ -134,7 +135,7 @@ export function titleMusic(menu:HTMLDialogElement){
 
 // Everything the radio needs to know about the player and the city.
 type Scene={hour:number;weather:string;paused:boolean}
-type Own=typeof import('./radioOwn.ts')
+type Own=typeof RadioOwn
 
 export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=>void,{ownRadio,ownStations,hearing,driverStation}:Own){
   const button=document.getElementById('theme')!

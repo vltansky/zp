@@ -1,6 +1,6 @@
 import type {PerspectiveCamera} from 'three'
 import type {Player} from './motion.ts'
-import {clamp} from './geography.ts'
+import {clamp} from './planar.ts'
 
 const preference='zp-steady-chase'
 export function steadyChase(){

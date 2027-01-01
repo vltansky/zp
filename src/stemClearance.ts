@@ -1,4 +1,5 @@
-import {key,size,type Cell,type World} from './geography.ts'
+import type {Cell,World} from './geography.ts'
+import {key,size} from './grid.ts'
 import {decodeCrowns} from './treeSurvey.ts'
 import type {Point} from './types.ts'
 

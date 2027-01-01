@@ -1,6 +1,6 @@
 import {workSolids} from './works/plan.ts'
 import type {World} from './geography.ts'
-import {nearest,distance,inside,within} from './geography.ts'
+import {nearest,distance,inside,within} from './planar.ts'
 import {damFootprint} from './dniproHesFootprint.ts'
 import {modernBridgeIds,type RiverBridge} from './bridgePlan.ts'
 import {mastHeight,mastSpread,riverMastSites,riverCrossingPaths} from './riverMastPlan.ts'

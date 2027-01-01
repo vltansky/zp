@@ -1,3 +1,4 @@
+import type {World} from '../../geography.ts'
 import {riser,tread} from '../../stairDimensions.ts'
 import type {Elevation} from '../../types.ts'
 import type {EntrancePlace,Solid} from '../place.ts'
@@ -26,7 +27,7 @@ export const place:EntrancePlace={name:'tribuna',approaches:[[tribuna,({p},push)
 }]]}
 
 // Keep the chairs on the same horizontal surface as the visible tables.
-export function deckTables(world:import('../../geography.ts').World){
+export function deckTables(world:World){
   const deck=world.approaches.find(a=>a.buildingId===tribuna)
   if(!deck)return []
   const {x,z,u,v,floor}=deck

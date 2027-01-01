@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {isMainThread,parentPort,workerData} from 'node:worker_threads'
-import {createHeadlessScene,defaultWorkers,indexedCityJson,runWorkers} from './headlessDom.mjs'
+import {defaultWorkers,indexedCityJson,runWorkers} from './headlessDom.mjs'
+import {createHeadlessWorld} from './headlessWorld.mjs'
 
 if(!isMainThread){
   const {city:rawCity,ids}=workerData
-  const {district,world}=await createHeadlessScene(rawCity)
+  const {district,world}=await createHeadlessWorld(rawCity)
   const report=ids.map(id=>{
     const b=world.city.buildings.find(b=>b.id===id)
     const key=world.owners.get(b),{i,j}=world.cells.get(key)
