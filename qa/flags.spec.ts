@@ -92,6 +92,24 @@ test('the municipal shield stays centred on the same sheet of cloth at both scal
   }
 })
 
+test('the regional flag carries gold arms over a blue ribbon on a single crimson sheet',()=>{
+  const {position:p,color,uv}=flagGeometry(4.2,2.8,'region',14).attributes
+  const gold:number[]=[],blue:number[]=[]
+  let area=0
+  for(let i=0;i<p.count;i+=4){
+    const u=(uv.getX(i)+uv.getX(i+1))/2
+    const height=p.getY(i+3)-p.getY(i)
+    area+=height*(p.getX(i+1)-p.getX(i))
+    const down=-(p.getY(i)+height/2+.07*4.2*uv.getX(i)**2)/2.8
+    if(color.getY(i)>.25)gold.push(down)
+    else if(color.getZ(i)>color.getX(i))blue.push(down)
+    else continue
+    assert.ok(Math.abs(u-.5)<.19)
+  }
+  assert.ok(Math.abs(area-4.2*2.8)<1e-4)
+  assert.ok(gold.length>0&&blue.length>0&&Math.max(...gold)<Math.min(...blue))
+})
+
 test('cloth normals agree with the direction the shader waves in',()=>{
   const g=flagGeometry(2,1,[1,2]),{normal}=g.attributes
   for(let k=0;k<normal.count;k++)assert.ok(normal.getZ(k)>.999)

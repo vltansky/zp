@@ -32,7 +32,7 @@ test('Festival Square retains both pairs across Sobornyi and keeps the right law
   const lawn=world.city.areas.find(a=>gardenType(a)==='civic'&&inArea(...festivalXY(42,34),a))!
   const pair=flagpoles.filter(f=>f.lawn),avenue=flagpoles.filter(f=>!f.lawn)
   assert.deepEqual(avenue.map(f=>f.flag),['state','city'])
-  assert.deepEqual(pair.map(f=>f.flag),['state','crimson'])
+  assert.deepEqual(pair.map(f=>f.flag),['state','region'])
   for(const {p} of flagpoles)assert.ok(solid(p),'missing pole at '+p)
   for(const [i,{p,height}] of pair.entries()){
     assert.ok(inArea(...p,lawn)&&!planterBlocked(...p,.5))

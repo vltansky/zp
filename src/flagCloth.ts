@@ -111,8 +111,41 @@ function cityCloth(sink:Sink,hoist:Hoist){
     }
   }
 }
-type Design=readonly number[]|'city'
+// Regional arms at street scale. A gold Cossack and musket inside the
+// shield, flanked by the regalia, with a blue ribbon underneath.
+function regionalCloth(sink:Sink,hoist:Hoist){
+  const ink={'.':0xa21e46,g:0xe6b948,b:0x245ca2}
+  const rows=[
+    '.............',
+    '.g....g....g.',
+    'g.g..ggg..g.g',
+    '.ggggggggggg.',
+    '..g...g...g..',
+    '..gg..g...g..',
+    '..g.gggg..g..',
+    '.gg..gggg.g.g',
+    'g.g..gg...gg.',
+    '..g.gggg..g..',
+    '.g.g.g.g.g.g.',
+    'ggg.g...g.ggg',
+    '.gg..ggg..gg.',
+    '.bb.......bb.',
+    '...bbbbbbb...',
+    '.............',
+  ] as const
+  for(const [j,row] of rows.entries()){
+    const top=j===0?0:.5+(j-8)*.04,bottom=j===rows.length-1?1:.5+(j-7)*.04
+    const strip='.'+row+'.'
+    const edge=(i:number)=>i===0?0:i===strip.length?1:.5+(i-strip.length/2)*.027
+    for(let i=0;i<strip.length;i++){
+      const from=edge(i),to=edge(i+1)
+      patch(sink,hoist,{from,to,top:top*hoist.h,bottom:bottom*hoist.h,color:ink[strip[i] as keyof typeof ink]})
+    }
+  }
+}
+type Design=readonly number[]|'city'|'region'
 function bands(sink:Sink,hoist:Hoist,colors:Design){
+  if(colors==='region')return regionalCloth(sink,hoist)
   if(colors==='city')return cityCloth(sink,hoist)
   const h=hoist.h/colors.length
   for(const [i,color] of colors.entries())patch(sink,hoist,{from:0,to:1,top:i*h,bottom:(i+1)*h,color})
