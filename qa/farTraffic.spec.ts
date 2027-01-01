@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import * as T from 'three'
+import {arrivalSpot} from '../src/arrivalSpot.ts'
 import {Player} from '../src/motion.ts'
 import {hits,most,Traffic} from '../src/traffic.ts'
 import {farAt,farBudget,farCars,farRoads,farShare,farTraffic,handover,pickFar} from '../src/farTraffic.ts'
@@ -165,4 +166,31 @@ test('a pre-roll cut short still leaves traffic on the street, and an abandoned 
   runFor(left,0)
   traffic.cars=[]
   assert.equal(traffic.obstacle(...sobornyi,300),false)
+})
+
+test('traffic leaves the protected driver clear when a map jump reveals the street',()=>{
+  const p=new Player(world)
+  p.board(0)
+  p.protection.spawn()
+  p.obstacle=(x,z,r)=>traffic.obstacle(x,z,r,undefined,p.y)
+  // A bus already at the Borodynska stop, a car arriving during the
+  // invisible six seconds, and a third vehicle crossing only the camera.
+  for(const target of [[-2771,-3787],[2860,-2601],[8314.65,6920.27]] as const){
+    const spot=arrivalSpot(world,[...target],true)!
+    p.x=spot.x;p.z=spot.z;p.yaw=spot.yaw;p.y=world.ground(p.x,p.z)
+    const clear=()=>{
+      assert.ok(p.ghost)
+      assert.ok(traffic.cars.length>0)
+      assert.ok(p.free(p.x,p.z),'overlap at '+target)
+      for(let d=2;d<=7;d++)
+        assert.ok(!traffic.obstacle(p.x-d*Math.sin(p.yaw),p.z+d*Math.cos(p.yaw),.4,undefined,p.y),'camera at '+target)
+    }
+    traffic.reset(p)
+    clear()
+    const early=traffic.preroll(p)
+    early.next();early.return()
+    clear()
+    finish(traffic.preroll(p))
+    clear()
+  }
 })
