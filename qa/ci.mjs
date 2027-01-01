@@ -3,11 +3,11 @@
 //   pnpm qa:ci [--sweeps] [--dry] [--no-watch] [--keep] [--base <ref>]
 //              [--scripts a,b,c|none] [--guard auto|smoke|full] [--mobile auto|on|off]
 //              [--reason "why this risk scope is sufficient"]
-import {execFileSync,spawn,spawnSync} from 'node:child_process'
+import {execFileSync,spawnSync} from 'node:child_process'
 import {dirname,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {setTimeout as sleep} from 'node:timers/promises'
 import {buildCiPlan,liveMachineState,recommendExecution} from './ciShard.mjs'
+import {discoverWorkflowRun,watchWorkflowRun} from './ghWatch.mjs'
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..')
 const argv=process.argv.slice(2)
@@ -102,9 +102,9 @@ if(plan.tier==='T0'&&!plan.hasShards&&!plan.runSpecs&&!plan.runGuard&&!plan.runM
   process.exit(0)
 }
 
-let pushed=false
+let pushed=false,keepOnError=false
 function cleanup(){
-  if(!pushed||keep||noWatch)return
+  if(!pushed||keep||noWatch||keepOnError)return
   pushed=false
   const res=spawnSync('git',['push','origin','--delete',remoteBranch],{cwd:root,stdio:'pipe',encoding:'utf8'})
   if(res.status===0)console.log(`qa:ci: deleted remote branch ${remoteBranch}`)
@@ -118,6 +118,7 @@ try{
   execFileSync('git',['push','--force','origin',`HEAD:refs/heads/${remoteBranch}`],{cwd:root,stdio:'inherit'})
   pushed=true
 
+  let dispatchOutput=''
   if(useDispatch){
     const dispatchArgs=[
       'workflow','run','qa-branch.yml','--ref',remoteBranch,
@@ -129,22 +130,23 @@ try{
       '-f',`reason=${reason}`,
     ]
     console.log(`qa:ci: dispatching qa-branch.yml on ${remoteBranch}`)
-    execFileSync('gh',dispatchArgs,{cwd:root,stdio:'inherit'})
+    const dispatched=spawnSync('gh',dispatchArgs,{cwd:root,encoding:'utf8'})
+    if(dispatched.stdout)process.stdout.write(dispatched.stdout)
+    if(dispatched.stderr)process.stderr.write(dispatched.stderr)
+    if(dispatched.status!==0)process.exit(dispatched.status??1)
+    dispatchOutput=`${dispatched.stdout||''}\n${dispatched.stderr||''}`
   }
 
-  let run
-  const deadline=Date.now()+60_000
-  while(Date.now()<deadline){
-    const raw=spawnSync('gh',['run','list','--workflow','qa-branch.yml','--branch',remoteBranch,'--commit',sha,'--json','databaseId,status,conclusion,url,headBranch','--limit','5'],{cwd:root,encoding:'utf8'})
-    if(raw.status===0&&raw.stdout.trim()){
-      const list=JSON.parse(raw.stdout)
-      run=list.find(r=>r.headBranch===remoteBranch)??list[0]
-      if(run)break
-    }
-    await sleep(3000)
-  }
+  const {run,keepBranch,error}=await discoverWorkflowRun({
+    workflow:'qa-branch.yml',remoteBranch,sha,cwd:root,prefix:'qa:ci',initialOutput:dispatchOutput,
+  })
   if(!run){
-    console.error(`qa:ci: workflow qa-branch.yml did not appear within 60s for ${short}. Check GitHub Actions.`)
+    if(keepBranch){
+      keepOnError=true
+      console.error(`qa:ci: GitHub API rate-limited while locating run for ${short}. Kept origin/${remoteBranch} so any started run is not disrupted.`)
+    }else{
+      console.error(`qa:ci: workflow qa-branch.yml did not appear for ${short}${error?`: ${error.split('\n')[0]}`:''}. Check GitHub Actions.`)
+    }
     process.exitCode=1
   }else{
     console.log(`qa:ci: watching run ${run.databaseId} (${run.url})`)
@@ -152,13 +154,12 @@ try{
       console.log(`qa:ci: --no-watch set; delete origin/${remoteBranch} after it finishes.`)
       process.exit(0)
     }
-    const code=await new Promise((resolveExit,reject)=>{
-      // 30s polling keeps 10 parallel agents well under GitHub's 5,000/hr REST API limit.
-      const child=spawn('gh',['run','watch',String(run.databaseId),'--exit-status','--interval','30'],{cwd:root,stdio:'inherit'})
-      child.once('error',reject)
-      child.once('exit',c=>resolveExit(c??1))
-    })
-    if(code!==0){
+    const {code,rateLimited}=await watchWorkflowRun(run.databaseId,{cwd:root,prefix:'qa:ci',exitStatus:true,intervalSec:30})
+    if(rateLimited){
+      keepOnError=true
+      console.error(`qa:ci: gh run watch stopped due to GitHub API rate limit (${run.url}). Kept origin/${remoteBranch}; check run status manually and delete the branch afterward.`)
+      process.exitCode=1
+    }else if(code!==0){
       console.error(`\nqa:ci: FAILED (${run.url}) — tail of failed logs:`)
       const logs=spawnSync('gh',['run','view',String(run.databaseId),'--log-failed'],{cwd:root,encoding:'utf8',maxBuffer:1<<24})
       const lines=(logs.stdout||logs.stderr||'').trim().split('\n')
