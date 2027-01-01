@@ -57,7 +57,7 @@ test('the ground is asked for in the linear buffer, shadowed like a page',()=>{
   assert.equal(s.flushed,1)
 })
 
-test('half of the loads keep the old order, and the choice is reported',()=>{
+test('players keep the old order unless a trial share or the address says otherwise',()=>{
   assert.deepEqual(stage().reports,['shaders-early'])
-  assert.deepEqual([chosen('',.2),chosen('',.7),chosen('?qa',.7),chosen('?shaders=late',.2),chosen('?shaders=early',.7)],[true,false,true,false,true])
+  assert.deepEqual([chosen(''),chosen('?qa'),chosen('',.5,.2),chosen('',.5,.7),chosen('?shaders=late',1),chosen('?shaders=early')],[false,false,true,false,false,true])
 })
