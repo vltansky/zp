@@ -132,7 +132,7 @@ I, кнопка «Запросити зміни» вгорі екрана, в м
 
 Читати й змінювати можуть двоє: власник із секретом `NOTES_TOKEN` і завдання `change-requests.yml`, яке підтверджує себе підписаним токеном GitHub (`githubJob.js`). Відповіді `/items` мають форму Wix Data, тож скрипти в `skills/zp-change-requests/` працюють так само, лише з `$ZP_NOTES_TOKEN`. Поля: text, inputMethod, lang, x, z, lat, lng, heading, mode, vehicleModel, placeLabel (вулиця · район), playerName, status, userAgent, clientVersion, audio\* і screenshot\* (`data:<mime>;base64,...`). Голос і знімки для issue завдання, як і раніше, кладе у Wix Media. Перевірка: `node --test qa/notesStore.spec.ts`.
 
-До 1 січня 2027 року запити зберігала колекція Wix `ZpChangeRequests`. Вона досягла межі кількості записів (`WDE0195`) і відмовляла кожному новому. Старі записи копіює `skills/zp-change-requests/import.mjs`, у Wix вони лишаються. Без метатегу гра й далі надсилає у Wix (`src/wixRequests.ts`).
+До 1 січня 2027 року запити зберігала колекція Wix `ZpChangeRequests`. Вона досягла межі кількості записів (`WDE0195`) і відмовляла кожному новому. Усі 844 старі записи скопійовано того ж дня з тими самими id, у Wix вони лишаються. Без метатегу гра й далі надсилає у Wix (`src/wixRequests.ts`).
 
 Агенти позначають взятий запит: status `in_progress`, claimedBy (хто взяв) і claimedAt (час ISO-8601), а після завершення resolution (коміт чи коротка примітка). Статуси: `new` → `in_progress` → `done`, `reviewed` або `archived`; `--release` повертає `new`. Команди: `skills/zp-change-requests/SKILL.md`.
 

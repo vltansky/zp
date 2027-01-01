@@ -28,7 +28,7 @@ jobs:
       # Proves to the Worker that this job asks.
       id-token: write
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,13 +40,6 @@ jobs:
       # Browsers record voice notes as webm/Opus, which the Wix Media Manager refuses; sync.mjs converts them to mp3.
       - name: Ensure ffmpeg
         run: command -v ffmpeg || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
-      # One copy of the full Wix collection. Delete this step and import.mjs once a run says there is nothing to copy.
-      - name: Copy old notes from Wix
-        if: '!inputs.dry_run'
-        continue-on-error: true
-        env:
-          WIX_API_KEY: ${{ secrets.WIX_API_KEY }}
-        run: node skills/zp-change-requests/import.mjs --if-missing
       - name: File new requests
         env:
           WIX_API_KEY: ${{ secrets.WIX_API_KEY }}
