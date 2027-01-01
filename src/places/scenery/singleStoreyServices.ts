@@ -3,6 +3,7 @@ import {withLakhtynskaBooks} from './lakhtynskaBooks.ts'
 import {withBoryspilskaRow} from './boryspilskaRow.ts'
 import {withRetailKiosks} from './retailKiosks.ts'
 import {withPiskyService} from './piskyService.ts'
+import {depot} from './childrenDepot.ts'
 import {deer,emus,zooShelter} from './childrenZooPlan.ts'
 import {cafe,ekonom} from './ekonomPlus.ts'
 import {apron,inside,kiosk,mercury} from './mercuryMarket.ts'
@@ -77,10 +78,13 @@ export function withSingleStoreyServices(city:City):City{
   let fitHaus=false,hasHall=false
   let stalevariv=false,hasLotos=false
   let kalnyshevskoho=false,hasTroya=false
+  let depotGarages=false,hasDepot=false
   let hasCafe=false,hasEkonom=false
   let ridingYard=-1,store=-1,hasTower=false
   let areas=city.areas
   const buildings=city.buildings.map((b,i)=>{
+    if(b.id===476610941)depotGarages=true
+    if(b.id===depot.id)hasDepot=true
     // August 2016, docs/places/pharmacy-fronts.md. The small Motorobudivnykiv
     // outline covers only the north end of the row beside the crossing.
     if(b.id===1290863501&&b.p.length===4&&b.p[0][0]===6638.14&&b.p[1][1]===2437.96){
@@ -195,6 +199,7 @@ export function withSingleStoreyServices(city:City):City{
       p:[troya.p[0],troya.p[5],troya.p[4],[-7501.65,1440.06],[-7519.4,1452.19],
         [-7522.55,1453.91],[-7536.18,1432]]}]
   }
+  if(depotGarages&&!hasDepot)buildings.push({...depot})
   if(corner&&!market)buildings.push({...charivna})
   if(west&&east&&!bar)buildings.push({...pidrizka})
   if(opposite&&!row&&city.roads.some(r=>r.id===109442863))buildings.push({...garages})
