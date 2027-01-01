@@ -1,3 +1,4 @@
+import {withPeremohy24} from './peremohy24.ts'
 import {withMetaBank} from './metaBank.ts'
 import {withIstorychna22} from './istorychna22.ts'
 import {withFontan} from './fontan.ts'
@@ -75,6 +76,7 @@ export function withSingleStoreyServices(city:City):City{
   city=withIstorychna22(city)
   city=withFontan(city)
   city=withMetaBank(city)
+  city=withPeremohy24(city)
   city=withRetailKiosks(city)
   city=withBoryspilskaRow(city)
   let corner=false,market=false,west=false,east=false,bar=false,opposite=false,row=false
