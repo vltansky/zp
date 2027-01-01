@@ -25,7 +25,27 @@ jobs:
           ref: ${{ github.sha }}
       - name: Build game without site access
         run: bash scripts/packageRehearsal.sh game
-      - name: Fetch pinned site snapshot with a temporary read-only key
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.22.1'
+          package-manager-cache: false
+      # Cache only previously published game files. Private checkout follows this step.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/published-zp
+          key: zp-public-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: zp-public-v1-
+      - name: Validate published assets against the live manifest
+        env:
+          CACHE_AUTH: ${{ secrets.PUBLISHED_ASSET_CACHE_AUTH }}
+        run: |
+          node scripts/publishedAssets.mjs "$RUNNER_TEMP/game/dist" "$RUNNER_TEMP/published-zp"
+          test -s "$RUNNER_TEMP/game/dist/release-assets.json"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/published-zp
+          key: zp-public-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Fetch pinned site snapshot with a read-only key
         env:
           SITE_KEY: ${{ secrets.SITE_SNAPSHOT_KEY }}
           SITE_REV: ${{ vars.SITE_SNAPSHOT_REV }}

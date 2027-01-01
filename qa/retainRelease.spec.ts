@@ -209,3 +209,50 @@ test('a file that keeps failing stays in the manifest for the next build',async 
   assert.equal(existsSync(join(out,'assets','b-11111111.js')),false)
   assert.equal(manifestOf(out).files['b-11111111.js'].seen,t0)
 })
+
+test('packaging reuses only verified published bytes and refuses an incomplete release',async t=>{
+  const root=tempDir(t),out=join(root,'dist'),cacheDir=join(root,'published')
+  const name='a-11111111.js',now=Date.now()
+  const state={requests:[] as string[],assets:{[name]:'a1'},manifest:{version:1,files:{[name]:{seen:now,bytes:2}}},failFor:{[name]:0}}
+  const site=await serve(t,state)
+  const run=async()=>{
+    build(out,{'a-22222222.js':'a2'})
+    await retainReleaseAssets({outDir:out,site,now,cacheDir,strict:true,log:quiet})
+  }
+  await run()
+  assert.equal(readFileSync(join(cacheDir,name),'utf8'),'a1')
+  assert.equal(existsSync(join(cacheDir,'a-22222222.js')),false)
+  state.requests.length=0
+  await run()
+  assert.equal(state.requests.filter(path=>path.startsWith('/assets/')).length,0)
+  assert.equal(readFileSync(join(out,'assets',name),'utf8'),'a1')
+  writeFileSync(join(cacheDir,name),'bad size')
+  state.failFor[name]=9
+  await assert.rejects(run,/incomplete/)
+  assert.equal(existsSync(join(out,manifestName)),false)
+})
+
+test('strict packaging rejects missing or unreadable production manifests',async t=>{
+  const root=tempDir(t),out=join(root,'dist')
+  const site=await serve(t,{requests:[],manifest:'<html>'})
+  build(out,{'a-11111111.js':'a1'})
+  await assert.rejects(retainReleaseAssets({outDir:out,site,strict:true,log:quiet}),/not readable/)
+})
+
+test('public cache rejects same-size substitutions and keeps the warm path offline for assets',async t=>{
+  const {prepare}=await import('../scripts/publishedAssets.mjs')
+  const root=tempDir(t),out=join(root,'dist'),cache=join(root,'cache')
+  const name='a-11111111.js',now=Date.now(),requests:string[]=[]
+  const site=await serve(t,{requests,assets:{[name]:'a1'},manifest:{version:1,files:{[name]:{seen:now,bytes:2}}}})
+  async function run(){
+    build(out,{'a-22222222.js':'a2'})
+    requests.length=0
+    await prepare(out,cache,'x'.repeat(32),{site,log:quiet})
+    assert.equal(readFileSync(join(out,'assets',name),'utf8'),'a1')
+    return requests.filter(path=>path.startsWith('/assets/')).length
+  }
+  assert.equal(await run(),1)
+  assert.equal(await run(),0)
+  writeFileSync(join(cache,'assets',name),'xx')
+  assert.equal(await run(),1)
+})

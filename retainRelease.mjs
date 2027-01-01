@@ -1,4 +1,4 @@
-import {existsSync,rmSync,readdirSync,renameSync,statSync,writeFileSync} from 'node:fs'
+import {mkdirSync,readFileSync,lstatSync,existsSync,rmSync,readdirSync,renameSync,statSync,writeFileSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 
 // A Wix release replaces every file of the site. A page opened before it still
@@ -147,7 +147,7 @@ async function download(site,file,assetsDir,deadline){
   return gone?'gone':'failed'
 }
 
-export async function retainReleaseAssets({outDir,site=liveSite,now=Date.now(),budgetMs=limits.budgetMs,log=console.log,...caps}){
+export async function retainReleaseAssets({outDir,site=liveSite,now=Date.now(),budgetMs=limits.budgetMs,log=console.log,strict=false,cacheDir,...caps}){
   const started=Date.now(),deadline=started+budgetMs
   const assetsDir=join(outDir,'assets')
   const current=currentAssets(assetsDir)
@@ -155,15 +155,31 @@ export async function retainReleaseAssets({outDir,site=liveSite,now=Date.now(),b
   let note=''
   try{
     const entries=await readManifest(site,deadline,log)
+    if(strict&&!entries?.length)throw Error('No published release manifest')
     if(entries){
+      // The protected runner authenticates the cache before mounting it. Only
+      // files still selected by the live manifest can enter a new package.
+      if(cacheDir)mkdirSync(cacheDir,{recursive:true})
       const plan=planRetention(entries,current,{now,...caps})
       // Releases stay whole: a release with a file the site no longer has is dropped.
       const queue=plan.releases.map(bucket=>({bucket,got:[],gone:[],failed:[]}))
       const jobs=queue.flatMap(item=>item.bucket.files.map(file=>({item,file})))
-      let next=0
+      let next=0,hits=0
       async function worker(){
         while(next<jobs.length){
           const job=jobs[next++]
+          if(cacheDir){
+            const path=join(cacheDir,job.file.name)
+            if(existsSync(path)&&lstatSync(path).isFile()){
+              const bytes=readFileSync(path)
+              if(bytes.length===job.file.bytes&&!looksLikeHtml(bytes)){
+                writeFileSync(join(assetsDir,job.file.name),bytes,{flag:'wx'})
+                job.item.got.push(job.file)
+                hits++
+                continue
+              }
+            }
+          }
           const got=await download(site,job.file,assetsDir,deadline)
           if(got==='gone')job.item.gone.push(job.file)
           else if(got==='failed')job.item.failed.push(job.file)
@@ -171,6 +187,7 @@ export async function retainReleaseAssets({outDir,site=liveSite,now=Date.now(),b
         }
       }
       await Promise.all(Array.from({length:Math.min(limits.parallel,jobs.length)},worker))
+      if(cacheDir)log(`Published assets: ${hits} cache hits, ${jobs.length-hits} requested, ${jobs.length} selected`)
       const dropped=[]
       for(const item of queue){
         const age=Math.round((now-Math.min(item.bucket.seen,now))/60000)
@@ -191,6 +208,16 @@ export async function retainReleaseAssets({outDir,site=liveSite,now=Date.now(),b
           log(`Release assets: ${item.failed.length} of ${item.bucket.files.length} files of the release ${age} min old did not download; kept in the manifest for the next build.`)
         }
       }
+      // Dry runs must not silently green-light a partial package. The legacy
+      // site still has a second cache and retains its original fallback.
+      if(strict&&(unverified.length||dropped.length)){
+        throw Error(`Release incomplete: ${unverified.length} unverified, ${dropped.length} missing groups`)
+      }
+      if(cacheDir){
+        const selected=new Set(kept.map(file=>file.name))
+        for(const name of readdirSync(cacheDir))if(!selected.has(name))rmSync(join(cacheDir,name))
+        for(const file of kept)writeAtomic(join(cacheDir,file.name),readFileSync(join(assetsDir,file.name)))
+      }
       const keptBytes=kept.reduce((sum,file)=>sum+file.bytes,0)
       note=`kept ${kept.length} earlier files (${(keptBytes/1048576).toFixed(1)} MiB); `+
         `${plan.expired} expired, ${plan.overBudget} over budget`+
@@ -198,6 +225,7 @@ export async function retainReleaseAssets({outDir,site=liveSite,now=Date.now(),b
         (unverified.length?`; ${unverified.length} not downloaded`:'')
     }
   }catch(error){
+    if(strict)throw error
     note='earlier files not kept: '+(error instanceof Error?error.message:String(error))
   }
   const files={}

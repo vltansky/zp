@@ -15,7 +15,7 @@ case "$1" in
       export PATH="/tools/node_modules/.bin:$PATH"
       pnpm install --frozen-lockfile
       node --test qa/siteDeploy.spec.ts qa/retainRelease.spec.ts
-      GITHUB_ACTIONS=true GITHUB_REF=refs/heads/main ZP_WIX_HOSTED=1 pnpm exec vite build
+      ZP_WIX_HOSTED=1 pnpm exec vite build
       test -s dist/index.html'
     ;;
   dependencies)
