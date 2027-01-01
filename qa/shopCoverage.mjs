@@ -174,7 +174,9 @@ if(!isMainThread){
   assert.ok(targets.some(t=>t.id===99858309&&t.name==='УкрСиббанк'&&!t.mark))
   for(const [id,name] of [[310856409,'ПриватБанк'],[378128358,'Ощадбанк']])
     assert.ok(targets.some(t=>t.id===id&&t.name===name&&t.mark),name+' '+id)
-  assert.equal(report.brands,196)
+  // Both freestanding VARUS signs are raised letters, not printed panels.
+  assert.ok(targets.some(t=>t.id===-117092417&&t.name==='Varus'&&t.surveyed&&!t.mark))
+  assert.equal(report.brands,195)
   assert.deepEqual(targets.filter(t=>t.id===516781902).map(t=>interiors[t.cell]),
     ['general','bake','bank','bank','pharmacy'])
   // Verify each claimed atlas cell against its tenant before wall placement.

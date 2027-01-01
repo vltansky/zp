@@ -71,9 +71,11 @@ const cafeFronts=new Map([['kinto',49046997],['virnyi',488736974]])
 // The 2016 Amstor entrance spans the modern Silpo pin. Its parking-facing
 // sign and both door approaches are checked in charivnaShops.spec.ts.
 // Rekordnyi has two rows of glazing across three walls (rekordnyi.spec.ts).
-const surveyedCentres=new Set([293589176,-3423852351,381309074,200028071,154151550,154157904,154151544,154151525,162870687,154151528,195056680,164033390,231018582,119505724,-117092417])
+// Individual glazing is checked against each kiosk doorway and its measured
+// roof in retailKiosks.spec.ts. The bus hides the small ice cream sign.
+const surveyedCentres=new Set([363299138,155004980,420051257,-1116646805,293589176,-3423852351,381309074,200028071,154151550,154157904,154151544,154151525,162870687,154151528,195056680,164033390,231018582,119505724,-117092417])
 // Kosmichna 96 uses a custom shop door and a blue ATB sign on reversed edge 1.
-const grocerySigns=new Map([[195056680,[1,.4]],[162870687,[7,.19]],[154151544,[5,.51]],[164033390,[0,.55]],[231018582,[1,.5]],[119505724,[10,.55]]])
+const grocerySigns=new Map([[-1116646805,[2,10.7/55]],[195056680,[1,.4]],[162870687,[7,.19]],[154151544,[5,.51]],[164033390,[0,.55]],[231018582,[1,.5]],[119505724,[10,.55]]])
 const targets=[],mappedTargets=[]
 for(const b of city.buildings){
   const front=shopfronts.get(b)
