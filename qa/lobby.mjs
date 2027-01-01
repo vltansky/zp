@@ -17,6 +17,10 @@ const cases={
     serviceWorkers:'block'},
   iphone:{...phone,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1',flat:true},
   oldIphone:{...phone,strip:true},
+  // One press returns the player to the same lane, season, weather and car.
+  again:{...desktop,visit:{p:[-1453,-1917.6],yaw:3.75,foot:false,season:'summer',weather:'Overcast',hour:10,car:'Daewoo Lanos',colour:'red',street:'гребля ДніпроГЕС',recent:['Daewoo Lanos','stork']},serviceWorkers:'block'},
+  // A walker who has flown before: the last vehicle is ready in its own group.
+  recent:{...phone,visit:{p:[63,-489],yaw:0,foot:true,season:'winter',weather:'Rain',hour:15.75,car:'Daewoo Lanos',ride:'heli',recent:['heli','Daewoo Lanos']}},
   // Less motion removes the flight, never the choice of place and transport.
   stillPhone:{...phone,reducedMotion:'reduce',ride:'Лелека'},
   stillDesktop:{...desktop,reducedMotion:'reduce',festival:true}
@@ -24,10 +28,11 @@ const cases={
 const server=await previewServer()
 try{
   await withBrowser(async browser=>{
-    for(const [name,{counts,pick,wants,ride,festival,strip:old,flat,sky,...context}] of Object.entries(cases)){
+    for(const [name,{counts,pick,wants,ride,festival,strip:old,flat,sky,visit,...context}] of Object.entries(cases)){
       if(only&&!only.split(',').includes(name))continue
       const sockets=[]
       const {page,errors}=await openGame(browser,{...visitor,init:old?[visitor.init,strip]:visitor.init,base:server.game,query:'',frames:false,waitUntil:'domcontentloaded',...context,async setup(page){
+        if(visit)await page.addInitScript(v=>localStorage['zp-last-visit']??=v,JSON.stringify(visit))
         await page.route(url=>url.pathname==='/zp/',async route=>{
           const reply=await route.fetch()
           await route.fulfill({response:reply,body:(await reply.text()).replace(/(name="zp-relay" content=")[^"]*/,'$1'+relay)})
@@ -41,6 +46,36 @@ try{
       }})
       try{
         await page.locator('#lobby .open .go').waitFor()
+        if(name==='again'){
+          assert.equal(await page.locator('#lobby .open .name').innerText(),'Продовжити')
+          assert.equal(await page.locator('#lobby .open p').innerText(),'гребля ДніпроГЕС · Daewoo Lanos · Хмарно')
+          await shot(page,out,name+'-place')
+          await Promise.all([page.waitForURL(/season=summer/),page.locator('#lobby .open .go').click()])
+          await page.locator('body>#loading').waitFor({state:'detached',timeout:240000})
+          // The page writes the visit again after ten seconds of play.
+          await page.evaluate(()=>localStorage.removeItem('zp-last-visit'))
+          await page.waitForFunction(()=>localStorage['zp-last-visit'],null,{timeout:60000})
+          const now=await page.evaluate(()=>JSON.parse(localStorage['zp-last-visit']))
+          await shot(page,out,name+'-city')
+          assert.ok(Math.hypot(now.p[0]-visit.p[0],now.p[1]-visit.p[1])<3,'the same place: '+now.p)
+          assert.ok(Math.abs(now.hour-visit.hour)<.5,'the same hour: '+now.hour)
+          for(const key of ['foot','season','weather','car','colour'])assert.equal(now[key],visit[key],key)
+          assert.deepEqual(errors,[])
+          console.log(name,'ok')
+          continue
+        }
+        if(name==='recent'){
+          await page.locator('#lobby .name').nth(1).click()
+          await page.locator('#lobby .open .go').click()
+          await page.locator('#lobby .skyFoot .go').click()
+          assert.equal(await page.locator('#lobby .kinds [aria-pressed=true]').innerText(),'Недавні')
+          assert.deepEqual(await page.locator('#lobby .strip button').allInnerTexts(),['Гелікоптер','Daewoo Lanos'])
+          assert.equal(await page.locator('#lobby .strip [aria-pressed=true]').innerText(),'Гелікоптер')
+          await page.waitForTimeout(1500)
+          await shot(page,out,name+'-garage')
+          console.log(name,'ok')
+          continue
+        }
         if(counts){
           const list=page.locator('#lobby .servers button')
           await page.locator('#lobby .server').click()
@@ -103,6 +138,10 @@ try{
         assert.ok(sockets.length,'the shared city is joined')
         assert.equal(sockets[0].get('city'),wants??null)
         assert.deepEqual(errors,[])
+        if(ride){
+          const kept=await page.evaluate(()=>{window.dispatchEvent(new Event('pagehide'));return JSON.parse(localStorage['zp-last-visit'])})
+          assert.deepEqual([kept.ride,kept.recent[0],kept.weather],['stork','stork',sky?'Overcast':'Rain'],'leaving keeps the flight for the next visit')
+        }
         console.log(name,'ok')
       }finally{await page.close()}
     }

@@ -1,4 +1,5 @@
 import {spawnChoice} from '../src/spawnChoice.ts'
+import {visitOf} from '../src/lastVisit.ts'
 import {homePose} from '../src/homeSave.ts'
 import {validAvatar} from '../src/accountAvatar.ts'
 import {randomUUID} from 'node:crypto'
@@ -56,7 +57,10 @@ function profile(value) {
   if (value?.spawn != null && !spawn) throw new AccountError(400, 'Invalid spawn choice')
   const home = homePose(value?.home)
   if (value?.home != null && !home) throw new AccountError(400, 'Invalid home position')
+  // A broken last visit is dropped: it must not cost the player the rest of the save.
+  const last = visitOf(value?.last)
   return {
+    ...(last ? {last} : {}),
     ...(spawn ? {spawn} : {}),
     ...(home ? {home} : {}),
     ...(typeof value?.title === 'string' && /^[a-z0-9-]{1,48}$/.test(value.title) ? {title: value.title} : {}),

@@ -22,7 +22,7 @@ Draft of 31.12.2026, not published and not legal advice. It describes what the c
 
 **Гра без облікового запису.** Прогрес, налаштування, нікнейм, фото й чернетки зберігаються у вашому браузері. Ми їх не бачимо, доки ви самі щось не надішлете.
 
-**Обліковий запис (за бажанням).** Вхід через Google, Facebook або електронну пошту забезпечує Wix. Wix зберігає вашу пошту, дані входу та, якщо їх передав Google чи Facebook, ім'я й фото профілю. Ми зберігаємо нікнейм, аватар, вибране авто, точку старту на ігровій мапі, досягнення та ігровий прогрес: відкриті місця, відстань і час у грі. Якщо ви входите через Google і ще не маєте нікнейму чи аватара, гра автоматично візьме ваше ім'я та фото з Google. **Нікнейм бачать інші гравці.** Нікнейм і аватар можна змінити будь-коли.
+**Обліковий запис (за бажанням).** Вхід через Google, Facebook або електронну пошту забезпечує Wix. Wix зберігає вашу пошту, дані входу та, якщо їх передав Google чи Facebook, ім'я й фото профілю. Ми зберігаємо нікнейм, аватар, вибране авто, точку старту на ігровій мапі, останнє місце, погоду й транспорт у грі, досягнення та ігровий прогрес: відкриті місця, відстань і час у грі. Якщо ви входите через Google і ще не маєте нікнейму чи аватара, гра автоматично візьме ваше ім'я та фото з Google. **Нікнейм бачать інші гравці.** Нікнейм і аватар можна змінити будь-коли.
 
 **Фото в хмарі.** Ми зберігаємо лише знімки гри, які ви самі вибрали для копіювання. Якщо ви створили публічне посилання, знімок побачить кожен, хто його має. Посилання можна вимкнути, але копії, які вже зберегли інші, ми прибрати не можемо.
 
@@ -108,7 +108,7 @@ Effective: `[date]`
 
 **Playing without an account.** Progress, settings, nickname, photos and drafts stay in your browser. We do not see them unless you send something yourself.
 
-**Account (optional).** Wix handles sign-in with Google, Facebook or email. Wix stores your email, sign-in details and, if Google or Facebook provides them, your name and profile photo. We store your nickname, avatar, chosen car, start point on the game map, achievements and game progress: places found, distance and play time. If you sign in with Google and have no nickname or avatar yet, the game automatically takes your first name and photo from Google. **Other players see your nickname.** You can change both at any time.
+**Account (optional).** Wix handles sign-in with Google, Facebook or email. Wix stores your email, sign-in details and, if Google or Facebook provides them, your name and profile photo. We store your nickname, avatar, chosen car, start point on the game map, last place, weather and vehicles in the game, achievements and game progress: places found, distance and play time. If you sign in with Google and have no nickname or avatar yet, the game automatically takes your first name and photo from Google. **Other players see your nickname.** You can change both at any time.
 
 **Cloud photos.** We store only the game pictures you choose to copy. If you create a public link, anyone with it can see that picture. You can turn the link off, but we cannot remove copies others have already saved.
 

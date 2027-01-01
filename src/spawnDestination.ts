@@ -1,5 +1,7 @@
 import type {World} from './geography.ts'
 import {homeDestination} from './homePosition.ts'
+import {clear} from './arrivalSpot.ts'
+import type {Visit} from './lastVisit.ts'
 import type {Home} from './homeSave.ts'
 import type {SpawnChoice} from './spawnChoice.ts'
 import type {Point} from './types.ts'
@@ -7,6 +9,14 @@ import type {Point} from './types.ts'
 export function pointPin([x,z]:Point):Home{
   return {p:[x,z],target:[x,z-1]}
 }
+
+/** The pose a player left. A car stays on its lane. Water or a wall sends it to the nearest way in. */
+export function lastPlace(world:World,{p,yaw,foot}:Pick<Visit,'p'|'yaw'|'foot'>){
+  const target:Point=[p[0]+Math.sin(yaw),p[1]-Math.cos(yaw)]
+  if(inside(world,p)&&clear(world,...p,!foot,yaw))return {place:{id:'last-visit',name:'',current:'',note:'',p,target},drive:!foot}
+  return homeDestination(world,{p,target},!foot)
+}
+const inside=({city:{bounds:[left,top,right,bottom]}}:World,[x,z]:Point)=>x>=left&&x<=right&&z>=top&&z<=bottom
 
 // The default is resolved by the normal opening sequence, including relay
 // assignment. Only an explicit switch back to it needs a local destination.
