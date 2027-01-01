@@ -79,7 +79,7 @@ import {controlsGuide} from './controlsGuide.ts'
 import {bindings,escapeAction,forecasts,gestures,links,lookScale,presets,savedLook,saveLook,seasons,sensitivity,tabs,winterNames,winterPresets,type Tab} from './pauseMenu.ts'
 import {cityDay} from './cityDay/mode.ts'
 import {keepSpot,leaveFair,openFair,season,switchSeason,winter,type Season} from './season.ts'
-import {cityDistrict} from './cityDistrict.ts'
+import {cityDistrict,districtCode} from './cityDistrict.ts'
 import {clamp,distance} from './planar.ts'
 import type {Operator} from './games/types.ts'
 import {fullscreenLabel,fullscreenSupported,platform,shortcutHint,toggleFullscreen} from './fullscreen.ts'
@@ -499,6 +499,7 @@ export class Controls{
     const canvas=el('game'),places=el<HTMLDialogElement>('places'),settings=el<HTMLDialogElement>('settings')
     this.photo=new Photo(camera,this,sky)
     const atlas=this.atlas=new Atlas(player.world.city,player)
+    telemetry?.district(()=>districtCode(player.x,player.z))
     let pendingArrival:{dialog?:HTMLDialogElement}|undefined
     const cancelArrival=(dialog?:HTMLDialogElement)=>{
       if(!dialog||pendingArrival?.dialog===dialog)pendingArrival=undefined

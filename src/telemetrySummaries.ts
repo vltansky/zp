@@ -1,4 +1,4 @@
-import type {EventName} from './telemetryWire.ts'
+import type {DistrictCode,EventName} from './telemetryWire.ts'
 
 // Numbers that used to go out every thirty seconds. A visit keeps them in memory and
 // sends one summary when the page hides, and every five minutes of a long game: a
@@ -89,16 +89,22 @@ export function meter(send:Send){
   let near:number|undefined,whole=0,others=0,city:'solo'|'shared'='solo'
   // One record is either solo or shared and has one picture quality, so losses divide
   // by the right play time and quality levels compare. Trips between them add up.
+  // Crossing a border is slow next to a frame, so the district is looked up once a second.
+  let district:(()=>DistrictCode)|undefined,here:DistrictCode|undefined,looked=Infinity
   const fresh=(city:string,view?:string)=>({city,view,seconds:0,frames:0,slow:0,worst:0,script:0,near:0,whole:0,others:0,
-    walk:0,drive:0,ride:0,effort:undefined as Effort|undefined,vehicles:new Map<string,number>()})
+    walk:0,drive:0,ride:0,effort:undefined as Effort|undefined,vehicles:new Map<string,number>(),
+    districts:new Map<DistrictCode,Record<Mode,number>>()})
   const parts=new Map<string,ReturnType<typeof fresh>>()
+  const four=(seconds:number)=>String(Math.min(9999,Math.round(seconds))).padStart(4,'0')
   function flush(){
     for(const p of parts.values()){
+      const districts=[...p.districts].filter(([,t])=>t.walk+t.drive+t.ride>=.5)
+        .map(([code,t])=>code+':'+four(t.walk)+':'+four(t.drive)+':'+four(t.ride)).join(' ')
       const vehicle=[...p.vehicles].sort((a,b)=>b[1]-a[1])[0]?.[0]
       send('zp_play',{seconds:+p.seconds.toFixed(3),walk_m:+p.walk.toFixed(2),drive_m:+p.drive.toFixed(2),ride_m:+p.ride.toFixed(2),
         fps:Math.round(p.frames/p.seconds),slow_s:+p.slow.toFixed(3),worst_ms:Math.round(p.worst*1000),city:p.city,
         // The vehicle that took the most time; the rest of the trip shares its record.
-        ...vehicle&&{vehicle},...p.view&&{view:p.view},
+        ...vehicle&&{vehicle},...p.view&&{view:p.view},...districts&&{districts:' '+districts+' '},
         ...p.effort&&{script_ms:+(1000*p.script/p.frames).toFixed(1),pixel_step:p.effort.steps[0],relief:p.effort.steps[1]},
         ...p.city==='shared'&&{near:+(p.near/p.seconds).toFixed(1),near_full:+(p.whole/p.seconds).toFixed(1),online:Math.round(p.others/p.seconds)}})
     }
@@ -108,6 +114,7 @@ export function meter(send:Send){
   return {
     flush,
     input(){idle=0},
+    district(at:typeof district){district=at},
     crowd(now?:number,online=0,full=0){
       city=now===undefined?'solo':'shared'
       near=now
@@ -136,6 +143,12 @@ export function meter(send:Send){
       p.others+=others*dt
       p.effort=now
       if(now)p.script+=now.script
+      if(district){
+        if((looked+=dt)>=1){here=district();looked=0}
+        let t=p.districts.get(here!)
+        if(!t)p.districts.set(here!,t={walk:0,drive:0,ride:0})
+        t[mode]+=dt
+      }
       if(by)p.vehicles.set(by,(p.vehicles.get(by)??0)+dt)
       // An average hides stutter. Below 20 fps the car stops feeling connected to the wheel.
       if(dt>.05)p.slow+=dt

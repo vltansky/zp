@@ -53,6 +53,34 @@ test('play time carries the players nearby, and solo time adds up in a separate 
   assert.deepEqual([records[2].near,records[2].online],[0,0])
 })
 
+test('active seconds split by district and way of moving, looked up once a second',()=>{
+  const records:any[]=[]
+  let at:'voz'|'dni'|'out'='voz',looks=0
+  const m=meter((event,data)=>{if(event==='zp_play')records.push(data)})
+  m.district(()=>{looks++;return at})
+  m.input()
+  for(let i=0;i<40;i++)m.frame(.25,true,.5,'walk')
+  assert.equal(looks,10)
+  m.frame(.25,false,5,'drive')
+  at='dni'
+  for(let i=0;i<80;i++)m.frame(.25,true,5,'drive')
+  at='out'
+  m.frame(.25,true,.5,'ride')
+  m.flush()
+  // The lookup may lag by up to a second, and a stay shorter than half a second is dropped.
+  const [,voz,dni]=records[0].districts.match(/^ voz:(\d{4}:\d{4}):0000 dni:(0000:\d{4}):0000 $/)!
+  assert.match(voz,/^0010:000[01]$/)
+  assert.match(dni,/^0000:00(19|20)$/)
+  // The next record starts empty, and a check without a city sends no field.
+  at='voz'
+  for(let i=0;i<8;i++)m.frame(.25,true,.5,'walk')
+  m.flush()
+  assert.match(records[1].districts,/^ voz:0002:0000:0000 $|voz:0001/)
+  const bare=meter((event,data)=>{if(event==='zp_play')records.push(data)})
+  bare.input();bare.frame(1,true,0,'walk');bare.flush()
+  assert.ok(!('districts' in records[2]))
+})
+
 test('input starts a stationary session, background flushes once and a long ride checkpoints every five minutes',()=>{
   const events:string[]=[]
   const m=meter((event,data)=>events.push(event+':'+(data?.ride_m??0)))

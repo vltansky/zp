@@ -1,6 +1,7 @@
 import outlines from '../data/cityDistricts.json' with {type:'json'}
 import {inside} from './geography.ts'
 import {tr} from './i18n.ts'
+import type {DistrictCode} from './telemetryWire.ts'
 import type {Point} from './types.ts'
 
 // Administrative districts as mapped in August 2016. Their shared borders
@@ -10,17 +11,22 @@ const districts=(outlines as [number,Point[]][]).map(([id,ring])=>{
   return {id,ring,left:Math.min(...xs),right:Math.max(...xs),top:Math.min(...zs),bottom:Math.max(...zs)}
 })
 
+// Short names for statistics, by OpenStreetMap relation.
+const codes:Record<number,DistrictCode>={2825875:'ole',2825876:'zav',2825877:'kom',2825878:'dni',2825879:'voz',2825880:'kho',2825881:'she'}
+
+/** The district at a point, or `out` beyond all seven. */
+export function districtCode(x:number,z:number):DistrictCode{
+  for(const d of districts)if(x>=d.left&&x<=d.right&&z>=d.top&&z<=d.bottom&&inside(x,z,d.ring))return codes[d.id]
+  return 'out'
+}
 export function cityDistrict(x:number,z:number){
-  for(const d of districts){
-    if(x<d.left||x>d.right||z<d.top||z>d.bottom||!inside(x,z,d.ring))continue
-    switch(d.id){
-      case 2825875:return tr('Олександрівський район')
-      case 2825876:return tr('Заводський район')
-      case 2825877:return tr('Комунарський район')
-      case 2825878:return tr('Дніпровський район')
-      case 2825879:return tr('Вознесенівський район')
-      case 2825880:return tr('Хортицький район')
-      case 2825881:return tr('Шевченківський район')
-    }
+  switch(districtCode(x,z)){
+    case 'ole':return tr('Олександрівський район')
+    case 'zav':return tr('Заводський район')
+    case 'kom':return tr('Комунарський район')
+    case 'dni':return tr('Дніпровський район')
+    case 'voz':return tr('Вознесенівський район')
+    case 'kho':return tr('Хортицький район')
+    case 'she':return tr('Шевченківський район')
   }
 }
