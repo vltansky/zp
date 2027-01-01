@@ -1,6 +1,7 @@
 import {tip} from './crashRoll.ts'
 import {carImpulse,carInertia,contactPatch,type Hull,type Patch} from './carContact.ts'
 import type {Player} from './motion.ts'
+import {sentModel} from './sharedRide.ts'
 
 // One hit that was hard enough to notice. `strength` is the speed in m/s the
 // car lost along the contact, `x` and `z` point from it into the obstacle.
@@ -31,11 +32,11 @@ export function railMass(t:{mass:number;axis?:readonly [number,number]},nx:numbe
   return c*c<.004?Infinity:t.mass/(c*c)
 }
 
-// Relative arcade weights follow the garage order. A fixed boundary has
+// Relative arcade weights follow the garage order, then the BMW and the Audi. A fixed boundary has
 // effectively infinite mass, even when it is a narrow post.
-export const mass=[1.05,1,.78,1.25,.72,.65,1.1]
+export const mass=[1.05,1,.78,1.25,.72,.65,1.1,1.45,1.55]
 
-const heft=(p:Player)=>p.bulk?.mass??mass[p.model]
+const heft=(p:Player)=>p.bulk?.mass??mass[sentModel(p.model,p.borrowed?.model)]
 // A bus rocks on its springs and stays on its wheels.
 function rock(p:Player,lateral:number,threshold:number){if(!p.bulk)tip(p,lateral,threshold)}
 

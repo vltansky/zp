@@ -135,6 +135,8 @@ export default {
   'Пішки':'On foot',
   'Задній привід':'Rear-wheel drive',
   'Передній привід':'Front-wheel drive',
+  'Повний привід':'All-wheel drive',
+  'Лише для VIP':'VIP only',
   'Авто чекатиме поруч':'Your car waits beside you',
   'Автобус':'Bus',
   'Дамба':'Damba',

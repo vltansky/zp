@@ -14,7 +14,7 @@ import {cabin} from './cabinMode.ts'
 import {ridePlay} from './ridePlay.ts'
 import {fillSeats} from './driverSeat.ts'
 import {overlappingCars} from './driveGhost.ts'
-import {awayPlace,carFields,code,hullFields,readRide,seatFields,type Rider} from './sharedRide.ts'
+import {awayPlace,carFields,code,honoured,hullFields,readRide,seatFields,sentModel,type Rider} from './sharedRide.ts'
 import {cityActors} from './cityActors.ts'
 import {coatOf} from './carPaint.ts'
 import {cityNumber,closeReason,configuredCity,endpoint,revision,type Act,type ChatViewWire,type Npc,type Pose} from './cityWire.ts'
@@ -543,7 +543,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       for(const peer of event.roster)if(peer.score)scores.set(peer.name,peer.score)
       for(const peer of event.roster)if(peer.role)roles.set(peer.name,peer.role)
       for(const peer of event.roster)if(peer.pose){
-        const pose=readRide(peer.pose)
+        const pose=honoured(readRide(peer.pose),roles.get(peer.name))
         actors.receive(peer.name,pose)
         bodies.set(peer.name,pose)
         rides.receive(peer.name,pose)
@@ -608,7 +608,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       for(const pose of event.list)receive(pose)
     }else if(event.type==='pose'){
       // A toast from a player seated at the local table.
-      const pose:Rider=readRide(event)
+      const pose=honoured(readRide(event),roles.get(event.name))
       const me=ui.player.cafe,prev=bodies.get(event.name),them=seatAtPose(seats,pose)
       const cheered=prev&&prev.seat===pose.seat?prev.cheer:undefined
       if(me&&them&&event.cheer!==undefined&&cheered!==undefined&&event.cheer!==cheered&&me.table===them.table){
@@ -850,7 +850,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         const at=called??(seat||hull?p:p.craft?.presence??p)
         const gone=idle?.still
         const canHost=managed&&pace.fit(now)&&ui.traffic&&trafficReady&&!ui.paused&&!p.craft?.flying&&!seat
-        const state={...(canHost?{host:true as const}:{}),...(ui.nick&&(tabs||chatOn)?{nick:ui.nick}:{}),x:gone?awayPlace(at.x):at.x,z:gone?awayPlace(at.z):at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),...carFields(p.drive&&!seat?p.model:-1,at.y,p.drive&&!seat?coatOf(p):0),
+        const state={...(canHost?{host:true as const}:{}),...(ui.nick&&(tabs||chatOn)?{nick:ui.nick}:{}),x:gone?awayPlace(at.x):at.x,z:gone?awayPlace(at.z):at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),...carFields(p.drive&&!seat?sentModel(p.model,p.borrowed?.model):-1,at.y,p.drive&&!seat?coatOf(p):0),
           ...(p.drive&&!seat?{braking:p.braking,steer:Math.round(p.steer*1000)/1000,...(go?{go}:{}),...(p.skid>.05?{skid:Math.min(1,Math.round(p.skid*100)/100)}:{})}:{}),
           ...(p.ghost&&!seat?{ghost:true as const}:{}),
           ...(seat?seatFields({code:code(seat.name),place:seat.place}):hull?hullFields(hull):{}),

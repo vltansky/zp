@@ -54,7 +54,13 @@ export const lampFits:readonly Fit[]=[
   {head:[2.442,.891,.716,.25,.133,4,0,-.22],front:[2.427,1.015,.81,.08,.055,3,0,-.22],
     tail:[[-2.423,.884,.837,.097,.242,4,0,.26]],back:[-2.423,1.075,.837,.094,.084,4,0,.26]},
   {head:[.744,.903,0,.169,.169,2],front:[.683,.89,.196,.067,.047,2],
-    tail:[[-.989,.844,0,.175,.066,4]],back:[-.945,.798,.197,.065,.046,3]}
+    tail:[[-.989,.844,0,.175,.066,4]],back:[-.945,.798,.197,.065,.046,3]},
+  // BMW M5 and Audi RS6, as built by data/bmwm5.py and data/audirs6.py. The
+  // panes wrap round the wing, so each lens follows its own stretch of them.
+  {head:[2.218,.686,.54,.112,.112,2,-.5,-.43],front:[2.156,.68,.655,.08,.05,5,-.57,-.75],
+    tail:[[-2.295,.813,.6,.18,.08,7,.09,.24],[-2.24,.79,.74,.095,.12,7,.01,.68]],back:[-2.261,.872,.68,.16,.028,6,0,.44],reverse:[-2.305,.75,.558,.116,.044,5,.01,.18],stop:[-1.698,1.148,0,.26,.016,8,2.25]},
+  {head:[2.225,.716,.628,.112,.112,2,-.72,-.74],front:[2.04,.747,.785,.12,.05,7,-.96,-1.58],
+    tail:[[-2.3635,.906,.465,.16,.11,6,.07,.13],[-2.326,.908,.635,.16,.124,7,.12,.34],[-2.262,.908,.755,.075,.11,7,.15,.92]],back:[-2.308,.893,.68,.17,.028,6,.18,.49],reverse:[-2.364,.907,.464,.106,.032,6,.12,.13],stop:[-1.391,1.348,0,.3,.014,8,3.18]}
 ]
 
 // One draw for every lens and halo of every car. Three otherwise unused
@@ -197,9 +203,9 @@ const local=new T.Matrix4(),tint=new T.Color()
 const blink=1.5
 // Lamps come on once the car rolls back, not from a nudge at rest.
 export const reversing=(speed:number)=>speed<-.15
-// Unlit glass is staged too, at most 11 lenses and 9 halos per car, plus the
+// Unlit glass is staged too, at most 13 lenses and 11 halos per car, plus the
 // pair of reversing lamps, which is staged only while lit.
-export const lampSlots=24
+export const lampSlots=28
 export function trafficLamps(pool:Pool,stage:Stage){
   const lamps=pool(new T.PlaneGeometry(),material,lampSlots,false)
   // Warmup visits the player's empty lamp pool before its first frame.

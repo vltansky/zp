@@ -3,6 +3,7 @@ import {garage} from '../src/garage.ts'
 import {walker} from '../src/walker.ts'
 import {movingCars} from '../src/movingCars.ts'
 import {fitDriver} from '../src/driverSeat.ts'
+import {driveLights} from '../src/driveLights.ts'
 import {cabinView} from '../src/cabinView.ts'
 import {reflectCars} from '../src/carFinish.ts'
 import {cars,type Parked} from '../src/vehicle.ts'
@@ -15,6 +16,7 @@ import {Batch} from '../src/streetBatch.ts'
 import type {Player} from '../src/motion.ts'
 import {RoadContact} from '../src/roadContact.ts'
 import {hexOf,paintCar} from '../src/carPaint.ts'
+import {vipBody} from '../src/vipBodies.ts'
 
 // A plain lot with the game's own sun, sky, tone mapping and car finishes.
 // Each view frames one car (or a row) so shape and material changes can be
@@ -100,6 +102,16 @@ if(mode==='traffic'){
     const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now
     p.model=model;fleet.frame(p,true,dt,flat)
   })
+}else if(mode==='vip'){
+  const car=await vipBody(q.get('car')==='audi'?15:14)
+  paintCar(car,q.get('hex')?parseInt(q.get('hex')!,16):0x8d9196)
+  car.rotation.y=-Math.PI/2
+  scene.add(car)
+  // &brake and &back light the lenses, &hour=22 the head and tail lamps.
+  const lights=driveLights()
+  const driver={model:q.get('car')==='audi'?8:7,x:0,y:0,z:0,yaw:Math.PI/2,speed:q.has('back')?-1:0,braking:q.has('brake'),dive:0,lean:0} as unknown as Player
+  addEventListener('frame',()=>lights.frame(driver,0,0))
+  scene.add(lights.group)
 }else{
   const car=fleet.choices[model]
   paintCar(car,hexOf(+(q.get('colour')??0)))
@@ -114,7 +126,7 @@ if(speed&&mode==='traffic'){
   })
 }
 
-if(mode!=='player'){
+if(mode!=='player'&&mode!=='vip'){
   // Fleet construction needs the real tram body even on a showroom floor without tracks.
   const trams={trams:[]} as unknown as Trams
   const moving=movingCars(world,traffic,fleet.classic,people.riders,fleet.models,fleet.aveo,fleet.buses,flat,trams,fleet.tram)

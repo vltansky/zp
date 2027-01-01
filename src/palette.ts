@@ -12,7 +12,7 @@ export const colours:readonly {id:string;name:string;hex:number}[]=[
 // Every car of the menu in its order, with the factory colour of its swatch.
 export const factory:readonly [key:string,hex:number][]=[
   ['2107',0xc2ac8a],['2109',0x852124],['tavria',0x7c9790],['nexia',0x39435a],['zaz968',0x299cdb],['zaz965',0xfdc900],['lanos',0xb6941a],
-  ['2104',0x5d84a3],['2101',0xefeee9],['octavia',0xa9adb0],['aveo',0xa9adb0]
+  ['2104',0x5d84a3],['2101',0xefeee9],['octavia',0xa9adb0],['aveo',0xa9adb0],['bmwm5',0x1b2a4a],['audirs6',0x8f959b]
 ]
 
 export const coloursKey='zp-car-colours'

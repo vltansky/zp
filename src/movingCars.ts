@@ -6,7 +6,8 @@ import {responseDetail} from './responseDetail.ts'
 import {responseBody,roofLights} from './responseBody.ts'
 import type {Player} from './motion.ts'
 import type {VehicleMotion} from './vehicleMotion.ts'
-import {glassCar} from './trafficGlass.ts'
+import {enamels,glassCar} from './trafficGlass.ts'
+import {isVipModel,vipBody,type VipModel} from './vipBodies.ts'
 import {movingModel,markLift,WheelSupport,type Surface,tracks,trafficCarPose,vehiclePose} from './vehiclePose.ts'
 import type {Riders} from './seated.ts'
 import {busFleet} from './busFleet.ts'
@@ -56,6 +57,7 @@ const recent=[0xf2f2ef,0xf2f2ef,0xf2f2ef,0xf2f2ef,0xa9adb0,0xa9adb0,0xa9adb0,0x4
   0x4a4d52,0x141518,0x141518,0x141518,0x1f2f4a,0x1c3c92,0x5d84a3,0x6e1a22].map(n=>new T.Color(n))
 const paintOf=(model:number,paint:number)=>{
   if(model===11||model===12)return recent[0]
+  if(isVipModel(model))return enamels[model-7]
   const list=model===3||model===6||model===10?recent:colors
   return list[Math.floor(paint*list.length)%list.length]
 }
@@ -68,9 +70,10 @@ function trackBody(motion:VehicleMotion,body:object,model:number,range:number){
 const white=new T.Color(0xffffff),tint=new T.Color(),grey=new T.Color(),ownPaint=new T.Color()
 // Base wear by traffic model: the Soviet fleet is mostly 20-40 years old,
 // the Nexias and Octavias are newer (order of `fleet` below).
-const ageing=[.55,.42,.56,.22,.6,.68,.15,.72,.76,.25,.18,.06,.14]
+const ageing=[.55,.42,.56,.22,.6,.68,.15,.72,.76,.25,.18,.06,.14,.1,.04,.04]
 const hash=(a:number,b:number)=>{const h=Math.sin(a*127.1+b*311.7)*43758.5453;return h-Math.floor(h)}
 function carWear(model:number,a:number,b:number){
+  if(isVipModel(model))return ageing[model]
   return T.MathUtils.clamp(ageing[model]+(hash(a,b)-.5)*.7,0,1)
 }
 // Weathered enamel is chalkier and duller. This tint shows the wear before
@@ -255,6 +258,22 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       detailed[id]=trafficModel(body,pool,stage,riders.driver)
     }).catch(error=>console.warn('Using standard emergency vehicle',id,error))
   }
+  // The bodies of the VIP cars arrive when the player or someone in sight drives
+  // one. An Octavia stands in until then.
+  const guests:Partial<Record<VipModel,ReturnType<typeof trafficModel>|null>>={}
+  function shown(model:number){
+    if(!isVipModel(model))return model
+    if(guests[model]===undefined){
+      guests[model]=null
+      vipBody(model).then(body=>{
+        guests[model]=fleet[model]=trafficModel(body,pool,stage,riders.driver)
+      }).catch(error=>{
+        console.warn('Using an ordinary body for VIP car',model,error)
+        setTimeout(()=>delete guests[model],15000)
+      })
+    }
+    return guests[model]?model:6
+  }
   const beacon=roofLights(pool,stage)
   const drawTram=tramFleet(tram,pool,stage,drawCabin)
   const bounds=new T.Sphere()
@@ -348,12 +367,12 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       if(!visible&&range>18)continue
       const lod=Math.max(range*1.8,range*2.5-10),tier=peerTiers.pick(car,screenRange(lod,camera.fov,reduced))
       wear=2
-      fleet[car.model](car.pose,car.color,car.metres,tier,0,0,0,0,!visible||sight?.covers(car,camera,x,e[13]-.2,z,2.6,2),.5)
+      fleet[shown(car.model)](car.pose,car.color,car.metres,tier,0,0,0,0,!visible||sight?.covers(car,camera,x,e[13]-.2,z,2.6,2),.5)
       wear=0
     }
     const body=player?.borrowed,at=player?.drive?player:player?.waiting
     if(player&&body&&at){
-      const {model,paint,seed}=body,{x,y,z,yaw}=at,driving=player.drive
+      const {paint,seed}=body,model=shown(body.model),{x,y,z,yaw}=at,driving=player.drive
       const speed=driving?player.speed:0,hit=driving?player.rollHit:undefined
       support.fit(road,x,y,z,Math.sin(yaw),-Math.cos(yaw),model,.012)
       const ride=player.roadContact.suspension
@@ -366,9 +385,9 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       if(driving&&motion)trackBody(motion,body,model,0)
       body.metres+=spinSpeed(speed)*dt
       // A colour the player chose is fresh paint.
-      const chosen=hexOf(coatOf(player)),age=chosen===undefined?carWear(model,paint,seed):.1
+      const chosen=hexOf(coatOf(player)),age=chosen===undefined?carWear(body.model,paint,seed):.1
       wear=age+(driving?2:0)
-      fleet[model](pose,chosen===undefined?weathered(tint,paintOf(model,paint),wear):ownPaint.setHex(chosen),body.metres,0,
+      fleet[model](pose,chosen===undefined?weathered(tint,paintOf(body.model,paint),wear):ownPaint.setHex(chosen),body.metres,0,
         driving?Math.tan(player.steer)/player.wheelbase:0,0,support.twist,blurAmount(speed),false,
         body.parked?hash(seed,paint+37):hash(paint,seed+37))
       wear=0

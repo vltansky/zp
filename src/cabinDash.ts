@@ -3,7 +3,7 @@ import type {windowProbes} from './reflections.ts'
 import {boxProjection} from './boxProjection.ts'
 import {ownSnow} from './snowCover.ts'
 import {lightBody} from './bounceLight.ts'
-import {cabins,furnish} from './cabinCars.ts'
+import {cabins,furnish,type Cabin} from './cabinCars.ts'
 import {cabinFinish} from './cabinFinish.ts'
 import {screenPane} from './cabinGlass.ts'
 import {cabinHands,type Arms} from './cabinHands.ts'
@@ -30,6 +30,8 @@ export type Cockpit={
   spare?:readonly string[];gut?:'Body'|'CarBody'
   // Bare body paint on the dash and sills, as cabinCars.ts mixes it.
   steel?:number
+  // The cabin of a body outside the garage list, where no index finds it.
+  cabin?:Cabin
 }
 export const cockpits:readonly Cockpit[]=[
   {eye:[-.34,1.17,.05],sill:[1.02,-.99],brow:[1.36,-.69],half:[.66,.58],bow:.26,roof:1.445,side:.69,spare:['Interior','Bottom'],gut:'CarBody'},
@@ -50,7 +52,7 @@ const box=(w:number,h:number,d:number,x:number,y:number,z:number,r=.012)=>
 
 export type Dash=ReturnType<typeof buildDash>
 export function dashParts(street:Street,c:Cockpit){
-  const cabin=cabins[cockpits.indexOf(c)]
+  const cabin=c.cabin??cabins[cockpits.indexOf(c)],own=cabin.own
   // Reuse the street probes so the mirror never renders a second city.
   const mirror=new T.ShaderMaterial({uniforms:{...street,...trafficGlass},vertexShader:`
     varying vec3 ray,glassAt;
@@ -83,10 +85,10 @@ export function dashParts(street:Street,c:Cockpit){
     }`})
 
   const finish=cabinFinish(cabin.tub.openings,cabin.cloth),wheelPose=new T.Matrix4()
-  const map=dialSheet(cabin.style)
+  const map=dialSheet(own?.sheet??cabin.style!)
   // The dials glow with the street lamps: same clock, no extra light.
-  const face=finish.printed(new T.MeshStandardMaterial({map,roughness:.5,emissive:cabin.style==='classic'||cabin.style==='metal'?0xffdd99:0xd4ffed,emissiveMap:map,emissiveIntensity:0}))
-  const needle=new T.MeshStandardMaterial({color:0xe2521c,roughness:.5,emissive:0xe2521c,emissiveIntensity:.25})
+  const face=finish.printed(new T.MeshStandardMaterial({map,roughness:.5,emissive:own?own.glow:cabin.style==='classic'||cabin.style==='metal'?0xffdd99:0xd4ffed,emissiveMap:map,emissiveIntensity:0}))
+  const needle=new T.MeshStandardMaterial({color:own?.needle??0xe2521c,roughness:.5,emissive:own?.needle??0xe2521c,emissiveIntensity:.25})
   const plastic=new T.MeshStandardMaterial({color:0x1c1c1d,roughness:.6})
   const fir=new T.MeshStandardMaterial({color:0x2c5230,roughness:.9,side:T.DoubleSide})
   const wood=new T.MeshStandardMaterial({color:0x885135,roughness:.57})
@@ -170,7 +172,7 @@ export function buildDash(c:Cockpit,m:ReturnType<typeof dashParts>,lining?:T.Buf
   const wings:T.BufferGeometry[]=[],cases:T.BufferGeometry[]=[]
   for(const sign of [-1,1]){
     const extra=sign>0&&(style==='metal'||style==='zaz')
-    const [x,y,z,width,height,angle]=style==='classic'?[.82,1.059,-.748,.105,.081,.18]:
+    const [x,y,z,width,height,angle]=cabin.own?cabin.own.wing:style==='classic'?[.82,1.059,-.748,.105,.081,.18]:
       style==='samara'?[.779,.934,-.517,.128,.074,.21]:
       style==='tavria'?[.823,.963,-.408,.126,.071,.16]:
       style==='nexia'?[.866,.897,-.534,.136,.082,.29]:

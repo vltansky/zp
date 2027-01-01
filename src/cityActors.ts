@@ -22,6 +22,7 @@ import {closest,enamelOf,fullPeers,guestWalker,poseCar,standInCar,standIns,walkG
 import {peerWarmup} from './peerWarmup.ts'
 import type {tyreTracks} from './tyreTracks.ts'
 import {playerFleet,tracks} from './vehiclePose.ts'
+import {enamels as factoryEnamels} from './trafficGlass.ts'
 import {blendGait,gaitFor,gaitSpeed} from './gaitBlend.ts'
 import {seatPose} from './seated.ts'
 import {cafeDrink} from './cafeDrink.ts'
@@ -164,7 +165,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       return
     }
     let color=enamels.get(p.model)
-    if(!color)enamels.set(p.model,color=enamelOf(cars[p.model]))
+    if(!color)enamels.set(p.model,color=cars[p.model]?enamelOf(cars[p.model]):factoryEnamels[p.model])
     a.standIn??=standInCar(p.model,color)
     const hex=hexOf(p.coat??0)
     a.standIn.color=hex===undefined?color:(a.own??=new T.Color()).setHex(hex)
@@ -415,7 +416,8 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       if(!h)near++
       let model:T.Object3D
       const seat=p.model<0?seatAtPose(seats,p):undefined
-      const whole=nearest.has(a)&&(warmup?.ready(p.model<0?source:cars[p.model])??true)
+      // A VIP car has no garage body: the street fleet always draws it.
+      const whole=nearest.has(a)&&(p.model<0||!!cars[p.model])&&(warmup?.ready(p.model<0?source:cars[p.model])??true)
       if(whole){if(!h)full++;a.spot=undefined}
       // A stand-in shows from the next frame. The body stays for this one, so
       // the player never blinks out between the two.

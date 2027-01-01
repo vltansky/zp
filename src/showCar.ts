@@ -1,11 +1,15 @@
 import * as T from 'three'
+import audi from '../assets/audirs6.glb'
 import aveo from '../assets/aveo.glb'
+import bmw from '../assets/bmwm5.glb'
 import samara from '../assets/samara.glb'
 import tavria from '../assets/tavria.glb'
 import hunchback from '../assets/zaz965.glb'
 import lanos from '../assets/lanos.glb'
 import nexia from '../assets/nexia.glb'
+import {audiRS6} from './audirs6.ts'
 import {aveoCar} from './aveo.ts'
+import {bmwM5} from './bmwm5.ts'
 import {coachwork} from './coachwork.ts'
 import {coat,fitFinish} from './carFinish.ts'
 import {occludeCars} from './carOcclusion.ts'
@@ -28,7 +32,9 @@ const builders:readonly (()=>Promise<T.Group>)[]=[
   ()=>own(zaz965Car(hunchback)),
   ()=>own(lanosCar(lanos)),
   ...streetBodies,
-  ()=>aveoCar(aveo)
+  ()=>aveoCar(aveo),
+  ()=>bmwM5(bmw),
+  ()=>audiRS6(audi)
 ]
 
 /** One finished car of the menu, without the rest of the garage. */

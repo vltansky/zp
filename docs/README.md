@@ -224,6 +224,8 @@
 - [Цвет машины игрока](car-paint.md)
 - [Отделка машин](car-finish.md)
 - [Фонари машин](car-lamps.md)
+- [Audi RS6, машина VIP](car-audirs6.md)
+- [BMW M5, машина VIP](car-bmwm5.md)
 - [Chevrolet Aveo](car-aveo.md)
 - [Daewoo Lanos](car-lanos.md)
 - [Припаркованные машины](car-parked.md)

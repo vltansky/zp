@@ -10,7 +10,8 @@ import type {StreetCar} from '../src/takeCar.ts'
 const store=new Map<string,string>()
 Object.assign(globalThis,{localStorage:{getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>void store.set(k,v)}})
 type Driver={model:number;borrowed?:StreetCar;coat?:number}
-const count=carNames(playerFleet.map(String)).length
+// The VIP bodies, 14 and 15, are added to the menu after the garage.
+const count=carNames(playerFleet.filter(model=>model<14).map(String)).length
 
 test('every car of the menu has its own colour, which stays after the page closes',()=>{
   assert.equal(factory.length,count)
@@ -21,7 +22,7 @@ test('every car of the menu has its own colour, which stays after the page close
     selectCar(p,i);assert.equal(coatOf(p),i+1)
     assert.equal(kept[factory[i][0]],colours[i].id)
   }
-  setCoat(p,0);assert.equal(coatOf(p),0);assert.ok(!('aveo' in readColours(store.get('zp-car-colours'))))
+  setCoat(p,0);assert.equal(coatOf(p),0);assert.ok(!(factory[count-1][0] in readColours(store.get('zp-car-colours'))))
 })
 test('a car taken in the street or shared with its driver leaves the saved colours alone',()=>{
   const p:Driver={model:2},saved=store.get('zp-car-colours'),own=coatOf(p)

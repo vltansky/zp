@@ -9,8 +9,11 @@ import {armAngle,pivots,reachOf,wiperBeat} from '../src/cabinGlass.ts'
 import {cabin,driverHead,inCabin} from '../src/cabinView.ts'
 import {playerFleet} from '../src/vehiclePose.ts'
 
+// The VIP cars bring their own cabins, see vipCabins.spec.ts.
+const garage=playerFleet.filter(model=>model<14)
+
 test('every player car has a cockpit with the eye behind and between its glass edges',()=>{
-  assert.equal(cockpits.length,playerFleet.length)
+  assert.equal(cockpits.length,garage.length)
   for(const c of cockpits){
     const [x,y,z]=c.eye
     assert.ok(y>c.sill[0]&&y<c.brow[0]&&y<c.roof)
@@ -52,7 +55,7 @@ test('looking back, walking and fixed frames keep the outside camera',()=>{
 })
 
 test('every car has its own dashboard and nothing but the wheel hides its dials',()=>{
-  assert.equal(new Set(cabins.map(c=>c.style)).size,playerFleet.length)
+  assert.equal(new Set(cabins.map(c=>c.style)).size,garage.length)
   for(const [i,c] of cabins.entries()){
     const made=furnish(c),eye=new T.Vector3(...cockpits[i].eye),mesh=new T.Mesh(made.solid,new T.MeshBasicMaterial({side:T.DoubleSide}))
     const {at,w,h,tilt}=c.face
