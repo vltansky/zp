@@ -1,4 +1,5 @@
 import {icon} from '../../controlIcons.ts'
+import {withTerms} from '../../termsGate.ts'
 import {tr} from '../../i18n.ts'
 import {distance} from '../../planar.ts'
 import {telemetry} from '../../telemetry.ts'
@@ -138,6 +139,8 @@ export function creator(stage:Stage){
   function edit(d:Design){
     draft=d;pin=pins.find(k=>!d.points[k])??'cops';show('edit');changed()
   }
+  // Keep game key bindings from opening the city menu over this modal. Escape stays native.
+  dlg.onkeydown=e=>e.stopPropagation()
   dlg.onclose=()=>{if(!dlg.open&&!active)stage.hold(false)}
   dlg.onchange=e=>{
     const el=e.target as HTMLSelectElement
@@ -147,6 +150,12 @@ export function creator(stage:Stage){
     const b=(e.target as HTMLElement).closest('button')
     if(!b||busy)return
     const {side,pin:k,tab:t,game,vote}=b.dataset
+    if(b.id==='publish'){
+      withTerms('creator',()=>void run(async()=>{
+        detail(await api('publish',{design:draft}));msg(tr('Гра вже в каталозі'));mark('publish')
+      }))
+      return
+    }
     void run(async()=>{
       if(side)return start(side as Side)
       if(k){pin=k as Pin;render();return}
@@ -169,7 +178,6 @@ export function creator(stage:Stage){
         case 'remix':
           if(Object.keys(draft.points).length&&!confirm(tr('Замінити чернетку?')))return
           mark('remix');edit(structuredClone(design()));return
-        case 'publish':detail(await api('publish',{design:draft}));msg(tr('Гра вже в каталозі'));mark('publish');return
         case 'official':detail(await api('official',{id,on:!current?.official}));mark('official');return
         case 'hide':if(confirm(tr('Зняти з публікації?'))){await api('hide',{id});await browse()}return
         case 'share':{
