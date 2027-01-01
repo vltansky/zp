@@ -17,6 +17,7 @@ export const referralSection=()=>`
         <h3>${tr('Запросіть друзів')}</h3>
         <div class="vipProgress">
           <strong data-balance></strong>
+          <p>${tr('З VIP ви отримуєте BMW M5, Audi RS6 і значок біля ніка. Скоро — більше!')}</p>
           <p data-next></p>
           <progress aria-label="${tr('Зараховано друзів')}"></progress>
           <p>${tr('Друг має створити обліковий запис за вашим посиланням і зіграти 10 хвилин після входу. Можна за кілька разів.')}</p>

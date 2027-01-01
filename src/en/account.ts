@@ -54,6 +54,7 @@ export default {
   'Лідери тижня':'Weekly leaders',
   'Нові зараховані друзі з понеділка, 00:00 UTC.':'Friends who qualified since Monday at 00:00 UTC.',
   'Залишок VIP':'VIP time left',
+  'З VIP ви отримуєте BMW M5, Audi RS6 і значок біля ніка. Скоро — більше!':'VIP unlocks the BMW M5 and Audi RS6 and adds a badge next to your name. More coming soon!',
   'VIP за запрошення':'Earn VIP by inviting friends',
   'Усі нагороди отримано':'All rewards earned',
   'Ваше місце':'Your rank',
