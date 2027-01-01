@@ -262,3 +262,7 @@ Worker `zp-player-changes` (`playerChanges.js`, `wrangler.changes.toml`) при�
 ChatGPT гравця також повідомляє, як іде робота: `POST /progress` з кодом, крок і нотатка до 400 знаків, до 30 повідомлень на код. Адреси пошти, телефони й посилання з нотаток прибираються. Worker пише кроки в Analytics Engine, набір `zp_player_changes`: `index1` — id зміни, `blob1` — крок (`code`, `started`, …, `sent`, `opened`, `refused`), `blob2` — нотатка, `blob3` — id запиту. Читати: `node qa/telemetrySql.mjs aisteps` і `ainotes`.
 
 Щоб зупинити прийом, поставте `OPEN = "off"` і оновіть Worker: гра скаже, що зміну зараз не приймають. Адреси мереж зберігаються лише як хеші з сіллю, яка щодня інша. Файли видаляються, коли pull request відкрито. Перевірка: `node --test qa/playerChanges.spec.ts`.
+
+### Заїзди гравців
+
+Окремий Worker `zp-creator` обслуговує каталог без перезапуску міста. Команда `npx wrangler deploy --config relay/wrangler.creator.toml`. Для місцевого Vite на порту 5173 використовуйте `npx wrangler dev --local --port 8796 --config relay/wrangler.creator.toml --var ORIGINS:http://localhost:5173`. Окремий Durable Object зберігає схеми, позначки проходження й оцінки. Клієнт передає траєкторію на перевірку при завершенні. Сервер не зберігає траєкторії. Ключ профілю випадковий, на сервері залишається його хеш. Це облік браузерів, не захист від підміни клієнта. Адміністратор з підписаною позначкою може прибирати заїзди та надавати популярним статус офіційних. Відкат застосунку не видаляє даних.
