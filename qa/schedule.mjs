@@ -297,6 +297,22 @@ async function command(args,nice=false){
   }
 }
 
+// A new worktree has no dependencies, and every command here needs them. Two
+// commands started together must not install twice, so the tree lock covers it.
+async function install(){
+  const ready=()=>existsSync(join(root,'node_modules/.modules.yaml'))
+  if(ready()||!existsSync(join(root,'pnpm-lock.yaml')))return 0
+  const release=await acquire('tree','install')
+  try{
+    if(ready())return 0
+    console.error('qa: node_modules is missing in '+root+', running pnpm install --frozen-lockfile')
+    const {status,error}=spawnSync('pnpm',['install','--frozen-lockfile'],{cwd:root,stdio:['ignore',2,2]})
+    if(error)throw error
+    if(status)console.error('qa: pnpm install failed, the command did not run')
+    return status??1
+  }finally{release()}
+}
+
 async function main(){
   const [resource,...args]=process.argv.slice(2)
   const near=['qa/check.mjs','qa/specs.mjs'].includes(args[0])&&args.includes('--near')
@@ -307,6 +323,8 @@ async function main(){
     console.log(text||'QA queue empty')
     return 0
   }
+  const missing=await install()
+  if(missing)return missing
   const dry=args[0]==='qa/specs.mjs'&&args.includes('--dry')
   const label=basename(args[0]==='--import'?args[2]:args[0])
   const tree=!dry&&dist.has(kind)?await acquire('tree',label):undefined

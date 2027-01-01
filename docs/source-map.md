@@ -110,6 +110,8 @@
 | Общая основа для проверок в Chrome | `qa/harness.mjs`, `qa/mount.mjs`, `qa/servers.mjs` |
 | Наборы ракурсов | `qa/cameras.json`, `qa/*Views.json` |
 | Что видели на снимках и сверка с игрой, `pnpm city` | `qa/seen/`, `qa/cityFacts.mjs`, `qa/city.mjs` |
+| Чего нет в игре и что решили, `node qa/gapCensus.mjs` | `qa/gapDecisions/`, `qa/gapDecisions.mjs`, [gap-census.md](gap-census.md) |
+| Почасовая проверка живой игры и её issue | `qa/liveGuestPhoto.mjs`, `qa/monitorIssue.mjs`, [deploy.md](deploy.md) |
 | Тесты данных на Python, в `pnpm test` не входят | `qa/test_*.py` |
 
 Когда какую проверку запускать — в [списке команд](checks.md).
@@ -120,7 +122,7 @@
 | --- | --- |
 | `account/` | Локальний вхід Wix, прогрес, резервні копії фото, ролі гравців, реферальні посилання |
 | `android/` | Приложение для Android, которое открывает сайт игры, [android.md](android.md) |
-| `adr/` | Принятые решения об устройстве кода |
+| `adr/` | Принятые решения: почему так, что пробовали и когда пересмотреть |
 | `assets/` | Модели, текстуры, звук и файлы с лицензиями |
 | `changes/` | Одна запись журнала на файл |
 | `chat-page/` | Отдельная страница городского чата, вход для администраторов |
