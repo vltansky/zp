@@ -84,6 +84,7 @@ import {shopDisplays} from './shopAtlas.ts'
 import {windowProbes} from './reflections.ts'
 import {localColor,localNormal} from './surfaceLayers.ts'
 import {optics} from './optics.ts'
+import {earlyShaders} from './earlyShaders.ts'
 import {local} from './localExposure.ts'
 import {parseView} from './photoView.ts'
 import {cityDay} from './cityDay/mode.ts'
@@ -327,6 +328,7 @@ async function start(){
   const street=preferred?undefined:await spawnTask
   const assigned=street&&facing(street)
   const destination=flying&&(preferred??assigned??city.places.find(p=>p.id===openingId))
+  const early=device.mobile?undefined:earlyShaders(renderer,scene,cam,world);if(destination)early?.ground(destination.p)
   if(destination)district.prime(...destination.p,heading(destination),sky.quality)
   const referenceCapture=params.has('qa')&&params.has('reference')
   const landmarkObstacle=buildLandmarkObstacles(world.city)
@@ -647,8 +649,8 @@ async function start(){
     if(walk||view||!opening)return
     if(personal?.drive===false||seasonSpot?.foot||player.toggle('opening'))player.protection.spawn()
     if(directStart){
-      progress(90)
-      await district.warmStart(player,sky.quality)
+      progress(90);early?.street(player)
+      await district.warmStart(player,sky.quality);early?.street(player)
     }
   }
   function elsewhere(){return !!lobby?.picked&&!!picked&&!sameStart(lobby.picked,picked)}

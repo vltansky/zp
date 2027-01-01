@@ -149,7 +149,6 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
   const geo=data?unpack(data):groundGrid(w,cell)
   compactGroundLighting(geo)
   if(!winter)geo.setAttribute('quiet',new T.BufferAttribute(data?.quiet??quietGrid(w,cell.i,cell.j),1,true))
-  const rock=!!cell.stone
   if(cell.stone)geo.setAttribute('mineral',new T.BufferAttribute(cell.stone,1,true))
   let cover=data?.cover
   let map:T.Texture
@@ -194,11 +193,28 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
     map.addEventListener('dispose',()=>{if(yardPages.get(cell)===page)yardPages.delete(cell)})
   }
   map.anisotropy=Math.min(4,device.anisotropy)
+  const mesh=new T.Mesh(geo,groundMaterial(w,cell,lod,map,data?workerWear(cell,lod,data.wear):roadWear(w,cell,lod)))
+  mesh.receiveShadow=true
+  return mesh
+}
+
+// The ground shader takes a Windows driver 7-10 s. This triangle asks for the
+// same program long before the first page exists, see earlyShaders.ts.
+export function groundSample(w:World,cell:Cell){
+  const geo=new T.BufferGeometry()
+  for(const [name,size] of [['position',3],['normal',3],['uv',2]] as const)
+    geo.setAttribute(name,new T.BufferAttribute(new Float32Array(3*size),size))
+  const mesh=new T.Mesh(geo,groundMaterial(w,cell,0,new T.Texture()))
+  mesh.receiveShadow=true
+  return mesh
+}
+
+function groundMaterial(w:World,cell:Cell,lod:number,map:T.Texture,wear?:T.Texture){
+  const rock=!!cell.stone
   const m=ownSnow(new T.MeshStandardMaterial({map,roughness:.88}))
   m.userData.page=true
   // The stream releases the page material and its base mask on eviction.
   // Generated wear masks follow their page. The blank and scans stay shared.
-  const wear=data?workerWear(cell,lod,data.wear):roadWear(w,cell,lod)
   if(wear&&wear!==blankWear)m.addEventListener('dispose',()=>wear.dispose())
   // Keep the shader independent of page LOD, weather intensity and camera
   // position. Winter land can omit the layers hidden beneath the snow.
@@ -837,6 +853,5 @@ ${pavingYears}
         'if(uLodNear>.5&&bounceReach>0.&&bounceSun.r>0.){')
     porchShader(shader,false,false)
   }
-  const mesh=new T.Mesh(geo,m);mesh.receiveShadow=true
-  return mesh
+  return m
 }
