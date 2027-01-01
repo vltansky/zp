@@ -1,0 +1,19 @@
+{
+ "batch": "lassalia-houses",
+ "date": "2027-01-01",
+ "source": "Esri World Imagery Wayback, випуск 11351, docs/places/lassalia.md",
+ "pick": "player",
+ "captured": "2017",
+ "rights": "Reference only, no third-party images stored.",
+ "note": "Рік архівного випуску. Точний час зйомки невідомий. Вид згори дає межі садиб, не поверховість.",
+ "items": [
+  {"way":311086489,"fact":"levels","value":null,"note":"Окремий дах і подвір’я, поверхів з висоти не видно."},
+  {"way":311086634,"fact":"levels","value":null,"note":"Окремий дах і подвір’я, поверхів з висоти не видно."},
+  {"way":311086462,"fact":"levels","value":null,"note":"Окремий дах і подвір’я, поверхів з висоти не видно."},
+  {"way":311086515,"fact":"levels","value":null,"note":"Окремий дах і подвір’я, поверхів з висоти не видно."},
+  {"way":311086260,"fact":"levels","value":null,"note":"Окремий дах і подвір’я, поверхів з висоти не видно."},
+  {"way":311086449,"fact":"levels","value":null,"note":"Окремий дах і подвір’я, поверхів з висоти не видно."},
+  {"way":311086531,"fact":"levels","value":null,"note":"Окремий дах і подвір’я, поверхів з висоти не видно."},
+  {"way":311086330,"fact":"levels","value":null,"note":"Окремий дах і подвір’я, поверхів з висоти не видно."}
+ ]
+}

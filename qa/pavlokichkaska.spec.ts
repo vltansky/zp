@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {forecourt,school46,withPavlokichkaska} from '../src/places/scenery/pavlokichkaskaPlan.ts'
+import {buildingStyle} from '../src/buildingStyle.ts'
 import {surveyWorld} from './surveyWorld.ts'
 import {importSource} from './mount.mjs'
 
@@ -95,4 +96,25 @@ test('the two-storey service building retains both shop openings without modern 
     assert.equal(panes.filter(([l,w]:number[])=>l>18&&l<19&&w>2).length,2)
     assert.equal(panes.filter(([l,w,h]:number[])=>l>34&&w<1&&h>2).length,4)
   }
+})
+
+test('Lassalia and Demokratychna yards keep their detached houses and unmeasured heights',()=>{
+  const homes=[311086489,311086634,311086462,311086515,311086260,311086449,311086531,311086330]
+  for(const id of homes){
+    const b=world.city.buildings.find(b=>b.id===id)!
+    assert.equal(b.type,'house')
+    assert.equal(b.levels,undefined)
+    assert.equal(buildingStyle(b).levels,1,String(id))
+  }
+  for(const id of [311086620,311086765,311086577])assert.equal(world.city.buildings.find(b=>b.id===id)!.type,'yes')
+  for(const [x,z] of [[2746,-4114],[2759,-4079],[2670,-4104],[2696,-4037]])assert.ok(!world.wall(x,z,.4))
+})
+
+test('future mapped facts on Lassalia take precedence over the estimate',()=>{
+  const b=world.city.buildings.find(b=>b.id===311086634)!
+  const house={...b,type:'yes',guess:undefined}
+  const buildings=[{...house,levels:2},{...house,height:7},{...house,guess:2},{...house,type:'retail'}]
+  const revised=withPavlokichkaska({...world.city,buildings})
+  assert.deepEqual(revised.buildings.map(v=>v.guess),[undefined,undefined,2,undefined])
+  assert.equal(revised.buildings[3],buildings[3])
 })

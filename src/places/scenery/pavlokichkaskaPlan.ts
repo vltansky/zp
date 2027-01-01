@@ -1,6 +1,11 @@
 import type {MapDetail} from '../../mapDetail.ts'
 import type {Area,City,Point} from '../../types.ts'
 
+// Two rows of separately enclosed homes. See docs/places/lassalia.md.
+const lassaliaHouses=new Set([311086489,311086634,311086462,311086515,311086260,311086449,311086531,311086330])
+// The three footprints just over the 150 m² compact-house fallback.
+// Among measured houses in (150,165] m², 51 of 53 have one storey.
+const largerHouses=new Set([311086634,311086462,311086515])
 export const corner12=82500382
 export const barracks=[1451573400,1451573401,1451573402,1451573403,1451573404,1451573405]
 export const school46=311086256
@@ -14,6 +19,12 @@ export function withPavlokichkaska(city:City):City{
   let buildings=city.buildings
   let apron:Area|undefined
   for(const [i,b] of city.buildings.entries()){
+    if(b.type==='yes'&&!b.shop&&!b.name&&lassaliaHouses.has(b.id)){
+      if(buildings===city.buildings)buildings=buildings.slice()
+      const estimate=largerHouses.has(b.id)&&b.levels==null&&b.height==null&&b.guess==null
+      buildings[i]={...b,type:'house',...estimate?{guess:1}:{}}
+      continue
+    }
     // Nasosna corner, #790. Keep the one-storey shop out of slab massing.
     if(b.id===311086789&&b.type==='yes'&&!b.height&&!b.levels){
       if(buildings===city.buildings)buildings=buildings.slice()
