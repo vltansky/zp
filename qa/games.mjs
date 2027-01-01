@@ -118,7 +118,7 @@ function install(){
     letGo();sim.district.update(p.x,p.z,p.yaw,sim.sky.quality);sim.district.load(Infinity)
     const paused=ui.paused;ui.paused=true
     for(let i=0;i<frames;i++)await new Promise(requestAnimationFrame)
-    ui.paused=paused
+    return paused
   }
 }
 
@@ -166,8 +166,11 @@ async function begin(browser,n,id){
 }
 async function snap(page,name,frames){
   if(!out)return
-  await page.evaluate(n=>look(n),frames)
+  // A picture takes several slow frames. Keep the game paused until it is saved,
+  // or a car left rolling can end the mission meanwhile.
+  const paused=await page.evaluate(n=>look(n),frames)
   await shot(page,out,name)
+  await page.evaluate(paused=>{sim.ui.paused=paused},paused)
 }
 async function finish(page,name,stars=1){
   const s=await page.evaluate(()=>play(900))
@@ -199,7 +202,8 @@ await withBrowser(async browser=>{
     await page.evaluate(()=>play(40,{until:'Math.hypot(p.x-g.yard.bay.x,p.z-g.yard.bay.z)<9'}));await snap(page,'yard-1')
     // Escape pauses the game under the regular menu.
     await page.keyboard.press('Escape')
-    assert.ok(await page.evaluate(()=>document.querySelector('#settings').open&&sim.ui.paused&&sim.games.running))
+    assert.deepEqual(await page.evaluate(()=>({menu:document.querySelector('#settings').open,paused:sim.ui.paused,running:sim.games.running})),
+      {menu:true,paused:true,running:true})
     if(out)await shot(page,out,'pause')
     await page.keyboard.press('Escape')
     assert.equal(await page.evaluate(()=>sim.ui.paused),false)

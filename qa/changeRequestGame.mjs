@@ -104,7 +104,7 @@ await withBrowser(async browser=>{
   assert.equal(posts.length,3,'R3 in the panel sends')
   // A memory belongs to the pin, even over a wall, without changing the walking route.
   await page.evaluate(()=>document.getElementById('radar').click())
-  await page.locator('#mapMemory').click({timeout:5000})
+  await page.locator('#mapMemory').click()
   const map=page.locator('#atlas')
   const original=await page.evaluate(()=>[sim.player.x,sim.player.z,sim.ui.atlas.goal])
   const box=await map.boundingBox()

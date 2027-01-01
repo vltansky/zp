@@ -46,7 +46,7 @@ await withBrowser(async browser => {
       return stats.frames
     }, c)
     // The first frame after a jump may still contain placeholders from a distant cell.
-    await page.waitForFunction(f => sim.stats.frames > f + 5 && !sim.district.queue.length, frame, { timeout: 60000 })
+    await page.waitForFunction(f => sim.stats.frames > f + 5 && !sim.district.queue.length, frame)
     // Leave one frame per reflection probe after the queue drains, plus the final draw.
     await page.waitForFunction(n => sim.stats.frames >= n + 4, await page.evaluate(() => sim.stats.frames))
     const result = await page.evaluate(id => {

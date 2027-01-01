@@ -523,7 +523,8 @@ await withBrowser(async browser=>{
     await k.up(code)
     if(!(await keys()).includes(code))failures.push('keyboard release cancels held '+code)
     await touch('touchCancel')
-    assert.deepEqual(await keys(),[])
+    // The page can receive the cancel a frame after the browser accepts it.
+    await page.waitForFunction(()=>!controls.keys.size)
     await touch('touchStart',[point])
     await page.evaluate(()=>window.dispatchEvent(new Event('blur')))
     await k.down(code)

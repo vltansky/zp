@@ -18,7 +18,9 @@ permissions:
 
 concurrency:
   group: qa-sweeps-main
-  cancel-in-progress: true
+  # A full round takes longer than the gap between pushes on a busy day, and cancelling
+  # left 17 of 20 rounds unfinished. GitHub keeps only the newest waiting run.
+  cancel-in-progress: false
 
 jobs:
   plan:

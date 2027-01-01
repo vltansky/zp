@@ -4,7 +4,7 @@ import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {stations} from '../src/radioStations.ts'
 import cameras from './cameras.json' with {type:'json'}
-import {launch,freshStandalone} from './harness.mjs'
+import {launch,freshStandalone,patience} from './harness.mjs'
 
 // Rebuild before hashing, so the digest guards the exact file under test.
 const file=pathToFileURL(await freshStandalone())
@@ -21,6 +21,7 @@ context.on('request',request=>{
   if(/^https?:$/.test(url.protocol))result.httpRequests.push(url.origin)
 })
 const page=await context.newPage()
+page.setDefaultTimeout(patience)
 page.on('pageerror',e=>result.errors.push(e.message))
 page.on('console',m=>{if(m.type()==='error')result.errors.push(m.text())})
 const tap=selector=>page.locator(selector).tap()

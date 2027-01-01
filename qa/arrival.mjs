@@ -84,7 +84,7 @@ try{
       assert.equal(await page.locator('#driveStart,#cityProgress').count(),0)
       console.log('First playable city frame completed the loading flyover')
       const setup=page.locator('#arrivalSetup[open]')
-      await setup.waitFor({timeout:30000})
+      await setup.waitFor({timeout:240000})
       await setup.locator('.garage button[data-model="4"]').click()
       await setup.locator('input.nick').fill('Запорожець')
       await setup.locator('.next').click()

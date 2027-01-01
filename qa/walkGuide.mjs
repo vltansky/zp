@@ -1,18 +1,18 @@
 import {visitPlace} from './placeMenu.mjs'
 import {strict as assert} from 'node:assert'
 import {mkdir} from 'node:fs/promises'
-import {withBrowser,watchErrors,loadGame,settle} from './harness.mjs'
+import {withBrowser,watchErrors,loadGame,settle,patience} from './harness.mjs'
 import {polyakWalk} from '../src/polyakWalk.ts'
 
 const [game,folder='dist/guide']=process.argv.slice(2)
 await mkdir(folder,{recursive:true})
 await withBrowser(async browser=>{
   const page=await browser.newPage({offline:true,viewport:{width:1280,height:800}})
-  page.setDefaultTimeout(120000)
+  page.setDefaultTimeout(patience)
   const errors=watchErrors(page,{console:true})
   for(const [index,hash] of ['walk','walk-back'].entries()){
-    await loadGame(page,{file:game,query:'qa&traffic=off&run='+index,hash,frames:4,timeout:120000})
-    await settle(page,{frames:0,glazing:false,timeout:120000})
+    await loadGame(page,{file:game,query:'qa&traffic=off&run='+index,hash,frames:4})
+    await settle(page,{frames:0,glazing:false})
     const points=index?polyakWalk.toReversed():polyakWalk
     const inspect=()=>page.evaluate(()=>{
       const {player:p,ui}=sim
