@@ -59,6 +59,47 @@ test('history and shutter reset on camera cuts, lost frames, resize and deactiva
   enter(false)
 })
 
+test('the shutter stays open while the lens widens with speed',()=>{
+  const camera=new PerspectiveCamera(60),taa=temporalOptics(camera),size=new Vector2(640,480)
+  const frame={key:'street',seconds:1/60,blur:true,reduced:false,rush:.5}
+  taa.begin(size,frame);taa.end()
+  for(let i=0;i<5;i++){
+    camera.fov+=.2
+    camera.updateProjectionMatrix()
+    taa.begin(size,frame)
+    assert.ok(taa.uniforms.historyValid.value&&taa.uniforms.shutterFraction.value>.5)
+    taa.end()
+  }
+  // The same exposure time on a 120 Hz screen.
+  const at60=taa.uniforms.shutterFraction.value/60
+  taa.begin(size,{...frame,seconds:1/120})
+  assert.ok(taa.uniforms.shutterFraction.value/120>at60*.6)
+  taa.end()
+})
+
+test('medium quality borrows the shutter for a moving car without history or jitter',()=>{
+  assert.equal(temporalMode(1,false,false,false,false,true),'shutter')
+  assert.equal(temporalMode(2,false,false,false,false,true),'high')
+  for(const [quality,mobile,reduced,seated] of [[0,false,false,false],[1,true,false,false],[1,false,true,false],[1,false,false,true]] as const)
+    assert.equal(temporalMode(quality,mobile,reduced,false,seated,true),'off')
+  const camera=new PerspectiveCamera(),taa=temporalOptics(camera),size=new Vector2(640,480)
+  const frame={key:'street',seconds:1/60,blur:true,reduced:false,rush:1}
+  const projection=camera.projectionMatrix.clone()
+  const first=taa.begin(size,frame,true)
+  assert.equal(taa.uniforms.shutterFraction.value,0)
+  taa.end()
+  const second=taa.begin(size,frame,true)
+  assert.equal(first,second,'one buffer')
+  assert.equal(taa.uniforms.history.value.image.width,1)
+  assert.deepEqual(camera.projectionMatrix.toArray(),projection.toArray())
+  assert.equal(taa.uniforms.historyValid.value,false)
+  assert.ok(taa.uniforms.shutterFraction.value>0)
+  taa.end()
+  taa.begin(size,frame)
+  assert.equal(taa.uniforms.historyValid.value,false,'history restarts after a change of quality')
+  taa.end()
+})
+
 test('the trial preserves desktop defaults and respects low, phone and budget fallbacks',()=>{
   assert.equal(temporalMode(1,false,false,false),'off')
   assert.equal(temporalMode(2,false,false,false),'high')

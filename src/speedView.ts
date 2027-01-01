@@ -17,15 +17,26 @@ function roadLens(speed:number){
   return kmh<50?60+.06*kmh:63+.1*(kmh-50)
 }
 
+// How far the car is into open-road speed: 0 below 30 km/h, 1 from 110 km/h.
+// The street blur, the wind and the falling-back camera all follow it.
+export function rushAt(speed:number){
+  const t=clamp((Math.abs(speed)*3.6-30)/80,0,1)
+  return t*t*(3-2*t)
+}
+// Metres the camera falls behind by, 1.5 m at 150 km/h.
+const trail=(speed:number)=>.045*clamp(speed-8,0,34)
+
 export class SpeedView{
   private applied?:number
   private lens=60
   private load=0
+  // Part of `pull` that grows with speed. It must not lift the lens.
+  trail=0
   private yaw=0
   aim=0
   pull=0
   drop=0
-  frame(camera:PerspectiveCamera,p:Player,dt:number,enabled:boolean,reset=false){
+  frame(camera:PerspectiveCamera,p:Player,dt:number,enabled:boolean,reset=false,phone=false){
     if(!enabled){
       // A jump, photo or cabin view may already own the lens.
       if(camera.fov===this.applied){
@@ -33,7 +44,7 @@ export class SpeedView{
         camera.updateProjectionMatrix()
       }
       this.applied=undefined
-      this.pull=this.aim=this.drop=0
+      this.pull=this.aim=this.drop=this.trail=0
       return
     }
     const snap=reset||this.applied===undefined
@@ -58,13 +69,18 @@ export class SpeedView{
       this.aim+=(target-this.aim)*(1-Math.exp(-dt*easing))
     }
     const boost=p.tank.boost
-    this.lens+=(roadLens(p.speed)-this.lens)*(snap?1:1-Math.exp(-dt*6))
+    // A phone keeps its usual lens in town and only widens with speed.
+    const road=phone?Math.max(62,roadLens(p.speed)):roadLens(p.speed)
+    this.lens+=(road-this.lens)*(snap?1:1-Math.exp(-dt*6))
+    // The car pulls away from the lens and comes back more slowly than it left.
+    const far=trail(p.speed)
+    this.trail+=(far-this.trail)*(snap?1:1-Math.exp(-dt*(far>this.trail?2.6:1.8)))
     // Load transfer is already damped by handling. Subtract the sustained
     // part so the initial tug settles even while the throttle stays down.
     if(snap)this.load=p.dive
     this.load+=(p.dive-this.load)*(1-Math.exp(-dt*3))
     const surge=Math.max(-.42,Math.min(.53,22*p.dive-14*this.load))
-    this.pull=surge+.48*boost
+    this.pull=surge+.48*boost+this.trail
     // Use the damped road lens so the horizon stays steady across gear
     // changes. Ease closer to the road between 70 and 130 km/h.
     const pace=Math.min(1,Math.max(0,(this.lens-65)/6))

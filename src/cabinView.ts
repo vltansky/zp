@@ -12,6 +12,7 @@ import {damp,rainfall} from './wetness.ts'
 import {crashTrauma,jolt} from './followCamera.ts'
 import type {Arms} from './cabinHands.ts'
 import {impacts} from './impact.ts'
+import {rushAt} from './speedView.ts'
 import {coatOf,hexOf} from './carPaint.ts'
 import {guestCabins,type Guest} from './cabinGuest.ts'
 
@@ -145,7 +146,8 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
       // Turn the head within the car, so slopes and body roll tilt the view.
       turn.set(p.pitch*.9-.138,-p.view,0)
       driverHead(camera.quaternion,body.quaternion,p.lean+p.roadContact.suspension.roll,look.setFromEuler(turn))
-      const wanted=lens+p.tank.boost*5
+      // Straight to the eye: speed and boost are both smoothed by the physics.
+      const wanted=lens+(still?0:4*rushAt(p.speed))+p.tank.boost*5
       if(camera.fov!==wanted){camera.fov=wanted;camera.updateProjectionMatrix()}
       applied=wanted
       if(crash)jolt(camera,crash,time,struck)
