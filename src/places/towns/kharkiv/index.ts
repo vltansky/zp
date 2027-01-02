@@ -1,4 +1,6 @@
 export {place as administration} from './administration.ts'
+export {place as annunciation} from './annunciation.ts'
+export {place as assumption} from './assumption.ts'
 export {place as derzhprom} from './derzhprom.ts'
 export {place as hotel} from './hotel.ts'
 export {place as karazin} from './karazin.ts'
