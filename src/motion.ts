@@ -134,7 +134,7 @@ export class Player extends Handling {
     for(const d of this.discs){
       if(this.pedestrianContact(this.x+d*Math.sin(this.yaw),this.z-d*Math.cos(this.yaw),this.girth,this.y))contact=true
     }
-    if(contact&&!this.touching){this.contacts++;this.speed*=.92;this.side*=.92}
+    if(contact&&!this.touching){this.contacts++;this.speed*=.88;this.side*=.88;this.dive=Math.max(this.dive,.012)}
     this.touching=contact
   }
   poseVersion=0

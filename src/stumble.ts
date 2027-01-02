@@ -8,11 +8,27 @@ import type {Driver} from './trafficLook.ts'
 export type Vehicle=Pick<Player,'x'|'z'|'yaw'|'speed'|'side'|'drive'>
 export type Reaction={
   x:number;z:number;dx:number;dz:number;strength:number;age:number;duration:number
-  blocked:boolean;turn:number;startBlend:number
+  blocked:boolean;turn:number;startBlend:number;hit?:boolean;fall?:boolean
 }
 type Clear=(x:number,z:number,w:Person)=>boolean
 export const travel=(t:number)=>1-Math.max(0,1-t/.62)**2
+export const fallTravel=(t:number)=>1-Math.max(0,1-t/.30)**2
 export const reach=1.72
+export const fallReach=2.35
+
+// World-space pitch angle and vertical lift for a knocked-down pedestrian:
+// tumble onto the ground (0..0.30), lie flat (0.30..0.80), then push back up (0.80..1).
+export function fallPose(hit:Reaction){
+  if(!hit.fall||hit.age>=hit.duration)return {tilt:0,lift:0}
+  const u=hit.age/hit.duration
+  const smooth=(x:number)=>{const c=Math.max(0,Math.min(1,x));return c*c*(3-2*c)}
+  const down=smooth(u/.26)
+  const rise=smooth((u-.8)/.2)
+  const tilt=Math.PI*.48*down*(1-rise)
+  const arc=u<.3?.65*hit.strength*Math.sin(Math.PI*u/.3):0
+  const rest=.14*Math.sin(tilt)
+  return {tilt,lift:arc+rest}
+}
 
 // One actor owns one response across all three bumper samples, including
 // repeated substeps while a stationary vehicle is still touching them.
@@ -26,18 +42,20 @@ export function contact(people:Person[],p:Vehicle,x:number,z:number,r:number,y:n
     const dx=w.x-x,dz=w.z-z
     if(dx*dx+dz*dz>=(r+.31)**2)continue
     touched=true
-    if(w.reaction||speed<.18)continue
+    if(w.reaction?.hit||speed<.18)continue
     const d=Math.hypot(dx,dz)
     const nx=d>.001?dx/d:vx/speed,nz=d>.001?dz/d:vz/speed
     const closing=nx*vx+nz*vz
     if(closing<=.04)continue
     const strength=Math.min(1,.085+closing*.082)
+    const fall=closing>=1.2
     // Deflect toward the nearer flank. A centred strike uses a stable
     // side per actor and never chooses a fresh direction on later frames.
     const side=Math.sign((w.x-p.x)*c+(w.z-p.z)*s)||((w.seed&1)?1:-1)
     const angle=Math.atan2(nx+.28*vx/speed+side*c*1.64*strength,nz+.28*vz/speed+side*s*1.64*strength)
-    w.reaction={x:w.x,z:w.z,age:0,strength,dx:Math.sin(angle),dz:Math.cos(angle),
-      duration:.7+.49*strength,turn:angle-w.heading,blocked:false,startBlend:w.blend}
+    const homeX=w.reaction?w.reaction.x:w.x,homeZ=w.reaction?w.reaction.z:w.z
+    w.reaction={x:homeX,z:homeZ,age:0,strength,dx:Math.sin(angle),dz:Math.cos(angle),
+      duration:fall?1.85+.45*strength:.7+.49*strength,turn:angle-w.heading,blocked:false,startBlend:w.blend,hit:true,fall}
     w.speed=w.pause=0
     w.pivot=undefined
     w.starting=false
@@ -113,7 +131,9 @@ export function recover(w:Person,world:World,dt:number,clear:Clear,occupied:(x:n
     return true
   }
   if(start<1){
-    const distance=(travel(t)-travel(start))*reach*w.scale*hit.strength
+    const curve=hit.fall?fallTravel:travel
+    const span=hit.fall?fallReach:reach
+    const distance=(curve(t)-curve(start))*span*w.scale*hit.strength
     if(distance>0&&!hit.blocked&&!move(distance*hit.dx,distance*hit.dz,false))hit.blocked=true
     w.blend=0
     return
