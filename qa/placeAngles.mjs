@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict'
+import {parentPort,workerData} from 'node:worker_threads'
+import {indexedCityJson,runWorkers} from './headlessDom.mjs'
+import {createHeadlessScene} from './headlessScene.mjs'
+import {centre,Sight} from './cityFacts.mjs'
+import {inside} from '../src/planar.ts'
+
+// Prefer the survey positions. Search across the longest wall first, then
+// around the other sides if a street is missing or the pavement is blocked.
+function* candidates(survey,p,[cx,cz],height){
+  yield* survey
+  const edges=p.map(([x,z],i)=>{
+    const [a,b]=p.at(i-1)
+    return {length:Math.hypot(x-a,z-b),angle:Math.atan2(z-b,x-a)}
+  })
+  const {angle}=edges.sort((a,b)=>b.length-a.length)[0]
+  const radius=Math.max(...p.map(([x,z])=>Math.hypot(x-cx,z-cz)))
+  const distance=Math.max(18,height*1.15,radius*1.2)
+  for(const scale of [1,.75,.5,1.3])for(const step of [0,8,2,10,-2,6,4,12,1,9,3,11,5,13,7,15]){
+    const theta=angle+step*Math.PI/8
+    yield {x:cx-distance*scale*Math.sin(theta),z:cz+distance*scale*Math.cos(theta)}
+  }
+}
+
+function walk({world,district,player},sampleClearance,x,z,yaw){
+  player.y=world.ground(x,z)
+  district.update(x,z,yaw,0)
+  district.queue=[]
+  // Same 6 m halo as placeEarly, plus 2 m on either side of the camera.
+  for(let i=Math.floor((x-8)/128);i<=Math.floor((x+8)/128);i++)
+    for(let j=Math.floor((z-8)/128);j<=Math.floor((z+8)/128);j++)
+      district.queue.push({i,j,lod:0,architecture:0,priority:0})
+  district.load(Infinity)
+  if(!player.free(x,z,false))return
+  for(const angle of [yaw,yaw+Math.PI/2,yaw+Math.PI/4,yaw-Math.PI/4]){
+    const dx=2*Math.cos(angle),dz=2*Math.sin(angle)
+    const clearance={mode:'walk',from:[x-dx,z-dz],to:[x+dx,z+dz]}
+    if(!sampleClearance(clearance,player).blocked)return clearance
+  }
+}
+
+async function plan({ways,poses,mode}){
+  const {sampleClearance,validateViews}=await import('./placeCapture.mjs')
+  const scene=await createHeadlessScene(await indexedCityJson())
+  const {buildingStyle}=await import('../src/buildingStyle.ts')
+  const {world}=scene,roof=mode==='roof'
+  const sight=new Sight({buildings:world.city.buildings,roads:[]})
+  const views=[]
+  for(const way of ways){
+    const b=world.city.buildings.find(b=>b.id===way)
+    assert(b,'Unknown way '+way)
+    const {rise,levels}=buildingStyle(b),height=rise*levels
+    const center=centre(b.p),[cx,cz]=center
+    const target=b.p.reduce((s,p)=>s+world.height(...p),0)/b.p.length+height*(roof?1:.5)
+    const neighbors=new Sight({buildings:sight.near(sight.walls,center,200).filter(n=>n!==b),roads:[]})
+    const survey=poses.filter(p=>p.id.startsWith('h'+way+'-'))
+    const pair=[]
+    for(const {x,z} of candidates(survey,b.p,center,height)){
+      const d=Math.hypot(cx-x,cz-z),yaw=Math.atan2(cx-x,z-cz)
+      if(!Number.isFinite(d)||d<3||inside(x,z,b.p)||neighbors.blocked([x,z],center))continue
+      if(pair.some(v=>Math.hypot(v.x-x,v.z-z)<6||Math.cos(yaw-v.yaw)>Math.cos(Math.PI/12)))continue
+      const clearance=walk(scene,sampleClearance,x,z,yaw)
+      if(!clearance)continue
+      const pitch=Math.atan2(target-scene.player.y-(roof?56:1.64),d)
+      pair.push({id:'h'+way+'-'+(pair.length+1),x,z,yaw,pitch,fov:60,hour:13,
+        viewportWidth:1211,viewportHeight:636,...roof?{eyeM:56}:{},clearance})
+      if(pair.length===2)break
+    }
+    assert(pair.length===2,'Need two clear angles for '+way+'. Supply custom poses.')
+    views.push(...pair)
+  }
+  validateViews(views)
+  return views
+}
+
+export async function planAngles(ways,poses,mode){
+  assert(['wall','roof'].includes(mode),'Expected wall or roof')
+  assert(Array.isArray(ways)&&ways.length&&ways.every(Number.isSafeInteger)&&Array.isArray(poses),'Expected way IDs and poses')
+  const [views]=await runWorkers(import.meta.url,[{placeAngles:true,ways,poses,mode}])
+  return views
+}
+if(workerData?.placeAngles)parentPort.postMessage(await plan(workerData))
