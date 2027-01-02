@@ -6,7 +6,7 @@ import type {Person} from '../footTraffic.ts'
 import type {Place,Point} from '../types.ts'
 
 // Raw axes from Controls while a game has the controls. `keys` are held codes.
-export interface Operator{(input:{f:number;s:number;lift:number;act:boolean;keys:ReadonlySet<string>}):void}
+export interface Operator{(input:{f:number;s:number;lift:number;act:boolean;keys:ReadonlySet<string>;look:readonly[number,number]}):void}
 
 export type Kind='race'|'delivery'|'valet'|'crane'|'kiosk'|'chase'|'shift'|'search'
 
@@ -15,7 +15,9 @@ export type Kind='race'|'delivery'|'valet'|'crane'|'kiosk'|'chase'|'shift'|'sear
 // frame of the press, so a held key never repeats an action.
 export interface Input{x:number;y:number;lift:number;act:boolean
   /** Held key codes, for a game with more actions than one. */
-  keys?:ReadonlySet<string>}
+  keys?:ReadonlySet<string>
+  /** How far the mouse, a finger or the pad has turned the view since the last frame: right and up, in radians. */
+  look?:[number,number]}
 
 // What the city lends to a running game. The host builds it once and every
 // game goes through it, so none of them reaches into Controls or main.ts.

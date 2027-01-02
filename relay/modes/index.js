@@ -1,10 +1,11 @@
 import {football} from '../../src/fiveaside/server.ts'
 import {modeIds,modeOf,modes} from '../../src/modes/list.ts'
+import {paintball} from '../../src/paintball/server.ts'
 import {snowfight} from '../../src/snowfight/server.ts'
 import {ModeHost} from './host.js'
 
 // A new mode is one more name here, and one more line in src/modes/list.ts.
-const running=[football,snowfight]
+const running=[football,snowfight,paintball]
 
 // All modes of one city. The city passes on connections, messages and the clock,
 // and never names a mode itself.

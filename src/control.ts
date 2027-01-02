@@ -277,7 +277,7 @@ export class Controls{
   sky:Atmosphere
   paused=false
   // A mini-game that has taken the controls, such as the port crane.
-  operator?:Operator
+  operator?:Operator;private turned=[0,0]
   openGames?:()=>void
   // The diary of places found in the city.
   openFinds?:(page?:'catch')=>void
@@ -1964,7 +1964,7 @@ export class Controls{
   }
   turn(a:number,b:number){
     const p=this.player
-    if(!a&&!b||this.operator)return
+    if(!a&&!b||this.operator){this.turned[0]+=a;this.turned[1]+=b;return}
     if(this.photo.active){this.photo.turn(a,b);return}
     this.lookDelay=.85
     if(p.drive||p.trip||p.craft?.active)p.view=Math.atan2(Math.sin(p.view+a),Math.cos(p.view+a))
@@ -2020,7 +2020,7 @@ export class Controls{
     const audible=!this.paused&&!sound.muted
     const startX=p.x,startZ=p.z;p.timed=!!atlas.timed?.drive
     if(this.operator&&!this.paused){
-      this.operator({f,s,lift:dt>0?clamp(pad.look[1]/(1.6*dt),-1,1):0,act:!!has('Space')||pad.brake,keys:this.keys})
+      this.operator({f,s,lift:dt>0?clamp(pad.look[1]/(1.6*dt),-1,1):0,act:!!has('Space')||pad.brake,keys:this.keys,look:[this.turned[0]+pad.look[0],this.turned[1]+pad.look[1]]});this.turned=[0,0]
     }else if(!this.paused&&!this.photo.active){
       if((atlas.walk||atlas.timed)&&(p.trip||p.drive!==(atlas.timed?.drive??false)))atlas.goal=undefined
       if(this.look?.edge&&p.drive&&!p.rear&&!inCabin(p,false)&&!document.pointerLockElement)
