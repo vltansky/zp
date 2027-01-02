@@ -17,7 +17,13 @@ async function verify(browser){
     try{
       let interrupted=true,conflict=false
       await context.addInitScript(()=>{
-        if(location.hash.startsWith('#take.'))sessionStorage.removeItem('zp-bridge-return')
+        if(!location.hash.startsWith('#take.'))return
+        // A first return can lose the fragment. On the second one only
+        // first-party durable storage survives the round trip.
+        if(!localStorage.getItem('qa-interrupted')){
+          localStorage.setItem('qa-interrupted','1')
+          history.replaceState(null,'',location.pathname)
+        }else sessionStorage.removeItem('zp-bridge-return')
       })
       const who=new Map([[from,member]]),tickets=new Map()
       await context.addInitScript(()=>Object.defineProperty(Navigator.prototype,'webdriver',{get:()=>false}))
@@ -35,6 +41,8 @@ async function verify(browser){
           const body=request.postDataJSON()
           if(body.op==='offer'){
             const ticket=crypto.randomUUID()
+            // A discarded ticket expires without a claim on the real service.
+            for(const [prior,request] of tickets)if(request.challenge===body.challenge)tickets.delete(prior)
             tickets.set(ticket,body)
             return route.fulfill({json:{ticket}})
           }
