@@ -342,7 +342,7 @@ export function openLobby(tips:()=>void):Lobby{
     element(title,'h1','',tr('Звідки почнемо?'))
     count(title,true)
     const updates=element(title,'a','lobbyUpdates')
-    updates.href='https://t.me/zp_game_updates'
+    updates.href='https://t.me/misto_ua_updates'
     updates.target='_blank'
     updates.rel='noopener'
     updates.innerHTML=icon('send')+tr('Новини в Telegram')
