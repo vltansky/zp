@@ -11,6 +11,9 @@ const swayLayer=3
 // On mobile TBDR GPUs, throttle canopy sway shadow depth blits + passes to
 // ~3 Hz instead of the 8 Hz breeze tick; static/dirty rebuilds draw immediately.
 const mobileSwayInterval=333
+// On mobile live play (gradualNear), pace moving-actor shadow blits + draws to
+// ~30 Hz (33 ms) instead of 60 Hz; static/sway rebuilds and QA captures draw immediately.
+const mobileActorInterval=33
 const sways=(o:T.Object3D):o is T.Mesh=>o instanceof T.Mesh&&o.castShadow&&
   (!!o.geometry.userData.sway||!!o.customDepthMaterial?.userData.sway&&!!o.geometry.attributes.crownFoot)
 
@@ -68,6 +71,8 @@ export class ShadowCache{
   private lastMs=0
   private lastSwayRevision=NaN
   private lastSwayAt=-Infinity
+  private lastActorAt=-Infinity
+  actorInterval=device.mobile?mobileActorInterval:0
   nearRevision=-1
   // Spread static near-shadow rebuilds over 2 scissor-split frames during live play.
   gradualNear=false
@@ -104,6 +109,7 @@ export class ShadowCache{
     this.hasStillPose=false
     this.lastSwayRevision=NaN
     this.lastSwayAt=-Infinity
+    this.lastActorAt=-Infinity
     this.dirty=true
   }
   // Runs inside Three's own shadow step, where the render state is valid.
@@ -321,7 +327,7 @@ export class ShadowCache{
       light.target.position.copy(this.stillTarget)
     }
     try{
-      let source=this.still!
+      let source=this.still!,swayRedrawn=false
       if(!this._reduced&&this.swaying.length){
         const freshLeafy=!this.leafy
         source=this.leafy??=shadowTarget(mapSize)
@@ -333,14 +339,20 @@ export class ShadowCache{
             layers.set(swayLayer)
             try{
               this.stirred=this.draw(renderer,base,scene,camera,light,source,true)
-              if(!this.stirred)this.lastSwayAt=now
+              if(!this.stirred){this.lastSwayAt=now;swayRedrawn=true}
             }finally{layers.mask=mask}
           }else{
             this.stirred=false
           }
         }
       }
+      const freshLive=!shadow.map
       const live=(shadow.map??=shadowTarget(mapSize)) as T.WebGLRenderTarget
+      const now=this.actorInterval>0?performance.now():0
+      if(this.actorInterval>0&&this.gradualNear&&!rebuiltStill&&!swayRedrawn&&!freshLive&&!usePreviousPose&&now-this.lastActorAt<this.actorInterval){
+        shadow.needsUpdate=false
+        return
+      }
       this.copy(renderer,source,live)
       const children=scene.children
       for(let i=0;i<children.length;i++){
@@ -348,7 +360,8 @@ export class ShadowCache{
         if(!(o instanceof T.Light)&&!actorSet.has(o))this.hide(o)
       }
       // Non-actor static subtrees are already hidden; skip frustum cull walk.
-      this.draw(renderer,base,scene,camera,light,live,true,false)
+      const actorIncomplete=this.draw(renderer,base,scene,camera,light,live,true,false)
+      if(this.actorInterval>0&&!actorIncomplete)this.lastActorAt=now
     }finally{
       if(usePreviousPose){
         light.position.copy(this.savedPos)

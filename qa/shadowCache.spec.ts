@@ -134,3 +134,18 @@ test('weaving across a cell boundary keeps the far map until a committed turn',(
   at(11,2,true)
   assert.equal(far.light.target.position.x,0,'reference captures snap exactly')
 })
+
+test('mobile live play paces actor shadow passes to actorInterval while static rebuilds and steady captures draw immediately',()=>{
+  const {sun,cache,frame}=stage()
+  cache.gradualNear=true
+  cache.actorInterval=1000
+  sun.shadow.needsUpdate=true
+  assert.ok(frame().some(d=>d.light==='near'&&d.names.includes('car')),'first frame draws actors')
+  sun.shadow.needsUpdate=true
+  assert.equal(frame().filter(d=>d.light==='near').length,0,'immediate next frame skips actor blit + pass')
+  assert.equal(sun.shadow.needsUpdate,false,'clears needsUpdate when pacing skips actor pass')
+  // Steady/QA capture mode always draws actors immediately regardless of actorInterval.
+  cache.gradualNear=false
+  sun.shadow.needsUpdate=true
+  assert.ok(frame().some(d=>d.light==='near'&&d.names.includes('car')),'steady capture never skips actor shadows')
+})
