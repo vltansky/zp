@@ -7,10 +7,11 @@ import {mount} from './mount.mjs'
 
 const source=`
   import {PerspectiveCamera} from 'three'
+  import {gameMap,sample} from './src/games/creator/routes.ts'
   import {Controls} from './src/control.ts'
   import {menuReady} from './src/menu.ts'
   const place={id:'test',name:'Запоріжжя',p:[0,0],target:[0,-10]}
-  const world={cells:new Map(),height:()=>0,ground:()=>0,wall:()=>false,wet:()=>false,
+  const world={cells:new Map(),walkPlans:new Map(),height:()=>0,ground:()=>0,wall:()=>false,wet:()=>false,
     street:()=>({}),city:{bounds:[-9000,-9000,9000,9000],places:[place],buildings:[],roads:[],areas:[]}}
   const player={x:0,z:0,yaw:0,drive:true,speed:0,model:0,world}
   const camera=new PerspectiveCamera(60,innerWidth/innerHeight,.1,1580)
@@ -19,6 +20,11 @@ const source=`
   const controls=window.controls=new Controls(player,{set(){},hour:12,weather:'Clear'},()=>{},()=>{},place,['car'],camera,{cars:[]},{
     landing:(x,z)=>({x,z}),teleport:(x,z,_street,place)=>{trips.push(place?.id??'ground')}
   })
+  window.setupGames=()=>{
+    const design={...sample,points:{...sample.points,gold:[-202,0]}}
+    window.fetch=async()=>({ok:true,json:async()=>({games:[{id:'123abc',design,players:2,likes:1}]})})
+    controls.atlas.games=gameMap(world.city.bounds,id=>window.played=id)
+  }
   const map=window.map=controls.overlook
   // The stub city has no shops or stops to list.
   map.places.catalogued=true
@@ -145,6 +151,19 @@ await withBrowser(async browser=>{
     await page.evaluate(()=>{controls.atlas.fit();controls.atlas.render()})
     await page.mouse.click(x-90,y-60)
     assert.equal(await page.evaluate(()=>controls.atlas.selection.id),'pin')
+  })
+  await check('city map: game pins select a playable route without teleporting',async()=>{
+    await page.evaluate(()=>setupGames())
+    await page.click('#mapGames')
+    await page.waitForSelector('#list button:nth-child(2)',{timeout:5000})
+    const [x,y]=await page.evaluate(()=>{
+      const a=controls.atlas,b=a.map.getBoundingClientRect(),[x,z]=a.destinations[1].p
+      return [b.x+b.width/2+(x-a.cx)*a.zoom,b.y+b.height/2+(z-a.cz)*a.zoom]
+    })
+    await page.mouse.click(x,y)
+    assert.equal(await page.evaluate(()=>controls.atlas.selection.id),'game/123abc')
+    await page.click('#go')
+    assert.equal(await page.evaluate(()=>window.played),'123abc')
   })
   assert.deepEqual(errors,[])
   await page.close()

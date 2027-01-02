@@ -13,6 +13,11 @@ export const style=`
 #goldCreator button:hover,#goldCreator .chosen{border-color:#bafa65}
 #goldCreator button:disabled{opacity:.45;cursor:default}
 #goldCreator button.on,#goldCreator #make,#goldCreator .team{background:#bafa65;color:#13232a}
+#goldCreator.afterRound #make{display:none}
+#goldCreator .createNext{padding:12px;border-radius:13px;margin-bottom:14px;background:#283f43}
+#goldCreator .createNext button{width:100%;min-height:44px;font-size:15px}
+#goldCreator .createNext p{margin:8px 0 0;font-size:13px;color:#deeeed}
+#goldCreator #resumeDraft{margin-top:8px}
 #goldCreator .layout{flex:1;min-height:0;display:grid;grid-template-columns:1fr 355px}
 #goldCreator .plan{position:relative;min-width:0;min-height:0;background:#19292f}
 #goldCreator canvas{display:block;width:100%;height:100%;position:absolute;inset:0;touch-action:none;cursor:crosshair}
@@ -34,6 +39,8 @@ export const style=`
 #goldCreator .cards button{display:block;text-align:left;padding:18px}
 #goldCreator[aria-busy] .layout{pointer-events:none;opacity:.75}
 @media(max-width:760px){
+ #goldCreator.afterRound .pin{display:none}
+ #goldCreator.afterRound .plan{flex-basis:28%}
  #goldCreator .layout{display:flex;flex-direction:column}
  #goldCreator .plan{flex:0 0 35%}
  #goldCreator header strong{display:none}

@@ -1,4 +1,5 @@
 import {spotlight} from './spotlight.ts'
+import {gameMap} from './creator/routes.ts'
 import {workshop} from './creator/web.ts'
 import {playerStore} from '../playerSave.ts'
 import {tr} from '../i18n.ts'
@@ -25,7 +26,7 @@ import type {Input,Operator,Stage} from './types.ts'
 interface Panel{
   player:Player
   sky:{hour:number;weather:string}
-  atlas:{callers?:()=>readonly Caller[];goal:Point|undefined;guide?:ReturnType<typeof walkGuide>}
+  atlas:{games?:ReturnType<typeof gameMap>;callers?:()=>readonly Caller[];goal:Point|undefined;guide?:ReturnType<typeof walkGuide>}
   openFinds?:()=>void
   paused:boolean
   traffic:boolean
@@ -164,13 +165,14 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     use(){if(near)void open(near)}
   }
   let editor:ReturnType<typeof import('./creator/index.ts').creator>|undefined
-  async function create(){
+  if(workshop.load)ui.atlas.games=gameMap(world.city.bounds,id=>void create(id))
+  async function create(route?:string){
     if(!workshop.load||loading||desk?.running||editor?.running)return
     loading=true
     try{
       spot?.()
       editor??=(await workshop.load()).creator(stage)
-      editor.open()
+      editor.open(route)
     }catch(error){telemetry?.fault('games',error);ui.toast(tr('Завдання не завантажилися. Перевірте з’єднання'))}
     finally{loading=false}
   }
