@@ -58,7 +58,7 @@ function portal(f:Face,x:number,y:number,ground:number,lod:Lod){
   if(!lod)markDoor(f,'door',x,sill)
 }
 
-/** The stepped pediment with its arched attic window. */
+/** The stepped pediment around its arched attic opening. */
 function steppedGable(f:Face,x:number,y:number,lod:Lod){
   const steps=[[7.4,.9],[5.8,.9],[4.1,1],[2.2,.7]] as const
   let base=y+eave
