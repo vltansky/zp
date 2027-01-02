@@ -1236,7 +1236,7 @@ async function start(){
     hintFair(dt)
     party?.frame(pedestrian?.body)
     const crashFx=!calm&&!sky.reduced&&sky.quality>0&&!photo.active&&!overlook
-    tracks.update(p,ui.paused?0:dt,slippery(sky.weather))
+    tracks.update(p,ui.paused?0:dt,slippery(sky.weather),crashFx&&!device.mobile)
     if(Math.hypot(p.x-x,p.z-z)>.02)movedAt=performance.now()
     district.damage.frame(p)
     newYear?.frame(now*.001,cam.position,district.heads)
