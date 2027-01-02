@@ -1,4 +1,5 @@
 export {scene as fleetBarracksBust} from './fleetBarracksBust.ts'
+export {scene as flotskyiBoulevard} from './flotskyiBoulevard.ts'
 export {scene as ingulBridge} from './ingulBridge.ts'
 export {scene as shipbuildersGlobe} from './shipbuildersGlobe.ts'
 export {scene as sobornaSquare} from './sobornaSquare.ts'

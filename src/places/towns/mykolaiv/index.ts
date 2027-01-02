@@ -1,3 +1,4 @@
+export {place as chessPavilion} from './chessPavilion.ts'
 export {place as cityHall} from './cityHall.ts'
 export {place as dramaTheatre} from './dramaTheatre.ts'
 export {place as emptyPedestal} from './emptyPedestal.ts'
