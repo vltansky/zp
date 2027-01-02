@@ -150,7 +150,8 @@ function watchRefusals({webRequest}){
     const header=name=>Object.entries(responseHeaders).find(([key])=>key.toLowerCase()===name)?.[1]
     note(url,[statusCode,header('cf-mitigated')??'-',header('cf-ray')??'-'].join(' '))
   })
-  webRequest.onErrorOccurred(({url,error})=>{if(error!=='net::ERR_ABORTED')note(url,error)})
+  // The service worker first looks in the browser cache. A miss there is not a refusal.
+  webRequest.onErrorOccurred(({url,error})=>{if(!/ERR_(ABORTED|CACHE_MISS)$/.test(error))note(url,error)})
   return refused
 }
 
