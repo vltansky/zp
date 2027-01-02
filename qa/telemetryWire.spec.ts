@@ -228,8 +228,9 @@ test('ready queries weigh samples and read existing columns of player traffic',(
     if(text.includes('FROM zp_player_changes')){assert.match(text,/_sample_interval/,name);continue}
     assert.match(text,new RegExp('FROM '+dataset),name)
     assert.match(text,/_sample_interval/,name)
-    // Volume counts everything that is billed, checks included.
-    if(name!=='volume')assert.match(text,/blob7='player'/,name)
+    // Volume counts everything that is billed, checks included. The relay
+    // writes `zp_hosts` itself, about a city and not about one visitor.
+    if(name!=='volume'&&name!=='hosts')assert.match(text,/blob7='player'/,name)
     assert.doesNotMatch(text,/undefined|NaN|;/,name)
     assert.doesNotMatch(text,/\b(JOIN|UNION)\b/,name)
     // Both branches of if() must have one type: Double columns pair with 0.0, Integer weights with 0.

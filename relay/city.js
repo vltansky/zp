@@ -8,6 +8,7 @@ import {spawnPath,spawnStreets} from '../src/spawnStreets.ts'
 import {blockedChat,blockedMessage,sharesContact} from '../src/chatFilter.ts'
 import {approvedNick,reportMessage,reviewChat} from './luna.js'
 import {assignHosts} from './hosts.js'
+import {HostStats} from './hostStats.js'
 import {banTime,focus,greedy,nearHost,perSource,plausible,repeated,reportAge,reports,sourceOf,spawnPicker} from './rules.js'
 import {classicFinish,withoutVip,needsVip} from '../src/finishCodes.ts'
 import {badgeCheck} from './badge.js'
@@ -121,6 +122,7 @@ export class City {
   show=undefined
   rally=new Rally(this)
   football=new Football(this)
+  hostStats=new HostStats()
   damageEvent(event){
     const raw=JSON.stringify(event)
     for(const [socket,p] of this.peers)if(event.type==='repair'?p.damage:supports(p,event))this.send(socket,raw)
@@ -334,7 +336,7 @@ export class City {
     }
     try{socket.close(code,reason)}catch{/* Already closed by the browser. */}
     this.broadcast({type:'leave',name:peer.name})
-    if(!this.peers.size){this.damage.clear();clearInterval(this.timer);this.timer=undefined}
+    if(!this.peers.size){this.hostStats.flush(this.env,this.city,Date.now(),true);this.damage.clear();clearInterval(this.timer);this.timer=undefined}
   }
   send(socket,raw){
     try{socket.send(raw)}catch{this.drop(socket,dropReason.send_error)}
@@ -364,7 +366,11 @@ export class City {
     }
     if(this.ticks%choiceTicks===0){
       this.focus()
-      for(const p of assignHosts([...this.peers.values()],now))
+      const all=[...this.peers.values()],lost=[]
+      const changed=assignHosts(all,now,lost)
+      this.hostStats.choice(all,lost,now)
+      this.hostStats.flush(this.env,this.city,now)
+      for(const p of changed)
         for(const [s,q] of this.peers)if(q===p){this.send(s,JSON.stringify({type:'host',name:p.host?.name}));break}
     }
     const moved=[],mid=this.ticks%midTicks===0,late=[]
@@ -738,6 +744,9 @@ export class City {
     // A host that was just relieved may still have a snapshot on the way.
     if(p.managed&&p.host!==p)return
     const raw=JSON.stringify({...event,name:p.name})
-    for(const [s,q] of [...this.peers])if(s!==socket&&(!q.managed||q.host===p)&&close(p.pose,q.pose,crowdReach))this.send(s,raw)
+    for(const [s,q] of [...this.peers])if(s!==socket&&(!q.managed||q.host===p)&&close(p.pose,q.pose,crowdReach)){
+      if(q.managed)this.hostStats.shown(q,p.name,now)
+      this.send(s,raw)
+    }
   }
 }
