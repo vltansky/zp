@@ -137,6 +137,12 @@ function open(){
   const moved=()=>{if(window&&!window.isFullScreen()&&!window.isMinimized())small={bounds:window.getNormalBounds(),maximized:window.isMaximized()}}
   window.on('resize',moved)
   window.on('move',moved)
+  // A page asks to finish its last picture before it goes. On a slow computer that can take minutes,
+  // and a waiting update is put in place only after the end.
+  window.on('close',()=>{
+    const closing=window
+    setTimeout(()=>{if(!closing.isDestroyed())closing.destroy()},5000)
+  })
   window.on('closed',()=>{
     window=undefined
     login.stop()

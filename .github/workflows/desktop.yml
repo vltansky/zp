@@ -79,7 +79,8 @@ jobs:
             node checkUpdate.mjs "$(cygpath -w "$app")" "$(ls dist/*-win.exe)"
             grep -q 'https://www.vltansky.com/zp/app/' "$list"
           else
-            codesign --force --sign - --preserve-metadata=entitlements,flags "$app"
+            # The Mac takes an update only from the same signer. Without a certificate the name stands for it.
+            codesign --force --sign - --preserve-metadata=entitlements,flags -r='designated => identifier "com.vltansky.zp"' "$app"
             ditto -c -k --sequesterRsrc --keepParent "$app" next.zip
             node checkUpdate.mjs "$app" next.zip
             codesign --verify --deep --strict "$app"
