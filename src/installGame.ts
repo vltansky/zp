@@ -40,7 +40,7 @@ export function installGame(panel:HTMLElement,pause:(active:boolean)=>void=()=>{
   sheet.id='installSheet'
   if(desktop)sheet.className='desktopInstall'
   sheet.setAttribute('aria-labelledby','installTitle')
-  sheet.innerHTML=`<header><img width="52" height="52" alt="" src="/zp/zp-192.png">${tr('Запоріжжя')}
+  sheet.innerHTML=`<header><img width="52" height="52" alt="" src="/zp/zp-192.png">Misto UA
     <button aria-label="${tr('Закрити')}">${icon('close')}</button></header>
     <h2 id="installTitle"></h2>
     <div class="installBenefits">

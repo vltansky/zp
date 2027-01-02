@@ -4,11 +4,11 @@ Draft of 31.12.2026, not published and not legal advice. It describes what the c
 
 ---
 
-# Політика конфіденційності гри «Запоріжжя»
+# Політика конфіденційності гри «Misto UA»
 
 Чинна з: `[дата]`
 
-Гра «Запоріжжя» — це сайт https://www.vltansky.com/zp/ і застосунки для Android, iPhone та iPad, які відкривають цей сайт. Відповідає за дані `[ім'я розробника, як у Google Play]`. Питання та запити щодо даних: `[електронна пошта]`.
+Гра «Misto UA» — це сайт https://www.vltansky.com/zp/ і застосунки для Android, iPhone та iPad, які відкривають цей сайт. Відповідає за дані `[ім'я розробника, як у Google Play]`. Питання та запити щодо даних: `[електронна пошта]`.
 
 ## Коротко
 
@@ -95,11 +95,11 @@ Draft of 31.12.2026, not published and not legal advice. It describes what the c
 
 ---
 
-# Privacy policy for the game “Запоріжжя” (Zaporizhzhia)
+# Privacy policy for the game “Misto UA”
 
 Effective: `[date]`
 
-“Запоріжжя” is the website https://www.vltansky.com/zp/ and the Android, iPhone and iPad apps that open it. The party responsible for your data is `[developer name as shown on Google Play]`. For questions and data requests: `[email]`.
+“Misto UA” is the website https://www.vltansky.com/zp/ and the Android, iPhone and iPad apps that open it. The party responsible for your data is `[developer name as shown on Google Play]`. For questions and data requests: `[email]`.
 
 ## In short
 

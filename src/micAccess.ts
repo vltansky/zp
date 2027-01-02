@@ -35,7 +35,7 @@ export function micSteps(why:MicRefusal,{os,browser,app,inApp,touch}:MicPlace):s
   if(inApp)return os==='ios'?tr('Відкрийте гру в Safari.'):tr('Відкрийте гру в Chrome.')
   // The apps have no address bar: only the system can refuse there.
   if(app||why==='system'){
-    if(os==='ios')return app?tr('Налаштування iPhone → Запоріжжя → Мікрофон.'):tr('Налаштування iPhone → ваш браузер → Мікрофон.')
+    if(os==='ios')return app?tr('Налаштування iPhone → Misto UA → Мікрофон.'):tr('Налаштування iPhone → ваш браузер → Мікрофон.')
     if(os==='mac')return tr('Системні параметри → Приватність і безпека → Мікрофон.')
     if(os==='win')return tr('Параметри Windows → Конфіденційність і безпека → Мікрофон.')
     if(os==='android')return tr('Налаштування телефона → Програми → ваш браузер → Дозволи → Мікрофон.')

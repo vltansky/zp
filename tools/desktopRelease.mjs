@@ -12,7 +12,7 @@ const git=(...args)=>run('git',args)
 const usage='pnpm desktop:release <X.Y.Z> [--check | --publish]'
 export function parseArgs([version,mode,...extra]){
   if(!/^\d+\.\d+\.\d+$/.test(version)||extra.length||![undefined,'--check','--publish'].includes(mode))throw Error(usage)
-  return {version,mode,tag:'apps-'+version,files:['Zaporizhzhia-'+version+'-mac.dmg','Zaporizhzhia-'+version+'-win.exe']}
+  return {version,mode,tag:'apps-'+version,files:['MistoUA-'+version+'-mac.dmg','MistoUA-'+version+'-win.exe']}
 }
 
 export function trustedRun(runInfo){
@@ -167,7 +167,7 @@ async function main(args){
   available(tag)
   await checkFiles()
   const notes='macOS (Apple silicon та Intel) — застосунок і DMG підписані Developer ID, нотаризацію Apple пройдено.\n\nWindows (x64) — інсталятор без цифрового підпису. Microsoft SmartScreen може показати попередження.'
-  console.log(run('gh',['release','create',tag,'-R',repo,'--target',target,'--prerelease','--title','Запоріжжя '+version,'--notes',notes,...paths]))
+  console.log(run('gh',['release','create',tag,'-R',repo,'--target',target,'--prerelease','--title','Misto UA '+version,'--notes',notes,...paths]))
   await verifyDownloads(tag,files,saved.hashes)
 }
 

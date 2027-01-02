@@ -18,6 +18,9 @@ const start=check?game+'?qa&telemetry=automation#festival':game
 app.commandLine.appendSwitch('force_high_performance_gpu')
 if(check)app.commandLine.appendSwitch('enable-unsafe-swiftshader')
 
+// Until 1.4 the app was called Zaporizhzhia. The progress of its players stays in that folder.
+app.setPath('userData',join(app.getPath('appData'),'Zaporizhzhia'))
+
 const ours=url=>{try{return new URL(url).origin===site}catch{return false}}
 const inGame=url=>ours(url)&&new URL(url).pathname.startsWith('/zp/')
 // The sign-in buttons of the game lead here. Signing out is a page of the site too.
@@ -85,7 +88,7 @@ const fill={
 
 function open(){
   const {bounds,maximized}=check?{bounds:{width:960,height:540}}:savedWindow()
-  window=new BrowserWindow({...bounds,minWidth:640,minHeight:400,show:false,backgroundColor:'#101418',title:'Запоріжжя',
+  window=new BrowserWindow({...bounds,minWidth:640,minHeight:400,show:false,backgroundColor:'#101418',title:'Misto UA',
     webPreferences:{contextIsolation:true,sandbox:true,nodeIntegration:false,spellcheck:false}})
   const page=window.webContents
   // src/appShell.ts reads this name: no sign-in and no install offer inside the app.
@@ -142,7 +145,7 @@ async function prove(page){
   }
   const filled=state?.frames>5?await proveFullScreen(page):[]
   writeFileSync(check+'.png',(await page.capturePage()).toPNG())
-  writeFileSync(check+'.json',JSON.stringify({...state,filled,graphics:app.getGPUFeatureStatus()},null,1))
+  writeFileSync(check+'.json',JSON.stringify({...state,name:app.name,profile:session.defaultSession.storagePath,filled,graphics:app.getGPUFeatureStatus()},null,1))
   app.exit(state?.frames>5&&!state.lost&&filled.join()==='true false,false false,true false'?0:1)
 }
 

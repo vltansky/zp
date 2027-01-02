@@ -141,7 +141,7 @@ export function render(entries) {
   })
   return `<!doctype html><html lang="uk"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-${cleanAddress}<title>Що нового · Запоріжжя</title><link rel="icon" type="image/svg+xml" href="${icon}">
+${cleanAddress}<title>Що нового · Misto UA</title><link rel="icon" type="image/svg+xml" href="${icon}">
 <style>
 body{margin:0 auto;padding:clamp(20px,6vw,72px) 24px;max-width:720px;background:#f6f4ec;color:#192f35;font:18px/1.5 system-ui;overflow-wrap:anywhere}
 nav,section{border-bottom:1px solid #bdc9c5;padding-bottom:20px}
@@ -151,7 +151,7 @@ h1{font: bold clamp(46px,8vw,78px)/1 Georgia;margin:0.8em 0}
 h2{font-size:18px;margin:28px 0 12px}
 ul{padding-left:22px}li{margin:12px 0;padding-left:6px}
 img{display:block;width:100%;height:auto;aspect-ratio:auto 8/9;margin:12px 0 24px;border-radius:8px}
-</style><nav><a href="/zp/">← Запоріжжя</a><a href="/zp/changelog.json">JSON</a></nav>
+</style><nav><a href="/zp/">← Misto UA</a><a href="/zp/changelog.json">JSON</a></nav>
 <main><h1>Що нового</h1>${sections.join('')}</main></html>`
 }
 

@@ -1,7 +1,7 @@
 import {equal,match} from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {desktopSystem,desktopVersion,installer} from '../src/desktopDownload.ts'
+import {desktopFile,desktopSystem,desktopVersion,installer} from '../src/desktopDownload.ts'
 
 function on(userAgent:string,{touch=0,standalone=false}={}){
   Object.defineProperty(globalThis,'navigator',{configurable:true,value:{userAgent,maxTouchPoints:touch}})
@@ -26,9 +26,10 @@ test('the app itself and an installed page offer nothing',()=>{
 
 test('the links follow the file names of the build',()=>{
   const {version,build}=JSON.parse(readFileSync('desktop/package.json','utf8'))
-  equal(build.artifactName,'Zaporizhzhia-${version}-${os}.${ext}')
+  equal(build.artifactName,'MistoUA-${version}-${os}.${ext}')
+  equal(desktopFile,Number(desktopVersion.split('.')[1])<4?'Zaporizhzhia':'MistoUA')
   for(const [id,file] of [['windows','win.exe'],['mac','mac.dmg']] as const)
-    equal(installer(id),`https://github.com/vltansky/zp/releases/download/apps-${desktopVersion}/Zaporizhzhia-${desktopVersion}-${file}`)
+    equal(installer(id),`https://github.com/vltansky/zp/releases/download/apps-${desktopVersion}/${desktopFile}-${desktopVersion}-${file}`)
   // The app may be built ahead of its release, never behind it.
   match([desktopVersion,version].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))[1],new RegExp('^'+version.replaceAll('.','\\.')+'$'))
 })

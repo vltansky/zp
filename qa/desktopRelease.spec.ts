@@ -4,7 +4,7 @@ import {approved,artifactPair,parseArgs,trustedRun} from '../tools/desktopReleas
 import {requireGatekeeper} from '../tools/desktopMac.mjs'
 
 test('versions produce both exact filenames and cannot inject arguments or paths',()=>{
-  deepEqual(parseArgs(['1.3.0']).files,['Zaporizhzhia-1.3.0-mac.dmg','Zaporizhzhia-1.3.0-win.exe'])
+  deepEqual(parseArgs(['1.4.0']).files,['MistoUA-1.4.0-mac.dmg','MistoUA-1.4.0-win.exe'])
   for(const args of [[],['../1.3.0'],['1.3.0','--yes'],['1.3.0','--publish','--check']])throws(()=>parseArgs(args))
 })
 

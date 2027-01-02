@@ -4,7 +4,7 @@ Published at `/zp/terms/`, built from this file by `accountPage.mjs`. Not legal 
 
 ---
 
-# Умови користування грою «Запоріжжя»
+# Умови користування грою «Misto UA»
 
 Чинні з 1 січня 2027 року.
 
@@ -76,7 +76,7 @@ Published at `/zp/terms/`, built from this file by `accountPage.mjs`. Not legal 
 
 ---
 
-# Terms of use for the game “Запоріжжя” (Zaporizhzhia)
+# Terms of use for the game “Misto UA”
 
 In force from 1 January 2027.
 

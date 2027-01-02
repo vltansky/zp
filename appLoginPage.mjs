@@ -7,7 +7,7 @@ const file = 'app-login/index.html'
 
 export const page = `<!doctype html><html lang="uk"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
-${cleanAddress}<title>Вхід у застосунок · Запоріжжя</title>
+${cleanAddress}<title>Вхід у застосунок · Misto UA</title>
 <style>
 body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:16px;padding:24px;box-sizing:border-box;background:#101418;color:#fff;font:18px/1.5 system-ui;text-align:center}
 h1{font-size:26px;line-height:1.25;margin:0;overflow-wrap:anywhere;max-width:22em}p{margin:0;max-width:32em;color:#c3cbd0}
@@ -27,17 +27,17 @@ const t=uk?{
   google:'Увійти через Google',facebook:'Увійти через Facebook',other:'Увійти за електронною поштою',
   as:'Увійти в застосунок як ',account:'Увійти в застосунок зі своїм обліковим записом?',only:'Продовжуйте, лише якщо ви щойно натиснули «Увійти» в застосунку «Запоріжжя» на цьому комп’ютері.',
   go:'Продовжити',change:'Інший обліковий запис',done:'Готово! Повертайтеся в гру',close:'Цю вкладку можна закрити.',
-  lost:'Почніть вхід у застосунку',again:'Відкрийте застосунок «Запоріжжя» і натисніть «Увійти» ще раз.',
+  lost:'Почніть вхід у застосунку',again:'Відкрийте застосунок «Misto UA» і натисніть «Увійти» ще раз.',
   fail:'Не вдалося перевірити вхід',retry:'Перевірте інтернет і спробуйте ще раз.',repeat:'Спробувати ще раз'
 }:{
   wait:'Checking your sign-in…',sign:'Sign in to play with your progress',how:'You come back here after signing in.',
   google:'Sign in with Google',facebook:'Sign in with Facebook',other:'Sign in with email',
-  as:'Sign in to the app as ',account:'Sign in to the app with your account?',only:'Continue only if you have just pressed “Sign in” in the Zaporizhzhia app on this computer.',
+  as:'Sign in to the app as ',account:'Sign in to the app with your account?',only:'Continue only if you have just pressed “Sign in” in the Misto UA app on this computer.',
   go:'Continue',change:'Use another account',done:'Done! Go back to the game',close:'You can close this tab.',
-  lost:'Start from the app',again:'Open the Zaporizhzhia app and press “Sign in” again.',
+  lost:'Start from the app',again:'Open the Misto UA app and press “Sign in” again.',
   fail:'Could not check your sign-in',retry:'Check your internet connection and try again.',repeat:'Try again'
 }
-document.title=uk?document.title:'App sign-in · Zaporizhzhia'
+document.title=uk?document.title:'App sign-in · Misto UA'
 const $=id=>document.getElementById(id),saved='zp-app-login'
 const say=(title,text='')=>{
   $('title').textContent=title;$('text').textContent=text

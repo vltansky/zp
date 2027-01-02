@@ -9,7 +9,7 @@ export default {
   'Спробуйте ще раз або оновіть сторінку.':'Try again or reload the page.',
   'Відкрийте гру в Safari.':'Open the game in Safari.',
   'Відкрийте гру в Chrome.':'Open the game in Chrome.',
-  'Налаштування iPhone → Запоріжжя → Мікрофон.':'iPhone Settings → Zaporizhzhia → Microphone.',
+  'Налаштування iPhone → Misto UA → Мікрофон.':'iPhone Settings → Misto UA → Microphone.',
   'Налаштування iPhone → ваш браузер → Мікрофон.':'iPhone Settings → your browser → Microphone.',
   'Системні параметри → Приватність і безпека → Мікрофон.':'System Settings → Privacy & Security → Microphone.',
   'Параметри Windows → Конфіденційність і безпека → Мікрофон.':'Windows Settings → Privacy & security → Microphone.',

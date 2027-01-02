@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 
 const profile=['--keychain-profile','zp-notary']
-const bundle='Zaporizhzhia.app'
+const bundle='Misto UA.app'
 export function run(command,args,stdout='pipe'){
   const result=spawnSync(command,args,{stdio:['ignore',stdout,'pipe'],encoding:'utf8',maxBuffer:16*1024*1024})
   if(result.error)throw result.error
@@ -40,10 +40,10 @@ function mounted(image,readonly,action){
 
 export function checkBundle(app,version){
   const info=join(app,'Contents/Info.plist')
-  for(const [key,expected] of [['CFBundleIdentifier','com.vltansky.zp'],['CFBundleShortVersionString',version],['CFBundleExecutable','Zaporizhzhia']]){
+  for(const [key,expected] of [['CFBundleIdentifier','com.vltansky.zp'],['CFBundleShortVersionString',version],['CFBundleExecutable','Misto UA']]){
     if(run('plutil',['-extract',key,'raw',info])!==expected)throw Error('Unexpected '+key)
   }
-  run('lipo',[join(app,'Contents/MacOS/Zaporizhzhia'),'-verify_arch','arm64','x86_64'])
+  run('lipo',[join(app,'Contents/MacOS/Misto UA'),'-verify_arch','arm64','x86_64'])
   run('codesign',['--verify','--deep','--strict',app])
 }
 
@@ -103,7 +103,7 @@ export function signMac(input,output,version,identity,entitlements){
         sign(join(fw,path),'--options','runtime')
       }
       for(const suffix of ['',' (GPU)',' (Plugin)',' (Renderer)']){
-        sign(join(fw,'Zaporizhzhia Helper'+suffix+'.app'),'--options','runtime','--entitlements',plist)
+        sign(join(fw,'Misto UA Helper'+suffix+'.app'),'--options','runtime','--entitlements',plist)
       }
       sign(app,'--options','runtime','--entitlements',plist)
       checkBundle(app,version)

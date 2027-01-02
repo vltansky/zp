@@ -13,7 +13,7 @@ export default {
   'Вийти з гри':'Exit game',
   'Встановити гру':'Install game',
   'МБ':'MB',
-  'Запоріжжя на комп’ютері':'Zaporizhzhia on your computer',
+  'на комп’ютері':'on your computer',
   'Одразу на весь екран, без вкладок і панелей браузера.':'Full screen at once, without browser tabs and bars.',
   'Запуск з іконки, як звичайна гра.':'Starts from an icon, like any game.',
   'Той самий обліковий запис і прогрес. Оновлення приходять самі.':'The same account and progress. Updates arrive by themselves.',

@@ -5,13 +5,15 @@ import {tr} from './i18n.ts'
 import {telemetry} from './telemetry.ts'
 
 // The installers are files of a GitHub release: too large for public/, where the APK lives.
+// Releases up to 1.3.0 are called Zaporizhzhia, later ones MistoUA: change both together.
 export const desktopVersion='1.3.0'
+export const desktopFile='Zaporizhzhia'
 type System='windows'|'mac'
 const systems:Record<System,{name:string;size:number;file:string}>={
   windows:{name:'Windows',size:113,file:'win.exe'},
   mac:{name:'Mac',size:240,file:'mac.dmg'}
 }
-export const installer=(id:System)=>`https://github.com/vltansky/zp/releases/download/apps-${desktopVersion}/Zaporizhzhia-${desktopVersion}-${systems[id].file}`
+export const installer=(id:System)=>`https://github.com/vltansky/zp/releases/download/apps-${desktopVersion}/${desktopFile}-${desktopVersion}-${systems[id].file}`
 
 /** The computer the app exists for. Phones, tablets, Linux and the apps themselves get nothing. */
 export function desktopSystem():System|undefined{
@@ -45,7 +47,7 @@ function openCard(own:System){
   const sheet=document.createElement('dialog'),other:System=own==='mac'?'windows':'mac'
   sheet.id='desktopSheet'
   sheet.setAttribute('aria-labelledby','desktopTitle')
-  sheet.innerHTML=`<header><img width="52" height="52" alt="" src="/zp/zp-192.png"><h2 id="desktopTitle">${tr('Запоріжжя на комп’ютері')}</h2>
+  sheet.innerHTML=`<header><img width="52" height="52" alt="" src="/zp/zp-192.png"><h2 id="desktopTitle">Misto UA ${tr('на комп’ютері')}</h2>
     <button type="button" aria-label="${tr('Закрити')}">${icon('close')}</button></header>
     <ul><li>${icon('full')}${tr('Одразу на весь екран, без вкладок і панелей браузера.')}</li>
     <li>${icon('homeScreen')}${tr('Запуск з іконки, як звичайна гра.')}</li>

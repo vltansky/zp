@@ -7,7 +7,7 @@ import {focusMenuStep} from './padMenu.ts'
 // Keep the original title available explicitly. Default launches go straight to the street.
 export const menu=document.createElement('dialog')
 menu.id='cityMenu'
-menu.setAttribute('aria-label',tr('Запоріжжя'))
+menu.setAttribute('aria-label','Misto UA')
 menu.innerHTML=`
   <div class="menuContent">
     <svg aria-hidden="true" viewBox="0 0 260 155">
@@ -17,7 +17,7 @@ menu.innerHTML=`
         <use href="#zpLetters" fill="#fff7df" stroke="#070f16" stroke-width="9" paint-order="stroke"/>
       </g>
     </svg>
-    <div class="cityTitle">${tr('Запоріжжя')}</div>
+    <div class="cityTitle">Misto UA</div>
     <div class="choices" hidden>
       <button id="playCity" disabled>${tr('Грати')}</button>
       <button id="cityRequest" class="minor" disabled>${tr('Запросити зміни')}</button>

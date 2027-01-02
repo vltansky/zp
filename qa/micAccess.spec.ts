@@ -22,8 +22,8 @@ test('the steps fit the device the player holds',()=>{
   assert.match(steps('system',{}),/Параметри Windows/)
   // Another press gets no question from Safari until the page loads again.
   assert.match(steps('denied',{os:'ios',browser:'safari',touch:true}),/Оновіть сторінку/)
-  assert.match(steps('denied',{os:'ios',browser:'safari',app:true,touch:true}),/Запоріжжя/)
-  assert.doesNotMatch(steps('system',{os:'ios',touch:true}),/Запоріжжя/)
+  assert.match(steps('denied',{os:'ios',browser:'safari',app:true,touch:true}),/Misto UA/)
+  assert.doesNotMatch(steps('system',{os:'ios',touch:true}),/Misto UA/)
   assert.match(steps('blocked',{os:'android',inApp:true,touch:true}),/в Chrome/)
   // A phone has no ~ key.
   assert.doesNotMatch(steps('dismissed',{os:'android',touch:true}),/~/)
