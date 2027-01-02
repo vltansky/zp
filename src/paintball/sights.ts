@@ -13,12 +13,19 @@ const style=`
 .touchUi #modeKeys button.down{background:var(--accent)}
 `
 const cross='<svg viewBox="-15 -15 30 30" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M0-11V-5M0 5V11M-11 0H-5M5 0H11"/><circle r="1.1" fill="currentColor" stroke="none"/><path class="hit" stroke="#ff5a4d" stroke-width="2.6" d="M-10-10L-5-5M10-10L5-5M-10 10L-5 5M10 10L5 5"/></svg>'
-/** Drops of very different sizes, most of them away from the middle. */
+/** Splashes of very different sizes, most of them away from the middle: a round heart, rays that end in drops, and one that runs down. */
 const glass=()=>{
-  let out=''
-  for(let i=0;i<15;i++){
-    const a=i*2.4,far=16+i*2.6,x=50+Math.cos(a)*far,y=46+Math.sin(a)*far*.8,r=i<4?11-i*1.6:1+i%5*.9
-    out+=`<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${r.toFixed(1)}" ry="${(r*1.15).toFixed(1)}"/><rect x="${(x-r*.2).toFixed(1)}" y="${y.toFixed(1)}" width="${(r*.4).toFixed(1)}" height="${(r*2.1).toFixed(1)}" rx="${(r*.2).toFixed(1)}"/>`
+  let out='',seed=11
+  const random=()=>(seed=seed*16807%2147483647)/2147483647,n=(x:number)=>x.toFixed(1)
+  for(let i=0;i<13;i++){
+    const turn=i*2.4,far=20+i*2.6,x=50+Math.cos(turn)*far,y=44+Math.sin(turn)*far*.8,r=i<5?6.4-i*.8:.6+random()*1.5,rays=i<5?15:7
+    let edge=''
+    for(let k=0;k<rays;k++){
+      const at=(j:number,d:number)=>n(x+Math.cos((k+j)/rays*6.283)*r*d)+' '+n(y+Math.sin((k+j)/rays*6.283)*r*d),long=1.15+random()**2*1.1,down=i<5&&k===Math.round(rays/4)?2.6:long
+      edge+=(k?'L':'M')+at(0,.92)+'Q'+at(.42,1)+' '+at(.43,down)+'Q'+at(.5,down+.22)+' '+at(.57,down)+'Q'+at(.58,1)+' '+at(1,.92)
+      if(random()<.45){const d=down+.3+random()*.5,a=(k+.5)/rays*6.283;out+=`<circle cx="${n(x+Math.cos(a)*r*d)}" cy="${n(y+Math.sin(a)*r*d)}" r="${n(r*(.05+random()*.1))}"/>`}
+    }
+    out+=`<path d="${edge}Z"/>`
   }
   return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice">${out}</svg>`
 }
