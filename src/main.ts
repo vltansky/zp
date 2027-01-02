@@ -1212,7 +1212,7 @@ async function start(){
     if(!matchday&&!matchdayLoading&&pedestrian&&(matchdayForced||Math.hypot(p.x-arenaCentre[0],p.z-arenaCentre[1])<crowdReach())){
       matchdayLoading=true
       const walker=pedestrian
-      void import('./matchday/index.ts').then(m=>{matchday=m.matchday({scene,renderer,world,walker,parent:armsGroup,pastimes,calm,stats,play:games.play,football:()=>ui.football})})
+      void import('./matchday/index.ts').then(m=>{matchday=m.matchday({scene,renderer,world,walker,parent:armsGroup,pastimes,calm,stats,play:games.play,modes:()=>ui.modes})})
         .catch(error=>{matchdayLoading=false;console.warn('Matchday did not load',error)})
     }
     matchday?.frame(ui.paused?0:dt,cam,p)
@@ -1239,7 +1239,7 @@ async function start(){
     newYear?.frame(now*.001,cam.position,district.heads)
     fireworks?.frame(ui.paused,cam.position,dt)
     rally.frame(ui.paused)
-    ui.football?.frame(ui.paused,dt)
+    ui.modes?.frame(ui.paused,dt)
     if(fireworks)celebrate?.(cam.position,ui.paused?0:dt,fireworks.gathering,fireworks.looking,winter||holiday)
     visitors?.(cam,p,ui.paused?0:dt)
     const mobPace=device.mobile&&budget.reliefLevel>=1&&!photo.active&&!referenceCapture&&(frames&1)===1,stepMoved=Math.hypot(p.x-x,p.z-z)

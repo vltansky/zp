@@ -291,7 +291,9 @@ export function players(man:Footballer){
     ball.position.copy(at)
     ball.scale.setScalar(s.ballSize??1)
     ball.updateMatrix();ball.updateMatrixWorld()
-    const shade=.42*(1-Math.min(1,(h-ballRadius)/8)*.55)
+    // Size 0: a game of its own kind, without a football.
+    ball.visible=s.ballSize!==0
+    const shade=ball.visible?.42*(1-Math.min(1,(h-ballRadius)/8)*.55):0
     flat.compose(at.set(x,arenaGrass+.02,z),q.identity(),scale.set(shade,1,shade))
     blobs.setMatrixAt(shadows++,flat)
     blobs.count=shadows

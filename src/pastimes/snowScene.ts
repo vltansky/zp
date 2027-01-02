@@ -7,7 +7,8 @@ const lumps=48,grains=160,balls=24,melts=90
 type Anchor=()=>{x:number;y:number;z:number;yaw:number}
 type Lump={m:T.Matrix4;born:number;follow?:()=>boolean}
 type Grain={x:number;y:number;z:number;vx:number;vy:number;vz:number;size:number;floor:number;left:number}
-export function snowScene(){
+/** `size` of a ball in the air: larger for a camera far above. */
+export function snowScene(size=.043){
   const shape=new T.IcosahedronGeometry(1,2),at=shape.getAttribute('position')
   // Hand-pressed, not turned on a lathe.
   for(let i=0;i<at.count;i++){
@@ -54,12 +55,12 @@ export function snowScene(){
       if(h.what!=='wall'&&h.what!=='ground')return
       n.set(h.nx,h.ny,h.nz)
       q.setFromUnitVectors(up,n).multiply(spin.setFromAxisAngle(up,Math.random()*6.28))
-      const size=.075+Math.random()*.03
+      const spread=.075+Math.random()*.03
       if(left.length>=lumps)left.shift()
       left.push({m:new T.Matrix4().compose(p.set(h.x,h.y,h.z).addScaledVector(n,h.what==='wall'?.045:.008),q,
-        s.set(size*(1+.3*Math.random()),size,h.what==='wall'?.022:.03)),born:time})
+        s.set(spread*(1+.3*Math.random()),spread,h.what==='wall'?.022:.03)),born:time})
     },
-    frame(dt:number,flying:readonly Snowball[]){
+    frame(dt:number,flying:readonly Pick<Snowball,'x'|'y'|'z'|'age'|'delay'>[]){
       time+=dt
       while(left.length&&time-left[0].born>melts)left.shift()
       let i=0
@@ -81,7 +82,7 @@ export function snowScene(){
       }
       for(const b of flying)if(b.delay<=0&&i<lumps+grains+balls){
         q.setFromEuler(new T.Euler(b.age*9,b.age*5,0))
-        mesh.setMatrixAt(i++,m.compose(p.set(b.x,b.y,b.z),q,s.setScalar(.043)));bounds.expandByPoint(p)
+        mesh.setMatrixAt(i++,m.compose(p.set(b.x,b.y,b.z),q,s.setScalar(size)));bounds.expandByPoint(p)
       }
       mesh.count=i
       mesh.visible=i>0
