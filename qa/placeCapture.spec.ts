@@ -6,7 +6,7 @@ import {mkdirSync,mkdtempSync,readFileSync,renameSync,rmSync,writeFileSync} from
 import sharp from 'sharp'
 import {previewCache,previewSelection} from './placePreview.mjs'
 import {buildKey,fileHash,snapshot} from './placeBuild.mjs'
-import {capture,reuseBaseline,checkFrame,contactSheet,validateViews,sampleClearance} from './placeCapture.mjs'
+import {capture,checkPixels,reuseBaseline,checkFrame,contactSheet,validateViews,sampleClearance} from './placeCapture.mjs'
 
 function temp(t:{after:(fn:()=>void)=>void}){
   const path=mkdtempSync(join(tmpdir(),'place-qa-'))
@@ -145,4 +145,10 @@ test('a corrected street baseline copies only unchanged, hash-checked frames',t=
   assert.throws(()=>reuseBaseline(dir,out,{...build,key:'changed'},corrected),/build changed/)
   writeFileSync(pic,'edited')
   assert.throws(()=>reuseBaseline(dir,out,build,corrected),/image changed/)
+})
+
+test('an apparently correct viewport cannot hide a cropped PNG',async()=>{
+  const png=await sharp({create:{width:1211,height:549,channels:3,background:'black'}}).png().toBuffer()
+  checkPixels(png,{width:1211,pixels:549},'street')
+  assert.throws(()=>checkPixels(png,{width:1211,pixels:636},'street'),/cropped/)
 })

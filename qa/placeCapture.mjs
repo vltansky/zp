@@ -62,9 +62,16 @@ export function sampleClearance({from:[x,z],to:[u,v],mode},player=sim.player){
   return {samples:n+1,blocked,first}
 }
 
+// A virtual viewport can be taller than Chrome's native surface. Check
+// the lossless file itself, independently of the page's reported size.
+export function checkPixels(png,row,id){
+  assert.equal(png.toString('ascii',12,16),'IHDR',id+' expected PNG')
+  assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[row.width,row.pixels],id+' cropped frame')
+}
+
 // Used by qa:live run and by the standalone comparisons. Keep the real player
 // movement and collision resolution so a displaced camera fails the check.
-export default async function frames({page,errors},folder,cdp){
+export default async function frames({page,errors},folder){
   const rows=[]
   for(const c of read(join(folder,'poses.json'))){
     await page.setViewportSize(loading)
@@ -89,12 +96,8 @@ export default async function frames({page,errors},folder,cdp){
     checkFrame(c,row)
     if(c.clearance)row.clearance=await page.evaluate(sampleClearance,c.clearance)
     const path=join(folder,c.id+'.png')
-    if(cdp){
-      // Keep a lossless browser screenshot. Minimize PNG compression while
-      // holding the shared slot. Sheet generation happens after release.
-      const {data}=await cdp.send('Page.captureScreenshot',{format:'png',optimizeForSpeed:true})
-      writeFileSync(path,Buffer.from(data,'base64'))
-    }else await page.screenshot({path,timeout:120_000})
+    const png=await page.screenshot({path,timeout:120_000})
+    checkPixels(png,row,c.id)
     rows.push({...row,id:c.id,sha256:fileHash(path)})
   }
   assert.deepEqual(errors,[])
@@ -248,8 +251,7 @@ async function runCapture({dir,phase,way,ways,poses,refs,viewIds,reuse}){
       }else{
         await withBrowser(async browser=>{
           const game=await openGame(browser,{file,viewport:loading,query,deviceScaleFactor:1,console:true,timeout:300_000})
-          const cdp=ways?await game.page.context().newCDPSession(game.page):undefined
-          fresh=await frames(game,folder,cdp)
+          fresh=await frames(game,folder)
           const cells=new Map()
           lod=await probe(game.page,way,views[0],cells)
           if(ways){
