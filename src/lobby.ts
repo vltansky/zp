@@ -1,3 +1,4 @@
+import {offerDesktop} from './desktopDownload.ts'
 import {exitButton} from './exitApp.ts'
 import {sample,tuningPreview} from './tuningPreview.ts'
 import {tuningPanel} from './tuningPanel.ts'
@@ -341,6 +342,7 @@ export function openLobby(tips:()=>void):Lobby{
     updates.innerHTML=icon('send')+tr('Новини в Telegram')
     const tools=element(head,'div','tools')
     account(tools)
+    offerDesktop(tools,'lobby')
     const languages=element(tools,'div','languages')
     for(const [id,name,short] of [['uk',`Українська`,'UA'],['en','English','EN']] as const){
       const b=button(languages,'',name,()=>switchLanguage(id,()=>sessionStorage.setItem('zp-lobby','1')))

@@ -1,6 +1,7 @@
 @import './styles/base.css';
 @import './styles/loading.css';
 @import './styles/lobby.css';
+@import './styles/desktopDownload.css';
 @import './styles/overlook.css';
 @import './styles/hud.css';
 @import './styles/touch.css';
