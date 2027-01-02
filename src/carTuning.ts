@@ -1,3 +1,6 @@
+import {parkedAt} from './tuningGarages.ts'
+import {carIndex} from './carChoice.ts'
+import type {Player} from './motion.ts'
 import {own} from './roleBadge.ts'
 import {vipOpen} from './vipCars.ts'
 import {factory} from './palette.ts'
@@ -30,7 +33,8 @@ export function loadTuning(index:number,seconds=activeSeconds()){
   choices.set(index,validTuning(code,seconds,true)?code:0)
   return tuningOf(index)
 }
-export function applyTuning(index:number,code:number){
+export function applyTuning(index:number,code:number,driver:Pick<Player,'model'|'borrowed'|'x'|'z'|'speed'|'side'|'drive'|'trip'|'ride'>){
+  if(!parkedAt(driver)||carIndex(driver)!==index)return false
   if(!validTuning(code,activeSeconds(),hasVipFinishPass()))return false
   try{
     writeSave(key(index),String(code))

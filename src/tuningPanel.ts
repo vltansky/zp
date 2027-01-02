@@ -1,9 +1,11 @@
+import {garageAt,nearestGarage,parkedAt,type Garage} from './tuningGarages.ts'
+import type {Player} from './motion.ts'
 import {hostedAccounts,readSave,writeSave} from './playerSave.ts'
 import {openPlayerAccount} from './accountEntry.ts'
 import {recordEligibility,tintIds,rimIds,bodyIds} from './tuningEligibility.ts'
 import {tr} from './i18n.ts'
 import {applyTuning,hasVipFinishPass,loadTuning,tuningOf} from './carTuning.ts'
-import {bodyOf,bodyTimes,glassTimes,nextTuning,rimOf,rimPaint,rimTimes,tintOf,tuningCode,tuningTime,needsVip,vipRim} from './tuning.ts'
+import {validTuning,bodyOf,bodyTimes,glassTimes,nextTuning,rimOf,rimPaint,rimTimes,tintOf,tuningCode,tuningTime,needsVip,vipRim} from './tuning.ts'
 import {activeSeconds} from './playRewards.ts'
 import {telemetry} from './telemetry.ts'
 
@@ -25,7 +27,9 @@ export function recordTuning(action:string,code:number){
   if(rimOf(code))telemetry?.used(action,rimIds[rimOf(code)])
   if(bodyOf(code))telemetry?.used(action,bodyIds[bodyOf(code)])
 }
-export function tuningPanel(preview:(code:number)=>void){
+// The lobby has no driver. Only a live car can author a saved setup.
+export function tuningPanel(preview:(code:number)=>void,service?:{player:Player;route:(g:Garage)=>void}){
+  const plans=new Map<number,number>()
   const root=document.createElement('div')
   root.className='tuning'
   const heading=document.createElement('strong'),progress=document.createElement('progress')
@@ -79,7 +83,17 @@ export function tuningPanel(preview:(code:number)=>void){
       if(hostedAccounts){telemetry?.used('reward-open','tuning-vip');openPlayerAccount('vip')}
       return
     }
-    if(!applyTuning(index,draft)){note.textContent=tr('Не збережено');telemetry?.used('reward-failed','tuning');return}
+    if(!service)return
+    const garage=parkedAt(service.player)
+    if(!garage){
+      if(!validTuning(draft,seconds,hasVipFinishPass()))return
+      plans.set(index,draft)
+      service.route(nearestGarage(service.player))
+      return
+    }
+    if(!applyTuning(index,draft,service.player)){note.textContent=tr('Не збережено');telemetry?.used('reward-failed','tuning');return}
+    plans.delete(index)
+    telemetry?.used('garage-fit',garage.id)
     if(draft)recordTuning('reward-equip',draft)
     else telemetry?.used('reward-remove','tuning')
     draw(tr('Збережено'))
@@ -107,8 +121,12 @@ export function tuningPanel(preview:(code:number)=>void){
     const vip=needsVip(draft)&&!hasVipFinishPass()
     note.textContent=vip?(vipRim(draft)?rims[5]:bodies[3]):at>seconds?tuningAward(at)+' · '+remaining(at,seconds):message
     reset.disabled=!draft
-    apply.textContent=vip&&hostedAccounts?tr('Отримати VIP'):tr('Застосувати')
-    apply.disabled=vip?!hostedAccounts:draft===tuningOf(index)||at>seconds
+    const here=service&&parkedAt(service.player)
+    const nearest=service&&nearestGarage(service.player)
+    const close=service&&garageAt(service.player)
+    if(!vip&&at<=seconds&&!message)note.textContent=here?here.name:close?tr('Зупиніться за кермом свого авто'):nearest?.name??tr('Встановлення на СТО')
+    apply.textContent=vip&&hostedAccounts?tr('Отримати VIP'):here?tr('Встановити'):service?tr('GPS до СТО'):tr('На СТО')
+    apply.disabled=vip?!hostedAccounts:!service||at>seconds||(here?draft===tuningOf(index):!!close)
     preview(draft)
   }
   return {root,heading,
@@ -120,6 +138,9 @@ export function tuningPanel(preview:(code:number)=>void){
     },
     refresh(car:number){
       index=car;seconds=activeSeconds();draft=loadTuning(index,seconds)
+      // Keep the preview while driving to the shop, separately for each car.
+      const plan=plans.get(index)
+      if(plan!==undefined&&validTuning(plan,seconds,hasVipFinishPass()))draft=plan
       recordEligibility(seconds,hasVipFinishPass())
       draw()
     }

@@ -1,6 +1,15 @@
 // English for the texts used before the city loads: everything launch.ts imports
 // at once. Each player downloads it, so keep the rest in en.ts.
 export default {
+  'СТО':'Garage',
+  'СТО · Тюнінг':'Garage · Customise',
+  'Нижньодніпровська':'Nyzhnodniprovska',
+  'Біля Заводської':'Near Zavodska',
+  'Встановлення на СТО':'Fit at a garage',
+  'Зупиніться за кермом свого авто':'Stop in your own car',
+  'GPS до СТО':'Route to garage',
+  'На СТО':'Garage',
+  'Встановити':'Install',
   'Вийти з гри':'Exit game',
   'Кобальтовий хром · VIP':'Cobalt Chrome · VIP',
   'Без тонування':'No tint',

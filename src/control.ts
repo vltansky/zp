@@ -348,6 +348,7 @@ export class Controls{
     const p=this.player,stop=this.trip.current()
     return stop?.action==='eat'&&!p.drive&&!p.trip&&!p.craft?.active&&!p.seat&&Math.hypot(p.x-stop.p[0],p.z-stop.p[1])<8
   }
+  private garage:()=>void
   private gps:ReturnType<typeof roadGuide>
   private hits=impacts()
   private recoverHintUntil=0
@@ -1078,8 +1079,7 @@ export class Controls{
     }
     el('homeMap').onclick=()=>{
       const p=atlas.selection
-      const point=p.id.startsWith('poi/')?p.target:p.p
-      const [x,z]=point
+      const point=p.id.startsWith('poi/')?p.target:p.p,[x,z]=point
       if(places.classList.contains('pickSpawn')){
         places.close()
         departure.point(point,placeName(p.current||p.name))
@@ -1109,9 +1109,7 @@ export class Controls{
       if(this.crew?.share(point))mark(point)
       else el('note').textContent=tr('Не вдалося надіслати точку. Спробуйте ще раз.')
     }
-    el('takePin').onclick=()=>{
-      const pin=this.crew?.offered(true);if(pin)mark(pin.point)
-    }
+    el('takePin').onclick=()=>{const pin=this.crew?.offered(true);if(pin)mark(pin.point)}
     el('goal').onclick=()=>{atlas.goal=undefined}
     el('layer').onclick=()=>{atlas.satellite=!atlas.satellite;el('layer').textContent=atlas.satellite?tr('Вулиці'):tr('Супутник');atlas.render()}
     el('fit').onclick=()=>{atlas.fit();atlas.render()}
@@ -1133,6 +1131,8 @@ export class Controls{
       // A memory can sit inside a building or on water. Navigation would snap it to a POI.
       if(this.memoryTap){this.memoryTap(tap);return}
       if(news.tap(tap)||this.rally?.tap(tap))return
+      const garage=atlas.garages.hit(tap,atlas.zoom)
+      if(garage&&!places.classList.contains('pickSpawn')){mark(garage.p);telemetry?.used('garage-map',garage.id);return}
       const place=atlas.hit(tap)??atlas.sight(tap),caller=atlas.caller(tap),who=atlas.person(tap)
       const p:Point=who?[who.x,who.z]:tap
       if(who?.peer){
@@ -1145,8 +1145,7 @@ export class Controls{
         select({id:'pin',name:caller.who,current:caller.who,p:caller.p,target:[x,z-12],note:caller.note??tr('Має для вас завдання. Позначте місце, щоб доїхати, або перейдіть одразу.')})
         return
       }
-      const [l,t,r,b]=atlas.city.bounds
-      const inside=p[0]>=l&&p[0]<=r&&p[1]>=t&&p[1]<=b
+      const [l,t,r,b]=atlas.city.bounds,inside=p[0]>=l&&p[0]<=r&&p[1]>=t&&p[1]<=b
       if(inside&&player.craft?.active&&player.world.wet(...p)){
         select({id:'water',name:tr('На воді'),current:tr('На воді'),p,target:[p[0],p[1]-12],note:tr('Точка для навігації на воді.')})
         return
@@ -1163,7 +1162,8 @@ export class Controls{
       select({id:'pin',name:road,current:road,p,target:[p[0],p[1]-12],note:tr('Вибрана точка. Погляд на північ.')})
     }
     const model=el<HTMLSelectElement>('model')
-    const colour=colourRow(document.querySelectorAll<HTMLElement>('#ui .colours'),player,name=>carLabel(models[carIndex(player)]??'')+' · '+name)
+    const colour=colourRow(document.querySelectorAll<HTMLElement>('#ui .colours'),player,name=>carLabel(models[carIndex(player)]??'')+' · '+name,mark)
+    this.garage=colour.garage
     for(const name of models)model.add(new Option(carLabel(name)))
     // A saved VIP car waits for the pass. The profile keeps its name meanwhile.
     let waiting=-1
@@ -2267,6 +2267,7 @@ export class Controls{
       requestAnimationFrame(()=>{if(this.lastLocation===locationKey)place.classList.add('arrived')})
     }
     const gaming=document.body.classList.contains('gaming')
+    this.garage()
     // A pin set at the wheel gets a road route. On foot it stays a straight
     // line, and a game brings its own.
     const following=this.convoy.update(atlas,now,this.findPeer)
