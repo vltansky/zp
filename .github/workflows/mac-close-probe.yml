@@ -35,7 +35,7 @@ jobs:
       - name: close without an update
         run: |
           WAIT=9999999 "dist/mac-universal/Misto UA.app/Contents/MacOS/Misto UA" & p=$!
-          sleep 50; echo "ask $(date +%T)"; kill -TERM $p
+          sleep 5; echo "ask $(date +%T)"; kill -TERM $p
           for i in $(seq 60); do kill -0 $p 2>/dev/null || break; sleep 1; done; echo "after $i s $(date +%T)"; kill -9 $p 2>/dev/null || true
       - name: close with an update
         run: |
@@ -43,5 +43,5 @@ jobs:
           sed -i '' 's#https://www.vltansky.com/zp/app/#http://127.0.0.1:8799/#' "$app/Contents/Resources/app-update.yml"
           codesign --force --sign - --preserve-metadata=entitlements,flags "$app"
           ditto -c -k --sequesterRsrc --keepParent "$app" next.zip
-          WAIT=30000 timeout 300 node checkUpdate.mjs "$app" next.zip || true
+          WAIT=30000 node checkUpdate.mjs "$app" next.zip || true
           ls -la ~/Library/Caches/com.vltansky.zp.ShipIt; cat ~/Library/Caches/com.vltansky.zp.ShipIt/*.log | tail -30
