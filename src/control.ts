@@ -1,4 +1,5 @@
 import {keyCap} from './cardKeys.ts'
+import {graphicsSettingsMarkup,wireGraphicsSettings} from './graphicsSettings.ts'
 import {mapChanges} from './mapChanges.ts'
 import {Gesture,type Move} from './gesture.ts'
 import {afoot} from './pastimes/solid.ts'
@@ -442,7 +443,7 @@ export class Controls{
     <label>Мова · Language<select id="language"><option value="uk" lang="uk"${english?'':' selected'}>Українська</option><option value="en" lang="en"${english?' selected':''}>English</option></select></label>
     <label id="serverOption" hidden>${tr('Сервер')}<button id="cityServer" type="button" aria-haspopup="dialog"></button></label>
     <h4>${tr('Графіка')}</h4>
-    <label>${tr('Якість і тіні')}<select id="quality"><option>${tr('Низька')}</option><option selected>${tr('Середня')}</option><option>${tr('Висока')}</option></select></label>
+    ${graphicsSettingsMarkup()}
     ${this.touch?'':'<label>'+tr('Стабільна камера за авто')+'<input type="checkbox" id="steadyChase"></label>'}
     <label${winter?' hidden':''}>${tr('Тополиний пух')}<input id="poplarFluff" type="checkbox" checked></label>
     <label id="streetOption">${tr('Завжди показувати назву вулиці')}<input id="keepStreet" type="checkbox"></label>
@@ -1298,11 +1299,9 @@ export class Controls{
       lighting()
     }
     hour.onblur=()=>{hour.value=clock(sky.hour)}
-    for(const k of ['time','weather','quality'])el(k).oninput=lighting
-    // Jobs set the weather through the same fields; only a person's own choice counts.
-    el('quality').addEventListener('change',e=>{if(e.isTrusted)telemetry?.used('quality',['low','medium','high'][sky.quality??1])})
+    for(const k of ['time','weather'])el(k).oninput=lighting
+    wireGraphicsSettings(el,sky,lighting,resize)
     el<HTMLSelectElement>('weather').value=sky.weather
-    el<HTMLSelectElement>('quality').selectedIndex=sky.quality??1
     lighting()
     const seat=el<HTMLInputElement>('cabinSeat')
     const viewSeat=el('viewSeat')
@@ -2055,7 +2054,8 @@ export class Controls{
       }
       if(keyboard)this.timing.frame(p,this.keys,now,dt,move)
       else{
-        const n=Math.ceil(dt*100)
+        const still=!f&&!s&&Math.abs(p.speed)<.05&&Math.abs(p.side)<.05&&Math.abs(p.vertical)<.05&&!p.craft?.active&&!p.swim
+        const n=still?1:this.touch?Math.min(3,Math.ceil(dt*60)):Math.ceil(dt*100)
         for(let i=0;i<n;i++){
           const brake=!!has('Space')||pad.brake||driving&&driftBrake(this.keys,p.speed,s)
           if(move(dt/n,f,s,p.drive?boost:fast,brake)===false)break

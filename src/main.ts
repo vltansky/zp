@@ -144,6 +144,7 @@ import {device,pixelRatio,recovering} from './deviceProfile.ts'
 import {cacheArrayUniforms} from './uniformCache.ts'
 import {craftScene} from './craftScene.ts'
 import {standing,type Stand} from './craft.ts'
+import {graphicsPrefs,resolvePixelRatio} from './graphicsSettings.ts'
 import {graphicsFailed,lostContext} from './contextLoss.ts'
 import {cityRenderer,NoGraphics} from './cityRenderer.ts'
 import type {Place} from './types.ts'
@@ -267,10 +268,11 @@ async function start(){
   const budget=new FrameBudget(failedGraphics?1:device.sharpRatio/device.ratios[1],device.mobile)
   const retina=new RetinaBudget()
   const pacer=new ProMotionPacer()
-  const glInfo=glContext.getExtension('WEBGL_debug_renderer_info')
-  const rendererName=glInfo?String(glContext.getParameter(glInfo.UNMASKED_RENDERER_WEBGL)??''):''
-  const gpuTier=applyGpuTier(rendererName,device.mobile,!params.has('qa')&&!params.has('graphics'),!!drive?.player.drive||flying,{sky,budget,scene,district})
-  const qualityFallback=createQualityFallback(!params.has('qa')&&!params.has('graphics')&&!params.has('benchmark'))
+  const glInfo=glContext.getExtension('WEBGL_debug_renderer_info'),rendererName=glInfo?String(glContext.getParameter(glInfo.UNMASKED_RENDERER_WEBGL)??''):''
+  const autoTier=!params.has('qa')&&!params.has('graphics')&&graphicsPrefs.preset===null
+  const gpuTier=applyGpuTier(rendererName,device.mobile,autoTier,!!drive?.player.drive||flying,{sky,budget,scene,district})
+  if(graphicsPrefs.preset!==null&&gpuTier!=='software'){sky.quality=graphicsPrefs.preset;sky.set()}
+  const qualityFallback=createQualityFallback(autoTier&&!params.has('benchmark'))
   // A hidden tab may receive no animation callbacks until it resumes.
   document.addEventListener('visibilitychange',()=>{budget.pause();pacer.pause()})
   // Three downsamples larger images on upload, e.g. the 4096 sky on a phone.
@@ -280,23 +282,17 @@ async function start(){
   let streetOwnsSize=!!drive?.shared
   const hdr=renderer.extensions.has('EXT_color_buffer_float')
   const retinaEnabled=!params.has('qa')&&!device.mobile&&!failedGraphics
-  const ratio=(native=retina.native)=>pixelRatio(device,devicePixelRatio,sky.quality,innerWidth,innerHeight,sky.quality===1||device.mobile&&sky.quality===2?budget.scale:Math.min(1,budget.scale),native)
+  const ratio=(native=retina.native)=>resolvePixelRatio(graphicsPrefs,device,devicePixelRatio,sky.quality,innerWidth,innerHeight,graphicsPrefs.adaptive?budget.scale:1,native)
   // After the menu, a jump or another preset almost every mesh needs a new
   // program. Waiting once looks better than a city that appears in pieces.
   let preset=sky.quality,whole=false
   let shownRatio=0,adaptive=false
   const internal=new T.Vector2()
   function resize(){
-    if(preset!==sky.quality){
-      preset=sky.quality
-      retina.reset()
-      whole=true
-      budget.reset()
-      scene.environment=sky.environment
-      sky.reduce(false)
-    }
+    if(preset!==sky.quality){preset=sky.quality;retina.reset();whole=true;budget.reset();scene.environment=sky.environment;sky.reduce(false)}
+    else if(!graphicsPrefs.adaptive){budget.reset();sky.reduce(false)}
     cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
-    adaptive=retinaEnabled&&sky.quality===2&&devicePixelRatio>device.ratios[2]&&!budget.reduced
+    adaptive=retinaEnabled&&graphicsPrefs.resolution==='auto'&&sky.quality===2&&devicePixelRatio>device.ratios[2]&&!budget.reduced
     if(!adaptive)retina.reset()
     shownRatio=ratio()
     internal.set(innerWidth,innerHeight).multiplyScalar(shownRatio).floor()
@@ -971,7 +967,7 @@ async function start(){
   // Cap initial landmark wait before frame 0 so a slow landmark cannot hang #loading on mobile.
   const landmarkEnds=bootStart+(device.mobile&&!params.has('qa')?3000:60_000)
   // Script time of the last drawn frame, in seconds.
-  let script=0,renderSec=0,birdDt=0,birdSkip=false
+  let script=0,renderSec=0,birdDt=0,birdSkip=false,footDt=0
   let settling=0,last=performance.now(),frames=0,streetObscured=false,landmarkCut=-1,wasHigh=false
   // Skip redundant GPU renders after 45 static paused frames (idle pacing).
   const idleMatrix=new T.Matrix4(),idleNow=new T.Matrix4()
@@ -1038,9 +1034,9 @@ async function start(){
     budget.pace(pacer.locked)
     // Judge native pixels separately. Mixing their slower cadence into the
     // base window could cut effects and resize the canvas at the same stop.
-    const changed=budget.sample(elapsed,active&&!retina.native,script)
+    const changed=budget.sample(elapsed,active&&graphicsPrefs.adaptive&&!retina.native,script)
     const retinaChanged=active&&adaptive&&retina.sample(elapsed,p.drive?p.speed:0,budget.reduced)
-    if((budget.exhausted||budget.headroom)&&!reference&&!ui.photo.active&&!ui.overlook.active&&qualityFallback(budget.exhausted,sky,budget,resize)){/* shifted medium<->low */}
+    if(graphicsPrefs.adaptive&&(budget.exhausted||budget.headroom)&&!reference&&!ui.photo.active&&!ui.overlook.active&&qualityFallback(budget.exhausted,sky,budget,resize)){/* shifted medium<->low */}
     else if(changed||retinaChanged){
       if(prevScale>1&&budget.scale<prevScale)pacer.release()
       if(budget.reduced!==prevReduced)sky.reduce(budget.reduced)
@@ -1143,9 +1139,10 @@ async function start(){
         }
         if(ready){foot.reset(p);trams.reset(p);seeded=railed=true;preroll=undefined}
       }else if(!ui.paused&&!referenceCapture){
-        const n=Math.min(load.substeps,Math.ceil(dt/.04))
+        const n=Math.min(load.substeps,Math.ceil(dt/(device.mobile?.065:.04)))
         for(let i=0;i<n;i++)traffic.frame(seen,dt/n,slippery(sky.weather))
-        foot.frame(seen,dt,slippery(sky.weather))
+        if(device.mobile&&budget.reliefLevel>=1&&!photo.active&&(frames&1)===1)footDt+=dt
+        else{foot.frame(seen,dt+footDt,slippery(sky.weather));footDt=0}
         trams.frame(seen,dt)
       }
     }else if(seeded||railed||preroll){crowd.takeReleased();preroll=undefined;traffic.cars=[];foot.people=[];trams.trams=[];seeded=railed=false}
@@ -1272,7 +1269,7 @@ async function start(){
     if(mapHeight>90)sky.sun.shadow.needsUpdate=false
     else if(wasHigh)sky.sun.shadow.needsUpdate=sky.sun.castShadow
     wasHigh=mapHeight>90
-    partLimit.value=photo.active||overlook?0:budget.relief.parts
+    partLimit.value=photo.active||overlook?0:Math.max(budget.relief.parts,device.mobile&&!referenceCapture?.0035:0)
     optic.motion.start()
     const motion=!device.mobile&&(sky.quality>1||sky.quality===1&&p.drive&&speedChase)&&!sky.reduced&&!wasHigh?optic.motion:undefined
     if(motion&&p.drive&&garageFleet.car.visible){
@@ -1287,7 +1284,7 @@ async function start(){
     effects.update(p,ui.paused?0:dt,crashFx,slippery(sky.weather),traffic)
     // A device that had to reduce its frame gets the smallest set.
     farCars?.frame(ui.paused||referenceCapture?0:dt,p.x,p.z,farBudget(device,sky.reduced?0:sky.quality),ui.traffic&&!aerial)
-    pedestrian?.passers.update(foot,cam)
+    if(!(device.mobile&&budget.reliefLevel>=1&&!photo.active&&!referenceCapture&&(frames&1)===1))pedestrian?.passers.update(foot,cam)
     // Reference pictures are compared with photographs, so they stay without birds.
     if(!referenceCapture){
       const bdt=ui.paused?0:dt
@@ -1446,7 +1443,7 @@ async function start(){
       if(window.zpArrival){
         progress(98)
         const gl=renderer.getContext() as WebGL2RenderingContext
-        const lighten=(cost:number)=>{const cut=budget.startFor(cost);if(cut){sky.reduce(true);resize()}return cut}
+        const lighten=(cost:number)=>{const cut=graphicsPrefs.adaptive&&budget.startFor(cost);if(cut){sky.reduce(true);resize()}return cut}
         void pictureDrawn(gl,mobileFast).then(()=>device.mobile||params.has('qa')?undefined:gaugeStreet(gl,draw,lighten)).then(()=>{
           progress(100)
           // The flight ends over the avenue. Other places open straight from their picture.

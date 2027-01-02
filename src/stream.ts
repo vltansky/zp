@@ -429,9 +429,10 @@ export class District{
     group.matrixWorldAutoUpdate=false
     group.updateMatrixWorld=()=>{}
     const apart=architecture>=1?this.skyline?.join(i,j,buildings):undefined
+    const s1=this.skyline?.join(i,j,furniture),s2=this.skyline?.join(i,j,fences),s3=this.skyline?.join(i,j,court)
     const target=lod>0?this.furniture:this.nearFurniture
     const l1=target.join(i,j,lod,furniture),l2=target.join(i,j,lod,fences),l3=target.join(i,j,lod,court)
-    const leave=()=>{apart?.();l1();l2();l3()}
+    const leave=()=>{apart?.();s1?.();s2?.();s3?.();l1();l2();l3()}
     return {furniture,leave,group,ground,lod,architecture,blocks,lamps,heads,crowns,porches,doors:buildings.userData.doors??[]}
   }
   private commit(request:Request,page:Page,animate=false){
