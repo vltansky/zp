@@ -213,12 +213,29 @@ await withBrowser(async browser=>{
     if(out)await shot(page,out,'pause')
     await page.keyboard.press('Escape')
     assert.equal(await page.evaluate(()=>sim.ui.paused),false)
-    await finish(page,'yard-1',2)
+    const paid=await finish(page,'yard-1',2)
+    assert.ok(paid.rows.some(r=>r.startsWith('Заробіток+₴'))&&paid.rows.some(r=>r.startsWith('У гаманці')),JSON.stringify(paid.rows))
     assert.ok((await saved(page)).best['yard-1'].stars>=2)
 
     await next(page)
     await page.evaluate(()=>play(30,{until:'g.queue.filter(Boolean).length>1&&g.tray.length'}));await snap(page,'kiosk-1')
     await finish(page,'kiosk-1',2)
+    // The toast returns after the summary, with what is left after the shop.
+    await press(page,'До списку')
+    assert.deepEqual(await page.locator('#gameDesk li .done').evaluateAll(rows=>rows.map(row=>row.dataset.id)),['yard-1','kiosk-1'])
+    if(out)await shot(page,out,'list-done')
+    const toast=await page.evaluate(async()=>{
+      const $=s=>document.querySelector('#gameDesk '+s)
+      $('.shopOpen').click()
+      const before=$('.jar b').textContent
+      $('[data-ware=rod]').click()
+      const left=$('.jar b').textContent
+      $('.close').click()
+      while(sim.ui.paused)await new Promise(r=>setTimeout(r,50))
+      return {before,left,text:document.getElementById('toast').textContent}
+    })
+    assert.ok(toast.before!==toast.left&&toast.text.startsWith('+₴')&&toast.text.endsWith(toast.left),JSON.stringify(toast))
+    if(out)await shot(page,out,'toast')
     assert.deepEqual(errors,[]);await page.close()
     console.log('campaign ok')
   }
