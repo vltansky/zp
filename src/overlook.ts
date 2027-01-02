@@ -209,6 +209,9 @@ export class Overlook{
       }
       e.preventDefault()
     }
+    // A focused label that leaves the map drops focus to the body, outside the
+    // dialog: without this, M and the arrows die until the next click.
+    document.addEventListener('keydown',e=>{if(dialog.open&&e.target===document.body)dialog.onkeydown!(e)})
   }
 
   get active(){return !!this.saved}
