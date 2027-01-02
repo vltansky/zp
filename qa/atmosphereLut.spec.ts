@@ -139,3 +139,16 @@ test('horizon fragment shaders wire atmosphereLut cleanly without polluting vert
   assert.ok(source.includes('blocksVertex=sampling+project+'))
   assert.equal(source.match(/uniform vec3 sunVector;/g)?.length,1)
 })
+
+test('the lamps of the city warm the night horizon, not the zenith or the day',()=>{
+  const data=new Uint8Array(ATMOSPHERE_LUT_WIDTH*ATMOSPHERE_LUT_HEIGHT*4)
+  for(const weather of ['Clear','Overcast','Rain']){
+    fillAtmosphereLut(data,23,weather)
+    const low=sampleLinear(data,128,2),high=sampleLinear(data,128,ATMOSPHERE_LUT_HEIGHT-1)
+    assert.ok(low.r>=low.b,`${weather}: the haze over the roofs is not blue`)
+    assert.ok(low.r<.1,`${weather}: and it stays dark`)
+    assert.ok(high.b>high.r*1.5,`${weather}: the zenith keeps its blue`)
+    for(let y=1;y<ATMOSPHERE_LUT_HEIGHT;y++)
+      assert.ok(sampleLinear(data,128,y).a<=sampleLinear(data,128,y-1).a+1e-6,`${weather}: row ${y} fades upwards`)
+  }
+})

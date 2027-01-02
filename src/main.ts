@@ -75,6 +75,7 @@ import {LooseCars} from './looseCars.ts'
 import {npcSync} from './npcSync.ts'
 import {turnShaders} from './turnShaders.ts'
 import {updateLampGrid} from './lampGrid.ts'
+import {updateLampStreaks} from './lampStreaks.ts'
 import {FineCrowns} from './crownDetail.ts'
 import {leftOut,programReady} from './programReady.ts'
 import {shaderWait} from './shaderWait.ts'
@@ -1264,7 +1265,7 @@ async function start(){
     const mapHeight=district.mapped&&mapFocus?cam.position.y-mapFocus.y:0
     mapShadow.reach=mapReach(mapHeight)
     if(!stagger||!even)updateLampGrid(district.heads,cam.position.x,cam.position.z)
-    showFineCrowns(referenceCapture?1:dt)
+    updateLampStreaks(district.heads,cam,world);showFineCrowns(referenceCapture?1:dt)
     sky.frame(cam.position,now*.001,p,tilt,newYear?.lamps(district.lamps,cam.position)??district.lamps,district.casters+landmarkStream.casters,
       !!vessels.active||!!pedestrian?.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0||trams.trams.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length,breeze,cam.fov,mapFocus,district.nearCasters+landmarkStream.casters)
     // The close sun fades out 80 m from the eye. Redraw its map for the street.

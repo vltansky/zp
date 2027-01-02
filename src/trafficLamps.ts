@@ -183,7 +183,9 @@ const material=new T.ShaderMaterial({
       }else{
         float r=dot(disk,disk);
         if(r>1.)discard;
-        float glow=.08*exp(-5.*r)+.6*exp(-30.*r);
+        // The window takes the skirt to zero at the rim of the quad. Without it
+        // the low preset, which adds in display space, drew a visible disc.
+        float glow=(.08*exp(-5.*r)+.6*exp(-30.*r))*(1.-r)*(1.-r);
         // A faint horizontal streak, as moulded headlamp glass spreads
         // light sideways. Only near the beam axis.
         if(kind<.5)glow+=facing*facing*.16*exp(-abs(disk.y)*26.)*(1.-abs(disk.x));
@@ -192,6 +194,10 @@ const material=new T.ShaderMaterial({
       }
       gl_FragColor=vec4(light,cover);
       #include <tonemapping_fragment>
+      #ifdef TONE_MAPPING
+        // The film curve lifts black a little, and a halo only adds light.
+        gl_FragColor.rgb=max(vec3(0.),gl_FragColor.rgb-toneMapping(vec3(0.))*(1.-cover));
+      #endif
       #include <colorspace_fragment>
     }`
 })

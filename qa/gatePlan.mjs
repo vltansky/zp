@@ -17,7 +17,7 @@ const T2_SRC=new RegExp([
   '[Ss]hader',
   '(?:^|\\/)light(?:ing|Uniforms|ingProfile)?\\.ts$',
   '(?:bounce|cabin|room|spillway|tower|window)Light\\.ts$',
-  'farLamplight\\.ts$',
+  '(?:farLamplight|lampStreaks)\\.ts$',
   '(?:^|\\/)sky(?:Lighting|Transfer|line)|Skyline\\.ts$',
   '(?:atmosphereLut|horizonGrid|riverHorizon)\\.ts$',
   '(?:^|\\/)water|[a-z]+Water\\.ts$|water(?:way|Mirror|Filaments)\\.ts$',
