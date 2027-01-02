@@ -1,12 +1,21 @@
 import * as T from 'three'
 import {device} from './deviceProfile.ts'
+import {materialVariant} from './materialVariant.ts'
+
+const defaultBeforeRender=T.Object3D.prototype.onBeforeRender
+const defaultBeforeShadow=T.Object3D.prototype.onBeforeShadow
 
 function skipStaticMatrixWorld(this:T.Object3D,force?:boolean){
   if(force)T.Object3D.prototype.updateMatrixWorld.call(this,true)
 }
 
+function attrKey(geometry:T.BufferGeometry){
+  return Object.keys(geometry.attributes).sort().join(',')
+}
+
 type Entry={geometryId:number;instanceId:number;vertices:number;indices:number}
 type SkylineBin={
+  key:string
   material:T.Material
   batch:T.BatchedMesh
   entries:Map<T.Mesh,Entry>
@@ -16,7 +25,14 @@ type SkylineBin={
   activeVertices:number
   activeIndices:number
 }
-type Cluster={members:Set<T.Group>;bins:Map<T.Material,SkylineBin>;pooled:Map<T.Mesh,SkylineBin>}
+type Cluster={members:Set<T.Group>;bins:Map<string,SkylineBin>;pooled:Map<T.Mesh,SkylineBin>}
+const materialIds=new WeakMap<T.Material,number>()
+let nextMaterialId=1
+const materialId=(m:T.Material)=>{
+  let id=materialIds.get(m)
+  if(!id)materialIds.set(m,id=nextMaterialId++)
+  return id
+}
 const identity=new T.Matrix4()
 const headroom=device.mobile?1.12:1.25
 
@@ -27,7 +43,7 @@ export class SkylineBatches{
   private dirty=new Set<Cluster>()
   // The cluster being updated and its remaining material bins. It stays in
   // dirty until the last bin is batched, so a streaming idle test still waits.
-  private work?:{cluster:Cluster;bins:{material:T.Material;meshes:T.Mesh[]}[]}
+  private work?:{cluster:Cluster;bins:{key:string;material:T.Material;meshes:T.Mesh[]}[]}
   private shown=true
   private scene:T.Scene
   constructor(scene:T.Scene){this.scene=scene}
@@ -83,15 +99,15 @@ export class SkylineBatches{
         this.work=undefined
         continue
       }
-      this.applyBin(cluster,next.material,next.meshes)
+      this.applyBin(cluster,next.key,next.material,next.meshes)
     }while(performance.now()<stop)
   }
-  private applyBin(cluster:Cluster,material:T.Material,meshes:T.Mesh[]){
+  private applyBin(cluster:Cluster,key:string,material:T.Material,meshes:T.Mesh[]){
     const addVerts=meshes.reduce((n,m)=>n+m.geometry.attributes.position.count,0)
     const addIndices=meshes.reduce((n,m)=>n+m.geometry.index!.count,0)
-    const existing=cluster.bins.get(material)
+    const existing=cluster.bins.get(key)
     if(!existing){
-      this.createBin(cluster,material,meshes,addVerts,addIndices)
+      this.createBin(cluster,key,material,meshes,addVerts,addIndices)
       return
     }
     const needInstances=existing.batch.instanceCount+meshes.length
@@ -111,27 +127,29 @@ export class SkylineBatches{
     existing.batch.removeFromParent()
     existing.batch.dispose()
     for(const mesh of existing.entries.keys())cluster.pooled.delete(mesh)
-    cluster.bins.delete(material)
-    this.createBin(cluster,material,all,needVerts,needIndices)
+    cluster.bins.delete(key)
+    this.createBin(cluster,key,material,all,needVerts,needIndices)
   }
-  private createBin(cluster:Cluster,material:T.Material,meshes:T.Mesh[],vertices:number,indices:number){
+  private createBin(cluster:Cluster,key:string,material:T.Material,meshes:T.Mesh[],vertices:number,indices:number){
     const maxInstances=Math.max(8,Math.ceil(meshes.length*headroom))
     const maxVertices=Math.ceil(vertices*headroom)
     const maxIndices=Math.ceil(indices*headroom)
     // Keep CPU vertex/index arrays on the growing BatchedMesh (do not call
     // dropVertices here) because addGeometry and optimize write/compact them.
-    const batch=new T.BatchedMesh(maxInstances,maxVertices,maxIndices,material)
+    // Give BatchedMesh its own material variant so non-batched lod=0 meshes
+    // never thrash initMaterial() on shared facade materials.
+    const batch=new T.BatchedMesh(maxInstances,maxVertices,maxIndices,materialVariant(material,'batched'))
     batch.receiveShadow=true
     batch.visible=this.shown
     batch.matrixAutoUpdate=batch.matrixWorldAutoUpdate=false
     batch.updateMatrixWorld=skipStaticMatrixWorld
     const bin:SkylineBin={
-      material,batch,entries:new Map(),
+      key,material,batch,entries:new Map(),
       maxInstances,maxVertices,maxIndices,
       activeVertices:0,activeIndices:0
     }
     this.appendToBin(cluster,bin,meshes)
-    cluster.bins.set(material,bin)
+    cluster.bins.set(key,bin)
     this.scene.add(batch)
   }
   private appendToBin(cluster:Cluster,bin:SkylineBin,meshes:T.Mesh[]){
@@ -176,24 +194,27 @@ export class SkylineBatches{
       bin.entries.clear()
       bin.batch.removeFromParent()
       bin.batch.dispose()
-      cluster.bins.delete(bin.material)
+      cluster.bins.delete(bin.key)
     }
   }
   private pendingBins(cluster:Cluster){
-    const bins=new Map<T.Material,T.Mesh[]>()
+    const bins=new Map<string,{material:T.Material;meshes:T.Mesh[]}>()
     for(const group of cluster.members)for(const mesh of group.children){
       if(mesh instanceof T.Mesh&&cluster.pooled.has(mesh))continue
-      if(!(mesh instanceof T.Mesh)||mesh instanceof T.InstancedMesh||!mesh.visible||
+      if(!(mesh instanceof T.Mesh)||mesh instanceof T.InstancedMesh||!mesh.visible||mesh.name!==''||
         mesh.castShadow||!mesh.receiveShadow||Array.isArray(mesh.material)||mesh.material.transparent||
+        mesh.onBeforeRender!==defaultBeforeRender||mesh.onBeforeShadow!==defaultBeforeShadow||
+        mesh.customDepthMaterial||mesh.customDistanceMaterial||
         !mesh.geometry.index||mesh.geometry.groups.length)continue
       mesh.updateMatrix()
       if(!mesh.matrix.equals(identity))continue
-      const bin=bins.get(mesh.material)??[]
-      bin.push(mesh)
-      bins.set(mesh.material,bin)
+      const key=`${materialId(mesh.material)}|${attrKey(mesh.geometry)}`
+      let entry=bins.get(key)
+      if(!entry)bins.set(key,entry={material:mesh.material,meshes:[]})
+      entry.meshes.push(mesh)
     }
-    const out:{material:T.Material;meshes:T.Mesh[]}[]=[]
-    for(const [material,meshes] of bins)if(cluster.bins.has(material)||meshes.length>1)out.push({material,meshes})
+    const out:{key:string;material:T.Material;meshes:T.Mesh[]}[]=[]
+    for(const [key,{material,meshes}] of bins)if(cluster.bins.has(key)||meshes.length>1)out.push({key,material,meshes})
     return out
   }
 }

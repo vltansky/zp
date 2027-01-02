@@ -32,7 +32,7 @@ export interface Shift{
   keep:number
 }
 // Where the lane passes a platform, 3.4 m to the right of the middle.
-const kerb=([x,z]:Point,[u,v]:Point):Point=>[x-v*3.4,z+u*3.4]
+export const kerb=([x,z]:Point,[u,v]:Point):Point=>[x-v*3.4,z+u*3.4]
 const halt=(name:string,at:Point,way:Point,on:number,off:number,say:string):Halt=>({name,at:kerb(at,way),way,on,off,say})
 export const shifts:readonly Shift[]=[
   {ref:'93',start:kerb([-1003,-1344.61],[.752,.659]),way:[.752,.659],riders:6,hour:8.5,weather:'Clear',limit:420,gold:270,fragile:.05,calm:6,keep:.75,halts:[
@@ -45,7 +45,7 @@ export const shifts:readonly Shift[]=[
 // Metres to the mark, m/s that count as standing, seconds for the doors and
 // for every passenger.
 export const reach=9,still=.4
-const doors=.9,step=.38
+export const doors=.9,step=.38
 export const goals=(r:Shift):Goals=>[tr('Провести маршрут до кінця'),tr('Упоратися за ')+clock(r.gold),tr('Спокій у салоні не нижче ')+Math.round(r.keep*100)+' %']
 
 export class Drive{

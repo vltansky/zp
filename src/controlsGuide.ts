@@ -1,11 +1,12 @@
 import {tr} from './i18n.ts'
+import {closeMark} from './cardKeys.ts'
 import {icon} from './controlIcons.ts'
 import {telemetry} from './telemetry.ts'
 
 // The same microphone and radio drawings as the buttons on the screen.
 const mic='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg>'
 const radio='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9l16-6"/><rect x="2" y="8" width="20" height="13" rx="3"/><circle cx="8" cy="14.5" r="3"/><path d="M14 13h5m-5 3h3"/></svg>'
-const updatesUrl='https://t.me/zp_game_updates'
+const updatesUrl='https://t.me/misto_ua_updates'
 const guideKey='zp-controls-guide'
 const voiceGuideKey='zp-voice-guide'
 
@@ -23,7 +24,7 @@ function guideRows(touch:boolean):Row[]{
     {keys:'~',label:tr('Мікрофон'),text:tr('Натисніть або утримуйте. Клавіша ліворуч від 1'),mic:true},
     {keys:'R',label:tr('Радіо'),text:tr('Натисніть, щоб змінити станцію; утримуйте, щоб вибрати або вимкнути')},
     {keys:'Z',label:tr('Камера'),text:tr('В авто: вид із салону або ззовні. Пішки ви дивитеся очима персонажа')},
-    {keys:'T',label:tr('Чат'),text:tr('Enter — надіслати, Esc — закрити. Сховати повідомлення можна кнопкою «Сховати»')},
+    {keys:'T',label:tr('Чат'),text:tr('Enter — надіслати, Esc — закрити. [ — сховати або показати повідомлення')},
     {keys:'M',label:tr('Мапа'),text:tr('Клацніть на мапі, щоб переміститися туди')}
   ]
 }
@@ -49,8 +50,8 @@ export function controlsGuide(host:Host){
   card.className='controlsGuideList'
   card.setAttribute('aria-label',tr('Підказки для початку'))
   card.hidden=true
-  card.innerHTML='<header><b>'+tr('Підказки для початку')+'</b><button type="button" aria-label="'+tr('Закрити підказку')+'">×</button></header>'+list+
-    '<footer>'+(touch?tr('Ці підказки завжди є тут: Меню → Керування'):'<kbd>K</kbd> '+tr('Усі клавіші'))+'</footer>'
+  card.innerHTML='<header><b>'+tr('Підказки для початку')+'</b><button type="button" aria-label="'+tr('Закрити підказку')+'">'+closeMark(touch)+'</button></header>'+list+
+    '<footer>'+(touch?tr('Ці підказки завжди є тут: Меню → Керування'):'<kbd>K</kbd> '+tr('Усі клавіші')+' · <kbd>⌫</kbd> '+tr('Backspace — закрити'))+'</footer>'
   const nudge=document.createElement('div')
   nudge.id='voiceGuide'
   nudge.setAttribute('role','status')
@@ -99,7 +100,9 @@ export function controlsGuide(host:Host){
   const covered=()=>host.paused||!!host.operator||!!host.photo?.active||document.hidden||
     !!document.getElementById('loading')||!!document.querySelector('dialog[open]')||
     document.body.classList.contains('photograph')||document.body.classList.contains('clean')||
-    document.body.classList.contains('gaming')
+    document.body.classList.contains('gaming')||
+    // One card at a time: an event or the stadium speaks first, the guide waits.
+    [...document.querySelectorAll('#news>:is(.newsCard,.matchGuide)')].some(e=>e.checkVisibility({visibilityProperty:true}))
 
   if(shown&&nudged)return
   document.addEventListener('click',usedVoice,true)

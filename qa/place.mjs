@@ -1,7 +1,7 @@
 // One local reconstruction task. See docs/place-workflow.md.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
-import {mkdirSync,mkdtempSync,readFileSync,writeFileSync,renameSync,realpathSync,existsSync} from 'node:fs'
+import {closeSync,openSync,mkdirSync,mkdtempSync,readFileSync,writeFileSync,renameSync,realpathSync,existsSync} from 'node:fs'
 import {join,resolve,dirname} from 'node:path'
 import {tmpdir} from 'node:os'
 import {parseArgs} from 'node:util'
@@ -16,10 +16,18 @@ function save(file,data){
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim()
 const node=(...args)=>execFileSync(process.execPath,args,{stdio:'inherit'})
 const pointer=resolve('node_modules/.cache/zp-place/current.json')
-const help=`pnpm place start <way|x,z> [--poses file] [--refs dir] [--kind height|storefront|custom] [--usage] [--audit]
+const help=`pnpm place references <ids.json> --release <id> --out <new-dir> [--cache <dir>] [--offline]
+pnpm place packet <ids.json> --evidence file
+pnpm place street <packet-dir> [--plan wall|roof | --poses file] [--reuse prior-task] [--usage]
+pnpm place survey <ids.json|inspect.json> [--queue [--group name] | --refs directory]
+pnpm place reconstruct <way|x,z> [--survey directory] [start options] | reconstruct --dir task
+pnpm place complete [--dir task] [--observations batch.json] [--test qa/name.spec.ts ...] [--refs dir] [finish options]
+pnpm place queue add|next|ready|prepare|release|done|reopen|status (see docs/place-workflow.md)
+pnpm place dashboard [--split ISO-date] [--json] [task-dir ...]
+pnpm place start <way|x,z> [--poses file] [--refs dir] [--kind height|storefront|custom] [--usage] [--audit]
 pnpm place start --spot <x,z> --poses file
 pnpm place resume --dir task
-pnpm place preview | status | record [--dir task]
+pnpm place preview [--view id ...] | status | record [--dir task]
 pnpm place verify [--test qa/name.spec.ts] [--dir task]
 pnpm place finish --result verified|unchanged|unresolved --note text [--review text] [--source text] [--change "Українською" --view id] [--dir task]
 pnpm place batch <task-dir> ...
@@ -66,18 +74,30 @@ export async function checkEvidence(s,poses){
 
 async function main([phase,...args]){
   if(!phase||['help','--help','-h'].includes(phase))return console.log(help)
+  if(phase==='reconstruct'||phase==='complete')return (await import('./placePipeline.mjs')).runPipeline(phase,args,main)
+  if(phase==='references')return (await import('./placeReferences.mjs')).references(args)
+  if(phase==='packet')return (await import('./placeStreet.mjs')).packet(args)
+  if(phase==='street'){
+    const {values,positionals}=parseArgs({args,allowPositionals:true,options:{reuse:{type:'string'},plan:{type:'string'},poses:{type:'string'},usage:{type:'boolean'}}})
+    assert(positionals.length===1,'Expected packet directory')
+    return main(['reconstruct','street','--street',positionals[0],...(values.reuse?['--reuse',values.reuse]:[]),...(values.plan!==undefined?['--plan',values.plan]:[]),...(values.poses?['--poses',values.poses]:[]),...(values.usage?['--usage']:[])])
+  }
+  if(phase==='survey')return (await import('./placePlan.mjs')).survey(args)
+  if(phase==='dashboard')return (await import('./placeDashboard.mjs')).dashboard(args)
+  if(phase==='queue')return (await import('./placeQueue.mjs')).queue(args,main)
   if(phase==='generate')return node('qa/placeGenerate.mjs',...args)
   if(phase==='batch'){
     if(!args.length)throw Error('Pass task directories')
     const rows=[...new Set(args.map(d=>realpathSync(d)))].map(d=>read(join(d,'handoff.json')))
-    console.log(JSON.stringify({tasks:rows.map(({target,result,head,dirty,note,dir})=>({target,result,head,dirty,note,dir})),groups:summarize(rows)},null,2))
+    console.log(JSON.stringify({tasks:rows.map(({target,ways,result,head,dirty,note,dir})=>({target,ways,result,head,dirty,note,dir})),groups:summarize(rows)},null,2))
     return
   }
-  const fields={start:['poses','refs','kind','spot'],preview:['refs'],verify:['refs'],finish:['result','note','review','source','change','view'],status:[],resume:[],record:[]}
+  const fields={start:['street','reuse','plan','poses','refs','kind','spot','survey','research'],preview:['refs'],verify:['refs'],finish:['result','note','review','source','change','view'],status:[],resume:[],record:[]}
   if(!Object.hasOwn(fields,phase))throw Error(help)
   const options=Object.fromEntries(fields[phase].map(k=>[k,{type:'string'}]))
+  if(phase==='preview')options.view={type:'string',multiple:true}
   if(phase==='verify')options.test={type:'string',multiple:true}
-  if(phase==='start')options.usage=options.audit={type:'boolean'}
+  if(phase==='start')options['refresh-on-miss']=options.usage=options.audit={type:'boolean'}
   else options.dir={type:'string'}
   if(phase==='start'&&/^-\d/.test(args[0]))args.push('--',args.shift())
   const {values:v,positionals}=parseArgs({args,options,allowPositionals:true})
@@ -88,16 +108,42 @@ async function main([phase,...args]){
     const target=v.spot??positionals[0],kind=v.kind??'custom'
     if(!['height','storefront','custom'].includes(kind))throw Error(help)
     if(v.spot!==undefined&&(!v.poses||!/^[-+]?\d+(?:\.\d+)?,[-+]?\d+(?:\.\d+)?$/.test(v.spot)))throw Error(help)
+    const {checkReuse,attachResearch}=await import('./placePlan.mjs')
+    checkReuse(target,v)
     const usage=v.usage?usageSnapshot():null
     dir=realpathSync(mkdtempSync(join(tmpdir(),'zp-place-')))
-    console.log('Task',dir)
-    if(!v.spot)node('qa/city.mjs','inspect',target,'--out',join(dir,'survey'),...(v.refs?['--refs',resolve(v.refs)]:[]))
-    const way=v.spot?null:read(join(dir,'survey/inspect.json')).way
+    if(!v.survey||!v.audit)console.log('Task',dir)
+    const out=join(dir,'survey')
+    let survey
+    let street
+    assert((v.plan===undefined&&v.reuse===undefined)||v.street,'--plan and --reuse need a street packet')
+    if(v.street!==undefined){
+      assert(target==='street'&&!v.spot&&!v.survey&&!v.research&&!v.audit&&!v.refs,'Invalid street options')
+      survey=realpathSync(v.street)
+      street=await (await import('./placeStreet.mjs')).loadStreet(survey,v.poses,v.plan)
+    }else if(v.survey){
+      const {reuseSurvey}=await import('./placeSurvey.mjs')
+      try{
+        reuseSurvey(v.survey,Number(target),out,{refs:v.refs})
+        survey=realpathSync(v.survey)
+      }catch(error){
+        if(!v['refresh-on-miss']||existsSync(join(out,'inspect.json')))throw error
+        console.warn('Inspecting afresh:',error.message)
+      }
+    }
+    if(!v.spot&&!survey)node('qa/city.mjs','inspect',target,'--out',out,...(v.refs?['--refs',resolve(v.refs)]:[]))
+    const way=street?street.ways[0]:v.spot?null:read(join(out,'inspect.json')).way
+    if(v.research)await attachResearch(out,way,v.research)
     if(!v.spot&&!Number.isSafeInteger(way))throw Error('Missing way in inspect.json')
-    const poses=read(v.poses??join(dir,'survey/poses.json'))
+    if(v.reuse){
+      const prior=read(join(v.reuse,'task.json'))
+      assert(prior.root===root&&prior.survey===survey&&prior.startCapture,'Expected completed baseline from this street packet')
+      assert.deepEqual(prior.ways,street.ways)
+    }
+    const poses=street?.poses??read(v.poses??join(dir,'survey/poses.json'))
     if(!Array.isArray(poses)||(!poses.length&&!v.audit))throw Error('No street view. Supply --poses with checked camera positions')
     save(join(dir,'poses.json'),poses)
-    s={root,target,kind,way,spot:v.spot,usage,start,audit:v.audit,base:git('rev-parse','HEAD')}
+    s={root,reuse:v.reuse?realpathSync(v.reuse):undefined,target:street?street.ways.join(','):target,kind,way,ways:street?.ways,evidence:street?.evidence,evidenceHash:street?.hash,survey,spot:v.spot,usage,start,audit:v.audit,base:git('rev-parse','HEAD')}
   }else{
     if(phase==='resume'&&!v.dir)throw Error('Supply --dir from the interrupted start')
     if(!v.dir&&!existsSync(pointer))throw Error('No current task. Use start or pass --dir')
@@ -128,6 +174,7 @@ async function main([phase,...args]){
   if(phase==='finish'){
     validateFinish(s,v)
     if(v.result==='verified'){
+      if(s.ways)(await import('./placeStreet.mjs')).checkEvidenceFile(s.evidence,s.evidenceHash)
       await checkEvidence(s,poses)
       const {buildKey}=await import('./placeBuild.mjs')
       if(s.verify.key!==await buildKey())throw Error('Build inputs changed. Run verify again')
@@ -141,15 +188,17 @@ async function main([phase,...args]){
       if(!/^[\w.-]+$/.test(v.view)||!read(poses).some(p=>p.id===v.view))throw Error('Unknown view')
       const {addChange,makePhoto}=await import('../changelog.mjs')
       const photo=await makePhoto([s.startCapture,s.verify].map(c=>join(c.folder,v.view+'.png')))
-      change=addChange(v.change,'changes',photo,s.spot?{at:[s.spot]}:{building:[String(s.way)]})
+      change=addChange(v.change,'changes',photo,s.spot?{at:[s.spot]}:{building:(s.ways??[s.way]).map(String)})
     }
     const dirty=!!git('status','--porcelain')
     const inputs=dirty?(await import('./placeBuild.mjs')).buildKey():undefined
-    const row={dir,target:s.target,way:s.way,kind:s.kind,result:v.result,note:v.note,source:v.source,review:v.review,
+    const row={dir,survey:s.survey,target:s.target,way:s.way,ways:s.ways,kind:s.kind,result:v.result,note:v.note,source:v.source,review:v.review,
       base:s.base,head:git('rev-parse','HEAD'),dirty,inputs,change,poses,
       before:s.startCapture?.folder,after:s.verify?.folder,sheet:s.verify?.sheet,checks:s.verify?.checks,tests:s.verify?.tests,
       elapsedMs:Date.now()-s.start,firstComparisonMs:s.firstComparisonMs,tokens:usageDelta(s.usage,s.usage&&usageSnapshot())}
     save(handoff,row)
+    try{(await import('./placeDashboard.mjs')).recordBenchmark(s,row)}
+    catch(e){console.warn('Benchmark unavailable:',e.message)}
     console.log({handoff,change,result:v.result,elapsedMs:row.elapsedMs,tokens:row.tokens})
     return
   }
@@ -159,27 +208,42 @@ async function main([phase,...args]){
   save(file,s)
   mkdirSync(dirname(pointer),{recursive:true})
   save(pointer,dir)
+  return dir
 }
 
 async function runCapture(phase,s,v,dir,file,poses,start){
   const {capture,buildKey}=await import('./placeCapture.mjs')
   if(phase==='start')s.pending??=buildKey()
   else delete s.verify
+  s.attempts??={}
+  s.attempts[phase]=(s.attempts[phase]??0)+1
   save(file,s)
   if(phase==='verify'){
-    node('qa/gatePlan.mjs')
-    node('qa/city.mjs','check')
+    const log=join(dir,'checks-'+s.attempts.verify+'.log')
+    const check=s.ways?(...args)=>{
+      const fd=openSync(log,'a')
+      try{execFileSync(process.execPath,args,{stdio:['ignore',fd,fd]})}
+      catch(error){console.error('Check failed. See',log);throw error}
+      finally{closeSync(fd)}
+    }:node
+    check('qa/gatePlan.mjs')
+    check('qa/city.mjs','check')
     if(v.test){
       if(!v.test.every(p=>/^qa\/[\w.-]+\.spec\.ts$/.test(p)))throw Error('Pass a qa/*.spec.ts file with each --test')
-      node('--test',...v.test)
+      check('--test',...v.test)
     }
+    if(s.ways)console.log('Checks passed:',log)
+    const {early}=await import('./placeEarly.mjs')
+    s.early=await early(s.ways??(s.way?[s.way]:[]),read(poses))
   }
-  const result=await capture({dir,phase,way:s.way,poses,refs:s.refs})
+  const result=await capture({dir,phase,way:s.way,ways:s.ways,reuse:phase==='start'?s.reuse:undefined,poses,refs:s.refs,viewIds:v.view})
+  s.queueMs=(s.queueMs??0)+(result.waitMs??0)
+  s.browserMs=(s.browserMs??0)+(result.browserMs??0)
   if(s.pending&&result.key!==s.pending)throw Error('Inputs changed before baseline capture. Start a fresh task')
   delete s.pending
   s[phase==='start'?'startCapture':phase]={...result,tests:v.test,elapsedMs:Date.now()-start}
   if(phase!=='start')s.firstComparisonMs??=Date.now()-s.start
-  console.log({dir,phase,folder:result.folder,sheet:result.sheet,cacheHit:result.cacheHit,buildMs:result.buildMs,elapsedMs:Date.now()-start})
+  console.log({dir,phase,folder:result.folder,sheet:result.sheet,overview:result.overview,reusedViews:result.reusedViews,cacheHit:result.cacheHit,buildMs:result.buildMs,elapsedMs:Date.now()-start})
 }
 
 if(import.meta.main)main(process.argv.slice(2)).catch(e=>{console.error(e.message);process.exitCode=e.status||1})

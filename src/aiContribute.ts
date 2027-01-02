@@ -1,10 +1,10 @@
-// The sheet that hands a player's wish to ChatGPT. Two ways in: a small line after every sent note, and a link in
-// the pause menu, where ChatGPT asks what to change.
+// The sheet that hands a player's wish to ChatGPT. A small line after every sent note opens it.
 import {chatLink,guideUrl,promptFor,sendingCode,type Task} from './aiAssistants.ts'
 import {placeLine} from './changeRequests.ts'
 import type {Controls} from './control.ts'
 import {icon} from './controlIcons.ts'
 import {placeName,tr} from './i18n.ts'
+import {receiptOf,rememberChange} from './myChanges.ts'
 import {telemetry} from './telemetry.ts'
 
 // Long enough to read and reach for while driving.
@@ -18,22 +18,29 @@ export function aiContribute(ui:Controls){
   dlg.innerHTML=`<header><div><h2 id="aiTitle">${tr('Зробіть це з ChatGPT')}</h2><p class="lead">${tr('Знати код не треба: ChatGPT сам змінить гру за вашим описом.')}</p></div>
     <button type="button" class="close" aria-label="${tr('Закрити')}">${icon('close')}</button></header>
     <div class="aiNote"><blockquote></blockquote><small></small></div>
-    <ol><li>${tr('Відкрийте ChatGPT. Текст для нього вже готовий.')}</li>
+    <ol><li>${tr('Відкрийте ChatGPT у режимі Work. Текст для нього вже готовий.')}</li>
     <li>${tr('Надішліть його й відповідайте на запитання.')}</li>
-    <li>${tr('Ми перевіримо зміну й додамо її в гру.')}</li></ol>
+    <li>${tr('Ми перевіримо зміну, додамо її в гру й назвемо ваш нікнейм у «Що нового».')}</li></ol>
+    <p class="aiWork"><b>${tr('Потрібен режим Work. На телефоні й у браузері він є лише в платних планах, від Plus. У застосунку ChatGPT для комп’ютера він є в усіх планах.')}</b> ${tr('Немає Work? Нічого робити не треба: ваш запит ми вже маємо.')}</p>
     <a class="aiGo" ${away}>${tr('Відкрити ChatGPT')}</a>
     <button type="button" class="aiCopy">${tr('Скопіювати текст')}</button>
     <output role="status"></output>
     <details><summary>${tr('Що побачить ChatGPT?')}</summary><textarea readonly rows="9" aria-label="${tr('Текст для ChatGPT')}"></textarea></details>
-    <p class="aiNeeds">${tr('Обліковий запис GitHub не потрібен: ChatGPT надішле зміну сам.')} ${tr('Він також коротко повідомить нам, як іде робота.')} <a href="${guideUrl}" ${away}>${tr('Докладніше')}</a></p>`
+    <p class="aiNeeds">${tr('Обліковий запис GitHub не потрібен: ChatGPT надішле зміну сам.')} ${tr('Хід своєї роботи, а якщо застрягне, то й незавершений код, він покаже у вашому запиті на GitHub. Їх бачать усі.')} <a href="${guideUrl}" ${away}>${tr('Докладніше')}</a></p>`
   document.getElementById('ui')!.append(dlg)
   const $=<E extends HTMLElement>(q:string)=>dlg.querySelector<E>(q)!
   const preview=$<HTMLTextAreaElement>('textarea'),notice=$('output'),go=$<HTMLAnchorElement>('.aiGo')
   const details=$<HTMLDetailsElement>('details'),copyButton=$<HTMLButtonElement>('.aiCopy')
   const server=new URLSearchParams(location.search).get('changes')??undefined
-  let task:Task={},code:string|undefined,spare:string|undefined,attempt=0
+  let task:Task={},code:string|undefined,attempt=0
   const say=(message:string,error=false)=>{notice.textContent=message;notice.className=error?'error':''}
+  // From here on the change may be sent, so the game remembers it to tell the player when it is accepted.
+  async function remember(){
+    const {text='',place}=task,at=Date.now()
+    rememberChange({r:await receiptOf(code!),t:text.replace(/\s+/g,' ').trim(),at,...(place&&{p:[Math.round(place.x),Math.round(place.z)]})})
+  }
   async function copy(done:string){
+    void remember().catch(()=>{})
     try{
       await navigator.clipboard.writeText(promptFor(task,code!))
       say(done)
@@ -62,8 +69,7 @@ export function aiContribute(ui:Controls){
     go.removeAttribute('href');go.setAttribute('role','button');go.tabIndex=0
     go.setAttribute('aria-busy','true')
     go.textContent=tr('Готуємо текст…')
-    // A code taken from the menu and not used yet serves the next visit: each player gets a few a day.
-    const got=task.text?await sendingCode(task,server):spare??=await sendingCode(task,server)
+    const got=await sendingCode(task,server)
     if(mine!==attempt)return
     go.removeAttribute('aria-busy')
     if(!got){
@@ -89,9 +95,9 @@ export function aiContribute(ui:Controls){
     if(e.target===go&&!go.href&&(e.key==='Enter'||e.key===' ')){e.preventDefault();go.click()}
     if(e.key==='Escape'){e.preventDefault();close()}
   }
-  function open(next?:Task){
+  function open(next:Task){
     if(dlg.open)return
-    task=next??{}
+    task=next
     $('blockquote').textContent=task.text??''
     $('.aiNote small').textContent=task.place?placeName(placeLine(task.place)):''
     $('.aiNote').hidden=!task.text
@@ -100,14 +106,12 @@ export function aiContribute(ui:Controls){
     ui.release()
     if(document.pointerLockElement)document.exitPointerLock()
     ui.paused=true
-    telemetry?.used('ai',next?'note':'menu')
+    telemetry?.used('ai','note')
     dlg.showModal()
     void prepare()
     dlg.scrollTop=0
     go.focus({preventScroll:true})
   }
-  const menu=document.getElementById('aiMenu')
-  if(menu)menu.onclick=e=>{e.preventDefault();open()}
   // The line thanks for the note and leaves by itself: the game goes on behind it. On a computer the mouse turns
   // the view, so a key opens it too.
   const offer=document.createElement('div')

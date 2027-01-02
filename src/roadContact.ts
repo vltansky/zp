@@ -1,3 +1,4 @@
+import {RainDrive} from './rainDrive.ts'
 import type {Edge,Cell,World} from './geography.ts'
 import {Suspension} from './suspension.ts'
 import {crossesHump} from './roadHumps.ts'
@@ -26,6 +27,7 @@ function crossesTrack(cell:Cell,x:number,z:number,dx:number,dz:number){
 // Both listeners read this state without consuming it. A frame may contain
 // several physics ticks or none, and a collision can cancel requested travel.
 export class RoadContact{
+  readonly rain=new RainDrive()
   surface='asphalt'
   distance=0
   joints=0

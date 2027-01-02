@@ -39,10 +39,12 @@ export function carBlend(m:Motion,dt:number,distance=0){
   return Math.min(blend,(speed+Math.min(14,3+distance*2))*dt/distance)
 }
 
-export function predict(m:Motion,p:Sample,now:number,car=false){
+export function predict(m:Motion,p:Sample,now:number,car=false,coast=.1){
   // Cover one missing 20 Hz tick without exceeding the former 100 ms lead.
+  // A player on foot may `coast` longer: a stop is always reported, so silence
+  // says that the network is late.
   // Untimed NPCs, older clients and distant aircraft keep a single sample gap.
-  const limit=m.sampleAt===undefined?m.gap:Math.max(m.gap,Math.min(.1,m.gap*2))
+  const limit=m.sampleAt===undefined?m.gap:Math.max(m.gap,Math.min(coast,m.gap*(coast>.1?5:2)))
   const age=Math.max((now-(m.sampleAt??m.at))/1000,0)
   let lead=Math.min(age,limit)
   if(car&&m.sampleAt!==undefined){

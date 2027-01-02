@@ -28,6 +28,11 @@ test('packShards collapses small workloads into fewer runners without raising cr
   assert.equal(packed.length,2)
   assert.equal(packed[0].estSeconds,500)
   assert.equal(packed[1].estSeconds,300)
+
+  // A giant outlier (2700s) must not inflate targetSeconds and cram other heavy scripts together.
+  const outlierWeights=new Map([['retailSurvey',2700],['peerArrival',860],['people',700],['games',580],['browser',580]])
+  const spread=packShards(['retailSurvey','peerArrival','people','games','browser'],10,outlierWeights,360)
+  assert.equal(spread.length,5)
 })
 
 test('listSweeps returns all non-manual sweep scripts sorted',()=>{

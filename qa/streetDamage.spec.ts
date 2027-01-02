@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {damageKey,mode,readStrike,repairs, type Strike} from '../src/streetDamage.ts'
+import {damageKey,mode,reach,readStrike,repairs, type Strike} from '../src/streetDamage.ts'
 
 const hit:Strike={type:'strike',kind:'sign',x:12,z:6,angle:0,power:10}
 test('normal momentum separates wobble, bend, fall and launch',()=>{
@@ -219,7 +219,7 @@ test('facade effects and obstacles survive reloading without a second animation'
 })
 
 test('hard impacts release only loose objects and reset all instance transforms',()=>{
-  const loose=new Set(['billboard','stall','table'])
+  const loose=new Set(['billboard','stall','table','signal'])
   for(const kind of ['billboard','stall','table','signal','shelter','kiosk','branch','gate','window'] as const){
     const p:Prop={x:0,y:0,z:0,kind,parts:[]},mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial(),1)
     const original=new T.Matrix4().makeTranslation(0,3,1)
@@ -238,6 +238,13 @@ test('hard impacts release only loose objects and reset all instance transforms'
     assert.ok(matrix.equals(original))
     assert.equal(p.down,false)
   }
+})
+
+test('a falling signal reaches nearby props up to 6 m',()=>{
+  assert.equal(mode('signal',15),'fall')
+  assert.equal(reach({...hit,kind:'signal',power:15}),6)
+  assert.equal(mode('tree',15),'fall')
+  assert.equal(reach({...hit,kind:'tree',power:15}),4)
 })
 
 test('a low lawn fence gives way, tall ones and iron bars hold',()=>{

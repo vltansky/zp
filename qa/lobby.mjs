@@ -49,6 +49,7 @@ try{
         if(name==='again'){
           assert.equal(await page.locator('#lobby .open .name').innerText(),'Продовжити')
           assert.equal(await page.locator('#lobby .open p').innerText(),'гребля ДніпроГЕС · Daewoo Lanos · Хмарно')
+          assert.equal(await page.locator('#lobby .open .go').innerText(),'Грати','the last visit starts at once')
           await shot(page,out,name+'-place')
           await Promise.all([page.waitForURL(/season=summer/),page.locator('#lobby .open .go').click()])
           await page.locator('body>#loading').waitFor({state:'detached',timeout:240000})
@@ -98,6 +99,8 @@ try{
           assert.equal(sockets.length,0,'nobody joins before a server is picked')
           await page.locator('#lobby .name').nth(1).click()
         }
+        // The first step only leads on: no start and no loading share there.
+        assert.equal(await page.locator('#lobby .open .go').innerText(),'Далі')
         await page.locator('#lobby .open .go').click()
         const weather=page.locator('#lobby .weathers')
         await weather.waitFor()
@@ -126,6 +129,14 @@ try{
         }
         assert.match(await page.locator('#lobby>.go small').innerText(),/%|готове/)
         if(flat){
+          await page.locator('#lobby .tuneTab').click()
+          await page.locator('#lobby .tuning .bodyFinish').nth(3).click()
+          assert.equal(await page.locator('#lobby .tuneActions button').last().isDisabled(),true)
+          assert.ok(await page.locator('#lobby .tuneSketch').isVisible())
+          assert.equal(await page.evaluate(()=>localStorage.getItem('zp-tuning-tavria')),null)
+          assert.ok(await page.evaluate(()=>document.querySelector('#lobby .stage').getBoundingClientRect().bottom<=document.querySelector('#lobby .card').getBoundingClientRect().top+1))
+          await shot(page,out,name+'-tuning')
+          await page.locator('#lobby .tuneTab').click()
           await page.waitForTimeout(6000)
           assert.equal(await page.locator('#lobby .stage.live').count(),0,'an iPhone draws no second 3D view')
           assert.ok(await page.locator('#lobby .stage img').evaluate(i=>i.naturalWidth>0),'it shows the picture of the car')
@@ -137,7 +148,7 @@ try{
         assert.equal(await page.locator('#lobby').count(),0)
         await page.waitForTimeout(4000)
         await shot(page,out,name+'-city')
-        assert.equal(await page.locator('#weather').inputValue(),sky?'Overcast':'Rain','the city opens in the chosen weather')
+        assert.equal(await page.locator('#weather').inputValue(),sky?'Overcast':'Clear','the city opens in the chosen weather')
         if(ride)assert.ok(await page.locator('#craftHud').isVisible(),'the stork flies at once')
         // A phone meets the others after its own street.
         for(let i=0;i<240&&!sockets.length;i++)await page.waitForTimeout(1000)
@@ -150,7 +161,7 @@ try{
         }
         if(ride){
           const kept=await page.evaluate(()=>{window.dispatchEvent(new Event('pagehide'));return JSON.parse(localStorage['zp-last-visit'])})
-          assert.deepEqual([kept.ride,kept.recent[0],kept.weather],['stork','stork',sky?'Overcast':'Rain'],'leaving keeps the flight for the next visit')
+          assert.deepEqual([kept.ride,kept.recent[0],kept.weather],['stork','stork',sky?'Overcast':'Clear'],'leaving keeps the flight for the next visit')
         }
         console.log(name,'ok')
       }finally{await page.close()}

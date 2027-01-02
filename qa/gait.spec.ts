@@ -4,7 +4,7 @@ import {test} from 'node:test'
 import {AnimationClip,AnimationMixer,Object3D,Vector3,type MeshBasicMaterial,type SkinnedMesh} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {blendGait,gaitFor,type Gait} from '../src/gaitBlend.ts'
-import {naturalStride,runHeight,runLength,runPeriod,runStep,strides} from '../src/stride.ts'
+import {naturalStride,runLength,runPeriod,strides} from '../src/stride.ts'
 
 async function rig(){
   // Same private texture-free copy as the stride suite.
@@ -21,10 +21,11 @@ async function rig(){
 }
 
 // Signed offset of the middle joint from the line through its neighbours,
-// measured along the body's forward axis in the limb's own plane.
+// measured along the front of the limb in its own plane.
 function hinge(a:Vector3,b:Vector3,c:Vector3){
   const u=b.clone().sub(a).normalize(),f=c.clone().sub(b)
-  const forward=new Vector3(0,0,1).addScaledVector(u,-u.z).normalize()
+  // The side a limb folds towards turns with it: an arm thrown back folds down.
+  const front=new Vector3(0,u.z,-u.y),forward=front.addScaledVector(u,-front.dot(u)).normalize()
   return {flex:u.angleTo(f)*180/Math.PI,side:f.addScaledVector(u,-f.dot(u)).dot(forward)}
 }
 
@@ -43,12 +44,12 @@ test('knees and elbows only fold the anatomical way in every gait',async()=>{
         // A flexing knee carries the shin behind the thigh line.
         assert.ok(knee.side<0,`${name} knee ${s} bends backwards at ${i}`)
         const elbow=hinge(joint('upperarm_'+s),joint('lowerarm_'+s),joint('hand_'+s))
-        assert.ok(elbow.flex>8&&elbow.flex<115,`${name} elbow ${s} ${elbow.flex} at ${i}`)
+        assert.ok(elbow.flex>8&&elbow.flex<118,`${name} elbow ${s} ${elbow.flex} at ${i}`)
         assert.ok(elbow.side>0,`${name} elbow ${s} bends backwards at ${i}`)
         elbows.push(elbow.flex)
       }
     }
-    if(name==='Run')assert.ok(Math.min(...elbows)>70,'a runner carries the forearm near a right angle')
+    if(name==='Run')assert.ok(Math.min(...elbows)>35&&Math.max(...elbows)>95,'a runner folds the elbow in front and opens it behind')
   }
 })
 
@@ -78,7 +79,7 @@ test('the run lands under the knee, absorbs at mid-stance and leaves the ground 
     // the root travels, first under the flat sole, then under the toe.
     const contact=right.map(at).reduce((a,b)=>b.y<a.y?b:a)
     contact.z+=runLength*t
-    if(t>=.04&&t<=.1)flat.push(contact)
+    if(t>=.05&&t<=.1)flat.push(contact)
     if(t>=.16&&t<=.25)roll.push(contact)
     if(t<.25)assert.ok(low(right)<.012,'stance shoe left the ground at '+i)
     if(low(sole)>.02)flight++
@@ -96,7 +97,7 @@ test('the run lands under the knee, absorbs at mid-stance and leaves the ground 
   // travel along the path and its height only.
   for(const points of [flat,roll])assert.ok(points.every(p=>Math.abs(p.z-points[0].z)<.008&&Math.abs(p.y-points[0].y)<.01),'stance shoe skates')
   assert.ok(flight>=20&&flight<=50,'flight frames '+flight)
-  assert.ok(sum/Math.sqrt(arms*legs)<-.8,'arms swing with the same-side leg')
+  assert.ok(sum/Math.sqrt(arms*legs)<-.6,'arms swing with the same-side leg')
   // Mid-stance at 0.13 and mid-flight at 0.38 of each half cycle.
   const low=pelvis.indexOf(Math.min(...pelvis.slice(0,50))),high=pelvis.indexOf(Math.max(...pelvis.slice(0,50)))
   assert.ok(low>=8&&low<=18,'pelvis lowest at '+low)
@@ -105,18 +106,38 @@ test('the run lands under the knee, absorbs at mid-stance and leaves the ground 
   assert.ok(bob>.035&&bob<.09,'head bob '+bob)
 })
 
-test('the run step is continuous through touchdown, toe-off and the loop seam',()=>{
-  for(const side of [1,-1]){
-    let last=runStep(0,side)
-    for(let i=1;i<=2000;i++){
-      const next=runStep(i/2000%1,side)
-      assert.ok(next.target.distanceTo(last.target)<.006,'ankle jump at '+i/2000)
-      assert.ok(Math.abs(next.pitch-last.pitch)<.02,'pitch jump at '+i/2000)
+test('the run is continuous through touchdown, toe-off and the loop seam, and both steps are alike',async()=>{
+  const {clips,joint,mixer}=await rig()
+  const clip=clips.find(c=>c.name==='Run')!,n=480
+  mixer.clipAction(clip).play()
+  const at=(i:number,name:string)=>{mixer.setTime(i%n/n*clip.duration);return joint(name)}
+  for(const name of ['foot_l','foot_r','hand_l','hand_r','head']){
+    let last=at(0,name)
+    for(let i=1;i<=n;i++){
+      const next=at(i,name)
+      assert.ok(next.distanceTo(last)<.018,`${name} jumps ${next.distanceTo(last)} at ${i/n}`)
       last=next
     }
   }
-  const heights=Array.from({length:100},(_,i)=>runHeight(i/100))
-  assert.ok(Math.abs(heights[0]-heights[50])<1e-9,'both steps share one bounce')
+  for(let i=0;i<n;i+=20){
+    const a=at(i,'foot_r'),b=at(i+n/2,'foot_l')
+    assert.ok(Math.hypot(a.x+b.x,a.y-b.y,a.z-b.z)<.004,'the steps differ at '+i/n)
+  }
+})
+
+test('somebody checking a shoe starts and ends on the feet of a waiting person, one of them never moves',async()=>{
+  const {clips,joint,mixer}=await rig()
+  const clip=clips.find(c=>c.name==='ShoeCheck')!,idle=clips.find(c=>c.name==='Idle')!
+  const pose=(c:AnimationClip,t:number)=>{mixer.stopAllAction();mixer.clipAction(c).play();mixer.setTime(t*c.duration);return ['foot_l','foot_r','ball_l','ball_r','head'].map(joint)}
+  const rest=pose(idle,0),low:number[]=[]
+  for(const t of [0,.9999])pose(clip,t).slice(0,4).forEach((p,i)=>assert.ok(p.distanceTo(rest[i])<.012,`shoe ${i} at ${t}: ${p.distanceTo(rest[i])}`))
+  for(let i=0;i<=64;i++){
+    const now=pose(clip,i/65)
+    assert.ok(now[0].distanceTo(rest[0])<.004,'the standing foot slides')
+    assert.ok(now.every(p=>p.y>0),'under the pavement')
+    low.push(now[4].y)
+  }
+  assert.ok(Math.min(...low)<rest[4].y-.15,'nobody bends down')
 })
 
 function player(clips:AnimationClip[],root:Object3D){

@@ -62,3 +62,29 @@ test('works on both industrial plots keep their levels without apartment balconi
   }
   assert.equal(buildingStyle(buildings.find(b=>b.id===476061706)!).domesticBalconies,true)
 })
+
+test('surveyed hangars and works lose only domestic balconies, not a storey or a doorway profile',()=>{
+  const two=[154736088,163211836,375386793,385094733,385094746,385094767,385094862,385094929]
+  for(const id of [...two,155135030,409585731,440123018]){
+    const b=buildings.find(row=>row.id===id)!
+    const s=buildingStyle(b)
+    assert.equal(s.domesticBalconies,false,String(id))
+    assert.equal(s.levels,two.includes(id)?2:3,String(id))
+    assert.equal(s.small,false,String(id))
+    assert.equal(buildingStyle({...b,type:'apartments'}).domesticBalconies,true,String(id))
+  }
+  // The same map tags on an unsurveyed outline are insufficient.
+  for(const id of [1389242894,143232583,353906742]){
+    assert.equal(buildingStyle(buildings.find(row=>row.id===id)!).domesticBalconies,true,String(id))
+  }
+})
+
+test('surveyed public offices and fire stations exclude apartment balconies only on unclassified footprints',()=>{
+  for(const id of [49037905,119031369,154736090,154998941,167623488,172933636,
+    195056850,273089594,300567275,300571827,428167450,429945644]){
+    const b=buildings.find(row=>row.id===id)!
+    assert.equal(buildingStyle(b).domesticBalconies,false,String(id))
+    assert.equal(buildingStyle({...b,type:'apartments'}).domesticBalconies,true,String(id))
+  }
+  assert.equal(buildingStyle(buildings.find(row=>row.id===300623072)!).domesticBalconies,true)
+})

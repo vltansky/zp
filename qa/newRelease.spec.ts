@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {newEntries,noticeCooldownMs,releaseScript,replaced,shouldNotifyRoutine,shouldSilentReload,silentReloadMs} from '../src/newRelease.ts'
+import {newEntries,noticeCooldownMs,releaseScript,replaced,shouldNotifyRoutine,shouldSilentReload,silentReloadMs,unseenBuildIds} from '../src/newRelease.ts'
 import {DistrictPacks} from '../src/districtPacks.ts'
 import type {World} from '../src/geography.ts'
 
@@ -38,6 +38,12 @@ test('frequent deploys batch routine notifications and silently reload only afte
   assert.equal(shouldSilentReload(silentReloadMs,false,false),true)
   assert.equal(shouldSilentReload(silentReloadMs,true,false),false,'never reloads over an open dialog')
   assert.equal(shouldSilentReload(silentReloadMs,false,true),false,'urgent state stays explicit')
+})
+
+test('unseenBuildIds skips first visits and diffs returning visits against stored IDs',()=>{
+  assert.deepEqual(unseenBuildIds(['aaa11111','bbb22222'],null),[],'first visit shows no recap')
+  assert.deepEqual(unseenBuildIds(['aaa11111','bbb22222','ccc33333'],['aaa11111','bbb22222']),['ccc33333'])
+  assert.deepEqual(unseenBuildIds(['aaa11111'],['aaa11111']),[])
 })
 
 test('a district file missing from the site is reported, a busy site is not',async t=>{

@@ -141,13 +141,21 @@ const smoothTaps=`vec2 at = shadowCoord.xy * shadowMapSize + 0.5;
           low.y * ( low.x * texture( shadowMap, vec3( tap.xy, shadowCoord.z ) ) + high.x * texture( shadowMap, vec3( tap.zy, shadowCoord.z ) ) ) +
           high.y * ( low.x * texture( shadowMap, vec3( tap.xw, shadowCoord.z ) ) + high.x * texture( shadowMap, vec3( tap.zw, shadowCoord.z ) ) )
         ) * 0.0625;`
-function smoothShadows(){
+// On mobile GPUs (iOS/Mali/Adreno), 2 opposing rotated hardware-PCF taps keep
+// smooth bilinear shadow edges with zero noise while halving shadow texture fetches.
+const mobileTaps=`vec2 o = vec2( 0.749, 0.36 ) * texelSize;
+        shadow = (
+          texture( shadowMap, vec3( shadowCoord.xy + o, shadowCoord.z ) ) +
+          texture( shadowMap, vec3( shadowCoord.xy - o, shadowCoord.z ) )
+        ) * 0.5;`
+export const shadowTaps=(mobile:boolean)=>mobile?mobileTaps:smoothTaps
+function smoothShadows(mobile:boolean){
   const chunk=T.ShaderChunk.shadowmap_pars_fragment
-  T.ShaderChunk.shadowmap_pars_fragment=chunk.replace(noisyTaps,smoothTaps)
+  T.ShaderChunk.shadowmap_pars_fragment=chunk.replace(noisyTaps,shadowTaps(mobile))
 }
 
 export function sunCascade(scene:T.Scene,mobile=device.mobile){
-  smoothShadows()
+  smoothShadows(mobile)
   const chunk=T.ShaderChunk.lights_fragment_begin
   const supported=chunk.includes(anchor)
   if(supported&&!chunk.includes(blend)){

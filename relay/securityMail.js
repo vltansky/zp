@@ -6,7 +6,7 @@ async function send(env,text){
   // User input stays entirely in the plain text MIME body.
   const body=btoa(String.fromCharCode(...new TextEncoder().encode(text)))
   const raw=[
-    'From: GTA ZP <'+from+'>','To: '+to,'Subject: GTA ZP security report',
+    'From: Misto UA <'+from+'>','To: '+to,'Subject: Misto UA security report',
     'MIME-Version: 1.0','Content-Type: text/plain; charset=UTF-8',
     'Content-Transfer-Encoding: base64','',...body.match(/.{1,76}/g),''
   ].join('\r\n')

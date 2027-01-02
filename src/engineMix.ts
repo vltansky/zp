@@ -1,3 +1,4 @@
+import type {RainDrive} from './rainDrive.ts'
 import {clamp} from './planar.ts'
 import type {Impact,Scrape} from './impact.ts'
 
@@ -13,7 +14,7 @@ export type EngineInput={
   desktop?:boolean;downshift?:boolean;side?:number
   model?:number;surface?:string;wet?:boolean;joints?:number;wheelImpact?:number;wetness?:number
   grade?:number;acceleration?:number;steer?:number;braking?:boolean;handbrake?:boolean
-  iron?:boolean;distance?:number;wheelbase?:number;pose?:{x:number;z:number;y:number}
+  iron?:boolean;distance?:number;wheelbase?:number;pose?:{x:number;z:number;y:number;roadContact?:{rain:RainDrive}}
   impact?:Impact; scrape?:Scrape
 }
 

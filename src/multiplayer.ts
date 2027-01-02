@@ -1,3 +1,8 @@
+import {verifyJoin} from './verifyJoin.ts'
+import {tuningOf} from './carTuning.ts'
+import {carIndex} from './carChoice.ts'
+import {meetups} from './meetups.ts'
+import type {MeetupList,MeetupNo,MeetupRequest} from './meetupWire.ts'
 import {voiceChat} from './voiceChat.ts'
 import {countdown,launchStand,type Fireworks} from './newYear/showPlan.ts'
 import {tr} from './i18n.ts'
@@ -11,21 +16,23 @@ import {telemetry} from './telemetry.ts'
 import type {Controls} from './control.ts'
 import {Vector3} from 'three'
 import {cityChat} from './cityChat.ts'
-import {blockedChat,sharesContact} from './chatFilter.ts'
+import {blockedMessage,sharesContact} from './chatFilter.ts'
 import {cabin} from './cabinMode.ts'
 import {ridePlay} from './ridePlay.ts'
 import {fillSeats} from './driverSeat.ts'
+import {peerCollision} from './peerCollision.ts'
 import {overlappingCars} from './driveGhost.ts'
-import {awayPlace,carFields,code,honoured,hullFields,readRide,seatFields,sentModel,type Rider} from './sharedRide.ts'
+import {awayPlace,carFields,code,honoured,hullFields,readRide,seatFields,type Rider} from './sharedRide.ts'
+import {wireModel} from './streetRide.ts'
 import {cityActors} from './cityActors.ts'
 import {coatOf} from './carCoat.ts'
 import {cityNumber,closeReason,configuredCity,endpoint,revision,type Act,type ChatViewWire,type Npc,type Pose} from './cityWire.ts'
-import {companyReach,posePeriod,sendBudget} from './sendBudget.ts'
+import {companyReach,posePeriod,sendBudget,stillPeriod} from './sendBudget.ts'
 import {goMeter,linkLag} from './peerDrive.ts'
 import {citySeat} from './citySeat.ts'
 import {holdTime} from './heldPeers.ts'
 import {heartbeat} from './heartbeat.ts'
-import {hostPace} from './hostPace.ts'
+import {canLead,hostPace} from './hostPace.ts'
 import {moderation} from './moderation.ts'
 import {askCities} from './cityList.ts'
 import {arrival,cityServers} from './cityServers.ts'
@@ -41,13 +48,17 @@ import {sharedSpawn,spawnSlot,spawnSlots} from './spawnSlots.ts'
 import {playsSolo} from './spawnStreets.ts'
 import {cafeSeats,wireSeats,seatAtPose} from './cafeSeats.ts'
 import {clink} from './clink.ts'
+import {modeOf,openModes,type Ask,type ModeId} from './modes/list.ts'
+import {isMode,type BaseTick,type Status} from './modes/wire.ts'
+import {isRally,type Act as RallyAct,type Kind as RallyKind,type Rally,type RallyEvent} from './rally/plan.ts'
 import {sound} from './radio.ts'
 
 type Peer={name:string,pose?:Pose,role?:Role,score?:Score}
 type Event=
-  |Strike|Repair|Fireworks
+  |Strike|Repair|Fireworks|RallyEvent|Status|BaseTick
   |{type:'fireworks-wait',until:number}
-  |{type:'welcome',voiceV2?:boolean,voice?:boolean,city?:number,cities?:true,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,badges?:true,scores?:true,styles?:true,moderation?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks}
+  |{type:'welcome',voiceV2?:boolean,voice?:boolean,city?:number,cities?:true,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,meetups?:true,badges?:true,scores?:true,styles?:true,moderation?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks,rally?:true,rallyNow?:number,rallyState?:Rally,release?:string}&Partial<Record<ModeId,Status>>
+  |{type:'release',script:string}
   |{type:'chat',name:string,text:string,id:number,reportId?:string}
   |{type:'chat-erase',reportId?:string,items:{name:string,text:string}[],names?:string[]}
   |{type:'join'|'leave',name:string}
@@ -56,6 +67,7 @@ type Event=
   |{type:'moderated',name:string,act:Act,ok:boolean}
   |{type:'muted'}
   |{type:'host',name?:string}
+  |MeetupList|MeetupNo
   |{type:'reject',id:number,reason?:'moderation'|'muted'}
   |Pose&{name:string}
   // The public relay batches nearby poses once per tick.
@@ -71,6 +83,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   const actors=cityActors(...args),cars=args[2]??[],me=new Vector3()
   const seats=ui.player.world?wireSeats(cafeSeats(ui.player.world)):[]
   actors.seating(seats)
+  // A hidden page draws nobody, so nothing leaps there.
+  actors.onLeap(placed=>{if(!document.hidden)telemetry?.lag.leap(placed)})
   if(ui.player.world)actors.setRoad((x,z,y)=>ui.player.world.ground(x,z,y,true))
   const carousels=new Carousels()
   ui.spinCarousel=name=>carousels.push(name)
@@ -101,8 +115,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   // Whether this relay checks badges, the pass it has from us, and whether it lets admins act.
   let badges=false,passed='',moderated=false
   // Whether this relay shares scores, the last one sent and when to look again.
-  let styled=false,scored=false,told='',tellAt=0
-  let roomId:string|undefined,fireworks=false
+  let lastTuning=0,styled=false,scored=false,told='',tellAt=0
+  let roomId:string|undefined,fireworks=false,rally=false,modes=new Set<ModeId>()
   let fastRetryAt=0
   let socket:WebSocket|undefined,self='',retry=0,attempt=0,ack=0,request=0,waiting=0
   let budget=sendBudget()
@@ -123,6 +137,14 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   p0.peerOverlap=()=>{
     for(const peer of bodies.values())if(overlappingCars(p0,peer))return true
     return false
+  }
+  const solids=p0.peers=peerCollision(p0,what=>telemetry?.used('peer-crash',what))
+  // Cars that can be met soon. Ghosts, whoever is away and the car this player
+  // rides in stay open to drive through.
+  function* solidCars(now:number){
+    for(const [name,b] of bodies)
+      if(b.model>=0&&!b.ride&&!b.ghost&&!b.away&&name!==rides.driver&&Math.abs(b.x-p0.x)<80&&Math.abs(b.z-p0.z)<80&&!actors.stale(name,now))
+        yield [name,b.model] as const
   }
   const damage=ui.player.damage
   if(damage){
@@ -243,6 +265,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     chat.status(view,chatOnline)
     chat.system(chatOnline?'connected':link==='connecting'||link==='reconnecting'?'paused':'ended')
     chat.admin(link==='online'&&moderated&&roles.get(self)==='admin')
+    if(link!=='online')globalThis.dispatchEvent?.(new CustomEvent('zp-release-relay',{detail:{online:false}}))
   }
   function post(ws:WebSocket,raw:string){
     if(raw!=='ping'){
@@ -270,7 +293,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }catch{return {}}
   }
   function send(text:string,retryDraft:boolean){
-    if(blockedChat(text))return chat.finish(moderationNotice())
+    if(blockedMessage(text))return chat.finish(moderationNotice())
     if(sharesContact(text))return chat.finish(tr('Посилання й номери телефонів у чаті не надсилаються'))
     if(tabs){
       if(!tabs.chat(++request,text))return chat.finish(tr('Немає інших вкладок'))
@@ -323,6 +346,17 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     return true
   })
   const servers=address?cityServers(address,()=>ui.city,move):undefined
+  // Player meetups («Збори»): only a relay that announced them gets meetup messages.
+  let meetupRelay=false
+  const board=meetups(ui,{
+    send(event:MeetupRequest){
+      if(!meetupRelay||!socket||socket.readyState!==WebSocket.OPEN)return false
+      post(socket,JSON.stringify(event))
+      return true
+    },
+    admin:()=>moderated&&roles.get(self)==='admin',
+    display
+  })
   // Everyone else changes, the player stays where they are.
   function move(city:number){
     // The list can still be open while a lost connection waits for its next try.
@@ -456,7 +490,10 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }else for(const game of games())game?.clear()
     actors.welcome(performance.now(),same,stay,driver)
   }
+  let verification:AbortController|undefined
   function stop(next:Link,reconnecting=false){
+    verification?.abort()
+    verification=undefined
     voice.connect()
     if(!reconnecting||!gap)clearCity()
     clearTimeout(retry)
@@ -472,7 +509,10 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     old?.close()
     tabs?.close()
     tabs=undefined
-    fireworks=false
+    fireworks=rally=false
+    ui.rally?.gone(reconnecting)
+    modes=new Set()
+    ui.onModes?.(hub=>hub.gone(reconnecting))
     stream=false
     lag.reset()
     self=previous=''
@@ -491,6 +531,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     ui.city=undefined
     servers?.show()
     bodies.clear()
+    solids.clear()
     telemetry?.lag.reset()
     hosts.clear()
     hosting=managed=reports=false
@@ -516,6 +557,11 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   }
   const left:Parameters<NonNullable<Controls['player']['craft']>['park']>[0][]=[]
   function receive(event:Event){
+    if(event.type==='release'&&typeof event.script==='string')return void globalThis.dispatchEvent?.(new CustomEvent('zp-release',{detail:{script:event.script,relay:true}}))
+    if(event.type==='meetups')return board.receive(event)
+    if(event.type==='meetup-no')return board.refused(event)
+    if(isRally(event))return ui.rally?.receive(event)
+    if(isMode(event))return ui.onModes?.(hub=>hub.receive(event))
     if(event.type==='fireworks')return ui.onFireworks?.(event,event.name===self,!!tabs)
     if(event.type==='fireworks-wait')return ui.onFireworksWait?.(event.until)
     if(event.type==='strike')return void damage?.apply(event,event.work==='up')
@@ -543,6 +589,11 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       fireworks=event.fireworks===true
       if(typeof event.fireworksNow==='number')ui.onFireworksClock?.(event.fireworksNow)
       if(event.show)receive(event.show)
+      if(typeof event.release==='string')globalThis.dispatchEvent?.(new CustomEvent('zp-release',{detail:{script:event.release,relay:true}}))
+      rally=event.rally===true
+      ui.rally?.welcome(rally,event.rallyNow,event.rallyState)
+      modes=new Set(openModes.filter(id=>event[id]))
+      ui.onModes?.(hub=>hub.welcome(event))
       attempt=0
       roster(peers,event,self)
       badges=event.badges===true
@@ -551,6 +602,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       roles.clear()
       styled=event.styles===true
       scored=event.scores===true
+      board.support(meetupRelay=event.meetups===true)
       told='';tellAt=0
       scores.clear()
       for(const peer of event.roster)if(peer.score)scores.set(peer.name,peer.score)
@@ -603,6 +655,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(socket)show()
     }else if(event.type==='leave'){
       roster(peers,event,self)
+      // The car this player rides in stays with them.
+      const riding=rides.driver===event.name
       moor(event.name)
       if(offered?.from===event.name)offered=undefined
       carousels.leave(event.name)
@@ -616,7 +670,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(crowd.host===event.name)telemetry?.lag.leave()
       crowd.forget(event.name)
       chat.clearLine(event.name)
-      actors.leave(event.name)
+      // Most are back in a moment. Nobody collides with the picture meanwhile.
+      if(riding)actors.leave(event.name)
+      else actors.part(event.name)
       if(socket)show()
     }else if(event.type==='poses'){
       for(const pose of event.list)receive(pose)
@@ -659,7 +715,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       chat.erase(items,names,event.reportId)
     }
     else if(event.type==='chat'||event.type==='reject'){
-      if(event.type==='chat'&&(blockedChat(event.text)||sharesContact(event.text)))return
+      if(event.type==='chat'&&(blockedMessage(event.text)||sharesContact(event.text)))return
       if(pendingPin&&event.id===pendingPin&&(event.type==='reject'||event.name===self))finishPin(event.type==='chat')
       if(waiting&&event.id===waiting&&(event.type==='reject'||event.name===self)){
         // Only the matching relay echo confirms a draft. A retry reuses its
@@ -685,7 +741,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       }
     }
   }
-  function connect(){
+  function connect(ticket?:string){
     // Every way in ends here. The recovery note closes the title, and that must
     // not seat a page that can no longer draw or drive.
     if(ui.pictureLost?.())return stop('solo')
@@ -710,14 +766,19 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }
     const url=new URL(address)
     url.searchParams.set('v',revision)
+    url.searchParams.set('finishes','2')
     url.searchParams.set('damage','2')
     url.searchParams.set('fireworks','1')
+    url.searchParams.set('rally','1')
+    for(const id of openModes)url.searchParams.set(id,'1')
     url.searchParams.set('stream','1')
     url.searchParams.set('host','1')
     url.searchParams.set('voice','2')
+    url.searchParams.set('heard','1')
     if(wanted)url.searchParams.set('city',String(wanted))
     const key=seat.key
     if(key)url.searchParams.set('resume',key)
+    if(ticket)url.searchParams.set('ticket',ticket)
     const ws=socket=new WebSocket(url)
     ws.binaryType='arraybuffer'
     budget=sendBudget()
@@ -732,13 +793,25 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         return
       }
       const event:Event=JSON.parse(e.data)
-      if(voice.signal(event.type))return
+      if(voice.signal(event.type,'count' in event?Number(event.count):0))return
       // Compare before receive replaces the room. Only the change flag leaves this tab.
       if(event.type==='welcome')telemetry?.connection.welcome(performance.now(),
         roomId&&event.roomId?roomId!==event.roomId:undefined)
       receive(event)
     }
-    ws.onclose=e=>lost(ws,e.code,closeReason(e.code,e.reason))
+    ws.onclose=e=>{
+      if(e.code!==4006)return lost(ws,e.code,closeReason(e.code,e.reason))
+      if(socket!==ws)return
+      stop('connecting',true)
+      // Retry once with a fresh, short-lived ticket. Never loop on a failed challenge.
+      if(ticket)return stop('solo')
+      const check=verification=new AbortController()
+      void verifyJoin(address,check.signal).then(pass=>{
+        if(check.signal.aborted)return
+        if(pass)connect(pass)
+        else stop('solo')
+      })
+    }
   }
   function lost(ws:WebSocket,code:number,reason:string){
     if(socket!==ws)return
@@ -776,6 +849,15 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     if(link==='reconnecting')scheduleRetry(50+Math.random()*200)
   }
   document.addEventListener('visibilitychange',availability)
+  // A hidden page draws nothing, so its street stops for everybody around. Say
+  // so at once instead of letting the relay wait until the traffic falls silent.
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden||!managed||!latest?.host||!socket||!ready(performance.now()))return
+    latest={...latest,host:undefined,go:undefined}
+    post(socket,JSON.stringify({type:'pose',...latest,seq:++seq,jump:false,sent:Math.round(performance.now())}))
+    // The first picture after the return offers to lead again.
+    previous=''
+  })
   // The relay binds a verified badge to the connection. Rejoin without
   // it when the last paid second is spent, keeping the current city.
   // An edit must reach the next relay batch, even in a short visit.
@@ -835,6 +917,18 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       }
       return false
     },
+    // An older relay drops a client for a message it does not know, so ask only after its welcome allowed it.
+    rally(kind:RallyKind,act:RallyAct){
+      if(!socket||!rally||!ready(performance.now()))return false
+      post(socket,JSON.stringify({type:'rally-request',kind,act}))
+      return true
+    },
+    mode(message:Ask){
+      if(!socket||!modes.has(modeOf(message.type)!.id)||socket.readyState!==WebSocket.OPEN||socket.bufferedAmount>4096)return false
+      // Not counted among the poses: the relay gives the stick a budget of its own.
+      socket.send(JSON.stringify(message))
+      return true
+    },
     group:actors.group,
     swimmers:actors.swimmers,
     arrived:actors.arrived,
@@ -858,10 +952,14 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         passed=own.badge
         post(socket,JSON.stringify({type:'badge',badge:own.badge}))
       }
+      const car=ui.player
+      const tuning=car.borrowed&&!car.borrowed.selected?0:tuningOf(carIndex(car))
+      // Changing car must clear the previous finish on the next score batch.
+      if(tuning!==lastTuning){lastTuning=tuning;tellAt=0}
       // Others see minutes, so once a minute is enough.
       if(scored&&now>=tellAt&&socket&&ready(performance.now())){
         tellAt=now+60000
-        const raw=JSON.stringify({type:'score',score:ownScore(styled)})
+        const raw=JSON.stringify({type:'score',score:ownScore(styled,tuning)})
         if(raw!==told)post(socket,raw)
         told=raw
       }
@@ -886,8 +984,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         const seat=rides.seat,called=delivery(now),hull=seat?undefined:p.craft?.hull??called?.hull
         const at=called??(seat||hull?p:p.craft?.presence??p)
         const gone=idle?.still
-        const canHost=managed&&pace.fit(now)&&ui.traffic&&trafficReady&&!ui.paused&&!p.craft?.flying&&!seat
-        const state={...(canHost?{host:true as const}:{}),...(ui.nick&&(tabs||chatOn)?{nick:ui.nick}:{}),x:gone?awayPlace(at.x):at.x,z:gone?awayPlace(at.z):at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),...carFields(p.drive&&!seat?sentModel(p.model,p.borrowed?.model):-1,at.y,p.drive&&!seat?coatOf(p):0),
+        const canHost=managed&&canLead({fit:pace.fit(now),hidden:document.hidden,traffic:!!ui.traffic,ready:trafficReady,following:crowd.following,leading:hosting,paused:!!ui.paused,flying:!!p.craft?.flying,riding:!!seat})
+        const state={...(canHost?{host:true as const}:{}),...(ui.nick&&(tabs||chatOn)?{nick:ui.nick}:{}),x:gone?awayPlace(at.x):at.x,z:gone?awayPlace(at.z):at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),...carFields(p.drive&&!seat?wireModel(p.model,p.borrowed):-1,at.y,p.drive&&!seat?coatOf(p):0),
           ...(p.drive&&!seat?{braking:p.braking,steer:Math.round(p.steer*1000)/1000,...(go?{go}:{}),...(p.skid>.05?{skid:Math.min(1,Math.round(p.skid*100)/100)}:{})}:{}),
           ...(p.ghost&&!seat?{ghost:true as const}:{}),
           ...(seat?seatFields({code:code(seat.name),place:seat.place}):hull?hullFields(hull):{}),
@@ -897,7 +995,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         // Resend a stationary pose occasionally in case the last sample was rate limited.
         // One repeat after stopping lets receivers zero their extrapolated velocity.
         still=key===previous?still+1:0
-        if(jump||still<2||now-last>5000){
+        if(jump||still<2||now-last>stillPeriod){
           // Position came from the frame clock. Variable CPU work before send
           // must not change the speed and yaw rate inferred on another screen.
           const pose:Pose={type:'pose',...state,...(go&&!tabs&&lag.ms?{lag:lag.ms}:{}),seq:++seq,jump,sent:Math.round(now)}
@@ -932,6 +1030,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(motion&&socket)post(socket,motion)
       const {craft}=p
       const near=shown?draw(dt,now,visible):0
+      solids.frame(shown?solidCars(now):[],name=>actors.solid(name,now),dt,ui.paused)
       telemetry?.crowd(near,bodies.size,actors.drawn())
       const places=rides.places
       // From inside, a passenger must not see their own head.

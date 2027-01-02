@@ -1,3 +1,6 @@
+import {markOldTown} from './oldTown.ts'
+import {markTradeHalls} from './tradeHall.ts'
+import {markSilicateBrick} from './silicateBrick.ts'
 import {withTitan} from './places/scenery/titan.ts'
 import {peremohyGrade} from './places/terrain/peremohyApron.ts'
 import {victoryBanks,withVictoryStream} from './places/terrain/victoryStream.ts'
@@ -8,6 +11,7 @@ import {lotBlocked} from './lotFence.ts'
 import {climbs,type Climb} from './fenceClimb.ts'
 import {barrierHeight} from './barrierStyle.ts'
 import {withLine8} from './places/traffic/tram8.ts'
+import {withoutWires} from './places/traffic/unwired.ts'
 import {expandEnvelopes} from './districtBuildings.ts'
 import {withSerednia} from './places/terrain/serednia.ts'
 import {seatVelycharaDeck,velycharaBanks} from './places/terrain/velychara.ts'
@@ -53,6 +57,7 @@ import {withNorthernTram} from './places/scenery/northernTramPlan.ts'
 import {withServiceLyceum} from './places/scenery/serviceLyceumPlan.ts'
 import {withMetallurgyLyceum} from './places/scenery/metallurgyPlan.ts'
 import {withRefractoryWorks} from './places/scenery/refractoryPlan.ts'
+import {withPidporozhniankaStops} from './places/traffic/bus34.ts'
 import {withGlassOffice} from './places/scenery/glassPlan.ts'
 import {withFerroalloys} from './places/scenery/ferroPlan.ts'
 import {withCulturalRoofs} from './places/scenery/culturalRoofs.ts'
@@ -134,7 +139,7 @@ import {casterMargin} from './groundShade.ts'
 import {riverGranite} from './riverGranite.ts'
 import {talus,type Boulder} from './talus.ts'
 import {riverGrade} from './riverGrade.ts'
-import {shoreline} from './shoreline.ts'
+import {shoreline,waterPages} from './shoreline.ts'
 import {planDoors,type Door,type DoorPlan} from './doorPlan.ts'
 import {osnovaAreas,osnovaId} from './edu/osnovaPlan.ts'
 import {courtRoads} from './islandCourt.ts'
@@ -175,6 +180,8 @@ import type {Interior} from './places/place.ts'
 import {entrances} from './entrances.ts'
 import {planCampuses,publishCampus,institutions,bespoke,type CampusPlan,type Institution} from './institutionPlan.ts'
 import {profiles} from './profiles.ts'
+import {scenes} from './places/towns/scene.ts'
+import {withTownSquares} from './places/towns/squares.ts'
 import type {Area,Building,City,Elevation,Item,Point,Road} from './types.ts'
 import {size,key} from './grid.ts'
 export {size,key}
@@ -311,8 +318,9 @@ export class World {
     return {world,wired,rail:world.railApproaches,...capture}
   }
   static *prepare(city:City,changes?:SurveyIndex['tracks'],surveyOnly=false){
+    if(city.town)return yield* World.prepareTown(city,surveyOnly)
     yield* expandEnvelopes(city)
-    city=withLine8(city)
+    city=withoutWires(withLine8(city))
     const index=city.surveyIndex
     if(city.buildings.some(b=>b.id===164372305)&&!city.roads.some(r=>r.id===courtDrive.id)){
       city={...city,places:city.places.map(destination),buildings:city.buildings.map(alignNeighbour),roads:[...city.roads.map(schoolAlignment),courtDrive]}
@@ -340,6 +348,7 @@ export class World {
     city=withServiceLyceum(city)
     city=withMetallurgyLyceum(city)
     city=withRefractoryWorks(city)
+    city=withPidporozhniankaStops(city)
     city=withGlassOffice(city)
     city=withFerroalloys(city)
     city=withCulturalRoofs(city)
@@ -423,6 +432,27 @@ export class World {
     yield
     const campus=yield* planCampuses(city,id=>bespoke.has(id)||profiles.has(id)||ways.has(id),surveyOnly)
     return {city,buildings,forecourts,campus}
+  }
+  // Another town takes the general rules only. Every correction in prepare()
+  // belongs to one address in Запоріжжя, and some add objects unconditionally.
+  private static *prepareTown(city:City,surveyOnly:boolean){
+    yield* expandEnvelopes(city)
+    city=withIslandBanks(withLanes(withFuelRoofs(withoutWires(city))))
+    const buildings=resolvedOutlines(city.buildings)
+    yield
+    const roads=yield* spreadTracks(city.roads,shelterOutlines(city.details))
+    roundArterials(roads,city)
+    // Towns have no lamp survey. A wide two-way street was lit from both kerbs.
+    for(const [i,r] of roads.entries())if(r.w>=8&&!r.oneway&&isDrive(r)&&r.type!=='service')roads[i]={...r,bothLit:true}
+    city=withTownSquares({...city,buildings,roads})
+    const ways=new Set(city.places.map(p=>p.way))
+    const exempt=(id:number)=>bespoke.has(id)||profiles.has(id)||ways.has(id)
+    markOldTown(city,buildings,exempt)
+    markTradeHalls(city,buildings,exempt)
+    markSilicateBrick(buildings)
+    yield
+    const campus=yield* planCampuses(city,exempt,surveyOnly)
+    return {city,buildings,forecourts:[] as ReturnType<typeof avenueForecourts>,campus}
   }
   // The audit needs the same campus decisions and tenant matches as play.
   // Keep the partial spatial index private: it has no terrain or collision plan.
@@ -542,6 +572,8 @@ export class World {
     }
     yield
     for(const forecourt of forecourts)indexDetail(forecourt.detail)
+    // Collision only: the scene draws itself, so these never become kiosks.
+    for(const scene of scenes)for(const d of scene.solids??[])visit(d.p,c=>c.solids.push(d),Math.hypot(d.size!.width,d.size!.depth)/2+4)
     for(const item of city.details??[])for(const d of spans(item))indexDetail(d)
     for(const item of this.campus.fences)for(const d of spans(item))indexDetail(d)
     for(let ai=0;ai<city.areas.length;ai++){
@@ -550,7 +582,9 @@ export class World {
       const water=a.type==='water'?shoreline(a):undefined
       if(water)this.basins.set(water,a)
       if(water)waterRings.set(a,water)
+      const reached=water&&waterPages(a,water,size)
       visit(a.p,c=>{
+        if(reached&&!reached(c.i,c.j))return
         c.areas.push(a)
         if(water)c.water.push(water)
       })
@@ -1158,11 +1192,15 @@ export class World {
   // under a raised deck stays open. Camera rays pass it as cameraY.
   // Estimated yard fences stop bodies. A surveyed crown may hang over one.
   // With `climb`, fences a walker can get over do not count as walls.
-  wall(x:number,z:number,radius:number,cameraY?:number,actor=false,level=cameraY,fences=true,climb?:Climb) {
+  wall(x:number,z:number,radius:number,cameraY?:number,actor=false,level=cameraY,fences=true,climb?:Climb,lazyY?:number,lazyDrive=false) {
     const cityBounds=this.city.bounds
     if(x<cityBounds[0]+1||x>cityBounds[2]-1||z<cityBounds[1]+1||z>cityBounds[3]-1)return true
     if(planterBlocked(x,z,radius)||metalYardBlocked(x,z,radius))return true
-    if((actor||cameraY!==undefined)&&lockBlocked(x,z,radius)&&!this.onDeckOver(x,z,level))return true
+    let lvl=level
+    if((actor||cameraY!==undefined)&&lockBlocked(x,z,radius)){
+      if(lvl===undefined&&lazyY!==undefined)lvl=this.ground(x,z,lazyY,lazyDrive)
+      if(!this.onDeckOver(x,z,lvl))return true
+    }
     if(actor||cameraY!==undefined){
       const bed=collegePlanterAt(x,z,radius)
       if(bed&&(cameraY===undefined||cameraY<this.height(bed.p[0],bed.p[1])+bed.height))return true
@@ -1172,8 +1210,8 @@ export class World {
     const cell=this.near(x,z)
     // Only moving bodies and camera rays use deck rails. Ground placement
     // buffers for trees and scenery can safely overlap an elevated shoulder.
-    if(cell.railEdges&&level!==undefined&&railBlocked(this,cell.railEdges,x,z,radius,level,actor))return true
-    if((actor||cameraY!==undefined)&&cell.guardEdges&&guardBlocked(this,cell.guardEdges,x,z,radius,level))return true
+    if(cell.railEdges&&(lvl!==undefined||lazyY!==undefined)&&railBlocked(this,cell.railEdges,x,z,radius,lvl,actor,lazyY,lazyDrive))return true
+    if((actor||cameraY!==undefined)&&cell.guardEdges&&guardBlocked(this,cell.guardEdges,x,z,radius,lvl,lazyY,lazyDrive))return true
     const boulders=cell.boulders
     if(boulders)for(let i=0;i<boulders.length;i++){
       const s=boulders[i],dx=s.x-x,dz=s.z-z,lim=s.r*.76+radius
@@ -1264,7 +1302,8 @@ export class World {
         // Outside the grown footprint bounds neither the polygon nor an edge can hit.
         if(x<boxes[k]-radius||z<boxes[k+1]-radius||x>boxes[k+2]+radius||z>boxes[k+3]+radius)continue
         if((flag&16)&&(actor||cameraY!==undefined)){
-          const blocked=this.rooms.get(walls[n])?.blocked(x,z,radius,level)
+          if(lvl===undefined&&lazyY!==undefined)lvl=this.ground(x,z,lazyY,lazyDrive)
+          const blocked=this.rooms.get(walls[n])?.blocked(x,z,radius,lvl)
           if(blocked!==undefined){
             if(blocked)return true
             continue

@@ -48,7 +48,7 @@ test('audit handoff is local, single-use and counted once even with duplicate pa
   const dir=mkdtempSync(join(tmpdir(),'place-handoff-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
   writeFileSync(join(dir,'task.json'),JSON.stringify({root:process.cwd(),start:Date.now(),audit:true,kind:'custom',target:'12'}))
-  const run=(...args:string[])=>execFileSync(process.execPath,['qa/place.mjs',...args],{encoding:'utf8',stdio:'pipe'})
+  const run=(...args:string[])=>execFileSync(process.execPath,['qa/place.mjs',...args],{encoding:'utf8',stdio:'pipe',env:{...process.env,ZP_PLACE_BENCH_DIR:join(dir,'bench')}})
   assert.throws(()=>run('verify','--dir',dir),/Audit only/)
   const finish=['finish','--dir',dir,'--result','unresolved','--note','trees']
   run(...finish)

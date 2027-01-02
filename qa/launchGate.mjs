@@ -14,7 +14,7 @@ const [url,dir]=args.filter(a=>!a.startsWith('--'))
 const server=await serverFor(url,'preview')
 const heavy=/\.(bin|glb|mp3|png|jpg)$|\/(main|firstDrive|sobornyiTrees)-[^/]*\.js$|\.webp$/
 // The poster and the touch icon belong to the embedded flight.
-const light=/april-menu|arrival|zaporizhzhia-arms|\/lobby\//
+const light=/april-menu|arrival|misto-ua-icon|\/lobby\//
 const early=/\/city-[^/]*\.bin$|\/main-[^/]*\.js$/
 const idle=measure?20000:4000
 

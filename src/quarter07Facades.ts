@@ -1,10 +1,11 @@
 import {floorAboveStairToe,riser,tread} from './entrances.ts'
 import type {Face,Vertex} from './masonry.ts'
-import {fanatska14aRail,fanatska14aStair as officeStair,glinkaServiceFlight as flight,
+import {fanatska14a,fanatska14aRail,fanatska14aStair as officeStair,glinkaServiceFlight as flight,
   glinkaServiceLanding as landing,glinkaServiceRoom} from './quarter07.ts'
-import type {Elevation} from './types.ts'
+import type {Elevation,Point} from './types.ts'
 
-export function fanatska14aPorch(f:Face,y:number,bottom:number,rise:number,grade:Elevation,lod:number){
+export function fanatska14aPorch(f:Face,{id,p,a,end}:{id:number;p:readonly Point[];a:Point;end:Point},y:number,bottom:number,rise:number,grade:Elevation,lod:number){
+  if(id!==fanatska14a||a!==p[officeStair.edge+1]||end!==p[officeStair.edge])return
   const x=f.length*officeStair.center
   const floor=floorAboveStairToe(f.x+x*f.u,f.z+x*f.v,f.u,f.v,grade,officeStair)
   f.panel(f.length/2,bottom,f.length,y+rise+.02-bottom,.021,0x99938b)

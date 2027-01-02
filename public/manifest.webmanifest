@@ -7,8 +7,8 @@
     {"src":"zp-512.png","sizes":"512x512","type":"image/png"},
     {"src":"zp-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
   ],
-  "name": "Запоріжжя",
-  "short_name": "Запоріжжя",
+  "name": "Misto UA",
+  "short_name": "Misto UA",
   "lang": "uk",
   "start_url": "./",
   "scope": "./",

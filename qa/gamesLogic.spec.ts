@@ -11,6 +11,8 @@ import {gameHost} from '../src/games/host.ts'
 import {createDesk} from '../src/games/index.ts'
 import {pursuits} from '../src/games/chase.ts'
 import {Drive,shifts as runs} from '../src/games/shift.ts'
+import {FreeShift,circle,fare,moods,seats} from '../src/games/freeShift.ts'
+import {shiftMeter} from '../src/games/shiftSteps.ts'
 import {yards} from '../src/games/valet.ts'
 import type {Game,Kind,Result} from '../src/games/types.ts'
 import {cranePilot,kioskPilot} from './gamePilots.ts'
@@ -212,14 +214,18 @@ test('stars open the next level of the same kind, replays keep the best and mone
   const store=memory(),p=new Progress(missions,()=>store),a=missions.find(m=>m.id==='yard-1')!,b=missions.find(m=>m.id==='yard-3')!
   assert.equal(p.record(a,result(false,true,true)).stars,0)
   assert.ok(!p.unlocked(b.id))
-  p.record(a,result(true,false,false))
+  const first=p.record(a,result(true,false,false))
   const once=p.money
-  assert.equal(once,payOf(a,1));assert.ok(p.unlocked(b.id))
-  p.record(a,result(true,false,false));assert.equal(p.money,once)
-  p.record(a,result(true,true,true));p.record(a,result(false,false,false))
+  assert.equal(once,payOf(a,1));assert.equal(first.added,once);assert.ok(p.unlocked(b.id))
+  assert.equal(p.record(a,result(true,false,false)).added,0);assert.equal(p.money,once)
+  assert.equal(p.record(a,result(true,true,true)).added,a.pay-once);p.record(a,result(false,false,false))
   assert.equal(p.stars(a.id),3);assert.equal(p.money,a.pay)
   const again=new Progress(missions,()=>store)
   assert.equal(again.money,a.pay);assert.equal(again.best(a.id)?.plays,5)
+  // Cloud restore after open merges higher scores without wiping session gains.
+  store.setItem(storageKey,JSON.stringify({v:1,best:{[b.id]:{stars:2,pay:payOf(b,2),plays:1}}}))
+  again.reload()
+  assert.equal(again.stars(a.id),3);assert.equal(again.stars(b.id),2);assert.equal(again.money,a.pay+payOf(b,2))
   // Stars of a task that was taken out count nowhere and lock nothing.
   const old=new Progress(missions,()=>memory('{"v":1,"best":{"port-1":{"stars":1,"pay":180,"plays":1},"port-2":{"stars":3,"pay":350,"plays":1}}}'))
   assert.equal(old.total,1);assert.equal(old.money,180);assert.ok(old.unlocked('port-3')&&!old.unlocked('port-2'))
@@ -241,6 +247,105 @@ test('a shift counts the passengers and ends served, late or with an empty saloo
   assert.equal(aboard,0,'somebody was left in the minibus');assert.deepEqual(d.result().met,[true,true,true])
   const late=new Drive(r);assert.equal(late.frame(r.limit+1,0,0,9),'late');assert.deepEqual(late.result().met,[false,false,false])
   const rough=new Drive(r);rough.cargo.condition=0;assert.equal(rough.frame(1,0,0,9),'walkout')
+})
+
+const dice=(seed:number)=>()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646}
+// Stands at every stop until the doors close again, as a perfect driver would.
+function calls(d:FreeShift,stops:number,each?:(event:string)=>void){
+  for(let n=0;n<stops&&!d.walkout;){
+    d.depart(500)
+    for(let t=0;t<60;t+=.1){
+      const event=d.frame(.1,...d.target,0)
+      if(event){each?.(event);if(event==='served'||event==='trip'){n++;break}}
+    }
+  }
+}
+test('a free shift never overfills, empties at both ends and pays fare times calm',()=>{
+  for(let seed=1;seed<40;seed++){
+    const d=new FreeShift(dice(seed*7919))
+    let paid=0
+    calls(d,36,event=>{
+      paid+=d.paid
+      assert.ok(d.riders>=0&&d.riders<=seats,'seed '+seed+' has '+d.riders+' aboard')
+      if(event==='trip')assert.equal(d.riders,0)
+    })
+    assert.equal(d.takings,paid);assert.equal(d.takings,(d.carried-d.riders)*fare,'a calm saloon pays in full')
+  }
+  const rough=new FreeShift(dice(3));rough.cargo.condition=.5;rough.off=6;rough.on=0;rough.depart(500)
+  for(let t=0;t<20&&rough.leg===1;t+=.1)rough.frame(.1,...circle[1].at,0)
+  assert.equal(rough.takings,6*fare*.5)
+})
+test('the first five trips of a free shift are all different and each asks for a faster one',()=>{
+  for(let seed=1;seed<20;seed++){
+    const d=new FreeShift(dice(seed*104729)),names=[d.mood.name],said:string[]=[]
+    let pace=9
+    calls(d,23,event=>{
+      if(event==='served')said.push(d.say)
+      if(event!=='trip')return
+      if(names.length<5)names.push(d.mood.name)
+      assert.ok(d.pace/d.mood.rush>pace);pace=d.pace/d.mood.rush
+    })
+    assert.equal(names[0],moods[0].name);assert.equal(new Set(names).size,5,names.join())
+    assert.ok(said.every((s,i)=>s&&s!==said[i-1])&&new Set(said).size>10,'the same jokes again')
+  }
+})
+test('a request pays off when the driver stops and costs calm when he does not',()=>{
+  const asked=()=>{
+    const d=new FreeShift(dice(11));d.depart(1e4)
+    // Somebody asks within a few legs of any shift.
+    for(let t=0;t<600;t+=.1){
+      const e=d.frame(.1,0,0,10)
+      if(e==='wish')return d
+      if(t%60>59.8){const leg=d.leg;while(d.leg===leg)d.frame(.1,...d.halt.at,0);d.depart(1e4)}
+    }
+    throw Error('nobody asked')
+  }
+  const at:[number,number]=[50,0],way:[number,number]=[1,0]
+  const good=asked(),riders=good.riders,before=good.takings
+  good.ask({at,way});good.cargo.condition=.6;assert.ok(good.say&&good.target===at)
+  let event:string|undefined
+  for(let t=0;t<9&&!event;t+=.1)event=good.frame(.1,50,0,0)
+  assert.equal(event,'let out');assert.equal(good.riders,riders-1);assert.ok(good.takings>before&&good.cargo.condition>.6);assert.ok(good.off<=good.riders)
+  const bad=asked(),aboard=bad.riders,calm=bad.cargo.condition
+  bad.ask({at,way})
+  assert.equal(bad.frame(.1,45,0,12),undefined);assert.equal(bad.frame(.1,61,0,12),'missed')
+  assert.equal(bad.riders,aboard);assert.ok(Math.abs(calm-bad.cargo.condition-.1)<1e-9);assert.equal(bad.spot,undefined)
+  // No free kerb ahead: the passenger simply rides on.
+  const none=asked();none.ask(undefined);assert.equal(none.target,none.halt.at)
+})
+test('a shift ends when the saloon runs out of patience, and what was earned stays',()=>{
+  const d=new FreeShift(dice(5));calls(d,3);d.depart(100)
+  const made=d.takings
+  let event:string|undefined
+  for(let t=0;t<200&&event!=='walkout';t+=.1)event=d.frame(.1,0,0,1)
+  assert.equal(event,'walkout');assert.equal(d.riders,0);assert.equal(d.result().takings,made);assert.ok(made>0&&d.result().walkout)
+  // An empty van has nobody to lose patience.
+  const empty=new FreeShift(dice(5));empty.riders=0;empty.left=0
+  for(let t=0;t<200;t+=.1)empty.frame(.1,0,0,0)
+  assert.equal(empty.cargo.condition,1)
+})
+test('a free shift reports each step once and at the right moment',()=>{
+  const sent:string[]=[],m=shiftMeter(s=>{sent.push(s)})
+  m.shown();m.shown();m.start()
+  const d=new FreeShift(dice(5)),until=(stops:number)=>{while(d.stops<stops)calls(d,1,e=>{if(e==='served'||e==='trip')m.served(d.stops,d.trip)})}
+  until(2);assert.deepEqual(sent,['shown','start'])
+  until(3);assert.deepEqual(sent,['shown','start','three-stops'])
+  until(10);assert.equal(d.trip,2);assert.equal(sent.length,3)
+  until(11);assert.equal(d.trip,3);assert.equal(sent.at(-1),'third-trip')
+  assert.equal(m.end(d.result()),'finish')
+  m.start();assert.equal(m.end({takings:0}),'quit')
+  m.start();assert.equal(m.end({takings:40},true),'quit')
+  m.start();assert.equal(m.end({takings:40,walkout:true}),'walkout');m.served(12,3)
+  assert.deepEqual(sent,['shown','start','three-stops','third-trip','finish','again','quit','walkout'])
+})
+test('repeated free shifts add only what beats the best one, and count as no task',()=>{
+  const store=memory(),p=new Progress(missions,()=>store)
+  assert.deepEqual(p.bank('shift-free',120),{added:120,best:120})
+  assert.deepEqual(p.bank('shift-free',90),{added:0,best:120})
+  assert.deepEqual(p.bank('shift-free',150),{added:30,best:150})
+  assert.equal(p.money,0);assert.equal(p.total,0);assert.ok(!p.complete)
+  assert.deepEqual(parse(store.data.get(storageKey)).best['shift-free'],{stars:0,pay:150,plays:3})
+  assert.equal(new Progress(missions,()=>store).best('shift-free')?.pay,150)
 })
 
 test('every step of the campaign points at a playable level with its own text',async()=>{

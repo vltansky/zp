@@ -10,7 +10,7 @@ const game=arg??await freshStandalone()
 const sha256=createHash('sha256').update(await readFile(game)).digest('hex')
 await withBrowser(async browser=>{
   await mkdir(folder,{recursive:true})
-  const {page,errors}=await openGame(browser,{file:game,offline:true,viewport:{width:1120,height:680},console:true,timeout:180000,
+  const {page,errors}=await openGame(browser,{noRaster:'runner',file:game,offline:true,viewport:{width:1120,height:680},console:true,timeout:180000,
     setup:page=>page.setDefaultTimeout(180000)})
   const frame=await page.evaluate(([x,z])=>{
     document.body.classList.add('clean')

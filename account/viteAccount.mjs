@@ -1,8 +1,9 @@
+import {restorePage} from './restorePage.mjs'
 import {loadEnv} from 'vite'
 import {accountPath, createWixAccountHandler} from './wixAccount.mjs'
 
 export function wixAccount() {
-  let settings
+  let settings, hosted
   return {
     name: 'zp-wix-account',
     config({root}, {mode, command}) {
@@ -17,12 +18,18 @@ export function wixAccount() {
         }
         settings = {origin, clientId, siteId, apiKey, collectionId}
       }
-      const hosted = command === 'build' && env.ZP_WIX_HOSTED === '1'
+      hosted = command === 'build' && env.ZP_WIX_HOSTED === '1'
       return {
         define: {__ZP_WIX_ACCOUNT__: JSON.stringify(!!settings || hosted), __ZP_WIX_HOSTED__: JSON.stringify(hosted)},
         // The evidence viewer HTML is not a Vite app entry and cannot be dependency-scanned.
         ...(settings && {optimizeDeps: {entries: ['index.html']}}),
       }
+    },
+    async generateBundle() {
+      if (!hosted) return
+      const {fileName,source,page} = await restorePage()
+      this.emitFile({type:'asset',fileName,source})
+      this.emitFile({type:'asset',fileName:'restore.html',source:page})
     },
     configureServer(server) {
       if (!settings) return

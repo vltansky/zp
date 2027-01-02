@@ -10,13 +10,23 @@ const requested=new Set(layouts.length?layouts:interiors.slice(kinds.length))
 // A building can have several windows of the same layout without individual
 // node IDs. Allocate names in survey order before pages split the work.
 const counts=new Map()
-const rows=targets.filter(t=>!t.owned&&!t.period&&!t.surveyed&&requested.has(interiors[t.cell])).map(t=>{
+const allRows=targets.filter(t=>!t.owned&&!t.period&&!t.surveyed&&requested.has(interiors[t.cell])).map(t=>{
   const base=interiors[t.cell]+'-'+(t.node??t.id)+(t.bay!=null?'-'+t.bay:'')
   const n=(counts.get(base)??0)+1
   counts.set(base,n)
   return {t,id:n===1?base:base+'-view'+n}
 })
-assert.ok(rows.length>0,'No mapped fronts for the selected layouts')
+assert.ok(allRows.length>0,'No mapped fronts for the selected layouts')
+// Optional 1-indexed shard (`ZP_SURVEY_SHARD=2/3`) for CI sweep parallelism;
+// slice after ID allocation so filenames stay identical to an unsharded run.
+let rows=allRows
+if(process.env.ZP_SURVEY_SHARD){
+  const m=/^(\d+)\/(\d+)$/.exec(process.env.ZP_SURVEY_SHARD)
+  assert.ok(m,'ZP_SURVEY_SHARD must be <index>/<total>, e.g. 1/3')
+  const index=Number(m[1]),total=Number(m[2])
+  assert.ok(index>=1&&index<=total,'ZP_SURVEY_SHARD index out of range')
+  rows=allRows.filter((_,i)=>i%total===index-1)
+}
 const maxPages=Number(process.env.ZP_SURVEY_PAGES??1)
 assert.ok(Number.isSafeInteger(maxPages)&&maxPages>0,'ZP_SURVEY_PAGES must be a positive integer')
 
@@ -30,7 +40,7 @@ await browserTurns('retailSurvey',rows,batch=>withBrowser(async browser=>{
   const part=[],allErrors=[]
   let nextIndex=0
   await Promise.all(Array.from({length:concurrency},async()=>{
-    const {page,errors}=await openGame(browser,{file:game,viewport:{width:800,height:480},frames:3,console:true})
+    const {page,errors}=await openGame(browser,{noRaster:'runner',file:game,viewport:{width:800,height:480},frames:3,console:true})
     try{
       for(;;){
         const item=items.next()
@@ -41,7 +51,7 @@ await browserTurns('retailSurvey',rows,batch=>withBrowser(async browser=>{
           const {city,world,player,jump,stats,district}=sim
           // Web builds stream collision data. Until it arrives player.free
           // rejects every candidate in the district, even on an open pavement.
-          await district.prefetch(t.x,t.z)
+          await streamTo(t.x,t.z)
           document.body.classList.add('clean')
           const close=Math.max(3.4,t.width*.81)
           const wide=t.width>9
@@ -67,7 +77,9 @@ await browserTurns('retailSurvey',rows,batch=>withBrowser(async browser=>{
           }
           throw Error('No free approach to '+t.name)
         },t)
-        await settle(page,{frames:12})
+        // On GPU-less Linux runners noRaster:'runner' skips all PNG screenshots and
+        // only checks camera projection and free footing; skip the 12-frame glazing wait.
+        await settle(page,process.platform==='linux'?{frames:0,glazing:false,drain:true}:{frames:12})
         const state=await page.evaluate(t=>{
           const {district,cam,player,renderer}=sim
           let hit

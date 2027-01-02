@@ -1,11 +1,12 @@
 // Capture once at full fidelity and send only a compact sheet back for review.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
-import {existsSync,realpathSync,mkdtempSync,readFileSync,renameSync,writeFileSync} from 'node:fs'
+import {copyFileSync,existsSync,realpathSync,mkdtempSync,readFileSync,renameSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import sharp from 'sharp'
 import {probeCell} from './cityRoundProbe.mjs'
 import {withBrowser,openGame,jumpTo,settle} from './harness.mjs'
+import {previewCache,previewSelection} from './placePreview.mjs'
 import {acquire} from './schedule.mjs'
 import {buildKey,fileHash,freezeBuild} from './placeBuild.mjs'
 export {buildKey}
@@ -26,6 +27,7 @@ export function validateViews(views){
     ids.add(c.id.toLowerCase())
     assert.ok([c.x,c.z,c.yaw,c.pitch,c.fov].every(Number.isFinite)&&c.fov>0&&c.fov<180,'Invalid pose '+c.id)
     for(const size of [c.viewportWidth??1120,c.viewportHeight??680])assert.ok(Number.isInteger(size)&&size>0&&size<=8192)
+    if(c.eyeM!==undefined)assert(Number.isFinite(c.eyeM)&&c.eyeM>=2&&c.eyeM<=120,'Invalid eyeM')
     if(c.clearance){
       const {from,to,mode}=c.clearance
       assert.ok(['walk','drive'].includes(mode),'clearance needs walk or drive')
@@ -60,6 +62,13 @@ export function sampleClearance({from:[x,z],to:[u,v],mode},player=sim.player){
   return {samples:n+1,blocked,first}
 }
 
+// A virtual viewport can be taller than Chrome's native surface. Check
+// the lossless file itself, independently of the page's reported size.
+export function checkPixels(png,row,id){
+  assert.equal(png.toString('ascii',12,16),'IHDR',id+' expected PNG')
+  assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[row.width,row.pixels],id+' cropped frame')
+}
+
 // Used by qa:live run and by the standalone comparisons. Keep the real player
 // movement and collision resolution so a displaced camera fails the check.
 export default async function frames({page,errors},folder){
@@ -68,6 +77,9 @@ export default async function frames({page,errors},folder){
     await page.setViewportSize(loading)
     await page.evaluate(c=>{
       document.body.classList.add('clean')
+      // Only the inspection camera rises. The player stays on the checked pavement.
+      if(c.eyeM!==undefined)sim.replay.pose=()=>{sim.cam.position.y=sim.player.y+c.eyeM}
+      else delete sim.replay.pose
       Object.assign(sim.sky,{hour:c.hour??13,weather:c.weather??'Clear',quality:c.quality??1})
       sim.sky.set()
     },c)
@@ -80,9 +92,12 @@ export default async function frames({page,errors},folder){
         width:innerWidth,pixels:innerHeight,hour:sky.hour,quality:sky.quality,weather:sky.weather,
         free:p.free(p.x,p.z),lost:renderer.getContext().isContextLost()}
     })
+    if(c.eyeM!==undefined)assert(tiny(c.eyeM,row.eye),'Camera height drifted at '+c.id)
+    checkFrame(c,row)
     if(c.clearance)row.clearance=await page.evaluate(sampleClearance,c.clearance)
     const path=join(folder,c.id+'.png')
-    await page.screenshot({path,timeout:120_000})
+    const png=await page.screenshot({path,timeout:120_000})
+    checkPixels(png,row,c.id)
     rows.push({...row,id:c.id,sha256:fileHash(path)})
   }
   assert.deepEqual(errors,[])
@@ -91,7 +106,7 @@ export default async function frames({page,errors},folder){
 
 // Page-level LOD and blocker stability on the approach and the reverse trip.
 // For an unanchored view the first camera's cell is the only known location.
-async function probe(page,way,view){
+async function probe(page,way,view,cells){
   const target=await page.evaluate(({way,x,z})=>{
     const {world,district,replay}=sim
     replay.hold=true
@@ -102,10 +117,14 @@ async function probe(page,way,view){
     const {i,j}=world.cells.get(world.owners.get(building))
     return [(i+.5)*128,(j+.5)*128]
   },{way,x:view.x,z:view.z})
+  // The approach is defined by the owner cell, not by the individual way.
+  const key=JSON.stringify(target)
+  if(cells?.has(key))return cells.get(key)
   const {row}=await page.evaluate(probeCell,target)
   assert.deepEqual(row.map(r=>r[0]),[2,1,0,1,2])
   assert.deepEqual(row[0],row[4])
   assert.deepEqual(row[1],row[3])
+  cells?.set(key,{target,row})
   return {target,row}
 }
 
@@ -165,17 +184,43 @@ export async function capture(options){
   }
 }
 
-async function runCapture({dir,phase,way,poses,refs}){
-  assert.ok(['start','preview','verify'].includes(phase))
-  const views=read(poses),before=join(dir,'before'),preview=join(dir,'preview.html')
+const captureVersion=()=>['placeCapture','harness','cityRoundProbe'].map(name=>fileHash(join(import.meta.dirname,name+'.mjs')))
+
+export function reuseBaseline(prior,folder,build,views){
   validateViews(views)
+  const before=join(prior,'before'),base=read(join(before,'results.json'))
+  assert(base.key===build.key&&base.sha256===build.sha256&&fileHash(join(before,'Zaporizhzhia.html'))===build.sha256,
+    'Baseline build changed. Omit --reuse.')
+  assert.deepEqual(base.captureVersion,captureVersion(),'Capture code changed. Omit --reuse.')
+  const reused=new Map()
+  for(const view of views){
+    const i=base.views.findIndex(c=>c.id===view.id)
+    if(i<0||JSON.stringify(base.views[i])!==JSON.stringify(view))continue
+    const row=base.rows[i],name=view.id+'.png',dest=join(folder,name)
+    assert.equal(row.id,view.id)
+    checkFrame(view,row)
+    copyFileSync(join(before,name),dest)
+    assert.equal(fileHash(dest),row.sha256,'Baseline image changed. Omit --reuse.')
+    reused.set(view.id,row)
+  }
+  assert(reused.size<views.length,'All views unchanged. Continue the original task.')
+  return {reused,pending:views.filter(v=>!reused.has(v.id))}
+}
+
+async function runCapture({dir,phase,way,ways,poses,refs,viewIds,reuse}){
+  assert(!reuse||phase==='start'&&ways,'Only street baselines accept --reuse')
+  assert.ok(['start','preview','verify'].includes(phase))
+  const all=read(poses),before=join(dir,'before'),preview=join(dir,'preview.html')
+  validateViews(all)
   const start=phase==='start',warm=phase==='preview'
+  assert.ok(warm||viewIds===undefined,'Only previews can select views')
+  const views=previewSelection(all,viewIds)
   const base=start&&!existsSync(before)?null:read(join(before,'results.json'))
   if(base){
     assert.equal(base.way,way)
-    assert.deepEqual(views,base.views,'Camera or lighting changed. Recapture both builds.')
+    assert.deepEqual(all,base.views,'Camera or lighting changed. Recapture both builds.')
     assert.equal(fileHash(join(before,'Zaporizhzhia.html')),base.sha256,'Baseline build changed')
-    assert.deepEqual(base.rows.map(r=>r.id),views.map(c=>c.id),'Incomplete baseline')
+    assert.deepEqual(base.rows.map(r=>r.id),all.map(c=>c.id),'Incomplete baseline')
     for(const row of base.rows)assert.equal(fileHash(join(before,row.id+'.png')),row.sha256,'Baseline image changed')
     // A crash after publishing the complete baseline may precede the caller's state update.
     if(start){
@@ -187,32 +232,65 @@ async function runCapture({dir,phase,way,poses,refs}){
     }
   }
   const folder=mkdtempSync(join(dir,phase+'-'))
-  write(join(folder,'poses.json'),views)
   const file=warm?preview:join(folder,'Zaporizhzhia.html')
   const build=await freezeBuild(file)
-  const since=Date.now(),release=await acquire('scenario','place '+phase)
-  const waitMs=Date.now()-since
-  let rows,lod
-  try{
-    if(warm){
-      let state=live(file,'start','--query',query)
-      if(state.sha256!==build.sha256)state=live(file,'reload')
-      assert.equal(state.sha256,build.sha256)
-      rows=live(file,'run',import.meta.filename,folder).value
-    }else{
-      await withBrowser(async browser=>{
-        const game=await openGame(browser,{file,viewport:loading,query,deviceScaleFactor:1,console:true,timeout:300_000})
-        rows=await frames(game,folder)
-        lod=await probe(game.page,way,views[0])
-        assert.deepEqual(game.errors,[])
-      })
-    }
-  }finally{release()}
-  write(join(folder,'results.json'),{way,views,rows,lod,...build,waitMs})
-  views.forEach((view,i)=>checkFrame(view,rows[i],base?.rows[i]))
+  const cache=warm?previewCache(dir,folder,base,build,views):reuse?reuseBaseline(reuse,folder,build,views):null
+  const pending=cache?.pending??views
+  const reusedViews=cache?[...cache.reused.keys()]:[]
+  write(join(folder,'poses.json'),pending)
+  let fresh=[],lod,waitMs=0,browserMs=0
+  if(pending.length){
+    const since=Date.now(),release=await acquire('scenario','place '+phase)
+    waitMs=Date.now()-since
+    try{
+      if(warm){
+        let state=live(file,'start','--query',query)
+        if(state.sha256!==build.sha256)state=live(file,'reload')
+        assert.equal(state.sha256,build.sha256)
+        fresh=live(file,'run',import.meta.filename,folder).value
+      }else{
+        await withBrowser(async browser=>{
+          const game=await openGame(browser,{file,viewport:loading,query,deviceScaleFactor:1,console:true,timeout:300_000})
+          fresh=await frames(game,folder)
+          const cells=new Map()
+          lod=await probe(game.page,way,views[0],cells)
+          if(ways){
+            lod.others=[]
+            for(const id of ways.slice(1))lod.others.push({way:id,...await probe(game.page,id,views[0],cells)})
+          }
+          assert.deepEqual(game.errors,[])
+        })
+      }
+    }finally{release();browserMs=Date.now()-since-waitMs}
+  }
+  assert.deepEqual(fresh.map(r=>r.id),pending.map(v=>v.id))
+  const rows=views.map(v=>cache?.reused.get(v.id)??fresh.find(r=>r.id===v.id))
+  if(reusedViews.length)write(join(folder,'poses.json'),views)
+  write(join(folder,'results.json'),{way,views,rows,lod,captureVersion:captureVersion(),...build,waitMs,browserMs,reusedViews})
+  views.forEach((view,i)=>checkFrame(view,rows[i],base?.rows.find(r=>r.id===view.id)))
+  cache?.save?.(fresh)
   await contactSheet(views,folder,start?null:before,refs)
+  if(ways)await streetOverview(views,folder,start?null:before)
   if(start)renameSync(folder,before)
   const path=start?before:folder
-  return {folder:path,sheet:join(path,'comparison.jpg'),...build,waitMs,
+  return {folder:path,sheet:join(path,'comparison.jpg'),overview:ways?join(path,'overview.jpg'):undefined,...build,waitMs,browserMs,reusedViews,
     checks:{matched:base?views.length:0,free:rows.length,routes:rows.filter(r=>r.clearance).length,lod:lod?.row.map(r=>r[0])??null}}
+}
+
+// The overview is for triage. Keep full frames and the comparison with crops.
+export async function streetOverview(views,folder,before){
+  const inputs=[],width=260,height=140
+  const columns=before?[before,folder]:[folder]
+  const background='#142a32'
+  for(const [i,c] of views.entries()){
+    const top=Math.floor(i/2)*(height+24),x=i%2*columns.length*(width+2)
+    for(const [j,dir] of columns.entries()){
+      const left=x+j*(width+2)
+      const label=c.id+' '+(before&&j?'After':'Before')
+      inputs.push({left,top,input:Buffer.from(`<svg width="260" height="22"><text x="3" y="16" font-family="sans-serif" font-size="13" fill="white">${label}</text></svg>`)})
+      inputs.push({left,top:top+22,input:await sharp(join(dir,c.id+'.png')).resize(width,height,{fit:'contain',background}).png().toBuffer()})
+    }
+  }
+  await sharp({create:{width:2*columns.length*(width+2),height:Math.ceil(views.length/2)*(height+24),channels:3,background}})
+    .composite(inputs).jpeg({quality:88}).toFile(join(folder,'overview.jpg'))
 }

@@ -1,15 +1,18 @@
 import {browserTarget} from './browserTarget.mjs'
 import {wixAccount} from './account/viteAccount.mjs'
 import {districtPayload} from './districtPayload.mjs'
-import {mobileModel} from './mobileModels.mjs'
+import {compactModel,mobileModel} from './mobileModels.mjs'
+import {dracoModel,numbered} from './dracoModels.mjs'
 import {previewScript} from './aerialPreview.mjs'
 import {createHash} from 'node:crypto'
 import {openingCity,sharedDistricts} from './openingCity.mjs'
+import {joinStreet} from './townMap.mjs'
 import {gzipSync} from 'node:zlib'
 import sharp from 'sharp'
 import {basename} from 'node:path'
 import {changelog} from './changelog.mjs'
 import {accountPage} from './accountPage.mjs'
+import {appLoginPage} from './appLoginPage.mjs'
 import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync, globSync, statSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -20,6 +23,7 @@ import {assetCache} from './assetCache.mjs'
 import {retainRelease} from './retainRelease.mjs'
 import {faultMap} from './faultMap.mjs'
 import {shaderComments} from './shaderComments.mjs'
+import {banner} from './ownership.mjs'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
@@ -46,8 +50,8 @@ async function citySurveyCacheKey() {
     bundle: true, write: false, outdir: 'dist/city-key', metafile: true, treeShaking: false,
     platform: 'node', format: 'esm', packages: 'external', logLevel: 'silent',
   })
-  const hash = createHash('sha256').update(process.version + ' v1')
-  for (const file of [...new Set([...Object.keys(metafile.inputs), ...globSync('data/**/*.{json,bin}', { cwd: root }), 'pnpm-lock.yaml'])].sort()) {
+  const hash = createHash('sha256').update(process.version + ' v2')
+  for (const file of [...new Set([...Object.keys(metafile.inputs), ...globSync('data/**/*.{json,bin}', { cwd: root }), 'townMap.mjs', 'pnpm-lock.yaml'])].sort()) {
     hash.update('\0' + file + '\0').update(readFileSync(join(root, file)))
   }
   return hash.digest('hex').slice(0, 32)
@@ -134,6 +138,19 @@ const workerTextures={
   resolveFileUrl({fileName}){return JSON.stringify('/zp/'+fileName)}
 }
 
+// Three names four decoders and the build would publish all of them, 1 MB. Keep the small one for glTF.
+const gltfDecoder={
+  name:'gltf-decoder',
+  apply:'build',
+  enforce:'pre',
+  transform(code,id){
+    if(!/DRACOLoader\.js$/.test(id))return
+    const kept=code.replace(/new URL\( '\.\.\/libs\/draco\/draco_[^']+', import\.meta\.url \)\.toString\(\)/g,"''")
+    if(kept===code)this.error('Three has changed how DRACOLoader names its decoders')
+    return {code:kept,map:null}
+  }
+}
+
 // The lobby's worker loads the same packed cars as the page.
 const packedModels={
   // Binary models may be served without HTTP compression. Keep the gzip
@@ -144,11 +161,15 @@ const packedModels={
   async load(id) {
     if (!id.endsWith('.glb')) return
     const raw = readFileSync(id)
-    const source = await cachedBuffer('glb-gz', raw, () => gzipSync(raw))
+    const shrink = async bytes => {
+      const compact = await compactModel(bytes)
+      return gzipSync(numbered.has(basename(id)) ? compact : await dracoModel(compact))
+    }
+    const source = await cachedBuffer('glb-draco-gz-v1', raw, () => shrink(raw))
     const ref = this.emitFile({type:'asset', name:basename(id)+'.bin', source})
-    const packed = await cachedBuffer('glb-mobile-gz-v1', raw, async () => {
+    const packed = await cachedBuffer('glb-mobile-draco-gz-v1', raw, async () => {
       const variant = await mobileModel(id)
-      return variant ? gzipSync(variant) : Buffer.alloc(0)
+      return variant ? shrink(variant) : Buffer.alloc(0)
     })
     if(!packed.length||packed.length>=source.length)return 'export default import.meta.ROLLUP_FILE_URL_' + ref
     const mobile=this.emitFile({type:'asset',name:basename(id,'.glb')+'.mobile.glb.bin',source:packed})
@@ -175,14 +196,19 @@ const gameCode={
   }}
 }
 
+// Other towns are whole maps of their own. The page loads one in place of the city.
+const townSources = () => globSync('data/towns/*.json', { cwd: root }).sort()
+  .map(file => [basename(file, '.json'), file]).filter(([id]) => id !== 'towns')
+const readJson = file => JSON.parse(readFileSync(join(root, file), 'utf8'))
+const townBytes = file => gzipSync(JSON.stringify(joinStreet(readJson(file), readJson(`data/towns/street/${basename(file)}`))), { level: 9 })
 let maps
 export default {
   base: '/zp/',
   // Keep the web and worker chunks on the same Safari floor as the standalone build.
-  build: { target: browserTarget, reportCompressedSize: false, sourcemap: 'hidden' },
+  build: { target: browserTarget, reportCompressedSize: false, sourcemap: 'hidden', rolldownOptions: {output: {postBanner: banner}} },
   assetsInclude: ['**/*.glb','**/*.hdr'],
-  worker: { plugins: () => [packedModels, workerTextures, shaderComments] },
-  plugins: [faultMap(), gameCode, wixAccount(), changelog, accountPage(), assetCache, retainRelease, shaderComments, streetTextures, packedModels, {
+  worker: { rolldownOptions: {output: {postBanner: banner}}, plugins: () => [packedModels, gltfDecoder, workerTextures, shaderComments] },
+  plugins: [faultMap(), gameCode, wixAccount(), changelog, accountPage(), appLoginPage(), assetCache, retainRelease, shaderComments, streetTextures, packedModels, gltfDecoder, {
     name: 'city-survey',
     async buildStart() {
       if (this.meta.watchMode) return
@@ -212,7 +238,8 @@ export default {
       }
       const links=Array.from(sharedDistricts(city),([id,bytes])=>[id,emit('walk-'+id,bytes)])
       const cover=emit('cover',gzipSync(readFileSync(new URL('./data/green-2016.bin',import.meta.url)),{level:9}))
-      maps={cover,links:JSON.stringify(links),full:emit('city',districtPayload(city,emit,world)),opening:emit('opening',openingCity(city,emit))}
+      maps={cover,links:JSON.stringify(links),full:emit('city',districtPayload(city,emit,world)),opening:emit('opening',openingCity(city,emit)),
+        towns:JSON.stringify(Object.fromEntries(townSources().map(([id,file])=>[id,emit('town-'+id,townBytes(file))])))}
       // Persist emitted city chunks under the content-addressed cache key.
       const tmpDir = cacheEntry + '.' + process.pid + '.tmp'
       mkdirSync(tmpDir, { recursive: true })
@@ -226,14 +253,26 @@ export default {
     transformIndexHtml(html) {
       const data=maps?'':indexedPayload()
       html=html.replace('<!--ARRIVAL-->',()=>'<script>'+previewScript().replaceAll('</script','<\\/script')+'</script>')
-      if(!maps)return html.replace('CITYDATA',()=>data)
-      return html.replace('id="data">CITYDATA','id="data" data-links=\''+maps.links+'\' data-cover="'+maps.cover+'" data-full="'+maps.full+'" data-opening="'+maps.opening+'">')
+      if(!maps){
+        const towns=JSON.stringify(Object.fromEntries(townSources().map(([id])=>[id,'/zp/towns/'+id+'.bin'])))
+        return html.replace('id="data">CITYDATA',()=>'id="data" data-towns=\''+towns+'\'>'+data)
+      }
+      return html.replace('id="data">CITYDATA','id="data" data-links=\''+maps.links+'\' data-towns=\''+maps.towns+'\' data-cover="'+maps.cover+'" data-full="'+maps.full+'" data-opening="'+maps.opening+'">')
     },
     generateBundle() {
-      const source = ['NOTICE','LICENSE','assets/streets-gl-LICENSE.txt','assets/canopy-CREDITS.txt','assets/audio-CREDITS.txt', 'node_modules/three/LICENSE', 'node_modules/fflate/LICENSE', 'assets/lada2107-CREDITS.txt', 'assets/sam-pedestrian-CREDITS.txt', 'assets/people-CREDITS.txt', 'assets/zaporizhzhia-arms-CREDITS.txt', 'src/meshopt/LICENSE.md', 'src/portal/LICENSE.txt'].map(read).join('\n')
+      const source = ['NOTICE','LICENSE','assets/streets-gl-LICENSE.txt','assets/canopy-CREDITS.txt','assets/audio-CREDITS.txt', 'node_modules/three/LICENSE', 'node_modules/fflate/LICENSE', 'assets/lada2107-CREDITS.txt', 'assets/sam-pedestrian-CREDITS.txt', 'assets/people-CREDITS.txt', 'assets/footballer-CREDITS.txt', 'assets/misto-ua-icon-CREDITS.txt', 'src/meshopt/LICENSE.md'].map(read).join('\n')
       this.emitFile({ type: 'asset', fileName: 'credits.txt', source })
-      // Other towns show this view in their portals, so the address is fixed.
-      this.emitFile({ type: 'asset', fileName: 'portal.jpg', source: readFileSync(new URL('./assets/portals/portal.jpg', import.meta.url)) })
+    }
+  }, {
+    name: 'town-maps',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const id = /^\/zp\/towns\/(\w+)\.bin$/.exec(req.url.split('?')[0])?.[1]
+        const file = townSources().find(([name]) => name === id)?.[1]
+        if (!file) return next()
+        res.setHeader('content-type', 'application/octet-stream')
+        res.end(townBytes(file))
+      })
     }
   }, {
     name: 'security-page',

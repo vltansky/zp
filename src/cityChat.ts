@@ -1,4 +1,6 @@
+import {contributing} from './gameUrl.ts'
 import {tr} from './i18n.ts'
+import {plainKey} from './cardKeys.ts'
 import {icon} from './controlIcons.ts'
 import type {Controls} from './control.ts'
 import type {Role} from './roleBadge.ts'
@@ -14,9 +16,10 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     <div class="cityBar">
     <button id="chatToggle" class="touch" aria-label="${tr('Чат і гравці')}" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4v-4a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z M8 9h8 M8 13h5"/></svg></button>
     <span id="cityStatus" role="status"><i></i><b></b><small id="cityName"></small></span>
-    <button id="speak">${tr('Чат')} <kbd>T</kbd></button><button id="silence" aria-label="${tr('Сховати чат')}">${tr('Сховати')}</button>
+    <button id="speak">${tr('Чат')} <kbd>T</kbd></button><button id="silence" aria-label="${tr('Сховати чат')}">${tr('Сховати')}</button>${ui.touch?'':'<kbd>[</kbd>'}
     <button id="moderate" hidden>${tr('Гравці')}</button><button id="connection"></button></div>
     <div id="cityLog" role="log"></div>
+    <div id="chatRestores"></div>
     <div id="quickChat" hidden>${['Привіт!','Дякую','Їдь за мною','Підвези'].map(p=>'<button type="button">'+tr(p)+'</button>').join('')}</div>
     <form hidden><button type="button" id="tagPlayer"></button><input id="message" aria-label="${tr('Усім')}" placeholder="${tr('Усім')}" autocomplete="off" dir="auto">
     <button>${tr('Надіслати')}</button><button type="button" id="cancelChat">Esc</button></form>
@@ -45,6 +48,27 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   const log=panel.querySelector<HTMLElement>('#cityLog')!
   let onMute:(name:string)=>void=()=>{}
   const muted=new Set<string>(),lines=new Map<string,string>(),expires=new Map<string,number>()
+  const restores=panel.querySelector<HTMLElement>('#chatRestores')!
+  // Keep the draft focused so a tap does not dismiss the phone keyboard.
+  restores.onmousedown=e=>e.preventDefault()
+  function muteSender(name:string,label:string){
+    if(muted.has(name))return
+    muted.add(name)
+    onMute(name)
+    telemetry?.used('chat','mute')
+    const restore=document.createElement('button')
+    restore.textContent=tr('Увімкнути повідомлення')+' · '+label
+    restore.onclick=()=>{
+      // Voice also checks its own mute list when the shared chat block changes.
+      muted.delete(name)
+      onMute(name)
+      restore.remove()
+      telemetry?.used('chat','unmute')
+      ui.toast(label+tr(' · повідомлення ввімкнено'))
+      input.focus()
+    }
+    restores.append(restore)
+  }
   let pending=false,uncertain=false,available=false,silent=false,relock=false,online=false
   if(ui.touch)button('cancelChat').textContent=tr('Закрити')
   const lineIds=new Map<string,string>()
@@ -94,12 +118,12 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     if(relock&&document.hasFocus())document.getElementById('game')?.requestPointerLock?.()?.catch(()=>{})
     relock=false
   }
-  function open(){
+  function open(mention=''){
     if(ui.paused||document.querySelector('dialog[open],#loading'))return
     document.body.classList.remove('clean')
     if(!available){ui.toast(tr('Чат недоступний'));return}
     if(pending){ui.toast(tr('Очікуємо підтвердження'));return}
-    withTerms('chat',write,ui)
+    withTerms('chat',locked=>{write(locked);if(mention)tags.mention(mention)},ui)
   }
   function write(locked:boolean){
     if(silent)button('silence').click()
@@ -135,7 +159,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     if(e.detail&&pressed===document.activeElement)pressed?.blur()
   })
   button('connection').onclick=toggle
-  button('speak').onclick=open
+  button('speak').onclick=()=>open()
   const adminButtons=[button('moderate'),dock.querySelector<HTMLButtonElement>('#phoneModerate')!]
   for(const b of adminButtons)b.onclick=()=>{close(false);moderate()}
   button('cancelChat').onclick=()=>close()
@@ -202,6 +226,12 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   // Capture precedes the game's global shortcuts, including Escape and map jumps.
   window.addEventListener('keydown',e=>{
     if(form.hidden){
+      if(e.code==='BracketLeft'&&!ui.touch&&available&&!ui.paused&&plainKey(e)){
+        e.stopImmediatePropagation()
+        button('silence').click()
+        ui.toast(silent?tr('Чат сховано. Клавіша [ поверне його'):tr('Чат знову на екрані'))
+        return
+      }
       if(e.code!=='KeyT'||e.repeat||e.ctrlKey||e.altKey||e.metaKey||ui.paused||e.isComposing||
         (e.target as HTMLElement)?.matches?.('input,textarea,select,[contenteditable]'))return
       e.stopImmediatePropagation()
@@ -209,7 +239,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
       open()
     }else{
       e.stopImmediatePropagation()
-      if(e.isComposing)return
+      if(e.isComposing||restores.contains(e.target as Node)&&e.key==='Enter')return
       if(tags.key(e.key)){e.preventDefault();return}
       if(e.key==='Escape'){e.preventDefault();close()}
       if(e.key==='Enter'){e.preventDefault();if(!e.repeat)form.requestSubmit()}
@@ -237,16 +267,16 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     sender.textContent=label
     markRole(sender,role)
     sender.disabled=self
-    sender.title=self?tr('Ви'):tr('Вимкнути повідомлення')
-    const mute=(note:string)=>{
-      muted.add(name)
-      onMute(name)
-      clearLine(name)
-      for(const item of log.querySelectorAll('div'))if(item.dataset.sender===name)item.remove()
-      for(const item of [...feed.children])if((item as HTMLElement).dataset.sender===name)item.remove()
-      ui.toast(label+note)
+    sender.title=self?tr('Ви'):tr('Згадати гравця')
+    // Keep the focus in the field, or a phone hides its keyboard.
+    sender.onmousedown=e=>e.preventDefault()
+    sender.onclick=()=>{
+      // The player may have changed the nickname since this message.
+      const who=people().find(p=>p.name===name)?.label??label
+      telemetry?.used('chat','mention')
+      if(form.hidden)open(who)
+      else tags.mention(who)
     }
-    sender.onclick=()=>mute(tr(' · повідомлення вимкнено'))
     const message=document.createElement('bdi')
     // Your own words can hold your name, but they do not call you.
     const known=people(),called=writeTags(message,text,known)&&!self
@@ -262,8 +292,12 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
       flag.title=reportId?tr('Надіслати повідомлення на перевірку'):tr('Поскаржитися')
       flag.setAttribute('aria-label',flag.title)
       flag.onclick=()=>{
-        if(report(name,reportId))mute(tr(' · скаргу надіслано, повідомлення вимкнено'))
-        else ui.toast(tr('Немає зв’язку'))
+        if(!report(name,reportId))return ui.toast(tr('Немає зв’язку'))
+        muteSender(name,label)
+        clearLine(name)
+        for(const item of log.querySelectorAll('div'))if(item.dataset.sender===name)item.remove()
+        for(const item of [...feed.children])if((item as HTMLElement).dataset.sender===name)item.remove()
+        ui.toast(label+tr(' · скаргу надіслано, повідомлення вимкнено'))
       }
       row.append(' ',flag)
     }
@@ -278,10 +312,11 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     if(!self)peek(name,label,text,known,reportId)
   }
   // Local notices only: never sent to the relay or shown as a player's speech bubble.
-  // Every notice appears on connection, then once in `every` rounds of five minutes.
+  // A notice appears on connection, then once in `every` rounds of five minutes. `at` starts it that many rounds later.
   // The alpha notice comes last: a phone on its side shows only the last line.
-  const systemNotices:{every:number,hold:number,prefix:string,href?:string,text?:string}[]=[
-    {every:4,hold:12000,prefix:tr('Спільнота:'),href:'https://t.me/gta_zp',text:'t.me/gta_zp'},
+  const systemNotices:{every:number,at?:number,hold:number,prefix:string,href?:string,text?:string}[]=[
+    {every:4,hold:12000,prefix:tr('Спільнота:'),href:'https://t.me/mistoua_play',text:'t.me/mistoua_play'},
+    {every:4,at:2,hold:12000,prefix:tr('Вайбкодите? Долучайтеся:'),href:contributing,text:'github.com/vltansky/zp'},
     {every:1,hold:16000,prefix:tr('Це альфа-версія! Всі ідеї та претензії щодо локацій бажано висловлювати через внутрішню ігрову кнопку "I" прив\'язкою по місцевості')}
   ]
   const systemEvery=5*60*1000
@@ -315,7 +350,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     // One copy of the long notice is enough: repeats must not push players' messages out.
     for(const row of [...log.querySelectorAll('.chatNotice')])row.remove()
     for(const item of systemNotices){
-      if(systemRound%item.every)continue
+      if(systemRound%item.every!==(item.at??0))continue
       const row=document.createElement('div')
       row.className='chatSystem'
       row.append(item.prefix)
@@ -419,6 +454,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
       log.replaceChildren()
       feed.replaceChildren()
       muted.clear()
+      restores.replaceChildren()
       systemRestore=true
     },
     status(view:Hud,onlineNow=false){

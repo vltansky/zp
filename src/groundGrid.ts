@@ -39,6 +39,8 @@ import {paintLandings} from './parkWalks.ts'
 import {paintYardTrails} from './yardGames.ts'
 import {paintGroveWear} from './groveWear.ts'
 import {paintTrodden} from './troddenYards.ts'
+import {paintTownFronts} from './townFrontage.ts'
+import {paintTownWalks,paintTownWear} from './townWear.ts'
 import {paintDesirePaths} from './desirePaths.ts'
 import {avenueLayout} from './avenueLayout.ts'
 import {sandPaths} from './sandPaths.ts'
@@ -191,6 +193,7 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
   // Let the original paving win wherever a bench bay meets a square.
   paintLandings(g,w,cell)
   paintYardTrails(g,w,cell)
+  paintTownWear(g,w,cell)
   paintMetalYards15sv(g,x,z,size)
   paintGagarinSector10(g,x,z)
   // Preserve the northwest corner in both texture gutters at x=2432.
@@ -527,6 +530,8 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     line(r.w+.66+verge()*.46,'#510b00')
     g.setLineDash([]);g.lineDashOffset=0
   }
+  paintTownWalks(g,w,cell)
+  paintTownFronts(g,w,cell)
   paintShops(g,w,cell,lod)
   // Include adjacent owners so terrace paving crosses the texture gutter.
   const layout=avenueLayout(w)

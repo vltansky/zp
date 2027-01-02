@@ -1,4 +1,4 @@
-"CFBundleDisplayName" = "Zaporizhzhia";
+"CFBundleDisplayName" = "Misto UA";
 "NSMicrophoneUsageDescription" = "Your voice is sent to nearby players and into change requests only after you turn the microphone on.";
 "NSCameraUsageDescription" = "You can attach a photo of a place to a change request.";
 "NSPhotoLibraryAddUsageDescription" = "The game saves the pictures you choose from its album.";

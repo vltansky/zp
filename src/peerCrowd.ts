@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {device} from './deviceProfile.ts'
 import type {Person} from './footTraffic.ts'
+import type {Motorist} from './traffic.ts'
 import {strides} from './stride.ts'
 import {enamelNames,factoryPaint} from './carPaint.ts'
 import {playerFleet} from './vehiclePose.ts'
@@ -61,8 +62,8 @@ export type StandInCar={model:number;pose:T.Matrix4;color:T.Color;metres:number}
 // Filled by cityActors.ts each frame, drawn by movingCars.ts and crowd.ts in the
 // next one. Records belong to their actors, the lists only hold them for a frame.
 export const standIns={
-  cars:[] as StandInCar[],walkers:[] as Person[],
-  reset(){this.cars.length=this.walkers.length=0}
+  cars:[] as StandInCar[],buses:[] as Motorist[],walkers:[] as Person[],
+  reset(){this.cars.length=this.buses.length=this.walkers.length=0}
 }
 
 // The fleet has no 965 and no Lanos. Their nearest shapes are the 968M and the Aveo.

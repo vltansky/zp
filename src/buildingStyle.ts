@@ -1,4 +1,4 @@
-import {kosmosWalls} from './kosmosPanels.ts'
+import {kosmosPanoramaWalls,kosmosWalls} from './kosmosPanels.ts'
 import {borodynskyiPanels} from './borodynskyiPanels.ts'
 import {streetBlocks as stalevarivBlocks} from './stalevarivBlocks.ts'
 import {fanatskaLibrary,libraryFacade} from './damYards09LibraryPlan.ts'
@@ -6,7 +6,7 @@ import {parkovyi11} from './damYards02Garden.ts'
 import {damYards05Mass} from './damYards05Plan.ts'
 import {medvedevaPorchId} from './metalYardsMedvedeva.ts'
 import {isSchool,schoolFinishes} from './schoolSites.ts'
-import {avenueHeritage,factoryWings} from './avenueHeritage.ts'
+import {avenueHeritage,nonResidentialWings} from './avenueHeritage.ts'
 import {centres} from './centrePlan.ts'
 import {districtPaint,renderZone} from './neighbourhood.ts'
 import {studentHalls} from './entrances.ts'
@@ -94,7 +94,16 @@ const blockTones:Record<BlockWall,number[]>={
   panel:[0xc6c8c4,0xbabebd,0xcfcdc5,0xb6bbc0,0xd6d5cf,0xc1bfb6],
   render:[0xa09d9c,0xcbbfa6,0xd4c8b0,0xb1aba0,0xbfb39d]
 }
-const wallTones=new Map([[122371491,0xaebfc0],[47497174,0xa9bcc2],[164356368,0xb9ae94],[91234927,0xbcc3cb],[91234924,0xb28d70],[60908532,0xb8a88f],[60908551,0xc6b491],[163559971,0xb4b1af],[60905928,0xc0ae92],
+// qa/seen/baburka-panel-colours.json. The red plinth alone gives no wall material.
+const baburkaTones=new Map([
+  [98977342,0xb5b8b8],[112067850,0xbcc1c2],[112067855,0xc5c9c7],[112167214,0xc7caca],
+  [112313139,0xbfc4c6],[200241902,0xb6bbbd],[99145218,0xb8b5ab],[112167213,0xe0e1dc],
+  [112260616,0xc7cdd1],[51014136,0xa7aeaf],[51014137,0xaab1b3],[51014138,0xadb5b5],
+  [51014146,0xb2bfc6],[50884889,0xa8b8ae],[6152833,0xcbbfae],[310983658,0xb8c6bf],
+  [310983659,0xc9b1ab],[112067836,0xbcc1c2],[1541094823,0xb6bfc2],
+])
+const wallTones=new Map([...baburkaTones,
+  [122371491,0xaebfc0],[47497174,0xa9bcc2],[164356368,0xb9ae94],[91234927,0xbcc3cb],[91234924,0xb28d70],[60908532,0xb8a88f],[60908551,0xc6b491],[163559971,0xb4b1af],[60905928,0xc0ae92],
   [112577408,0xd2c5a9],[112577456,0xb2b2ae],[118587483,0xd2c6ac],[161851491,0xe2ada5],
   [163207061,0xc3c0b7],
   [311086279,0xb6a18a],[893126049,0xb6a18a],
@@ -104,8 +113,17 @@ const borodynskyiSeries=new Set(borodynskyiPanels)
 export const photographedWall=new Map<number,BlockWall>([
   [129559733,'render'], // Поштова, 43/15 (docs/places/poshtova-43.md)
   ...kosmosWalls,
+  ...kosmosPanoramaWalls,
   [129560735,'panel'],[129560675,'panel'],[311086690,'brick'], // qa/seen/workshop-glazing.json
   [161851491,'render'], // Моторобудівників, 64 (docs/places/motorobudivnykiv-64.md)
+  ...Array.from(baburkaTones.keys(),id=>[id,'panel'] as const),
+  // qa/seen/baburka-panels.json
+  [1380354175,'panel'],[6430167,'panel'],[200241784,'panel'],[200241809,'panel'],[200241821,'panel'],
+  [200241827,'panel'],[99860863,'panel'],[200241855,'panel'],[99145189,'panel'],[310983687,'panel'],
+  // qa/seen/baburka-panel-ends.json
+  [200241898,'panel'],[200241788,'panel'],[200241824,'panel'],[1330759876,'panel'],[112260620,'panel'],
+  [112167212,'panel'],[98977354,'panel'],[102808893,'panel'],[99145203,'panel'],[99145215,'panel'],
+  [102808891,'brick'],[200241834,'brick'],[200241861,'brick'], // qa/seen/baburka-brick-towers.json
   [98942005,'brick'], // Запорізького Козацтва, 17-А (docs/places/baburka.md)
   [115330947,'brick'], // Центральний, 22-А (docs/places/centralnyi-towers.md)
   [163207061,'brick'], // Дитсадок на Краківській
@@ -201,7 +219,8 @@ export function buildingStyle(building:Building){
   const profile=profiles.get(id)
   // Manual silhouettes own their whole mesh. For street elevations retain
   // the normal shop, passage and entrance paths, including the distant mesh.
-  const heritage=profile?undefined:avenueHeritage.get(id)
+  const old=building.oldTown
+  const heritage=profile?undefined:avenueHeritage.get(id)??(old&&([-1,old.storeys,old.rise,old.colour,old.form] as const))
   const small=!profile&&depots.has(type)
   const street=stalevarivBlocks.get(id)
   const survey=building.material?undefined:brickFronts.get(id)??(street?.brick?[street.wall,street.base] as [number,number]:undefined)
@@ -210,7 +229,7 @@ export function buildingStyle(building:Building){
   const finish=!profile&&!building.material&&!survey?schoolFinishes.get(id):undefined
   const made=surveyedHome(id)&&type==='house'?surveyedFinish(id):undefined
   // A shop node in a residential block cannot change its host's roofline.
-  const market=!profile&&building.shop==='supermarket'&&(type==='yes'||type==='retail')&&
+  const market=!profile&&!building.tradeHall&&building.shop==='supermarket'&&(type==='yes'||type==='retail')&&
     (building.levels??1)===1&&!building.height
   const seen=damYards05Mass.get(id)??photographed.get(id)
   // Mapped trading rows and lock-ups on market grounds are one storey.
@@ -255,7 +274,7 @@ export function buildingStyle(building:Building){
   const publicHall=school||!!civic&&!street&&!/гуртожит/iu.test(building.name??'')&&(!!institutionKind(building)||levels<5)||heritage?.[4]==='civic'||publicUses.has(type)||id===60905925||type==='yes'&&!!building.name&&
     /^(автовокзал|автостанція|річковий вокзал|музей|театр|кінотеатр|палац|бібліотека)(?: |$)/iu.test(building.name)
   const flat=stall||hall||!profile&&!heritage&&!seen&&!centres.has(id)&&levels<5&&parapet(building)
-  const domesticBalconies=!small&&!publicHall&&!stall&&(!heritage||heritage[4]==='block')&&!(type==='yes'&&factoryWings.has(id))
+  const domesticBalconies=!small&&!publicHall&&!stall&&(!heritage||heritage[4]==='block')&&!nonResidentialWings.get(type)?.has(id)
   return {domesticBalconies,mass,flat,type,heritage,publicHall,market,stall,hall,profile,small,compact,survey,brick,estimated,levels,steel,rise,tiled,tint,block}
 }
 

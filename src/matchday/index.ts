@@ -1,21 +1,23 @@
 import * as T from 'three'
-import {arenaCentre,arenaDisplay,arenaTilt,stands} from '../arenaPlan.ts'
+import {arenaCentre,arenaDisplay,arenaTilt,stands,type ScoreInfo} from '../arenaPlan.ts'
 import {device} from '../deviceProfile.ts'
 import type {World} from '../geography.ts'
 import {tr} from '../i18n.ts'
 import type {Player} from '../motion.ts'
-import type {Pastimes} from '../pastimes/index.ts'
+import type {Deed,Pastimes} from '../pastimes/index.ts'
 import {clock,fanMeshes,findScans,type FanWrite,type Scan} from './fans.ts'
 import {handFlag} from './handFlag.ts'
 import {matchHud} from './hud.ts'
 import {bakeAtlas,cards} from './impostors.ts'
 import {boardInfo,createMatch,loopLength,type MatchState} from './match.ts'
 import {backLetters,scarfMap} from './paint.ts'
-import {players} from './players.ts'
+import {footballer,players} from './players.ts'
 import {bakePoses} from './poses.ts'
 import {banners,crowdFlags,smoke} from './props.ts'
 import {matchdayForced,matchWindow} from './schedule.ts'
 import {attendance} from './attendance.ts'
+import {openModes} from '../modes/list.ts'
+import {live} from './live.ts'
 import {layout,type Group,type Look} from './stadium.ts'
 
 // Live hourly Ukrainian Super Cup 2010 (Shakhtar 7–1 Tavriya) at Slavutych Arena.
@@ -23,10 +25,15 @@ import {layout,type Group,type Look} from './stadium.ts'
 // and the player is near the stadium.
 
 type Walker={body:T.Group;arms:T.Group;animations:T.AnimationClip[];passers:{group:T.Group};heading:number}
-type Options={scene:T.Scene;renderer:T.WebGLRenderer;world:World;walker:Walker;parent:T.Group;pastimes:Pastimes;calm:boolean;stats:{draws:number;triangles:number}}
+type Options={scene:T.Scene;renderer:T.WebGLRenderer;world:World;walker:Walker;parent:T.Group;pastimes:Pastimes;calm:boolean;stats:{draws:number;triangles:number}
+  /** Starts a game of src/games at its own place. */
+  play(get:()=>Promise<{job:import('../games/index.ts').Job;game:import('../games/types.ts').Game}>):Promise<void>
+  /** Games with other people that are played here, src/modes. */
+  modes?():{deed(beside:boolean):{deed?:Deed}|undefined}|undefined}
 
 const budget=device.mobile?{fans:84,near:2.4,home:20,away:12,cell:24,flags:6}:{fans:260,near:3.6,home:32,away:16,cell:40,flags:11}
 let fanLimit=budget.fans
+const calmCrowd={home:0,away:0,roarHome:0,roarAway:0,north:.3,south:.2}
 const north=stands.find(s=>s.name==='north')!
 const cos=Math.cos(arenaTilt),sin=Math.sin(arenaTilt)
 /** Position along the north stand and out from its front wall. */
@@ -55,7 +62,7 @@ export function matchday(o:Options){
   let overview:{from:[number,number,number];to:[number,number,number]}|undefined
   let third=false,flagOn=true,crowdOn=true,propsOn=true,playersOn=true
   let time=0,localClock=0,speedMult=1,manualClock=matchdayForced,lastX=Infinity,lastZ=Infinity
-  let boardKey='',wasActive=false,lastState:MatchState|undefined
+  let boardKey='',wasActive=false,lastState:MatchState|undefined,playing:MatchState|undefined
   const root=new T.Group()
   root.name='Matchday'
   root.visible=false
@@ -76,6 +83,8 @@ export function matchday(o:Options){
 
   async function build(scans:Scan[]){
     stage='building'
+    // Without the footballer's file the stands still fill.
+    const man=footballer().catch(e=>{console.warn('Matchday players failed',e);return undefined})
     const baked=bakePoses(o.walker.body,o.walker.animations)
     c=clock(baked,backLetters())
     looks=dress(scans,plainLooks)
@@ -87,9 +96,10 @@ export function matchday(o:Options){
     cardMeshes=[cards(homeAtlas,slots.filter(s=>s.look<home),0,c),cards(awayAtlas,slots.filter(s=>s.look>=home),home,c)]
     flags=crowdFlags(budget.flags)
     props.add(flags.group,banners(c.fanTime),smoke(c.fanTime,o.calm,flarePower))
-    pitch=players(scans,baked)
+    const loaded=await man
+    if(loaded)pitch=players(loaded)
     flag=handFlag(o.walker.body,o.walker.arms,o.parent,o.calm,c.fanTime)
-    root.add(fans.group,...cardMeshes,props,pitch.group)
+    root.add(fans.group,...cardMeshes,props,...pitch?[pitch.group]:[])
     stage='ready'
   }
 
@@ -130,7 +140,7 @@ export function matchday(o:Options){
     )
   }
 
-  function updateBoard(s:MatchState|undefined){
+  function updateBoard(s:MatchState|undefined,info?:ScoreInfo){
     const display=arenaDisplay.get(o.world)
     if(!display)return
     if(!s){
@@ -140,33 +150,21 @@ export function matchday(o:Options){
     const key=`${s.score[0]}:${s.score[1]}:${s.clock}:${s.phase}`
     if(key!==boardKey){
       boardKey=key
-      display(s.score[0],s.score[1],boardInfo(s))
+      display(s.score[0],s.score[1],info??boardInfo(s))
     }
   }
 
   function currentClock(dt:number){
-    if(manualClock){
-      localClock=(localClock+dt*speedMult)%loopLength
-      return {active:true,T:localClock,soon:false}
-    }
+    if(manualClock)return localClock=(localClock+dt*speedMult)%loopLength
+    // Before the kick-off and between the matches the supporters wait round an empty pitch.
     const w=matchWindow(Date.now(),false)
-    if(w.state==='idle')return {active:false,T:0,soon:false}
-    return {active:true,T:w.state==='live'?Math.min(w.seconds,loopLength-.01):0,soon:w.state==='soon'}
+    return w.state==='live'?Math.min(w.seconds,loopLength-.01):0
   }
 
   function frame(dt:number,cam:T.PerspectiveCamera,p:Player){
-    const {active,T:matchT}=currentClock(dt)
+    const matchT=currentClock(dt)
     // Attendance counts even while the crowd is still being built.
     watch.frame(dt,p,inStand(p),flagOn,lastState?.lastGoal,!!lastState)
-    if(!active){
-      if(wasActive){
-        wasActive=false
-        root.visible=false
-        if(lastState)hud.update(lastState,false,time)
-        updateBoard(undefined)
-      }
-      return
-    }
     wasActive=true
     if(stage==='waiting'){
       const scans=findScans(o.walker.passers.group)
@@ -178,19 +176,22 @@ export function matchday(o:Options){
     c.fanTime.value=time
     const away=Math.hypot(cam.position.x-arenaCentre[0],cam.position.z-arenaCentre[1])>420
     root.visible=!away
-    const s=sim.state(matchT)
+    const own=live.state?.(),waiting=!own&&!manualClock&&matchWindow(Date.now(),false).state==='idle'
+    const s=own??sim.state(matchT)
+    if(own!==playing){playing=own;pitch?.reset()}
     lastState=s
-    hud.update(s,!away&&!overview,time)
+    // A played match has its own strip.
+    hud.update(s,!away&&!overview&&!own&&!waiting,time)
     if(away)return
-    updateBoard(s)
+    updateBoard(waiting?undefined:s,own?live.board:undefined)
     fans.group.visible=crowdOn
     for(const m of cardMeshes)m.visible=crowdOn
     props.visible=propsOn
     if(pitch){
-      pitch.group.visible=playersOn
-      if(playersOn)pitch.frame(s,dt,cam.position)
+      pitch.group.visible=playersOn&&!waiting
+      if(pitch.group.visible)pitch.frame(s,dt,cam.position)
     }
-    applyMood(s,dt)
+    applyMood(waiting?{...s,mood:calmCrowd}:s,dt)
     if(Math.hypot(p.x-lastX,p.z-lastZ)>.25){lastX=p.x;lastZ=p.z;choose(p.x,p.z)}
     const [me,eye]=c.fanPocket.value
     if(!p.drive)me.set(p.x,p.y+1.64,p.z,.62);else me.set(0,0,0,0)
@@ -217,7 +218,21 @@ export function matchday(o:Options){
     cam.updateMatrixWorld()
     return true
   }
-  o.pastimes.extra=p=>stage==='ready'&&wasActive&&inStand(p)?{label:flagOn?tr('Опустити прапор'):tr('Підняти прапор'),first:true,use(){flagOn=!flagOn}}:undefined
+  const onPitch=(p:Player)=>{
+    const a=p.x-arenaCentre[0],b=p.z-arenaCentre[1]
+    return !p.drive&&!p.trip&&!p.seat&&Math.abs(a*cos-b*sin)<40&&Math.abs(a*sin+b*cos)<60&&!inStand(p)
+  }
+  /** Beside the pitch: the city's sign-up, or bots when there is no shared city. */
+  function kickabout(beside:boolean):Deed|undefined{
+    const shared=o.modes?.()?.deed(beside)
+    return shared?shared.deed:live.state||!openModes.includes('football')?undefined:{label:tr('Зіграти 5 на 5'),first:true,
+      use(){void o.play(()=>import('../fiveaside/run.ts').then(m=>m.fiveaside(o.pastimes)))}}
+  }
+  o.pastimes.extra=p=>{
+    if(stage!=='ready'||!wasActive)return
+    if(onPitch(p)||live.state&&inStand(p))return kickabout(onPitch(p))
+    return inStand(p)?{label:flagOn?tr('Опустити прапор'):tr('Підняти прапор'),first:true,use(){flagOn=!flagOn}}:undefined
+  }
 
   const hook={
     get stage(){return stage},

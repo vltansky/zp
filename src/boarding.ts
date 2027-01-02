@@ -1,3 +1,4 @@
+import {shoeCheck} from './shoeCheck.ts'
 import {stand} from './standing.ts'
 import {longBody} from './bulk.ts'
 import type {Step} from './footPaths.ts'
@@ -99,7 +100,7 @@ export function invite(cars:readonly Motorist[],people:Person[],world:World,free
     // For the rear coach door allow the same walk as boardable() does for the player.
     let best=service.coach?6.35:5,chosen:Person|undefined
     for(const w of people){
-      if(w.stop!==service.atStop||w.reaction||w.seated||w.ride||!w.waiting||w.waiting<1)continue
+      if(w.stop!==service.atStop||w.reaction||w.seated||w.ride||!w.waiting||w.waiting<1||shoeCheck(w))continue
       // The shuttle has a lower headliner and a horizontal rail at the
       // front of its vestibule. Only use it with adequate standing room.
       if(!service.coach&&w.scale>maxShuttleScale)continue

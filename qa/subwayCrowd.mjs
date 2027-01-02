@@ -7,7 +7,7 @@ const [out='dist/subway-crowd',file]=process.argv.slice(2)
 await mkdir(out,{recursive:true})
 const report=[]
 await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{file,viewport:{width:880,height:552},frames:6,console:true})
+  const {page,errors}=await openGame(browser,{noRaster:'runner',file,viewport:{width:880,height:552},frames:6,console:true})
   await settle(page,{frames:0})
   for(const [i,s] of subways.entries()){
     const f=s.flights[0],name=i?'steel':'mall'

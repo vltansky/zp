@@ -5,7 +5,7 @@ import {cleanAddress} from './changelog.mjs'
 // both stores need the privacy policy at a public address. The two values are shown to
 // everyone. Until they are filled in, the first page points to the private form and the policy
 // is not built.
-export const contact = {developer: '', email: ''}
+export const contact = {developer: 'Vlad Tansky', email: 'vl.tansky@gmail.com'}
 
 const file = 'account-deletion/index.html'
 const safe = text => text.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c])
@@ -22,7 +22,7 @@ export function render({developer, email}) {
   }
   return `<!doctype html><html lang="uk"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-${cleanAddress}<title>Видалення облікового запису · Запоріжжя</title>
+${cleanAddress}<title>Видалення облікового запису · Misto UA</title>
 <style>
 body{margin:0 auto;padding:clamp(20px,6vw,72px) 24px;max-width:720px;background:#f6f4ec;color:#192f35;font:18px/1.5 system-ui;overflow-wrap:anywhere}
 a{color:#12655c}
@@ -30,9 +30,9 @@ h1{font:bold clamp(34px,6vw,54px)/1.1 Georgia;margin:.6em 0}
 h2{font-size:20px;margin:28px 0 8px}
 article+article{border-top:1px solid #bdc9c5;margin-top:48px}
 .go{display:inline-block;padding:14px 22px;border-radius:10px;background:#12655c;color:#fff;font-weight:700;text-decoration:none}
-</style><nav><a href="/zp/">← Запоріжжя</a> · <a href="#en" lang="en">English</a></nav>
+</style><nav><a href="/zp/">← Misto UA</a> · <a href="#en" lang="en">English</a></nav>
 <main><article><h1>Видалення облікового запису</h1>
-<p>Гра «Запоріжжя».${name && ` Розробник: ${name}.`}</p>
+<p>Гра «Misto UA».${name && ` Розробник: ${name}.`}</p>
 <p><a class="go" href="/zp/?account=delete">Видалити обліковий запис</a></p>
 <p>Гра відкриється в браузері. Увійдіть, якщо ще не ввійшли, і підтвердьте видалення. Застосунок для цього не потрібен. У самій грі та сама кнопка є у вікні «Обліковий запис».</p>
 <h2>Не можете ввійти?</h2>
@@ -46,7 +46,7 @@ article+article{border-top:1px solid #bdc9c5;margin-top:48px}
 <h2>Лише окремі дані</h2>
 <p>Фото з хмари можна видаляти по одному у вікні «Обліковий запис», не видаляючи весь запис.</p></article>
 <article id="en" lang="en"><h1>Delete your account</h1>
-<p>The game “Запоріжжя” (Zaporizhzhia).${name && ` Developer: ${name}.`}</p>
+<p>The game “Misto UA”.${name && ` Developer: ${name}.`}</p>
 <p><a class="go" href="/zp/?account=delete&amp;lang=en">Delete account</a></p>
 <p>The game opens in your browser. Sign in if you have not already, then confirm. You do not need the app. In the game itself the same button is in the Account window.</p>
 <h2>Cannot sign in?</h2>
@@ -85,7 +85,7 @@ function sheet(title, parts) {
   }).join('\n')
   return `<!doctype html><html lang="uk"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-${cleanAddress}<title>${title} · Запоріжжя</title>
+${cleanAddress}<title>${title} · Misto UA</title>
 <style>
 body{margin:0 auto;padding:clamp(20px,6vw,72px) 24px;max-width:760px;background:#f6f4ec;color:#192f35;font:18px/1.5 system-ui;overflow-wrap:anywhere}
 a{color:#12655c}
@@ -93,7 +93,7 @@ h1{font:bold clamp(30px,5vw,46px)/1.15 Georgia;margin:.6em 0}
 h2{font-size:22px;margin:32px 0 8px}
 table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #bdc9c5;padding:8px 12px 8px 0;text-align:left;vertical-align:top}
 article+article{border-top:1px solid #bdc9c5;margin-top:48px}
-</style><nav><a href="/zp/">← Запоріжжя</a> · <a href="#en" lang="en">English</a></nav>
+</style><nav><a href="/zp/">← Misto UA</a> · <a href="#en" lang="en">English</a></nav>
 <main><article>${html(parts[0])}</article>
 <article id="en" lang="en">${html(parts[1])}</article></main></html>`
 }

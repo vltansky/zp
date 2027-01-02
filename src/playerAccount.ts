@@ -1,3 +1,4 @@
+import {manualMove,canRecover,skipAutomatic} from './siteBridge.ts'
 import {recover,loginMessage} from './loginRecovery.ts'
 import {tr,locale} from './i18n.ts'
 import {icon} from './controlIcons.ts'
@@ -14,14 +15,20 @@ import {signInTerms} from './playerTerms.ts'
 import {flushPlayerStats} from './playerStats.ts'
 import {showCard} from './accountCard.ts'
 import {deletionSection,showDeletion} from './accountDeletion.ts'
-import {countPlay,referral} from './referral.ts'
+import {countPlay,guestId,referral} from './referral.ts'
 import {vipIntro,referralSection,showReferrals,type Referrals} from './referralCard.ts'
 import {restoreSpawnChoice} from './spawnChoice.ts'
 import {restoreHome,takeOpeningSession} from './homeSave.ts'
+import {restoreLook} from './carLook.ts'
+import {carryGuest} from './guestCarry.ts'
+import {keepLogin} from './keepLogin.ts'
 import {restoreVisit} from './lastVisit.ts'
+import {restoreChanges} from './myChanges.ts'
 import {mayReload,reopen} from './autoReload.ts'
-import {accountPath,titleKey,hostedAccounts,chosenCarKey,forgetMember,nextSaveScope,readSave,rememberMember,saveScope,writeSave} from './playerSave.ts'
-import {playing,mountProfileSpawn,googleLoginKey,rememberProvider,accountEntryKey as entryKey,pendingProfileKey as pendingProfile,wixReturnTo,wixSocialUrl,type AccountEntry,type AccountProfile} from './accountEntry.ts'
+import {accountPath,titleKey,hostedAccounts,chosenCarKey,forgetMember,loginEnded,nextSaveScope,readSave,rememberMember,saveScope,writeSave} from './playerSave.ts'
+import {creditResult,loginRetention,referralStep} from './referralFunnel.ts'
+import {insideDesktopApp} from './appShell.ts'
+import {startLogin,playing,mountProfileSpawn,googleLoginKey,rememberProvider,accountEntryKey as entryKey,pendingProfileKey as pendingProfile,wixReturnTo,wixSocialUrl,type AccountEntry,type AccountProfile} from './accountEntry.ts'
 
 type Backup={id:string;date:number}
 type WixCredentialReply={loginState?:string;redirectUrl?:string;error?:string;errorCode?:string}
@@ -84,10 +91,11 @@ function applyPass(session:Session){
     clock=undefined
   }else clock??=countPlay(async seconds=>{
     const metered=remaining>0
-    const result=await request<{done:boolean;remaining?:number}>('/play',{
+    const result=await request<{done:boolean;remaining?:number;referral?:string}>('/play',{
       method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
       body:JSON.stringify({seconds}),signal:AbortSignal.timeout(10000),
     })
+    if(result.referral==='active'||result.referral==='qualified')referralStep('play',result.referral)
     if(metered&&result.remaining!==undefined){
       remaining=result.remaining
       if(remaining)setBadge(own.badge,remaining)
@@ -128,13 +136,17 @@ async function loadSession(options?:RequestInit){
   // Merge only the active account and refresh its open diary without a reload.
   if(session.member&&session.member===saveScope&&session.profile){
     rememberMember(session.member)
+    if(hostedAccounts)keepLogin()
+    const restyled=restoreLook(session.member,session.profile?.look)
     restoreHome(session.member,session.profile?.home)
     restoreSpawnChoice(session.member,session.profile?.spawn)
     restoreVisit(session.member,session.profile?.last)
+    restoreChanges(session.member,session.profile?.changes)
     const local=readProgress(session.member)
     const merged=mergeProgress(local,session.progress)
-    if(JSON.stringify(merged)!==JSON.stringify(local)){
-      storeProgress(session.member,merged)
+    const gained=JSON.stringify(merged)!==JSON.stringify(local)
+    if(gained)storeProgress(session.member,merged)
+    if(gained||restyled){
       window.dispatchEvent(new Event('zp-progress-restored'))
     }
     if(!pendingKeys(session.member).has(titleKey))writeSave(titleKey,session.profile?.title??'',session.member)
@@ -150,13 +162,17 @@ function accountURL(state?:string){
   return url
 }
 
-function switchAccount(member:string,state:SessionProfile,restore=false,manual=false){
+function switchAccount(member:string,state:SessionProfile,restore=false,manual=false,fresh=false){
+  // The account's own cars win over what a guest tuned on this device.
+  restoreLook(member,state.profile?.look)
+  carryGuest(member,fresh)
   const merged=mergeProgress(readProgress(member),state.progress)
   storeProgress(member,merged)
   if(state.profile){
     restoreHome(member,state.profile.home)
     restoreSpawnChoice(member,state.profile.spawn)
     restoreVisit(member,state.profile.last)
+    restoreChanges(member,state.profile.changes)
   }
   const pending=pendingKeys(member)
   for(const [key,value] of [['zp-nick',state.profile?.nickname],[chosenCarKey,state.profile?.car],[avatarKey,state.profile?.avatar],[titleKey,state.profile?.title]] as const){
@@ -194,6 +210,7 @@ export async function resume(read:()=>AccountProfile,state:string|null,onReady?:
     try{
       const session=await loadSession({signal:AbortSignal.timeout(5000)})
       if(dialog?.open)return
+      if(referral())referralStep('session',session.member?'signed_in':'guest')
       if(session.member&&session.deleting){
         await open('delete',read)
         return
@@ -201,6 +218,12 @@ export async function resume(read:()=>AccountProfile,state:string|null,onReady?:
       // A reply without a member is a guest, like null. Comparing it with null reloaded forever.
       const member=session.member||null
       if(member===saveScope)return
+      // The login ended by itself. The player goes on with the same save, and it is sent
+      // once they sign in again. Falling back to the guest's save took the tuning off the car.
+      if(!member&&loginEnded()){
+        telemetry?.used('login','ended')
+        return
+      }
       // Wix cookies survive a new tab, but the game's save scope is tab-local.
       // Reload only when that scope changes so progress loads under the right member.
       // A tab whose storage forgets the scope would reload forever: it stays as it is,
@@ -228,6 +251,7 @@ export async function resume(read:()=>AccountProfile,state:string|null,onReady?:
         reopen(accountURL().href)
       }
     }catch(error){
+      if(referral())referralStep('session','failed')
       console.warn('Wix account restore:',error)
       if(saveScope)telemetry?.account('fail','window','restore '+failReason(error))
     }
@@ -236,6 +260,13 @@ export async function resume(read:()=>AccountProfile,state:string|null,onReady?:
   history.replaceState(history.state,'',accountURL())
   const storedEntry=sessionStorage.getItem(entryKey)
   const entry:AccountEntry=storedEntry==='vip'&&hostedAccounts?'vip':storedEntry==='album'?'album':storedEntry==='connect'?'connect':storedEntry==='delete'?'delete':'menu'
+  if(hostedAccounts&&(state==='connected'||state==='error')){
+    const retention=loginRetention(referral())
+    if(retention!=='none'){
+      referralStep('return',retention,signInWay())
+      if(state==='error')referralStep('fail','callback',signInWay())
+    }
+  }
   if(hostedAccounts&&state==='error'){
     telemetry?.fault('wix_sign_in_return',undefined,'','no member')
     telemetry?.account('fail',signInWay(),'error')
@@ -258,9 +289,14 @@ function dropThumbnails(){
   previewUrls=[]
 }
 
+function loginFailure(way:string,reason:string){
+  if(referral())referralStep('fail',reason,way)
+  telemetry?.account('fail',way,reason)
+}
+
 function bindWixEmail(
   panel:HTMLDialogElement,
-  remember:()=>AccountProfile,
+  remember:(provider:string)=>AccountProfile,
   currentView:()=>boolean,
   status:(message:string,error?:boolean)=>void,
 ){
@@ -279,10 +315,9 @@ function bindWixEmail(
       submit.disabled=true
       let leaving=false
       status(tr('Входимо…'))
-      signInWay('email')
-      telemetry?.account('start','email')
+      if(form===email)startLogin('email')
       try{
-        remember()
+        remember('email')
         // Wix Astro exchanges the credentials and writes the member cookie through its own callback.
         const response=await fetch(form.action,{
           method:'POST',credentials:'same-origin',signal:AbortSignal.timeout(15000),
@@ -308,20 +343,20 @@ function bindWixEmail(
           verification.querySelector('input')?.focus()
           status('')
         }else if(result?.loginState==='OWNER_APPROVAL_REQUIRED'){
-          telemetry?.account('fail','email','approval')
+          loginFailure('email','approval')
           form.reset()
           status(tr('Обліковий запис очікує на підтвердження.'))
         }else if(result?.loginState?.includes('CAPTCHA')||result?.errorCode==='resetPassword'){
-          telemetry?.account('fail','email','captcha')
+          loginFailure('email','captcha')
           status(tr('Скористайтеся іншим способом входу Wix.'),true)
         }else if(response.status>=500||!result){
           throw new Error('Wix sign-in service failed')
         }else{
-          telemetry?.account('fail','email',response.ok?'refused':String(response.status))
+          loginFailure('email',response.ok?'refused':String(response.status))
           status(tr(form===verification?'Перевірте код з електронної пошти.':'Перевірте електронну пошту й пароль.'),true)
         }
       }catch(error){
-        telemetry?.account('fail','email',failReason(error))
+        loginFailure('email',failReason(error))
         telemetry?.fault('wix_sign_in_start',error)
         if(currentView())status(loginMessage(error,false),true)
       }finally{
@@ -332,6 +367,7 @@ function bindWixEmail(
 }
 
 function signOut(returnTo='/zp/'){
+  skipAutomatic()
   nextSaveScope(null)
   const form=document.createElement('form')
   form.method='post'
@@ -370,6 +406,7 @@ function setup(){
     </header>
     ${vipIntro()}
     <p id="playerAccountNote" data-note role="status"></p>
+    ${hostedAccounts&&canRecover()?`<button type="button" data-restore-site>${tr('Відновити прогрес з іншого сайту')}</button>`:''}
     <div data-recovery hidden>
       <button type="button" data-account-retry>${tr('Спробувати ще раз')}</button>
       <button type="button" data-keep-playing>${tr('Продовжити гру')}</button>
@@ -379,8 +416,10 @@ function setup(){
       ${hostedAccounts?`
       <div data-wix-social>
         <a data-social-login="google" href="${wixSocialUrl('google').replaceAll('&','&amp;')}">${tr('Увійти через Google')}</a>
-        <a data-social-login href="${wixSocialUrl('facebook').replaceAll('&','&amp;')}">${tr('Увійти через Facebook')}</a>
+        <a data-social-login="facebook" href="${wixSocialUrl('facebook').replaceAll('&','&amp;')}">${tr('Увійти через Facebook')}</a>
       </div>
+      ${insideDesktopApp()?`
+      <button type="button" data-login data-wix-options>${tr('Увійти за електронною поштою')}</button>`:`
       <details data-email-options>
         <summary>${tr('Увійти за електронною поштою')}</summary>
       <form data-wix-email action="/api/auth/login" method="post" aria-describedby="playerAccountNote">
@@ -397,10 +436,11 @@ function setup(){
         <button type="submit" data-email-submit>${tr('Підтвердити')}</button>
       </form>
         <button type="button" data-login data-wix-options>${tr('Створити обліковий запис або скинути пароль')}</button>
-      </details>`:`
+      </details>`}`:`
       <button type="button" data-login>${tr('Увійти через Wix')}</button>`}
       <small class="nickTerms">${signInTerms()}</small>
       <button type="button" data-continue-guest>${tr('Продовжити як гість')}</button>
+      <button type="button" data-leave hidden>${tr('Вийти з облікового запису')}</button>
     </div>
     <section data-member hidden>
       <div data-card></div>
@@ -441,6 +481,8 @@ ${hostedAccounts?referralSection():''}
       <button type="button" data-delete-account hidden>${tr('Видалити обліковий запис')}</button>
     </section>
 ${hostedAccounts?deletionSection():''}`
+  const transfer=panel.querySelector<HTMLButtonElement>('[data-restore-site]')
+  if(transfer)transfer.onclick=()=>{flushPlayerStats();manualMove()}
   for(const button of panel.querySelectorAll<HTMLButtonElement>('[data-close],[data-continue-guest],[data-keep-playing]'))button.onclick=()=>panel.close()
   panel.addEventListener('close',()=>{
     if(panel.open)return
@@ -508,6 +550,8 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
   const member=get('[data-member]')
   const importProgress=get<HTMLButtonElement>('[data-import]')
   const logout=get<HTMLButtonElement>('[data-logout]')
+  const leave=get<HTMLButtonElement>('[data-leave]')
+  leave.onclick=()=>signOut()
   const login=get<HTMLButtonElement>('[data-login]')
   const local=get('[data-local]')
   const rows=get('[data-choices]')
@@ -559,15 +603,18 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
       if(checkingSignIn)telemetry?.fault('wix_sign_in_return',undefined,'','no member')
       if(checkingSignIn)telemetry?.account('fail',signInWay(),'no member')
       if(hostedAccounts)rememberProvider()
-      if(saveScope){
+      const ended=loginEnded()
+      if(saveScope&&!ended){
         if(entry==='delete'||vip)sessionStorage.setItem(entryKey,entry)
         nextSaveScope(null)
         location.replace(accountURL('ready'))
         return
       }
+      if(hostedAccounts&&referral())referralStep('guest',checkingSignIn?'no_member':'shown',entry)
       guest.hidden=false
+      leave.hidden=!ended||!hostedAccounts
       get('[data-vip-intro]').hidden=!vip
-      const loginError=initialMessage??(checkingSignIn?tr('Сеанс завершився. Увійдіть знову.'):'')
+      const loginError=initialMessage??(checkingSignIn||ended?tr('Сеанс завершився. Увійдіть знову.'):'')
       status(loginError||(vip?tr('Увійдіть, щоб отримати посилання для друзів.'):entry==='delete'?tr('Увійдіть, щоб видалити обліковий запис.'):''),!!loginError)
       const remember=(provider?:string)=>{
         rememberProvider(provider)
@@ -578,21 +625,32 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
         return current
       }
       if(hostedAccounts){
-        get<HTMLDetailsElement>('[data-email-options]').open=false
         for(const link of panel.querySelectorAll<HTMLAnchorElement>('[data-social-login]')){
-          link.onclick=()=>{remember(link.dataset.socialLogin);telemetry?.account('start',signInWay())}
+          link.onclick=()=>{
+            remember(link.dataset.socialLogin);startLogin(signInWay())
+            if(insideDesktopApp())status(tr('Завершіть вхід у браузері. Гра продовжиться сама.'))
+          }
         }
-        bindWixEmail(panel,remember,currentView,status)
+        const email=panel.querySelector<HTMLDetailsElement>('[data-email-options]')
+        if(email){
+          email.open=false
+          bindWixEmail(panel,remember,currentView,status)
+        }
       }
       login.onclick=async()=>{
         login.disabled=true
         status(tr('Відкриваємо Wix…'))
         try{
           const {url}=await post<{url:string}>('/login',remember())
-          telemetry?.account('start','wix')
+          startLogin('wix')
           if(currentView())location.assign(url)
+          // The app opens the browser instead, and this page stays.
+          if(insideDesktopApp()&&currentView()){
+            login.disabled=false
+            status(tr('Завершіть вхід у браузері. Гра продовжиться сама.'))
+          }
         }catch(error){
-          telemetry?.account('fail','wix',failReason(error))
+          loginFailure('wix',failReason(error))
           if(hostedAccounts)telemetry?.fault('wix_sign_in_start',error)
           if(currentView()){
             login.disabled=false
@@ -604,11 +662,17 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     }
     signedIn=true
     if(checkingSignIn)telemetry?.used('login','authenticated')
+    if(checkingSignIn&&insideDesktopApp())telemetry?.used('login','desktop')
     const fresh=hostedAccounts&&!session.profile&&!session.deleting
+    const ref=hostedAccounts?referral():undefined
+    if(ref)referralStep('profile',session.deleting?'deleting':fresh?'new':'existing',checkingSignIn?signInWay():'window')
     if(fresh){
       phase='initialize'
-      const body=JSON.stringify({...JSON.parse(sessionStorage.getItem(pendingProfile)??'null')??read(),ref:referral()})
-      await recover(signal=>request('/initialize',{signal,method:'POST',headers:{'Content-Type':'application/json','X-ZP-Member':session.member},body}),currentView,retrying)
+      const body=JSON.stringify({...JSON.parse(sessionStorage.getItem(pendingProfile)??'null')??read(),ref,guest:guestId()})
+      const way=checkingSignIn?signInWay():'window'
+      if(ref)referralStep('initialize','sent',way)
+      const result=await recover(signal=>request<{referral?:string}>('/initialize',{signal,method:'POST',headers:{'Content-Type':'application/json','X-ZP-Member':session.member},body}),currentView,retrying)
+      if(ref)referralStep('credit',creditResult(result?.referral),way)
       phase='reload'
       const initialized=await recover(signal=>request<Session>('/session',{signal}),currentView,retrying)
       if(!currentView())return
@@ -629,7 +693,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     if(hostedAccounts)sessionStorage.removeItem(pendingProfile)
     if(session.member!==saveScope){
       sessionStorage.setItem(entryKey,entry)
-      switchAccount(session.member,session)
+      switchAccount(session.member,session,false,false,fresh)
       return
     }
 
@@ -809,6 +873,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     if(!currentView())return
     const code=error instanceof RefusedSave?error.status:error
     // Count the failure even if the player closes the window afterwards.
+    if(phase!=='photos'&&hostedAccounts&&referral())referralStep('fail',phase,checkingSignIn?signInWay():'window')
     if(phase!='photos')telemetry?.account('fail',checkingSignIn?signInWay():'window',(checkingSignIn?'return ':'load ')+failReason(error))
     const seconds=Math.round((performance.now()-started)/1000)
     if(phase==='photos'){

@@ -20,6 +20,9 @@ function summary(text) {
 export async function makePhoto(files) {
   // CI runs the changelog checks before dependencies are installed.
   const {default:sharp} = await import('sharp')
+  // A computed address keeps the check and the English dictionary out of the bundled Vite config.
+  const {checkPhotoLanguage} = await import(new URL('./qa/photoLanguage.mjs',import.meta.url).href)
+  await checkPhotoLanguage(files)
   const jpeg = image => image.flatten({background:'#fff'}).jpeg({quality:82,mozjpeg:true}).toBuffer()
   if (files.length === 1)
     return jpeg(sharp(files[0]).rotate().resize({width:1600,height:1600,fit:'inside',withoutEnlargement:true}))
@@ -74,6 +77,8 @@ export function addChange(text, dir = 'changes', photo, locations = {}) {
   writeFileSync(path, '- ' + message + '\n', {flag:'wx'})
   if (points.length) writeFileSync(path.replace(/md$/,'json'),JSON.stringify(points)+'\n',{flag:'wx'})
   if (photo) writeFileSync(path.replace(/md$/,'jpg'), photo, {flag:'wx'})
+  else if (points.length) console.warn('This change has a place on the map but no picture. If it is visible in the game, delete ' + path +
+    ' with its .json and run the command again with --before and --after.')
   return path
 }
 
@@ -124,7 +129,7 @@ export function readChanges(dir = 'changes') {
 const photoFile = ({date,id}, dir = 'changes') => readFileSync(join(dir, date + '-' + id + '.jpg'))
 
 export function render(entries) {
-  const icon = 'data:image/svg+xml;base64,' + readFileSync(new URL('assets/zaporizhzhia-arms.svg', import.meta.url), 'base64')
+  const icon = 'data:image/svg+xml;base64,' + readFileSync(new URL('assets/misto-ua-icon.svg', import.meta.url), 'base64')
   const dates = new Intl.DateTimeFormat('uk-UA', {dateStyle:'long',timeZone:'UTC'})
   const sections = Array.from(Map.groupBy(entries, item => item.date), ([date, items]) => {
     const bullets = items.map(({id,text,photo}) => {
@@ -136,7 +141,7 @@ export function render(entries) {
   })
   return `<!doctype html><html lang="uk"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-${cleanAddress}<title>Що нового · Запоріжжя</title><link rel="icon" type="image/svg+xml" href="${icon}">
+${cleanAddress}<title>Що нового · Misto UA</title><link rel="icon" type="image/svg+xml" href="${icon}">
 <style>
 body{margin:0 auto;padding:clamp(20px,6vw,72px) 24px;max-width:720px;background:#f6f4ec;color:#192f35;font:18px/1.5 system-ui;overflow-wrap:anywhere}
 nav,section{border-bottom:1px solid #bdc9c5;padding-bottom:20px}
@@ -146,7 +151,7 @@ h1{font: bold clamp(46px,8vw,78px)/1 Georgia;margin:0.8em 0}
 h2{font-size:18px;margin:28px 0 12px}
 ul{padding-left:22px}li{margin:12px 0;padding-left:6px}
 img{display:block;width:100%;height:auto;aspect-ratio:auto 8/9;margin:12px 0 24px;border-radius:8px}
-</style><nav><a href="/zp/">← Запоріжжя</a><a href="/zp/changelog.json">JSON</a></nav>
+</style><nav><a href="/zp/">← Misto UA</a><a href="/zp/changelog.json">JSON</a></nav>
 <main><h1>Що нового</h1>${sections.join('')}</main></html>`
 }
 
@@ -164,6 +169,7 @@ export function recentChanges(entries = readChanges()) {
     dates.add(entry.date)
     const item = {date: entry.date, id: entry.id, text: entry.text}
     if (entry.photo) item.photo = entry.photo
+    if (entry.points) item.points = entry.points
     list.push(item)
   }
   return list

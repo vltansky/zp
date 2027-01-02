@@ -5,6 +5,14 @@ import {borodynskyiCounts} from './borodynskyiPanels.ts'
 // it goes into `levels` and outranks the neighbour guess. The method, what is
 // hidden and what stays open are in docs/floor-guess.md.
 export const countedFloors=new Map<number,number>([
+  [98977331,2], // Світла, 10, docs/places/svitla-church.md
+  // One-storey rows and kiosks, docs/places/retail-pavilions.md
+  [431096643,1],[431096742,1],[431096688,1],[431096663,1],[431096676,1],[431096740,1],
+  [224255884,1],[1232745762,1],[200241934,1],[362148246,1],
+  [1116599279,1], // docs/places/varus-samsona-row.md
+  [167623488,7],[300571827,2],[429945644,2], // docs/places/civic-facades.md
+  [996875666,2], // docs/places/kichkas-north.md
+  [311086644,2], // Історична, 65 (docs/places/istorychna-clinic.md)
   ...borodynskyiCounts.map(id=>[id,9] as const),
   [300598215,5], // ТРЦ Аврора, public floors excluding the plant level (docs/places/aurora.md)
   [117092392,13], // Патріотична, 82 (docs/places/patriotychna-82.md)

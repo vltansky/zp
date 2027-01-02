@@ -76,6 +76,7 @@ export class District{
   pages=new Map<number,Page>()
   queue:Request[]=[]
   last=''
+  nearLimit=device.nearPages
   scene:T.Scene
   world:World
   private readonly headsA:number[]=[]
@@ -102,6 +103,7 @@ export class District{
   private pending?:{request:Request;data?:GroundData;steps:Generator<void,Page>}
   private skyline?:SkylineBatches
   private furniture:PageBatches
+  private nearFurniture:PageBatches
   private groundQueue:GroundQueue
   private packs:DistrictPacks
   private predicting=false
@@ -140,6 +142,7 @@ export class District{
     this.groundQueue=queue
     this.packs=new DistrictPacks(w,rows=>queue.district(rows))
     this.furniture=new PageBatches(scene)
+    this.nearFurniture=new PageBatches(scene,2,true)
     if(multiDraw)this.skyline=new SkylineBatches(scene)
   }
   // Without a worker the overhead view keeps drawing street pages.
@@ -164,6 +167,7 @@ export class District{
     if(this.resting===on)return
     this.resting=on
     this.furniture.show(!on)
+    this.nearFurniture.show(!on)
     this.skyline?.show(!on)
     if(!on)for(const page of this.pages.values())page.group.visible=true
     this.shadowRevision++
@@ -244,7 +248,7 @@ export class District{
     this.here=[x,z]
     this.overlookStreet=this.overlookShown=this.overlookTarget=this.overlookRequired=undefined
     this.overlookLanding=undefined
-    this.schedule(select(this.world,this.pages,x,z,yaw,quality,travel,device.nearPages,altitude,reachScale,up?flightPages(altitude):Infinity,driving&&!flying,ring))
+    this.schedule(select(this.world,this.pages,x,z,yaw,quality,travel,this.nearLimit,altitude,reachScale,up?flightPages(altitude):Infinity,driving&&!flying,ring))
     if(this.map&&!up)this.leaveMap()
   }
   updateOverlook(camera:T.PerspectiveCamera,focus:T.Vector3,parked:readonly [number,number],quality:number,flying=false,landing=!flying){
@@ -290,7 +294,7 @@ export class District{
       this.packs.request(tile,landingPackRadius)
       return false
     }
-    const selection=select(this.world,this.pages,x,z,yaw,quality,yaw,device.nearPages)
+    const selection=select(this.world,this.pages,x,z,yaw,quality,yaw,this.nearLimit)
     for(const request of selection.queue){
       if(request.i>=Math.floor((x-landingCollisionReach)/size)&&request.i<=Math.floor((x+landingCollisionReach)/size)&&
         request.j>=Math.floor((z-landingCollisionReach)/size)&&request.j<=Math.floor((z+landingCollisionReach)/size))request.priority=-2
@@ -425,8 +429,10 @@ export class District{
     group.matrixWorldAutoUpdate=false
     group.updateMatrixWorld=()=>{}
     const apart=architecture>=1?this.skyline?.join(i,j,buildings):undefined
-    const alone=lod>0?this.furniture.join(i,j,lod,furniture):undefined
-    const leave=()=>{apart?.();alone?.()}
+    const s1=this.skyline?.join(i,j,furniture),s2=this.skyline?.join(i,j,fences),s3=this.skyline?.join(i,j,court)
+    const target=lod>0?this.furniture:this.nearFurniture
+    const l1=target.join(i,j,lod,furniture),l2=target.join(i,j,lod,fences),l3=target.join(i,j,lod,court)
+    const leave=()=>{apart?.();s1?.();s2?.();s3?.();l1();l2();l3()}
     return {furniture,leave,group,ground,lod,architecture,blocks,lamps,heads,crowns,porches,doors:buildings.userData.doors??[]}
   }
   private commit(request:Request,page:Page,animate=false){
@@ -516,7 +522,11 @@ export class District{
     const rest=budget-(performance.now()-start)
     // Only the shared material may enter a persistent instance pool.
     if(budget===Infinity)this.crownArrivals.update(1)
-    if(rest>0&&!this.crownArrivals.pending)this.furniture.flush(rest)
+    if(rest>0&&!this.crownArrivals.pending){
+      this.nearFurniture.flush(rest)
+      const left=budget-(performance.now()-start)
+      if(left>0)this.furniture.flush(left)
+    }
   }
   dispose(){
     this.map?.dispose()

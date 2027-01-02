@@ -7,7 +7,7 @@ const q=JSON.parse(readFileSync('qa/trafficViews.json'))
 await withBrowser(async b=>{
   // Own handlers, not console:true: the audit keeps console errors truncated to 200 characters.
   const errors=[]
-  const {page:p}=await openGame(b,{file:source,query:'qa',viewport:{width:1120,height:680},frames:0,setup:p=>{
+  const {page:p}=await openGame(b,{noRaster:'runner',file:source,query:'qa',viewport:{width:1120,height:680},frames:0,setup:p=>{
     p.on('pageerror',e=>errors.push(e.message))
     p.on('console',e=>{if(e.type()==='error')errors.push(e.text().slice(0,200))})
   }})
@@ -41,7 +41,7 @@ await withBrowser(async b=>{
   console.log('live',start.cars.length,drove.x-start.x,drove.z-start.z,walked.x-drove.x,walked.z-drove.z)
   // Reference mode fixes the camera and leaves advancement to the test.
   // Exercise the same traffic model in exact 40 ms slices on all machines.
-  await loadGame(p,{file:source,frames:0})
+  await loadGame(p,{noRaster:'runner',file:source,frames:0})
   await wait()
   const out=[]
   // Hold each chassis still while varying distance travelled. A wrong pivot

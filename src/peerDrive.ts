@@ -48,6 +48,10 @@ type Report=Place&{go?:Go,lag?:number}
 export type Shown=Place
 // The relay hands poses out every 25 ms, so one waits half of that on average.
 const relayWait=12
+// How long a blow may wait for its driver's answer on top of the link, s.
+const answer=.25
+// Fastest correction on top of the car's own speed, m/s.
+const hurry=30
 export function peerDrive(blocked:(x:number,z:number)=>boolean=()=>false){
   let pose:Report|undefined,sampled=0,link=0
   // Rates of change between the two last reports, m/s² and rad/s².
@@ -58,9 +62,11 @@ export function peerDrive(blocked:(x:number,z:number)=>boolean=()=>false){
   const at=(now:number):Shown=>{
     const p=pose!,go=p.go!
     const age=Math.max(-.1,(now-sampled)/1000)
-    // Two missing reports are coasted through; then the car eases to a stop.
-    const tail=Math.min(.2,Math.max(0,age-.15))
-    const lead=Math.max(0,link+Math.min(age,.15)+tail*(1-tail/.4))
+    // Two missing reports are coasted through; then the car eases to a stop
+    // within a second. Most stalls are shorter, and a car that stopped sooner
+    // had to make up everything its driver covered meanwhile (qa/peerJumps.spec.ts).
+    const tail=Math.min(1,Math.max(0,age-.15))
+    const lead=Math.max(0,link+Math.min(age,.15)+tail*(1-tail/2))
     return ahead(p,go,lead,push,twist,drift)
   }
   // Prediction may not drive a car into a wall its driver has turned from.
@@ -78,7 +84,28 @@ export function peerDrive(blocked:(x:number,z:number)=>boolean=()=>false){
     return place
   }
   let dive=0,lean=0
+  // A blow this page saw before the driver's own report of it can arrive.
+  // `vx0`, `vz0` is how the car was driven then.
+  let knock:{vx:number;vz:number;spin:number;left:number;vx0:number;vz0:number}|undefined
+  const driven=(yaw:number)=>{
+    const [speed,side]=pose!.go!,s=Math.sin(yaw),c=Math.cos(yaw)
+    return {vx:speed*s+side*c,vz:side*s-speed*c}
+  }
   return {
+    // Velocity over the ground. Coasting through a silence counts as slowing.
+    velocity(yaw:number,now:number){
+      const live=1-Math.min(1,Math.max(0,(now-sampled)/1000-.15)),v=driven(yaw)
+      return {vx:v.vx*live+(knock?.vx??0),vz:v.vz*live+(knock?.vz??0),spin:pose!.go![2]*live+(knock?.spin??0)}
+    },
+    bump(vx:number,vz:number,spin:number,yaw:number){
+      const v=driven(yaw)
+      knock={vx:vx+(knock?.vx??0),vz:vz+(knock?.vz??0),spin:spin+(knock?.spin??0),left:link+answer,vx0:knock?.vx0??v.vx,vz0:knock?.vz0??v.vz}
+    },
+    // The blow stopped the car here, not where its driver was heading.
+    shift(dx:number,dz:number){ox+=dx;oz+=dz},
+    // How far the picture is from where the last report puts the car.
+    get owed(){return [ox,oz] as const},
+    get knocked(){return !!knock},
     get dive(){return dive},
     get lean(){return lean},
     // `m` already carries this report's arrival phase from `track`.
@@ -94,6 +121,10 @@ export function peerDrive(blocked:(x:number,z:number)=>boolean=()=>false){
         twist=Math.max(-6,Math.min(6,(p.go[2]-old[2])/m.gap))
       }else push=twist=drift=0
       pose=p;sampled=m.sampleAt??m.at
+      if(knock){
+        const v=driven(p.yaw)
+        if((v.vx-knock.vx0)*knock.vx+(v.vz-knock.vz0)*knock.vz>.4*(knock.vx**2+knock.vz**2))knock=undefined
+      }
       link=Math.min(longestLag,ownLag+(p.lag??0)+(ownLag||p.lag?relayWait:0))/1000
       const next=clear(now)
       ox=shown.x-next.x;oy=shown.y-next.y;oz=shown.z-next.z;oyaw=wrap(shown.yaw-next.yaw)
@@ -101,11 +132,15 @@ export function peerDrive(blocked:(x:number,z:number)=>boolean=()=>false){
     frame(dt:number,now:number):Shown{
       part+=(free(at(now))-part)*(1-Math.exp(-dt/.05))
       if(part>.999)part=1
-      const next=clear(now),far=Math.hypot(ox,oz)
-      // After a stall metres may be owed. Pay them back over several frames.
-      const keep=Math.max(Math.exp(-dt/.1),1-(4+2*far)*dt/Math.max(far,.001))
+      const next=clear(now)
+      if(knock){ox+=knock.vx*dt;oz+=knock.vz*dt;oyaw+=knock.spin*dt}
+      const far=Math.hypot(ox,oz)
+      // After a stall metres may be owed. Pay them back over several frames,
+      // never faster than a car in a hurry: a quicker one reads as a leap.
+      const keep=knock?1:Math.max(Math.exp(-dt/.1),1-Math.min(hurry,4+2*far)*dt/Math.max(far,.001))
       ox*=keep;oz*=keep
-      oy*=keep;oyaw*=Math.exp(-dt/.08)
+      oy*=keep;if(!knock)oyaw*=Math.exp(-dt/.08)
+      if(knock&&(knock.left-=dt)<=0)knock=undefined
       // The body leans and dives as on the driver's screen, see handling.ts.
       const [speed,,spin]=pose!.go!,follow=1-Math.exp(-dt*9)
       dive+=(Math.max(-.038,Math.min(.024,push*pitchPerAcceleration))-dive)*follow

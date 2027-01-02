@@ -218,7 +218,10 @@ test('the privacy page shows both languages without notes, and waits for open ch
   deepEqual(policy(who,text.replace('раз','`[30 днів]`')).open,['`[30 днів]`'])
   equal(accountPage({developer:'',email:''}).config().define.__ZP_POLICY__,'false','no link to a page that is not there')
   // The real text has the same shape: two languages and no leftover markup.
+  deepEqual(policy(who).open,[])
   const real=policy(who).page
+  match(real,/2 січня 2027 року[\s\S]*2 January 2027/)
+  match(real,/Share game statistics from next launch/)
   match(real,/Політика конфіденційності гри[\s\S]*id="en"[\s\S]*Privacy policy for the game/)
   doesNotMatch(real,/\*\*|<p>\||Open points/)
 })
@@ -227,7 +230,7 @@ test('the terms page is complete before the contact is known, and names it after
   const bare=terms({developer:'',email:''}),full=terms({developer:'A <b>',email:'a@example.com'})
   for(const page of [bare,full]){
     match(page,/Умови користування грою[\s\S]*id="en"[\s\S]*Terms of use for the game/)
-    match(page,/https:\/\/t\.me\/gta_zp/)
+    match(page,/https:\/\/t\.me\/mistoua_play/)
     doesNotMatch(page,/`|\*\*|Where it is asked|Not legal advice/)
   }
   doesNotMatch(bare,/Пошта|Email/)
@@ -235,4 +238,15 @@ test('the terms page is complete before the contact is known, and names it after
   // Both languages forbid and promise the same number of things.
   const [uk,en]=full.split('id="en"').map(part=>[part.match(/<li>/g)!.length,part.match(/<h2>/g)!.length])
   deepEqual(uk[1],en[1])
+})
+
+test('the release pages use a real public support address in both languages',()=>{
+  const files=new Map<string,string>()
+  accountPage().generateBundle.call({emitFile:({fileName,source}:{fileName:string,source:string})=>files.set(fileName,source)})
+  match(files.get('privacy/index.html')!,/Optional game statistics are off by default/)
+  const deletion=files.get('account-deletion/index.html')!
+  for(const part of deletion.split('id="en"')){
+    match(part,/Vlad Tansky/)
+    match(part,/mailto:[^"]+@[^"]+/)
+  }
 })

@@ -400,7 +400,8 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
         n++
       }
       for(const m of moored){m.count=n;m.instanceMatrix.needsUpdate=n>0}
-      moored[0].instanceColor!.needsUpdate=n>0
+      // A town without berths has no moored boats, so no colours either.
+      if(n)moored[0].instanceColor!.needsUpdate=true
       wake.begin(seconds)
       for(const b of running)b.own.visible=false
       if(active?.kind==='boat'){

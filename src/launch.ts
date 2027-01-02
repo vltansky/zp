@@ -1,4 +1,7 @@
 import './oldSafari.ts'
+import {hostedAccounts} from './playerSave.ts'
+import {firstVisit,result as transferResult} from './siteBridge.ts'
+import {workshop} from './games/creator/web.ts'
 import './installPrompt.ts'
 import {showLoadingTips} from './loadingTips.ts'
 import {addWords,english,tr} from './i18n.ts'
@@ -19,6 +22,7 @@ import tavria from '../assets/tavria.glb'
 import {prepareRadio} from './radio.ts'
 import {hasHomeScope} from './homeSave.ts'
 import {directStart,openingId} from './menu.ts'
+import {townMap} from './towns.ts'
 import {startup,progress,mapBytes,failed,openingInput,stillArrival} from './startup.ts'
 import {desktopTip} from './landscape.ts'
 import {poweredBy} from './poweredBy.ts'
@@ -30,7 +34,6 @@ import {again,readPack} from './retry.ts'
 import {telemetry} from './telemetry.ts'
 // A visitor may leave before the city loads and sign up later.
 import {rememberReferral} from './referral.ts'
-import {visiting} from './portal/gates.ts'
 
 // Only English players download the dictionary. Without it the game still starts, in Ukrainian.
 const words=english?again(()=>import('./en.ts')).then(m=>addWords(m.default)).catch(()=>{}):undefined
@@ -49,7 +52,7 @@ async function preloadCity(){
   if(!device.mobile||connection?.saveData||/2g/.test(connection?.effectiveType??''))return
   await new Promise(resolve=>setTimeout(resolve,1500))
   await visible()
-  const {full,code}=document.getElementById('data')?.dataset??{}
+  const {full:home,code}=document.getElementById('data')?.dataset??{},full=townMap??home
   if(asked||!full)return
   telemetry?.lobby('early')
   early=cachedMap(full,()=>downloadMap(full,5,19)).catch(()=>undefined)
@@ -100,7 +103,7 @@ async function downloadMap(url:string,from:number,to:number){
 }
 async function launch(){
   asked=true
-  const {opening,full,links,cover}=document.getElementById('data')!.dataset
+  const {opening,full,links,cover}:DOMStringMap=townMap?{full:townMap}:document.getElementById('data')!.dataset
   if(full)registerAssetCache()
   // Only surveyed place ids start on foot. Curated photos, guided walks
   // and unknown fragments keep the full scene's pose selection.
@@ -132,7 +135,7 @@ async function launch(){
         },downloadTimeout)).then(async bytes=>new Uint8Array(await (await gunzip(bytes)).arrayBuffer()))
         void startup.cover.catch(()=>{})
       }
-      if(window.zpArrival||device.mobile&&(location.hash||visiting))void startup.map.then(bytes=>{
+      if(window.zpArrival||device.mobile&&location.hash)void startup.map.then(bytes=>{
         prepareSurvey(bytes)
         if(startup.stage!=='street')progress(20)
       }).catch(()=>{})
@@ -190,6 +193,7 @@ async function launch(){
   }
   if(startup.stage==='street'){startup.stage='city';progress(1)}
   const module=await prepareCity()
+  workshop.load=()=>again(()=>import('./games/creator/index.ts'))
   module.startGame()
   played()
 }
@@ -241,6 +245,15 @@ function showKeys(){
   track.append(keys)
 }
 async function open(){
+  if(hostedAccounts){
+    try{
+      const result=sessionStorage.getItem(transferResult)
+      if(result){
+        sessionStorage.removeItem(transferResult)
+        telemetry?.account(result.startsWith('failed')?'fail':'ok','transfer_misto',result)
+      }else if(!robot(navigator.userAgent)&&await firstVisit())return
+    }catch{/* Blocked storage must not stop the game. */}
+  }
   rememberReferral()
   // A tab that keeps opening by itself and never reaches the city waits for the player.
   if(reloadLoop()){
@@ -271,7 +284,7 @@ async function open(){
   const query=new URLSearchParams(location.search)
   const asked=stored(()=>sessionStorage,'zp-lobby')
   if(asked)sessionStorage.removeItem('zp-lobby')
-  const lobby=directStart&&(!retry||asked)&&!seasonSpot&&!['trial','meet','portal','inspect'].some(k=>query.has(k))&&
+  const lobby=directStart&&(!retry||asked)&&!seasonSpot&&!['trial','meet','inspect','town','train'].some(k=>query.has(k))&&
     !navigator.webdriver&&!robot(navigator.userAgent)
   if(lobby){
     stillArrival()

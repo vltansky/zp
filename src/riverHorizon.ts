@@ -10,30 +10,45 @@ import {riverLight,riverSun,riverSunColor,bankAngles,syncRiverSun} from './river
 import raster from '../assets/horizon.webp'
 import {aerial} from './aerial.ts'
 import {farLamps} from './farLamplight.ts'
-import {bankProfile,coastWeight,projectGranite,reachGrid} from './horizonGrid.ts'
+import {bankProfile,coastWeight,downsampleHorizon,projectGranite,reachGrid} from './horizonGrid.ts'
+import {device} from './deviceProfile.ts'
 import type {World} from './geography.ts'
+import {town} from './towns.ts'
+import {townHorizon} from './townHorizon.ts'
 import {worksSkyline} from './works/skyline.ts'
 import {skylineWalls} from './riverSkyline.ts'
+import {buildingHooks} from './places/registry.ts'
 import {distantFragment,distantVertex,blocksVertex,blocksFragment} from './horizonShader.ts'
 import type {Atmosphere} from './light.ts'
 
-export const preloadHorizon=()=>patientImage(raster)
+export const preloadHorizon=()=>town?undefined:patientImage(raster)
 
-export async function riverHorizon(world:World,background=false,ready?:Promise<HTMLImageElement>){
-  const {bounds}=world.city
-  const image=await (ready??preloadHorizon())
-  const {width,height}=image,[left,top,right,bottom]=bounds
+async function homeHorizon(world:World,ready?:Promise<HTMLImageElement>){
+  const [left,top,right,bottom]=world.city.bounds
+  const image=await (ready??patientImage(raster))
+  const {width,height}=image
   if(width!==Math.ceil((right-left)/10)||height!==Math.ceil((bottom-top)/10))
     throw Error('Rebuild horizon.webp for current map bounds')
   const canvas=document.createElement('canvas')
   canvas.width=width;canvas.height=height
   const ctx=canvas.getContext('2d')!
   ctx.drawImage(image,0,0)
-  const pixels=new Uint8Array(ctx.getImageData(0,0,width,height).data.buffer)
+  const rawPixels=new Uint8Array(ctx.getImageData(0,0,width,height).data.buffer)
   // The survey is 2635 px wide. Give its canvas back now, not at a later GC.
   canvas.width=canvas.height=0
-  projectGranite(pixels,width,height,left,top,world.cells.values())
-  const field=new T.DataTexture(pixels,width,height)
+  projectGranite(rawPixels,width,height,left,top,world.cells.values())
+  // Handhelds halve the 10 m distant survey to 20 m (1318x968), freeing ~15 MB
+  // GPU VRAM and ~15 MB JS heap while keeping water/land channels unblended.
+  const step=device.mobile?2:1
+  const sampled=step>1?downsampleHorizon(rawPixels,width,height,step):{pixels:rawPixels,width,height}
+  return {...sampled,cell:10*step}
+}
+
+export async function riverHorizon(world:World,background=false,ready?:Promise<HTMLImageElement>){
+  const {bounds}=world.city
+  const [left,top]=bounds
+  const {pixels,width:fw,height:fh,cell}=town?townHorizon(world):await homeHorizon(world,ready)
+  const field=new T.DataTexture(pixels,fw,fh)
   field.magFilter=field.minFilter=T.LinearFilter
   field.needsUpdate=true
   let lastX=Infinity,lastZ=Infinity
@@ -47,7 +62,7 @@ export async function riverHorizon(world:World,background=false,ready?:Promise<H
     sunVector:{value:new T.Vector3()},
     atmosphereLut:{value:fallbackLut},
     field:{value:field},aerial:{value:aerial},
-    region:{value:new T.Vector4(left,top,width*10,height*10)},
+    region:{value:new T.Vector4(left,top,fw*cell,fh*cell)},
     strength:{value:0},haze:{value:new T.Color()},daylight:{value:1},rain:{value:0},
     bearing:{value:0},arc:{value:1},aloft:{value:0},seconds:{value:0},edge:{value:475}
   }
@@ -76,7 +91,7 @@ export async function riverHorizon(world:World,background=false,ready?:Promise<H
   mesh.visible=false
   // Share the terrain uniforms so weather and page hand-off stay in sync.
   if(background)await resumeLater()
-  const walls=skylineWalls(world.city.buildings,world.height)
+  const walls=skylineWalls(world.city.buildings,world.height,buildingHooks)
   const blocks=new T.BufferGeometry()
   blocks.setAttribute('position',new T.BufferAttribute(walls.positions,3))
   blocks.setAttribute('grid',new T.BufferAttribute(walls.grid,4))
@@ -119,7 +134,7 @@ export async function riverHorizon(world:World,background=false,ready?:Promise<H
   function frame(camera:T.PerspectiveCamera,sky:Atmosphere,seconds:number,covered=false){
     const {x,z}=camera.position
     const fog=sky.scene.fog as T.FogExp2
-    const strength=coastWeight(pixels,width,height,x-left,z-top)
+    const strength=coastWeight(pixels,fw,fh,x-left,z-top,cell)
     const clear=farView(sky.weather)
     mesh.visible=clear
     towers.visible=clear&&!covered
@@ -160,7 +175,7 @@ export async function riverHorizon(world:World,background=false,ready?:Promise<H
     if(!mesh.visible)return
     // The 10 m terrain survey changes slowly as the camera moves.
     if(Math.hypot(x-lastX,z-lastZ)>4){
-      bankProfile(pixels,width,height,x-left,z-top,bankAngles.value)
+      bankProfile(pixels,fw,fh,x-left,z-top,bankAngles.value,cell)
       lastX=x;lastZ=z
     }
     light[1]=seconds

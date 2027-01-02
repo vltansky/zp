@@ -48,6 +48,11 @@ export type Contact=Omit<Target,'push'>&{push?:(ix:number,iz:number,px:number,pz
 export class Player extends Handling {
   protection=new DriveGhost()
   get ghost(){return this.drive&&!this.ride&&this.protection.active}
+  // Cars of other players, see peerCollision.ts. Only a step may be stopped by
+  // one, a place to stand or to appear is never taken by it.
+  peers?:{solid(x:number,z:number,r:number):boolean;target(x:number,z:number,r:number):Contact|undefined}
+  // Gas, brake or wheel held in the last frame.
+  steering=false
   trafficAt:(x:number,z:number,r:number)=>boolean=()=>false
   peerOverlap?:()=>boolean
   private occupied=()=>{
@@ -57,6 +62,7 @@ export class Player extends Handling {
     return false
   }
   updateGhost(now:number,input:boolean){
+    this.steering=input
     if(!this.drive||this.ride)this.protection.stop(now)
     else this.protection.update(now,Math.hypot(this.speed,this.side),input,this.occupied)
   }
@@ -118,11 +124,11 @@ export class Player extends Handling {
     return this.free(x,z,true,yaw,true)
   }
   targetAt(x:number,z:number):Target|undefined{
-    if(!this.vehicleTarget)return
+    if(!this.vehicleTarget&&!this.peers)return
     const r=this.girth
     for(const d of this.discs){
       const px=x+d*Math.sin(this.yaw),pz=z-d*Math.cos(this.yaw)
-      const target=this.vehicleTarget(px,pz,r)
+      const target=this.peers?.target(px,pz,r)??this.vehicleTarget?.(px,pz,r)
       if(!target)continue
       const {push,mass,vx,vz,hull,strike,metal,axis}=target
       return {mass,vx,vz,hull,strike,metal,axis,probe:{x:px,z:pz},push:push&&((ix,iz,point)=>push(ix,iz,point?.x??px,point?.z??pz))}
@@ -312,7 +318,7 @@ export class Player extends Handling {
       // Deck rails test the actor's own level: the street under a raised
       // road deck stays open, the kerb beside its carriageway does not.
       const span=this.world.crossingAt(px,pz),floor=span?.floor(px,pz,this.y)
-      if(span?.blocked(px,pz,r,driving,this.y)||this.world.wall(px,pz,r,floor,true,floor??this.world.ground(px,pz,this.y,driving),true,climb)||this.obstacle(px,pz,r,moving&&driving,climb))return false
+      if(span?.blocked(px,pz,r,driving,this.y)||this.world.wall(px,pz,r,floor,true,floor,true,climb,this.y,driving)||this.obstacle(px,pz,r,moving&&driving,climb)||moving&&this.peers?.solid(px,pz,r))return false
       // Only real movement may enter the Dnipro. Spawns and lane recovery
       // require solid footing. Keep ungraded pools and fountains solid.
       if(this.world.wet(px,pz,this.y)){

@@ -3,7 +3,14 @@
 type TaskQueue={postTask:(run:()=>void,options:{priority:'background';signal:AbortSignal})=>Promise<void>}
 export function resumeLater():Promise<void>{
   const scheduler=(globalThis as {scheduler?:TaskQueue}).scheduler
-  if(!scheduler?.postTask)return new Promise(resolve=>setTimeout(resolve,0))
+  if(!scheduler?.postTask)return new Promise(resolve=>{
+    if(typeof document==='undefined'||!document.hidden){setTimeout(resolve,0);return}
+    // Older Safari: a hidden tab runs one timer a second, and the city takes
+    // hundreds of slices. Messages keep their pace, and no frame waits there.
+    const {port1,port2}=new MessageChannel()
+    port1.onmessage=()=>{port1.close();resolve()}
+    port2.postMessage(0)
+  })
   // Continuous slow frames can starve background work for minutes. Give
   // rendering two 60 Hz frames, then resume a single slice via a normal
   // timer. Cancel its queued task rather than accumulating stale callbacks.

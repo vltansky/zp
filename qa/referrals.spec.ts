@@ -6,7 +6,7 @@ import {playClock,referral,rememberReferral} from '../src/referral.ts'
 
 const id=(letter:string)=>[8,4,4,4,12].map(n=>letter.repeat(n)).join('-')
 const [inviter,friend,other]=[id('a'),id('b'),id('c')]
-type Row={kind:string;memberId?:string;ready?:boolean;date?:number;profile?:{seconds:number;at:number;nickname?:string}}
+type Row={kind:string;memberId?:string;ready?:boolean;date?:number;profile?:{seconds?:number;at:number;nickname?:string;best?:number;bonusSeconds?:number}}
 
 function game(owners:string[]=[],on=true){
   const data=new Map<string,Row>()
@@ -166,4 +166,61 @@ test('earned VIP signs a short pass for a non-referred inviter, never grants adm
   const manual=await read(friend,'/session')
   equal(manual.role,'vip')
   equal(manual.timed,undefined)
+})
+
+test('the server confirms credit and the first play and qualification only once',async()=>{
+  const {store,read,data}=game()
+  const code=await codeOf(store,inviter)
+  equal((await read(friend,'/initialize',{ref:code})).referral,'credited')
+  equal((await read(friend,'/initialize',{ref:code})).referral,'existing')
+  equal((await read(other,'/initialize',{ref:'0123456789'})).referral,'unknown')
+  equal((await read(inviter,'/initialize',{ref:code})).referral,'self')
+  const profile=data.get(friend+'-ref')!.profile!
+  profile.at-=10000
+  equal((await read(friend,'/play',{seconds:5})).referral,'active')
+  Object.assign(data.get(friend+'-ref')!.profile!,{seconds:599,at:Date.now()-5000})
+  equal((await read(friend,'/play',{seconds:5})).referral,'qualified')
+  equal((await read(friend,'/play',{seconds:5})).referral,undefined)
+})
+
+test('a missing tab marker never proves loss and a changed link cannot be silently counted as retained',async()=>{
+  const {markLogin,loginRetention,creditResult}=await import('../src/referralFunnel.ts')
+  const values=new Map<string,string>()
+  Object.assign(globalThis,{sessionStorage:{setItem:(k:string,v:string)=>values.set(k,v),
+    getItem:(k:string)=>values.get(k),removeItem:(k:string)=>values.delete(k)}})
+  const code='0123456789'
+  markLogin(code,1)
+  equal(loginRetention('aaaaaaaaaa',2),'changed')
+  equal(loginRetention(undefined,3),'unknown')
+  equal(loginRetention(code,4),'unmatched')
+  markLogin(code,5)
+  equal(loginRetention(undefined,3600005),'unknown')
+  equal(creditResult(code),'unconfirmed')
+  equal(creditResult(undefined),'unconfirmed')
+})
+
+test('a goodwill pass spends playtime once without changing referrals or consuming the first milestone',async t=>{
+  let now=Date.now()
+  t.mock.method(Date,'now',()=>now)
+  const {data,read}=game()
+  await read(inviter,'/initialize',{nickname:'Player',bonusSeconds:14400})
+  equal((await read(inviter,'/referrals')).remaining,0)
+  const grant={kind:'referral-vip',memberId:inviter,profile:{best:0,bonusSeconds:14400,at:now}}
+  data.set(inviter+'-vip',grant)
+  data.set('friend',{kind:'referral',memberId:inviter,profile:{seconds:600,at:now}})
+  const session=await read(inviter,'/session')
+  equal(session.role,'vip')
+  equal(session.remaining,14400)
+  const counts=await read(inviter,'/referrals')
+  deepEqual([counts.joined,counts.played,counts.remaining],[1,1,14400])
+  now+=3600000
+  equal((await read(inviter,'/play',{seconds:120})).remaining,14280)
+  for(let i=0;i<48;i++){
+    now+=300000
+    await read(inviter,'/play',{seconds:300})
+  }
+  equal((await read(inviter,'/session')).badge,undefined)
+  for(let i=1;i<10;i++)data.set('ref'+i,{kind:'referral',memberId:inviter,profile:{seconds:600,at:now}})
+  equal((await read(inviter,'/session')).remaining,14400)
+  equal((await read(inviter,'/referrals')).remaining,14400)
 })

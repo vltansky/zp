@@ -6,7 +6,7 @@ import {promisify} from 'node:util'
 import {gzip as gzipCb} from 'node:zlib'
 import test from 'node:test'
 import sharp from 'sharp'
-import {mobileModel} from '../mobileModels.mjs'
+import {compactModel,mobileModel} from '../mobileModels.mjs'
 import {deviceBudget} from '../src/deviceProfile.ts'
 import {fitSize} from '../src/models.ts'
 import {modelUrl} from '../src/mobileModelUrl.ts'
@@ -105,4 +105,30 @@ test('desktop keeps original model, phone uses packed variant',()=>{
   assert.equal(modelUrl('full.bin','phone.bin',deviceBudget(false)),'full.bin')
   assert.equal(modelUrl('full.bin','phone.bin',deviceBudget(true)),'phone.bin')
   assert.equal(modelUrl('full.bin','phone.bin',deviceBudget(true,true)),'phone.bin')
+})
+
+test('compact models keep every vertex within a hair, every index and every pixel',async()=>{
+  const files=readdirSync('assets').filter(name=>name.endsWith('.glb'))
+  const width:Record<string,number>={VEC2:2,VEC3:3,VEC4:4}
+  await Promise.all(files.map(async file=>{
+    const bytes=readFileSync('assets/'+file),before=inspect(bytes),after=inspect(await compactModel(bytes)),views=before.scene.accessors
+    assert.equal(after.scene.accessors.length,views.length,file)
+    const rounded=new Map<number,string>()
+    for(const mesh of before.scene.meshes)for(const p of mesh.primitives)for(const [name,i] of Object.entries(p.attributes))if(views[i as number].componentType===5126)rounded.set(i as number,name)
+    const pictures=new Set((before.images??[]).map((image:any)=>image.bufferView)),touched=new Set([...rounded.keys()].map(i=>views[i].bufferView))
+    for(const [i,part] of before.parts.entries())if(!pictures.has(i)&&!touched.has(i))assert.ok(part.equals(after.parts[i]),`${file} view ${i}`)
+    for(const [i,name] of rounded){
+      const a=views[i],n=width[a.type],stride=(JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12))).bufferViews[a.bufferView].byteStride??n*4)
+      const limit=name==='POSITION'?Math.max(...a.max.map((v:number,k:number)=>v-a.min[k]))/65536:2**-10
+      for(let v=0;v<a.count;v++)for(let k=0;k<n;k++){
+        const at=(a.byteOffset??0)+v*stride+k*4
+        const gap=Math.abs(before.parts[a.bufferView].readFloatLE(at)-after.parts[a.bufferView].readFloatLE(at))
+        if(gap>limit)assert.fail(`${file} ${name} moved by ${gap}`)
+      }
+    }
+    await Promise.all((before.images??[]).map(async(image:any,i:number)=>{
+      const [a,b]=await Promise.all([before.parts[image.bufferView],after.parts[after.images[i].bufferView]].map(x=>sharp(x).ensureAlpha().raw().toBuffer()))
+      assert.ok(a.equals(b),`${file} picture ${i}`)
+    }))
+  }))
 })

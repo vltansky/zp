@@ -36,8 +36,33 @@ test('a pool whose shader is still linking is tried again',()=>{
   assert.equal(calls.length,1)
 })
 
-test('ordinary meshes and shadow passes are always drawn',()=>{
+test('ordinary meshes and populated pools draw in both passes',()=>{
   const {calls,pool,draw}=setup(),mesh=new T.Mesh()
-  for(let i=0;i<3;i++){draw(mesh);draw(pool,null)}
+  pool.count=1
+  for(let i=0;i<3;i++){draw(mesh);draw(mesh,null);draw(pool);draw(pool,null)}
+  assert.equal(calls.length,12)
+})
+
+test('empty pools warm up and refresh the shadow and scene shaders separately',()=>{
+  const {calls,pool,draw}=setup()
+  draw()
+  draw(pool,null)
+  assert.equal(calls.length,2)
+  for(let i=0;i<128;i++)draw(pool,null)
+  assert.equal(calls.length,4)
+  for(let i=0;i<128;i++)draw()
   assert.equal(calls.length,6)
+})
+
+test('custom refresh period spaces out empty pool re-warms on mobile',()=>{
+  const calls:unknown[]=[]
+  const renderer={info:{render:{frame:1}},renderBufferDirect(...args:unknown[]){calls.push(args[4])}}
+  skipEmptyPools(renderer as unknown as T.WebGLRenderer,256)
+  const pool=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),3)
+  pool.count=0
+  const draw=()=>{renderer.info.render.frame++;renderer.renderBufferDirect(0,{},0,0,pool)}
+  draw()
+  assert.equal(calls.length,1)
+  for(let i=0;i<256;i++)draw()
+  assert.equal(calls.length,2)
 })

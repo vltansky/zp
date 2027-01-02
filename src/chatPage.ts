@@ -1,6 +1,8 @@
+import {verifyJoin} from './verifyJoin.ts'
 import {admitAdmin} from '../src/adminGate.ts'
+import {contributing} from '../src/gameUrl.ts'
 import {addWords,english,locale,tr} from '../src/i18n.ts'
-import {blockedChat,sharesContact} from '../src/chatFilter.ts'
+import {blockedChat,blockedMessage,sharesContact} from '../src/chatFilter.ts'
 import {markRole,players,shownName} from '../src/cityHud.ts'
 import {isRole,type Role} from '../src/roleBadge.ts'
 import {waitingRow,type Stored} from '../src/chatHistoryRows.ts'
@@ -110,16 +112,17 @@ function setPeople(open:boolean){
 online.onclick=()=>setPeople(!people.classList.contains('open'))
 
 // Local notices, as in the game: on connection, then the alpha notice every five
-// minutes and the community link every twenty.
-const notices:{every:number,prefix:string,href?:string,text?:string}[]=[
-  {every:4,prefix:tr('Спільнота:'),href:'https://t.me/gta_zp',text:'t.me/gta_zp'},
+// minutes, the community link every twenty and the invitation to the code between them.
+const notices:{every:number,at?:number,prefix:string,href?:string,text?:string}[]=[
+  {every:4,prefix:tr('Спільнота:'),href:'https://t.me/mistoua_play',text:'t.me/mistoua_play'},
+  {every:4,at:2,prefix:tr('Вайбкодите? Долучайтеся:'),href:contributing,text:'github.com/vltansky/zp'},
   {every:1,prefix:tr('Це альфа-версія! Всі ідеї та претензії щодо локацій бажано висловлювати через внутрішню ігрову кнопку "I" прив\'язкою по місцевості')}
 ]
 let round=0,noticeTimer=0,greeted=false
 function showNotices(){
   for(const row of [...feed.querySelectorAll('.chatNotice')])row.remove()
   for(const item of notices){
-    if(round%item.every)continue
+    if(round%item.every!==(item.at??0))continue
     const row=document.createElement('div')
     row.className='chatSystem'
     row.append(item.prefix)
@@ -150,10 +153,10 @@ function scroll(){
   if(near)feed.scrollTop=feed.scrollHeight
 }
 
-function mute(name:string,why:string){
+function mute(name:string){
   muted.add(name)
   for(const row of [...feed.children])if((row as HTMLElement).dataset.sender===name)row.remove()
-  toast(display(name)+why)
+  toast(display(name)+tr(' · скаргу надіслано, повідомлення вимкнено'))
   renderPeople()
 }
 function toast(text:string){
@@ -163,21 +166,28 @@ function toast(text:string){
 }
 let toastTimer=0
 
+// A name that tags its player. Guest numbers repeat in other rooms, so there the written name stays.
+function senderButton(name:string,label:string){
+  const sender=document.createElement('button'),from=room,mine=name===self
+  sender.type='button'
+  sender.className='who'
+  sender.textContent=label
+  sender.disabled=mine
+  sender.title=mine?tr('Ви'):tr('Згадати гравця')
+  // Keep the focus in the field, or a phone hides its keyboard.
+  sender.onmousedown=e=>e.preventDefault()
+  sender.onclick=()=>tags.mention(from===room&&peers.has(name)?display(name):label)
+  return sender
+}
 function append(name:string,text:string,reportId?:string){
   if(muted.has(name))return
   const mine=name===self
-  const row=document.createElement('div'),sender=document.createElement('button'),body=document.createElement('bdi')
+  const row=document.createElement('div'),sender=senderButton(name,display(name)),body=document.createElement('bdi')
   row.dataset.sender=name
   if(reportId)row.dataset.reportId=reportId
   live.push({room,name,text,row})
   if(mine)row.classList.add('mine')
-  sender.type='button'
-  sender.className='who'
-  sender.textContent=display(name)
   markRole(sender,peers.get(name)?.role)
-  sender.disabled=mine
-  sender.title=mine?tr('Ви'):tr('Вимкнути повідомлення')
-  sender.onclick=()=>mute(name,tr(' · повідомлення вимкнено'))
   if(writeTags(body,text,everyone())&&!mine)row.classList.add('tagged')
   row.append(stamp(Date.now()),sender,' ',body)
   if(reports&&!mine){
@@ -189,7 +199,7 @@ function append(name:string,text:string,reportId?:string){
     flag.onclick=()=>{
       if(socket?.readyState===WebSocket.OPEN){
         try{socket.send(JSON.stringify({type:'report',name,reportId}))}catch{return toast(tr('Немає зв’язку'))}
-        mute(name,tr(' · скаргу надіслано, повідомлення вимкнено'))
+        mute(name)
       }else toast(tr('Немає зв’язку'))
     }
     row.append(' ',flag)
@@ -215,11 +225,12 @@ function stamp(at:number){
   return time
 }
 function storedRow(m:Stored){
-  const row=document.createElement('div'),who=document.createElement('b'),body=document.createElement('bdi')
-  // Guest numbers repeat after a restart, so only this room's names can be muted.
+  const row=document.createElement('div'),body=document.createElement('bdi'),label=shownName(m.name,m.nick??'')
+  // Guest numbers repeat after a restart, so only this room's names can be muted or tagged.
+  const who=m.room===room?senderButton(m.name,label):document.createElement('b')
   if(m.room===room)row.dataset.sender=m.name
   who.className='who'
-  who.textContent=shownName(m.name,m.nick??'')
+  who.textContent=label
   body.textContent=m.text
   row.append(stamp(m.at))
   if(m.city!==1){
@@ -304,7 +315,7 @@ function submit(text:string,retry=false){
     note.textContent=tr('До 140 символів без керівних знаків')
     return
   }
-  if(blockedChat(text)){
+  if(blockedMessage(text)){
     note.textContent=tr('Повідомлення заблоковано. Змініть текст і спробуйте ще раз.')
     return
   }
@@ -399,7 +410,7 @@ function receive(raw:string){
       finish(type==='reject'?(event.reason==='moderation'?tr('Повідомлення заблоковано. Змініть текст і спробуйте ще раз.'):tr('Зачекайте й повторіть')):'')
     }
     if(type==='chat'&&typeof event.name==='string'&&typeof event.text==='string'){
-      if(blockedChat(event.text)||sharesContact(event.text))return
+      if(blockedMessage(event.text)||sharesContact(event.text))return
       const seen=seenChat.get(event.name)??0
       if(id>seen){
         seenChat.set(event.name,id)
@@ -415,11 +426,13 @@ function takeSeat(){
 }
 takeSeat()
 window.addEventListener('pagehide',()=>{
+  verification?.abort()
   if(resume)try{sessionStorage.setItem(seat,resume)}catch{/* Ignore. */}
 })
 
-function connect(){
-  if(!allowed)return
+let verification:AbortController|undefined
+function connect(ticket?:string){
+  if(!allowed||verification)return
   clearTimeout(retry)
   const base=address()
   if(!base){link='outdated';status();return}
@@ -429,6 +442,7 @@ function connect(){
   link=socket||attempt?'reconnecting':'connecting'
   status()
   let ws:WebSocket
+  if(ticket)url.searchParams.set('ticket',ticket)
   try{ws=new WebSocket(url)}catch{lost();return}
   socket=ws
   ws.onmessage=e=>{if(socket===ws&&typeof e.data==='string')receive(e.data)}
@@ -436,6 +450,16 @@ function connect(){
     if(socket!==ws)return
     socket=undefined
     if(pending)finish(tr('Доставку не підтверджено'),true)
+    if(e.code===4006&&!ticket){
+      const check=verification=new AbortController()
+      void verifyJoin(base,check.signal).then(pass=>{
+        verification=undefined
+        if(pass)connect(pass)
+        else{link='banned';status()}
+      })
+      return
+    }
+    if(e.code===4006){link='banned';status();return}
     if(e.code===4001){link='outdated';status();return}
     if(e.code===4005){link='banned';status();return}
     if(e.code===4002){link='full';status();schedule(30000);return}

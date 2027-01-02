@@ -1,5 +1,6 @@
 import {tr} from '../i18n.ts'
 import {icon} from '../controlIcons.ts'
+import {keyCap} from '../cardKeys.ts'
 import {clock} from './delivery.ts'
 import type {Hud,Run,TouchKey} from './types.ts'
 
@@ -8,7 +9,7 @@ const put=(e:Element,s:string)=>{if(e.textContent!==s)e.textContent=s}
 
 // The strip above the road. Text changes at most ten times a second and
 // only where it differs, so it never competes with the frame.
-export function gameHud(root:HTMLElement,run:Run,tip:string,touch:boolean,quit:()=>void,restart?:()=>void){
+export function gameHud(root:HTMLElement,run:Run,tip:string,touch:boolean,quit:()=>void,restart?:()=>void,end?:()=>void){
   const box=make('section'),top=make('div','top'),line=make('div','line'),time=make('div','clock'),leave=make('button','quit'),meters=make('div','meters')
   box.id='gameHud';box.setAttribute('aria-label',tr('Завдання'))
   line.setAttribute('role','status');time.setAttribute('role','timer')
@@ -22,6 +23,12 @@ export function gameHud(root:HTMLElement,run:Run,tip:string,touch:boolean,quit:(
     top.append(retry)
   }
   top.append(leave);box.append(top,meters)
+  if(run.end&&end){
+    const stop=make('button','endShift')
+    stop.type='button';stop.innerHTML=keyCap('Backspace',touch)+tr('Завершити зміну')
+    stop.onclick=()=>{stop.blur();end()}
+    box.append(stop)
+  }
   // The distance and the arrow join the task in one strip, then go back.
   const goal=root.querySelector('#goal'),home=document.createComment('goal')
   if(goal){goal.before(home);box.prepend(goal)}

@@ -1,3 +1,6 @@
+import {withBudivelnykivHall} from './budivelnykivHall.ts'
+import {withSchool49} from './school49.ts'
+import {withBaburkaSports} from './baburkaSports.ts'
 import {arcade,height as arcadeHeight,paving} from '../entrances/istorychnaArcade.ts'
 import {withPeremohy24} from './peremohy24.ts'
 import {withMetaBank} from './metaBank.ts'
@@ -80,12 +83,14 @@ const tower:Building={
 }
 
 export function withSingleStoreyServices(city:City):City{
+  city=withSchool49(withBaburkaSports(city))
   city=withIstorychna22(city)
   city=withFontan(city)
   city=withMetaBank(city)
   city=withPeremohy24(city)
   city=withRetailKiosks(city)
   city=withBoryspilskaRow(city)
+  city=withBudivelnykivHall(city)
   let corner=false,market=false,west=false,east=false,bar=false,opposite=false,row=false
   let zavodska=false,hasStalls=false
   let fitHaus=false,hasHall=false
@@ -167,6 +172,9 @@ export function withSingleStoreyServices(city:City):City{
     // See docs/places/duplet.md for the unmeasured side extension.
     if(b.id===419708522&&b.type==='yes'&&b.levels==null&&b.height==null)
       return {...b,type:'commercial',levels:2,roof:b.roof??'hipped',colour:b.colour??'#d2a68c'}
+    // Two window bands below the parapet. The interior floor count is unknown.
+    if(b.id===311086271&&b.type==='industrial'&&b.p.length===4&&b.height==null&&b.levels==null)
+      return {...b,height:8.2,levels:1,roof:'flat'}
     // Low ridge over the end bay precludes a flat landing on the yard.
     if(b.id===93_000_024_949&&b.type==='industrial'&&b.p.length===4){
       if(!areas.some(a=>a.id===-b.id))areas=[...areas,{id:-b.id,type:'pedestrian',use:'forecourt',surface:'asphalt',

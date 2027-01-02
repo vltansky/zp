@@ -34,6 +34,16 @@ test('moderation routes need the owner token',async()=>{
   assert.equal((await call(env,'/other',{method:'POST'})).status,404)
 })
 
+test('a moderation command in the page address does nothing',async()=>{
+  const {cities,env}=setup()
+  const a=join(cities.get('public')!,'Гість 1','1.1.1.1','Оля')
+  for(const op of [{op:'online'},{op:'find',name:'Оля'},{op:'ban',address:'1.1.1.1',name:'Оля',until:Date.now()+60000}]){
+    const reply=await call(env,'/spawn?mod='+encodeURIComponent(JSON.stringify(op)),{headers:{Origin:'https://www.vltansky.com','X-City':'mod'}})
+    assert.deepEqual(Object.keys(await reply.json() as object),['spot'])
+  }
+  assert.equal(a.state.closed,0)
+})
+
 test('online lists players per city with nick and recent chats',async()=>{
   const {cities,env}=setup()
   const a=join(cities.get('public')!,'Гість 1','1.1.1.1','Оля')

@@ -16,9 +16,15 @@ await withBrowser(async browser=>{
     for(const [kind,text] of [[gl.VERTEX_SHADER,'void main(){gl_Position=vec4(0.,0.,0.,1.);gl_PointSize=1.;}'],
       [gl.FRAGMENT_SHADER,`uniform samplerCube laneSky,yardSky,frontSky,streetSky,lastSky;
       #define USE_ENVMAP
+      #define NUM_DIR_LIGHTS 1
+      #define PI 3.141592653589793
+      struct DirectionalLight { vec3 direction; vec3 color; };
+      uniform DirectionalLight directionalLights[1];
+      uniform float sunReach;
+      vec4 diffuseColor=vec4(.5);
       vec3 radiance=vec3(1.);
-      struct ReflectedLight { vec3 indirectSpecular; vec3 directSpecular; };
-      ReflectedLight reflectedLight=ReflectedLight(vec3(0.),vec3(0.));
+      struct ReflectedLight { vec3 indirectSpecular; vec3 directSpecular; vec3 directDiffuse; };
+      ReflectedLight reflectedLight=ReflectedLight(vec3(0.),vec3(0.),vec3(0.));
       uniform vec3 cameraPosition;
       uniform float paneCoverage,light,headlight;
       uniform vec2 vMapUv;
@@ -35,6 +41,7 @@ await withBrowser(async browser=>{
       out vec4 result;
       void main(){
       reflectedLight.directSpecular=vec3(headlight);
+      reflectedLight.directDiffuse=directionalLights[0].color*diffuseColor.rgb/PI*max(0.,directionalLights[0].direction.z)*sunReach;
       vec3 outgoingLight=vec3(light),totalEmissiveRadiance=vec3(light);
       ${windowLight.replace('#include <opaque_fragment>','result=vec4(outgoingLight,1.);')}
       }`]]){
@@ -86,9 +93,24 @@ await withBrowser(async browser=>{
       gl.uniform4f(u('roomCode'),0,0,0,0)
       return rgba
     }
-    return {passing,cleared,angle:[0,30,45,60,75,85,89].map(a=>sample(a)),frame:sample(80,0),emission:sample(0,1,.25),shop:sample(0,1,0,1),litShop:sample(0,1,0,1,1,.25),distant:sample(0,1,0,0,80),evening:flat(21,1),late:flat(3,1),passer:flat(21,21.05)}
+    // The sun where this casement's own tilt throws the eye, then beside it,
+    // behind a shadow, and as weak as the moon.
+    function sun(x,y,power,reach){
+      const l=Math.hypot(x,y,1)
+      gl.uniform3f(u('directionalLights[0].direction'),x/l,y/l,1/l)
+      gl.uniform3f(u('directionalLights[0].color'),power,power,power)
+      gl.uniform1f(u('sunReach'),reach)
+      const rgba=sample(0)
+      gl.uniform3f(u('directionalLights[0].color'),0,0,0)
+      return rgba[1]
+    }
+    const glint={plain:sample(0)[1],caught:sun(-.0234,-.0479,3,1),beside:sun(.4,.3,3,1),shaded:sun(-.0234,-.0479,3,0),moon:sun(-.0234,-.0479,.3,1)}
+    return {glint,passing,cleared,angle:[0,30,45,60,75,85,89].map(a=>sample(a)),frame:sample(80,0),emission:sample(0,1,.25),shop:sample(0,1,0,1),litShop:sample(0,1,0,1,1,.25),distant:sample(0,1,0,0,80),evening:flat(21,1),late:flat(3,1),passer:flat(21,21.05)}
   },hoursShader)
   console.log(values)
+  const {plain,caught,...quiet}=values.glint
+  assert.ok(caught>plain+60&&caught<230,'a sunlit pane sparkles without clipping')
+  for(const [name,v] of Object.entries(quiet))assert.equal(v,plain,name)
   assert.ok(values.evening[1]>values.late[1]+10)
   assert.ok(values.evening[1]>values.passer[1]+5)
   assert.ok(values.passing[1]<values.shop[1]-20)

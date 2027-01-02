@@ -40,6 +40,13 @@ export function coast(from:Place,m:Motion,now:number,blocked:(x:number,z:number)
 // How far a car gets in an outage, m. Closer than this it drives to its place
 // in view, farther it is simply there.
 export const returnRange=60
+// How far from the shown place a pose after `silence` seconds may be for its
+// player to go there in view. Poses are checked by the relay, which marks real
+// jumps, so the rest is ground somebody covered while the network was stuck.
+export const comeRange=(silence:number,car:boolean)=>Math.min(returnRange,24+Math.max(0,silence)*(car?45:12))
+// A player whose connection broke is usually back under the same name within a
+// second or two. Until then the picture stays instead of blinking out, ms.
+export const partTime=2500
 // A returning player may be metres from the held picture. Close the distance
 // at a bounded speed instead of one leap.
 export const catchUp=(blend:number,gap:number,speed:number,dt:number)=>

@@ -3,6 +3,8 @@ import {readProgress,type AccountProgress} from './accountProgress.ts'
 import {savedSpawnChoice,spawnKey} from './spawnChoice.ts'
 import {savedHome} from './homeSave.ts'
 import {savedVisit,visitKey} from './lastVisit.ts'
+import {pendingLook} from './carLook.ts'
+import {changesKey,savedChanges} from './myChanges.ts'
 import {pending,pendingKeys,homeKey,titleKey,chosenCarKey,playerSaveChanged,readSave,saveScope,writeSave} from './playerSave.ts'
 import type {AccountProfile} from './accountEntry.ts'
 
@@ -58,9 +60,12 @@ export function startSync(send:(change:Change)=>Promise<unknown>,failure:(error:
     if(keys.delete(spawnKey))profile.spawn=savedSpawnChoice()??null
     if(keys.delete(homeKey))profile.home=savedHome()??null
     if(keys.delete(visitKey))profile.last=savedVisit()
+    if(keys.delete(changesKey))profile.changes=savedChanges()
     if(keys.delete(titleKey))profile.title=readSave(titleKey)??''
     if(keys.delete(avatarKey))profile.avatar=readSave(avatarKey)??''
     if(keys.delete(chosenCarKey))profile.car=readSave(chosenCarKey)??''
+    const look=pendingLook(keys)
+    if(look)profile.look=look
     running=send({profile,...(keys.size?{progress:readProgress(member!)}:{})}).then(()=>{
       failures=0
       if(version===revision)writeSave(pending,'')

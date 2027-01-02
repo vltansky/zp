@@ -117,9 +117,17 @@ export function blockedChat(text:string){
   return bad
 }
 
+// In chat only, leave interjections to Luna for context. Keep the strict filter for
+// nicknames and check the rest of the message for other profanity and threats.
+export function blockedMessage(text:string){
+  if(!blockedChat(text))return false
+  const rest=text.replace(/(^|[^\p{L}\p{N}])(?:сука+|бля+)(?![\p{L}\p{N}])/giu,'$1 ')
+  return blockedChat(rest)
+}
+
 // Links and phone numbers bring strangers and scams to a chat that children read.
-// The game's own address and its Telegram channel may be shared.
-const own=/(^|[^\p{L}\p{N}.@/-])(?:https?:\/\/)?(?:(?:www\.)?vltansky\.com(?![\p{L}\p{N}.@:-])(?:\/[\w/?#=&%-]*)?|t\.me\/gta_zp(?!\w))/gu
+// The game's own address and its Telegram chat and channel may be shared.
+const own=/(^|[^\p{L}\p{N}.@/-])(?:https?:\/\/)?(?:(?:www\.)?(?:vltansky\.com|mistoua\.com)(?![\p{L}\p{N}.@:-])(?:\/[\w/?#=&%-]*)?|t\.me\/(?:mistoua_play|misto_ua_updates)(?!\w))/gu
 const domains='com|net|org|info|biz|ua|укр|ru|рф|su|pl|de|eu|uk|kz|gg|io|tv|cc|xyz|app|dev|site|online|shop|store|link|website|space'
 const link=new RegExp('://|(?:^|[^\\p{L}\\p{N}])www\\.|[\\p{L}\\p{N}]\\.(?:'+domains+')(?![\\p{L}\\p{N}])'+
   // Endings that are also words count only with an address behind them: t.me/name.

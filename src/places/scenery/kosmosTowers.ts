@@ -47,5 +47,15 @@ export const kosmosTowers=[
   [195056705,loggias(14,10,[6,8])],
   [195056692,loggias(20,10,[6,8])],
   [195056808,loggias(16,5,[1,3,8])],
-  [195056812,loggias(20,5,[])] // Hovorukhy 34, the short returns are split
+  // The two short steps before the outer corner split the return.
+  // The paired wall faces the opposite way from edge 5.
+  [195056812,loggias(20,19,[15,17,2])]
+] as const
+
+// The same 124-87-107 on the right bank. Register with Baburka, keeping
+// Serhiienka's split parapet (edges 10 and 12) procedural.
+export const baburkaTowers=[
+  [102808891,loggias(16,13,[9,11,0])],
+  [200241834,loggias(20,16,[8,19])],
+  [200241861,loggias(17,16,[12,14,2])]
 ] as const

@@ -12,6 +12,8 @@ function assign(refs:string,...fleet:ReturnType<typeof model>[]){
   for(const ref of refs.split(' '))vehicles.set(ref,fleet)
 }
 assign('1 4 9 14 37 40 63 63а 76 77 79 81 83',sprinter)
+// No dated photo of the 34 was found. The white W903 is the city's most common.
+assign('34',sprinter)
 assign('46',sprinter,model('W903','Sprinter',white,0x253891))
 assign('61',model('W903','Sprinter',0x2871bb))
 assign('67',model('W903','Sprinter',0x00ae98))

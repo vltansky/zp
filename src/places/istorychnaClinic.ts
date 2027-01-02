@@ -4,7 +4,7 @@ import {Face} from '../masonry.ts'
 import type {Place} from './place.ts'
 import {clinic4,clinicDoor} from './scenery/istorychnaClinic.ts'
 
-const red=0x973d45,trim=0xe9e5da,base=0x623942,steel=0x48586b
+const blue=0x9fc1d0,trim=0xe9e5da,base=0x556876,steel=0x48586b
 
 function entrance(f:Face,x:number,h:number,label:string,lod:number){
   markDoor(f,'door',x,h)
@@ -34,10 +34,10 @@ export const place:Place={name:'istorychna-clinic',buildings:[[clinic4,{facade({
     const f=new Face(p[(edge+1)%p.length],end,b),w=f.length,x=w/2
     const door=clinicDoor(building,edge)
     f.panel(x,bottom,w,y+.48-bottom,0,base,b.basement)
-    f.panel(x,y+.48,w,top-y-.48,0,red,b.stucco)
+    f.panel(x,y+.48,w,top-y-.48,0,blue,b.stucco)
     f.box(x,top-.27,w+.23,.29,.22,.23,trim)
-    for(let row=0;row<3;row++){
-      const n=Math.max(2,Math.round(w/3.05)),sill=y+1.03+row*(top-y)/3
+    for(let row=0;row<2;row++){
+      const n=Math.max(2,Math.round(w/3.05)),sill=y+1.03+row*(top-y)/2
       for(let k=0;k<n;k++){
         const a=w*(k+.5)/n
         if(!row&&door&&Math.abs(a-door.at)<4.24)continue

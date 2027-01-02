@@ -50,6 +50,7 @@ export function snapshot(cache,key,destination,make){
       if(e.code!=='ENOENT')throw e
     }
   }
+  if(!make)return null
   const source=make()
   const staging=mkdtempSync(join(cache,'pending-'))
   try{
@@ -68,17 +69,22 @@ export function snapshot(cache,key,destination,make){
 
 export async function freezeBuild(destination){
   const start=Date.now()
+  // Reading a published snapshot into the task's own folder never touches
+  // dist/. Only an actual build needs exclusive access to this worktree.
+  const cache=sharedCache(),initial=buildKey()
+  const hit=snapshot(cache,initial,destination)
+  if(hit)return {...hit,key:initial,buildMs:Date.now()-start}
   const release=await acquire('tree','place snapshot')
   try{
-    const key=buildKey(),cache=sharedCache()
-    const done=existsSync(join(cache,key))?null:await acquire('standalone','place snapshot')
+    const done=await acquire('standalone','place snapshot')
     try{
+      const key=buildKey()
       const result=snapshot(cache,key,destination,()=>{
         execFileSync(process.execPath,['build.mjs'],{cwd:root,env:{...process.env,ZP_PROFILE:'0'},stdio:['ignore','ignore','inherit']})
         if(buildKey()!==key)throw Error('Inputs changed during capture build. Retry on stable sources.')
         return join(root,'dist/Zaporizhzhia.html')
       })
       return {...result,key,buildMs:Date.now()-start}
-    }finally{done?.()}
+    }finally{done()}
   }finally{release()}
 }

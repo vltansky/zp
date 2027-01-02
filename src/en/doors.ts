@@ -122,6 +122,7 @@ export default {
   'Старт! Гравців поруч: ':'Go! Players near you: ',
   'Дорога на мапі':'The way is on the map',
   'має для вас завдання':'has a task for you',
+  'гра на місці':'a game on the spot',
   'ви тут ще не були':'you haven’t been here yet',
   'гравець онлайн':'player online',
   'Човен':'Boat',

@@ -4,6 +4,7 @@ export {fitSize} from './mobileModelUrl.ts'
 import {gunzip} from './gunzip.ts'
 import * as T from 'three'
 import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js'
+import type {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js'
 import {device} from './deviceProfile.ts'
 
 // The GLB textures decode to 138 MB, 184 MB with mipmaps on the GPU.
@@ -51,14 +52,49 @@ export async function loadModel(url:string):Promise<GLTF>{
   return gltf
 }
 
-async function unpack(loader:GLTFLoader,url:string){
-  const response=await cachedFetch(url)
-  if(!response.ok||!response.body)throw Error('Model '+url+' HTTP '+response.status)
-  try{
-    return await loader.parseAsync(await (await gunzip(response.body)).arrayBuffer(),'')
-  }catch(error){
-    await dropCached(url)
+// Only packed models carry Draco geometry, so the self-contained page never asks for the decoder.
+// Terminate idle Draco WASM workers after decoding finishes so they do not pin ~15-20 MB of heap.
+let decoder:Promise<DRACOLoader>|undefined,inFlight=0,idleTimer:ReturnType<typeof setTimeout>|undefined
+function draco(){
+  if(idleTimer!==undefined){clearTimeout(idleTimer);idleTimer=undefined}
+  return decoder??=(async()=>{
+    const {DRACOLoader,DRACO_GLTF_CONFIG}=await import('three/addons/loaders/DRACOLoader.js')
+    const loader=new DRACOLoader().setDecoderPath(DRACO_GLTF_CONFIG).setWorkerLimit(device.mobile?1:4).preload()
+    // The loader remembers a failed download for good. Learn of it here and start afresh next time.
+    await (loader as unknown as {decoderPending:Promise<void>}).decoderPending
+    return loader
+  })().catch(error=>{
+    decoder=undefined
     throw error
+  })
+}
+function releaseDraco(){
+  if(inFlight>0||!decoder)return
+  if(idleTimer!==undefined)clearTimeout(idleTimer)
+  idleTimer=setTimeout(()=>{
+    idleTimer=undefined
+    if(inFlight>0||!decoder)return
+    const current=decoder
+    decoder=undefined
+    void current.then(loader=>loader.dispose(),()=>{})
+  },1500)
+}
+
+async function unpack(loader:GLTFLoader,url:string){
+  inFlight++
+  try{
+    const [response,decode]=await Promise.all([cachedFetch(url),draco()])
+    loader.setDRACOLoader(decode)
+    if(!response.ok||!response.body)throw Error('Model '+url+' HTTP '+response.status)
+    try{
+      return await loader.parseAsync(await (await gunzip(response.body)).arrayBuffer(),'')
+    }catch(error){
+      await dropCached(url)
+      throw error
+    }
+  }finally{
+    inFlight--
+    releaseDraco()
   }
 }
 

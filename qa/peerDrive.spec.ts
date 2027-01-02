@@ -76,7 +76,7 @@ test('a silent car coasts briefly and stops',()=>{
   const settled=at.z
   at=drive.frame(.016,3016)
   assert.ok(Math.abs(at.z-settled)<1e-6)
-  assert.ok(settled<-3&&settled>-7.5,String(settled))
+  assert.ok(settled<-10&&settled>-15,String(settled))
 })
 
 test('prediction does not put a car inside a wall',()=>{

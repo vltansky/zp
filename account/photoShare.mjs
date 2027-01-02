@@ -44,9 +44,9 @@ export async function publicShare(store,media,origin,route,transfer=false){
   destination.searchParams.set('via',transfer?'transfer':'published')
   const target=destination.pathname+destination.search+destination.hash
   return new Response(`<!doctype html><html lang="uk"><meta charset="utf-8">
-<title>Запоріжжя · Zaporizhzhia</title>
+<title>Misto UA · Запоріжжя</title>
 <meta property="og:type" content="website">
-<meta property="og:title" content="Запоріжжя · Zaporizhzhia">
+<meta property="og:title" content="Misto UA · Запоріжжя">
 <meta property="og:url" content="${url}">
 <meta property="og:image" content="${url}/image.png">
 <meta name="twitter:card" content="summary_large_image">

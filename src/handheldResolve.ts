@@ -1,6 +1,8 @@
 // Phones render a single sample. Spend four HDR reads on stair steps in the
 // existing display pass, keeping the centre alpha for water and wet streets.
 export const handheldResolve=`
+  // Zero when the scene is drawn at the screen's own resolution.
+  uniform float sharpness;
   float contrastAt(vec3 a,vec3 b){
     return abs(dot(a-b,vec3(.25,.5,.25)));
   }
@@ -18,7 +20,12 @@ export const handheldResolve=`
     float tone=dot(c,vec3(.25,.5,.25));
     float amount=smoothstep(.025,.13,edge/(.12+tone));
     vec3 across=(x.x>x.y?l:r)+(y.x>y.y?u:b);
-    return mix(c,min(.5*across,2.*c+.24),.32*amount);
+    // Sharpen the same four reads when the picture is stretched. Staying
+    // between the neighbours leaves no halo beside a wire or a cornice, and
+    // the corners smoothed here are left out, or their steps would return.
+    vec3 lo=min(c,min(min(l,r),min(u,b))),hi=max(c,max(max(l,r),max(u,b)));
+    vec3 crisp=clamp(c+(c-.25*(l+r+u+b))*(sharpness*(1.-amount)),lo,hi);
+    return mix(crisp,min(.5*across,2.*crisp+.24),.32*amount);
   }
   // One bilinear AO lookup replaces four depth/occlusion pairs. Fade it
   // across depth discontinuities to avoid halos from foreground geometry.

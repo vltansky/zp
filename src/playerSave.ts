@@ -1,4 +1,4 @@
-import {insideShell} from './appShell.ts'
+import {withoutAccounts} from './appShell.ts'
 
 const scopeKey='zp-wix-player'
 // The account this browser used last. A new tab starts under it, because finding
@@ -32,9 +32,9 @@ export function rememberMember(member:string|null){
 
 declare const __ZP_WIX_ACCOUNT__:boolean
 declare const __ZP_WIX_HOSTED__:boolean
-export const hostedAccounts=typeof __ZP_WIX_HOSTED__!=='undefined'&&__ZP_WIX_HOSTED__&&!insideShell()
+export const hostedAccounts=typeof __ZP_WIX_HOSTED__!=='undefined'&&__ZP_WIX_HOSTED__&&!withoutAccounts()
 export const accountPath=hostedAccounts?'/api/zp/account':'/zp/__account'
-export const accountsEnabled=typeof __ZP_WIX_ACCOUNT__!=='undefined'&&__ZP_WIX_ACCOUNT__&&!insideShell()
+export const accountsEnabled=typeof __ZP_WIX_ACCOUNT__!=='undefined'&&__ZP_WIX_ACCOUNT__&&!withoutAccounts()
 export const saveScope=accountsEnabled?sessionScope():null
 
 export function nextSaveScope(member:string|null){
@@ -43,6 +43,11 @@ export function nextSaveScope(member:string|null){
   if(member)sessionStorage.setItem(scopeKey,member)
   else sessionStorage.removeItem(scopeKey)
   rememberMember(member)
+}
+
+/** The login ended by itself. Signing out clears this note first, in every tab. */
+export function loginEnded(){
+  try{return !!saveScope&&localStorage.getItem(lastKey)===saveScope}catch{return false}
 }
 
 function scopedKey(key:string,member:string|null){

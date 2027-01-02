@@ -1,3 +1,4 @@
+import {pidporozhniankaBus,pidporozhniankaTrips} from './places/traffic/bus34.ts'
 import {metalurhivBus} from './places/traffic/bus38.ts'
 import mapped from '../data/busLines.json' with {type:'json'}
 
@@ -88,6 +89,10 @@ const baburka=[4126457164,13910002266,1182602769]
 routes.push({id:-87,ref:'87',stops:baburka,ways:[839622647,916267610,162975639,1010165093]})
 directions.set(-87,[baburka])
 termini.set(-87,new Set([baburka.at(-1)!]))
+
+routes.push(pidporozhniankaBus)
+directions.set(pidporozhniankaBus.id,pidporozhniankaTrips)
+termini.set(pidporozhniankaBus.id,new Set(pidporozhniankaTrips.map(t=>t.at(-1)!)))
 
 routes.push(metalurhivBus)
 directions.set(metalurhivBus.id,[metalurhivBus.stops])

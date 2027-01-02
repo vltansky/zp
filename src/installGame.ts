@@ -1,5 +1,6 @@
 import {androidDownload} from './androidApp.ts'
 import {insideShell} from './appShell.ts'
+import {desktopSystem} from './desktopDownload.ts'
 import {icon} from './controlIcons.ts'
 import {tr} from './i18n.ts'
 import {installed,pending,requestInstall,watchInstall} from './installPrompt.ts'
@@ -12,6 +13,8 @@ export function installGame(panel:HTMLElement,pause:(active:boolean)=>void=()=>{
   const standalone=matchMedia('(display-mode: standalone)')
   if(insideShell()||standalone.matches||(navigator as Navigator&{standalone?:boolean}).standalone)return
 
+  // One way to install: Windows and Mac get the app itself, see desktopDownload.ts.
+  if(desktopSystem())return
   // Unsupported desktop browsers never get a dead button or mobile instructions.
   if(desktop&&!pending){
     watchInstall(()=>{if(pending)installGame(panel,pause)})
@@ -37,7 +40,7 @@ export function installGame(panel:HTMLElement,pause:(active:boolean)=>void=()=>{
   sheet.id='installSheet'
   if(desktop)sheet.className='desktopInstall'
   sheet.setAttribute('aria-labelledby','installTitle')
-  sheet.innerHTML=`<header><img width="52" height="52" alt="" src="/zp/zp-192.png">${tr('Запоріжжя')}
+  sheet.innerHTML=`<header><img width="52" height="52" alt="" src="/zp/zp-192.png">Misto UA
     <button aria-label="${tr('Закрити')}">${icon('close')}</button></header>
     <h2 id="installTitle"></h2>
     <div class="installBenefits">

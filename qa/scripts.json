@@ -2,8 +2,6 @@
  "modules": [
   "arrivalScene",
   "cityFacts",
-  "cityInspect",
-  "cityReferences",
   "cityRoundProbe",
   "failure",
   "timing",
@@ -18,9 +16,12 @@
   "headlessWorld",
   "mount",
   "passageGeometry",
-  "placeCapture",
   "realismReview",
-  "servers"
+  "servers",
+  "cityInspect",
+  "cityReferences",
+  "placeCapture",
+  "rallyPage"
  ],
  "tools": [
   "arrivalPosters",
@@ -34,6 +35,8 @@
   "gatePlan",
   "live",
   "lobbyCars",
+  "lobbyPlaces",
+  "picture",
   "place",
   "placeGenerate",
   "run",
@@ -224,12 +227,14 @@
   },
   "dvir": {},
   "excursions": {},
+  "photoAfterRelease": {},
   "photoSharing": {},
   "eyeAdaptation": {},
   "facadeBake": {},
   "facadeReview": {
    "manual": "needs a facade sweep in dist/facades first"
   },
+  "firstPlaces": {},
   "firstSteps": {
    "timing": true
   },
@@ -593,7 +598,6 @@
   },
   "timedRoutes": {},
   "trafficBodies": {},
-  "townPortals": {},
   "traffic": {},
   "trams": {
    "args": [
@@ -646,6 +650,7 @@
     "{out}"
    ]
   },
+  "oldVisibility": {},
   "oldIphone": {
    "args": [
     "{out}"
@@ -662,6 +667,47 @@
   },
   "lateTraffic": {},
   "loginRecovery": {},
-  "controlsGuide": {}
+  "controlsGuide": {},
+  "cardKeys": {},
+  "carTuning": {},
+  "footballOnline": {
+   "manual": "Needs a local relay and about seven minutes without a graphics card.",
+   "owners": [
+    "src/fiveaside/",
+    "src/modes/"
+   ]
+  },
+  "paintballOnline": {
+   "manual": "Needs a local relay and about five minutes without a graphics card.",
+   "owners": [
+    "src/paintball/",
+    "src/modes/"
+   ]
+  },
+  "snowfightOnline": {
+   "manual": "Needs a local relay and about five minutes without a graphics card.",
+   "owners": [
+    "src/snowfight/",
+    "src/modes/"
+   ]
+  },
+  "meetups": {
+   "args": [
+    "{out}"
+   ]
+  },
+  "rally": {
+   "manual": "needs wrangler (npx wrangler@4.59.2) for the local relay; two players, about 5 minutes"
+  },
+  "rallyCheckpoints": {
+   "manual": "needs wrangler (npx wrangler@4.59.2) for the local relay; two players, about 3 minutes"
+  },
+  "siteTransfer": {},
+  "peerCollisionLive": {
+   "args": [
+    "{out}"
+   ],
+   "manual": "needs wrangler (npx wrangler@4.59.2) for the local relay; two players, about 2 minutes"
+  }
  }
 }

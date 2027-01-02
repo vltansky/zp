@@ -11,6 +11,9 @@ const swayLayer=3
 // On mobile TBDR GPUs, throttle canopy sway shadow depth blits + passes to
 // ~3 Hz instead of the 8 Hz breeze tick; static/dirty rebuilds draw immediately.
 const mobileSwayInterval=333
+// On mobile live play (gradualNear), pace moving-actor shadow blits + draws to
+// ~30 Hz (33 ms) instead of 60 Hz; static/sway rebuilds and QA captures draw immediately.
+const mobileActorInterval=33
 const sways=(o:T.Object3D):o is T.Mesh=>o instanceof T.Mesh&&o.castShadow&&
   (!!o.geometry.userData.sway||!!o.customDepthMaterial?.userData.sway&&!!o.geometry.attributes.crownFoot)
 
@@ -48,6 +51,7 @@ function discardColor(renderer:T.WebGLRenderer,target:T.WebGLRenderTarget|null){
 // the live map with the moving actors drawn over a copy every frame.
 export class ShadowCache{
   private still:T.WebGLRenderTarget|null=null
+  private stillSpare:T.WebGLRenderTarget|null=null
   private leafy:T.WebGLRenderTarget|null=null
   private spare:T.WebGLRenderTarget|null=null
   private swaying:T.Mesh[]=[]
@@ -56,10 +60,24 @@ export class ShadowCache{
   private readonly rest:T.Light[]=[]
   private slice=-1
   private gaps=false
+  private stillSlice=-1
+  private stillGaps=false
+  private hasStillPose=false
+  private readonly stillPos=new T.Vector3()
+  private readonly stillTarget=new T.Vector3()
+  private readonly pendingTarget=new T.Vector3()
+  private readonly savedPos=new T.Vector3()
+  private readonly savedTarget=new T.Vector3()
+  private lastMs=0
   private lastSwayRevision=NaN
   private lastSwayAt=-Infinity
+  private lastActorAt=-Infinity
+  actorInterval=device.mobile?mobileActorInterval:0
   nearRevision=-1
+  // Spread static near-shadow rebuilds over 2 scissor-split frames during live play.
+  gradualNear=false
   private readonly built=new T.Matrix4()
+  private readonly sliceCam=new T.OrthographicCamera()
   private readonly collectSway=(o:T.Object3D)=>{
     if(sways(o)){o.layers.enable(swayLayer);this.swaying.push(o)}
   }
@@ -74,14 +92,24 @@ export class ShadowCache{
     if(value===this._reduced)return
     this._reduced=value
     this.dirty=true
+    this.stillSlice=-1
     this.lastSwayRevision=NaN
     if(value&&this.leafy){free(this.leafy);this.leafy=null}
   }
+  takeMs(){
+    const ms=this.lastMs
+    this.lastMs=0
+    return ms
+  }
+  get pending(){return this.stillSlice>=0}
   dispose(){
-    free(this.still);free(this.leafy)
-    this.still=this.leafy=null
+    free(this.still);free(this.stillSpare);free(this.leafy)
+    this.still=this.stillSpare=this.leafy=null
+    this.stillSlice=-1
+    this.hasStillPose=false
     this.lastSwayRevision=NaN
     this.lastSwayAt=-Infinity
+    this.lastActorAt=-Infinity
     this.dirty=true
   }
   // Runs inside Three's own shadow step, where the render state is valid.
@@ -110,8 +138,12 @@ export class ShadowCache{
       if(rest.length){
         try{base(rest,scene,camera)}finally{rest.length=0}
       }
-      if(distant)this.renderFar(renderer,base,scene,camera,far)
-      if(near)this.render(renderer,base,scene,camera,light,actors,actorSet,this.nearRevision>=0?this.nearRevision:far.streamRevision)
+      if(distant||near){
+        const t0=performance.now()
+        if(distant)this.renderFar(renderer,base,scene,camera,far)
+        if(near)this.render(renderer,base,scene,camera,light,actors,actorSet,this.nearRevision>=0?this.nearRevision:far.streamRevision)
+        this.lastMs+=performance.now()-t0
+      }
     }
   }
   private dropSpare(){
@@ -119,13 +151,26 @@ export class ShadowCache{
     this.spare=null
     this.slice=-1
   }
-  private renderLight(base:T.WebGLShadowMap['render'],light:T.DirectionalLight,scene:T.Scene,camera:T.Camera,cull=true){
+  private renderLight(base:T.WebGLShadowMap['render'],light:T.DirectionalLight,scene:T.Scene,camera:T.Camera,cull=true,sliceHalf?:0|1){
     light.updateMatrixWorld()
     light.target.updateMatrixWorld()
     light.shadow.updateMatrices(light)
     this.single[0]=light
     try{
-      if(cull)withFrustumCull(light.shadow.camera,scene,()=>base(this.single,scene,camera))
+      if(cull){
+        let cullCam:T.Camera=light.shadow.camera
+        if(sliceHalf!==undefined){
+          const src=light.shadow.camera,dst=this.sliceCam
+          const splitX=src.left+(src.right-src.left)*((light.shadow.mapSize.x>>1)/light.shadow.mapSize.x)
+          dst.left=sliceHalf===0?src.left:splitX
+          dst.right=sliceHalf===0?splitX:src.right
+          dst.top=src.top;dst.bottom=src.bottom;dst.near=src.near;dst.far=src.far
+          dst.matrixWorldInverse.copy(src.matrixWorldInverse)
+          dst.updateProjectionMatrix()
+          cullCam=dst
+        }
+        withFrustumCull(cullCam,scene,()=>base(this.single,scene,camera))
+      }
       else base(this.single,scene,camera)
     }finally{this.single.length=0}
   }
@@ -186,14 +231,14 @@ export class ShadowCache{
   }
   // Returns whether a mesh still waiting for its shader was left out. It
   // would lose its shadow until the next change, so the layer stays due.
-  private draw(renderer:T.WebGLRenderer,base:T.WebGLShadowMap['render'],scene:T.Scene,camera:T.Camera,light:T.DirectionalLight,target:T.WebGLRenderTarget,over:boolean,cull=true){
+  private draw(renderer:T.WebGLRenderer,base:T.WebGLShadowMap['render'],scene:T.Scene,camera:T.Camera,light:T.DirectionalLight,target:T.WebGLRenderTarget,over:boolean,cull=true,sliceHalf?:0|1){
     const {shadow}=light,live=shadow.map,clear=renderer.clear,incomplete=leftOut(renderer)
     shadow.map=target
     shadow.needsUpdate=true
     // Depth copied from the layer below must survive.
     if(over)renderer.clear=noop
     try{
-      this.renderLight(base,light,scene,camera,cull)
+      this.renderLight(base,light,scene,camera,cull,sliceHalf)
       discardColor(renderer,target)
     }
     finally{
@@ -205,55 +250,124 @@ export class ShadowCache{
     }
     return incomplete()
   }
+  private prepareStillHidden(scene:T.Scene,actors:T.Object3D[],streamRevision:number){
+    if(this._reduced){
+      for(let i=0;i<actors.length;i++)this.hide(actors[i])
+      return
+    }
+    if(this.lastSwayRevision!==streamRevision){
+      this.lastSwayRevision=streamRevision
+      this.swaying.length=0
+      scene.traverse(this.collectSway)
+    }
+    for(let i=0;i<actors.length;i++)this.hide(actors[i])
+    for(let i=0;i<this.swaying.length;i++)this.hide(this.swaying[i])
+  }
   private render(renderer:T.WebGLRenderer,base:T.WebGLShadowMap['render'],scene:T.Scene,camera:T.Camera,light:T.DirectionalLight,actors:T.Object3D[],actorSet:Set<T.Object3D>,streamRevision:number){
     const {shadow}=light,{mapSize}=shadow
     if(this.still&&(this.still.width!==mapSize.x||this.still.height!==mapSize.y))this.dispose()
-    let rebuiltStill=false
-    if(this.dirty||!this.still){
+    // Abort a pending 2-frame scissor split if the sun target jumped (teleport/cut).
+    if(this.stillSlice>=0&&!this.pendingTarget.equals(light.target.position)){
+      this.stillSlice=-1
+      this.dirty=true
+    }
+    let rebuiltStill=false,usePreviousPose=false
+    if(this.gradualNear&&this.still&&this.hasStillPose&&(this.dirty||this.stillSlice>=0)){
+      if(this.dirty){
+        this.stillSlice=0
+        this.stillGaps=false
+        this.dirty=false
+        this.pendingTarget.copy(light.target.position)
+      }
+      const spare=this.stillSpare??=shadowTarget(mapSize)
+      const half=mapSize.x>>1
+      spare.scissorTest=true
+      const halfIdx:0|1=this.stillSlice===0?0:1
+      if(halfIdx===0)spare.scissor.set(0,0,half,mapSize.y)
+      else spare.scissor.set(half,0,mapSize.x-half,mapSize.y)
+      this.prepareStillHidden(scene,actors,streamRevision)
+      try{
+        // Clear only the active scissor half (over=false) and half-frustum cull
+        // static subtrees on CPU so neither half carries stale depth or extra draws.
+        this.stillGaps||=this.draw(renderer,base,scene,camera,light,spare,false,true,halfIdx)
+      }finally{
+        spare.scissorTest=false
+      }
+      if(this.stillSlice===0){
+        this.stillSlice=1
+        // Keep the previous completed static shadow and its exact light pose
+        // aligned for this frame's actor pass and main camera draw.
+        usePreviousPose=true
+      }else{
+        const prev=this.still
+        this.still=spare
+        this.stillSpare=prev
+        this.stillSlice=-1
+        this.stillPos.copy(light.position)
+        this.stillTarget.copy(light.target.position)
+        this.dirty=this.stillGaps
+        this.stirred=!this._reduced
+        rebuiltStill=true
+      }
+    }else if(this.dirty||!this.still){
+      this.stillSlice=-1
       rebuiltStill=true
       this.still??=shadowTarget(mapSize)
-      if(this._reduced){
-        for(let i=0;i<actors.length;i++)this.hide(actors[i])
-      }else{
-        if(this.lastSwayRevision!==streamRevision){
-          this.lastSwayRevision=streamRevision
-          this.swaying.length=0
-          scene.traverse(this.collectSway)
-        }
-        for(let i=0;i<actors.length;i++)this.hide(actors[i])
-        for(let i=0;i<this.swaying.length;i++)this.hide(this.swaying[i])
-      }
+      this.prepareStillHidden(scene,actors,streamRevision)
       this.dirty=this.draw(renderer,base,scene,camera,light,this.still,false)
+      this.stillPos.copy(light.position)
+      this.stillTarget.copy(light.target.position)
+      this.hasStillPose=true
       this.stirred=!this._reduced
     }
-    let source=this.still
-    if(!this._reduced&&this.swaying.length){
-      const freshLeafy=!this.leafy
-      source=this.leafy??=shadowTarget(mapSize)
-      if(this.stirred){
-        const now=performance.now()
-        if(!device.mobile||rebuiltStill||freshLeafy||now-this.lastSwayAt>=mobileSwayInterval){
-          this.copy(renderer,this.still,source)
-          const {layers}=shadow.camera,mask=layers.mask
-          layers.set(swayLayer)
-          try{
-            this.stirred=this.draw(renderer,base,scene,camera,light,source,true)
-            if(!this.stirred)this.lastSwayAt=now
-          }finally{layers.mask=mask}
-        }else{
-          this.stirred=false
+    if(usePreviousPose){
+      this.savedPos.copy(light.position)
+      this.savedTarget.copy(light.target.position)
+      light.position.copy(this.stillPos)
+      light.target.position.copy(this.stillTarget)
+    }
+    try{
+      let source=this.still!,swayRedrawn=false
+      if(!this._reduced&&this.swaying.length){
+        const freshLeafy=!this.leafy
+        source=this.leafy??=shadowTarget(mapSize)
+        if(this.stirred&&!usePreviousPose){
+          const now=performance.now()
+          if(!device.mobile||rebuiltStill||freshLeafy||now-this.lastSwayAt>=mobileSwayInterval){
+            this.copy(renderer,this.still!,source)
+            const {layers}=shadow.camera,mask=layers.mask
+            layers.set(swayLayer)
+            try{
+              this.stirred=this.draw(renderer,base,scene,camera,light,source,true)
+              if(!this.stirred){this.lastSwayAt=now;swayRedrawn=true}
+            }finally{layers.mask=mask}
+          }else{
+            this.stirred=false
+          }
         }
       }
+      const freshLive=!shadow.map
+      const live=(shadow.map??=shadowTarget(mapSize)) as T.WebGLRenderTarget
+      const now=this.actorInterval>0?performance.now():0
+      if(this.actorInterval>0&&this.gradualNear&&!rebuiltStill&&!swayRedrawn&&!freshLive&&!usePreviousPose&&now-this.lastActorAt<this.actorInterval){
+        shadow.needsUpdate=false
+        return
+      }
+      this.copy(renderer,source,live)
+      const children=scene.children
+      for(let i=0;i<children.length;i++){
+        const o=children[i]
+        if(!(o instanceof T.Light)&&!actorSet.has(o))this.hide(o)
+      }
+      // Non-actor static subtrees are already hidden; skip frustum cull walk.
+      const actorIncomplete=this.draw(renderer,base,scene,camera,light,live,true,false)
+      if(this.actorInterval>0&&!actorIncomplete)this.lastActorAt=now
+    }finally{
+      if(usePreviousPose){
+        light.position.copy(this.savedPos)
+        light.target.position.copy(this.savedTarget)
+      }
     }
-    const live=(shadow.map??=shadowTarget(mapSize)) as T.WebGLRenderTarget
-    this.copy(renderer,source,live)
-    const children=scene.children
-    for(let i=0;i<children.length;i++){
-      const o=children[i]
-      if(!(o instanceof T.Light)&&!actorSet.has(o))this.hide(o)
-    }
-    // Non-actor static subtrees are already hidden; skip frustum cull walk.
-    this.draw(renderer,base,scene,camera,light,live,true,false)
   }
   private copy(renderer:T.WebGLRenderer,from:T.WebGLRenderTarget,to:T.WebGLRenderTarget){
     renderer.initRenderTarget(to)

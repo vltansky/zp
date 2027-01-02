@@ -8,13 +8,15 @@ import {readFileSync,readdirSync} from 'node:fs'
 
 // Two lists: building renderers in src/places, entrance data in
 // src/places/entrances. Each holds every file of its folder once, sorted.
-for(const dir of ['src/places','src/places/entrances']){
+const towns=['dnipro','kharkiv','kherson','mariupol','mykolaiv'].map(t=>'src/places/towns/'+t)
+for(const dir of ['src/places','src/places/entrances',...towns,...towns.map(t=>t+'/scenery')]){
   test(`${dir}/index.ts lists every place file once, sorted`,()=>{
     const source=readFileSync(`${dir}/index.ts`,'utf8')
-    const lines=source.split('\n').filter(l=>l.startsWith('export'))
-    const names=lines.map(l=>/^export \{place as (\w+)\} from '\.\/(\w+)\.ts'$/.exec(l))
-    names.forEach((m,i)=>assert.ok(m&&m[1]===m[2],`${dir} index line ${i+1} must read: export {place as <name>} from './<name>.ts'`))
-    const listed=names.map(m=>m![1])
+    const kind=dir.endsWith('/scenery')?'scene':'place'
+    const lines=source.split('\n').filter(l=>l.startsWith('export')&&l!=='export {}')
+    const names=lines.map(l=>/^export \{(place|scene) as (\w+)\} from '\.\/(\w+)\.ts'$/.exec(l))
+    names.forEach((m,i)=>assert.ok(m&&m[1]===kind&&m[2]===m[3],`${dir} index line ${i+1} must read: export {${kind} as <name>} from './<name>.ts'`))
+    const listed=names.map(m=>m![2])
     assert.deepEqual(listed,[...listed].sort(),`keep ${dir}/index.ts sorted so parallel additions merge cleanly`)
     const files=readdirSync(dir).filter(f=>f.endsWith('.ts')&&!['index.ts','registry.ts','place.ts'].includes(f)).map(f=>f.slice(0,-3)).sort()
     assert.deepEqual(listed,files,`every ${dir} file is exported from its index.ts`)
@@ -61,7 +63,7 @@ test('engine modules load first without an import-cycle crash',async()=>{
 // The interface and the startup grow with every feature. New ones get their own
 // module; lower the number whenever a part moves out.
 test('control.ts and main.ts only shrink',()=>{
-  for(const [file,max] of [['src/control.ts',2324],['src/main.ts',1491]] as const){
+  for(const [file,max] of [['src/control.ts',2317],['src/main.ts',1483]] as const){
     const lines=readFileSync(file,'utf8').split('\n').length
     assert.ok(lines<=max,`${file}: ${lines} lines > ${max}. Put the feature in its own module and connect it here`)
   }
@@ -84,5 +86,21 @@ test('engine files do not grow new place imports or id literals',()=>{
     assert.ok(imports<=max.imports,`${file}: ${imports} relative imports > ${max.imports}. Move the place into src/places/`)
     assert.ok(ids<=max.ids,`${file}: ${ids} building id literals > ${max.ids}. Register the id from a place file`)
     assert.ok(lines<=max.lines,`${file}: ${lines} lines > ${max.lines}. Split by concept`)
+  }
+})
+
+// A town's ids join the home registry in the town worker, where a clash would stop every street tile.
+test('town landmarks claim no id twice and sit inside their own map',async()=>{
+  const {ids}=await load(`import './src/places/towns/all.ts'
+    import * as dnipro from './src/places/towns/dnipro/index.ts'
+    import * as kharkiv from './src/places/towns/kharkiv/index.ts'
+    import * as kherson from './src/places/towns/kherson/index.ts'
+    import * as mariupol from './src/places/towns/mariupol/index.ts'
+    import * as mykolaiv from './src/places/towns/mykolaiv/index.ts'
+    export const ids=Object.entries({dnipro,kharkiv,kherson,mariupol,mykolaiv})
+      .map(([town,index])=>[town,Object.values(index).flatMap(p=>[...p.buildings].map(([id])=>id))])`)
+  for(const [town,claimed] of ids as [string,number[]][]){
+    const mapped=new Set(JSON.parse(readFileSync(`data/towns/${town}.json`,'utf8')).buildings.map((b:{id:number})=>b.id))
+    assert.deepEqual(claimed.filter(id=>!mapped.has(id)),[],`${town}: no such building on its map`)
   }
 })

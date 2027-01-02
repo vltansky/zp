@@ -40,6 +40,10 @@ export default {
   'Доміно у дворі':'Dominoes in the yard',
   'У дворах житлових кварталів, біля під’їздів. Стіл із лавками або рама з килимом.':'In the yards of apartment blocks, by the entrances. A table with benches, or a frame with a carpet.',
   'Наступний хід за вами.':'Your move.',
+  'повтор рекорду':'matched your best',
+  'Попередній рекорд':'Prior best',
+  'Ділянка':'Sector',
+  'Сума рекордів':'Best sectors combined',
   // bestTime.ts
   'с':'s',
   'Фініш':'Finish',
@@ -94,6 +98,7 @@ export default {
   'Копіювати фото':'Copy photo',
   'Фото скопійовано':'Photo copied',
   'Не вдалося скопіювати. Завантажте фото.':'Could not copy. Download the photo instead.',
+  'Гра оновилася або зник зв’язок. Перезавантажте сторінку, щоб відкрити альбом. Ваші фото збережено.':'The game was updated or the connection dropped. Reload the page to open the album. Your photos are saved.',
   'Не вдалося відкрити фотоальбом':'Could not open the photo album',
   'Тут з’являться ваші знімки міста.':'Your photos of the city will appear here.',
   'Попереднє фото':'Previous photo',

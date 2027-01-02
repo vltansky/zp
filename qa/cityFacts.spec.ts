@@ -76,3 +76,15 @@ test('the panorama and the game look along one ray',()=>{
   assert.ok(panorama.includes('35.118600%2C47.840600'))
   assert.ok(Math.abs(lonLat(at)[1]-47.8406)<1e-9)
 })
+
+test('one visible wall can supply another street angle without duplicating the survey ranking',()=>{
+  const house={p:[[0,0],[60,0],[60,14],[0,14]]}
+  const views=(road:number[][])=>new Sight({buildings:[house],roads:[{type:'residential',p:road}]})
+  const sight=views([[5,45],[55,45]])
+  const [front,second]=sight.views(house,5,{alternate:true})
+  assert.deepEqual(sight.views(house),[front])
+  assert.equal(second.wall,front.wall)
+  const gap=Math.abs(second.heading-front.heading)
+  assert.ok(Math.min(gap,360-gap)>=15)
+  assert.equal(views([[30,45],[31,45]]).views(house,5,{alternate:true}).length,1)
+})

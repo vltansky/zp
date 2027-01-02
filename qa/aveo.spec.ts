@@ -4,7 +4,7 @@ import test from 'node:test'
 import {importSource} from './mount.mjs'
 import {carIndex,carNames,selectCar,streetHandling} from '../src/carChoice.ts'
 import {carFields} from '../src/sharedRide.ts'
-import {movingModel,playerFleet,tracks} from '../src/vehiclePose.ts'
+import {movingModel,garageFleet,tracks} from '../src/vehiclePose.ts'
 
 const {T,aveoCar}=await importSource(`
   export * as T from 'three'
@@ -15,7 +15,7 @@ Object.assign(globalThis,{ProgressEvent:class extends Event{}})
 const model='data:model/gltf-binary;base64,'+readFileSync('assets/aveo.glb').toString('base64')
 
 test('traffic retains its existing slots and skips the player-only 965 and Lanos',()=>{
-  assert.deepEqual(playerFleet,[0,1,2,3,7,8,9,14,15])
+  assert.deepEqual(garageFleet,[0,1,2,3,7,8,9,14,15])
   assert.deepEqual([.1,.3,.5,.7,.8,.9,.96,.99].map(movingModel),[0,1,2,3,4,5,6,7])
   for(let i=0;i<10000;i++){
     const model=movingModel(i/10000)

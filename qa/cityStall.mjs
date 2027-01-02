@@ -12,7 +12,7 @@ const script=await bundle(`
   import {multiplayer} from './src/multiplayer.ts'
   window.start=(z,moving)=>{
     const player={x:0,y:1,z,yaw:0,drive:true,model:0,speed:0,world:undefined}
-    window.ui={player,traffic:true,release(){},toast(){}}
+    window.ui={player,atlas:{map:document.createElement('canvas')},traffic:true,release(){},toast(){}}
     const row=(n,w)=>Array.from({length:n},()=>Array(w).fill(1.5))
     window.snapshots=0
     const crowd={follow(){},guests(){},forget(){},receive(){},

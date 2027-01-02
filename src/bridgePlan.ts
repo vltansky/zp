@@ -24,8 +24,20 @@ export class RiverBridge{
   road:Road
   steel:boolean
   tracks:Road[]
+  private minX=Infinity
+  private maxX=-Infinity
+  private minZ=Infinity
+  private maxZ=-Infinity
   constructor(p:Profile,road:Road,ends:Point,tracks:Road[]){
     this.road=road;this.profile=p;this.ends=ends;this.steel=road.id===31099264;this.tracks=tracks
+    const pad=p.half+Math.abs(p.centre)+2
+    for(let i=0;i<road.p.length;i++){
+      const [px,pz]=road.p[i]
+      if(px-pad<this.minX)this.minX=px-pad
+      if(px+pad>this.maxX)this.maxX=px+pad
+      if(pz-pad<this.minZ)this.minZ=pz-pad
+      if(pz+pad>this.maxZ)this.maxZ=pz+pad
+    }
     for(let i=1;i<road.p.length;i++){
       const a=road.p[i-1],b=road.p[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)
       if(len<.01)continue
@@ -63,12 +75,25 @@ export class RiverBridge{
   // height still get the deck.
   under(s:number,previous?:number){return previous!==undefined&&previous<this.top(s)-underDeck}
   floor(x:number,z:number,previous?:number){
+    if(x<this.minX||x>this.maxX||z<this.minZ||z>this.maxZ)return
     const {s,t}=this.locate(x,z)
     if(s<0||s>this.length||Math.abs(t)>this.profile.half||this.under(s,previous))return
     if(this.tracks.length&&previous!==undefined&&previous>=this.railTop(s)-.45)return this.railTop(s)
     return this.top(s)+(Math.abs(t)>this.profile.curb?.145:0)
   }
+  // What stops the chase camera on the street level of a two-level bridge: the
+  // railway slab with its girders overhead and the rows of uprights. A row counts
+  // as one wall, so the camera does not dart in and out at every upright.
+  hides(x:number,z:number,y:number,from:number){
+    if(!this.tracks.length)return false
+    const {s,t}=this.locate(x,z),side=Math.abs(t)
+    if(s<0||s>this.length||side>6.2)return false
+    const h=y-this.top(s)
+    if(h<0||h>7.54)return false
+    return h>5.5||Math.abs(side-3.98)<.6&&Math.abs(from-3.98)>.6
+  }
   blocked(x:number,z:number,r:number,driving=false,previous?:number){
+    if(x+r<this.minX||x-r>this.maxX||z+r<this.minZ||z-r>this.maxZ)return false
     const {half,curb,span,first,count}=this.profile,{s,t}=this.locate(x,z),side=Math.abs(t)
     if(s<0||s>this.length||side>half+r)return false
     // Under the span only the piers reach the ground.

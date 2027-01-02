@@ -1,5 +1,7 @@
 import {spawnChoice} from '../src/spawnChoice.ts'
+import {lookOf,mergeLook} from '../src/carLook.ts'
 import {visitOf} from '../src/lastVisit.ts'
+import {changesOf} from '../src/myChanges.ts'
 import {homePose} from '../src/homeSave.ts'
 import {validAvatar} from '../src/accountAvatar.ts'
 import {manageShare,publicShare} from './photoShare.mjs'
@@ -8,6 +10,7 @@ import {deleteAccount,deletePhoto,isClosed} from './deleteAccount.mjs'
 import {badge,cleanEmail,listRoles,publicKey,setRole} from './playerRoles.mjs'
 import {isRole} from '../src/roleBadge.ts'
 import {balance,codeOf,counting,invited,join,leaders,open,opened,play,report,spend} from './referrals.mjs'
+import {guestBrowser,guestProgress,browserCookie,movementKey} from './guestReferral.mjs'
 import {mergeProgress} from '../src/accountProgress.ts'
 
 const path = '/api/zp/account'
@@ -62,8 +65,12 @@ function profile(value) {
   if (value?.home != null && !home) throw new RequestError(400, 'Invalid home position')
   // A broken last visit is dropped: it must not cost the player the rest of the save.
   const last = visitOf(value?.last)
+  const changes = changesOf(value?.changes)
+  const look = lookOf(value?.look)
   return {
     ...(last ? {last} : {}),
+    ...(changes.length ? {changes} : {}),
+    ...(look ? {look} : {}),
     ...(spawn ? {spawn} : {}),
     ...(home ? {home} : {}),
     ...(typeof value?.title === 'string' && /^[a-z0-9-]{1,48}$/.test(value.title) ? {title: value.title} : {}),
@@ -188,6 +195,14 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
       const google = method === 'GET' && route === '/session' && request.headers.get('x-zp-google') === '1'
       const identity = await currentMember(google)
       const owner = typeof identity === 'string' ? identity : identity?._id
+      if (method === 'POST' && route === '/guest' && store.referrals) {
+        if (owner) return json({status:'member'})
+        const body = await readJson(request)
+        const result = await guestProgress(store,request,body)
+        const response = json(result)
+        if (result.status === 'progress' && !body.ticket) response.headers.set('Set-Cookie',browserCookie(request,body))
+        return response
+      }
       // A failed profile read must not force another OAuth round trip. Never issue
       // a role or return a partial profile from this storage-independent check.
       if (method === 'GET' && route === '/identity') return json({member: owner && memberId.test(owner) ? owner : null})
@@ -211,13 +226,24 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
       if (!owner || !memberId.test(owner)) return fail(401, 'Sign in to Wix first')
       if (request.headers.get('x-zp-member') !== owner) return fail(409, 'The account changed in another tab')
 
+      if (method === 'POST' && route === '/invite-motion' && store.referrals) {
+        await refuseClosed(owner)
+        await store.save(movementKey(owner),{kind:'invite-motion',date:Date.now()})
+        return json({})
+      }
       if (method === 'POST' && route === '/initialize') {
         const body = await readJson(request)
         const created = await store.insertIfAbsent(owner, {kind: 'profile', memberId: owner, profile: profile(body)})
         if (!created) await refuseClosed(owner)
         // A lost referral must not stop a new player from signing in.
-        if (created && store.referrals) await join(store, owner, body.ref).catch(error => console.error('Referral failed', error?.name))
-        return json({})
+        if (!body.ref) return json({})
+        if (!created) return json({referral: 'existing'})
+        if (!store.referrals) return json({referral: 'disabled'})
+        const referral = await join(store, owner, body.ref, Date.now(), guestBrowser(request,body.guest)).catch(error => {
+          console.error('Referral failed', error?.name)
+          return 'failed'
+        })
+        return json({referral})
       }
       if (method === 'POST' && route === '/save') {
         const change = await readJson(request)
@@ -225,7 +251,7 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
         await refuseClosed(owner, old ?? {})
         await store.save(owner, {
           kind: 'profile', memberId: owner,
-          profile: profile({...old?.profile, ...change.profile}),
+          profile: profile({...old?.profile, ...change.profile, look: mergeLook(old?.profile?.look, change.profile?.look)}),
           progress: mergeProgress(old?.progress, change.progress),
         })
         return json({})
@@ -261,9 +287,9 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
         const {seconds} = await readJson(request)
         if (!Number.isFinite(seconds) || seconds <= 0) return fail(400, 'Invalid time')
         await refuseClosed(owner)
-        const done = await play(store, owner, seconds)
+        const {done, referral} = await play(store, owner, seconds)
         const remaining = await spend(store, owner, seconds, Date.now(), async () => !!(await role(owner)).role)
-        return json({done: done && !remaining, remaining})
+        return json({done: done && !remaining, remaining, referral})
       }
       if (method === 'GET' && route === '/photos') {
         const rows = await store.photos(owner)

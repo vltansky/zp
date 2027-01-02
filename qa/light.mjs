@@ -16,7 +16,7 @@ const shots=[
 await mkdir(out,{recursive:true})
 const records=[]
 await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{file,deviceScaleFactor:1,frames:4,console:true})
+  const {page,errors}=await openGame(browser,{noRaster:'runner',file,deviceScaleFactor:1,frames:4,console:true})
   for(const [id,hour,weather,quality] of shots){
     const pose=poses.find(c=>c.id===id)
     const name=id+'-'+hour

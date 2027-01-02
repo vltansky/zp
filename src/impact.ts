@@ -36,7 +36,7 @@ export function railMass(t:{mass:number;axis?:readonly [number,number]},nx:numbe
 // effectively infinite mass, even when it is a narrow post.
 export const mass=[1.05,1,.78,1.25,.72,.65,1.1,1.45,1.55]
 
-const heft=(p:Player)=>p.bulk?.mass??mass[sentModel(p.model,p.borrowed?.model)]
+const heft=(p:Player)=>p.bulk?.mass??(mass[sentModel(p.model,p.borrowed?.model)]??mass[p.model])
 // A bus rocks on its springs and stays on its wheels.
 function rock(p:Player,lateral:number,threshold:number){if(!p.bulk)tip(p,lateral,threshold)}
 
@@ -90,6 +90,11 @@ function hitVehicle(p:Player,vx:number,vz:number,point:Patch,target:Target,hull:
     p.dive=-Math.sign(p.speed)*Math.min(.09,hit*.005)
   }
   p.speed=x*s-z*c;p.side=x*c+z*s
+}
+// A moving body met this car, not the other way round.
+export function struck(p:Player,point:Patch,target:Target,hull:Hull){
+  const s=Math.sin(p.yaw),c=Math.cos(p.yaw)
+  hitVehicle(p,s*p.speed+c*p.side,s*p.side-c*p.speed,point,target,hull)
 }
 function respond(p:Player,vx:number,vz:number,nx:number,nz:number,target?:Target){
   const normal=Math.max(0,vx*nx+vz*nz)

@@ -3,8 +3,14 @@ import type {Building,Point} from '../../types.ts'
 // Access drives and roof cores identify the courtyard walls. Guard the
 // original endpoints and yield to surveyed entrances when the map gains them.
 // Edges run clockwise so the outward normal points towards the drive.
-type Wing=readonly [start:number,sections:number,from:Point,to:Point]
+type Wing=readonly [start:number,sections:number|readonly number[],from:Point,to:Point]
 const walls=new Map<number,readonly [vertices:number,...wings:Wing[]]>([
+  // Six entrances on the nursery-facing wall of Preobrazhenskoho 19.
+  [102808893,[6,[4,6,[-4524.88,2940.17],[-4425.9,3030.99]]]],
+  // August 2016 street entrances, estimated from the portico and canopy.
+  // Offsets are fractions along the clockwise edge. See docs/places/civic-facades.md.
+  [49037905,[8,[2,[.55],[682,-301.46],[625.63,-344.07]]]],
+  [167623488,[4,[1,[.8],[2819.66,1309.71],[2770.46,1370.42]]]],
   [378139146,[4,[0,5,[9306.58,-432.72],[9390.7,-346.23]]]], // avramenka-14.md
   [154159409,[4,[3,7,[-2564.71,-4816.67],[-2459.38,-4967.23]]]], // dniprovski-porohy-25.md
   // Both inside faces of the bend at Avramenka 16 (avramenka-16.md).
@@ -23,11 +29,11 @@ export function courtyardDoors(b:Building):Building{
   if(!plan||b.entrances?.length||b.p.length!==plan[0])return b
   const [,...wings]=plan
   const entrances:Point[]=[]
-  for(const [start,count,[x,z],[u,v]] of wings){
+  for(const [start,sections,[x,z],[u,v]] of wings){
     const a=b.p[start],c=b.p[(start+b.p.length-1)%b.p.length]
     if(a?.[0]!==x||a[1]!==z||c?.[0]!==u||c[1]!==v)return b
-    for(let i=0;i<count;i++){
-      const t=(i+.5)/count
+    const offsets=typeof sections==='number'?Array.from({length:sections},(_,i)=>(i+.5)/sections):sections
+    for(const t of offsets){
       entrances.push([x+(u-x)*t,z+(v-z)*t])
     }
   }

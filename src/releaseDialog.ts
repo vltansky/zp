@@ -1,14 +1,27 @@
+import {closeMark,keyCap} from './cardKeys.ts'
 import {icon} from './controlIcons.ts'
 import {platform} from './fullscreen.ts'
 import {tr} from './i18n.ts'
-import {keepSpot,type Spot} from './season.ts'
+import {metres} from './navigation.ts'
+import {keepSpot,seasonSpot,type Spot} from './season.ts'
 import {telemetry} from './telemetry.ts'
 
-export type ReleaseEntry={date:string;id:string;text:string;photo?:string}
-export type ReleaseState={urgent:boolean;entries:ReleaseEntry[];fallback:ReleaseEntry[]}
-export interface ReleaseUi{paused:boolean;last:number;touch?:boolean;release():void}
+export type ReleaseEntry={date:string;id:string;text:string;photo?:string;points?:[number,number][]}
+export type ReleaseState={mode:'update'|'recap';urgent:boolean;entries:ReleaseEntry[];fallback:ReleaseEntry[]}
+export interface ReleaseUi{
+  paused:boolean
+  last:number
+  touch?:boolean
+  player:{x:number;z:number}
+  atlas?:{goal?:[number,number]}
+  takeCar?:(index:number,coat:number)=>void
+  prepareFlight?:()=>Promise<void>
+  vessels?:{begin(kind:'boat'|'heli'|'stork',travel:(x:number,z:number)=>void):boolean}
+  toast?:(text:string,ms?:number)=>void
+  release():void
+}
 
-const telegramUrl='https://t.me/zp_game_updates'
+const telegramUrl='https://t.me/misto_ua_updates'
 const changelogUrl='https://www.vltansky.com/zp/changelog/'
 // Routine chat notices stay highlighted long enough to read or press Y, then fade into chat history.
 const noticeHoldMs=16_000
@@ -35,7 +48,25 @@ export function otherNewsCardVisible(){
   return visibleCard('#event')||visibleCard('#voiceHint')||visibleCard('#fairHint')
 }
 
+function restoreSpot(ui?:ReleaseUi){
+  if(!seasonSpot||!ui)return
+  if(seasonSpot.car!==undefined)ui.takeCar?.(seasonSpot.car,seasonSpot.coat??0)
+  if(seasonSpot.goal&&ui.atlas){
+    ui.atlas.goal=seasonSpot.goal
+    ui.toast?.(tr('Маршрут до оновлення прокладено'),3600)
+  }
+  if(seasonSpot.craft&&ui.prepareFlight){
+    const craft=seasonSpot.craft
+    void ui.prepareFlight().then(()=>{
+      const goal=ui.atlas?.goal
+      ui.vessels?.begin(craft,(x,z)=>{ui.player.x=x;ui.player.z=z})
+      if(goal&&ui.atlas)ui.atlas.goal=goal
+    }).catch(()=>{})
+  }
+}
+
 export function releaseDialog(spot:()=>Spot,ui?:ReleaseUi){
+  restoreSpot(ui)
   const uiRoot=document.getElementById('ui')
   if(!uiRoot)return
   const root=uiRoot
@@ -80,6 +111,7 @@ export function releaseDialog(spot:()=>Spot,ui?:ReleaseUi){
     else extras.append(menuBtn)
   }
 
+  const titleEl=dlg.querySelector<HTMLElement>('#releaseTitle')!
   const lead=dlg.querySelector<HTMLElement>('.lead')!
   const body=dlg.querySelector<HTMLElement>('.releaseBody')!
   const reloadBtn=dlg.querySelector<HTMLButtonElement>('.releaseGo')!
@@ -88,7 +120,7 @@ export function releaseDialog(spot:()=>Spot,ui?:ReleaseUi){
   const allLink=dlg.querySelector<HTMLAnchorElement>('.releaseAll')!
   const menuBadge=menuBtn?.querySelector<HTMLElement>('.releaseBadge')
 
-  let state:ReleaseState={urgent:false,entries:[],fallback:[]}
+  let state:ReleaseState={mode:'update',urgent:false,entries:[],fallback:[]}
   let available=false
   let hot=false
   let hideTimer=0
@@ -102,21 +134,35 @@ export function releaseDialog(spot:()=>Spot,ui?:ReleaseUi){
     chatRow?.classList.add('old')
   }
 
-  function reload(){
+  function reload(goal?:[number,number]){
     clearHot()
-    keepSpot(spot())
+    const nextSpot=spot()
+    keepSpot(goal?{...nextSpot,goal}:nextSpot)
     // The new page opens at once, without the starting gesture.
     try{sessionStorage.setItem('zp-retry','1')}catch{/* It asks for a gesture. */}
-    telemetry?.used('release','reload')
+    telemetry?.used('release',goal?'reload-route':'reload')
     if(location.hash)history.replaceState(null,'',location.pathname+location.search)
     location.reload()
+  }
+
+  function routeTo(point:[number,number]){
+    if(state.mode==='update'){
+      reload(point)
+      return
+    }
+    if(ui?.atlas)ui.atlas.goal=point
+    telemetry?.used('release','route')
+    close()
+    const settings=document.getElementById('settings') as HTMLDialogElement|null
+    if(settings?.open)settings.close()
+    ui?.toast?.(tr('Маршрут до оновлення прокладено'),3600)
   }
 
   function buildNotice(target:HTMLElement,next:ReleaseState,dismissible:boolean){
     target.classList.toggle('urgent',next.urgent)
     const label=document.createElement('span')
     label.className='releaseLabel'
-    const head=tr('Вийшло оновлення')
+    const head=next.mode==='recap'?tr('Оновлено'):tr('Вийшло оновлення')
     const detail=next.entries.length===1?shortPreview(next.entries[0].text):
       next.entries.length>1?`${tr('Нових змін')}: ${next.entries.length}`:''
     label.textContent=detail?`${head} · ${detail}`:head
@@ -132,12 +178,12 @@ export function releaseDialog(spot:()=>Spot,ui?:ReleaseUi){
 
     target.replaceChildren(label,openBtn)
 
-    if(next.urgent){
+    if(next.urgent&&next.mode==='update'){
       const nowBtn=document.createElement('button')
       nowBtn.type='button'
       nowBtn.className='releaseNow'
-      nowBtn.textContent=tr('Оновити')
-      nowBtn.onclick=reload
+      nowBtn.innerHTML=tr('Оновити')+keyCap('KeyB',touch)
+      nowBtn.onclick=()=>reload()
       for(const type of ['pointerdown','mousedown','touchstart'])
         nowBtn.addEventListener(type,e=>e.stopPropagation())
       target.append(nowBtn)
@@ -148,7 +194,7 @@ export function releaseDialog(spot:()=>Spot,ui?:ReleaseUi){
       x.type='button'
       x.className='releaseClose'
       x.setAttribute('aria-label',tr('Закрити'))
-      x.textContent='×'
+      x.innerHTML=closeMark(touch)
       x.onclick=()=>{telemetry?.used('release','dismiss');clearHot()}
       for(const type of ['pointerdown','mousedown','touchstart'])
         x.addEventListener(type,e=>e.stopPropagation())
@@ -173,6 +219,7 @@ export function releaseDialog(spot:()=>Spot,ui?:ReleaseUi){
     }
     const list=document.createElement('ul')
     list.className='releaseList'
+    const here=ui?.player
     for(const entry of rows.slice(0,maxListed)){
       const li=document.createElement('li')
       const head=document.createElement('div')
@@ -184,6 +231,16 @@ export function releaseDialog(spot:()=>Spot,ui?:ReleaseUi){
       text.textContent=entry.text
       head.append(time,text)
       li.append(head)
+      if(entry.points?.length){
+        const point=entry.points[0]
+        const routeBtn=document.createElement('button')
+        routeBtn.type='button'
+        routeBtn.className='releaseRoute'
+        const away=here?` · ${metres(Math.hypot(point[0]-here.x,point[1]-here.z))}`:''
+        routeBtn.innerHTML=`${icon('map')}<span>${state.mode==='update'?tr('Оновити й маршрут'):tr('Маршрут')}${away}</span>`
+        routeBtn.onclick=()=>routeTo(point)
+        li.append(routeBtn)
+      }
       if(entry.photo){
         const link=document.createElement('a')
         link.className='releasePhoto'
@@ -210,7 +267,13 @@ export function releaseDialog(spot:()=>Spot,ui?:ReleaseUi){
   }
 
   function renderDialog(){
-    if(state.entries.length){
+    const recap=state.mode==='recap'
+    titleEl.textContent=recap?tr('Що нового в місті'):tr('Вийшло оновлення')
+    reloadBtn.hidden=recap
+    if(recap){
+      lead.textContent=tr('Оновлення від вашого останнього візиту')
+      renderEntries(state.entries)
+    }else if(state.entries.length){
       lead.textContent=tr('Що змінилося за цей час')
       renderEntries(state.entries)
     }else if(state.fallback.length){
@@ -236,10 +299,10 @@ export function releaseDialog(spot:()=>Spot,ui?:ReleaseUi){
     telemetry?.used('release','open-'+source)
     dlg.showModal()
     body.scrollTop=0
-    reloadBtn.focus({preventScroll:true})
+    ;(reloadBtn.hidden?closeBtn:reloadBtn).focus({preventScroll:true})
   }
 
-  reloadBtn.onclick=reload
+  reloadBtn.onclick=()=>reload()
   closeBtn.onclick=close
   tgLink.onclick=()=>telemetry?.used('release','telegram')
   allLink.onclick=()=>telemetry?.used('release','changelog')
@@ -255,7 +318,7 @@ export function releaseDialog(spot:()=>Spot,ui?:ReleaseUi){
     if(e.key==='Escape'){e.preventDefault();close()}
   }
 
-  // Capture Y while an update notice is active, and keep the player's spot on keyboard refresh once an update is known.
+  // Capture Y while an update/recap notice is active, and keep full spot/transport on keyboard refresh once an update is available.
   window.addEventListener('keydown',e=>{
     if(available&&!e.altKey&&!e.shiftKey&&!e.repeat&&!e.defaultPrevented&&
       (e.code==='F5'||(e.code==='KeyR'&&(e.ctrlKey||e.metaKey)))){
@@ -272,9 +335,9 @@ export function releaseDialog(spot:()=>Spot,ui?:ReleaseUi){
   },true)
 
   function setAvailable(next:ReleaseState){
-    available=true
+    if(next.mode==='update')available=true
     state=next
-    if(menuBtn){
+    if(menuBtn&&next.mode==='update'){
       menuBtn.hidden=false
       if(menuBadge){
         menuBadge.hidden=!next.entries.length
@@ -311,7 +374,7 @@ export function releaseDialog(spot:()=>Spot,ui?:ReleaseUi){
     }
 
     hideTimer=next.urgent?0:window.setTimeout(clearHot,noticeHoldMs)
-    telemetry?.used('release',next.urgent?'urgent':'notice')
+    telemetry?.used('release',next.mode==='recap'?'recap':next.urgent?'urgent':'notice')
   }
 
   return {setAvailable,showNotice,open:()=>open('menu'),reload,hideCard:clearHot}

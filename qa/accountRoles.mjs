@@ -107,7 +107,7 @@ await withBrowser(async browser=>{
       close(){}
       emit(data){this.onmessage({data:JSON.stringify(data)})}
     }
-    multiplayer({player:{drive:false,x:0,z:0},release(){},toast(t){toasts.push(t)}},{follow(){},guests(){},forget(){}},{add(){}})
+    multiplayer({atlas:{},player:{drive:false,x:0,z:0},release(){},toast(t){toasts.push(t)}},{follow(){},guests(){},forget(){}},{add(){}})
     socket.emit({type:'welcome',roomId:'r',chat:true,name:'Гість 1',badges:true,moderation:true,
       roster:[{name:'Гість 2',pose:{type:'pose',seq:1,x:3,y:0,z:4,yaw:0,model:0,jump:false,nick:'Крикун'}}]})`,
     {query:'qa&multiplayer=local',html:chatShell})

@@ -13,6 +13,7 @@
 #aiSheet textarea{width:100%;padding:10px 12px;font:inherit;color:inherit;background:oklch(.13 .008 265);border:1px solid var(--line);border-radius:10px;user-select:text}
 #aiSheet textarea{margin-top:8px;font-size:.78rem;line-height:1.4;resize:vertical}
 #aiSheet ol{padding-left:1.3em;display:grid;gap:4px;font-size:.9rem;line-height:1.4}
+#aiSheet .aiWork{color:var(--ink,#fff);font-size:.86rem;line-height:1.42}
 #aiSheet :is(.aiGo,.aiCopy){min-height:44px;border-radius:10px;font-weight:600;background:oklch(.29 .008 265)}
 #aiSheet .aiGo{display:grid;place-items:center;text-decoration:none;color:var(--bg);background:var(--accent)}
 #aiSheet .aiGo[aria-busy]{opacity:.6;cursor:progress}
@@ -33,3 +34,6 @@
 /* On a phone the event card comes down to the same place. It waits until the line has left. */
 .touchUi #ui:has(#aiOffer:not([hidden])) #news{visibility:hidden}
 .touchUi #aiOffer kbd{display:none}
+/* A change of this player was accepted. The cards that answer Y themselves go first. */
+#changeLive small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+#news:has(>:is(#event,#events,#voiceHint,#micHelp,#fairHint,#rally):not([hidden])) #changeLive{display:none!important}

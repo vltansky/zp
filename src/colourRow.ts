@@ -1,3 +1,5 @@
+import type {Point} from './types.ts'
+import {tuningMenu} from './tuningMenu.ts'
 import {rewardActions} from './rewardActions.ts'
 import {lockedPaint,markPaint,previewPaint} from './paintPreview.ts'
 import {telemetry} from './telemetry.ts'
@@ -11,8 +13,9 @@ import type {Player} from './motion.ts'
 
 // The row of colours under the transport cards and beside the car model in the
 // menu. A tap paints the car at once and leaves the row open to try another.
-export function colourRow(hosts:Iterable<HTMLElement>,p:Player,title:(colour:string)=>string){
+export function colourRow(hosts:Iterable<HTMLElement>,p:Player,title:(colour:string)=>string,mark:(point:Point)=>void){
   const picker=platePicker(document.querySelector<HTMLElement>('#pane-transport .colours')!)
+  const tuning=tuningMenu(document.querySelector<HTMLElement>('#pane-transport .colours')!,p,mark)
   const rows=[...hosts].map(host=>{
     const name=document.createElement('span'),line=document.createElement('div')
     line.setAttribute('role','group');line.setAttribute('aria-label',tr('Колір авто'))
@@ -48,6 +51,7 @@ export function colourRow(hosts:Iterable<HTMLElement>,p:Player,title:(colour:str
   function show(){
     const seconds=activeSeconds()
     picker(seconds)
+    tuning.refresh()
     const n=coatOf(p),stock=factory[carIndex(p)][1]
     for(const {host,name,buttons,sample} of rows){
       sample.hidden=true
@@ -58,8 +62,8 @@ export function colourRow(hosts:Iterable<HTMLElement>,p:Player,title:(colour:str
     }
   }
   show()
-  rewardActions(p,show,available)
-  return {show,available,
+  rewardActions(p,show,available,tuning)
+  return {show,available,garage:tuning.garage,
     buttons:(root:HTMLElement)=>rows.find(r=>root.contains(r.host))!.buttons,
     next(){
       if(!available())return

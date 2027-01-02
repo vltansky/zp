@@ -20,7 +20,7 @@ import {guestCabins,type Guest} from './cabinGuest.ts'
 // and transparent glass, so this adds what a chase camera never needed: a
 // furnished cabin, water on the windscreen and working wipers. Each model's set is
 // built the first time it is asked for and then kept.
-type Fit={steel?:ReturnType<typeof paintedSteel>;children?:number;cut:{mesh:T.Mesh;outside:T.BufferGeometry;inside:T.BufferGeometry}[];parts?:ReturnType<typeof dashParts>;dash?:Dash;panes:T.Material[];screen:ReturnType<typeof windscreen>;hidden:T.Object3D[]}
+type Fit={steel?:ReturnType<typeof paintedSteel>;children?:number;cut:{mesh:T.Mesh;outside:T.BufferGeometry;inside:T.BufferGeometry}[];parts?:ReturnType<typeof dashParts>;dash?:Dash;panes:ReturnType<typeof playerGlass>;screen:ReturnType<typeof windscreen>;hidden:T.Object3D[]}
 const lens=71
 // Drivers hold their head up against body roll. The cabin leans around a view
 // that keeps most of its horizon, on top of the slope of the road itself.
@@ -90,11 +90,13 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
     set.screen.glass.visible=inside
     for(const o of set.hidden)o.visible=!inside&&(occupied||o.name!=='Seated driver')
     // The tint that hides the cabin from the street would dim it from within.
-    for(const m of set.panes)m.opacity=inside?.03:paneTint
+    for(const mesh of set.panes)mesh.material.opacity=inside?.03:paneTint
   }
   // Call after the garage has posed the car and before the sky follows the
   // camera: an eye taken from last frame's pose would swim inside the cabin.
   const frame=(p:Player,camera:T.PerspectiveCamera,sky:Atmosphere,dt:number,time:number,inside:boolean,lockCamera=false,place=0)=>{
+    const rain=p.roadContact.rain
+    rain.sweep=0
     // Glass wets within seconds and clears soon after the last drop.
     glassWater=sky.steady?damp.value:Math.max(0,Math.min(1,glassWater+dt*(rainfall.value>.05?rainfall.value/4:-1/14)))
     const hit=hits(p.impact)
@@ -129,6 +131,7 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
     if(inside&&place)for(const o of set.hidden)if(o.name==='Seated driver')o.visible=true
     const {uniforms,arms}=set.screen,storm=sky.weather==='Storm'
     const {stroke,cycle}=wiperBeat(storm)
+    const previousAngle=armAngle(phase,stroke)
     // Finish the stroke before parking, never stop halfway up the glass.
     if(wiping||phase>0&&phase<stroke){
       phase+=dt
@@ -137,6 +140,8 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
     const angle=armAngle(phase,stroke)
     for(const arm of arms)arm.rotation.z=angle
     if(!inside)return
+    // Signed speed follows the actual arms, including the last return to park.
+    if(dt>0&&p.drive)rain.sweep=Math.max(-1,Math.min(1,(angle-previousAngle)/(dt*5.7)))
     const c=guest?.cockpit??cockpits[model],body=choices[model]
     if(!lockCamera){
       body.updateMatrixWorld()

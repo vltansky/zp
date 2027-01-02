@@ -5,8 +5,9 @@ import {Player} from '../src/motion.ts'
 import {inside,isDrive,kerbless} from '../src/geography.ts'
 import {roadsideLights} from '../src/tramSupports.ts'
 import {paintWear} from '../src/wear.ts'
+import {driftBrake} from '../src/joystick.ts'
 import {paint as paintGround} from '../src/groundGrid.ts'
-import {Meet,middle,onlookers,other,parked,patience,startPose} from '../src/games/rainbowMeet.ts'
+import {Meet,middle,onlookers,other,parked,startPose,warmUp} from '../src/games/rainbowMeet.ts'
 
 const {world}=packedWorld
 function seat(model=0){
@@ -106,7 +107,7 @@ test('circling sideways wins the crowd, in summer and on snow',()=>{
     assert.ok(g.best>=3,`${model} ${wet}: ${g.best}`)
     assert.ok(g.met[2]&&events.includes('lap'))
     assert.equal(g.over,'bored')
-    assert.ok(g.elapsed>25&&g.elapsed<240,String(g.elapsed))
+    assert.ok(g.elapsed>45&&g.elapsed<240,String(g.elapsed))
   }
 })
 test('changing direction holds the crowd longer than one endless circle',()=>{
@@ -118,22 +119,83 @@ test('changing direction holds the crowd longer than one endless circle',()=>{
 test('driving round without a slide earns nothing',()=>{
   const {g}=pilot({tap:false})
   assert.equal(g.longest,0)
-  assert.ok(g.elapsed>=patience&&g.elapsed<patience+5,String(g.elapsed))
+  assert.ok(g.elapsed>=warmUp&&g.elapsed<warmUp+20,String(g.elapsed))
 })
-test('a contact breaks the run and costs the crowd',()=>{
+test('a contact breaks the run and, once the show is on, costs the crowd',()=>{
   const g=new Meet(),p={x:middle[0],z:middle[1],yaw:0,speed:8,side:5,driftingFor:1,contacts:4,drive:true}
-  for(let i=0;i<120;i++){p.yaw+=.025;g.frame(1/60,p)}
-  assert.ok(g.streak>2&&!g.hits)
+  for(let i=0;i<300;i++){p.yaw+=.025;g.frame(1/60,p)}
+  assert.ok(g.best>=1&&!g.warming&&!g.hits)
   const before=g.mood
   p.contacts++
   assert.equal(g.frame(1/60,p),'hit')
-  assert.ok(before-g.mood>.15&&g.streak===0&&!g.met[2]&&g.longest>2)
+  assert.ok(before-g.mood>.1&&before-g.mood<.15&&g.streak===0&&!g.met[2]&&g.longest>2)
 })
-test('leaving the square or the car ends the run',()=>{
-  const p={x:middle[0],z:middle[1],yaw:0,speed:8,side:0,driftingFor:0,contacts:0,drive:true}
-  const walk=new Meet();walk.frame(1/60,p);walk.frame(1/60,{...p,drive:false});assert.equal(walk.over,'left')
-  const road=new Meet()
-  for(let i=0;i<300;i++)road.frame(1/60,{...p,x:middle[0]+200})
+test('bumps before the first lap lose nobody',()=>{
+  const g=new Meet(),p={x:middle[0],z:middle[1],yaw:0,speed:8,side:0,driftingFor:0,contacts:0,drive:true}
+  const before=g.mood
+  for(let t=0;t<30;t++){p.contacts++;for(let i=0;i<70;i++)g.frame(1/60,p)}
+  assert.ok(!g.over&&g.warming&&g.hits>10&&g.mood===before,`${g.over} ${g.mood}`)
+})
+test('a slow beginner who follows the brake cue gets the laps',()=>{
+  // Sees the cue late and presses for an uneven time. On a phone the brake
+  // button also takes the gas away, and only works as a handbrake in a turn.
+  for(const phone of [false,true])  for(const model of [0,2])for(const wet of [false,true])for(const react of [.2,.35,.5]){
+    const p=seat(model),g=new Meet(),dt=1/60
+    let seen=0,brake=0,n=0
+    for(let t=0;t<30&&!g.over;t+=dt){
+      seen=g.cue==='brake'?seen+dt:0
+      if(seen>react&&brake<-.3)brake=.15+.05*(n++%5)
+      brake-=dt
+      const s=t>1?1:0,down=new Set(brake>0?['FootBrake']:[])
+      p.tick(dt,phone&&brake>0?-1:1,s,false,phone?driftBrake(down,p.speed,s):brake>0,wet)
+      g.frame(dt,p)
+    }
+    assert.ok(g.best>=3&&!g.over,`${phone?'phone':'keys'} ${model} ${wet} ${react}: ${g.best} ${g.over}`)
+  }
+})
+test('a car pinned after a bump goes back to the start',()=>{
+  const g=new Meet(),p={x:middle[0],z:middle[1],yaw:0,speed:8,side:0,driftingFor:0,contacts:0,drive:true}
+  g.frame(1/60,p)
+  // Standing still without a bump is the driver's own choice.
+  p.speed=0
+  for(let i=0;i<300;i++)assert.notEqual(g.frame(1/60,p),'stuck')
+  p.contacts++
+  const seen:unknown[]=[]
+  for(let i=0;i<180;i++){const e=g.frame(1/60,p);if(e)seen.push(e);if(e==='stuck')p.yaw=3}
+  assert.deepEqual(seen,['hit','stuck'])
+  assert.ok(!g.over&&!g.longest)
+})
+const still={x:middle[0],z:middle[1],yaw:0,speed:8,side:0,driftingFor:0,contacts:0,drive:true}
+test('leaving the square or the car during the warm-up puts the car back at the start',()=>{
+  const walk=new Meet()
+  walk.frame(1/60,still)
+  assert.equal(walk.frame(1/60,{...still,drive:false}),'out')
+  assert.ok(!walk.over&&walk.warming)
+  // The new pose is not a spin.
+  walk.frame(1/60,{...still,yaw:3});assert.equal(walk.longest,0)
+  const road=new Meet(),away={...still,x:middle[0]+200}
+  for(let i=0;i<480;i++)assert.equal(road.frame(1/60,away),undefined)
+  assert.ok(!road.over&&road.cue==='back','there is time to turn round')
+  const seen:unknown[]=[]
+  for(let i=0;i<180;i++){const e=road.frame(1/60,road.cue||!seen.length?away:still);if(e)seen.push(e)}
+  assert.deepEqual(seen,['astray']);assert.ok(!road.over&&!road.cue)
+})
+test('someone who keeps stepping out is let go after the warm-up',()=>{
+  // Even if the car never moved: nobody is held behind the wheel.
+  const g=new Meet(),p={...still,speed:0}
+  let back=0,t=0
+  for(;t<warmUp*2&&!g.over;t+=1/60)if(g.frame(1/60,{...p,drive:Math.round(t*60)%120!==0})==='out')back++
+  assert.equal(g.over,'out');assert.ok(back>20&&t>warmUp-1&&t<warmUp+3,`${back} ${t}`)
+})
+test('once the show is on, leaving the square and leaving the car end the run apart',()=>{
+  const shown=()=>{
+    const g=new Meet(),p={...still,side:5,driftingFor:1}
+    for(let i=0;i<300;i++){p.yaw+=.025;g.frame(1/60,p)}
+    assert.ok(!g.warming);return g
+  }
+  const walk=shown();walk.frame(1/60,{...still,drive:false});assert.equal(walk.over,'out')
+  const road=shown()
+  for(let i=0;i<660;i++)road.frame(1/60,{...still,x:middle[0]+200})
   assert.equal(road.over,'left')
 })
 test('nothing counts until the car moves',()=>{

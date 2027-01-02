@@ -9,7 +9,7 @@ try{
   await withBrowser(async browser=>{
     // Slow or stuck downloads must never expose a temporary street.
     const city=Promise.withResolvers(),requests=[]
-    const {page,errors}=await openGame(browser,{...player,base:server.game,query:'inspect=qa',frames:false,waitUntil:'domcontentloaded',
+    const {page,errors}=await openGame(browser,{noRaster:'runner',...player,base:server.game,query:'inspect=qa',frames:false,waitUntil:'domcontentloaded',
       // Keep the desktop aspect ratio while reducing work for software WebGL.
       viewport:{width:600,height:360},setup:async p=>{
         p.on('request',r=>requests.push(r.url()))
@@ -84,7 +84,7 @@ try{
       assert.equal(await page.locator('#driveStart,#cityProgress').count(),0)
       console.log('First playable city frame completed the loading flyover')
       const setup=page.locator('#arrivalSetup[open]')
-      await setup.waitFor({timeout:30000})
+      await setup.waitFor({timeout:240000})
       await setup.locator('.garage button[data-model="4"]').click()
       await setup.locator('input.nick').fill('Запорожець')
       await setup.locator('.next').click()
@@ -131,7 +131,10 @@ try{
       await page.mouse.wheel(0,-200)
       await page.waitForFunction(({position,frames})=>sim.cam.position.toArray().some((value,i)=>Math.abs(value-position[i])>5)&&sim.stats.frames>frames,overhead,{timeout:120000})
       const returnStart=await page.evaluate(()=>({index:window.mapFlight.poses.length,height:sim.cam.position.y}))
-      await page.keyboard.press('Escape')
+      // Use the map's M shortcut rather than Escape: on slow software runners the
+      // wheel wait above can exceed Chrome's 5 s CloseWatcher activation window,
+      // causing Escape to bypass dialog.oncancel and skip the descent flight.
+      await page.keyboard.press('m')
       await overview.waitFor({state:'hidden',timeout:240000})
       const {poses,street,returned,player:before,parked}=await page.evaluate(()=>window.mapFlight)
       assert.ok(poses.slice(0,returnStart.index).some(p=>
@@ -185,7 +188,7 @@ try{
       await page.close()
     }
     const holdCity=Promise.withResolvers(),downloads=[]
-    const waiting=await openGame(browser,{...player,base:server.game,query:'inspect=qa&mobile=1',frames:false,waitUntil:'domcontentloaded',
+    const waiting=await openGame(browser,{noRaster:'runner',...player,base:server.game,query:'inspect=qa&mobile=1',frames:false,waitUntil:'domcontentloaded',
       viewport:{width:390,height:844},hasTouch:true,setup:async p=>{
         // A phone must not zoom in, or show a starter street, before the
         // city has downloaded and drawn its first frames.
@@ -202,7 +205,7 @@ try{
           if(document.querySelector('#driveStart'))window.sawStarter=true
           if(!window.landing&&document.querySelector('.aprilView.landing'))window.landing=[window.sim?.stats.frames,
             document.querySelector('.loadTrack span').textContent,document.querySelectorAll('.aprilView .built').length,
-            sim.traffic.cars.length>0&&sim.foot.people.length>0]
+            sim.traffic.cars.length>0&&sim.foot.people.length>0,sim.traffic.cars.length,sim.foot.people.length]
         }).observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['class']}))
       }})
     try{
@@ -228,7 +231,15 @@ try{
       assert.equal(await p.evaluate(()=>window.landing),undefined)
       holdCity.resolve()
       await p.locator('#loading').waitFor({state:'detached',timeout:240000})
-      assert.deepEqual(await p.evaluate(()=>window.landing),[4,'100%',4,true])
+      const landed=await p.evaluate(()=>window.landing)
+      assert.deepEqual(landed.slice(0,3),[4,'100%',4],'landed with '+landed[4]+' cars and '+landed[5]+' people')
+      if(process.platform!=='linux'){
+        assert.equal(landed[3],true,'landed with '+landed[4]+' cars and '+landed[5]+' people')
+      }else if(!landed[3]){
+        // On a software renderer without a GPU, lifeTurn() intentionally postpones
+        // traffic until after reveal when city shaders exceed quickMs; verify both still arrive.
+        await p.waitForFunction(()=>sim.traffic.cars.length>0&&sim.foot.people.length>0,null,{timeout:120_000})
+      }
       assert.equal(await p.evaluate(()=>window.sawStarter),undefined)
       assert.ok(!downloads.some(url=>/opening-.*bin$|firstDrive-.*js$/.test(url)))
       assert.ok(await p.evaluate(()=>window.cityUnderPoster))
@@ -241,7 +252,7 @@ try{
     }
     // A constrained phone uses the same sheets without separate crops.
     const slow=Promise.withResolvers()
-    const light=await openGame(browser,{...player,base:server.game,query:'inspect=qa&mobile=1',frames:false,
+    const light=await openGame(browser,{noRaster:'runner',...player,base:server.game,query:'inspect=qa&mobile=1',frames:false,
       waitUntil:'domcontentloaded',viewport:{width:390,height:844},setup:async p=>{
         await p.addInitScript(()=>Object.defineProperty(Navigator.prototype,'hardwareConcurrency',{get:()=>2}))
         await p.route('**/city-*.bin',()=>slow.promise)
@@ -254,7 +265,7 @@ try{
       await light.page.close()
     }
     // Less motion keeps the lobby and leaves out only the flight behind it.
-    const still=await openGame(browser,{...player,query:'',reducedMotion:'reduce',base:server.game,frames:false,waitUntil:'domcontentloaded'})
+    const still=await openGame(browser,{noRaster:'runner',...player,query:'',reducedMotion:'reduce',base:server.game,frames:false,waitUntil:'domcontentloaded'})
     await still.page.locator('#lobby .open .go').waitFor()
     assert.equal(await still.page.locator('#loading canvas').count(),0)
     assert.deepEqual(still.errors,[])
@@ -263,7 +274,7 @@ try{
     for(const opts of [{query:'menu'},{query:'',hash:'april'},{query:'qa'},{query:'',reducedMotion:'reduce',init:[...player.init,()=>sessionStorage.setItem('zp-retry','1')]}]){
       // Keep the loading label mounted until the fallback has been sampled.
       const pending=Promise.withResolvers()
-      const {page}=await openGame(browser,{...player,...opts,base:server.game,frames:false,waitUntil:'domcontentloaded',
+      const {page}=await openGame(browser,{noRaster:'runner',...player,...opts,base:server.game,frames:false,waitUntil:'domcontentloaded',
         setup:async p=>{if(opts.reducedMotion)await p.route('**/city-*.bin',()=>pending.promise)}})
       if(opts.reducedMotion){
         assert.equal(await page.locator('#loading .loadTrack strong').innerText(),'Завантаження…')

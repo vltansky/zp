@@ -17,7 +17,7 @@ async function measure(browser,fallback){
       return name==='WEBGL_multi_draw'?null:get.call(this,name)
     }
   })
-  const {page,errors:pageErrors}=await openGame(browser,{file:fileURLToPath(game),viewport:{width:1280,height:800},console:true,init,
+  const {page,errors:pageErrors}=await openGame(browser,{file:fileURLToPath(game),viewport:{width:1280,height:800},console:true,paced:false,init,
     setup:page=>page.on('pageerror',error=>console.error(error.message))})
   const results=[]
   for(const [id,quality] of [['home',1],['damba',2],['home',1]]){

@@ -14,7 +14,8 @@ export function guardedShoulder(w:World,e:Edge,t:number,side:number){
   return shoulder.guard?shoulder.width:0
 }
 
-export function guardBlocked(w:World,edges:Edge[],x:number,z:number,radius:number,level?:number){
+export function guardBlocked(w:World,edges:Edge[],x:number,z:number,radius:number,level?:number,lazyY?:number,lazyDrive=false){
+  let resolved=level
   for(const e of edges){
     const {a,b,len,r}=e
     const u=(b[0]-a[0])/len,v=(b[1]-a[1])/len
@@ -23,7 +24,8 @@ export function guardBlocked(w:World,edges:Edge[],x:number,z:number,radius:numbe
     if(!guardedShoulder(w,e,t,side))continue
     // The road below and the camera above the rail remain unobstructed.
     const y=Math.max(w.height(x,z),w.deck(e,Math.min(1,Math.max(0,t/len)))+.14)
-    if(Math.abs((level??w.ground(x,z,undefined,true))-y)<1.15)return true
+    if(resolved===undefined)resolved=lazyY!==undefined?w.ground(x,z,lazyY,lazyDrive):w.ground(x,z,undefined,true)
+    if(Math.abs(resolved-y)<1.15)return true
   }
   return false
 }

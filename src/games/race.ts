@@ -14,7 +14,7 @@ export const races:readonly Mission[]=[
     intro:[tr('Останні два кола вулицею Незалежної України. Мокрий асфальт пробачає менше. Щоб здобути кубок, фінішуй першим.')],
     win:tr('Кубок Запоріжжя твій!'),lose:tr('На мокрій дорозі вмикай нітро, коли вирівняєш кермо.')}
 ]
-interface Course{path:Point[];laps:number;pace:number;gold:number;hour:number;weather:string}
+export interface Course{path:Point[];laps:number;pace:number;gold:number;hour:number;weather:string}
 const avenue:Point=[457,-178]
 export const courses:Course[]=[
   {path:[block,[995,272],[826,474],[724,391],[888,187],block],laps:2,pace:17,gold:92,hour:18,weather:'Clear'},
@@ -51,8 +51,8 @@ export class Race{
   progress=0
   lapTimes:number[]=[]
   private split=0
-  constructor(level:number){
-    this.course=courses[level]
+  constructor(level:number|Course){
+    this.course=typeof level==='number'?courses[level]:level
     this.gates=gates(this.course)
   }
   get gate(){return this.gates[this.passed]}

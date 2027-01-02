@@ -54,6 +54,8 @@ export type Person=Step & Holding & {
   visit?:Visit
   starting?:boolean
   ride?:Ride
+  // Seconds accumulated while skipping simulation beyond 45 m; crowd.ts glides visually.
+  acc?:number
   seed:number;x:number;z:number;y:number;heading:number;speed:number
   stride:typeof strides[number]
   jersey?:number;garb?:number;suit?:number;lead?:number
@@ -100,7 +102,6 @@ function errand(v:Visit,to:Point):FootEdge{
 }
 export class FootTraffic{
   seconds=0
-  private tick=0
   private previousSpeed?:number
   people:Person[]=[]
   // Scaled down by adaptiveLoad under CPU/GPU relief; 1 keeps full crowd.
@@ -754,7 +755,6 @@ export class FootTraffic{
   frame(p:Observer,dt:number,wet=false){
     if(dt<=0)return
     if(!this.free){
-      this.tick??=0
       this.occupied=(x,z)=>this.near(x,z)
       this.landing=(x,z,w)=>this.landingImpl(x,z,w)
       this.free=(x,z,w)=>!this.near(x,z)&&this.landingImpl(x,z,w)
@@ -816,15 +816,21 @@ export class FootTraffic{
       else this.share=Math.min(this.share,share)
     }
     invite(cars,this.people,this.world,this.free!,dt,this.alight!)
-    const step=dt,even=this.tick++&1,people=this.people
+    const step=dt,people=this.people,farCadence=device.mobile?.12:.066
     for(let pi=0;pi<people.length;pi++){
       const w=people[pi]
       dt=step
-      // Beyond 45 m a walker moves on every other frame by twice as much.
-      // Long frames keep single steps, so nobody jumps past an obstacle.
-      if(step<.045&&!w.ride&&!w.reaction&&(w.x-p.x)**2+(w.z-p.z)**2>45**2){
-        if((w.seed&1)===even)continue
-        dt=step*2
+      // Beyond 45 m accumulate dt across frames (even on slow mobile frames or
+      // doubled relief steps) while clamping travel <= 0.35 m so nobody tunnels
+      // past an obstacle; crowd.ts glides the drawn pose between steps.
+      if(!w.ride&&!w.reaction&&!w.post&&!w.chat&&!w.visit&&w.waiting===undefined&&(w.x-p.x)**2+(w.z-p.z)**2>45**2){
+        const acc=(w.acc??0)+step
+        if(acc<farCadence&&w.speed*acc<.35){w.acc=acc;continue}
+        dt=Math.min(.25,acc)
+        w.acc=0
+      }else if(w.acc){
+        dt=Math.min(.25,step+w.acc)
+        w.acc=0
       }
       // The walk is driven by distance. Advance weight shifts separately
       // in simulation time so pausing and reference shots remain exact.

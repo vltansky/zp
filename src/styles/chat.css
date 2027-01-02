@@ -1,4 +1,5 @@
 #cityChat{position:absolute;top:var(--pad);left:var(--pad);width:min(440px,100vw - 2 * var(--pad));font-size:14px}
+#silence[hidden]+kbd{display:none}
 .cityBar,#cityChat form{display:flex;align-items:center;width:fit-content;max-width:100%;border-radius:9px;background:var(--panel);overflow:hidden}
 #cityChat button{padding:0 10px;min-height:34px;font-size:13px}
 #cityStatus{display:flex;align-items:center;gap:6px;padding:0 10px;min-height:34px;font-size:13px;white-space:nowrap}
@@ -10,8 +11,8 @@
 #cityChat #connection{margin:3px 3px 3px 2px;min-height:28px;padding:0 9px;border:1px solid var(--line);border-radius:7px;color:var(--accent);white-space:nowrap}
 #cityChat form{width:100%;padding:4px;margin-top:6px}
 #message{width:0;flex:1;min-width:0;outline:none;background:none;border:0;padding:6px;font-size:16px;user-select:text}
-#cityLog{margin-top:5px;text-shadow:0 1px 3px black;overflow-wrap:anywhere;max-height:22dvh;overflow:hidden}
-#cityLog>div{background:#09191caa;border-radius:6px;padding:3px 7px;margin:2px 0;width:fit-content}
+#cityLog{margin-top:5px;text-shadow:0 1px 3px #000,0 0 6px #0009;overflow-wrap:anywhere;max-height:22dvh;overflow:hidden}
+#cityLog>div{background:#09191cd1;border-radius:6px;padding:3px 7px;margin:2px 0;width:fit-content;box-shadow:0 1px 4px #0005}
 #cityLog button{display:inline;min-height:0;padding:2px;color:var(--accent);font-weight:700}
 #cityLog .report{padding:2px 6px;color:var(--muted);line-height:0}
 #cityChat:not(.writing) .report{display:none}
@@ -39,11 +40,24 @@
 .map-people i[data-drive] b{width:22px;height:26px;left:-11px;top:-14px;border:0;border-radius:0;box-shadow:none;background:#152321;clip-path:polygon(50% 0,100% 100%,50% 82%,0 100%)}
 .map-people i[data-drive] b::after{content:"";position:absolute;inset:5px 4px 3px;background:var(--who);clip-path:inherit}
 .map-people>span{padding:2px 8px;border-radius:10px;background:#172421ed;color:var(--who);font:650 12px/1.35 system-ui;white-space:nowrap}
-.map-people button,#overlook .map-people button{display:flex;align-items:center;gap:7px;height:32px;min-height:0;padding:0 11px;border:1px solid #ff9ad566;border-radius:17px;background:#172421ed;color:#fbeef6;font:600 12.5px/1 system-ui;white-space:nowrap;pointer-events:auto;cursor:pointer}
+.map-people button,#overlook .map-people button{display:flex;align-items:center;gap:7px;height:32px;min-height:0;padding:0 11px;border:1px solid #ff9ad566;border-radius:17px;background:#172421ed;color:#fbeef6;font:600 12.5px/1 system-ui;white-space:nowrap;max-width:250px;pointer-events:auto;cursor:pointer}
 @media(pointer:coarse){.map-people button,#overlook .map-people button{height:40px;border-radius:21px}}
 .map-people button[hidden]{display:none!important}
 .map-people button:is(:hover,:focus-visible){border-color:var(--who);background:#3a2634}
-.map-people button b{width:10px;height:11px;background:var(--who);clip-path:polygon(50% 0,100% 100%,50% 76%,0 100%)}
+.map-people button em{flex-shrink:0;margin-left:-7px;font-style:normal;white-space:pre}
+.map-people button span{overflow:hidden;text-overflow:ellipsis;line-height:1.4}
+.map-people button small{padding:3px 7px;border-radius:7px;background:#ff9ad5;color:#1d1018;font:700 13px/1.1 system-ui}.map-people button small:empty{display:none}
+.map-people button b{flex-shrink:0;width:10px;height:11px;background:var(--who);clip-path:polygon(50% 0,100% 100%,50% 76%,0 100%)}
+.map-people :is(u,em)[hidden]{display:none}
+.map-people u{z-index:-1;border-radius:50%;background:radial-gradient(#ff9ad5aa,#ff9ad544 45%,#ff9ad500 72%)}
+.map-people u[data-top]{background:radial-gradient(#ffc24dcc,#ffc24d55 45%,#ffc24d00 72%)}
+.map-people>em{z-index:1;max-width:230px;overflow:hidden;text-overflow:ellipsis;padding:3px 9px 3px 4px;border-radius:10px;background:#14171ce6;color:#fff;font:700 13px/22px system-ui;white-space:nowrap}
+.map-people>em b{display:inline-block;margin-right:6px;padding:0 7px;border-radius:7px;background:#ff9ad5;color:#1d1018}
+.map-people>em[data-top] b,.map-people button[data-top] small{background:#ffc24d}
+/* A whole city of people: smaller marks that all show where they head. */
+.map-people[data-busy] i b{width:15px;height:18px;left:-7.5px;top:-10px;border:0;border-radius:0;box-shadow:none;background:#3a1230;clip-path:polygon(50% 0,100% 100%,50% 82%,0 100%)}
+.map-people[data-busy] i b::after{content:"";position:absolute;inset:3px 2.5px 2px;background:#ffb3e0;clip-path:inherit}
+.map-people[data-busy] i[data-me]{z-index:1}.map-people[data-busy] i[data-me] b{width:19px;height:23px;left:-9.5px;top:-13px;background:#162b23}.map-people[data-busy] i[data-me] b::after{background:var(--who)}
 .cityTag{position:absolute;transform:translate(-50%,-100%);font-weight:650;font-size:13px;text-shadow:0 1px 3px #000,0 0 5px #000;color:#fff}
 .cityTag span:not(:empty){position:absolute;bottom:100%;left:50%;transform:translateX(-50%);width:max-content;max-width:min(245px,60vw);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;color:#13211f;background:#fffffff5;border-radius:12px;padding:6px 10px;text-shadow:none;box-shadow:0 2px 8px #0003}
 @media(max-width:650px),(max-height:520px){
@@ -466,3 +480,11 @@ body:not(.touchUi) .cityBar{width:max-content;max-width:calc(100vw - 2 * var(--p
 .nickTerms{display:block;color:var(--muted);font-size:.8rem;line-height:1.4}
 #lobby .signIn .terms{margin:12px 0 4px;font-size:13px}
 @media(max-height:430px){#playerTerms{padding:14px 20px}#playerTerms ul{margin:8px 0}#playerTerms li+li{margin-top:3px}#playerTerms p{margin-bottom:8px}#playerTerms button{width:calc(50% - 4px)}#playerTerms .no{margin:0 0 0 8px}}
+
+#chatRestores{display:none}
+#cityChat.writing #chatRestores:not(:empty){display:flex;flex:none;gap:6px;overflow-x:auto;pointer-events:auto;touch-action:pan-x;margin:4px 0}
+#chatRestores button{flex:none;border-radius:9px;background:var(--panel);color:var(--accent);white-space:nowrap}
+.touchUi #chatRestores button{min-height:40px}
+/* In a shallow keyboard viewport use the status row's space to keep the last message reachable. */
+.touchUi #cityChat.writing:has(#quickChat[hidden]):has(#chatRestores:not(:empty)) .cityBar{display:none}
+.touchUi #cityChat.writing:has(#tagList:not([hidden])) #chatRestores{display:none}

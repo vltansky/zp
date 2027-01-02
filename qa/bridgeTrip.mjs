@@ -27,7 +27,7 @@ try{await withBrowser(async browser=>{
   }
   for(const [id,road] of [['arch',31099264],['preobrazhensky',57016216],['old-dnipro',29499474]]){
     const view=views.find(v=>v.id===id)
-    await loadGame(page,{file,query:'qa&reference&trip='+id,hash:'river-'+id,frames:4})
+    await loadGame(page,{noRaster:'runner',file,query:'qa&reference&trip='+id,hash:'river-'+id,frames:4})
     await page.evaluate(()=>document.body.classList.add('clean'))
     const arrival=await capture(id,road)
     const shape=await page.evaluate(road=>{

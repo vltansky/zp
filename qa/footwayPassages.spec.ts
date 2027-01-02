@@ -12,6 +12,7 @@ const routes=[
   [200241864,903939256,2],
   [6152833,949837657,2],
   [200241932,759537782,2],
+  [300573236,1196164450,2],
   [113220540,763033912,3]
 ]
 test('each through path has one owner and rejects a second claim',()=>{
@@ -25,8 +26,11 @@ for(const [id,road,count] of routes){
   const b=world.city.buildings.find(b=>b.id===id)!
   const path:Point[]=world.city.roads.find(r=>r.id===road)!.p
   assert.equal(path.length,count)
-  const legs=path.slice(1).map(([x,z],i)=>{
-    const [a,c]=path[i],length=Math.hypot(x-a,z-c),dx=(x-a)/length,dz=(z-c)/length
+  // The sidewalk at Chumachenka 12 extends past the slab. Probe the entire
+  // approach on foot, but measure soffit and reveals only inside the walls.
+  const span=id===300573236?[[8839.30,7413.325],[8856.045,7416.835]]:path
+  const legs=span.slice(1).map(([x,z],i)=>{
+    const [a,c]=span[i],length=Math.hypot(x-a,z-c),dx=(x-a)/length,dz=(z-c)/length
     const at=(d:number,s=0):Point=>[a+dx*d-dz*s,c+dz*d+dx*s]
     return {at,length,dx,dz}
   })
@@ -38,7 +42,7 @@ for(const [id,road,count] of routes){
       }
       const p=at(length/2)
       for(const yaw of [0,Math.PI])assert.ok(!player.free(...p,true,Math.atan2(dx,-dz)+yaw))
-      for(const side of [-1,1])assert.ok(world.wall(...at(length/2,1.6*side),.32))
+      for(const side of [-1,1])assert.ok(world.wall(...at(length/2,(id===300573236?2:1.6)*side),.32))
       assert.ok(world.wall(...p,.1,world.height(...p)+7))
     }
     if(count===3){
@@ -50,7 +54,12 @@ for(const [id,road,count] of routes){
       assert.ok(player.free(x+.8,z+.8,false))
     }
     const doors=world.doors.get(b)??[]
-    assert.equal(doors.length,id===113220540?1:0)
+    if(id===300573236){
+      const [[x,z],[u,v]]=path
+      for(let i=0;i<=400;i++)assert.ok(player.free(x+(u-x)*i/400,z+(v-z)*i/400,false))
+      assert.equal(doors.length,10)
+      assert.ok(doors.every(d=>d.source==='lane'&&d.p[1]>7432))
+    }else assert.equal(doors.length,id===113220540?1:0)
     for(const door of doors)for(const [x,z] of path)assert.ok(Math.hypot(door.p[0]-x,door.p[1]-z)>2)
     if(id===113220540)assert.ok(doors.some(({p})=>Math.hypot(p[0]-5109.337,p[1]-7695.06)<.01))
   })
@@ -76,7 +85,7 @@ for(const [id,road,count] of routes){
       }
       for(const dir of [-1,1]){
         const d=hit(at(length/2),1.4,-dir*dz,0,dir*dx)
-        assert.ok(d>1&&d<1.6,'missing side '+dir+' at '+d)
+        assert.ok(id===300573236?d>1.65&&d<1.95:d>1&&d<1.6,'missing side '+dir+' at '+d)
       }
     }
   })

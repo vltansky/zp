@@ -1,0 +1,4 @@
+Logo (assets/misto-ua-logo.svg, assets/misto-ua-icon.svg) and every icon drawn from it by tools/appIcons.mjs:
+public/zp-*.png, the icons of the Android, iOS and desktop apps and the store pictures.
+The project owner supplied the artwork of the MistoUA.com logo on 2 January 2027. Its lettering was traced into
+vectors, U and A were redrawn where «.com» covers them, and the sunset with the dam behind the icon is new.

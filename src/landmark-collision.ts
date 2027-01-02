@@ -8,7 +8,6 @@ import {chimneyIds,workBarriers} from './works/plan.ts'
 import {centreBarriers} from './centre/plan.ts'
 import {cityDay} from './cityDay/mode.ts'
 import {fairBarriers} from './cityDay/plan.ts'
-import {portalBarriers} from './portal/plan.ts'
 import {islandBarriers} from './khortytsia/plans.ts'
 import {boardFeet,trailBoards} from './khortytsiaTrailPlan.ts'
 import {sichStockade} from './sichStockade.ts'
@@ -189,7 +188,6 @@ export function buildLandmarkObstacles(city:City){
   if(hasGrove(city))groveBarriers(line)
   if(hasTitan(city))titanBarriers(line)
   oakBarriers(city,(a,b,radius)=>line(a,b,radius))
-  portalBarriers(city,(a,b,radius)=>line(a,b,radius))
   genericBarriers(line)
   for(const mast of riverMastSites.flat())for(const p of mast.feet)line(p,p,footingWidth/2)
   sportsBarriers(line)
@@ -256,7 +254,7 @@ export function buildLandmarkObstacles(city:City){
   const kHalfX=Math.abs(ku)*kw+Math.abs(kv)*kd,kHalfZ=Math.abs(kv)*kw+Math.abs(ku)*kd
   // Traffic, walkers and the camera ask this thousands of times a second.
   // Nothing here allocates, so phones do not pay for it in collector pauses.
-  return (x:number,z:number,r:number,height?:number,climb?:Climb)=>{
+  return (x:number,z:number,r:number,height?:number|((x:number,z:number)=>number),climb?:Climb)=>{
     const kdx=x-kx,kdz=z-kz
     if(Math.abs(kdx)<kHalfX+r&&Math.abs(kdz)<kHalfZ+r){
       const a=Math.max(0,Math.abs(kdx*ku+kdz*kv)-kw)
@@ -273,6 +271,7 @@ export function buildLandmarkObstacles(city:City){
     }
     const c=packed.get(id)
     if(!c)return false
+    let resolved:number|undefined
     for(let k=0;k<c.length;k+=12){
       if(x<c[k]-r||x>c[k+1]+r||z<c[k+2]-r||z>c[k+3]+r)continue
       const reach=r+c[k+9]
@@ -297,8 +296,10 @@ export function buildLandmarkObstacles(city:City){
       }
       if(climbs(climb,fence))continue
       if(!c[k+10])return true
-      if(height!==undefined){
-        if(height>=roadLevel(along(x,z))-2)return true
+      // Resolve lazy height callback only on bridge-deck capsules (<0.1% of calls).
+      const h=typeof height==='function'?(resolved??=height(x,z)):height
+      if(h!==undefined){
+        if(h>=roadLevel(along(x,z))-2)return true
       }else{
         let inUnderpass=false
         for(let u=0;u<underpasses.length&&!inUnderpass;u++){

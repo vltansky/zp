@@ -116,6 +116,25 @@ export function driveEffects(){
       exhaustHeat.set(p.x+side*cos-(rear+.38)*sin,p.y+y+.15,p.z+side*sin+(rear+.38)*cos,1-Math.abs(p.speed)/14)
     }
     const wetTyres=damp.value>.25&&!p.belowStreet&&!p.inClub&&!p.passage
+    const rain=p.roadContact?.rain
+    if(rain?.detail&&p.drive&&Math.abs(p.speed)>1){
+      // At most one fan per wheel per frame, from the existing 48 slots.
+      const [front,rear,half]=tracks[playerFleet[p.model]]
+      const pace=Math.min(1,Math.abs(p.speed)/19)
+      for(let i=0;i<4;i++){
+        const water=rain.water[i]
+        if(water<.08){rain.credit[i]=0;continue}
+        rain.credit[i]=Math.min(1.99,rain.credit[i]+dt*pace*18*water)
+        if(rain.credit[i]<1)continue
+        rain.credit[i]--
+        const side=i%2?1:-1,d=i<2?front:-rear,force=pace*water
+        const out=side*(1.2+force*(2+Math.random())),along=p.speed*.13
+        const x=p.x+d*sin+side*half*cos,y=p.y+.1+d*p.grade,z=p.z-d*cos+side*half*sin
+        const vx=along*sin+out*cos,vz=-along*cos+out*sin
+        emit(x,y,z,vx,1.25+force*2.4,vz,1+.51*force,p.speed*sin,-p.speed*cos)
+        if(force>.5)emit(x,y,z,vx*.7,1.2+Math.random()*1.5,vz*.7,-3)
+      }
+    }
     if(wetTyres&&p.drive&&!p.rollHit&&!skidding&&Math.abs(p.speed)>3){
       mistCredit+=Math.min(.1,dt)*Math.min(22,Math.abs(p.speed)*1.3)
       while(mistCredit>=1){mistCredit--;mist(p.x,p.y,p.z,sin,-cos,p.speed,playerFleet[p.model])}

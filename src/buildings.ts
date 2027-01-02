@@ -36,7 +36,7 @@ import {passage} from './courtyardArch.ts'
 import {hasRetailWall} from './sobornyiPlan.ts'
 import {shevchenka24Tower} from './shevchenka24.ts'
 import {hipRoof} from './hipRoof.ts'
-import {boulevardRoofs,boulevardTiles,shevchenka24Id} from './shevchenkoPlan.ts'
+import {boulevardRoofs,boulevardTiles,ironRoofs,shevchenka24Id} from './shevchenkoPlan.ts'
 import type {PorchLamp} from './porchLights.ts'
 import {apartmentWindows} from './roomCodes.ts'
 import {Facades} from './wallShade.ts'
@@ -112,7 +112,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     let openings=building.entrances?.length?building.entrances:schoolBlock&&schoolStairs.has(id)?undefined:plans?.get(building)?.map(d=>d.p)
     if(id===118587608&&!openings?.length)openings=krutRecess(building)
     const courtRoof=damYards17Roofs.get(id)??damYards27Roofs.get(id)
-    const roofTint=courtRoof??damYards12RoofTints.get(id)??damYards05Roofs.get(id)
+    const roofTint=hooks?.roofTint??courtRoof??damYards12RoofTints.get(id)??damYards05Roofs.get(id)
     const roof=roofTint??(id===5674899?0x605f5b:pick(roofs,id+61))
     const heights=p.map(([x,z])=>elevation(x,z))
     const y=heights.reduce((a,b)=>a+b,0)/heights.length
@@ -180,7 +180,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
         ridgedRoof(f,top,end.length,top+.34,0,roof,roof,.065)
     }
     const hipped=id===ryabaId||courtRoof!==undefined?hipRoof(b,ring,top,id,roof,lod,false)
-      :boulevardRoofs.has(id)&&hipRoof(b,ring,top,id,pick(boulevardTiles,id),lod)
+      :boulevardRoofs.has(id)?hipRoof(b,ring,top,id,pick(boulevardTiles,id),lod)
+        :!!building.oldTown&&hipRoof(b,ring,top,id,pick(ironRoofs,id),lod)
     const homeRoof=compact&&!flat&&domesticRoof(b,ring,top,id,lod,tint)
     if(hipped==='flat'||homeRoof==='flat')fallback(id)
     if(compact&&!openings?.length&&!shopfronts.has(building)){

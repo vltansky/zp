@@ -27,7 +27,7 @@ export function installHeadlessDom(){
     createPattern:()=>pattern,
   }
   const el=()=>({width:1,height:1,style:{},getContext:()=>ctx,toDataURL:()=>'',addEventListener:noop,removeEventListener:noop,setAttribute:noop})
-  globalThis.document={createElement:el,createElementNS:el}
+  globalThis.document={getElementById:()=>null,createElement:el,createElementNS:el}
   globalThis.Image=class{width=1;height=1;naturalWidth=1;naturalHeight=1;complete=true;addEventListener=noop;removeEventListener=noop;decode(){return Promise.resolve()}set src(_){}}
   globalThis.Path2D??=class{addPath=noop;closePath=noop;moveTo=noop;lineTo=noop;bezierCurveTo=noop;quadraticCurveTo=noop;arc=noop;arcTo=noop;ellipse=noop;rect=noop;roundRect=noop}
   globalThis.window=globalThis

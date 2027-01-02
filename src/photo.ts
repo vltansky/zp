@@ -12,6 +12,10 @@ import {winter} from './season.ts'
 
 const field=<T extends HTMLElement=HTMLInputElement>(id:string)=>document.getElementById(id) as T
 const direction=new Vector3()
+// A tab that outlives an hour of releases can no longer download these files, so the game
+// takes them while the page is fresh. They are 24 kB together.
+const parts=()=>Promise.all([import('./photoGallery.ts'),import('./photoCard.ts'),import('./photoStore.ts')])
+const partsAfter=30_000
 const tones:[keyof Look,string][]=[['light',tr('Яскравість')],['contrast',tr('Контраст')],['colour',tr('Насиченість')],['warmth',tr('Теплота')]]
 export class Photo {
   private saved?:{hour:number;weather:string;fov:number;clean:boolean}
@@ -36,6 +40,7 @@ export class Photo {
     this.camera=camera;this.sky=sky;this.ui=ui
     try{document.body.classList.toggle('photoLearned',localStorage.getItem('zp-photo-learned')==='1')}catch{/* Session only. */}
     this.shortcut()
+    window.setTimeout(()=>void parts().catch(()=>{/* The button asks again. */}),partsAfter)
     const panel=document.createElement('section')
     panel.id='photoPanel'
     panel.hidden=true
@@ -92,11 +97,19 @@ export class Photo {
       this.captureBusy(true)
     }
     field('openPhotoGallery').onclick=async()=>{
+      // The card hides the toast, so a failure behind it would look like a dead button.
+      this.card?.hide()
+      let loaded:Awaited<ReturnType<typeof parts>>
+      try{loaded=await parts()}
+      catch(error){
+        telemetry?.fault('photo',error,'gallery_load')
+        ui.toast(tr('Гра оновилася або зник зв’язок. Перезавантажте сторінку, щоб відкрити альбом. Ваші фото збережено.'),8000)
+        return
+      }
       try{
-        const {PhotoGallery}=await import('./photoGallery.ts')
+        const [{PhotoGallery}]=loaded
         if(this.active){
           this.ui.release()
-          this.card?.hide()
           if(!this.gallery){
             this.gallery=new PhotoGallery()
             field('photoGallery').addEventListener('close',()=>void this.countShots())
@@ -122,7 +135,7 @@ export class Photo {
     const timer=window.setInterval(()=>{
       const learned=document.body.classList.contains('photoLearned')
       const busy=document.hidden||this.ui.paused||this.ui.overlook.active||
-        document.querySelector('#loading,body.learning,body.gaming,body.moving,dialog[open],#chooser:not([hidden]),#toast:not([hidden]),#goal:not([hidden]),#fireworkHint:not([hidden]),#fireworkStatus:not([hidden])')
+        document.querySelector('#loading,body.learning,body.gaming,body.moving,dialog[open],#chooser:not([hidden]),#toast:not([hidden]),#goal:not([hidden]),#fireworkHint:not([hidden]),#fireworkStatus:not([hidden]),#rally:not([hidden])')
       if(!label.hidden&&!busy)remaining-=250
       quiet=busy?0:quiet+250
       const done=learned||remaining<=0
@@ -306,7 +319,7 @@ export class Photo {
     canvas.toBlob(async blob=>{
       try{
         if(!blob)throw new Error('Photo capture returned no pixels')
-        const [{savePhoto},{PhotoCard}]=await Promise.all([import('./photoStore.ts'),import('./photoCard.ts')])
+        const [,{PhotoCard},{savePhoto}]=await parts()
         await savePhoto({id,date,time,weather,winter,blob,view})
         telemetry?.used('photo','saved')
         void this.countShots()

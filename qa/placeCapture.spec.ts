@@ -4,8 +4,9 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {mkdirSync,mkdtempSync,readFileSync,renameSync,rmSync,writeFileSync} from 'node:fs'
 import sharp from 'sharp'
-import {buildKey,snapshot} from './placeBuild.mjs'
-import {capture,checkFrame,contactSheet,validateViews,sampleClearance} from './placeCapture.mjs'
+import {previewCache,previewSelection} from './placePreview.mjs'
+import {buildKey,fileHash,snapshot} from './placeBuild.mjs'
+import {capture,checkPixels,reuseBaseline,checkFrame,contactSheet,validateViews,sampleClearance} from './placeCapture.mjs'
 
 function temp(t:{after:(fn:()=>void)=>void}){
   const path=mkdtempSync(join(tmpdir(),'place-qa-'))
@@ -63,11 +64,13 @@ test('place snapshots reuse identical builds, preserve the first copy and reject
   const dir=temp(t),input=join(dir,'source'),first=join(dir,'first'),next=join(dir,'next')
   const key='a'.repeat(64)
   writeFileSync(input,'game')
+  assert.equal(snapshot(dir,key,first),null)
   const miss=snapshot(dir,key,first,()=>input)
   assert.equal(miss.cacheHit,false)
   writeFileSync(first,'edited')
   const hit=snapshot(dir,key,next,()=>assert.fail('unexpected build'))
   assert.deepEqual(hit,{...miss,cacheHit:true})
+  assert.deepEqual(snapshot(dir,key,next),hit)
   assert.equal(readFileSync(next,'utf8'),'game')
   writeFileSync(join(dir,key,'Zaporizhzhia.html'),'broken')
   assert.throws(()=>snapshot(dir,key,next,()=>input),/Corrupt/)
@@ -100,4 +103,52 @@ test('clearance samples both driving directions and checks the final passage',()
   checkFrame(camera,frame,undefined)
   assert.throws(()=>checkFrame(camera,frame,frame),/blocked along drive/)
   checkFrame(camera,{...frame,clearance:clear},frame)
+})
+
+test('incremental previews reuse only intact matching views and never limit verification',async t=>{
+  const dir=temp(t),poses=join(dir,'poses.json')
+  const views=[pose,{...pose,id:'other'}]
+  assert.deepEqual(previewSelection(views,['other']),[views[1]])
+  assert.throws(()=>previewSelection(views,['unknown']))
+  writeFileSync(poses,JSON.stringify(views))
+  await assert.rejects(capture({dir,poses,phase:'verify',viewIds:['other']}),/Only previews/)
+  const build={key:'current',sha256:'build'},base={sha256:'baseline',views}
+  const folder=()=>mkdtempSync(join(dir,'preview-'))
+  const first=folder(),image=join(first,'other.png')
+  writeFileSync(image,'current')
+  previewCache(dir,first,base,build,[views[1]]).save([{id:'other',sha256:fileHash(image)}])
+  const both=folder(),cache=previewCache(dir,both,base,build,views)
+  assert.deepEqual(cache.pending,[pose])
+  assert.equal(readFileSync(join(both,'other.png'),'utf8'),'current')
+  assert.deepEqual(previewCache(dir,folder(),base,{...build,key:'edited'},views).pending,views)
+  assert.deepEqual(previewCache(dir,folder(),{...base,views:[pose]},build,views).pending,views)
+  writeFileSync(image,'corrupt')
+  assert.deepEqual(previewCache(dir,folder(),base,build,views).pending,views)
+})
+
+test('a corrected street baseline copies only unchanged, hash-checked frames',t=>{
+  const dir=temp(t),before=join(dir,'before'),out=join(dir,'out')
+  mkdirSync(before)
+  mkdirSync(out)
+  const file=join(before,'Zaporizhzhia.html'),pic=join(before,pose.id+'.png')
+  writeFileSync(file,'offline')
+  writeFileSync(pic,'image')
+  const build={key:'build',sha256:fileHash(file)}
+  const views=[pose,{...pose,id:'second'}]
+  const rows=views.map(v=>({...v,free:true,lost:false,sha256:fileHash(pic)}))
+  const captureVersion=['placeCapture','harness','cityRoundProbe'].map(name=>fileHash(join(import.meta.dirname,name+'.mjs')))
+  writeFileSync(join(before,'results.json'),JSON.stringify({...build,captureVersion,views,rows}))
+  const corrected=[pose,{...views[1],hour:14}]
+  const result=reuseBaseline(dir,out,build,corrected)
+  assert.deepEqual(result.pending,[corrected[1]])
+  assert.deepEqual([...result.reused.keys()],[pose.id])
+  assert.throws(()=>reuseBaseline(dir,out,{...build,key:'changed'},corrected),/build changed/)
+  writeFileSync(pic,'edited')
+  assert.throws(()=>reuseBaseline(dir,out,build,corrected),/image changed/)
+})
+
+test('an apparently correct viewport cannot hide a cropped PNG',async()=>{
+  const png=await sharp({create:{width:1211,height:549,channels:3,background:'black'}}).png().toBuffer()
+  checkPixels(png,{width:1211,pixels:549},'street')
+  assert.throws(()=>checkPixels(png,{width:1211,pixels:636},'street'),/cropped/)
 })

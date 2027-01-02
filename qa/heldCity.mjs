@@ -20,7 +20,7 @@ const script=await bundle(`
     carry(dt,to,speed){Object.assign(this,to);this.speed=speed},
     toggle(){this.drive=!this.drive}}
   window.player=player
-  window.ui={player,traffic:false,photo:{active:false},release(){},mode(){},toast(){},pictureLost:()=>false}
+  window.ui={player,atlas:{},traffic:false,photo:{active:false},release(){},mode(){},toast(){},pictureLost:()=>false}
   window.guests=0
   window.session=multiplayer(ui,{follow(){},guests(list){guests=list.length},forget(){},receive(){}},
     scene,cam,cars,new T.Group(),[],()=>false)

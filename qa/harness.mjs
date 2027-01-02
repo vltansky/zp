@@ -70,7 +70,8 @@ export const visitor={
     // Hiding webdriver would count this check as a player in src/telemetry.ts.
     // Label it after the request, so the site still serves the plain shared URL.
     const url=new URL(location.href)
-    if(!/^(www\.)?vltansky\.com$/.test(url.hostname)||url.searchParams.has('telemetry'))return
+    if(url.searchParams.has('telemetry'))return
+    if(url.origin!=='https://mistoua.com'&&!/^(www\.)?vltansky\.com$/.test(url.hostname))return
     url.searchParams.set('telemetry','automation')
     history.replaceState(history.state,'',url.href)
   }
@@ -78,7 +79,10 @@ export const visitor={
 
 // Heavy multi-view scenes on four-core Linux SwiftShader can take several
 // minutes to settle; keep a generous timeout there without slowing passing runs.
-const patience=process.platform==='linux'?300_000:60_000
+const software=process.platform==='linux'
+export const patience=software?300_000:60_000
+// A script's own shorter limit was measured on a graphics card, so it must not cut the wait on a runner.
+const atLeast=ms=>software&&ms!==undefined?Math.max(ms,patience):ms
 
 // Closes the browser even when an assertion throws, so a failed check never leaves Chrome running.
 // When qa/run.mjs provides a shared browser server (ZP_QA_WS_ENDPOINT) and the
@@ -182,6 +186,94 @@ async function localDocument(page,file){
   return entry.base
 }
 
+// The game streams 1.2 ms of the city per drawn frame: 72 ms a second at 60 fps, but
+// about 1 ms at the one frame a second of a runner, so the queue took minutes to empty.
+// Between slow frames, run the slices that the missed frames would have run.
+function pace(){
+  const step=1000/60
+  let last=performance.now()
+  setInterval(()=>{
+    const now=performance.now(),missed=Math.min(120,Math.floor((now-last)/step)-1)
+    last=now
+    const sim=window.sim
+    if(!sim||sim.stats.frames<3||sim.replay?.hold)return
+    for(let i=0;i<missed&&sim.district.queue.length;i++)sim.district.load()
+  },step)
+}
+const paced=new WeakSet()
+
+// A slow check on a runner looks the same as a stuck one. Every 15 s the page logs how
+// many frames it drew, how long they took and what the city still waits for.
+function trace(){
+  let slow=0,worst=0,last=performance.now(),drawn=0
+  setInterval(()=>{const now=performance.now(),d=now-last;last=now;if(d>100)slow+=d;worst=Math.max(worst,d)},50)
+  setInterval(()=>{
+    const sim=window.sim
+    console.info('QA trace '+JSON.stringify(sim?{at:Math.round(performance.now()/1000),frames:sim.stats.frames-drawn,
+      blocked:Math.round(slow),worst:Math.round(worst),queued:sim.district?.queue.length,building:!!sim.district?.pending,
+      glazing:!!sim.glazing?.busy,bounce:!!sim.bounce?.busy,hold:sim.replay?.hold,paused:sim.ui?.paused,
+      x:Math.round(sim.player?.x),z:Math.round(sim.player?.z)}:{at:Math.round(performance.now()/1000),blocked:Math.round(slow),worst:Math.round(worst)}))
+    slow=worst=0;drawn=sim?.stats.frames??0
+  },15_000)
+}
+const traced=new WeakSet()
+
+// Loads the streets and collision data around a point, as the game does on the way there.
+// One slow frame on a runner can outlast the 15 s download limit. The game drops a
+// failed file after 2 s and asks again, so a check has to do the same.
+function streaming(){
+  window.streamTo=async(x,z)=>{
+    for(let left=4;;left--){
+      try{return await window.sim.district.prefetch(x,z)}catch(error){
+        if(!left)throw error
+        await new Promise(r=>setTimeout(r,2500))
+      }
+    }
+  }
+}
+const streams=new WeakSet()
+
+// Limits of 10 s and more in the scripts allow for a slow machine, and were measured on a
+// graphics card. Raise them here, or every script needs its own number for a runner.
+// Shorter ones often check that something happens promptly, so they stay.
+const patientPages=new WeakSet()
+function bePatient(page){
+  if(!software||patientPages.has(page))return
+  patientPages.add(page)
+  const raise=ms=>ms>=10_000?atLeast(ms):ms
+  const options=o=>o?.timeout===undefined?o:{...o,timeout:raise(o.timeout)}
+  const {setDefaultTimeout,waitForFunction,waitForSelector,locator}=page
+  page.setDefaultTimeout=ms=>setDefaultTimeout.call(page,raise(ms))
+  page.waitForFunction=(f,arg,o)=>waitForFunction.call(page,f,arg,options(o))
+  page.waitForSelector=(s,o)=>waitForSelector.call(page,s,options(o))
+  page.locator=(...args)=>{
+    const found=locator.apply(page,args),{waitFor}=found
+    found.waitFor=o=>waitFor.call(found,options(o))
+    return found
+  }
+}
+
+// Without a graphics card almost all of a frame is fragment shading: 14 s of it against
+// 1 s without, at 1120x680. This skips it from the first frame, so the start is quick too.
+// Pictures would be blank, so none are saved.
+const unshaded=new WeakSet()
+async function skipShading(page){
+  if(unshaded.has(page))return
+  unshaded.add(page)
+  await page.addInitScript(()=>{
+    const {getContext}=HTMLCanvasElement.prototype
+    HTMLCanvasElement.prototype.getContext=function(kind,...rest){
+      const gl=getContext.call(this,kind,...rest)
+      if(gl&&kind==='webgl2')gl.enable(gl.RASTERIZER_DISCARD)
+      return gl
+    }
+  })
+  page.screenshot=async({path}={})=>{
+    if(!path)throw Error('This check reads a picture, so it cannot use noRaster')
+    console.log('No graphics card, picture skipped:',path)
+  }
+}
+
 // Navigates an existing page to the game and waits for its first frames.
 // Pass `file` to test a prepared copy (for example a control build); it is
 // then never rebuilt. Without `timeout` the start wait uses the page's
@@ -189,8 +281,21 @@ async function localDocument(page,file){
 // of a failed or partial start. idle:true also waits for the first district
 // pages to stream in, as settle() does. noRaster:true enables gl.RASTERIZER_DISCARD
 // after initialization so non-visual Chrome checks skip SwiftShader fragment shading.
-// Use it to reload one page several times.
-export async function loadGame(page,{file,base,query,hash,init,frames=2,idle=false,drain=false,noRaster=false,timeout,waitUntil}={}){
+// noRaster:'runner' does so only without a graphics card, and saves no pictures there: for
+// checks that take pictures for people but never judge them.
+// Use it to reload one page several times. paced:false leaves streaming to drawn
+// frames alone on a runner too, for checks that count its slices. The page also gets
+// window.streamTo(x,z): await it before reading roads or collisions away from the player.
+export async function loadGame(page,{file,base,query,hash,init,frames=2,idle=false,drain=false,noRaster=false,paced:keepPace=true,timeout,waitUntil}={}){
+  timeout=atLeast(timeout)
+  if(software&&keepPace&&!paced.has(page)){paced.add(page);await page.addInitScript(pace)}
+  bePatient(page)
+  if(noRaster&&software)await skipShading(page)
+  if(!streams.has(page)){streams.add(page);await page.addInitScript(streaming)}
+  if(process.env.CI&&!traced.has(page)){
+    traced.add(page);await page.addInitScript(trace)
+    page.on('console',m=>{if(m.text().startsWith('QA trace'))console.log(m.text())})
+  }
   // When qa/run.mjs serves fresh unpacked dist/ over local HTTP, use it unless
   // the script explicitly requested a standalone HTML file or custom base URL.
   if(!base&&!file&&process.env.ZP_QA_DIST_URL)base=process.env.ZP_QA_DIST_URL
@@ -208,7 +313,7 @@ export async function loadGame(page,{file,base,query,hash,init,frames=2,idle=fal
   if(frames===false)return page
   await page.waitForFunction(frames=>window.sim?.stats.frames>frames||/Could not start/.test(document.body.innerText),frames,timeout===undefined?undefined:{timeout})
   if(!await page.evaluate(()=>!!window.sim))throw Error('Game did not start: '+(await page.evaluate(()=>document.body.innerText)).slice(0,500))
-  if(noRaster)await page.evaluate(()=>{const gl=sim.renderer.getContext();gl.enable(gl.RASTERIZER_DISCARD)})
+  if(noRaster===true)await page.evaluate(()=>{const gl=sim.renderer.getContext();gl.enable(gl.RASTERIZER_DISCARD)})
   if(idle)await settle(page,{frames:0,glazing:false,drain,timeout:timeout??patience})
   return page
 }
@@ -226,16 +331,17 @@ export async function passLobby(page){
 // routes, CDP sessions or handlers that must see the first request. Remaining
 // options go to browser.newPage (viewport, hasTouch, deviceScaleFactor...).
 // Pass init only on the first load of a page: each loadGame adds it again.
-export async function openGame(browser,{file,base,query,hash,init,frames,idle,drain,noRaster=false,timeout,waitUntil,setup,console:consoleErrors,log,maxLength,...context}={}){
+export async function openGame(browser,{file,base,query,hash,init,frames,idle,drain,noRaster=false,paced,timeout,waitUntil,setup,console:consoleErrors,log,maxLength,...context}={}){
   // No default viewport: Playwright's own 1280x720 keeps ported scripts on the frame they always had.
   const page=await browser.newPage(context)
   // The start wait uses the page default, so a longer setDefaultTimeout in setup applies to it.
   page.setDefaultTimeout(patience)
   const errors=watchErrors(page,{console:consoleErrors,log,maxLength})
+  bePatient(page)
   if(setup)await setup(page)
   // Offline contexts cannot navigate to the local dist server. Keep file:// coverage.
   const target=file??(context.offline&&!base?await freshStandalone():undefined)
-  await loadGame(page,{file:target,base,query,hash,init,frames,idle,drain,noRaster,timeout,waitUntil})
+  await loadGame(page,{file:target,base,query,hash,init,frames,idle,drain,noRaster,paced,timeout,waitUntil})
   return {page,errors}
 }
 
@@ -249,7 +355,13 @@ export async function settle(page,{frames=5,glazing=true,drain=false,timeout=pat
   const start=await page.evaluate(()=>sim.stats.frames)
   await page.waitForFunction(({start,frames,glazing})=>
     sim.stats.frames>start+frames&&!sim.district.queue.length&&!(glazing&&sim.glazing.busy)&&!sim.bounce?.busy,
-  {start,frames,glazing},{timeout})
+  {start,frames,glazing},{timeout:atLeast(timeout)}).catch(async error=>{
+    // Name what was still busy. Without it every slow or stuck check reads the same.
+    const state=await page.evaluate(start=>({drawn:sim.stats.frames-start,queued:sim.district.queue.length,
+      building:!!sim.district.pending,glazing:!!sim.glazing.busy,bounce:!!sim.bounce?.busy}),start).catch(()=>undefined)
+    if(state)error.stack+='\nStill settling: '+JSON.stringify(state)
+    throw error
+  })
   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(1)))))
 }
 
@@ -278,6 +390,7 @@ export async function shot(page,dir,name){
   if(!dir)return
   await mkdir(dir,{recursive:true})
   const path=join(dir,name.endsWith('.png')?name:name+'.png')
-  await page.screenshot({path,timeout:30_000})
+  // Software WebGL frames at 1280x720 can exceed Playwright's 30 s screenshot cap on Linux CI.
+  await page.screenshot({path,timeout:process.platform==='linux'?180_000:30_000})
   return path
 }

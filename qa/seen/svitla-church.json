@@ -1,0 +1,12 @@
+{
+ "batch": "svitla-church",
+ "date": "2027-01-02",
+ "pick": "player",
+ "source": "Google Maps, фото будинку молитви ЄХБ, листопад 2017, вид збоку; docs/places/svitla-church.md",
+ "rights": "Reference only, no photographs stored or distributed",
+ "captured": "2017-11",
+ "items": [
+  {"way":98977331,"fact":"levels","value":2,"note":"Два видимі яруси вікон: нижній та високий молитовний зал; внутрішні перекриття горища не виміряні."},
+  {"way":98977331,"fact":"wall","value":null,"note":"Рожеві стіни й світле обрамлення видно; за фото не можна впевнено визначити матеріал стін."}
+ ]
+}

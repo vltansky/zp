@@ -14,6 +14,7 @@ import {tailor,summerTop,forearms,tan} from './outfit.ts'
 import {figure,figureShader,skirtHang} from './figure.ts'
 import {firstStepSample} from './pivot.ts'
 import {pivotRows,pivotStrips} from './pivotStrips.ts'
+import {shoeCheck} from './shoeCheck.ts'
 import {stairRows,stairStrips} from './stairStrips.ts'
 import type {Elevation} from './types.ts'
 import {portraitIndex,portraitShader,portraitPart,features,garb,hemline,trouserDye,blink,glance} from './portrait.ts'
@@ -42,7 +43,8 @@ const exitStart=vanStart+entryFrames+1
 const stairsStart=exitStart+entryFrames+1,pivotStart=stairsStart+stairRows,startRow=pivotStart+pivotRows
 const startFrames=frames/2+1,stumbleStart=startRow+strides.length*startFrames
 const holdStart=stumbleStart+stumbleRows
-const slumpStart=holdStart+holdRows,easeStart=slumpStart+restFrames+1,asideStart=easeStart+restFrames+1,atlasRows=asideStart+restFrames+1
+const slumpStart=holdStart+holdRows,easeStart=slumpStart+restFrames+1,asideStart=easeStart+restFrames+1
+const shoeStart=asideStart+restFrames+1,shoeFrames=64,atlasRows=shoeStart+shoeFrames+1
 const postures=[slumpStart,easeStart,asideStart]
 // One packed displacement per bind vertex, shared by all distance levels.
 // Values are signed half-millimetres to keep the standalone payload small.
@@ -112,12 +114,12 @@ function* bake(body:T.Group,skin:Skin,clips:T.AnimationClip[],height:Elevation){
     }
     mixer.stopAllAction()
   }
-  for(const [name,start] of [['Idle',restStart],['WaitLeft',leftStart],['WaitRight',rightStart],['Bench',benchStart],['Rise',riseStart],['BoardCoach',coachStart],['BoardVan',vanStart],['ExitVan',exitStart],['BenchSlump',slumpStart],['BenchEase',easeStart],['BenchAside',asideStart]] as const){
+  for(const [name,start] of [['Idle',restStart],['WaitLeft',leftStart],['WaitRight',rightStart],['Bench',benchStart],['Rise',riseStart],['BoardCoach',coachStart],['BoardVan',vanStart],['ExitVan',exitStart],['BenchSlump',slumpStart],['BenchEase',easeStart],['BenchAside',asideStart],['ShoeCheck',shoeStart]] as const){
     yield
     const clip=T.AnimationClip.findByName(clips,name)!
     const action=mixer.clipAction(clip).play()
-    const loops=start<riseStart||start>=slumpStart
-    const count=loops?restFrames:name==='Rise'?riseFrames:entryFrames
+    const loops=start<riseStart||start>=slumpStart&&start<shoeStart
+    const count=loops?restFrames:name==='Rise'?riseFrames:name==='ShoeCheck'?shoeFrames:entryFrames
     // Idle loops. The final sample of the rise must be upright, or the
     // actor snaps back onto the bench just before taking the first step.
     if(!loops){
@@ -141,7 +143,11 @@ function* bake(body:T.Group,skin:Skin,clips:T.AnimationClip[],height:Elevation){
   mixer.stopAllAction()
   mixer.uncacheRoot(body)
   body.updateMatrixWorld(true)
-  const texture=new T.DataTexture(data,stride/4,atlasRows,T.RGBAFormat,T.FloatType)
+  // Pack GPU bone matrices as RGBA16F (sub-mm precision in [-2, 2] m): halves
+  // bone atlas VRAM (6.36 -> 3.18 MB) and vertex-shader fetch bandwidth.
+  const half=new Uint16Array(data.length)
+  for(let i=0;i<data.length;i++)half[i]=T.DataUtils.toHalfFloat(data[i])
+  const texture=new T.DataTexture(half,stride/4,atlasRows,T.RGBAFormat,T.HalfFloatType)
   texture.needsUpdate=true
   return {texture,data,stairs,turns}
 }
@@ -390,7 +396,9 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
     for(let wi=0;wi<total;wi++){
       const guest=wi<peers.length
       const mass=wi>=street,w=guest?peers[wi]:wi<played?cast[wi-peers.length]:wi<staged?riders[wi-played]:mass?throng[wi-street]:people[wi-staged]
-      sphere.center.set(w.x,w.y+.9,w.z)
+      const glide=!guest&&w.acc&&w.speed>.05&&!w.ride&&!w.seated&&!w.reaction?w.acc*w.speed:0
+      const wx=glide?w.x+Math.sin(w.heading)*glide:w.x,wz=glide?w.z+Math.cos(w.heading)*glide:w.z
+      sphere.center.set(wx,w.y+.9,wz)
       const range=sphere.center.distanceTo(cam.position)
       // A crowd of players steps down to the plain figure sooner.
       const distance=guest?range*1.8:mass?Math.max(range,farWalker+.01):range
@@ -421,7 +429,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       const breadth=body<0?w.scale*((f.tile<4?.91:1.015)+.064*f.frame+.038*((w.seed%19)/9-1)):tall*(1+.03*f.frame)
       if(climbing)entryPlacement(mat,w.ride!.mount,w.ride!.t,w.ride!.car.service!.coach,tall,breadth,!!w.ride!.exit)
       else if(inside)mat.copy(w.ride!.mount)
-      else mat.makeRotationY(w.heading).setPosition(w.x,w.y,w.z)
+      else mat.makeRotationY(w.heading).setPosition(wx,w.y,wz)
       mat.scale(axes.set(breadth,tall,tall))
       grade.set(0,0)
       // Stairs, seats and vehicles already have authored support heights. A player
@@ -451,7 +459,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       support.copy(mat)
       support.elements[1]+=grade.x*tall
       support.elements[9]+=grade.y*tall
-      const si=strides.indexOf(w.stride),cycle=w.stride.length,step=si*(frames+1)+w.phase%cycle/cycle*frames
+      const si=strides.indexOf(w.stride),cycle=w.stride.length,step=si*(frames+1)+(w.phase+glide)%cycle/cycle*frames
       const idle=restStart+w.rest*restFrames
       let t=step,blend=w.blend
       const cover=w.ride||w.seated?0:w.cover??0,raise=w.seated?0:w.raise??0
@@ -481,8 +489,13 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
         if(w.ride){
           r=w.ride.t<.5?pose:restStart+w.rest*restFrames
         }else{
-          t=pose
-          blend=T.MathUtils.smoothstep(w.waiting!,0,.65)
+          const shoe=shoeCheck(w)
+          if(shoe){
+            r=pose;t=shoeStart+Math.min(.99999,shoe.t)*shoeFrames;blend=shoe.weight
+          }else{
+            t=pose
+            blend=T.MathUtils.smoothstep(w.waiting!,0,.65)
+          }
         }
       }
       else if(raise&&!w.reaction){

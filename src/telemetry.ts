@@ -1,5 +1,6 @@
+import {statisticsGrant} from './statisticsConsent.ts'
 import type {IdleStep} from './idleSeat.ts'
-import {insideDesktopApp,insideIosApp} from './appShell.ts'
+import {deviceOs,insideAndroidApp,inAppBrowser,insideDesktopApp,insideIosApp} from './appShell.ts'
 import {clockPeriod,lagMeter,meter,usageMeter,type Send} from './telemetrySummaries.ts'
 import {delivery} from './telemetryDelivery.ts'
 
@@ -69,6 +70,7 @@ export function loadingMeter(send:Send){
   const spent=new Map<string,number>()
   let step='',before='',mark=0,away=false,hidden=0
   let held:()=>Record<string,number>=()=>({})
+  let lobbyFields:()=>Record<string,string>=()=>({})
   // Once the game runs, its faults have nothing to do with the loading wait.
   const status=()=>({stage,percent,starter,graphics,retry,...stage!=='ready'&&held()})
   // Charge the time since the last mark to the step on screen, or to the
@@ -102,6 +104,8 @@ export function loadingMeter(send:Send){
       if(on){before=step;step='choice'}else step=before
     },
     holding(fields:typeof held){held=fields},
+    // The lobby's own state, read when the page is hidden or closed before the city is ready.
+    lobbyExit(fields:()=>Record<string,string>){lobbyFields=fields},
     held:()=>held(),
     back(now:number){charge(now);away=false},
     boot(low:boolean,reloaded:boolean){graphics=low?'low':'normal';retry=Number(reloaded)},
@@ -115,7 +119,7 @@ export function loadingMeter(send:Send){
       away=true
       if(done)return
       done=true
-      send('zp_leave',{...status(),...times,waited_ms:Math.round(now-began)})
+      send('zp_leave',{...status(),...times,...lobbyFields(),waited_ms:Math.round(now-began)})
     }
   }
 }
@@ -129,6 +133,12 @@ export function missionMeter(send:Send){
     send('zp_mission',{id,outcome,stars,seconds:attempt?Math.round((now-attempt.start)/1000):0})
     if(outcome!=='start')attempt=undefined
   }
+}
+
+// A gathering of the city, src/rally. The player's own steps and their result.
+function rallyMeter(send:Send){
+  return (what:{kind:string,step:string,detail:string},size:{people:number,mine:number,rank:number,lead:number,seconds:number})=>
+    send('zp_rally',{...what,...size})
 }
 
 // Shared across the street-to-city handoff. Callers sample only player-controlled
@@ -341,17 +351,6 @@ function sessionAttribution(params:URLSearchParams,persist:boolean){
   return first
 }
 
-const appKey='zp-android-app'
-/** The Android app opens this page in Chrome and names itself as the referrer of its first page.
- * The tab remembers it, because sign-in comes back with another referrer. */
-export function insideAndroidApp(){
-  const opened=/^android-app:\/\/com\.vltansky\.zp(\/|$)/.test(document.referrer??'')
-  try{
-    if(opened)sessionStorage.setItem(appKey,'1')
-    return opened||sessionStorage.getItem(appKey)==='1'
-  }catch{return opened}
-}
-
 // Android tells a site nothing about installs, so the first start stands for one.
 // The app shares storage with Chrome: installing it again is not counted twice.
 function firstAppStart(){
@@ -411,12 +410,16 @@ function browserIdentity(run:string){
 }
 
 function connect(){
-  // Wix resolves both public links to /zp/index.html before the game starts.
-  if(typeof window==='undefined'||!/^https:\/\/(www\.)?vltansky\.com\/zp(?:\/(?:index\.html)?)?$/.test(location.origin+location.pathname)
+  if(typeof window==='undefined')return
+  // The public root and Wix's older entry points serve the same game build.
+  const misto=location.origin==='https://mistoua.com'&&location.pathname==='/'
+  if((!misto&&!/^https:\/\/(www\.)?vltansky\.com\/zp(?:\/(?:index\.html)?)?$/.test(location.origin+location.pathname))
     ||navigator.doNotTrack==='1'
     ||('globalPrivacyControl' in navigator&&navigator.globalPrivacyControl))return
   const params=new URLSearchParams(location.search)
   if(params.has('qa'))return
+  const grant=statisticsGrant()
+  if(!grant)return
   watchAccount()
   const mode=params.get('telemetry')
   // Existing dashboards exclude probes. Automated browsers also need a separate
@@ -436,27 +439,21 @@ function connect(){
   const agent=navigator.userAgent??'',touch=navigator.maxTouchPoints??0
   const device=/Android|iPhone|iPad|iPod|Mobile/.test(agent)||/Mac/.test(agent)&&touch>1?'phone':'desktop'
   // Coarse, bounded runtime traits only — never send raw userAgent, screen size, or GPU strings.
-  const os=/iPhone|iPad|iPod/.test(agent)||/Mac/.test(agent)&&touch>1?'ios':
-    /Android/.test(agent)?'android':
-    /Mac/.test(agent)?'mac':
-    /Windows|Win32|Win64|WOW64/.test(agent)?'win':
-    /Linux|X11/.test(agent)?'linux':'other'
-  const webview=/Instagram|Telegram|FBAN|FBAV|FB_IAB|TikTok|BytedanceWebview|musical_ly|Viber|\bLine\/|; wv\)|\bwv\b/i.test(agent)
-    ||/iPhone|iPad|iPod/.test(agent)&&/AppleWebKit/.test(agent)&&!/Safari\/|CriOS|FxiOS|EdgiOS|OPiOS/.test(agent)?'yes':'no'
+  const os=deviceOs(agent,touch),webview=inAppBrowser(agent)?'yes':'no'
   // Any copy opened from its own icon, the app too if a phone hides the referrer.
   const app=insideIosApp()?'ios':insideDesktopApp()?'desktop':insideAndroidApp()?'android':globalThis.matchMedia?.('(display-mode: standalone)').matches?'standalone':'none'
   const rawDpr=window.devicePixelRatio
   const dpr=Math.min(3,Math.max(1,Math.round(Number.isFinite(rawDpr)&&rawDpr>0?rawDpr:1)))
-  const deliver=delivery({distinct_id,run,build,device,os,webview,app,dpr,probe,automation},probe==='no')
+  const deliver=delivery({distinct_id,run,build,device,os,webview,app,dpr,probe,automation},probe==='no',()=>statisticsGrant()===grant)
   const send:Send=(event,data)=>deliver.send(event,{
     ...photoSource&&(event==='zp_open'||event==='zp_started'||event==='zp_first_move')&&{
       photo_source:photoSource,photo_visitor:id_storage==='created'?'new':
         id_storage==='reused'||id_storage==='rotated'?'returning':'unknown'},
-    ...(event==='zp_open'||event==='zp_started'||event==='zp_play'?referral:{}),...event==='zp_play'&&{gpu:gpu()},...account&&(event==='zp_play'||event==='zp_ready')&&{account},...data})
+    ...(event==='zp_open'||event==='zp_started'||event==='zp_play'?referral:{}),...event==='zp_started'&&{site:misto?'misto':'legacy'},...event==='zp_play'&&{gpu:gpu()},...account&&(event==='zp_play'||event==='zp_ready')&&{account},...data})
   // One load in ten describes the network well enough. The weight restores the total.
   const weight=probe==='yes'?1:10,measured=weight===1||parseInt(run.slice(0,4),16)%10===0
   const play=meter(send),lag=lagMeter((event,data)=>{if(measured)send(event,{...data,weight})})
-  const loading=loadingMeter(send),usage=usageMeter(send),seen=new Set<string>()
+  const loading=loadingMeter(send),usage=usageMeter(send,play.districts),seen=new Set<string>()
   let clues:(()=>Record<string,string|number>)|undefined
   function fault(issue:string,error?:unknown,resource='',hint='',place?:Place){
     if(seen.size>=12)return
@@ -497,10 +494,12 @@ function connect(){
       timer=window.setInterval(check,clockPeriod)
     }
   }
+  const flushes:(()=>void)[]=[]
   function away(){
     watch()
     deliver.together(()=>{
       lag.reset();lag.flush();play.flush();usage.flush()
+      for(const fn of flushes)fn()
       loading.leave(performance.now())
     })
   }
@@ -551,7 +550,7 @@ function connect(){
   const presses=typeof PerformanceObserver==='undefined'||!PerformanceObserver.supportedEntryTypes?.includes('event')?undefined:
     new PerformanceObserver(list=>{for(const e of list.getEntries())if(/^(pointer|key|click)/.test(e.name))slowest=Math.max(slowest,e.duration)})
   try{presses?.observe({type:'event',durationThreshold:104} as PerformanceObserverInit)}catch{/* Only the press delays are missing then. */}
-  function lobbyStep(step:'open'|'early'|'place'|'weather'|'ready'|'go'){
+  function lobbyStep(step:'open'|'early'|'place'|'weather'|'ready'|'hidden'|'go'){
     const name='lobby-'+step
     if(stages.has(name))return
     stages.add(name)
@@ -569,15 +568,19 @@ function connect(){
       send('zp_photo_share',{action,format,surface,link}),
     idle:(action:IdleStep)=>send('zp_idle',{action}),
     voice:(data:Record<string,string|number>)=>send('zp_voice',data),
+    voiceQuality:(data:Record<string,string|number>)=>send('zp_voice_quality',data),
     confirmed:()=>send('zp_chat_confirmed',{sequence:++message}),
     // Sign-up and sign-in, one point per step. A failure also goes out as zp_fault, which
     // the relay already stores, so it shows even before the relay learns zp_account.
-    account(step:'start'|'ok'|'fail',way:string,reason=''){
+    account(step:'start'|'ok'|'fail'|`ref_${string}`,way:string,reason=''){
       send('zp_account',{step,way,reason})
       if(step==='fail')fault('account',undefined,'',(way+' '+reason).trim())
     },
-    match:(data:Record<string,string|number>)=>send('zp_match',data),lag,ping:check,pong,connection,
-    loading:stage,street:loading.street,boot:loading.boot,holding:loading.holding,navigating:loading.navigating,used:usage.used,mission:missionMeter(send),
+    match:(data:Record<string,string|number>)=>send('zp_match',data),
+    perf:(data:Record<string,string|number>)=>send('zp_perf',{gpu:gpu(),...data}),
+    onFlush:(fn:()=>void)=>{flushes.push(fn)},
+    lag,ping:check,pong,connection,
+    loading:stage,street:loading.street,boot:loading.boot,holding:loading.holding,lobbyExit:loading.lobbyExit,navigating:loading.navigating,used:usage.used,mission:missionMeter(send),rally:rallyMeter(send),mode:(id:string,step:string,detail:string,size:Record<string,number>)=>id==='football'?send('zp_football',{step,detail,...size}):send('zp_mode',{mode:id,step,detail,...size}),
     killed:(stage:string,seconds:number,sure:boolean,low:boolean)=>send('zp_killed',{stage,seconds,sure:Number(sure),graphics:low?'low':'normal'}),
     ready(began=0){
       const now=performance.now(),times=loading.steps(now)

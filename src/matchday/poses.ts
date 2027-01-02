@@ -5,10 +5,8 @@ import {reachFor,rotate} from '../stride.ts'
 // Supporters' poses baked once from Sam's idle on a copy of his skeleton, in
 // the layout of the pedestrian atlas (crowd.ts): one row per frame, four texels
 // per bone. The scanned people (realPeople.ts) skin to the same bones.
-// The players on the pitch take the last five: the walk and the run of the
-// street, a kick, a run with both arms up and a keeper's stretch.
 export const poseFrames=16
-const poseNames=['idle','bounce','clap','scarf','pump','wave','seated','seatClap','jog','run','kick','celebrate','dive'] as const
+const poseNames=['idle','bounce','clap','scarf','pump','wave','seated','seatClap'] as const
 export type PoseName=typeof poseNames[number]
 export const poseRow=(p:PoseName)=>poseNames.indexOf(p)*(poseFrames+1)
 
@@ -31,7 +29,6 @@ export function bakePoses(source:T.Object3D,clips:T.AnimationClip[]):Baked{
   const mixer=new T.AnimationMixer(body)
   const idle=T.AnimationClip.findByName(clips,'Idle'),bench=T.AnimationClip.findByName(clips,'Bench')??idle
   if(!idle)throw Error('Matchday: no idle clip')
-  const walk=T.AnimationClip.findByName(clips,'Walk')??idle,run=T.AnimationClip.findByName(clips,'Run')??walk
   const data=new Float32Array(stride*poseNames.length*(poseFrames+1))
   const write=(row:number)=>{
     body.updateMatrixWorld(true)
@@ -51,14 +48,14 @@ export function bakePoses(source:T.Object3D,clips:T.AnimationClip[]):Baked{
   }
   for(const name of poseNames){
     const seated=name==='seated'||name==='seatClap'
-    const clip=seated?bench!:name==='jog'?walk:name==='run'||name==='kick'||name==='celebrate'?run:idle
+    const clip=seated?bench!:idle
     const action=mixer.clipAction(clip).play()
     for(let i=0;i<=poseFrames;i++){
       const phase=i%poseFrames/poseFrames,cycle=phase*Math.PI*2
       // The quick poses hold one moment of the idle; the plain ones play it
-      // through. The kick plays once: the right leg swinging through the ball.
-      const moving=name==='idle'||name==='seated'||name==='jog'||name==='run'||name==='celebrate'
-      mixer.setTime(name==='kick'?(.5+.5*i/poseFrames)*clip.duration*.999:moving?phase*clip.duration:.35*clip.duration)
+      // through.
+      const moving=name==='idle'||name==='seated'
+      mixer.setTime(moving?phase*clip.duration:.35*clip.duration)
       body.updateMatrixWorld(true)
       for(const s of saved)s.q.copy(s.node.quaternion)
       const s=.5+.5*Math.sin(cycle),open=.5+.5*Math.cos(cycle)
@@ -86,19 +83,6 @@ export function bakePoses(source:T.Object3D,clips:T.AnimationClip[]):Baked{
         nod(-.15)
       }else if(name==='seatClap'){
         for(const side of [0,1])reach(side,v(-.17+.12*open,-.14,.34),v(.9,-.9,-.2),v(-.4,.7,.5))
-      }else if(name==='kick'){
-        // Arms out for balance as the leg goes through.
-        const t=i/poseFrames
-        for(const side of [0,1])reach(side,v(.42,-.12+.1*t,side?.12:-.08),v(0,-1,-.3),v(.6,-.2,.4))
-        nod(.18)
-      }else if(name==='celebrate'){
-        // Both arms high while running to the corner, fists shaking.
-        for(const side of [0,1])reach(side,v(.24,.5+.04*Math.sin(cycle*2+side*Math.PI),.08),v(1,-.2,-.35),v(.15,1,.05))
-        nod(-.25)
-      }else if(name==='dive'){
-        // A keeper at full stretch: both hands past the head, palms to the ball.
-        for(const side of [0,1])reach(side,v(.12,.56,.16),v(1,0,-.3),v(0,1,.3))
-        nod(-.1)
       }
       write(poseRow(name)+i)
       for(const s of saved)s.node.quaternion.copy(s.q)

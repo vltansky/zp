@@ -8,7 +8,7 @@ const traffic=process.argv.includes('--traffic')
 const digest=async()=>createHash('sha256').update(await readFile(file)).digest('hex')
 const sha=await digest()
 await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{file,query:traffic?'qa':'qa&traffic=off',viewport:{width:1280,height:800},console:true,frames:false})
+  const {page,errors}=await openGame(browser,{file,query:traffic?'qa':'qa&traffic=off',viewport:{width:1280,height:800},console:true,paced:false,frames:false})
   await page.waitForFunction(()=>window.sim?.stats.frames>3&&!sim.district.queue.length)
   const results=await page.evaluate(async()=>{
     const {district:d,player:p,city,world,sky,renderer}=sim

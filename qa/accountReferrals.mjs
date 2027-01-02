@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {withBrowser} from './harness.mjs'
-import {chatShell,mount} from './mount.mjs'
+import {bundle,chatShell,mount} from './mount.mjs'
 // Usage: node qa/accountReferrals.mjs [folder for pictures]
 const out=process.argv[2]
 if(out)mkdirSync(out,{recursive:true})
@@ -18,6 +18,87 @@ const source=`
   window.account=(entry='menu')=>openPlayerAccount(entry)
 `
 await withBrowser(async browser=>{
+  // The provider returns without ref. Intercept every request, including analytics,
+  // so the real client can navigate across origins without touching live accounts.
+  const script=await bundle(source+`
+    import {prepareHostedSignIn} from './src/accountEntry.ts'
+    window.login=()=>prepareHostedSignIn('connect','google')
+  `)
+  for(const loss of [false,true]){
+    const events=[],bodies=[]
+    const {page}=await mount(browser,'',{html:chatShell,css:false,
+      init:'window.__ZP_WIX_ACCOUNT__=window.__ZP_WIX_HOSTED__=true',
+      route:request=>{
+        const url=new URL(request.url())
+        if(url.pathname==='/t'){
+          for(const {event,data} of request.postDataJSON().events)if(event==='zp_account')events.push(data)
+          return {status:204}
+        }
+        if(url.pathname.endsWith('/session'))return {json:request.headers()['x-zp-login']?
+          {member,profile:null}:bodies.length?{member,profile:{nickname:'Test'}}:{member:null}}
+        if(url.pathname.endsWith('/initialize')){
+          bodies.push(request.postDataJSON())
+          return {json:loss?{}:{referral:'credited'}}
+        }
+      }})
+    const site='https://vltansky.com/zp/'
+    await page.goto(site+'?ref='+code)
+    await page.addScriptTag({content:script})
+    await page.evaluate(lost=>{
+      window.login()
+      if(lost)localStorage.removeItem('zp-ref')
+    },loss)
+    await page.goto('https://login.example.org/')
+    await page.goto(site+'?account=connected')
+    await page.addScriptTag({content:script})
+    for(let i=0;i<60&&!events.some(e=>e.step==='ok');i++)await page.waitForTimeout(100)
+    assert.equal(bodies.length,1)
+    assert.equal(bodies[0].ref,loss?undefined:code)
+    const saw=(step,reason)=>events.some(e=>e.step===step&&e.reason===reason&&e.way==='google')
+    assert.ok(saw('ref_start','present'),JSON.stringify(events))
+    assert.ok(saw('ref_return',loss?'lost':'retained'))
+    assert.equal(saw('ref_credit','credited'),!loss)
+    assert.ok(saw('ok','new'))
+    assert.ok(!JSON.stringify(events).includes(code))
+    await page.close()
+  }
+  // Accelerate the real client's five-second samples. Server time and receipt
+  // validation run separately in guestReferral.spec.ts.
+  for(const returning of [true,false]){
+    const reports=[]
+    const {page,errors}=await mount(browser,source.replace('()=>!window.paused)','()=>!window.paused,()=>[window.x,0])'),{
+      html:chatShell,css:false,query:'ref='+code,
+      init:`window.__ZP_WIX_ACCOUNT__=window.__ZP_WIX_HOSTED__=true
+        Object.defineProperty(navigator,'webdriver',{value:false})
+        if(${returning})localStorage.setItem('zp-played','1')
+        window.x=0
+        const interval=window.setInterval
+        window.setInterval=(fn,ms,...rest)=>ms===5000?(window.sample=fn,0):interval(fn,ms,...rest)`,
+      route:request=>{
+        if(request.url().endsWith('/guest')){
+          reports.push(request.postDataJSON())
+          return {json:{status:'progress',seconds:reports.length===1?0:60,ticket:'test'}}
+        }
+        return {json:{}}
+      }})
+    if(returning)assert.equal(await page.evaluate(()=>localStorage.getItem('zp-invite-browser')),null)
+    else{
+      await page.waitForFunction(()=>localStorage.getItem('zp-guest-receipt')==='test')
+      await page.evaluate(()=>{
+        window.dispatchEvent(new Event('keydown'))
+        for(let i=0;i<15;i++)window.sample()
+        window.paused=true
+        for(let i=0;i<15;i++){window.x++;window.sample()}
+        window.paused=false
+        for(let i=0;i<13;i++){window.x++;window.sample()}
+      })
+      for(let i=0;i<30&&reports.length<2;i++)await page.waitForTimeout(50)
+      assert.deepEqual(reports.map(r=>r.seconds),[0,60])
+      assert.equal(reports[1].ticket,'test')
+    }
+    assert.deepEqual(errors,[])
+    await page.close()
+  }
   const open=async(data,viewport,query='x',scope=member,profile={nickname:'Форріс',car:'Таврія'})=>{
     const sent=[]
     const {page,errors}=await mount(browser,source,{html:chatShell,viewport,query,deviceScaleFactor:2,
@@ -42,6 +123,17 @@ await withBrowser(async browser=>{
     const {page,errors}=await open(null,{width:390,height:780},'x','')
     await page.evaluate(()=>window.account('vip'))
     await page.waitForSelector('[data-guest]')
+    for(const provider of ['google','facebook']){
+      const way=await page.evaluate(id=>{
+        const link=document.querySelector('[data-wix-social] a[href*="idp='+id+'"]')
+        link.addEventListener('click',event=>event.preventDefault(),{once:true})
+        link.click()
+        return sessionStorage.getItem('zp-account-way')
+      },provider)
+      assert.equal(way,provider)
+    }
+    await page.evaluate(()=>document.querySelector('[data-wix-email]').dispatchEvent(new Event('submit',{cancelable:true})))
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('zp-account-way')),'email')
     assert.match(await page.innerText('[data-vip-intro]'),/4 години VIP.*за 10 друзів.*Threads/s)
     await page.click('[data-vip-intro] summary')
     assert.match(await page.innerText('[data-vip-intro] dl'),/25 друзів.*[+]3 год VIP.*250 друзів.*VIP назавжди/s)
@@ -82,7 +174,7 @@ await withBrowser(async browser=>{
     await show(page)
     assert.equal(await page.textContent('#playerAccountTitle'),'Обліковий запис')
     await page.waitForSelector('[data-referrals]:not([hidden])')
-    assert.match(await page.inputValue('#referralLink'),new RegExp('/zp/\\?ref='+code+'$'))
+    assert.match(await page.inputValue('#referralLink'),new RegExp('/\\?ref='+code+'$'))
     assert.equal(await page.textContent('[data-joined]'),'23')
     assert.equal(await page.textContent('[data-played]'),'9')
     assert.match(await page.textContent('[data-next]'),/9 \/ 10 → \+4 год VIP/)

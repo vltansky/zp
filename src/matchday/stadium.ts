@@ -33,7 +33,7 @@ function pick<X>(r:()=>number,options:readonly (readonly [X,number])[]):X{
 }
 
 // Cycles per second and hop height of each pose.
-const tempo:Record<PoseName,[number,number]>={idle:[.12,0],bounce:[1.55,.17],clap:[1.8,.03],scarf:[.5,.02],pump:[1.1,.03],wave:[.9,.02],seated:[.1,0],seatClap:[1.7,0],jog:[0,0],run:[0,0],kick:[0,0],celebrate:[0,0],dive:[0,0]}
+const tempo:Record<PoseName,[number,number]>={idle:[.12,0],bounce:[1.55,.17],clap:[1.8,.03],scarf:[.5,.02],pump:[1.1,.03],wave:[.9,.02],seated:[.1,0],seatClap:[1.7,0]}
 
 // Light summer clothes of a July evening.
 const neutral=[0xf0eee8,0x33456b,0x7d8a63,0x6d6f73,0x2b2d31,0x7fa9cc,0xdfe0dc,0xc98a4b]

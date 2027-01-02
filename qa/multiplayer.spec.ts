@@ -39,14 +39,14 @@ test('the automatic city preview permits plain sockets only on loopback',()=>{
   assert.equal(endpoint(new URL('http://localhost:5193/zp/?qa'),local),undefined)
 })
 
-test('the shipped game joins one relay only from its two production origins',async()=>{
+test('the shipped game joins one relay only from its production origins',async()=>{
   const {readFile}=await import('node:fs/promises')
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8')
   const host=html.match(/<meta name="zp-relay" content="([^"]+)"/)?.[1]
   assert.equal(host,'wss://zp-multiplayer.vl-tansky.workers.dev/')
   const {configuredCity}=await import('../src/cityWire.ts')
   for(const path of ['/zp','/zp/','/zp/index.html']){
-    for(const origin of ['https://vltansky.com','https://www.vltansky.com']){
+    for(const origin of ['https://vltansky.com','https://www.vltansky.com','https://mistoua.com']){
       const url=new URL(path,origin)
       assert.equal(endpoint(url,configuredCity(url,host)),host)
     }
@@ -236,7 +236,7 @@ test('relay disconnects preserve 4004 and report only known reasons',async()=>{
     const socket={close:(...args:unknown[])=>closed.push(args),send(){throw Error('send failed')}}
     const now=Date.now()
     room.peers.set(socket,{last:now-30001,frames:reason==='peer_rate'?Array(240).fill(now):[]})
-    if(reason==='room_rate')room.room={start:now,count:300*32}
+    if(reason==='room_rate'){room.room={start:now,count:300*32};Object.assign(room.peers.get(socket),{second:now,sent:64})}
     if(reason==='idle_timeout')room.flush()
     else room.receive(socket,reason==='invalid_frame'?'{}':'ping')
     assert.deepEqual(closed,[[4004,reason]])

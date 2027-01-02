@@ -6,8 +6,10 @@ import {blankError,movementMeter,loadingMeter,missionMeter} from '../src/telemet
 import {lagMeter,meter,usageMeter} from '../src/telemetrySummaries.ts'
 
 // The page script as one piece, so a check can run it in a made-up browser.
-const source=['appShell','telemetrySummaries','telemetryDelivery','telemetry']
+const rawSource=['statisticsConsent','appShell','telemetrySummaries','telemetryDelivery','telemetry']
   .map(name=>stripTypeScriptTypes(readFileSync(`src/${name}.ts`,'utf8')).replace(/^import .*$/gm,'').replaceAll('export ','')).join('\n')
+// Existing transport fixtures model a consenting player, including storage failures after startup.
+const source=rawSource+'\nfunction statisticsGrant(){return "fixture"}\n'
 // One text per event, whichever sink ships: the relay takes batches, PostHog single events.
 const each=(body:string):string[]=>{
   const {common,events}=JSON.parse(body)
@@ -53,6 +55,34 @@ test('play time carries the players nearby, and solo time adds up in a separate 
   assert.deepEqual([records[2].near,records[2].online],[0,0])
 })
 
+test('active seconds split by district and way of moving leave with the usage summary',()=>{
+  const records:any[]=[]
+  let at:'voz'|'dni'|'out'='voz',looks=0
+  const m=meter(()=>{}),usage=usageMeter((event,data)=>records.push({event,...data}),m.districts)
+  m.district(()=>{looks++;return at})
+  m.input()
+  for(let i=0;i<40;i++)m.frame(.25,true,.5,'walk')
+  assert.equal(looks,10)
+  m.frame(.25,false,5,'drive')
+  at='dni'
+  // A change of picture quality and the five-minute play record do not split the time.
+  for(let i=0;i<80;i++)m.frame(.25,true,5,'drive','car',i<40?'high':'low')
+  m.flush()
+  at='out'
+  m.frame(.25,true,.5,'ride')
+  usage.flush()
+  // The lookup may lag by up to a second, and a stay shorter than half a second is dropped.
+  assert.equal(records.length,1)
+  assert.equal(records[0].event,'zp_use')
+  assert.match(records[0].districts,/^ voz:0010:000[01]:0000 dni:0000:00(19|20):0000 $/)
+  // Nothing is sent twice, and without a city there is no field.
+  usage.flush()
+  assert.equal(records.length,1)
+  const plain=usageMeter((event,data)=>records.push({event,...data}))
+  plain.used('open','map');plain.flush()
+  assert.deepEqual(records[1],{event:'zp_use',used:' open:map ',shown:''})
+})
+
 test('input starts a stationary session, background flushes once and a long ride checkpoints every five minutes',()=>{
   const events:string[]=[]
   const m=meter((event,data)=>events.push(event+':'+(data?.ride_m??0)))
@@ -82,6 +112,14 @@ test('time splits by picture quality under the longest vehicle, and stutter show
   for(const script of [.03,.02])m.frame(.05,true,1,'drive','VAZ-2101','reduced',{script,steps:[1,2]})
   m.flush()
   assert.deepEqual([records[0].script_ms,records[0].pixel_step,records[0].relief],[25,1,2])
+  // Render split, draw/triangle averages, preset and 250 ms+ stutter counts stay separate per preset.
+  records.length=0
+  m.frame(.3,true,1,'drive','VAZ-2101','reduced',{script:.04,steps:[2,2],render:.018,draws:280,tris:620000,preset:'low'})
+  m.frame(.02,true,1,'drive','VAZ-2101','reduced',{script:.02,steps:[2,2],render:.012,draws:320,tris:580000,preset:'low'})
+  m.frame(.26,true,1,'drive','VAZ-2101','reduced',{script:.05,steps:[2,2],render:.025,draws:410,tris:810000,preset:'medium'})
+  m.flush()
+  assert.deepEqual(records.map(r=>[r.preset,r.render_ms,r.draws,r.tris_k,r.stutter_n]),
+    [['low',15,300,600,1],['medium',25,410,810,1]])
 })
 
 test('an abandoned load reports its last milestone once, and a finished load never does',()=>{
@@ -181,6 +219,8 @@ test('browser events omit private values and respect storage, privacy and offlin
     if(leaving)for(let i=0;i<2;i++)window.dispatchEvent(new Event('pagehide'))
     return events
   }
+  assert.equal(visit('https://mistoua.com','',{},'/').length,2)
+  assert.deepEqual(visit('https://mistoua.com.evil.test','',{},'/'),[])
   const site='https://vltansky.com'
   assert.deepEqual(visit('null'),[])
   assert.deepEqual(visit('http://localhost'),[])
@@ -281,7 +321,7 @@ test('a check that passes for a person is still labelled as automation on the li
     runInNewContext(source,context)
     return {href:location.href,webdriver:navigator.webdriver,sent:events.map(body=>JSON.parse(body).properties)}
   }
-  for(const url of ['https://vltansky.com/zp/','https://www.vltansky.com/zp/index.html?touch=1#damba']){
+  for(const url of ['https://mistoua.com/?touch=1#damba','https://vltansky.com/zp/','https://www.vltansky.com/zp/index.html?touch=1#damba']){
     const {href,webdriver,sent}=visit(url)
     assert.equal(webdriver,false,'the game still sees a person')
     assert.deepEqual(sent.map(p=>[p.automation,p.probe]),[['yes','yes']],url)
@@ -489,7 +529,7 @@ test('chat exposure observes the corner button players see, and the phone menu e
       return elements.get(id)
     }
     const create=runInNewContext(source+'\ncityChat',{document:Object.assign(new EventTarget(),{createElement:blank,getElementById:item}),
-      window:new EventTarget(),tr:(text:string)=>text,icon:()=>"",tagPicker:()=>({}),telemetry:{expose:(target:Element)=>observed.push(target.id)}})
+      window:new EventTarget(),contributing:'',tr:(text:string)=>text,icon:()=>"",tagPicker:()=>({}),telemetry:{expose:(target:Element)=>observed.push(target.id)}})
     create({touch},()=>{},()=>{})
     assert.deepEqual(observed,touch?['chatMenu','barChat']:['barChat'])
   }
@@ -775,4 +815,34 @@ test('GPU family is probed once even if WebGL is unavailable or fails',async()=>
     assert.equal(queries,tier==='none'?0:1)
     if(tier==='nvidia'||tier==='software')assert.equal(released,1)
   }
+})
+
+test('statistics require a current grant, even on probe links, and withdrawal stops old tabs',async()=>{
+  const {runInNewContext}=await import('node:vm')
+  const storage=new Map<string,string>()
+  const localStorage={getItem:(k:string)=>storage.get(k)??null,setItem:(k:string,v:string)=>storage.set(k,v)}
+  const events:string[]=[]
+  function open(search='',store:unknown=localStorage,navigator={}){
+    const window=new EventTarget()
+    runInNewContext(rawSource,{window,document:Object.assign(new EventTarget(),{querySelector:()=>null}),
+      location:new URL('https://mistoua.com/'+search),navigator,localStorage:store,URL,URLSearchParams,crypto,performance,
+      fetch:async(_:string,{body}:{body:string})=>events.push(...each(body))})
+    return window
+  }
+  for(const link of ['','?telemetry=probe','?telemetry=automation'])open(link)
+  assert.equal(events.length,0)
+  assert.equal(storage.size,0)
+  storage.set('zp-statistics-v1',crypto.randomUUID())
+  open('',{getItem(){throw Error('storage unavailable')}})
+  open('',localStorage,{globalPrivacyControl:true})
+  open('',localStorage,{doNotTrack:'1'})
+  assert.equal(events.length,0)
+  const tab=open()
+  assert.ok(events.length)
+  events.length=0
+  storage.delete('zp-statistics-v1')
+  tab.dispatchEvent(new Event('error'))
+  storage.set('zp-statistics-v1',crypto.randomUUID())
+  tab.dispatchEvent(new Event('pagehide'))
+  assert.equal(events.length,0)
 })

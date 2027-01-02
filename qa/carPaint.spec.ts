@@ -6,14 +6,14 @@ import {coatOf,colours,enamelNames,factory,factoryPaint,hexOf,paintCar,readColou
 import {carNames,selectCar} from '../src/carChoice.ts'
 import {writeSave} from '../src/playerSave.ts'
 import {coat} from '../src/carFinish.ts'
-import {playerFleet} from '../src/vehiclePose.ts'
+import {garageFleet} from '../src/vehiclePose.ts'
 import type {StreetCar} from '../src/takeCar.ts'
 
 const store=new Map<string,string>()
 Object.assign(globalThis,{localStorage:{getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>void store.set(k,v)}})
 type Driver={model:number;borrowed?:StreetCar;coat?:number}
 // The VIP bodies, 14 and 15, are added to the menu after the garage.
-const count=carNames(playerFleet.filter(model=>model<14).map(String)).length
+const count=carNames(garageFleet.filter(model=>model<14).map(String)).length
 
 test('every car of the menu has its own colour, which stays after the page closes',()=>{
   assert.equal(factory.length,count)

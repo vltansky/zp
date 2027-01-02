@@ -4,7 +4,7 @@ Published at `/zp/terms/`, built from this file by `accountPage.mjs`. Not legal 
 
 ---
 
-# Умови користування грою «Запоріжжя»
+# Умови користування грою «Misto UA»
 
 Чинні з 1 січня 2027 року.
 
@@ -72,11 +72,11 @@ Published at `/zp/terms/`, built from this file by `accountPage.mjs`. Not legal 
 - Гру робить `[ім'я розробника]`.
 - Пошта: `[електронна пошта]`.
 - Приватне звернення до автора: https://www.vltansky.com/zp/security/.
-- Спільнота в Telegram: https://t.me/gta_zp.
+- Спільнота в Telegram: https://t.me/mistoua_play.
 
 ---
 
-# Terms of use for the game “Запоріжжя” (Zaporizhzhia)
+# Terms of use for the game “Misto UA”
 
 In force from 1 January 2027.
 
@@ -145,7 +145,7 @@ The game will tell you about important changes and ask you to accept them again.
 - The game is made by `[developer name]`.
 - Email: `[email]`.
 - Private message to the author: https://www.vltansky.com/zp/security/.
-- Telegram community: https://t.me/gta_zp.
+- Telegram community: https://t.me/mistoua_play.
 
 ---
 

@@ -9,6 +9,9 @@ export function posePeriod(interval:number,players:number,active:boolean,company
   return company>crowded?Math.max(interval,100):interval
 }
 const crowded=40
+// A pose that does not change is repeated this often, in case the last one was
+// rate limited. The relay's choice of host counts on it (relay/hosts.js).
+export const stillPeriod=5000
 // Positions of far players are up to 2 s old, so this exceeds the 300 m within
 // which they are drawn by what two fast cars cover meanwhile.
 export const companyReach=600

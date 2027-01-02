@@ -11,7 +11,7 @@
 #controlsGuide[hidden],#voiceGuide[hidden]{display:none!important}
 #controlsGuide header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px -0}
 #controlsGuide header b{font-size:1rem;font-weight:680}
-#controlsGuide header button{width:34px;min-width:34px;height:34px;min-height:34px;margin-right:-6px;border-radius:50%;font-size:1.4rem;line-height:1;color:var(--ink)}
+#controlsGuide header button{gap:5px;min-width:34px;height:34px;min-height:34px;margin-right:-6px;border-radius:17px;font-size:1.4rem;line-height:1;color:var(--ink)}
 #controlsGuide footer{display:flex;align-items:center;gap:7px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line);color:var(--muted);font-size:.78rem}
 #controlsGuide footer kbd{min-width:20px;height:20px}
 #controlsGuideHelp{margin:0 0 18px;padding:12px 16px 6px;border:1px solid var(--line);border-radius:14px;background:oklch(1 0 0/.05);font-size:.9rem}

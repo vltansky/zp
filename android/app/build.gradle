@@ -18,8 +18,8 @@ android {
         minSdk = 24
         targetSdk = 36
         // Raise versionCode for every APK that players install over an older one.
-        versionCode = 2
-        versionName = '1.0.1'
+        versionCode = 4
+        versionName = '1.0.3'
     }
 
     signingConfigs {
