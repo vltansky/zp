@@ -115,7 +115,7 @@ online.onclick=()=>setPeople(!people.classList.contains('open'))
 // minutes, the community link every twenty and the invitation to the code between them.
 const notices:{every:number,at?:number,prefix:string,href?:string,text?:string}[]=[
   {every:4,prefix:tr('Спільнота:'),href:'https://t.me/gta_zp',text:'t.me/gta_zp'},
-  {every:4,at:2,prefix:tr('Вайбкодите? Код гри відкритий, долучайтеся:'),href:contributing,text:'github.com/vltansky/zp'},
+  {every:4,at:2,prefix:tr('Вайбкодите? Долучайтеся:'),href:contributing,text:'github.com/vltansky/zp'},
   {every:1,prefix:tr('Це альфа-версія! Всі ідеї та претензії щодо локацій бажано висловлювати через внутрішню ігрову кнопку "I" прив\'язкою по місцевості')}
 ]
 let round=0,noticeTimer=0,greeted=false

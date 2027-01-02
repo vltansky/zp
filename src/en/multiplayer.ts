@@ -100,7 +100,7 @@ export default {
   'Підвези':'Give me a ride',
   'Чат на екрані':'Chat on screen',
   'Спільнота:':'Community:',
-  'Вайбкодите? Код гри відкритий, долучайтеся:':'Vibecoder? The game’s code is open, join in:',
+  'Вайбкодите? Долучайтеся:':'Vibecoder? Join in:',
   'Це альфа-версія! Всі ідеї та претензії щодо локацій бажано висловлювати через внутрішню ігрову кнопку "I" прив\'язкою по місцевості':'This is an alpha version! Please send ideas and complaints about places through the in-game "I" button, which ties them to the spot on the map',
   // cityHud.ts
   'У місто':'Join the city',

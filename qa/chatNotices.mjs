@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {withBrowser} from './harness.mjs'
 import {chatShell,mount} from './mount.mjs'
 
-const minute=60*1000,join='Вайбкодите? Код гри відкритий, долучайтеся: github.com/vltansky/zp'
+const minute=60*1000,join='Вайбкодите? Долучайтеся: github.com/vltansky/zp'
 const alpha='Це альфа-версія! Всі ідеї та претензії щодо локацій бажано висловлювати через внутрішню ігрову кнопку "I" прив\'язкою по місцевості'
 await withBrowser(async browser=>{
   for(const touch of [false,true]){
