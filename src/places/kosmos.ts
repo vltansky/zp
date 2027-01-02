@@ -74,7 +74,25 @@ const slabs:BuildingHooks={
   }
 }
 
+// Esri Wayback 11351, see docs/places/kosmos.md. The source edge
+// refers to building.p before clockwise() reverses these four-corner rings.
+function roofRow(edge:number,count:number):BuildingHooks{
+  return {facade({building,b,top,lod}){
+    const p=building.p,f=new Face(p[(edge+1)%4],p[edge],b)
+    for(let j=0;j<count;j++){
+      const x=(j+.5)*f.length/count
+      f.box(x,top-.05,4.8,1.96,-1,4.8,0x938f83,true)
+      if(lod<2)f.box(x,top+1.91,5.2,.19,-.8,5.2,0x565556,true)
+    }
+    return false
+  }}
+}
+
 export const place:Place={name:'kosmos',buildings:[
+  ...[47895647,47895648,47895654].map(id=>[id,roofRow(3,4)] as const),
+  [47895653,roofRow(3,5)],
+  ...[109442849,109442854,109442856,109442862,109442874].map(id=>[id,roofRow(1,4)] as const),
+  [118442056,roofRow(2,3)],
   [300505633,centre],
   [309261931,cinema],
   [195056875,school80],
