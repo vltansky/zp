@@ -69,7 +69,7 @@ jobs:
           sparse-checkout: |
             /changes/
             /changelog.mjs
-            /assets/zaporizhzhia-arms.svg
+            /assets/misto-ua-icon.svg
             /qa/changelog*
             /qa/photoLanguage.mjs
             /src/en/
@@ -118,7 +118,7 @@ jobs:
           sparse-checkout: |
             /changes/
             /changelog.mjs
-            /assets/zaporizhzhia-arms.svg
+            /assets/misto-ua-icon.svg
             /qa/changelog*
             /qa/photoLanguage.mjs
             /src/en/

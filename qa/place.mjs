@@ -16,7 +16,8 @@ function save(file,data){
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim()
 const node=(...args)=>execFileSync(process.execPath,args,{stdio:'inherit'})
 const pointer=resolve('node_modules/.cache/zp-place/current.json')
-const help=`pnpm place packet <ids.json> --evidence file
+const help=`pnpm place references <ids.json> --release <id> --out <new-dir> [--cache <dir>] [--offline]
+pnpm place packet <ids.json> --evidence file
 pnpm place street <packet-dir> [--plan wall|roof | --poses file] [--reuse prior-task] [--usage]
 pnpm place survey <ids.json|inspect.json> [--queue [--group name] | --refs directory]
 pnpm place reconstruct <way|x,z> [--survey directory] [start options] | reconstruct --dir task
@@ -74,6 +75,7 @@ export async function checkEvidence(s,poses){
 async function main([phase,...args]){
   if(!phase||['help','--help','-h'].includes(phase))return console.log(help)
   if(phase==='reconstruct'||phase==='complete')return (await import('./placePipeline.mjs')).runPipeline(phase,args,main)
+  if(phase==='references')return (await import('./placeReferences.mjs')).references(args)
   if(phase==='packet')return (await import('./placeStreet.mjs')).packet(args)
   if(phase==='street'){
     const {values,positionals}=parseArgs({args,allowPositionals:true,options:{reuse:{type:'string'},plan:{type:'string'},poses:{type:'string'},usage:{type:'boolean'}}})

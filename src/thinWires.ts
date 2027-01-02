@@ -57,9 +57,10 @@ export function wireMaterial(base:T.MeshStandardMaterial){
       if(vWire.x>0.){
         float width=1./vWire.x;
         float coverage=clamp(1.+.5*max(width-1.,0.)-abs(vWire.y)*width,0.,1.);
-        float alpha=min(1.,width)*coverage;
-        if(alpha<.06)discard;
-        gl_FragColor.a=alpha;
+        // Drop the empty fringe so it leaves no depth over the sky. Cut by
+        // coverage: a far wire is faint at its very centre and must stay whole.
+        if(coverage<.06)discard;
+        gl_FragColor.a=min(1.,width)*coverage;
       }`)
   }
   return material

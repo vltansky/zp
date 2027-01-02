@@ -60,6 +60,8 @@ export const style=`
 #gameHud .clock{font-size:1.55rem;line-height:1;font-weight:740;font-variant-numeric:tabular-nums}
 #gameHud .clock.low,#gameHud .low b{color:oklch(.82 .14 55)}
 #gameHud .quit{width:36px;min-height:36px;height:36px;border-radius:8px;flex:none}
+#gameHud .endShift{grid-column:2;justify-self:end;min-height:30px;padding:0 10px;border-radius:8px;font-size:.84rem;background:oklch(1 0 0/.1)}
+#gameHud .endShift kbd{margin-right:7px}
 #gameHud .restart{width:auto;padding-inline:8px;font-size:.8rem;white-space:nowrap}
 #gameHud .meters{display:flex;gap:12px}
 #gameHud .meters>div{flex:1;min-width:0;display:grid;grid-template-columns:1fr auto;gap:3px 6px;font-size:.74rem;color:var(--muted)}
@@ -110,6 +112,7 @@ export const style=`
 .touchUi:not(.racing,.taxi) #gameHud .meters>div{flex:none;display:flex;gap:4px;color:var(--ink);font-weight:600}
 .touchUi:not(.racing,.taxi) #gameHud .meters i{display:none}
 .touchUi #gameHud .quit{position:absolute;right:-60px;top:54px;margin:0;border-radius:50%;background:var(--glass);border:1px solid var(--line)}
+.touchUi #gameHud .endShift{grid-column:1/3;min-height:44px;padding:0 14px;border-radius:22px;background:var(--glass);border:1px solid var(--line)}
 .touchUi #gameHud .restart{top:106px;padding:0;font-size:1.45rem}
 /* The card before the start already says it. */
 .touchUi.gaming:not(.operating) #gameTip,.touchUi.gaming #ui #place{display:none}
@@ -120,7 +123,7 @@ export const style=`
 .operating:not(.touchUi,:has(.kiosk)) #gameHud{left:var(--pad);transform:none;width:min(400px,42vw)}
 .touchUi.operating:not(:has(.kiosk)) #gameHud{margin:0;max-width:min(400px,50vw)}
 @media(max-aspect-ratio:1/1){.touchUi.operating:not(:has(.kiosk)) #gameHud{max-width:none}}
-.touchUi #gameDesk footer button,.touchUi #gameDesk .taxiStart{min-height:44px}
+.touchUi #gameDesk footer button,.touchUi #gameDesk :is(.taxiStart,.freeStart){min-height:44px}
 .touchUi #gameDesk .close{flex:none;width:44px;height:44px;border-radius:50%;background:oklch(.27 .008 265)}
 .touchUi #gameHud .clock{font-size:1.7rem}
 .touchUi #gameHud .quit{width:48px;height:48px;min-height:48px}
@@ -151,6 +154,11 @@ export const style=`
 #gameDesk li .next .track{color:#caff59}
 #gameDesk li .done .track{color:oklch(.78 .13 152)}
 #gameDesk .cup{display:flex;width:calc(100% - 32px);margin:14px auto 0;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:14px 18px 14px 44px;border-radius:10px;color:#102024;background:linear-gradient(110deg,#caff59,#62e8c9);position:relative;overflow:hidden}
+#gameDesk .cup.workshop{align-items:center;padding-block:9px;gap:6px}
+#gameDesk .workshop b{flex:1 0 120px}
+#gameDesk .workshop button{min-height:44px;flex:auto;border-radius:9px;padding:0 10px;background:#ffffff91;color:#102024;font-weight:750}
+#gameDesk .workshop .workshopMake{background:#102024;color:white}
+#gameDesk .workshop button:hover{outline:2px solid #102024}
 #gameDesk .cup::before{content:"";position:absolute;inset:0 auto 0 -8px;width:38px;transform:skew(-15deg);background:repeating-conic-gradient(#102024 0 25%,transparent 0 50%) 0 0/20px 20px}
 #gameDesk .rallyStart{padding-left:18px;background:linear-gradient(110deg,#ffc24d,#ffe2a3)}
 #gameDesk .rallyStart::before{content:none}
@@ -179,6 +187,8 @@ ${raceSignalStyle}
 .turbo #gameHud .clock:not(.low){color:var(--accent)}
 .turbo #gameHud .line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:660px){#gameDesk .cabList button{flex-direction:column;padding:10px 4px}#gameDesk .cabList b:before{display:none}}
+#gameDesk .freeStart{margin-block:10px 0;padding-left:18px;background:#ffc640;color:#201807}
+#gameDesk .freeStart::before{display:none}
 #gameDesk .taxiStart:hover{background:#ffda71}
 #gameDesk .taxiStart b{display:flex;align-items:center;gap:14px}
 #gameDesk .taxiStart b:before{content:'';width:38px;height:16px;background:repeating-conic-gradient(#201807 0 25%,transparent 0 50%) 0 0/16px 16px}

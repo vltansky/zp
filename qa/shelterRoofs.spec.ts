@@ -28,8 +28,8 @@ test('every mapped period shelter has a single mesh owner and keeps its passenge
     assert.equal(byId.get('stop/'+node)?.stop?.shelter,true,String(way))
     assert.equal(byId.has('osm/w'+way),false)
   }
-  // The five west market bays are walk-through roofs without a bus stop.
-  const roofs=details.filter(d=>d.kind==='shelter_roof'&&!d.id.startsWith('serhiienka/roof/'))
+  // The five west market bays and the six nursery shelters are roofs without a bus stop.
+  const roofs=details.filter(d=>d.kind==='shelter_roof'&&!/^(serhiienka\/roof|preobrazhenskoho)\//.test(d.id))
   assert.deepEqual(roofs.map(d=>d.id).sort(),[...gaps.keys()].map(id=>'osm/w'+id).sort())
   for(const roof of roofs){
     const stop=byId.get('stop/'+gaps.get(Number(roof.id.slice(5))))

@@ -149,6 +149,9 @@ export function onPaving(bands:Band[],x:number,z:number){
   return bands.some(({a,b,width})=>distance([x,z],nearest(x,z,a,b))<width/2+.32)
 }
 
+/** Paving beside the kerb of a street without a mapped pavement. */
+export const sidewalkWidth=(r:{w:number})=>r.w>7?2.5:1.625
+
 // Sample each OSM segment once. The cell owning a sample, rather than the
 // cell being painted, decides the cross section on both sides of a seam.
 function segmentPlan(w:World,e:Edge,drive:boolean){
@@ -159,7 +162,7 @@ function segmentPlan(w:World,e:Edge,drive:boolean){
   const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len
   const at=(along:number,side=0):Point=>[a[0]+dx*along-dz*side,a[1]+dz*along+dx*side]
   const n=Math.ceil(len/(drive?4:2.45)),step=len/n
-  const margin=r.w>7?2.5:1.625
+  const margin=sidewalkWidth(r)
   let lastLeft:Band|undefined,lastRight:Band|undefined
   const usable:Band[]=[]
   let last:Band|undefined

@@ -46,7 +46,7 @@ interface Panel{
   race?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string;wait?:boolean})=>void
   begin?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string})=>void
   mapFinds?:(id?:string)=>void
-  talk?:{readonly offer:string|undefined;readonly card?:{note:string;title:string;go:string};use():void}
+  talk?:{readonly offer:string|undefined;readonly card?:{note:string;title:string;go:string};readonly wide?:boolean;use():void}
   openFinds?:()=>void
   toast(s:string,ms?:number):void
   invite?:(p:Point)=>void
@@ -205,16 +205,20 @@ export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:bool
   const handy=()=>ui.pastimes?.holding!==undefined||!!ui.pastimes?.look(p)?.first
   const signs=storyMarks(scene,p.world,camera,discoveries,known,calm,ui.touch,ui.touch?tr('Торкніться, щоб прочитати'):tr('Підійдіть і натисніть E'))
   const near=()=>!ui.atlas.timed&&!busy()&&Math.abs(p.speed)<2.5&&(p.drive||!p.byCar&&!p.nearbyCar?.()&&!p.nearbyTram?.()&&!handy())?signs.at(p.x,p.z,p.drive)??(ask>0?find.here:undefined):undefined
+  // A station offers trains over its whole square, so only the sign underfoot goes
+  // before it. The notice of a new place reaches as far as the square and would hide the trains.
+  const prior=()=>talk?.offer&&!(talk.wide&&near()&&signs.at(p.x,p.z,p.drive))?talk:undefined
   ui.talk={
     get offer(){
-      const first=talk?.offer
+      const first=prior()?.offer
       if(first)return first
       const d=near()
       return d&&tr('Історія місця · ')+d.title
     },
     // The prompt and the notice of a new place are one card while the player stands there.
     get card(){
-      if(talk?.offer)return talk.card
+      const first=prior()
+      if(first)return first.card
       const d=near()
       if(!d)return
       const fresh=card>0&&chip.dataset.id===d.id
@@ -222,7 +226,7 @@ export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:bool
       return {note:fresh?tr('Нове місце')+' · '+count()+tr(' з ')+total:tr('Історія місця'),title:d.title,go:tr('Історія')}
     },
     use(){
-      const d=talk?.offer?undefined:near()
+      const d=prior()?undefined:near()
       if(d)story(d)
       else talk?.use()
     }

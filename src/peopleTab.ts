@@ -14,6 +14,8 @@ const style=`
 #places #mapTabs button{flex:1 1 auto;min-width:0;min-height:38px;padding:0 8px;border-radius:9px;background:none;color:var(--muted);font-weight:650;font-size:.92rem;white-space:nowrap}
 #places #mapTabs button:hover{color:var(--ink)}
 #places #mapTabs button[aria-pressed=true]{background:var(--ink);color:#14171d}
+#places #mapMake,#places #mapTools:has(#mapGroup option[value=games]:checked)>:not(#mapMake){display:none}
+#places #mapTools:has(#mapGroup option[value=games]:checked) #mapMake{display:flex;align-items:center;justify-content:center;background:#c2fb28;color:#102024;font-weight:750;min-height:44px;margin:4px 8px;border-radius:10px}
 #mapTools{flex:none;display:flex;flex-direction:column}
 #mapGroup{margin:6px 14px 8px}
 #places.pickSpawn #mapTabs>:not(#mapPlaces){display:none}

@@ -5,6 +5,7 @@ import {Gesture,type Move} from './gesture.ts'
 import {afoot} from './pastimes/solid.ts'
 import {homePicker} from './homePicker.ts'
 import {homeDestination} from './homePosition.ts'
+import {town} from './towns.ts'
 import {savedHome} from './homeSave.ts'
 import {trolleyDoors} from './takenBus.ts'
 import {ridersIn} from './riders.ts'
@@ -62,6 +63,7 @@ import {coastSwings} from './swing.ts'
 import {Overlook,type MapTravel} from './overlook.ts'
 import type {MapPerson} from './mapPeople.ts'
 import {peopleTab} from './peopleTab.ts'
+import {openGround} from './mapPoint.ts'
 import {addressPanel,travel as arriveAt,travelToMatch as matchTravel} from './addressPanel.ts'
 import {driftBrake,Thumb,keyDrive,sprint,touchMode} from './joystick.ts'
 import {touchGuard} from './touchGuard.ts'
@@ -289,7 +291,7 @@ export class Controls{
   race?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string;wait?:boolean})=>void
   begin?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string})=>void
   // Someone nearby with a task.
-  talk?:{readonly offer:string|undefined;readonly card?:{note:string;title:string;go:string};use():void}
+  talk?:{readonly offer:string|undefined;readonly card?:{note:string;title:string;go:string};readonly wide?:boolean;use():void}
   // The door in front of a walker, or something to touch behind it.
   door?:{readonly offer:string|undefined;use():void}
   poplarFluff=true
@@ -396,7 +398,7 @@ export class Controls{
     <dialog id="places" aria-label="${tr('Мапа міста')}"><div id="mapSide"><canvas id="atlas"></canvas>
     <div id="zoom"><button id="layer">${tr('Супутник')}</button>${button('minus','minus',tr('Віддалити'))}${button('plus','plus',tr('Наблизити'))}${button('fit','full',tr('Усе місто'))}</div></div>
     <aside><header><select id="mapGroup" aria-label="${tr('Категорія місць')}"><option value="main">${tr('Основні місця')}</option><option value="culture">${tr('Пам’ятки й розваги')}</option><option value="food">${tr('Кафе та їжа')}</option><option value="market">${tr('Ринки')}</option><option value="finds">${tr('Цікаві місця')}</option><option value="activities">${tr('Чим зайнятися')}</option></select><button aria-label="${tr('Закрити мапу')}" class="close">${icon('close')}</button></header>
-    <button id="fireworkMap">✴ ${fireworkPlace.name}</button>
+    <button id="fireworkMap"${town?' hidden':''}>✴ ${fireworkPlace.name}</button>
     <div id="list"></div><div id="detail"><strong id="address"></strong><p id="note"></p><div id="creditRow"><a id="reference" target="_blank" rel="noopener noreferrer"></a></div><button id="tell" hidden>${icon('history')}${tr('Історія місця')}</button><div class="row"><button id="mark">${tr('Позначити')}</button><button id="pose" title="${tr('Стати на місце зйомки')}" aria-label="${tr('Ракурс знімка')}">${icon('camera')} ${tr('Ракурс')}</button><button id="go">${tr('Перейти')}</button></div><button id="homeMap">${icon('homeScreen')}${tr('Це мій дім')}</button><button id="meetHere" hidden></button><button id="followPeer" hidden>${tr('Слідувати за гравцем')}</button><button id="sharePin" hidden>${tr('Поділитися точкою')}</button><button id="takePin" hidden></button><button id="walkRoute" hidden></button><button id="timedRoute" hidden></button></div></aside></dialog>
     <dialog id="settings" class="pause" aria-label="${tr('Меню')}"><button id="menuBack">${icon('back')}${tr('Меню')}</button><nav class="rail"><h2><span id="menuPlace"></span><output id="menuClock"></output></h2>
     <button id="resume">${icon('play')}${tr('Продовжити')}<kbd>Esc</kbd></button>
@@ -542,7 +544,7 @@ export class Controls{
       })
     },()=>cancelArrival(places),action=>telemetry?.used('map-news',action))
     const company=peopleTab(atlas,places,player,()=>this.others(),(p,name,then)=>this.arrive?.(p,name,then))
-    const search=addressPanel(el('ui'),[fireworkPlace,...player.world.city.places],()=>[player.x,player.z],hit=>{
+    const search=addressPanel(el('ui'),[...town?[]:[fireworkPlace],...player.world.city.places],()=>[player.x,player.z],hit=>{
       if(departure.point(hit.target,hit.label)){
         search.dialog.close()
         return
@@ -1113,8 +1115,7 @@ export class Controls{
     el('takePin').onclick=()=>{const pin=this.crew?.offered(true);if(pin)mark(pin.point)}
     el('goal').onclick=()=>{atlas.goal=undefined}
     el('layer').onclick=()=>{atlas.satellite=!atlas.satellite;el('layer').textContent=atlas.satellite?tr('Вулиці'):tr('Супутник');atlas.render()}
-    el('fit').onclick=()=>{atlas.fit();atlas.render()}
-    el('minus').onclick=()=>atlas.zoomBy(.65);el('plus').onclick=()=>atlas.zoomBy(1.6)
+    el('layer').hidden=!!town;el('fit').onclick=()=>{atlas.fit();atlas.render()};el('minus').onclick=()=>atlas.zoomBy(.65);el('plus').onclick=()=>atlas.zoomBy(1.6)
     atlas.map.onwheel=e=>{e.preventDefault();atlas.zoomBy(e.deltaY>0?.8:1.25,atlas.point(e))}
     let pan:Point|undefined,travel=0
     atlas.map.onpointerdown=e=>{if(!e.isPrimary)return;pan=[e.clientX,e.clientY];travel=0;atlas.map.setPointerCapture(e.pointerId)}
@@ -1133,7 +1134,7 @@ export class Controls{
       const who=atlas.person(tap),garage=!who&&atlas.garages.hit(tap,atlas.zoom)
       if(garage&&!places.classList.contains('pickSpawn')){mark(garage.p);telemetry?.used('garage-map',garage.id);return}
       const place=atlas.hit(tap)??atlas.sight(tap),caller=atlas.caller(tap)
-      const p:Point=who?[who.x,who.z]:tap
+      let p:Point=who?[who.x,who.z]:tap
       if(who?.peer){
         select({id:'pin',name:who.name,current:who.name,p,target:[p[0],p[1]-12],note:tr('Стрілка вестиме за гравцем. Натисніть її, щоб зупинити супровід.')},who.peer)
         return
@@ -1149,11 +1150,10 @@ export class Controls{
         select({id:'water',name:tr('На воді'),current:tr('На воді'),p,target:[p[0],p[1]-12],note:tr('Точка для навігації на воді.')})
         return
       }
-      if(!inside||player.world.wall(...p,.4)||player.world.wet(...p)){
-        el('homeMap').hidden=true
-        el('note').textContent=tr('Виберіть вільне місце на суші. Попередня точка залишається вибраною.');return
+      const spot=openGround(player.world,p);if(!spot){
+        el('homeMap').hidden=true;company.picked();el('note').textContent=tr('Виберіть вільне місце на суші. Попередня точка залишається вибраною.');return
       }
-      const road=player.world.street(...p,true,true).edge?.r.name||'Точка на мапі'
+      const road=player.world.street(...p=spot,true,true).edge?.r.name||'Точка на мапі'
       if(who){
         select({id:'pin',name:who.name,current:road,p,target:[p[0],p[1]-12],note:tr('Гравець онлайн. Точка залишається там, де ви його вибрали.')})
         return
@@ -1527,7 +1527,7 @@ export class Controls{
     el('mode').onclick=()=>changeMode()
     el('myCar').onclick=()=>{if(!this.paused){telemetry?.used('shortcut','my-car');changeMode(true)}}
     this.mode()
-    for(const [name,view] of homeViews){
+    for(const [name,view] of town?[]:homeViews){
       const b=document.createElement('button')
       b.textContent=name
       b.onclick=()=>{
@@ -1543,7 +1543,7 @@ export class Controls{
       el('views').append(b)
     }
     el('goHome').onclick=()=>{
-      const pin=savedHome()
+      const pin=town?undefined:savedHome()
       if(!pin){
         afterDestination(origin.p,settings,()=>{select(origin);jump(origin);went('go-home',origin.id);this.mode();atlas.goal=undefined})
         return
@@ -2010,7 +2010,7 @@ export class Controls{
         document.body.classList.contains('gaming')||document.body.classList.contains('clean'),
       pad:this.padUsed,keys:this.keys,split:this.thumb.splitPedals})
     const boost=p.drive&&!this.paused&&!!(has('ShiftLeft')||has('ShiftRight')||has('Nitro')||pad.drive.fast)
-    p.updateGhost(now,driving&&!this.paused&&!!(f||s||boost||has('Space')||pad.brake))
+    p.updateGhost(now,(driving||!p.drive)&&!this.paused&&!!(f||s||boost||has('Space')||pad.brake))
     if(this.mapHint&&driving&&!this.paused&&!this.overlook.active&&!this.touch&&
       !document.getElementById('loading')&&el('toast').hidden){
       this.mapHint=false

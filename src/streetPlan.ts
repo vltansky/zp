@@ -18,10 +18,13 @@ import type {Point} from './types.ts'
 import {pavement,walkWidth,onPaving,crossingCut,sidewalkBands} from './pavement.ts'
 import {size,distance,inArea,inside as inPolygon,isDrive,isRail,nearest,within,type Edge,type Cell,type World} from './geography.ts'
 import {lowCover} from './lowCover.ts'
+import {onTownFront,townFronts} from './townFrontage.ts'
+import {onTownWalk,townTrails} from './townWear.ts'
 import {yardEdges,type Strip} from './yardWalk.ts'
 
 export function streetLimits(c:Cell,w:World,shops=shopPlots(w,c)){
-  const exits=stopWalks(w,c)
+  const exits=stopWalks(w,c),fronts=townFronts(w,c),yards=townTrails(w,c).filter(t=>t.paved)
+  const onFront=(x:number,z:number)=>onTownFront(fronts,x,z)||onTownWalk(yards,x,z)
   const courtyard=c.i===1&&c.j===-2
   const hospital=hospitalWalkCell(c)
   const onWalk=(x:number,z:number)=>hospital&&inPolygon(x,z,hospitalWalk)||c.walks.some(d=>d.to&&distance([x,z],nearest(x,z,d.p,d.to))<1.41)
@@ -43,7 +46,7 @@ export function streetLimits(c:Cell,w:World,shops=shopPlots(w,c)){
       const u=x+dx*k,v=z+dz*k
       return distance([u,v],nearest(u,v,link.from,link.to))<.92+.32+.05
     }))
-  return {onWalk,onPlatform,blocksShop,exits,shops}
+  return {onWalk,onFront,onPlatform,blocksShop,exits,shops}
 }
 
 const strips=new WeakMap<Cell,Strip[]>()
@@ -54,9 +57,9 @@ function clipped(w:World,c:Cell){
   // A candidate can straddle the page boundary. Every page must sample
   // the same exclusions before assigning each stone to its midpoint.
   const exclude=(page:Cell)=>{
-    const {onPlatform,exits,shops}=streetLimits(page,w),{walks,margins}=pavement(w,page)
+    const {onFront,onPlatform,exits,shops}=streetLimits(page,w),{walks,margins}=pavement(w,page)
     return (x:number,z:number)=>{
-      if(onPlatform(x,z)||onPaving(exits,x,z)||onShopPlot(shops,x,z)||paved(x,z)||
+      if(onFront(x,z)||onPlatform(x,z)||onPaving(exits,x,z)||onShopPlot(shops,x,z)||paved(x,z)||
         frontCourt(x,z)||forecourt(x,z)||onPaving(walks,x,z)||onPaving(margins,x,z))return true
       const crossings=page.crossings
       for(let i=0;i<crossings.length;i++)if(inCrossing(crossings[i],x,z,1.6))return true
@@ -108,8 +111,8 @@ function clipped(w:World,c:Cell){
 export function streetPlan(w:World,c:Cell,lod:number){
   const {walks,margins}=pavement(w,c)
   const cover=()=>{
-    const {onWalk,onPlatform}=streetLimits(c,w)
-    return lowCover(w,c,(x,z)=>onWalk(x,z)||onPlatform(x,z))
+    const {onWalk,onFront,onPlatform}=streetLimits(c,w)
+    return lowCover(w,c,(x,z)=>onFront(x,z)||onWalk(x,z)||onPlatform(x,z))
   }
   // GroundGrid paints these independently of pavement(). Include them in
   // the stem placement mask without modifying the shared terrain plan.

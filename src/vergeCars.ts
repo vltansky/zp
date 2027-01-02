@@ -61,6 +61,9 @@ export function* vergeCars(w:World,c:Cell):Generator<void,VergeCar[]>{
       out.push({x,z,yaw:row.yaw+(seed<.3?Math.PI:0)+(hash(k,n+3)-.5)*.05,seed})
     }
   }
+  // Few houses of a town have their floors mapped, and its people park along
+  // the old two and three storey streets as well.
+  const town=!!w.city.town,floors=town?1:3,runs=town?.72:.55
   for(const e of c.edges){
     const {a,b,len,r,start}=e
     if(!lanes.has(r.type)||r.bridge||r.w<3||r.w>=6.9||busRoads.has(r.id)||e.total<34)continue
@@ -70,12 +73,12 @@ export function* vergeCars(w:World,c:Cell):Generator<void,VergeCar[]>{
     // Stations count from the start of the way, so a page seam moves nothing.
     for(let n=Math.ceil(from/6);n*6<=to;n++){
       const run=Math.floor(n/4),side=hash(r.id,run*3+1)<.5?-1:1
-      if(hash(r.id,run*3)>.55||hash(r.id,n*7+2)>.72)continue
+      if(hash(r.id,run*3)>runs||hash(r.id,n*7+2)>.72)continue
       const seed=hash(r.id,n*11+5),d=n*6-start+(seed-.5)*.7,off=side*(r.w/2+1.12+hash(r.id,n*13)*.22)
       const x=a[0]+dx*d-dz*off,z=a[1]+dz*d+dx*off
       if(!mine(x,z))continue
       // People park where they live: beside blocks of flats.
-      if(!w.near(x,z).buildings.some(o=>(o.levels??0)>3&&o.p.some(p=>distance(p,[x,z])<46)))continue
+      if(!w.near(x,z).buildings.some(o=>(o.levels??(town?2:0))>floors&&o.p.some(p=>distance(p,[x,z])<46)))continue
       const angle=yaw+(hash(r.id,n*17)-.5)*.09
       if(!open(w,x,z,angle,1.1))continue
       if(c.areas.some(o=>reserved.has(o.type)&&[-2,0,2].some(k=>inArea(x+dx*k,z+dz*k,o))))continue

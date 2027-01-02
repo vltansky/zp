@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {Riders,busStand,ridersIn,tramStand,type Crowd} from '../src/riders.ts'
+import {Riders,busStand,collectStands,ridersIn,tramStand,type Crowd,type Stand} from '../src/riders.ts'
 import {FootTraffic} from '../src/footTraffic.ts'
 import {Traffic} from '../src/traffic.ts'
 import {Player} from '../src/motion.ts'
@@ -77,4 +77,17 @@ test('a bus past its terminus is back in service with its number for the player 
   assert.equal(taken.outOfService,false)
   assert.equal(taken.terminal,false)
   assert.equal(boardRef(taken),'38')
+})
+
+test('collectStands reuses its buffer and skips closed vehicles cleanly',()=>{
+  const buf:Stand[]=[]
+  const closedTram=choices[0].find(r=>'tram' in r.vehicle)!.vehicle
+  assert.ok('tram' in closedTram)
+  const out=collectStands(buf,undefined,flow.cars,[{...closedTram,door:0}])
+  assert.equal(out,buf)
+  assert.equal(out.length,0)
+  const openTram={...closedTram,speed:0,dwell:20,door:1}
+  collectStands(buf,undefined,[],[openTram])
+  assert.equal(buf.length,1)
+  assert.equal(buf[0].on,openTram)
 })

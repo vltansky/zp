@@ -197,8 +197,8 @@ test('mapped doors visible in the common entrance renderer stay open at distance
   assert.equal(yard.entrances!.length,2)
   for(const [lod,set] of panes.entries())
     assert.deepEqual([...set].filter(d=>d.b===yard).map(d=>d.p),lod?yard.entrances:[])
-  assert.deepEqual(panes.map(set=>set.size),[114,292,292])
-  assert.equal(visible.size,292)
+  assert.deepEqual(panes.map(set=>set.size),[114,298,298])
+  assert.equal(visible.size,298)
   for(const id of [49037905,167623488])for(const set of panes)
     assert.deepEqual([...set].filter(d=>d.b.id===id).map(d=>d.p),house(id).entrances,String(id))
   for(const set of panes)assert.deepEqual([...set].filter(d=>d.b.id===311086644).map(d=>d.p),

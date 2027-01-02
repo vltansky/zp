@@ -2,6 +2,21 @@ import {deepEqual,equal,match} from 'node:assert/strict'
 import {readdirSync,readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {androidApk,androidVersion,androidDownload} from '../src/androidApp.ts'
+import {supported} from '../src/siteBridge.ts'
+
+test('Android keeps its verified origin while regular tabs migrate',()=>{
+  const tab=new Map<string,string>()
+  Object.assign(globalThis,{location:{origin:'https://www.vltansky.com'},window:{top:null}})
+  Object.assign(window,{top:window})
+  visit(phone)
+  equal(supported(),true)
+  visit(phone,'android-app://com.vltansky.zp/',false,tab)
+  equal(supported(),false)
+  visit(phone,'',false,tab)
+  equal(supported(),false)
+  visit(phone,'',true)
+  equal(supported(),false)
+})
 
 function visit(userAgent:string,referrer='',standalone=false,storage=new Map<string,string>()){
   Object.defineProperty(globalThis,'navigator',{configurable:true,value:{userAgent}})

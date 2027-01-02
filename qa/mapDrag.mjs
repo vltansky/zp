@@ -69,6 +69,17 @@ await withBrowser(async browser=>{
     await page.mouse.move(x+160,y+90,{steps:8});await page.mouse.up()
   }
   await open(page)
+  await check('M closes the map after focus is lost to the page',async()=>{
+    await open(page)
+    await page.evaluate(()=>{
+      const label=document.querySelector('.overlook-places button:not([hidden])')
+      label.focus();label.blur()
+      if(document.activeElement!==document.body)throw Error('focus is still inside the map')
+    })
+    await page.keyboard.press('m')
+    await page.waitForFunction(()=>!map.active,null,{timeout:8000})
+  })
+  await open(page)
   await check('mouse: from open ground',async()=>{await centre(page);await moved(page,()=>drag(300,300))})
   await check('mouse: from a place label',async()=>{
     const [x,y]=await centre(page)

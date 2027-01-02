@@ -9,13 +9,16 @@ import {courses,races,time} from './race.ts'
 import {Progress,before,starsOf,storageKey} from './progress.ts'
 import {gameHud} from './hud.ts'
 import {style} from './style.ts'
+import {shiftSteps} from './shiftSteps.ts'
 import {shelves,shopping,shopStyle} from './shop.ts'
 import {esc,money} from './text.ts'
 import {left,rememberEarned} from '../pastimes/wallet.ts'
 import {teleported} from './drive.ts'
 import type {Game,Kind,Mission,Result,Run,Stage} from './types.ts'
 
-export type Job=Mission|{id:'taxi'|'turbo';kind:'taxi';level:0;title:string}|{id:'five-a-side'|'five-online'|`${ModeId}-online`;kind:'match';level:0;title:string}
+export type Job=Mission|{id:'taxi'|'turbo';kind:'taxi';level:0;title:string}|{id:'five-a-side'|'five-online'|`${ModeId}-online`;kind:'match';level:0;title:string}|{id:'shift-free';kind:'free';level:0;title:string}
+// An open-ended shift: its best takings lie with the stars of the tasks, where the wallet counts them.
+const freeShift={id:'shift-free',kind:'free',level:0,title:tr('Вільна зміна')} as const satisfies Job
 const turbo:Job={id:'turbo',kind:'taxi',level:0,title:tr('Турбо Таксі')}
 const taxi:Job={id:'taxi',kind:'taxi',level:0,title:tr('Таксі')}
 
@@ -25,6 +28,8 @@ const load:{[k in Kind]:()=>Promise<{game:Game}>}={
   crane:()=>import('./craneRun.ts'),kiosk:()=>import('./kioskRun.ts'),chase:()=>import('./chaseRun.ts'),
   shift:()=>import('./shiftRun.ts'),search:()=>import('./searchRun.ts')
 }
+// This task opens the free shift.
+const opener='shift-1'
 const cup={season:tr('Міські перегони'),title:tr('Кубок Запоріжжя'),lead:tr('Дві траси, три суперники. Фінішуйте на подіумі, щоб відкрити фінал.'),done:tr('Кубок ваш! Побийте власні рекорди на кожній трасі.')}
 const stars=(n:number)=>'<span class="stars" role="img" aria-label="'+n+' '+tr('з 3 зірок')+'">'+'★'.repeat(n)+'<i>'+'★'.repeat(3-n)+'</i></span>'
 
@@ -40,9 +45,10 @@ function outline(level:number){
 
 const rings='<svg class="track" aria-hidden="true" viewBox="0 0 48 48"><path d="M38 24a14 14 0 1 1-6-11.500M33 27a10 10 0 1 1-3-10.500"/></svg>'
 
-export function createDesk(stage:Stage,create?:()=>void){
+export function createDesk(stage:Stage,create?:(route?:string)=>void){
   const progress=new Progress(missions,()=>playerStore)
   const racing=new Progress(races,()=>playerStore,'zp-racing')
+  const shiftBest=()=>progress.best(freeShift.id)?.pay??0
   const series=(m:Mission)=>m.kind==='race'?racing:progress
   if(typeof window!=='undefined')window.addEventListener('zp-progress-restored',()=>{progress.reload();racing.reload()})
   const sheet=document.createElement('style')
@@ -78,14 +84,17 @@ export function createDesk(stage:Stage,create?:()=>void){
     const sum=tasks.reduce((s,m)=>s+m.pay,0)
     const city=!who&&!circuit?stage.rally?.():undefined,matches=!who&&!circuit?stage.modes?.()??[]:[]
     const places=!who&&!circuit?firstPlacesEntry():undefined
+    const van=!circuit&&(!who||who===missions.find(m=>m.id===opener)!.who)&&progress.stars(opener)>0
+    if(van)shiftSteps.shown()
     const shown=who?tasks.filter(m=>m.who===who):tasks
     const next=who?shown.find(m=>!book.stars(m.id)&&book.unlocked(m.id)):book.next
     page({eyebrow:story.season,title:who??story.title,lead:who?undefined:book.complete?story.done:story.lead,back:circuit?()=>list():()=>dlg.close(),focus:!who&&!circuit?'.lapStart:not(.firstPlaces)':next?'.next':'li button',
       foot:circuit?[[tr('До завдань'),()=>list()]]:who?[[tr('Усі завдання'),()=>list()]]:[[tr('Цікаві місця'),()=>{dlg.close();stage.finds()}]],
-      body:(places?'<button class="lapStart firstPlaces">'+icon('homeScreen')+'<span><b>'+places.title+'</b><small>'+places.note+'</small></span>›</button>':'')+(create&&!who&&!circuit?'<button class="cup workshopOpen"><b>'+tr('Ігри спільноти')+'</b><span>'+tr('Перегони й погоні · Грати або створити')+'　›</span></button>':'')+
+      body:(places?'<button class="lapStart firstPlaces">'+icon('homeScreen')+'<span><b>'+places.title+'</b><small>'+places.note+'</small></span>›</button>':'')+(create&&!who&&!circuit?'<div class="cup workshop"><b>'+tr('Ігри спільноти')+'</b><button class="workshopOpen">'+tr('Грати')+'</button><button class="workshopMake">+ '+tr('Створити гру')+'</button></div>':'')+
         (!who?'<button class="lapStart">'+outline(1)+'<span><b>'+tr('Коло на час')+'</b><small>'+tr('Квартал Миру · 790 м · особистий рекорд')+'</small></span>'+(stage.touch?'›':'<kbd>Shift + J</kbd>')+'</button>':'')+
         (!who&&!circuit?'<button class="lapStart meetStart">'+rings+'<span><b>'+tr('Ніч на Райдузі')+'</b><small>'+tr('Каскад «Райдуга» · дрифт')+'</small></span>›</button>':'')+
         (!who&&!circuit?'<div class="cabList"><button class="taxiStart"><b>'+tr('Таксі')+'</b><span>'+tr('3 поїздки · чайові　›')+'</span></button><button class="turboStart"><b>'+tr('Турбо Таксі')+'</b><span>'+tr('90 с · серії ×5　›')+'</span></button></div>'+matches.map(m=>'<button class="cup matchStart"><b>'+m.title+'</b><span>'+m.note+'</span></button>').join('')+(city?'<button class="cup rallyStart"><b>'+city.title+'</b><span>'+city.note+'</span></button>':'')+'<button class="cup circuit"><b>'+tr('Кубок Запоріжжя')+'</b><span>'+tr('Перегони ·')+' '+racing.total+' / 9 ★　›</span></button>':'')+
+        (van?'<button class="cup freeStart"><b>'+freeShift.title+'</b><span>'+(shiftBest()?tr('Найкраща зміна · ')+money(shiftBest()):tr('Маршрутка №93 без кінця'))+'　›</span></button>':'')+
         '<div class="jar"><b>'+money(book.money)+'</b><i style="--fill:'+Math.round(book.money/sum*100)+'%"></i><small>'+tr('з')+' '+money(sum)+' · '+book.total+tr(' з ')+tasks.length*3+' ★</small></div>'+
         (book.saved?'':'<p class="help">'+tr('Браузер не зберігає дані цієї сторінки. Успіхи зникнуть, коли її закриєте.')+'</p>')+
         (!who&&!circuit?'<button class="lapStart shopOpen"><span><b>'+tr('Крамниця')+'</b><small>'+tr('Колеса, вудка · у гаманці ')+money(left())+'</small></span></button>':'')+
@@ -103,7 +112,9 @@ export function createDesk(stage:Stage,create?:()=>void){
     if(workshop&&create){
       telemetry?.used('gold','shown')
       telemetry?.used('gold','menu')
-      workshop.onclick=()=>{dlg.close();create()}
+      workshop.onclick=()=>{dlg.close();create('demo')}
+      const make=dlg.querySelector<HTMLButtonElement>('.workshopMake')!
+      make.onclick=()=>{telemetry?.used('gold','menu-create');dlg.close();create('new')}
     }
     const stall=dlg.querySelector<HTMLButtonElement>('.shopOpen')
     if(stall)stall.onclick=()=>shop()
@@ -117,6 +128,8 @@ export function createDesk(stage:Stage,create?:()=>void){
     if(fast)fast.onclick=()=>void taxiBrief(fast,turbo)
     const banner=dlg.querySelector<HTMLButtonElement>('.circuit')
     if(banner)banner.onclick=()=>list(undefined,true)
+    const wheel=dlg.querySelector<HTMLButtonElement>('.freeStart')
+    if(wheel)wheel.onclick=()=>void freeBrief()
     const call=dlg.querySelector<HTMLButtonElement>('.rallyStart')
     if(call)call.onclick=()=>{dlg.close();city!.use()}
     dlg.querySelectorAll<HTMLButtonElement>('.matchStart').forEach((b,i)=>{b.onclick=()=>{dlg.close();matches[i].use()}})
@@ -151,6 +164,15 @@ export function createDesk(stage:Stage,create?:()=>void){
         body:rules(game.goals(0))+'<p class="help">'+esc(game.help(stage.touch,0))+'</p>',
         foot:[[tr('Почати зміну'),()=>start(job,game)],[tr('До списку'),menuFor(job)]]})
     }catch(error){telemetry?.fault('games',error);stage.toast(tr('Не вдалося завантажити гру. Перевірте з’єднання'))}
+  }
+  async function freeBrief(){
+    let game:Game
+    try{({game}=await import('./freeShiftRun.ts'))}catch(error){telemetry?.fault('games',error);stage.toast(tr('Не вдалося завантажити гру. Перевірте з’єднання'));return}// Offline before the first visit. The list stays open.
+    if(!dlg.open)return
+    page({eyebrow:tr('Площа Запорізька ⇄ Сталеварів'),title:freeShift.title,back:menuFor(freeShift),
+      lead:shiftBest()?tr('Найкраща зміна · ')+money(shiftBest()):tr('Туди й назад по проспекту, доки не набридне вам або пасажирам'),
+      body:rules(game.goals(0))+'<p class="help">'+esc(game.help(stage.touch,0))+'</p>',
+      foot:[[tr('Почати зміну'),()=>start(freeShift,game)],[tr('До списку'),menuFor(freeShift)]]})
   }
   // `from` says where the player found the game: the list, the roadside or a link.
   async function trialStart(from='menu'){
@@ -211,11 +233,12 @@ export function createDesk(stage:Stage,create?:()=>void){
       // Goals and rivals were set against the older, grippier car.
       stage.player.natural=false
       const play=game.create(stage,m.level)
-      run={mission:m,game,play,hud:gameHud(stage.root,play,game.help(stage.touch,m.level),stage.touch,pause,play.restart?restart:undefined)}
+      run={mission:m,game,play,hud:gameHud(stage.root,play,game.help(stage.touch,m.level),stage.touch,pause,play.restart?restart:undefined,play.end?endShift:undefined)}
       document.body.classList.add('gaming');document.body.classList.toggle('operating',play.captures)
       stage.operate(play.captures)
       ;({x,z}=stage.player)
       report(m.id,'start')
+      if(m.kind==='free')shiftSteps.start()
     }finally{starting=false}
     dlg.close()
     // Until the next frame the focus stays on the closed dialog's button,
@@ -231,26 +254,44 @@ export function createDesk(stage:Stage,create?:()=>void){
     document.body.classList.remove('gaming','operating')
     stage.operate(false)
   }
+  function endShift(){
+    if(!run?.play.end)return
+    const {mission,game,play}=run,result=play.end!()
+    stop();finish(mission,game,result)
+  }
   function pause(){
     if(!run)return
     const {mission:m,game}=run
     run.hud.release()
     if(run.play.restart||run.play.again)return trialPage()
-    page({eyebrow:m.kind==='taxi'?tr('Зміна на паузі'):m.kind==='race'?cup.title:campaign.title,title:m.title,back:()=>dlg.close(),body:rules(game.goals(m.level))+'<p class="help">'+esc(game.help(stage.touch,m.level))+'</p>',
-      foot:[[tr('Продовжити'),()=>dlg.close()],[tr('Почати знову'),()=>start(m,game)],[tr('Завершити'),()=>{report(m.id,'quit');stop();menuFor(m)()}]]})
+    page({eyebrow:m.kind==='taxi'||m.kind==='free'?tr('Зміна на паузі'):m.kind==='race'?cup.title:campaign.title,title:m.title,back:()=>dlg.close(),body:rules(game.goals(m.level))+'<p class="help">'+esc(game.help(stage.touch,m.level))+'</p>',
+      foot:run.play.end?[[tr('Продовжити'),()=>dlg.close()],[tr('Завершити зміну'),endShift]]:[[tr('Продовжити'),()=>dlg.close()],[tr('Почати знову'),()=>start(m,game)],[tr('Завершити'),()=>{report(m.id,'quit');stop();menuFor(m)()}]]})
   }
   const payoutToast=()=>stage.toast('+₴'+paid+' · '+tr('У гаманці')+' '+money(left()))
+  const remember=(book:Progress)=>book===racing?rememberEarned('zp-racing',book.money):rememberEarned(storageKey,book.money+shiftBest())
+  // A repeated shift pays what it made above the best one, like every other task.
+  function bank(takings:number):[string,string][]{
+    const before=shiftBest(),{added,best}=progress.bank(freeShift.id,takings)
+    if(!progress.saved)remember(progress)
+    paid=added
+    return [[takings>before?tr('Новий рекорд'):tr('Найкраща зміна'),money(best)],[tr('Заробіток'),added?'+₴'+added:takings?tr('Уже отримано'):money(0)],[tr('У гаманці'),money(left())]]
+  }
   function finish(m:Job,game:Game,result:Result){
-    if(m.kind==='taxi'||m.kind==='match'){
-      report(m.id,'done')
-      page({eyebrow:m.title,title:tr('Зміну завершено'),back:menuFor(m),
+    if(m.kind==='taxi'||m.kind==='match'||m.kind==='free'){
+      if(m.kind!=='free')report(m.id,'done')
+      else{
+        report(m.id,({finish:'done',walkout:'failed',quit:'quit'} as const)[shiftSteps.end(result)])
+        result.rows.push(...bank(result.takings??0))
+        if(paid)payoutToast()
+      }
+      page({eyebrow:m.title,title:result.walkout?tr('Пасажири вийшли'):tr('Зміну завершено'),back:menuFor(m),
         body:'<dl class="sum">'+result.rows.map(([a,b])=>'<div><dt>'+esc(a)+'</dt><dd>'+esc(b)+'</dd></div>').join('')+'</dl>',
         foot:[[tr('Нова зміна'),()=>start(m,game)],[tr('До списку'),menuFor(m)],[tr('Вільна їзда'),()=>dlg.close()]]})
       return
     }
     const book=series(m),best=book.best(m.id)?.seconds
     const wasDone=book.complete,n=starsOf(result),gain=book.record(m,result),next=book.after(m.id)
-    if(!book.saved)rememberEarned(book===racing?'zp-racing':storageKey,book.money)
+    if(!book.saved)remember(book)
     const balance=left()
     if(gain.added>0){
       paid=gain.added
@@ -258,6 +299,7 @@ export function createDesk(stage:Stage,create?:()=>void){
     }
     if(result.seconds)result.rows.push([!best||result.seconds<best?tr('Новий рекорд'):tr('Рекорд'),time(book.best(m.id)!.seconds!)])
     report(m.id,n?'done':'failed',n)
+    if(n&&m.id===opener)shiftSteps.shown()
     const again:[string,()=>void]=[tr('Ще раз'),()=>start(m,game)],lists:[string,()=>void]=[tr('До списку'),menuFor(m)]
     const finale=book.complete&&!wasDone
     const summary:[string,string][]=[...result.rows,...n?[
@@ -268,7 +310,7 @@ export function createDesk(stage:Stage,create?:()=>void){
       body:'<div class="big stars" role="img" aria-label="'+n+' '+tr('з 3 зірок')+'">'+[0,1,2].map(i=>i<n?'<span class="on" style="--i:'+i+'">★</span>':'<i>★</i>').join('')+'</div>'+
         '<div class="talk"><span class="who">'+esc(m.who)+'</span><p>'+esc(n?m.win:m.lose)+'</p>'+(finale?'<p>'+esc(book===racing?cup.done:campaign.done)+'</p>':'')+'</div>'+rules(game.goals(m.level),result.met)+
         '<dl class="sum">'+summary.map(([a,b])=>'<div><dt>'+esc(a)+'</dt><dd>'+esc(b)+'</dd></div>').join('')+'</dl>',
-      foot:n&&next?[[tr('Далі'),()=>void brief(next)],again,lists]:n?[lists,again]:[again,lists]})
+      foot:n&&m.id===opener?[[freeShift.title,()=>void freeBrief()],...next?[[tr('Далі'),()=>void brief(next)] as [string,()=>void]]:[],again,lists]:n&&next?[[tr('Далі'),()=>void brief(next)],again,lists]:n?[lists,again]:[again,lists]})
   }
   // Escape, pad B and the back gesture step out one page at a time.
   dlg.oncancel=e=>{e.preventDefault();back()}
@@ -316,8 +358,12 @@ export function createDesk(stage:Stage,create?:()=>void){
       // A jump from the map or the address search is a way out of the job.
       if(teleported(x,z,p.x,p.z)){
         report(mission.id,'interrupted')
+        // An open-ended shift is paid up to here.
+        const made=play.end?.()
         stop();stage.restoreWeather()
-        stage.toast(tr('Завдання перервано'))
+        if(made){shiftSteps.end(made,true);if(made.takings)bank(made.takings)}
+        if(paid)payoutToast();else stage.toast(tr('Завдання перервано'))
+        paid=0
         return
       }
       x=p.x;z=p.z

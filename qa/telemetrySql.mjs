@@ -566,14 +566,14 @@ GROUP BY kickoff, came, stand, flag, whistle, device
 ORDER BY kickoff DESC
 LIMIT 5000`},
   raceCreator:{about:'Community race visitors by action. Each column counts distinct players in the selected window.',sql:hours=>`SELECT
-${['link','blank','remix','place','rules','review','test','publish-tap','publish','duplicate','detail','play','finish','rate'].map(k=>{
+${['link','blank','remix','place','rules','settings','review','test','publish-tap','publish','duplicate','detail','play','finish','rate'].map(k=>{
     const seen=`position(' race-maker:${k} ' IN ${use('used')})>0`
     return `  count(DISTINCT if(${seen},${use('distinct_id')},''))-max(if(${seen},0,1)) AS ${k.replace('-','_')}_visitors`
   }).join(',\n')},
   SUM(if(position(' gold-error:' IN ${use('used')})>0,${rows},0)) AS shared_catalog_errors
 ${from(hours,['zp_use'])}`},
   creator:{about:'Cops vs Robbers visitors by action. Each column counts distinct players in the selected window.',sql:hours=>`SELECT
-${['shown','map','map-play','post','post-create','street','street-play','street-games','menu','open','demo','browse','edit','blank','bases','place','gold','rules','review','publish-tap','duplicate','remix','test','won-cops','won-robbers','publish','share','link','detail','community','played','like','dislike','official','blocked'].map(k=>{
+${['shown','map','map-play','post','post-create','street','street-play','street-games','menu','menu-create','map-create','open','demo','browse','edit','blank','bases','place','gold','rules','settings','review','publish-tap','duplicate','remix','test','won-cops','won-robbers','publish','share','link','detail','community','played','like','dislike','official','blocked'].map(k=>{
     const seen=`position(' gold:${k} ' IN ${use('used')})>0`
     return `  count(DISTINCT if(${seen},${use('distinct_id')},''))-max(if(${seen},0,1)) AS ${k.replace('-','_')}_visitors`
   }).join(',\n')},
@@ -611,16 +611,16 @@ GROUP BY mode, step, detail
 ORDER BY mode, events DESC
 LIMIT 100`},
   lobbyexit:{about:'pages hidden or closed before the city was ready, by the lobby step they were on: whether Start was pressed, whether the city was ready, and whether the lobby went in by itself',
-  sql:hours=>`SELECT device, build, if(step_at_exit='', '-', step_at_exit) AS lobby_step,
+  sql:hours=>`SELECT device, build, if(who='', '-', who) AS lobby_who, if(step_at_exit='', '-', step_at_exit) AS lobby_step,
   sum(w) AS left_loading, sum(if(step_at_exit!='',w,0)) AS left_in_lobby,
   sum(if(went_go='1',w,0)) AS pressed_go, sum(if(went_auto='1',w,0)) AS auto_entered,
   sum(if(was_ready='1',w,0)) AS city_ready, sum(if(step_at_exit NOT IN ('','wait') AND was_ready='1',w,0)) AS ready_but_still_choosing
 FROM (SELECT ${open('run')} AS run, ${open('device')} AS device, ${open('build')} AS build, max(${rows}) AS w,
   argMax(${slot('zp_leave','lobby_step')}, timestamp) AS step_at_exit,
-  argMax(${slot('zp_leave','lobby_go')}, timestamp) AS went_go, argMax(${slot('zp_leave','lobby_ready')}, timestamp) AS was_ready, argMax(${slot('zp_leave','lobby_auto')}, timestamp) AS went_auto
+  argMax(${slot('zp_leave','lobby_go')}, timestamp) AS went_go, argMax(${slot('zp_leave','lobby_ready')}, timestamp) AS was_ready, argMax(${slot('zp_leave','lobby_auto')}, timestamp) AS went_auto, argMax(${slot('zp_leave','lobby_who')}, timestamp) AS who
 ${from(hours,['zp_leave'])}
 GROUP BY run, device, build)
-GROUP BY device, build, lobby_step
+GROUP BY device, build, lobby_who, lobby_step
 ORDER BY left_loading DESC
 LIMIT 100`},
   volume:{about:'points written per event, to compare with the plan limits',sql:hours=>`SELECT index1 AS event, SUM(${rows}) AS points

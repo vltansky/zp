@@ -1,0 +1,6 @@
+/* The departures of the railway station: one button per town. */
+#trains{position:absolute;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 84px));translate:-50% 0;display:grid;grid-template-columns:1fr auto;gap:4px;width:min(300px,calc(100vw - 32px));max-height:calc(100dvh - 180px);overflow:auto;padding:8px;border:1px solid var(--line);border-radius:16px;background:var(--panel);box-shadow:0 2px 12px #0005;pointer-events:auto}
+#trains>b{align-self:center;padding-left:10px;font-weight:660}
+#trains .x{gap:5px;padding:0 8px;border-radius:10px}
+#trains .ride{grid-column:1/-1;justify-content:space-between;padding:0 10px;border-radius:10px;font-weight:600}
+.touchUi #trains .x{min-width:44px}

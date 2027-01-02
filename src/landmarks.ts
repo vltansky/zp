@@ -63,6 +63,7 @@ import plaster from '../assets/plaster_wall_diffuse.png'
 import pavement from '../assets/pavement_diffuse.png'
 import {uploadOnce} from './uploadOnce.ts'
 import {still} from './still.ts'
+import {scenes,ownsFountain} from './places/towns/scene.ts'
 import {markCullBox} from './sceneCull.ts'
 
 const tau=Math.PI*2,bit=new T.BoxGeometry(),rod=new T.CylinderGeometry(.5,.5,1,12)
@@ -587,10 +588,11 @@ export function landmarks(w:World){
     if(!points.length)return
     work.push({bounds:landmarkBounds(points,margin),load})
   }
-  const clockPoint=w.city.items.find(i=>i.type==='clock')?.p
+  const clockPoint=!w.city.town&&w.city.items.find(i=>i.type==='clock')?.p
   if(clockPoint)stamp('boulevard-clock',[clockPoint,...boulevardLights(clockPoint),...promenadeBeds],12,s=>clock(w,s))
   const glory=gloryBeds(w.city)
   stamp('glory-beds',glory.map(({x,z})=>[x,z]),Math.max(0,...glory.map(({length})=>length*.5))+10,s=>plantGlory(w,s,glory))
+  for(const scene of scenes)stamp(scene.name,scene.points,scene.margin,(s,out)=>scene.draw(w,s,out))
   monumentSites(w,()=>new Site(),add)
   genericMonumentSites(w,()=>new Site(),add)
   const helicopters=w.city.items.filter(i=>i.type==='monument'&&i.name==='Мі-2').map(i=>i.p)
@@ -603,7 +605,7 @@ export function landmarks(w:World){
 
   const pools=w.city.areas.filter(a=>basinKind(a))
   add('boulevard-pools',pools.flatMap(a=>a.p),7,out=>boulevardPools(w,out,pools))
-  for(const item of w.city.items)if(item.type==='fountain'&&parkFountain(...item.p)!=='cascade'){
+  for(const item of w.city.items)if(item.type==='fountain'&&parkFountain(...item.p)!=='cascade'&&!ownsFountain(item.p)){
     add('fountain-'+item.p.join(','),[item.p,...(mappedPool(item)??[])],64,out=>fountain(w,out,group,item))
   }
   stamp('union-garden',[gardenCenter,...gardenArcs.flat()],10,s=>unionGarden(s,w,plant))

@@ -2,6 +2,7 @@ import {tr} from './i18n.ts'
 // Player change requests: pure logic shared by the panel and its tests.
 import {wixClient,type Reply} from './wixRequests.ts'
 import type {Shot} from './screenshot.ts'
+import {town,townGeo,townName} from './towns.ts'
 export const maxText=2000
 export type InputMethod='text'|'voice'|'mixed'
 export type Spot={x:number,z:number,lat:number,lng:number,heading:number,mode:'foot'|'car',vehicleModel?:string,street?:string,district?:string}
@@ -18,7 +19,8 @@ const round=(n:number,digits:number)=>Math.round(n*10**digits)/10**digits
 
 // Inverse of data/prepare.py: x=(lon-35.11)*74800, z=(47.85-lat)*111180.
 export function geo(x:number,z:number){
-  return {lat:round(47.85-z/111180,6),lng:round(35.11+x/74800,6)}
+  const away=townGeo(x,z)
+  return away?{lat:round(away.lat,6),lng:round(away.lng,6)}:{lat:round(47.85-z/111180,6),lng:round(35.11+x/74800,6)}
 }
 
 // Player yaw is a clockwise bearing from north in radians.
@@ -29,7 +31,7 @@ export function spot(p:{x:number,z:number,yaw:number,drive:boolean,trip?:{tram?:
 }
 
 export function placeLine(s:Spot){
-  const where=[s.street,s.district].filter(Boolean).join(' · ')||tr('Запоріжжя')
+  const where=[s.street,s.district].filter(Boolean).join(' · ')||townName(town)
   const mode=s.mode==='car'?tr('авто')+(s.vehicleModel?' '+s.vehicleModel:''):s.vehicleModel?s.vehicleModel:tr('пішки')
   return where+' · '+mode+' · x '+Math.round(s.x)+', z '+Math.round(s.z)+' · '+s.lat.toFixed(5)+', '+s.lng.toFixed(5)
 }

@@ -18,3 +18,14 @@ export const inAppBrowser=(agent:string)=>/Instagram|Telegram|FBAN|FBAV|FB_IAB|T
  * 1.1 (desktop/login.mjs). The iPhone app does not: Apple wants its own sign-in beside it.
  * Without one, progress stays on the device, as for any guest. */
 export const withoutAccounts=()=>insideIosApp()||/ZaporizhzhiaDesktop\/1\.0\./.test(globalThis.navigator?.userAgent??'')
+
+const appKey='zp-android-app'
+/** The Android app opens this page in Chrome and names itself as the referrer of its first page.
+ * The tab remembers it, because sign-in comes back with another referrer. */
+export function insideAndroidApp(){
+  const opened=/^android-app:\/\/com\.vltansky\.zp(\/|$)/.test(document.referrer??'')
+  try{
+    if(opened)sessionStorage.setItem(appKey,'1')
+    return opened||sessionStorage.getItem(appKey)==='1'
+  }catch{return opened}
+}

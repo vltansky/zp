@@ -1,3 +1,6 @@
+import {markOldTown} from './oldTown.ts'
+import {markTradeHalls} from './tradeHall.ts'
+import {markSilicateBrick} from './silicateBrick.ts'
 import {withTitan} from './places/scenery/titan.ts'
 import {peremohyGrade} from './places/terrain/peremohyApron.ts'
 import {victoryBanks,withVictoryStream} from './places/terrain/victoryStream.ts'
@@ -177,6 +180,8 @@ import type {Interior} from './places/place.ts'
 import {entrances} from './entrances.ts'
 import {planCampuses,publishCampus,institutions,bespoke,type CampusPlan,type Institution} from './institutionPlan.ts'
 import {profiles} from './profiles.ts'
+import {scenes} from './places/towns/scene.ts'
+import {withTownSquares} from './places/towns/squares.ts'
 import type {Area,Building,City,Elevation,Item,Point,Road} from './types.ts'
 import {size,key} from './grid.ts'
 export {size,key}
@@ -313,6 +318,7 @@ export class World {
     return {world,wired,rail:world.railApproaches,...capture}
   }
   static *prepare(city:City,changes?:SurveyIndex['tracks'],surveyOnly=false){
+    if(city.town)return yield* World.prepareTown(city,surveyOnly)
     yield* expandEnvelopes(city)
     city=withoutWires(withLine8(city))
     const index=city.surveyIndex
@@ -426,6 +432,27 @@ export class World {
     yield
     const campus=yield* planCampuses(city,id=>bespoke.has(id)||profiles.has(id)||ways.has(id),surveyOnly)
     return {city,buildings,forecourts,campus}
+  }
+  // Another town takes the general rules only. Every correction in prepare()
+  // belongs to one address in Запоріжжя, and some add objects unconditionally.
+  private static *prepareTown(city:City,surveyOnly:boolean){
+    yield* expandEnvelopes(city)
+    city=withIslandBanks(withLanes(withFuelRoofs(withoutWires(city))))
+    const buildings=resolvedOutlines(city.buildings)
+    yield
+    const roads=yield* spreadTracks(city.roads,shelterOutlines(city.details))
+    roundArterials(roads,city)
+    // Towns have no lamp survey. A wide two-way street was lit from both kerbs.
+    for(const [i,r] of roads.entries())if(r.w>=8&&!r.oneway&&isDrive(r)&&r.type!=='service')roads[i]={...r,bothLit:true}
+    city=withTownSquares({...city,buildings,roads})
+    const ways=new Set(city.places.map(p=>p.way))
+    const exempt=(id:number)=>bespoke.has(id)||profiles.has(id)||ways.has(id)
+    markOldTown(city,buildings,exempt)
+    markTradeHalls(city,buildings,exempt)
+    markSilicateBrick(buildings)
+    yield
+    const campus=yield* planCampuses(city,exempt,surveyOnly)
+    return {city,buildings,forecourts:[] as ReturnType<typeof avenueForecourts>,campus}
   }
   // The audit needs the same campus decisions and tenant matches as play.
   // Keep the partial spatial index private: it has no terrain or collision plan.
@@ -545,6 +572,8 @@ export class World {
     }
     yield
     for(const forecourt of forecourts)indexDetail(forecourt.detail)
+    // Collision only: the scene draws itself, so these never become kiosks.
+    for(const scene of scenes)for(const d of scene.solids??[])visit(d.p,c=>c.solids.push(d),Math.hypot(d.size!.width,d.size!.depth)/2+4)
     for(const item of city.details??[])for(const d of spans(item))indexDetail(d)
     for(const item of this.campus.fences)for(const d of spans(item))indexDetail(d)
     for(let ai=0;ai<city.areas.length;ai++){
