@@ -82,15 +82,15 @@ export function fillAtmosphereLut(data:Uint8Array,hour:number,weather:string){
       b=b+(zenB-b)*skyMix
 
       // Cooler blue-slate aerial haze looking away from the sun for foreground-to-skyline separation.
-      const coolStrength=clear*(day*.55+dusk*.45)*antiSolar*(.45+.55*midBand)
-      r*=1-.20*coolStrength
-      g*=1-.04*coolStrength
-      b*=1+.24*coolStrength
+      const coolStrength=clear*(day*.62+dusk*.50)*antiSolar*(.45+.55*midBand)
+      r*=1-.25*coolStrength
+      g*=1-.05*coolStrength
+      b*=1+.30*coolStrength
       if(dusk>0&&antiSolar>0){
-        const shadowMix=.22*dusk*antiSolar*horizBand
-        r=r+(.24-r)*shadowMix
-        g=g+(.34-g)*shadowMix
-        b=b+(.58-b)*shadowMix
+        const shadowMix=.26*dusk*antiSolar*horizBand
+        r=r+(.22-r)*shadowMix
+        g=g+(.33-g)*shadowMix
+        b=b+(.60-b)*shadowMix
       }
 
       // Warmer golden/amber forward-scattered haze looking toward the sun.
@@ -98,14 +98,14 @@ export function fillAtmosphereLut(data:Uint8Array,hour:number,weather:string){
         const toward2=toward*toward
         const toward3=toward2*toward
         // Gentle daylight Mie forward scatter (preserves calibrated noon exposure).
-        const mieDay=day*(.07*toward+.15*toward3)*(.45+.55*horizBand)
+        const mieDay=day*(.085*toward+.19*toward3)*(.45+.55*horizBand)
         r+=sunR*mieDay
-        g+=sunG*mieDay*.94
-        b+=sunB*mieDay*.74
+        g+=sunG*mieDay*.93
+        b+=sunB*mieDay*.70
 
         // Rich golden/amber low-sun, sunrise and sunset horizon glow.
         if(glow>0||lowSun>0){
-          const warmLow=(glow*.92+lowSun*.35)*(.20+.95*Math.pow(toward,2.4))*horizBand
+          const warmLow=(glow*1.04+lowSun*.42)*(.22+1.02*Math.pow(toward,2.3))*horizBand
           r+=goldR*warmLow
           g+=goldG*warmLow
           b+=goldB*warmLow
@@ -113,10 +113,10 @@ export function fillAtmosphereLut(data:Uint8Array,hour:number,weather:string){
 
         // Richer sunset/dusk upper-horizon gradient: rose-apricot toward sun, lilac-blue away.
         if(dusk>0){
-          const rose=dusk*(.25+.75*toward)*beltBand*.36
-          r+=.95*rose
-          g+=.44*rose
-          b+=.38*rose
+          const rose=dusk*(.25+.75*toward)*beltBand*.42
+          r+=.96*rose
+          g+=.42*rose
+          b+=.36*rose
         }
         if(twilight>0){
           const lilac=twilight*(1-toward)*beltBand*.22

@@ -31,8 +31,8 @@ const displayLook=`
   float daylight=1.-night;
   vec3 graded=mix(vec3(tone),gl_FragColor.rgb,1.-.12*smoothstep(.45,1.,tone));
   graded*=mix(vec3(1.),vec3(.97,1.,1.05),cloudLight*smoothstep(.04,.5,tone));
-  graded=mix(graded,graded*graded*(3.-2.*graded),.15*daylight);
-  gl_FragColor.rgb=graded*mix(1.01,1.085,daylight);
+  graded=mix(graded,graded*graded*(3.-2.*graded),mix(.10,.20,daylight));
+  gl_FragColor.rgb=graded*mix(1.01,1.11,daylight);
   #include <colorspace_fragment>
   // Triangular IGN dither (±0.5/255 in display-sRGB) breaks 8-bit sky and fog banding.
   float ditherU=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*2.-1.;
@@ -314,11 +314,11 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))continue;
         vec3 ray=linearPoint(uv)-p;
         float l=length(ray);
-        float block=max(0.,dot(ray,nor)/max(.001,l)-.135)*(1.-smoothstep(.04,.88,l));
+        float block=max(0.,dot(ray,nor)/max(.001,l)-.12)*(1.-smoothstep(.04,1.35,l));
         ao+=block;
         if(block>most){most=block;nearest=uv;}
       }
-      float closed=min(.48,ao*(.115*14./steps))*fall;
+      float closed=min(.62,ao*(.148*14./steps))*fall;
       float open=1.-closed;
       if(cloudShade>0.)open*=1.-cloudCover(p,nor)*fall;
       if(closed<=0.)return vec4(0.,0.,0.,open);
@@ -408,7 +408,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     vec3 bloom(){
       // The halo adds light, so the day factor is lower than the glow alone
       // would need. An evenly bright wall keeps the calibrated April level.
-      return texture2D(bloomMap,st).rgb*mix(.0256,.076,night);
+      return texture2D(bloomMap,st).rgb*mix(.034,.098,night);
     }
     // Sample the precomputed 256x64 directional atmosphere LUT (azimuth relative
     // to sun x elevation). Replaces per-pixel Rayleigh/Mie/horizon math with 1 tap.
@@ -489,9 +489,9 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         // The probe still sees the clear panorama. Clouds have no blue to mirror.
         street=mix(street,vec3(dot(street,vec3(.2126,.7152,.0722))),cloudLight*clamp(2.*(street.b-street.r)/max(street.b,.001),0.,1.));
         float edge=1.-clamp(dot(-normalize(p),normal),0.,1.);
-        float fresnel=mix(.035+.052*smoothFilm,1.,pow(edge,5.));
-        float coverage=gloss*(1.-smoothstep(35.,75.,-p.z));
-        color=mix(color,street,fresnel*coverage);
+        float fresnel=mix(.055+.088*smoothFilm,1.,pow(edge,4.3));
+        float coverage=gloss*mix(1.,1.42,night)*(1.-smoothstep(45.,92.,-p.z));
+        color=mix(color,street,min(1.,fresnel*coverage));
       }
       // A town at night has no black ground: haze returns a little of its light.
       // Only the deepest tones rise, so pools, lamps and windows keep contrast.
@@ -515,10 +515,11 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         float extinction=.026+min(.024,airDensity*6.);
         float air=depth>.9999998?.3:.08+.92*(1.-exp(-extinction*distanceInAir));
         float shaft=shafts();
-        color+=sunTint*(shaft*shaft)*sunRays*air;
+        color+=sunTint*(shaft*shaft)*sunRays*air*1.45;
       }
+      color=mix(vec3(dot(color,vec3(.2126,.7152,.0722))),color,mix(1.06,.97,night));
       vec2 offset=st-.5;
-      color*=1.045-.44*dot(offset,offset);
+      color*=1.045-.40*dot(offset,offset);
       if(useHistory) {gl_FragColor=${current?'vec4(color,1.)':'accumulateHDR(color,p,depth,pixel.a,lo,hi)'};return;}
       gl_FragColor=vec4(color,1.);
       ${adapt}
@@ -536,7 +537,18 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     ${reprojection}
     ${shutter}
     void main(){
-      gl_FragColor=vec4(${current?'texture2D(resolved,st).rgb':'expose(point(st),texture2D(depthMap,st).r)'},1.);
+      ${current?`
+      vec3 casC=texture2D(resolved,st).rgb;
+      vec2 casDx=vec2(max(abs(dFdx(st.x)),1e-5),0.);
+      vec2 casDy=vec2(0.,max(abs(dFdy(st.y)),1e-5));
+      vec3 casN=texture2D(resolved,st+casDy).rgb;
+      vec3 casS=texture2D(resolved,st-casDy).rgb;
+      vec3 casE=texture2D(resolved,st+casDx).rgb;
+      vec3 casW=texture2D(resolved,st-casDx).rgb;
+      vec3 casMin=min(casC,min(min(casN,casS),min(casE,casW)));
+      vec3 casMax=max(casC,max(max(casN,casS),max(casE,casW)));
+      vec3 casAvg=(casN+casS+casE+casW)*.25;
+      gl_FragColor=vec4(clamp(casC+(casC-casAvg)*.52,casMin,casMax),1.);`:`gl_FragColor=vec4(expose(point(st),texture2D(depthMap,st).r),1.);`}
       ${adapt}
       ${displayLook}
     }`

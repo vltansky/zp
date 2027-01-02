@@ -52,7 +52,7 @@ export function coat(m:T.MeshStandardMaterial,kind:Coat,enamel?:readonly [number
   }else if(kind==='glazing'){
     m.roughness=.16;m.metalness=.26
   }else{
-    m.metalness=.08;m.roughness=.38
+    m.metalness=.18;m.roughness=.27
   }
   // Materials cloned after the probe exists, such as traffic paint built
   // later than the garage, still receive the finish before their first draw.
