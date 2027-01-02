@@ -230,7 +230,7 @@ test('the terms page is complete before the contact is known, and names it after
   const bare=terms({developer:'',email:''}),full=terms({developer:'A <b>',email:'a@example.com'})
   for(const page of [bare,full]){
     match(page,/Умови користування грою[\s\S]*id="en"[\s\S]*Terms of use for the game/)
-    match(page,/https:\/\/t\.me\/mistoua_play/)
+    match(page,/https:\/\/t\.me\/mistoua_com/)
     doesNotMatch(page,/`|\*\*|Where it is asked|Not legal advice/)
   }
   doesNotMatch(bare,/Пошта|Email/)

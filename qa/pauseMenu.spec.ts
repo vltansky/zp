@@ -71,6 +71,6 @@ test('the look sensitivity choice starts at 1 and survives a reload',()=>{
 })
 
 test('menu links stay absolute, the standalone file has no site around it',()=>{
-  assert.deepEqual(links.map(l=>l.href),['https://savelife.in.ua/donate/?utm_source=zp','https://www.vltansky.com/zp/changelog/','https://t.me/mistoua_play','https://t.me/misto_ua_updates','https://github.com/vltansky/zp/blob/main/CONTRIBUTING.md','https://www.vltansky.com/zp/security/?lang=uk','https://github.com/vltansky/zp','https://www.vltansky.com/zp/terms/'])
+  assert.deepEqual(links.map(l=>l.href),['https://savelife.in.ua/donate/?utm_source=zp','https://www.vltansky.com/zp/changelog/','https://t.me/mistoua_com','https://t.me/misto_ua_updates','https://github.com/vltansky/zp/blob/main/CONTRIBUTING.md','https://www.vltansky.com/zp/security/?lang=uk','https://github.com/vltansky/zp','https://www.vltansky.com/zp/terms/'])
   assert.deepEqual(links.filter(l=>'highlighted' in l).map(l=>l.label),['Спільнота в Telegram'])
 })

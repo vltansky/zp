@@ -50,7 +50,7 @@ const policy=typeof __ZP_POLICY__!=='undefined'&&__ZP_POLICY__
 export const links=[
   {icon:'heart',label:tr('Донат фонду «Повернись живим»'),href:outbound('https://savelife.in.ua/donate/')},
   {icon:'news',label:tr('Що нового'),href:'https://www.vltansky.com/zp/changelog/',about:true},
-  {icon:'send',label:tr('Спільнота в Telegram'),href:'https://t.me/mistoua_play',highlighted:true},
+  {icon:'send',label:tr('Спільнота в Telegram'),href:'https://t.me/mistoua_com',highlighted:true},
   {icon:'news',label:tr('Новини в Telegram'),href:'https://t.me/misto_ua_updates'},
   {icon:'code',label:tr('Вайбкодите? Долучайтеся до проєкту!'),href:contributing},
   {icon:'news',label:tr('Безпека та прозорість'),href:'https://www.vltansky.com/zp/security/'+(english?'?lang=en':'?lang=uk'),about:true},
