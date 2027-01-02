@@ -2,9 +2,9 @@ import {Face} from '../../../masonry.ts'
 import type {Place} from '../../place.ts'
 import {bays,type Lod} from './parts/openings.ts'
 
-// The shell left by the fire of May 2014, behind the banner hung in late April 2016
+// Drawn undamaged. The banner was hung in late April 2016
 // (vchasnoua.com, 2016-04-25: wording and area; the lettering colour is not recorded).
-const wall=0xd3c9ae,trim=0xdcd6c6,soot=0x2a2521,smoke=0x80786a,hole=0x14110f,board=0x9a835f,roof=0x777774
+const wall=0xd3c9ae,trim=0xdcd6c6,door=0x5b4a3a,roof=0x777774
 const height=15.2
 
 function wallOf(f:Face,y:number,bottom:number,lod:Lod,{front=false}:{front?:boolean}={}){
@@ -16,27 +16,17 @@ function wallOf(f:Face,y:number,bottom:number,lod:Lod,{front=false}:{front?:bool
   const n=Math.max(1,Math.round(l/3.3)),xs=bays(0,l,n)
   for(const [i,x] of xs.entries())for(const [k,h] of [1.5,5,8.5,12].entries()){
     if(front&&!k&&Math.abs(x-l/2)<5)continue
-    if(k&&(i*7+k*5)%6){
-      const s=.9+((i*5+k*3)%4)*.25
-      f.poly([x-.75,y+h+1.9,.03],[x+.75,y+h+1.9,.03],[x+.45,y+h+1.95+s,.03],[x-.5,y+h+1.95+s,.03],smoke)
-      if(lod<2)f.poly([x-.68,y+h+1.9,.05],[x+.68,y+h+1.9,.05],[x+.25,y+h+1.9+s*.6,.05],[x-.3,y+h+1.9+s*.6,.05],soot)
-    }
-    f.panel(x,y+h,1.5,1.95,.07,k?hole:board)
+    f.pane(x,y+h,1.5,1.95,.07,(i+k)%3)
     if(lod)continue
     f.box(x,y+h-.14,1.8,.12,.16,.16,trim)
-    if(!k)for(const u of [-.37,0,.37])f.panel(x+u,y+h,.03,1.95,.085,0x6f5d42)
-    else if((i+k)%3===0)f.panel(x+.1,y+h,.06,1.95,.085,0x57504a)
+    f.panel(x,y+h,.07,1.95,.1,trim)
   }
 }
 
-/** Parapet pieces of uneven height where the fire broke the edge. */
-function parapet(f:Face,y:number,lod:Lod){
-  const n=lod===2?1:Math.max(1,Math.round(f.length/3.3)),w=f.length/n
-  for(const [i,x] of bays(0,f.length,n).entries()){
-    const broken=n>6&&i%9===4
-    f.box(x,y+height-.1,w,broken?.35:.8,.05,.35,i%5===3?smoke:wall,true)
-    if(!broken)f.box(x,y+height+.7,w,.12,.2,.55,trim,true)
-  }
+function parapet(f:Face,y:number){
+  const x=f.length/2
+  f.box(x,y+height-.1,f.length,.8,.05,.35,wall,true)
+  f.box(x,y+height+.7,f.length,.12,.2,.55,trim,true)
 }
 
 export const place:Place={name:'mariupolCityCouncil',buildings:[[129411712,{
@@ -47,12 +37,12 @@ export const place:Place={name:'mariupolCityCouncil',buildings:[[129411712,{
     for(const [i,a] of ring.entries()){
       const f=new Face(a,ring[(i+1)%ring.length],b),front=a===p[2],l=f.length
       wallOf(f,y,bottom,lod,{front})
-      parapet(f,y,lod)
+      parapet(f,y)
       if(!front)continue
       const m=l/2
       for(const u of [-3,0,3]){
-        f.panel(m+u,y+.5,2.2,3,.07,board)
-        if(!lod)for(const v of [-.55,0,.55])f.panel(m+u+v,y+.5,.03,3,.085,0x6f5d42)
+        f.pane(m+u,y+.5,2.2,3,.07,12)
+        if(lod<2)for(const v of [-1.05,0,1.05])f.panel(m+u+v,y+.5,.12,3,.1,door)
       }
       f.box(m,y+3.75,11,.35,2,2,trim)
       for(const s of [-1,1])f.box(m+s*5,bottom,.6,y+3.75-bottom,1.9,.6,trim)
