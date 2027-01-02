@@ -839,7 +839,7 @@ export class Controls{
     const overlook=this.overlook=new Overlook(camera,player.world,()=>{
       this.paused=!!document.querySelector('dialog[open]');this.last=0
     },navigation)
-    overlook.people=()=>this.others()
+    overlook.people=()=>this.others();overlook.spots=company.spots
     // Both maps share the preference. Remove flat-map hit targets with the dots.
     // The 3D map keeps its own green position marker.
     const playerLayer=(id:string)=>button(id,'people',tr('Інші гравці на мапі'))

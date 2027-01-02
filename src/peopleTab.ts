@@ -5,7 +5,7 @@ import {tr} from './i18n.ts'
 import {metres} from './navigation.ts'
 import {telemetry} from './telemetry.ts'
 import type {Atlas} from './map.ts'
-import type {MapPerson} from './mapPeople.ts'
+import type {MapPerson,MapSpot} from './mapPeople.ts'
 import type {Point} from './types.ts'
 
 const style=`
@@ -41,7 +41,7 @@ const style=`
 }
 `
 
-type Self={x:number;z:number;yaw:number;drive:boolean}
+type Self={x:number;y:number;z:number;yaw:number;drive:boolean}
 type Row={root:HTMLElement;see:HTMLButtonElement;count:HTMLElement;name:HTMLElement;note:HTMLElement;ride:HTMLButtonElement;p:Point;title:string}
 
 /** «Люди» on the flat map: everyone as an arrow, busy spots aglow, and a list that takes you there. */
@@ -74,7 +74,7 @@ export function peopleTab(atlas:Atlas,places:HTMLDialogElement,self:Self,others:
 
   // The player's own choice lasts until the page closes.
   let wanted=true,timer=0
-  const everyone=():MapPerson[]=>[{name:'',x:self.x,y:0,z:self.z,yaw:self.yaw,drive:self.drive},...others()]
+  const everyone=():MapPerson[]=>[{name:'',x:self.x,y:self.y,z:self.z,yaw:self.yaw,drive:self.drive},...others()]
   const press=()=>{
     people.setAttribute('aria-pressed',String(atlas.company))
     sights.setAttribute('aria-pressed',String(!atlas.company&&group.value!=='games'))
@@ -102,13 +102,15 @@ export function peopleTab(atlas:Atlas,places:HTMLDialogElement,self:Self,others:
     rest.before(root)
     return rows[i]=made
   }
+  const named=(all:MapPerson[])=>busySpots(all).map(s=>({...s,name:spotName(atlas,[s.x,s.z])}))
+  const marked=({x,z,who,nearest,name}:ReturnType<typeof named>[number]):MapSpot=>({x,y:nearest.y,z,count:who.length,name,who:new Set(who.map(p=>p.name))})
   const text=(el:HTMLElement,s:string)=>{if(el.textContent!==s)el.textContent=s}
   function update(){
     const all=everyone(),here:Point=[self.x,self.z]
     text(people,tr('Люди')+(all.length>1?' · '+all.length:''))
     if(!atlas.company)return
-    const spots=busySpots(all).map(s=>({...s,name:spotName(atlas,[s.x,s.z]),mine:s.who.includes(all[0])}))
-    atlas.spots=spots.map(({x,z,who,name})=>({x,z,count:who.length,name}))
+    const spots=named(all).map(s=>({...s,mine:s.who.includes(all[0])}))
+    atlas.spots=spots.map(marked)
     const fill=(i:number,count:string,title:string,note:string,who:MapPerson,mine=false)=>{
       const r=row(i)
       r.root.hidden=false
@@ -162,6 +164,8 @@ export function peopleTab(atlas:Atlas,places:HTMLDialogElement,self:Self,others:
       clearInterval(timer)
       timer=window.setInterval(update,1000)
     },
+    /** The same busy spots for the 3D map. */
+    spots:()=>atlas.people?named(everyone()).map(marked):[],
     /** A category of places was asked for. */
     leave(){if(atlas.company)mode(false);else press()},
     /** A tap on the map chose somebody or something, so show what it is. */

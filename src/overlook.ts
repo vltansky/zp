@@ -8,10 +8,13 @@ import {mapNear,mapTilt} from './overlookZoom.ts'
 import {mapLens,OverlookGlide} from './overlookGlide.ts'
 import {overlookPick} from './overlookPick.ts'
 import {OverlookPlaces} from './overlookPlaces.ts'
-import {MapPeople,type MapPerson} from './mapPeople.ts'
+import {telemetry} from './telemetry.ts'
+import {MapPeople,type MapPerson,type MapSpot} from './mapPeople.ts'
 import type {Place,Point} from './types.ts'
 
 const dragThreshold=6
+// Below this height people are far enough apart to be named one by one.
+const closeUp=150
 export interface MapTravel {
   landing:(x:number,z:number,place?:Place)=>{x:number;z:number}|undefined
   teleport:(x:number,z:number,street:PerspectiveCamera,place?:Place)=>{x:number;y:number;z:number}|undefined
@@ -41,10 +44,14 @@ export class Overlook{
   // Everyone else online, and the local player, to mark on the map.
   people:()=>readonly MapPerson[]=()=>[]
   self?:()=>MapPerson
+  // Where several of them are together, looked up once a second.
+  spots?:()=>readonly MapSpot[]
+  private busy?:{at:number;spots?:readonly MapSpot[]}
   private marks:MapPeople
   private footer:HTMLElement
   private sized:Point=[0,0]
   private below=0
+  private solid:[number,number,number,number][]=[]
   private pointer?:Point
   private pointerChanged=false
   private projected=new Vector3()
@@ -87,7 +94,11 @@ export class Overlook{
     next.onclick=()=>this.advanceTour()
     exit.onclick=()=>this.close()
     this.footer=dialog.querySelector('footer')!
-    this.marks=new MapPeople(dialog,(x,z)=>{if(!this.flight)this.glide.go(x,z)},()=>this.footer.querySelector('button'))
+    this.marks=new MapPeople(dialog,(x,z,crowd)=>{
+      if(this.flight)return
+      if(crowd)telemetry?.used('people','turn')
+      this.glide.go(x,z)
+    },()=>this.footer.querySelector('button'))
     if(navigation){
       const launch=document.createElement('button')
       launch.id='fireworkTravel'
@@ -224,15 +235,18 @@ export class Overlook{
   private mark(){
     const people=this.people()
     if(!people.length){this.marks.hide();return}
-    const {clientWidth:width,clientHeight:height}=this.dialog,{camera,parked}=this,{heading}=this.glide.now
+    const {clientWidth:width,clientHeight:height}=this.dialog,{camera,parked}=this,{heading,altitude}=this.glide.now,now=performance.now()
+    if(!this.busy||now-this.busy.at>1000)this.busy={at:now,spots:this.spots?.()}
     const s=Math.sin(heading),c=Math.cos(heading)
     if(width!==this.sized[0]||height!==this.sized[1]){
       this.sized=[width,height]
       this.below=height-this.footer.offsetTop+26
+      const launch=this.dialog.querySelector('#fireworkTravel')?.getBoundingClientRect()
+      this.solid=launch?.width?[[launch.left-6,launch.top-6,launch.right+6,launch.bottom+6]]:[]
     }
     this.marks.frame(people,this.self?.(),[parked.x,parked.z],{
-      width,height,turn:heading,
-      inset:[84,30,140,this.below],
+      width,height,turn:heading,part:altitude<closeUp?'close':'high',
+      inset:[84,30,140,this.below],solid:this.solid,
       project:p=>{
         const at=this.projected.set(p.x,p.y+.5,p.z).applyMatrix4(camera.matrixWorldInverse)
         if(-at.z<camera.near)return
@@ -243,7 +257,7 @@ export class Overlook{
         const x=p.x-this.focus.x,z=p.z-this.focus.z
         return [x*c+z*s,z*c-x*s]
       }
-    },performance.now())
+    },now,this.busy.spots)
   }
 
   private preview(){
@@ -424,8 +438,8 @@ export class Overlook{
         if(this.shot)Object.assign(this.glide.now,this.shot)
         return
       }
-      const moved=this.places?.frame(camera,this.focus)
       this.mark()
+      const moved=this.places?.frame(camera,this.focus,this.marks.taken)
       // Finding a landing spot walks the ground under the ray. Wait for the
       // map to stop instead of repeating it on every frame of a drag.
       if(moved){this.marker.hidden=true;this.pointerChanged=true}

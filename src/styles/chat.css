@@ -40,17 +40,20 @@
 .map-people i[data-drive] b{width:22px;height:26px;left:-11px;top:-14px;border:0;border-radius:0;box-shadow:none;background:#152321;clip-path:polygon(50% 0,100% 100%,50% 82%,0 100%)}
 .map-people i[data-drive] b::after{content:"";position:absolute;inset:5px 4px 3px;background:var(--who);clip-path:inherit}
 .map-people>span{padding:2px 8px;border-radius:10px;background:#172421ed;color:var(--who);font:650 12px/1.35 system-ui;white-space:nowrap}
-.map-people button,#overlook .map-people button{display:flex;align-items:center;gap:7px;height:32px;min-height:0;padding:0 11px;border:1px solid #ff9ad566;border-radius:17px;background:#172421ed;color:#fbeef6;font:600 12.5px/1 system-ui;white-space:nowrap;pointer-events:auto;cursor:pointer}
+.map-people button,#overlook .map-people button{display:flex;align-items:center;gap:7px;height:32px;min-height:0;padding:0 11px;border:1px solid #ff9ad566;border-radius:17px;background:#172421ed;color:#fbeef6;font:600 12.5px/1 system-ui;white-space:nowrap;max-width:250px;pointer-events:auto;cursor:pointer}
 @media(pointer:coarse){.map-people button,#overlook .map-people button{height:40px;border-radius:21px}}
 .map-people button[hidden]{display:none!important}
 .map-people button:is(:hover,:focus-visible){border-color:var(--who);background:#3a2634}
-.map-people button b{width:10px;height:11px;background:var(--who);clip-path:polygon(50% 0,100% 100%,50% 76%,0 100%)}
+.map-people button em{flex-shrink:0;margin-left:-7px;font-style:normal;white-space:pre}
+.map-people button span{overflow:hidden;text-overflow:ellipsis;line-height:1.4}
+.map-people button small{padding:3px 7px;border-radius:7px;background:#ff9ad5;color:#1d1018;font:700 13px/1.1 system-ui}.map-people button small:empty{display:none}
+.map-people button b{flex-shrink:0;width:10px;height:11px;background:var(--who);clip-path:polygon(50% 0,100% 100%,50% 76%,0 100%)}
 .map-people :is(u,em)[hidden]{display:none}
 .map-people u{z-index:-1;border-radius:50%;background:radial-gradient(#ff9ad5aa,#ff9ad544 45%,#ff9ad500 72%)}
-.map-people u:first-of-type{background:radial-gradient(#ffc24dcc,#ffc24d55 45%,#ffc24d00 72%)}
-.map-people em{z-index:1;max-width:230px;overflow:hidden;text-overflow:ellipsis;padding:3px 9px 3px 4px;border-radius:10px;background:#14171ce6;color:#fff;font:700 13px/22px system-ui;white-space:nowrap}
-.map-people em b{display:inline-block;margin-right:6px;padding:0 7px;border-radius:7px;background:#ff9ad5;color:#1d1018}
-.map-people em:first-of-type b{background:#ffc24d}
+.map-people u[data-top]{background:radial-gradient(#ffc24dcc,#ffc24d55 45%,#ffc24d00 72%)}
+.map-people>em{z-index:1;max-width:230px;overflow:hidden;text-overflow:ellipsis;padding:3px 9px 3px 4px;border-radius:10px;background:#14171ce6;color:#fff;font:700 13px/22px system-ui;white-space:nowrap}
+.map-people>em b{display:inline-block;margin-right:6px;padding:0 7px;border-radius:7px;background:#ff9ad5;color:#1d1018}
+.map-people>em[data-top] b,.map-people button[data-top] small{background:#ffc24d}
 /* A whole city of people: smaller marks that all show where they head. */
 .map-people[data-busy] i b{width:15px;height:18px;left:-7.5px;top:-10px;border:0;border-radius:0;box-shadow:none;background:#3a1230;clip-path:polygon(50% 0,100% 100%,50% 82%,0 100%)}
 .map-people[data-busy] i b::after{content:"";position:absolute;inset:3px 2.5px 2px;background:#ffb3e0;clip-path:inherit}
