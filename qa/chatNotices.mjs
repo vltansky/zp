@@ -25,7 +25,7 @@ window.game={multiplayer}`,{query:'qa&multiplayer=local'+(touch?'&touch=1':''),v
         welcome(roomId='test'){this.emit({type:'welcome',roomId,chat:true,name:'self',roster:[]})}
       }
       const loading=document.createElement('div');loading.id='loading';document.body.append(loading)
-      game.multiplayer({touch,player:{drive:false},release(){},toast(){}},{follow(){},guests(){}},{add(){}})
+      game.multiplayer({touch,atlas:{},player:{drive:false},release(){},toast(){}},{follow(){},guests(){}},{add(){}})
       socket.welcome()
     },touch)
     const history=()=>page.locator('#cityLog .chatSystem').allTextContents()

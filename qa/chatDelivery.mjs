@@ -23,7 +23,7 @@ window.game={multiplayer}`,{query:'qa&multiplayer=local',viewport:{width:700,hei
       emit(data){this.onmessage({data:JSON.stringify(data)})}
       welcome(){this.emit({type:'welcome',roomId:'test',chat:true,name:'self',roster:[]})}
     }
-    game.multiplayer({player:{drive:false},release(){},toast(){}},{follow(){},guests(){}},{add(){}})
+    game.multiplayer({atlas:{},player:{drive:false},release(){},toast(){}},{follow(){},guests(){}},{add(){}})
     socket.welcome()
   })
   const input=page.locator('#message'),output=page.locator('#cityChat output')
@@ -163,7 +163,7 @@ await withBrowser(async browser=>{
       close(){}
       emit(data){this.onmessage({data:JSON.stringify(data)})}
     }
-    window.ui={player:{drive:false,x:125.678,y:12.345,z:-80.111,yaw:0},release(){},toast(){}}
+    window.ui={atlas:{},player:{drive:false,x:125.678,y:12.345,z:-80.111,yaw:0},release(){},toast(){}}
     window.cam=new game.PerspectiveCamera()
     cam.position.set(130,20,-70)
     cam.lookAt(cam.position.x+10,cam.position.y-5,cam.position.z)
