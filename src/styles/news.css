@@ -10,6 +10,8 @@
 #news>:is(#voiceHint,#micHelp){order:1}
 body:not(.touchUi) #ui:has(#goal:not([hidden]),#fireworkStatus:not([hidden])) #news{top:max(calc(var(--pad) + 54px),var(--matchday-below,0px))}
 @media(max-width:1180px){body:not(.touchUi) #news{top:max(calc(var(--pad) + 56px),var(--matchday-below,0px))}}
+/* The bar on the right reaches the middle of a laptop's screen. */
+@media(max-width:1500px){body:not(.touchUi) #news:has(>#idea:not([hidden])){top:max(calc(var(--pad) + 56px),var(--matchday-below,0px))}}
 body:is(.photograph,.gaming) #news,body:has(dialog[open]) #news,#ui:has(#chooser:not([hidden])) #news{visibility:hidden}
 .learning #news>:not(#phoneChat,#voiceArea){visibility:hidden}
 
