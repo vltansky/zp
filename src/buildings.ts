@@ -121,7 +121,8 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     const ring=T.ShapeUtils.isClockWise(p.map(([x,z])=>new T.Vector2(x,z)))?p:p.slice().reverse()
     const shellStage=hooks&&{...base,ring,y,bottom,top,roof,tint}
     if(shellStage&&hooks.shell?.(shellStage))continue
-    const tunnel=courtArches.get(building),grouped=rows.get(building)
+    const drive=hooks?.interiorPassage?.(base)
+    const tunnel=drive??courtArches.get(building),grouped=drive?[drive]:rows.get(building)
     // Yatsenko is the surveyed exception with two passage mouths. Pinned
     // footway tunnels keep the terraces; seams avoid both of their mouths.
     // Keep the established slab layout ahead of the multi-wing solver.

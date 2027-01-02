@@ -133,7 +133,7 @@ export function facadeWalls(s:WallScope){
   const {academy,b,block:fabric,blocked,bottom,brick,building,cinemaYard,civic,compact,domesticBalconies,elevation,estimated,finish,flat,front,group,grouped,heights,heritage,home,id,levels,lod,market,medvedeva,p,plans,plates,profile,publicHall,ring,rise,roof,schoolBlock,schoolNumber,shade,shells,small,stall,steel,stepped,survey,tiers,tiled,tint,top,tower,tunnel,type,wings,y}=s
   // Preserve the stair grid above former path ends. These are bay guides only.
   const walk=tunnel?.trim&&grouped
-  const openings=walk&&type==='apartments'?[...(s.openings??[]),walk[0].front,walk.at(-1)!.back]:s.openings
+  const openings=walk&&walk[0].walkOnly&&type==='apartments'?[...(s.openings??[]),walk[0].front,walk.at(-1)!.back]:s.openings
   const wear=shade&&residentialWear(building,s)
   let signed=false
   const bays=type==='garage'||type==='garages'
