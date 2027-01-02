@@ -1,0 +1,61 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {serve} from '../relay/misto.js'
+import {gameUrl} from '../src/gameUrl.ts'
+
+const home='https://mistoua.com'
+const wix='https://www.vltansky.com'
+const noFetch=()=>assert.fail('Unexpected upstream request')
+
+test('MistoUA is the shared address and aliases preserve queries and deep links',async()=>{
+  assert.equal(gameUrl,home+'/')
+  for(const host of ['play.zp.ua','www.mistoua.com','mistoua.com']){
+    for(const path of ['/zp','/zp/','/zp/index.html','/zp/changelog/','//evil.test']){
+      const response=await serve(new Request('http://'+host+path+'?city=3&ref=x'),noFetch)
+      assert.equal(response.status,308)
+      assert.equal(response.headers.get('location'),home+(['/zp','/zp/','/zp/index.html'].includes(path)?'/':path)+'?city=3&ref=x')
+    }
+  }
+})
+
+test('the root uses the existing release without sharing private cookies',async()=>{
+  for(const path of ['/','/zp/assets/example.js','/zp/manifest.webmanifest']){
+    const reply=await serve(new Request(home+path,{headers:{cookie:'wixSession=example'}}),async(url:string,init:RequestInit)=>{
+      assert.equal(url,wix+(path==='/'?'/zp/index.html':path))
+      assert.equal(new Headers(init.headers).has('cookie'),false)
+      return Response.json({scope:'/zp/'},{headers:{'Set-Cookie':'wixSession=guest'}})
+    })
+    assert.equal(reply.headers.has('Set-Cookie'),false)
+    if(path.endsWith('webmanifest'))assert.equal((await reply.json()).start_url,'/')
+  }
+  assert.equal((await serve(new Request(home+'/api/private'),noFetch)).status,404)
+})
+
+test('only same-origin account writes pass through with the member guard',async()=>{
+  const url=home+'/api/zp/account/save'
+  for(const origin of ['https://elsewhere.test','null',wix]){
+    assert.equal((await serve(new Request(url,{method:'POST',headers:{origin}}),noFetch)).status,403)
+  }
+  await serve(new Request(url,{method:'POST',headers:{origin:home,'x-zp-member':'id',cookie:'other=1; wixSession=abc'}}),
+    async(_:string,init:RequestInit)=>{
+      const headers=new Headers(init.headers)
+      assert.equal(headers.get('origin'),wix)
+      assert.equal(headers.get('cookie'),'wixSession=abc')
+      assert.equal(headers.get('x-zp-member'),'id')
+      return Response.json({})
+    })
+})
+
+test('both login paths mark only the Wix callback, and logout clears local credentials',async()=>{
+  const state='a'.repeat(43)
+  const target=wix+'/_api/oauth2/authorize?'+new URLSearchParams({state,redirectUri:wix+'/api/auth/callback'})
+  for(const social of [true,false]){
+    const reply=await serve(new Request(home+'/api/auth/login'),()=>social?Response.redirect(target):Response.json({redirectUrl:target}))
+    const url=new URL(social?reply.headers.get('location')!:(await reply.json()).redirectUrl)
+    assert.equal(url.searchParams.get('state'),'mistoua.'+state)
+    assert.equal(url.searchParams.get('redirectUri'),wix+'/api/auth/callback')
+  }
+  const logout=await serve(new Request(home+'/api/auth/logout?returnToUrl=https://other.test',{method:'POST',headers:{origin:home}}),noFetch)
+  assert.equal(logout.headers.get('location'),home+'/')
+  assert.match(logout.headers.getSetCookie()[0],/^wixSession=.*Max-Age=0/)
+})

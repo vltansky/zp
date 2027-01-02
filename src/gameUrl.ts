@@ -1,4 +1,4 @@
-export const gameUrl='https://www.vltansky.com/zp/'
+export const gameUrl='https://mistoua.com/'
 
 /** Names this game to the site a player leaves for, in that site's own statistics.
     Left off GitHub, Telegram and OpenStreetMap, where nobody can read the tag. */

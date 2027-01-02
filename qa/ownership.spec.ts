@@ -17,8 +17,9 @@ test('the page, every built script and the menu name the owner, the license and 
 
 // A page on another site must not use the city, its chat, notes or statistics. A fork runs its own servers.
 test('no published server lists a foreign or wildcard origin',()=>{
-  for(const name of ['public','notes','changes','history','kpi','security']){
+  for(const name of ['public','notes','changes','creator','history','kpi','security']){
     const origins=/^ORIGINS = "(.+)"$/m.exec(read(`relay/wrangler.${name}.toml`))![1].split(',')
-    for(const origin of origins)assert.match(origin,/^(https:\/\/(www\.)?vltansky\.com|http:\/\/(localhost|127\.0\.0\.1):\d+)$/,name)
+    assert.equal(origins.includes('https://mistoua.com'),['public','notes','changes','creator'].includes(name),name)
+    for(const origin of origins)assert.match(origin,/^(https:\/\/(www\.)?vltansky\.com|https:\/\/mistoua\.com|http:\/\/(localhost|127\.0\.0\.1):\d+)$/,name)
   }
 })

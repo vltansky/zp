@@ -217,6 +217,8 @@ test('browser events omit private values and respect storage, privacy and offlin
     if(leaving)for(let i=0;i<2;i++)window.dispatchEvent(new Event('pagehide'))
     return events
   }
+  assert.equal(visit('https://mistoua.com','',{},'/').length,2)
+  assert.deepEqual(visit('https://mistoua.com.evil.test','',{},'/'),[])
   const site='https://vltansky.com'
   assert.deepEqual(visit('null'),[])
   assert.deepEqual(visit('http://localhost'),[])

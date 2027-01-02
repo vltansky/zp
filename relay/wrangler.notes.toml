@@ -11,7 +11,7 @@ enabled = true
 enabled = true
 invocation_logs = false
 [vars]
-ORIGINS = "https://www.vltansky.com,https://vltansky.com,http://localhost:5173,http://127.0.0.1:5173"
+ORIGINS = "https://mistoua.com,https://www.vltansky.com,https://vltansky.com,http://localhost:5173,http://127.0.0.1:5173"
 AUDIENCE = "zp-player-notes"
 REPOSITORY_ID = "1500256953"
 WORKFLOW = "vltansky/zp/.github/workflows/change-requests.yml@refs/heads/main"

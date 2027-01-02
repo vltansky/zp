@@ -1,3 +1,4 @@
+import {gameUrl} from './gameUrl.ts'
 import {icon} from './controlIcons.ts'
 import {sharedInvite} from './guestReferral.ts'
 import {referralStep} from './referralFunnel.ts'
@@ -106,7 +107,7 @@ export function showReferrals(panel:HTMLElement,data:Referrals,load:()=>Promise<
         line(tr('Ваше місце')+' · '+(list.rank||'—'),list.score))
     }catch{top.textContent=tr('Не вдалося завантажити рейтинг.')}
   }
-  link.value=location.origin+'/zp/?ref='+data.code
+  link.value=gameUrl+'?ref='+data.code
   link.onfocus=()=>link.select()
   section.querySelector('[data-joined]')!.textContent=String(data.joined)
   section.querySelector('[data-played]')!.textContent=String(data.played)
