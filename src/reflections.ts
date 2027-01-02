@@ -20,7 +20,7 @@ import {boxProjection,measureBox,probeBox} from './boxProjection.ts'
 import {projection,windowLight} from './windowLight.ts'
 import {withFrustumCull} from './sceneCull.ts'
 import {probePass} from './probePass.ts'
-import {syncMaterialVariants} from './materialVariant.ts'
+import {setMaterialVisible,syncMaterialVariants} from './materialVariant.ts'
 
 const depthAttachment=[0x8d00] // gl.DEPTH_ATTACHMENT
 function discardDepth(renderer:T.WebGLRenderer){
@@ -131,7 +131,7 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
     // it in the probe also compiles a second additive shader at dusk.
     const halo=glow.visible
     glow.visible=false
-    material.visible=false
+    setMaterialVisible(material,false)
     probePass.value=1
     actorVisible.length=actors.length
     for(let i=0;i<actors.length;i++){
@@ -143,7 +143,7 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
       probePass.value=0
       renderer.setRenderTarget(target,side,level)
       glow.visible=halo
-      material.visible=true
+      setMaterialVisible(material,true)
       for(let i=0;i<actors.length;i++)actors[i].visible=actorVisible[i]
       renderer.shadowMap.autoUpdate=old
       sky.sun.shadow.needsUpdate=pendingShadow

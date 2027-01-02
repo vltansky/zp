@@ -145,7 +145,7 @@ try{
         assert.equal(await page.locator('#lobby').count(),0)
         await page.waitForTimeout(4000)
         await shot(page,out,name+'-city')
-        assert.equal(await page.locator('#weather').inputValue(),sky?'Overcast':'Rain','the city opens in the chosen weather')
+        assert.equal(await page.locator('#weather').inputValue(),sky?'Overcast':'Clear','the city opens in the chosen weather')
         if(ride)assert.ok(await page.locator('#craftHud').isVisible(),'the stork flies at once')
         // A phone meets the others after its own street.
         for(let i=0;i<240&&!sockets.length;i++)await page.waitForTimeout(1000)
@@ -158,7 +158,7 @@ try{
         }
         if(ride){
           const kept=await page.evaluate(()=>{window.dispatchEvent(new Event('pagehide'));return JSON.parse(localStorage['zp-last-visit'])})
-          assert.deepEqual([kept.ride,kept.recent[0],kept.weather],['stork','stork',sky?'Overcast':'Rain'],'leaving keeps the flight for the next visit')
+          assert.deepEqual([kept.ride,kept.recent[0],kept.weather],['stork','stork',sky?'Overcast':'Clear'],'leaving keeps the flight for the next visit')
         }
         console.log(name,'ok')
       }finally{await page.close()}

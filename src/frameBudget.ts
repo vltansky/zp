@@ -120,6 +120,7 @@ export class FrameBudget{
     if(!(seconds>heavyFrame))return false
     this.step=Math.max(this.step,heavyStep)
     this.level=Math.max(this.level,1)
+    this.full=Math.min(seconds,heavyFrame)
     this.rest=reliefRest
     return true
   }
@@ -268,9 +269,10 @@ export class FrameBudget{
     const uneven=this.misses*3>=this.frames
     const busy=this.busy/this.frames
     const script=busy>scriptBound*this.total/this.frames
-    // Battery saving on an iPhone paces every frame at 33 ms. Giving up detail
-    // cannot change that, so leave the street alone unless script fills them.
-    const capped=!script&&busy>0&&real>.0325&&this.longest<.0355
+    // Battery saving on an iPhone or MacBook paces every frame at 33.3 ms.
+    // Allow small scheduling jitter (<= 38.5 ms) so a single 36 ms tick never
+    // crushes resolution or triggers preset fallback to low.
+    const capped=!script&&busy>0&&real>.0330&&real<.0342&&this.longest<.0385
     this.clearWindow()
     if(this.sharpen(real,span))return true
     if(this.sharp)return false
@@ -306,8 +308,8 @@ export class FrameBudget{
       this.headroomHold+=span
       if(this.headroomHold>=headroomSeconds)this._headroom=true
     }else this.headroomHold=0
-    if(floor&&mean>limit&&this.level<most&&!this.rest)return this.relieve()
-    const cut=mean>limit&&!floor&&!(this.step&&(this.hold||this.rest))
+    if(floor&&mean>limit&&this.level<most&&!capped&&!this.rest)return this.relieve()
+    const cut=mean>limit&&!floor&&!capped&&!(this.step&&(this.hold||this.rest))
     if(this.step>1&&this.full){
       this.settled++
       this.stuck=ready?0:this.stuck+span
