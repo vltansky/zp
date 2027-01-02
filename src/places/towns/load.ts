@@ -1,5 +1,7 @@
 import type {Place} from '../place.ts'
 import type {TownId} from '../../towns.ts'
+import {wear} from '../../facadeMaterials.ts'
+import {withMasonry} from './landmarkWalls.ts'
 import {scenes,type Scene} from './scene.ts'
 
 type Index=()=>Promise<[object,object]>
@@ -16,6 +18,8 @@ let loaded:Promise<void>|undefined
  * built, or a tile keeps the stock house where a landmark stands. */
 export const loadTown=(town:string)=>loaded??=(async()=>{
   const [{register},[places,scenery]]=await Promise.all([import('../registry.ts'),indexes[town as TownId]()])
-  register(Object.values(places) as Place[])
+  register((Object.values(places) as Place[]).map(withMasonry))
+  // Home walls were matched to photographs of worn streets. Elsewhere that much reads as dirt.
+  wear.value=.4
   scenes.push(...Object.values(scenery) as Scene[])
 })()

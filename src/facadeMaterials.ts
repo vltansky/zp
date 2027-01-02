@@ -17,6 +17,9 @@ function repeat(src:string,srgb:boolean,placeholder?:string){
   return texture
 }
 
+/** Rain streaks, flaked paint and faded limewash, as a share of the home city's. Set once per map. */
+export const wear={value:1}
+
 // Baked by qa/facadeBake.mjs. The palette owns one shared relief for
 // plaster and stone. Keep loading lazy so the geometry worker never
 // creates images or textures when importing the masonry generator.
@@ -61,6 +64,7 @@ function weather(s:Program,kind:MasonryKind){
   const soak=kind==='plaster'?.38:kind==='brick'?.32:.26
   const [fadeStart,fadeEnd]=facadeDetailFade
   s.uniforms.facadeDamp=damp
+  s.uniforms.facadeWear=wear
   s.uniforms.facadeStrength={value:strength}
   s.uniforms.facadeSoak={value:soak}
   // Render is laid by hand and waves by a centimetre or two in a metre. Brick
@@ -73,7 +77,7 @@ function weather(s:Program,kind:MasonryKind){
     facadeSite=vec3(dot(sitePoint.xz,normalize(vec2(-siteNormal.z,siteNormal.x)+1e-4)),sitePoint.y,1.-abs(siteNormal.y));
     aprilWallUV=aprilBlockUV(sitePoint.xz);`).replace('#include <project_vertex>',`#include <project_vertex>
     vFacadeNear=1.-smoothstep(${fadeStart.toFixed(1)},${fadeEnd.toFixed(1)},length(mvPosition.xyz));`)
-  s.fragmentShader='uniform float facadeDamp,facadeStrength,facadeSoak,facadeWave;\n'+weatherNoise+aprilFacadeFinish+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  s.fragmentShader='uniform float facadeWear,facadeDamp,facadeStrength,facadeSoak,facadeWave;\n'+weatherNoise+aprilFacadeFinish+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
     // The scan holds clay and joints in red and one random number per brick in
     // green. Real silicate brick is a patchwork: neighbours differ by a fifth,
     // and one in fifteen is burnt dark. The tile index moves the draw, so the
@@ -100,7 +104,7 @@ function weather(s:Program,kind:MasonryKind){
       vec2 site=facadeSite.xy;
       float section=facadeNoise(site*vec2(.071,.038));
       vec3 wash=mix(vec3(.71,.74,.81),vec3(1.21,1.13,1.01),smoothstep(.23,.78,section));
-      diffuseColor.rgb*=mix(vec3(1.),wash,wall);
+      diffuseColor.rgb*=mix(vec3(1.),wash,wall*facadeWear);
       if(vFacadeNear>.001){
         float broad=smoothstep(.28,.72,facadeNoise(site*vec2(.21,.27))*.62+facadeNoise(site*vec2(.73,.61)+17.)*.38);
         float column=facadeNoise(vec2(site.x*1.7,site.y*.055+3.1));
@@ -108,7 +112,7 @@ function weather(s:Program,kind:MasonryKind){
         float streak=smoothstep(.5,.85,column)*smoothstep(.2,.7,runs);
         streak=mix(streak,.13,smoothstep(.4,1.,streakFootprint));
         broad=mix(.5,broad,vFacadeNear);
-        streak=mix(.13,streak,vFacadeNear);
+        streak=mix(.13,streak,vFacadeNear)*facadeWear;
         vec3 tint=mix(vec3(1.05,1.035,1.),vec3(.78,.78,.8),broad);
         tint*=mix(vec3(1.),vec3(.66,.67,.7),streak);
         // Old render flakes around damp areas. A fine, filtered break at the
@@ -117,7 +121,7 @@ function weather(s:Program,kind:MasonryKind){
         grain=mix(grain,.5,smoothstep(.09,.32,streakFootprint));
         float scar=smoothstep(.87,1.06,broad*.7+grain*.48+streak*.32);
         vec3 lime=mix(vec3(1.14,1.12,1.08),vec3(.64,.57,.51),smoothstep(.22,.81,scar));
-        tint*=mix(vec3(1.),lime,vFacadeNear*smoothstep(.01,.28,scar));
+        tint*=mix(vec3(1.),lime,facadeWear*vFacadeNear*smoothstep(.01,.28,scar));
         tint*=1.-.28*streak;
         // Subtle road-spray and damp darkening near the base of vertical walls.
         float splash=(1.-smoothstep(0.,2.2,site.y))*smoothstep(.25,.75,facadeNoise(site*vec2(1.4,.9)+7.3));
