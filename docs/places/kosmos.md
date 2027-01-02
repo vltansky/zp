@@ -297,3 +297,38 @@ Esri World Imagery Wayback, випуск 11351 за 2017 рік. Дата зйо
 | [195056831](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91357/156712) | Сіро-бурий з латками, дерева закривають частину даху | 7495.526, 7111.775, 1.705, -0.482, 56, 60 / 7643.014, 7131.65, -1.437, -0.512, 56, 60 |
 | [195056835](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91355/156713) | Сіро-бежеві скати, чотири групи | 7695.7, 6999.8, 0.26, -0.508, 56, 60 / 7650.6, 6944.8, 1.294, -0.552, 56, 60 |
 | [195056828](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91358/156711) | Сизий, дві темні деталі, край за деревами | 7512.819, 7164.545, 1.703, -0.483, 56, 60 / 7527.511, 7219.686, 0.918, -0.493, 56, 60 |
+
+## Дахи на Магара та біля ліцею №23
+
+Esri World Imagery Wayback 11351, випуск 2017 року, дата зйомки невідома.
+Права належать Esri та постачальникам, знімки лише для звірки.
+На десяти дахах видно 60 груп. Відлік від видимого краю покрівлі через паралакс,
+e — ребро початкового контуру. Інтервал усереднено, групи зі злитими тінями
+наближено парами за сусідніми чіткими. Висоти оціночні — гребінь 1,85 м,
+короби на скатах 2,2 м від карниза, на пласких дахах 1,3 м.
+Слабкі осьові лінії та поодинокі тіні не підтверджують скатів чи рядів.
+Межі латок і відтінки приблизні. На чотирьох громадських будівлях збережено
+контури крил, перепади висоти за тінями встановити не вдалося.
+
+| Контур і знімок | Покриття | Камери x, z, yaw, pitch, висота, FOV |
+| --- | --- | --- |
+| [195056839](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91356/156713) | Білий гребінь, 8 пар e3 | 7703.2, 7008.9, -2.217, -1.069, 56, 60 / 7631.8, 6921.9, 2.652, -0.332, 56, 60 |
+| [195056852](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91356/156713) | Білий гребінь, 4 пари e0 | 7733.2, 7045.6, 0.239, -0.498, 56, 60 / 7688.2, 6990.6, 1.268, -0.559, 56, 60 |
+| [195056861](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91356/156714) | Сірий, центр під кронами | 7767, 7086.8, 0.28, -0.505, 56, 60 / 7722, 7031.8, 1.307, -0.542, 56, 60 |
+| [195056697](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91354/156713) | Сірий з бурими латками, поперечний корпус окремо | 7760.372, 6813.937, 0.858, -0.716, 56, 60 / 7832.513, 6751.603, -2.283, -0.682, 56, 60 |
+| [1548299899](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91357/156713) | Сизий, тіні зливаються зі швами | 7811.1, 7118.1, 0.218, -0.785, 56, 60 / 7752, 7068.5, 1.71, -0.526, 56, 60 |
+| [195056700](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91354/156715) | Сірий з бурими ділянками | 7898.4, 6724.1, -2.894, -0.362, 56, 60 / 7922.653, 6820.886, -1.504, -0.701, 56, 60 |
+| [300754076](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91357/156714) | Сизий зі світлішою серединою, 4 пари e3 | 7912.482, 6994.588, -2.93, -0.675, 56, 60 / 7892.418, 7087.847, 0.212, -0.725, 56, 60 |
+| [109442867](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91358/156714) | Світлий гребінь, 8 пар e3 | 7712.3, 7181.7, 1.942, -0.289, 56, 60 / 7790.27, 7159.655, 2.578, -0.448, 56, 60 |
+| [109442855](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91358/156714) | Білий гребінь, 8 пар e3 | 7666.7, 7219.1, 1.93, -0.286, 56, 60 / 7835.267, 7335.069, -0.572, -0.47, 56, 60 |
+| [109442876](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91359/156713) | Сіро-бурий, 8 груп e3 | 7621.7, 7256, 1.947, -0.292, 56, 60 / 7698.772, 7235.925, 2.565, -0.451, 56, 60 |
+| [195056701](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91355/156714) | Сірий, 4 пари e1 | 7948.4, 6761, -2.997, -0.34, 56, 60 / 7885.167, 6864.251, 1.517, -0.702, 56, 60 |
+| [109442861](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91359/156712) | Сірий з темною латкою, 4 групи e2 | 7578.1, 7291.9, 2.413, -0.575, 56, 60 / 7634.8, 7245.3, -2.982, -0.41, 56, 60 |
+| [195056702](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91355/156716) | Сіро-бежевий, 4 пари e1 | 8000.9, 6800.1, -3.096, -0.342, 56, 60 / 8043.307, 6891.323, -1.761, -0.695, 56, 60 |
+| [195056849](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91357/156716) | Бурий зі світлою вставкою | 7984.6, 7155.5, 0.178, -0.985, 56, 60 / 8058.7, 7170.9, -1.021, -0.465, 56, 60 |
+| [195056703](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91355/156717) | Сірий з бурою ділянкою, край під кронами | 8054.1, 6826.1, 3.003, -0.336, 56, 60 / 8024.115, 6947.446, 1.176, -0.716, 56, 60 |
+| [109442931](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91360/156711) | Світлий гребінь, 8 пар e2 | 7501.1, 7353, 2.481, -0.601, 56, 60 / 7418.3, 7457.6, 1.109, -0.278, 56, 60 |
+| [1115078007](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91357/156710) | Садок №28, три сірі крила з темними смугами | 7536.725, 7110.123, -0.696, -0.804, 56, 60 / 7474.72, 7035.911, 2.446, -0.789, 56, 60 |
+| [273026106](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91358/156711) | Ліцей №23, обидва крила світліші із заходу | 7415.847, 7168.32, 2.478, -0.662, 56, 60 / 7457.11, 7156.842, -3.02, -0.668, 56, 60 |
+| [195056683](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91361/156714) | Гімназія №8, світлі й темні ділянки на протилежних кінцях крил | 7886.241, 7536.602, -1.36, -0.621, 56, 60 / 7771.359, 7512.016, 1.782, -0.603, 56, 60 |
+| [195056684](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91365/156708) | Дитяча лікарня №1, світла крайка й темна поздовжня смуга | 7321.2, 7896.3, -1.126, -0.608, 56, 60 / 7207.9, 7881.7, 1.414, -0.52, 56, 60 |
