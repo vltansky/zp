@@ -2,6 +2,7 @@ import * as T from 'three'
 import type {Site} from '../../../../landmarks.ts'
 import type {World} from '../../../../geography.ts'
 import type {Point} from '../../../../types.ts'
+import {slabCoat,slabTile} from '../../slabs.ts'
 
 /** A flat plan laid on sloping ground: local x and z in metres, turned by `yaw` about `p`. */
 export interface Plan{
@@ -17,7 +18,7 @@ export interface Plan{
 
 // Draws on both sides of the kerb line would fight with the ground below this.
 const lift=.085
-const stone=new T.MeshStandardMaterial({vertexColors:true,roughness:.93})
+const stone=slabCoat(0)
 
 export const within=(x:number,z:number,ring:readonly Point[])=>{
   let inside=false
@@ -47,7 +48,7 @@ export function pave(w:World,s:Site,plan:Plan){
     }
     return y
   }
-  const positions:number[]=[],colors:number[]=[],tint=new T.Color()
+  const positions:number[]=[],colors:number[]=[],uv:number[]=[],tint=new T.Color()
   for(let i=0;i<columns;i++)for(let j=0;j<rows;j++){
     const x=plan.x[0]+i*cell,z=plan.z[0]+j*cell
     const corners=[0,1,2,3].filter(k=>plan.tint(x+(k&1)*cell,z+(k>>1)*cell,i,j)!==undefined).length
@@ -63,12 +64,14 @@ export function pave(w:World,s:Site,plan:Plan){
         const u=(a+(k&1))/cuts,v=(b+(k>>1))/cuts
         positions.push(x+u*cell,(near*(1-u)+right*u)*(1-v)+(far*(1-u)+last*u)*v,z+v*cell)
         colors.push(tint.r,tint.g,tint.b)
+        uv.push((x+u*cell)/slabTile,(z+v*cell)/slabTile)
       }
     }
   }
   const tiles=new T.BufferGeometry()
   tiles.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   tiles.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  tiles.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   tiles.computeVertexNormals()
   s.at(p[0],origin,p[1],yaw)
   s.put(0,0,0,1,1,1,0xffffff,tiles,stone)

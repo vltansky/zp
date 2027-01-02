@@ -178,6 +178,7 @@ import {entrances} from './entrances.ts'
 import {planCampuses,publishCampus,institutions,bespoke,type CampusPlan,type Institution} from './institutionPlan.ts'
 import {profiles} from './profiles.ts'
 import {scenes} from './places/towns/scene.ts'
+import {withTownSquares} from './places/towns/squares.ts'
 import type {Area,Building,City,Elevation,Item,Point,Road} from './types.ts'
 import {size,key} from './grid.ts'
 export {size,key}
@@ -438,7 +439,7 @@ export class World {
     yield
     const roads=yield* spreadTracks(city.roads,shelterOutlines(city.details))
     roundArterials(roads,city)
-    city={...city,buildings,roads}
+    city=withTownSquares({...city,buildings,roads})
     const ways=new Set(city.places.map(p=>p.way))
     yield
     const campus=yield* planCampuses(city,id=>bespoke.has(id)||profiles.has(id)||ways.has(id),surveyOnly)

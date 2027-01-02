@@ -4,6 +4,7 @@ import type {World} from '../../../../geography.ts'
 import type {Site} from '../../../../landmarks.ts'
 import type {Scene} from '../../scene.ts'
 import {paving,planBox,spot,type Plot} from '../parts/paving.ts'
+import {flagLawns as lawns} from '../../squares.ts'
 
 // The flag and the pedestal under it, as photographed in 2014-2016.
 // The plot starts at the north corner of the administration front and looks at the square.
@@ -14,16 +15,14 @@ const field=[-19,99,19,119] as const
 const globe=new SphereGeometry(.5,12,8),stone=new MeshStandardMaterial({roughness:.9})
 const granite=0x5e3c38,deep=0x432b29,white=0xf2efe8,black=0x26201f,thread=0xb32a2c
 
-// Lawns in front of and behind the pole, mirrored about the middle of the front.
-const lawns=[14,40].flatMap(a=>[[a,pole-24],[a,pole+10]]).flatMap(([a,d])=>[[mid-a-16,d],[mid+a,d]]).filter(([x])=>x>-15&&x<83)
 const inside=(x:number,d:number)=>lawns.some(([a,b])=>x>a&&x<a+16&&d>b&&d<b+14)
 
 function tint(x:number,d:number){
   if(inside(x,d))return
   const i=Math.round((x-field[0]-1)/2),j=Math.round((d-field[2]-1)/2)
-  if(Math.abs(x-mid)<11&&Math.abs(d-pole)<11)return (i+j)%2?0x8d8880:0x9a958b
-  if(i%7===0||j%7===0)return 0x8b857c
-  return i%7===3&&j%7===3?0x7a4540:0x5f5e5d
+  if(Math.abs(x-mid)<11&&Math.abs(d-pole)<11)return (i+j)%2?0x868179:0x8f8a81
+  if(i%7===0||j%7===0)return 0x7e7a73
+  return i%7===3&&j%7===3?0x74534e:0x686766
 }
 
 function kerbs(w:World,s:Site){

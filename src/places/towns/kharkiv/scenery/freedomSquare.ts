@@ -1,15 +1,11 @@
 import type {Scene} from '../../scene.ts'
 import type {Point} from '../../../../types.ts'
 import {pave,spot,within} from '../parts/paving.ts'
+import {freedomSetts as square,freedomSite as site} from '../../squares.ts'
 
 // OSM footways 154678728 and 154678729 edge the garden axis; drone photos of
 // 2016-2021 show its checkered paving, about 27 m wide, and the round centre.
 const garden={p:[27935.9,11024.4] as Point,yaw:-Math.atan2(.53,.848)}
-// Inside the kerbs of ways 252886665 and 33685616: the carriageways stay as mapped.
-const square:Point[]=[[28116,11098],[28131,11094],[28152,11106],[28199,11120],[28303,11141.5],[28407,11165.5],[28394,11231],
-  [28359,11224],[28220,11196],[28104,11172],[28109,11141]]
-// The monument was taken down in 2014. The site is level paving in this scene.
-const site:Point[]=[[28063,11100],[28090,11079],[28114,11102],[28109,11141],[28103,11146],[28051,11133]]
 const turn=-Math.atan2(.2,.98),axis={p:[28230,11150] as Point,yaw:turn}
 
 export const scene:Scene={
