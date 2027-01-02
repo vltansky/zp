@@ -219,7 +219,7 @@ test('facade effects and obstacles survive reloading without a second animation'
 })
 
 test('hard impacts release only loose objects and reset all instance transforms',()=>{
-  const loose=new Set(['billboard','stall','table'])
+  const loose=new Set(['billboard','stall','table','signal'])
   for(const kind of ['billboard','stall','table','signal','shelter','kiosk','branch','gate','window'] as const){
     const p:Prop={x:0,y:0,z:0,kind,parts:[]},mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial(),1)
     const original=new T.Matrix4().makeTranslation(0,3,1)
