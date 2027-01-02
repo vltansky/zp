@@ -114,9 +114,17 @@ export async function discover(buildings,options={}){
   const queue=[...tasks]
   await Promise.all(Array.from({length:2},async()=>{
     while(queue.length){
-      const [url,targets]=queue.shift(),{body,status,date}=await lookup(url,options,deadline)
+      const [url,targets]=queue.shift()
+      let result=await lookup(url,options,deadline)
+      const first=result.status
+      if(first==='cirrussearch-too-busy-error'&&deadline-Date.now()>2500){
+        await new Promise(resolve=>setTimeout(resolve,1500))
+        result=await lookup(url,options,deadline)
+        result.retryAfter=first
+      }
+      const {body,status,date,retryAfter}=result
       for(const {via,at,row} of targets){
-        row.search.push({via,url,status,date})
+        row.search.push({via,url,status,date,retryAfter})
         for(const page of body?.query?.pages??[]){
           const info=page.imageinfo?.[0],meta=info?.extmetadata,c=page.coordinates?.[0]
           if(!/^image\/(jpeg|png|webp)$/.test(info?.mime))continue

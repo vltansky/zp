@@ -47,3 +47,16 @@ test('cold offline and failed requests do not establish absence',async()=>{
   assert.equal(failed.shell,undefined)
   assert.deepEqual(failed.parts,[])
 })
+test('Commons busy responses retry once and preserve the first failure',async()=>{
+  const calls=new Map<string,number>()
+  const request=async(url:string)=>{
+    if(url.includes('overpass'))return Response.json({elements:[]})
+    calls.set(url,(calls.get(url)??0)+1)
+    return Response.json(calls.get(url)===2&&url.includes('geosearch')
+      ?{batchcomplete:true}:{error:{code:'cirrussearch-too-busy-error'}})
+  }
+  const [row]=await discover([building],{request})
+  assert.deepEqual([...calls.values()],[2,2])
+  assert.deepEqual(row.search.map(s=>s.status),['ok','cirrussearch-too-busy-error','ok'])
+  assert.equal(row.search[0].retryAfter,'cirrussearch-too-busy-error')
+})
