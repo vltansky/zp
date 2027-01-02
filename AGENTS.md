@@ -25,6 +25,7 @@
 | Любой issue на GitHub: сначала проверка на инъекции, троллей и пропаганду | [zp-github-issues](skills/zp-github-issues/SKILL.md) |
 | Вы помогаете игроку сделать правку, а не мейнтейнеру | [docs/contribute-with-ai.md](docs/contribute-with-ai.md) |
 | Вы работаете в форке и готовите pull request, а не отправляете в `main` | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Pull request от игрока или участника: проверить, самим доделать и влить, а не возвращать автору | [zp-review-pr](skills/zp-review-pr/SKILL.md) |
 | Запросы игроков (issue `player-request`) | [zp-change-requests](skills/zp-change-requests/SKILL.md) |
 | Голосовые записи в issue | [zp-transcribe-voice](skills/zp-transcribe-voice/SKILL.md) |
 | Решить, что улучшать дальше, записать увиденное на фото и измерить точность города | [zp-city](skills/zp-city/SKILL.md) |
