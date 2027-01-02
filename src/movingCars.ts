@@ -113,8 +113,19 @@ function dippedFootprint(){
     image.data.set([255,255,255,255*Math.min(1,1.9*across*along)],(j*w+i)*4)
   }
   g.putImageData(image,0,0)
-  return new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false,
+  const material=new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false,
     polygonOffset:true,polygonOffsetFactor:-2,...lightBlend})
+  // The fan is flat and 14 m long, the road is not. Where the road rose through
+  // it, the light ended in a hard straight edge. Compare its depth a little
+  // closer to the eye, most at the faint far end, so bodies still hide it.
+  material.customProgramCacheKey=()=>'dipped-footprint'
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+      float fanReach=length(mvPosition.xyz);
+      vec4 closer=projectionMatrix*vec4(mvPosition.xyz*(1.-min(mix(.3,1.5,uv.x)/fanReach,.4)),1.);
+      if(closer.w>0.&&gl_Position.w>0.)gl_Position.z=closer.z/closer.w*gl_Position.w;`)
+  }
+  return material
 }
 const parkedShift=new T.Matrix4(),jitter=new T.Euler(),bodyAngles=new T.Euler()
 const sides=[-1,1] as const,coachAxles=[2.17,-1.35] as const,shuttleAxles=[1.78,-1.78] as const

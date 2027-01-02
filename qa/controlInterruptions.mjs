@@ -451,7 +451,13 @@ await withBrowser(async browser=>{
   await page.keyboard.press('Escape')
   await page.evaluate(()=>{controls.mode();document.querySelector('#kmh').textContent='188'})
   const named=()=>page.locator('#ui > button:visible,#bar button:visible,#action button:visible,#pad button:visible,#cityChat button:visible').evaluateAll(bs=>bs.map(b=>b.id).sort())
-  assert.deepEqual(await named(),['FootBrake','Nitro','barChat','barRoom','menuBtn','radar','requestHud'],'on the move only the pedals, the map and the corner bar stay')
+  assert.deepEqual(await named(),['FootBrake','Nitro','barChat','barRoom','menuBtn','radar','requestHud','viewSeat'],'on the move only the pedals, camera toggle, map and corner bar stay')
+  assert.equal(await page.evaluate(()=>{
+    document.body.classList.add('naming')
+    const shown=getComputedStyle(document.getElementById('action')).overflow
+    document.body.classList.remove('naming')
+    return shown
+  }),'visible','the camera name above its button is not cut off')
   await page.evaluate(()=>{controls.player.speed=0;controls.mode()})
   for(const [width,height] of [[320,568],[375,667],[390,844],[844,390]]){
     await page.setViewportSize({width,height})

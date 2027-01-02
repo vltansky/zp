@@ -35,5 +35,11 @@ await withBrowser(async browser=>{
   assert.equal(await page.evaluate(()=>sim.cam.fov),initial)
   assert.equal(await page.getAttribute('#viewSeat','aria-pressed'),'false')
   assert.equal(await page.evaluate(()=>localStorage.getItem('zp-cabin')),'0')
+  // The camera has no button on a computer: its key outlives the first lesson, in the usual HUD too.
+  await page.waitForFunction(()=>!document.querySelector('#hint .lesson'),undefined,{timeout:60000})
+  assert.ok(await page.evaluate(()=>document.body.classList.contains('compactHud')))
+  assert.ok(await page.isVisible('#hint [data-key=Z]'))
+  assert.ok(await page.isHidden('#hint [data-key=M]'))
+  await shot(page,process.argv[2],'hint')
   assert.deepEqual(errors,[])
 })
