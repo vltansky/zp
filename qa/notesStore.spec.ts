@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {DatabaseSync} from 'node:sqlite'
-import worker,{daily,Notes} from '../relay/notes.js'
+import worker,{daily,perAddress,Notes} from '../relay/notes.js'
 import {claimRequest,getRequest,listRequests,notesApi,removeRequest,setStatus} from '../skills/zp-change-requests/fetch.mjs'
 import {payload,relaySink,requestsDestination,spot,submit} from '../src/changeRequests.ts'
 
@@ -46,7 +46,8 @@ test('players only add, within limits; only the owner or the job reads',async()=
   assert.equal((await post({text:''})).status,400)
   assert.equal((await post({...body,status:'done',id:'x'})).status,201)
   assert.equal(db.prepare('SELECT status FROM notes').get()!.status,'new')
-  for(let i=0;i<29;i++)await post(body)
+  // Pages before the sender id share only the address ceiling.
+  for(let i=0;i<perAddress.window-1;i++)await post(body)
   assert.equal((await post(body)).status,429)
   for(const headers of [{},{authorization:'Bearer wrong'}])assert.equal((await agent(notesApi+'/items/query',{method:'POST',headers,body:'{}'})).status,401)
   assert.equal((await player(notesApi+'/api/change-requests')).status,405)
@@ -66,17 +67,42 @@ test('an import keeps ids, dates and statuses and never overwrites',async()=>{
   assert.equal((await load([{id:'b',created:'never',data:{}}])).added,0)
 })
 
+const uuid=(n:number)=>'00000000-0000-4000-8000-'+n.toString(16).padStart(12,'0')
+
+test('players behind one address each have their own share, and one player is still limited',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.UTC(2027,0,2,12,0)})
+  t.mock.method(console,'log',()=>{})
+  const {agent,db}=setup()
+  const post=async(sender:string|undefined,ip='203.0.113.7')=>(await agent(notesApi+'/api/change-requests',{method:'POST',headers:{Origin:origin,'CF-Connecting-IP':ip},body:JSON.stringify(sender?{...body,sender}:body)})).status
+  // Andrey Sora and neighbours on one address: each sends up to the player's share.
+  for(let who=1;who<=3;who++){
+    for(let i=0;i<30;i++)assert.equal(await post(uuid(who)),201)
+    assert.equal(await post(uuid(who)),429,'the 31st note of one player in ten minutes')
+  }
+  // One player cannot get more by changing the id: the address stops at its ceiling.
+  let ok=90
+  for(let who=4;ok<perAddress.window&&who<20;who++)for(let i=0;i<30;i++)if(await post(uuid(who))===201)ok++
+  assert.equal(ok,perAddress.window)
+  assert.equal(await post(uuid(99)),429)
+  assert.equal(await post(undefined),429,'an older page on that address meets the same ceiling')
+  assert.equal(await post(uuid(100),'203.0.113.8'),201,'another address is free')
+  // The id is not kept with the note.
+  for(const {data} of db.prepare('SELECT data FROM notes').all())assert.equal(JSON.parse(data).sender,undefined)
+  t.mock.timers.tick(600001)
+  assert.equal(await post(uuid(1)),201,'ten minutes later the player writes again')
+})
+
 test('a home network counts as one sender, and a day has an end',async t=>{
   t.mock.timers.enable({apis:['Date'],now:Date.UTC(2027,0,2,0,1)})
   t.mock.method(console,'log',()=>{})
   const {agent,db}=setup()
   const post=async(ip:string)=>(await agent(notesApi+'/api/change-requests',{method:'POST',headers:{Origin:origin,'CF-Connecting-IP':ip},body:JSON.stringify(body)})).status
   const many=async(n:number,ip:(i:number)=>string)=>{let ok=0;for(let i=0;i<n;i++)if(await post(ip(i))===201)ok++;return ok}
-  assert.equal(await many(40,i=>'2001:db8:1:2::'+i.toString(16)),30)
+  assert.equal(await many(perAddress.window+5,i=>'2001:db8:1:2::'+i.toString(16)),perAddress.window)
   assert.equal(await post('2001:db8:1:3::1'),201,'the neighbours still write')
-  let total=30
-  for(let i=0;i<9;i++){t.mock.timers.tick(600001);total+=await many(32,i=>'2001:db8:1:2::'+i)}
-  assert.equal(total,daily.each)
+  let total=perAddress.window
+  for(let i=0;i<9;i++){t.mock.timers.tick(600001);total+=await many(perAddress.window+2,i=>'2001:db8:1:2::'+i)}
+  assert.equal(total,perAddress.day)
   db.exec('UPDATE today SET n='+daily.all)
   assert.equal(await post('9.9.9.9'),429)
   db.exec('UPDATE today SET n=0,bytes='+daily.bytes)

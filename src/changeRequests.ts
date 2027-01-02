@@ -11,7 +11,7 @@ export type Audio={dataUrl:string,mime:string,durationSec:number,sizeBytes:numbe
 // A still of the view as a JPEG data URL, with its raw size.
 export type Screenshot={dataUrl:string,mime:string,sizeBytes:number}
 export type Payload={text:string,audio?:Audio,screenshot?:Screenshot,inputMethod:InputMethod,lang:string,playerName?:string,pos:{x:number,z:number,lat:number,lng:number},
-  heading:number,mode:'foot'|'car',vehicleModel?:string,district?:string,street?:string,userAgent?:string,clientVersion?:string}
+  heading:number,mode:'foot'|'car',vehicleModel?:string,district?:string,street?:string,userAgent?:string,clientVersion?:string,sender?:string}
 type Store=Pick<Storage,'getItem'|'setItem'|'removeItem'>
 type Send=typeof fetch
 const keys={draft:'zp-change-draft',outbox:'zp-change-outbox'}
@@ -67,12 +67,24 @@ export function compose(text:string,method:InputMethod|undefined,hasAudio:boolea
   return {text:body,method:hasAudio?mergeMethod(body?method:undefined,'voice'):method??'text'}
 }
 
+// A random id this browser keeps, so the notes store counts this player apart from others on the same address.
+// It names nobody: it is not the nickname, the account or the telemetry id.
+export function senderId(store?:Store):string|undefined{
+  try{
+    const saved=store?.getItem('zp-change-sender')
+    if(saved&&/^[\da-f-]{36}$/i.test(saved))return saved
+    const made=crypto.randomUUID()
+    store?.setItem('zp-change-sender',made)
+    return made
+  }catch{return undefined}
+}
+
 export function payload(text:string,inputMethod:InputMethod,s:Spot,lang:string,
-  extra:{playerName?:string,userAgent?:string,clientVersion?:string,audio?:Audio,screenshot?:Screenshot}={}):Payload{
+  extra:{playerName?:string,userAgent?:string,clientVersion?:string,audio?:Audio,screenshot?:Screenshot,sender?:string}={}):Payload{
   return {text:text.trim(),...(extra.audio?{audio:extra.audio}:{}),...(extra.screenshot?{screenshot:extra.screenshot}:{}),inputMethod,lang,...(extra.playerName?{playerName:extra.playerName}:{}),
     pos:{x:s.x,z:s.z,lat:s.lat,lng:s.lng},heading:s.heading,mode:s.mode,
     ...(s.vehicleModel?{vehicleModel:s.vehicleModel}:{}),...(s.district?{district:s.district}:{}),...(s.street?{street:s.street}:{}),
-    ...(extra.userAgent?{userAgent:extra.userAgent.slice(0,300)}:{}),...(extra.clientVersion?{clientVersion:extra.clientVersion}:{})}
+    ...(extra.userAgent?{userAgent:extra.userAgent.slice(0,300)}:{}),...(extra.clientVersion?{clientVersion:extra.clientVersion}:{}),...(extra.sender?{sender:extra.sender}:{})}
 }
 
 // Wix CMS stores a 480 KB item and refuses one of 500 KB. The whole request stays under this,

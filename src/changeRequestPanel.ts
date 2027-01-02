@@ -8,7 +8,7 @@ import type {Controls} from './control.ts'
 import {telemetry} from './telemetry.ts'
 import {town,townName} from './towns.ts'
 import {revision} from './cityWire.ts'
-import {attachShot,type Audio,flush,loadDraft,maxText,mergeMethod,payload,placeLine,requestKey,requestsDestination,saveDraft,sinkFor,spot,submit,
+import {attachShot,type Audio,flush,loadDraft,maxText,mergeMethod,payload,placeLine,requestKey,requestsDestination,saveDraft,senderId,sinkFor,spot,submit,
   type InputMethod,type Spot} from './changeRequests.ts'
 import {requestFlow} from './requestFlow.ts'
 import {fitShot,grabFrame,pastedImages,readPhoto,withPhoto,shotEncoder,shotQuality,type Shot,type Surface} from './screenshot.ts'
@@ -178,7 +178,7 @@ export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCa
     let audio:Audio|undefined
     if(clip)audio={dataUrl:await dataUrl(clip.blob,clip.mime),mime:clip.mime,durationSec:clip.durationSec,sizeBytes:clip.sizeBytes}
     // Without dictation the speech language is found at transcription; this is the interface language.
-    const body=payload(request.text,request.method,here,document.documentElement.lang||'uk',{playerName:nick,userAgent:navigator.userAgent,clientVersion:revision,audio})
+    const body=payload(request.text,request.method,here,document.documentElement.lang||'uk',{playerName:nick,userAgent:navigator.userAgent,clientVersion:revision,audio,sender:senderId(store)})
     // The picture shrinks to the room the voice note and the text leave.
     const shot=photo?shotEncoder(withPhoto(photo,encode?surface:undefined),scratch):encode
     // The relay also limits the decoded image to 100 KB.
