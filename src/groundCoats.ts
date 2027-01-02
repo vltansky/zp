@@ -34,4 +34,11 @@ export function groundCoat(id:number,edge:number){
   const coat=painted.get(id)
   return coat?.edges.includes(edge)?coat:undefined
 }
-export const paintedPlinth=(id:number,edge:number)=>groundCoat(id,edge)?.base??plinths.get(id)
+// Paint stops at the surveyed corner. See docs/places/baburka-panels.md.
+const streetBases=new Map<number,readonly [edge:number,tone:number]>([
+  [112260616,[4,0x636d77]],[200241930,[3,0x983f32]],[1541094823,[1,0x366488]]
+])
+export const paintedPlinth=(id:number,edge:number)=>{
+  const side=streetBases.get(id)
+  return side?.[0]===edge?side[1]:groundCoat(id,edge)?.base??plinths.get(id)
+}
