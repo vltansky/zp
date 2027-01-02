@@ -43,13 +43,14 @@ test('canopy belongs to one cell and only the shop and fixtures block movement',
   // Separate riverside office and tall green drum.
   // Peremohy 74-А, south of the curved canopy.
   // Morflotska 52-А, west of the long cashier.
-  assert.equal(details.length,30)
+  // Kontynent south of Baburka and OKKO on Khortytske shose 3-А.
+  assert.equal(details.length,32)
   const roof=details.find(d=>d.id==='fuel/'+stationId)!.fuel!
   assert.equal(roof.fixtures.filter(f=>f.kind==='pump').length,3)
   for(const f of roof.fixtures)assert.ok(world.wall(...f.p,.32))
   assert.ok(world.wall(5508,5037,.32),'the attendant shop remains solid')
   assert.equal(world.city.buildings.filter(b=>b.id===stationId).length,1)
-  for(const b of city.buildings.filter(b=>![stationId,162950535,354362946,450210520,516995485,1366547789,450211578,1366618236,339739541,379714256,355160902,113418402,113418405,112067854,782601947,490693639].includes(b.id)&&['fuel','car_wash'].includes(b.amenity??''))){
+  for(const b of city.buildings.filter(b=>![stationId,162950535,354362946,450210520,516995485,1366547789,450211578,1366618236,339739541,379714256,355160902,113418402,113418405,112067854,782601947,490693639,434876760,1366551504].includes(b.id)&&['fuel','car_wash'].includes(b.amenity??''))){
     assert.deepEqual(world.city.buildings.find(a=>a.id===b.id)?.p,b.p,`unexpected change to ${b.id}`)
   }
 })
