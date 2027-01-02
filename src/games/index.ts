@@ -21,6 +21,7 @@ export type Job=Mission|{id:'taxi'|'turbo';kind:'taxi';level:0;title:string}|{id
 const freeShift={id:'shift-free',kind:'free',level:0,title:tr('Вільна зміна')} as const satisfies Job
 const turbo:Job={id:'turbo',kind:'taxi',level:0,title:tr('Турбо Таксі')}
 const taxi:Job={id:'taxi',kind:'taxi',level:0,title:tr('Таксі')}
+const cabList='<div class="cabList"><button class="taxiStart"><b>'+tr('Таксі')+'</b><span>'+tr('3 поїздки · чайові　›')+'</span></button><button class="turboStart"><b>'+tr('Турбо Таксі')+'</b><span>'+tr('90 с · серії ×5　›')+'</span></button></div>'
 
 // Each game loads on its first start. The single-file build inlines them.
 const load:{[k in Kind]:()=>Promise<{game:Game}>}={
@@ -93,7 +94,7 @@ export function createDesk(stage:Stage,create?:(route?:string)=>void){
       body:(places?'<button class="lapStart firstPlaces">'+icon('homeScreen')+'<span><b>'+places.title+'</b><small>'+places.note+'</small></span>›</button>':'')+(create&&!who&&!circuit?'<div class="cup workshop"><b>'+tr('Ігри спільноти')+'</b><button class="workshopOpen">'+tr('Грати')+'</button><button class="workshopMake">+ '+tr('Створити гру')+'</button></div>':'')+
         (!who?'<button class="lapStart">'+outline(1)+'<span><b>'+tr('Коло на час')+'</b><small>'+tr('Квартал Миру · 790 м · особистий рекорд')+'</small></span>'+(stage.touch?'›':'<kbd>Shift + J</kbd>')+'</button>':'')+
         (!who&&!circuit?'<button class="lapStart meetStart">'+rings+'<span><b>'+tr('Ніч на Райдузі')+'</b><small>'+tr('Каскад «Райдуга» · дрифт')+'</small></span>›</button>':'')+
-        (!who&&!circuit?'<div class="cabList"><button class="taxiStart"><b>'+tr('Таксі')+'</b><span>'+tr('3 поїздки · чайові　›')+'</span></button><button class="turboStart"><b>'+tr('Турбо Таксі')+'</b><span>'+tr('90 с · серії ×5　›')+'</span></button></div>'+matches.map(m=>'<button class="cup matchStart"><b>'+m.title+'</b><span>'+m.note+'</span></button>').join('')+(city?'<button class="cup rallyStart"><b>'+city.title+'</b><span>'+city.note+'</span></button>':'')+'<button class="cup circuit"><b>'+tr('Кубок Запоріжжя')+'</b><span>'+tr('Перегони ·')+' '+racing.total+' / 9 ★　›</span></button>':'')+
+        (!who&&!circuit?cabList+matches.map(m=>'<button class="cup matchStart"><b>'+m.title+'</b><span>'+m.note+'</span></button>').join('')+(city?'<button class="cup rallyStart"><b>'+city.title+'</b><span>'+city.note+'</span></button>':'')+'<button class="cup circuit"><b>'+tr('Кубок Запоріжжя')+'</b><span>'+tr('Перегони ·')+' '+racing.total+' / 9 ★　›</span></button>':'')+
         (van?'<button class="cup freeStart"><b>'+freeShift.title+'</b><span>'+(shiftBest()?tr('Найкраща зміна · ')+money(shiftBest()):tr('Маршрутка №93 без кінця'))+'　›</span></button>':'')+
         '<div class="jar"><b>'+money(book.money)+'</b><i style="--fill:'+Math.round(book.money/sum*100)+'%"></i><small>'+tr('з')+' '+money(sum)+' · '+book.total+tr(' з ')+tasks.length*3+' ★</small></div>'+
         (book.saved?'':'<p class="help">'+tr('Браузер не зберігає дані цієї сторінки. Успіхи зникнуть, коли її закриєте.')+'</p>')+
@@ -122,10 +123,7 @@ export function createDesk(stage:Stage,create?:(route?:string)=>void){
     if(lap)lap.onclick=()=>void trialStart()
     const night=dlg.querySelector<HTMLButtonElement>('.meetStart')
     if(night)night.onclick=()=>void meetStart()
-    const cab=dlg.querySelector<HTMLButtonElement>('.taxiStart')
-    if(cab)cab.onclick=()=>void taxiBrief(cab)
-    const fast=dlg.querySelector<HTMLButtonElement>('.turboStart')
-    if(fast)fast.onclick=()=>void taxiBrief(fast,turbo)
+    cabButtons()
     const banner=dlg.querySelector<HTMLButtonElement>('.circuit')
     if(banner)banner.onclick=()=>list(undefined,true)
     const wheel=dlg.querySelector<HTMLButtonElement>('.freeStart')
@@ -136,6 +134,17 @@ export function createDesk(stage:Stage,create?:(route?:string)=>void){
     for(const b of dlg.querySelectorAll<HTMLButtonElement>('li button[data-id]'))b.onclick=()=>{
       if(b.getAttribute('aria-disabled')!=='true')void brief(tasks.find(m=>m.id===b.dataset.id)!)
     }
+  }
+  function cabButtons(){
+    const cab=dlg.querySelector<HTMLButtonElement>('.taxiStart')
+    if(cab)cab.onclick=()=>void taxiBrief(cab)
+    const fast=dlg.querySelector<HTMLButtonElement>('.turboStart')
+    if(fast)fast.onclick=()=>void taxiBrief(fast,turbo)
+  }
+  /** Both taxis leave from one street. */
+  function cabs(){
+    page({eyebrow:tr('Міська служба'),title:tr('Таксі й Турбо Таксі'),body:cabList,back:()=>dlg.close(),focus:'.taxiStart',foot:[[tr('Усі завдання'),()=>list()]]})
+    cabButtons()
   }
   function shop(ware?:string){
     page({eyebrow:campaign.season,title:tr('Крамниця'),lead:tr('Заробіток із завдань можна витратити. На мрію про море це не впливає.'),back:()=>list(),foot:[[tr('До завдань'),()=>list()]],
@@ -341,7 +350,9 @@ export function createDesk(stage:Stage,create?:(route?:string)=>void){
     get captures(){return !!run?.play.captures},
     // For qa: the campaign and the running game.
     get play(){return run},
-    progress,trialStart,meetStart,restart,
+    progress,restart,
+    /** What the button on the spot opens, see spots.ts. */
+    quick:{lap:trialStart,meet:meetStart,cabs,cup:()=>list(undefined,true)},
     get trial(){return !!run?.play.restart},
     begin({job,game}:{job:Job;game:Game}){if(!run)start(job,game)},
     open(){if(run)pause();else list()},

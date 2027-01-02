@@ -17,7 +17,7 @@ function routes(bounds:number[],games:Game[]):Place[]{
       pin(title(g),g.design,g.id,(isTrack(g.design)?tr('Перегони'):tr('Поліція та грабіжники'))+' · '+tr('Гравці')+' '+g.players+' · ♥ '+g.likes))]
 }
 
-export function gameMap(bounds:number[],launch:(id:string)=>void){
+export function gameMap(bounds:number[],launch:(id:string)=>void,city:()=>readonly Place[]){
   const group=document.querySelector<HTMLSelectElement>('#mapGroup')!
   const places=document.querySelector<HTMLDialogElement>('#places')!
   const button=document.createElement('button')
@@ -67,7 +67,8 @@ export function gameMap(bounds:number[],launch:(id:string)=>void){
     if(!places.open&&group.value==='games'){group.value='main';change()}
   })
   return {
-    get list():readonly Place[]{return list},
+    /** The city's own games first, then those that players made. */
+    get list():readonly Place[]{return [...city(),...list]},
     play(id:string){telemetry?.used('gold','map-play');launch(id.slice(5))}
   }
 }

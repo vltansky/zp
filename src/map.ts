@@ -515,6 +515,8 @@ export class Atlas{
     const rim=mini?width/2/k-9/k:Infinity
     const list=(this.callers?.()??[]).map(c=>({...c,d:distance(c.p,[x,z])})).sort((a,b)=>a.d-b.d)
     let first=true
+    // Names that fit beside each other, the closest first. Every star stays.
+    const names:[x:number,z:number,half:number][]=[]
     for(const {who,p,d,tone,reach} of list){
       const waits=reach?d<reach:first
       if(!reach)first=false
@@ -526,8 +528,13 @@ export class Atlas{
       this.sprites.draw(g,'★',0,mini?3.6:4.3,mini?miniCaller:mapCaller,ratio)
       if(!mini){
         g.textAlign='center'
-        g.font='600 12px system-ui';g.lineWidth=3;g.strokeText(who,0,23)
-        g.fillStyle='#ffe2a3';g.fillText(who,0,23)
+        g.font='600 12px system-ui'
+        const half=who.length*3.6,[u,v]=[p[0]*k,p[1]*k]
+        if(!names.some(n=>Math.abs(n[0]-u)<n[2]+half&&Math.abs(n[1]-v)<15)){
+          names.push([u,v,half])
+          g.lineWidth=3;g.strokeText(who,0,23)
+          g.fillStyle='#ffe2a3';g.fillText(who,0,23)
+        }
       }
       g.restore()
     }

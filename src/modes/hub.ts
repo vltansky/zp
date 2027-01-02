@@ -24,5 +24,7 @@ export class ModeHub{
     const live=this.lobbies.find(l=>l.status&&l.status.phase!=='idle')
     return live?live.deed(beside):this.lobbies.map(l=>l.deed(beside)).find(Boolean)
   }
-  get offers(){return this.lobbies.flatMap(l=>l.offer??[])}
+  get offers(){return this.lobbies.flatMap(l=>l.offer(l.status?.taken&&this.of(l.status.taken))??[])}
+  /** Names of the modes that the city runs for this page, for the map. */
+  get titles(){return this.lobbies.filter(l=>l.status).map(l=>l.mode.words.title())}
 }

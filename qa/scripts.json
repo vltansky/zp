@@ -684,6 +684,13 @@
     "src/modes/"
    ]
   },
+  "gameSpots": {
+   "manual": "Needs a local relay and about four minutes without a graphics card.",
+   "owners": [
+    "src/games/spots.ts",
+    "src/modes/"
+   ]
+  },
   "snowfightOnline": {
    "manual": "Needs a local relay and about five minutes without a graphics card.",
    "owners": [
