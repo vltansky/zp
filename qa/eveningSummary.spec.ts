@@ -7,7 +7,9 @@ const stand={id:'bbbbbbbb-2',text:'На стадіоні «Титан» з’я�
 const fix={id:'cccccccc-3',text:'Виправлено дрібну помилку з тінями.'}
 
 test('the model chooses by number and never changes an entry',()=>{
-  assert.deepEqual(checked({picks:[2,1,2,99]},[fair,stand]),{picks:[stand.id,fair.id]})
+  const pick=(n:number,name:string)=>({n,name})
+  assert.deepEqual(checked({picks:[pick(2,'Трибуни «Титана» '),pick(1,'Ярмарок'),pick(2,'Інше'),pick(99,'Зайве')]},[fair,stand]),
+    {picks:[stand.id,fair.id],names:{[stand.id]:'Трибуни «Титана»',[fair.id]:'Ярмарок'}})
 })
 
 test('visible and new things come before fixes, nicknames stay out of the model',()=>{
