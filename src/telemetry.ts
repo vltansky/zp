@@ -69,6 +69,7 @@ export function loadingMeter(send:Send){
   const spent=new Map<string,number>()
   let step='',before='',mark=0,away=false,hidden=0
   let held:()=>Record<string,number>=()=>({})
+  let lobbyFields:()=>Record<string,string>=()=>({})
   // Once the game runs, its faults have nothing to do with the loading wait.
   const status=()=>({stage,percent,starter,graphics,retry,...stage!=='ready'&&held()})
   // Charge the time since the last mark to the step on screen, or to the
@@ -102,6 +103,8 @@ export function loadingMeter(send:Send){
       if(on){before=step;step='choice'}else step=before
     },
     holding(fields:typeof held){held=fields},
+    // The lobby's own state, read when the page is hidden or closed before the city is ready.
+    lobbyExit(fields:()=>Record<string,string>){lobbyFields=fields},
     held:()=>held(),
     back(now:number){charge(now);away=false},
     boot(low:boolean,reloaded:boolean){graphics=low?'low':'normal';retry=Number(reloaded)},
@@ -115,7 +118,7 @@ export function loadingMeter(send:Send){
       away=true
       if(done)return
       done=true
-      send('zp_leave',{...status(),...times,waited_ms:Math.round(now-began)})
+      send('zp_leave',{...status(),...times,...lobbyFields(),waited_ms:Math.round(now-began)})
     }
   }
 }
@@ -585,7 +588,7 @@ function connect(){
     perf:(data:Record<string,string|number>)=>send('zp_perf',{gpu:gpu(),...data}),
     onFlush:(fn:()=>void)=>{flushes.push(fn)},
     lag,ping:check,pong,connection,
-    loading:stage,street:loading.street,boot:loading.boot,holding:loading.holding,navigating:loading.navigating,used:usage.used,mission:missionMeter(send),rally:rallyMeter(send),football:(step:string,detail:string,size:Record<string,number>)=>send('zp_football',{step,detail,...size}),
+    loading:stage,street:loading.street,boot:loading.boot,holding:loading.holding,lobbyExit:loading.lobbyExit,navigating:loading.navigating,used:usage.used,mission:missionMeter(send),rally:rallyMeter(send),football:(step:string,detail:string,size:Record<string,number>)=>send('zp_football',{step,detail,...size}),
     killed:(stage:string,seconds:number,sure:boolean,low:boolean)=>send('zp_killed',{stage,seconds,sure:Number(sure),graphics:low?'low':'normal'}),
     ready(began=0){
       const now=performance.now(),times=loading.steps(now)

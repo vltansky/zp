@@ -323,8 +323,6 @@ export async function loadGame(page,{file,base,query,hash,init,frames=2,idle=fal
 // the game draws nothing until the place is chosen.
 export async function passLobby(page){
   await page.locator('#lobby .open .go').click()
-  await page.locator('#lobby .skyFoot .go').click()
-  await page.locator('#lobby>.go').click()
 }
 
 // Opens a new page on the game. `setup(page)` runs before navigation, for
