@@ -157,7 +157,10 @@ function footwayLining(f:Face,a:RowArch,y:number,lod:Lod){
 
 export function rowLining(b:Batches,a:RowArch,id:number,grade:Elevation,lod:Lod){
   const f=axisFace(b,a),r=a.half,len=a.length,y=archBase(a,grade),h=a.clearance
-  if(a.trim)return footwayLining(f,a,y,lod)
+  if(a.trim){
+    if(!a.walkOnly&&a.paved)passageFloor(f,a,grade,lod)
+    return footwayLining(f,a,y,lod)
+  }
   const cinema=id===680080215,clock=id===92417267,hospital=id===113560155,utility=h<4.1
   const stone=utility?0x979189:clock?0xd8bea2:sand
   const spring=cinema?h-r:h

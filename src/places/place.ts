@@ -19,6 +19,8 @@ export interface FarTier {low:number; high:number; foot:number; head:number; tin
 // A hook returns true when it drew the building. False falls through to the
 // next engine stage exactly as if no place owned the id.
 export interface BuildingHooks {
+  /** Cut the shared facade and line a drive whose posts and collision belong to an Interior. */
+  interiorPassage?:(c:Base)=>import('../passageRows.ts').RowArch|undefined
   /** Surveyed roof finish, including flat caps behind parapets. */
   roofTint?:number
   /** Draw a single named bay of a generic wall, including the door marker.
