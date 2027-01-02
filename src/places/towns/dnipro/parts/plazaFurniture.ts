@@ -2,6 +2,7 @@ import * as T from 'three'
 import {encodeSpecies,unifiedCanopyCard,unifiedLeaves} from '../../../../foliage.ts'
 import {globeLight,glow} from '../../../../lampGlow.ts'
 import {Species} from '../../../../treeSurvey.ts'
+import {winter} from '../../../../season.ts'
 import type {Site} from '../../../../landmarks.ts'
 
 const white=0xe4e6e3,iron=0x2f3335,oak=0x54402f
@@ -29,14 +30,14 @@ export function stripes(wedges:number,odd:0|1,profile:readonly (readonly [number
 }
 export const cloth=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.85})
 
-/** A white post under a flat disc; some carry a ball of petunias. */
+/** A white post under a flat disc; some carry a ball of petunias in summer. */
 export function lamp(s:Site,x:number,y:number,z:number,flowers=false){
   s.put(x,y+.2,z,.34,.4,.34,white,post)
   s.put(x,y+2.5,z,.15,5,.15,white,post)
   s.put(x,y+5.05,z,1.25,.2,1.25,white,disc)
   s.put(x,y+4.92,z,.7,.06,.7,0xfff3d6,post,globeLight)
   s.put(x,y+4.8,z,2,2,2,0xfff0cf,halo,glow)
-  if(!flowers)return
+  if(!flowers||winter)return
   // Small clumps spread evenly over a ball, mostly leaves.
   for(let k=0;k<26;k++){
     const v=1-(k+.5)/13,r=Math.sqrt(1-v*v)*.36,a=k*2.4,d=k%3?.24:.2
