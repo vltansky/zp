@@ -749,6 +749,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     url.searchParams.set('stream','1')
     url.searchParams.set('host','1')
     url.searchParams.set('voice','2')
+    url.searchParams.set('heard','1')
     if(wanted)url.searchParams.set('city',String(wanted))
     const key=seat.key
     if(key)url.searchParams.set('resume',key)
@@ -767,7 +768,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         return
       }
       const event:Event=JSON.parse(e.data)
-      if(voice.signal(event.type))return
+      if(voice.signal(event.type,'count' in event?Number(event.count):0))return
       // Compare before receive replaces the room. Only the change flag leaves this tab.
       if(event.type==='welcome')telemetry?.connection.welcome(performance.now(),
         roomId&&event.roomId?roomId!==event.roomId:undefined)

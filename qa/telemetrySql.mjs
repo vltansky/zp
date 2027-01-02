@@ -304,6 +304,16 @@ GROUP BY build, device ORDER BY authenticated DESC LIMIT 100`},
 ${from(hours,['zp_voice'])}
 GROUP BY ${voice('run')}, ${voice('build')}, ${voice('device')}
 LIMIT 10000`},
+  voicequality:{about:'how nearby voices sounded and whether microphones worked, by build and device',sql:hours=>{
+    const q=field=>slot('zp_voice_quality',field),top=field=>`max(${q(field)}) AS ${field}`
+    return `SELECT build, device, count() AS runs, round(avg(gaps),1) AS gaps, round(avg(gap_ms)) AS gap_ms, round(avg(dropped),1) AS dropped,
+  round(avg(unsent),1) AS unsent, sum(silent) AS silent_mics, sum(losses) AS mic_losses, sum(if(heard_max>0,1,0)) AS heard_runs,
+  round(avg(cushion_ms)) AS cushion_ms, max(sampling) AS sampling
+FROM (SELECT max(${rows}) AS sampling, ${q('run')} AS run, ${q('build')} AS build, ${q('device')} AS device,
+  ${['gaps','gap_ms','dropped','unsent','silent','losses','heard_max','cushion_ms'].map(top).join(', ')}
+${from(hours,['zp_voice_quality'])}
+GROUP BY run, build, device)
+GROUP BY build, device ORDER BY runs DESC LIMIT 100`}},
   opens:{about:'page loads and the share that reached the city, by hour, device and build',sql:hours=>`SELECT intDiv(toUInt32(timestamp),3600)*3600 AS hour, ${open('device')} AS device, ${open('build')} AS build,
   ${opens} AS opens, ${city} AS reached_city, round(100*${city}/${opens},1) AS reached_pct
 ${from(hours,['zp_open','zp_ready'])}

@@ -47,7 +47,7 @@ body:is(.photograph,.gaming) #news,body:has(dialog[open]) #news,#ui:has(#chooser
 /* The voices: one button, and whoever is heard right now. */
 :is(#voiceMic,#voiceArea) svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
 #voiceMic[hidden]{display:none!important}
-#ui :is(#bar,#voiceBar) #voiceMic[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#1d1608}
+#ui :is(#bar,#voiceBar) #voiceMic[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#1d1608;box-shadow:0 0 0 calc(var(--level,0)*7px) #ffc24773}
 #ui :is(#bar,#voiceBar) #voiceMic.waiting{color:var(--accent)}
 #voiceArea{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:5px;max-width:100%;pointer-events:none}
 #voiceArea:not(:has(>:not([hidden]))){display:none}
@@ -75,6 +75,7 @@ body:is(.photograph,.gaming) #news,body:has(dialog[open]) #news,#ui:has(#chooser
 .touchUi #voicePeople{bottom:auto;top:calc(100% + 6px);background:#14171cf2}
 .touchUi.passenger #news>#phoneChat{display:none!important}
 .touchUi #bar #voiceMic{position:absolute;right:calc(var(--ask,160px) + 8px);top:calc(100% + 7px);width:44px;min-width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--glass)}
+.touchUi #bar #voiceMic:not([data-heard=""])[data-heard]::after{content:attr(data-heard);position:absolute;right:-4px;top:-4px;min-width:18px;padding:0 4px;border-radius:9px;background:#16191e;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}
 .touchUi #bar #voiceMic span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 /* A task hides the corner buttons. A live microphone keeps its switch. */
 .touchUi.gaming #bar #voiceMic[aria-pressed=true]{display:inline-flex;right:0;top:calc(100% + 58px)}

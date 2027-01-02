@@ -137,7 +137,7 @@ export function voiceControls(touch:boolean,display:(name:string)=>string,muted:
     e.preventDefault();e.stopImmediatePropagation()
   },true)
   menu.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();close();speaker.focus()}}
-  function heard(name:string,now:number){recent.set(name,now)}
+  function noteHeard(name:string,now:number){recent.set(name,now)}
   function active(voices:readonly {name:string;metres:number}[],now:number){
     for(const [key,at] of recent)if(now-at>12000)recent.delete(key)
     for(const [i,{b,name,far}] of chips.entries()){
@@ -156,20 +156,41 @@ export function voiceControls(touch:boolean,display:(name:string)=>string,muted:
     hideHint()
     for(const {b} of chips)b.hidden=true
   }
-  function render(available:boolean,on:boolean,waiting:boolean,live:boolean){
+  let silent=false,heard:number|undefined
+  const live=()=>silent?tr('Звуку немає'):heard===undefined?tr('Мікрофон увімкнено'):
+    heard?tr('Вас чути')+': '+heard:tr('Поруч ніхто не чує')
+  // A phone shows only the icon, so the same answer fits in a corner badge.
+  function show(){
+    const span=mic.querySelector('span')
+    if(!span||mic.getAttribute('aria-pressed')!=='true')return delete mic.dataset.heard
+    span.textContent=live()
+    mic.dataset.heard=silent?'!':String(heard??'')
+  }
+  function status(nothing:boolean,count?:number){
+    silent=nothing
+    heard=count
+    show()
+  }
+  // The ring around the button follows the voice, so the player sees the mic working.
+  function level(peak:number){
+    mic.style.setProperty('--level',Math.min(1,Math.sqrt(peak*3)).toFixed(2))
+  }
+  function render(available:boolean,on:boolean,waiting:boolean,talking:boolean){
     mic.hidden=listen.closest('label')!.hidden=!available
     listen.checked=on
-    const what=waiting?tr('Скасувати'):live?tr('Вас чути'):tr('Говорити')
-    mic.innerHTML=icon(live?'mic':'off')+'<span>'+what+'</span>'+(touch?'':'<kbd>~</kbd>')
-    mic.title=waiting?tr('Скасувати'):live?tr('Вимкнути мікрофон'):tr('Увімкнути мікрофон · до 100 м')
+    const what=waiting?tr('Скасувати'):talking?live():tr('Говорити')
+    mic.innerHTML=icon(talking?'mic':'off')+'<span>'+what+'</span>'+(touch?'':'<kbd>~</kbd>')
+    mic.title=waiting?tr('Скасувати'):talking?tr('Вимкнути мікрофон'):tr('Увімкнути мікрофон · до 100 м')
     mic.setAttribute('aria-label',mic.title)
-    mic.setAttribute('aria-pressed',String(live))
+    mic.setAttribute('aria-pressed',String(talking))
+    show()
+    if(!talking)level(0)
     mic.classList.toggle('waiting',waiting)
     clearInterval(safety)
     stop.hidden=true
-    if(live){checkMic();safety=window.setInterval(checkMic,300)}
+    if(talking){checkMic();safety=window.setInterval(checkMic,300)}
     if(!on)reset()
   }
   render(false,false,false,false)
-  return {listen,mic,join,dismiss,showHint,hideHint,heard,active,render,reset}
+  return {listen,mic,join,dismiss,showHint,hideHint,heard:noteHeard,active,render,reset,status,level}
 }

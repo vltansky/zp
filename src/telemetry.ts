@@ -577,6 +577,7 @@ function connect(){
       send('zp_photo_share',{action,format,surface,link}),
     idle:(action:IdleStep)=>send('zp_idle',{action}),
     voice:(data:Record<string,string|number>)=>send('zp_voice',data),
+    voiceQuality:(data:Record<string,string|number>)=>send('zp_voice_quality',data),
     confirmed:()=>send('zp_chat_confirmed',{sequence:++message}),
     // Sign-up and sign-in, one point per step. A failure also goes out as zp_fault, which
     // the relay already stores, so it shows even before the relay learns zp_account.

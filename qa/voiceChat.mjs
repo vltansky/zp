@@ -76,6 +76,10 @@ try{
   assert.ok(await b.evaluate(()=>document.querySelector('#place').getBoundingClientRect().bottom<=
     document.querySelector('#news').getBoundingClientRect().top),'the news covers street or district')
   await b.waitForFunction(()=>window.played>=3&&window.dipped)
+  // The speaker learns that one person hears and sees the microphone move.
+  await a.waitForFunction(()=>document.querySelector('#voiceMic').dataset.heard==='1')
+  assert.ok(await a.evaluate(()=>+document.querySelector('#voiceMic').style.getPropertyValue('--level')>.5))
+  if(process.env.VOICE_SHOTS)await a.screenshot({path:process.env.VOICE_SHOTS+'-talker.png'})
   const peak=await b.evaluate(()=>window.loudest)
   assert.ok(peak>.05&&peak<=.5,'loud test tone is limited before spatialization: '+peak)
   assert.equal(await b.evaluate(()=>!!window.track||!!window.unexpectedMic),false)
@@ -140,8 +144,17 @@ try{
   // A tap stays live after release. A second tap stops capture.
   await desktop.keyboard.press(key)
   await desktop.locator('#voiceMic[aria-pressed=true]').waitFor()
+  await desktop.waitForFunction(()=>document.querySelector('#voiceMic').textContent.includes('Nobody nearby hears you'))
+  if(process.env.VOICE_SHOTS)await desktop.screenshot({path:process.env.VOICE_SHOTS+'-live.png'})
   await desktop.keyboard.press(key)
   await desktop.waitForFunction(()=>window.track.readyState==='ended')
+  // Losing the window stops capture, and the player hears about it on return.
+  await desktop.keyboard.press(key)
+  await desktop.locator('#voiceMic[aria-pressed=true]').waitFor()
+  await desktop.evaluate(()=>window.dispatchEvent(new Event('blur')))
+  await desktop.waitForFunction(()=>window.track.readyState==='ended')
+  await desktop.evaluate(()=>window.dispatchEvent(new Event('focus')))
+  await desktop.waitForFunction(()=>document.body.textContent.includes('Your mic went off.'))
   // Key repeat must not toggle a held mic. Release ends capture after 450 ms.
   await desktop.keyboard.down(key)
   await desktop.locator('#voiceMic[aria-pressed=true]').waitFor()
@@ -153,7 +166,7 @@ try{
   assert.equal(await button.getAttribute('aria-pressed'),'false')
   assert.equal(await desktop.locator('#voiceListen').isChecked(),true)
   assert.deepEqual(errors,[])
-  console.log('Nearby playback, saved listening, mobile mic, desktop toggle and push-to-talk passed')
+  console.log('Nearby playback, saved listening, mobile mic, heard-by count, lost mic notice, desktop toggle and push-to-talk passed')
 }finally{
   await browser.close()
   await relay?.stop()
