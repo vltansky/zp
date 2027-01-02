@@ -490,7 +490,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         street=mix(street,vec3(dot(street,vec3(.2126,.7152,.0722))),cloudLight*clamp(2.*(street.b-street.r)/max(street.b,.001),0.,1.));
         ${device.mobile?'':`
         // Lightweight 6-tap SSR for standing puddles: mirrors nearby facades and brake/headlights.
-        if(smoothFilm>.38&&-p.z<36.){
+        if(ripples&&smoothFilm>.38&&-p.z<36.){
           vec3 vr=reflect(normalize(p),normal);
           vec4 rc=waterProjection*vec4(p+vr*22.,1.);
           if(rc.w>.1){
