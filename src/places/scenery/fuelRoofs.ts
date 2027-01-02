@@ -2,6 +2,8 @@ import {withForecourtOffices} from './forecourtOffices.ts'
 import {withPeremohy74a} from './peremohy74a.ts'
 import {withPumpIslands} from './pumpIslands.ts'
 import {withDomakha} from './domakha.ts'
+import {withKontynent} from './kontynent.ts'
+import {withOkkoKhortytske} from './okkoKhortytske.ts'
 import type {FuelCanopy} from '../../fuelForecourtPlan.ts'
 import type {MapDetail} from '../../mapDetail.ts'
 import type {Area,Building,City,Point} from '../../types.ts'
@@ -42,6 +44,8 @@ export function withFuelRoofs(city:City):City{
   city=withPeremohy74a(city)
   city=withPumpIslands(city)
   city=withDomakha(city)
+  city=withKontynent(city)
+  city=withOkkoKhortytske(city)
   const remove=new Set<Building>(),areas:Area[]=[],details:MapDetail[]=[]
   let shop:Building|undefined,roof:Building|undefined
   for(const b of city.buildings){

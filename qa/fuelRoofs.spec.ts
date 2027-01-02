@@ -128,3 +128,28 @@ for(const [id,count] of [[113418402,2],[113418405,3]])test('Pivdennyi canopy '+i
     for(const f of fuel.fixtures)assert.ok(under-world.height(...f.p)>3.5)
   }
 })
+
+test('Kontynent keeps a low cashier, both lanes under the roof and a board by the road',()=>{
+  const id=434876760,shop=city.buildings.find(b=>b.id===id)!
+  assert.equal(shop.levels,1)
+  const {p:[x,z],angle,width,depth,fixtures}=roof(id,4),c=Math.cos(angle),s=Math.sin(angle)
+  const at=(a:number,d:number):Point=>[x+c*a-s*d,z+s*a+c*d]
+  assert.equal(fixtures.filter(o=>o.kind==='pylon').length,1)
+  assert.ok(world.wall(...at(width/2,depth-4),.32))
+  pass([at(width/2,-6),at(width/2,14)])
+  pass([at(-7,9),at(width+7,9)])
+})
+
+test('OKKO on Khortytske shose opens the drive between the pumps and the cashier',()=>{
+  const id=1366551504,shop=city.buildings.find(b=>b.id===id)!
+  assert.equal(shop.levels,1)
+  assert.equal(shop.name,'ОККО')
+  const {p:[x,z],angle,width,depth}=roof(id,3),c=Math.cos(angle),s=Math.sin(angle)
+  const at=(a:number,d:number):Point=>[x+c*a-s*d,z+s*a+c*d]
+  assert.ok(world.wall(...at(12,27),.32))
+  for(const v of [1.5,depth-1.5,17])pass([at(-2,v),at(width+2,v)])
+  // The mapped service lane passes below the steel arch.
+  const lane=city.roads.find(r=>r.id===988234668)!
+  const i=lane.p.findIndex(([a])=>a===-6674.73)
+  pass(lane.p.slice(i,i+3),false)
+})
