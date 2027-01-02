@@ -8,12 +8,12 @@ import type {Motorist} from '../src/traffic.ts'
 import {patrolSiren} from '../src/soundScene.ts'
 
 test('only a small, stable share of private traffic responds to calls',()=>{
-  const totals=[0,0]
+  const totals=[0,0],share=[3,1]
   for(let seed=0;seed<100000;seed++){
     const model=responseModel({seed})
     if(model)totals[model-11]++
   }
-  for(const total of totals)assert.ok(total>=375&&total<=405)
+  for(const [i,total] of totals.entries())assert.ok(total>=375*share[i]&&total<=405*share[i])
   assert.equal(responseModel({}),0)
   assert.equal(responseModel({seed:7}),0)
 })

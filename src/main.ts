@@ -7,7 +7,7 @@ import {nearbyCar} from './takeCar.ts'
 import {takenBus} from './takenBus.ts'
 import {Riders,busStand,tramStand} from './riders.ts'
 import {followTram,nearbyTram} from './tramDrive.ts'
-import {drivingHud} from './drivingSkills.ts'
+import {drivingWatch} from './drivingWatch.ts'
 import {poplarFluff} from './poplarFluff.ts'
 import {retailReady} from './retailMarks.ts'
 import {prepareWorld} from './startupWorld.ts'
@@ -731,7 +731,7 @@ async function start(){
   if(pedestrian)session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery,surface,tracks.trace,peerShaders)
   // A change request draws one extra frame on I and copies it before the buffer is discarded.
   playerChanges(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas},jump)
-  const skills=ui.touch?undefined:drivingHud()
+  const watchDriving=drivingWatch(ui,traffic,crowd)
   const games=gameHost(ui,world,scene,cam,jump,traffic,foot.cast,group=>optic.compileAsync(group,sky.quality),on=>crowd.alone(on))
   player.nearbyCar=()=>fleet&&!games.running?nearbyCar(player,traffic,fleet.nearby,loose,crowd.drop):undefined
   const frameBus=takenBus()
@@ -1146,7 +1146,7 @@ async function start(){
       const n=Math.min(load.substeps,Math.ceil(dt/.04))
       for(let i=0;i<n;i++)loose.frame(seen,dt/n,slippery(sky.weather))
     }
-    skills?.(p,traffic,dt,driving&&!games.running&&!traffic.worn&&!p.trip&&!referenceCapture&&!reference,
+    watchDriving(p,dt,driving&&!games.running&&!traffic.worn&&!p.trip&&!referenceCapture&&!reference,
       ui.paused||document.hidden)
     const street={people:foot.people,riders:foot.riders,following:crowd.following,hide:crowd.hide}
     if(!ui.traffic)riders.clear(street)
