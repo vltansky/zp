@@ -43,10 +43,11 @@ export function footprint(p){
 }
 
 const testPath=/^qa\/[\w.-]+\.spec\.ts$/
-function testsFor(way){
+function testsFor(ways){
   // Include any specs generated *after* the initial survey.
-  if(!Number.isSafeInteger(way)||Math.abs(way)<1000)return []
-  const match=new RegExp('(?<![-0-9])'+way+'(?![0-9])')
+  const ids=ways.filter(way=>Number.isSafeInteger(way)&&Math.abs(way)>=1000)
+  if(!ids.length)return []
+  const match=new RegExp('(?<![-0-9])(?:'+ids.join('|')+')(?![0-9])')
   return globSync('qa/*.spec.ts').filter(file=>testPath.test(file)&&match.test(readFileSync(file,'utf8'))).sort()
 }
 function defaults(paths){
@@ -143,7 +144,7 @@ export async function runPipeline(phase,args,run){
     return close()
   }
   assert(!v.change&&!v.view&&!v.note&&!v.source,'Pass finish options with --review after checking the comparison')
-  const tests=v.test??defaults([...new Set((s.ways??[s.way]).flatMap(testsFor))])
+  const tests=v.test??defaults(testsFor(s.ways??[s.way]))
   assert(tests.every(p=>testPath.test(p)&&existsSync(p)),'Expected an existing qa/*.spec.ts with each --test')
   if(v.observations)recordFacts(v.observations,s.ways??s.way)
   await run(['verify','--dir',dir,...tests.map(p=>'--test='+p),...(v.refs?['--refs='+v.refs]:[])])

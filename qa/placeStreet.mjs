@@ -15,8 +15,9 @@ export function streetViews(ways,poses,custom=false){
   for(const way of ways){
     const views=poses.filter(p=>p.id.startsWith('h'+way+'-'))
     assert(views.length>=2,'Need two angles for '+way+' in --poses (h'+way+'-1, h'+way+'-2)')
-    assert(views.some(v=>Math.hypot(v.x-views[0].x,v.z-views[0].z)>1),'Duplicate viewpoint for '+way)
-    selected.push(...(custom?views:views.slice(0,2)))
+    const second=views.find(v=>Math.hypot(v.x-views[0].x,v.z-views[0].z)>1)
+    assert(second,'Duplicate viewpoint for '+way)
+    selected.push(...(custom?views:[views[0],second]))
   }
   assert(!custom||selected.length===poses.length,'Unexpected camera outside street')
   return selected
