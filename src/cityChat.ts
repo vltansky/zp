@@ -18,6 +18,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     <button id="speak">${tr('Чат')} <kbd>T</kbd></button><button id="silence" aria-label="${tr('Сховати чат')}">${tr('Сховати')}</button>${ui.touch?'':'<kbd>[</kbd>'}
     <button id="moderate" hidden>${tr('Гравці')}</button><button id="connection"></button></div>
     <div id="cityLog" role="log"></div>
+    <div id="chatRestores"></div>
     <div id="quickChat" hidden>${['Привіт!','Дякую','Їдь за мною','Підвези'].map(p=>'<button type="button">'+tr(p)+'</button>').join('')}</div>
     <form hidden><button type="button" id="tagPlayer"></button><input id="message" aria-label="${tr('Усім')}" placeholder="${tr('Усім')}" autocomplete="off" dir="auto">
     <button>${tr('Надіслати')}</button><button type="button" id="cancelChat">Esc</button></form>
@@ -46,9 +47,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   const log=panel.querySelector<HTMLElement>('#cityLog')!
   let onMute:(name:string)=>void=()=>{}
   const muted=new Set<string>(),lines=new Map<string,string>(),expires=new Map<string,number>()
-  const restores=document.createElement('div')
-  restores.id='chatRestores'
-  quick.before(restores)
+  const restores=panel.querySelector<HTMLElement>('#chatRestores')!
   // Keep the draft focused so a tap does not dismiss the phone keyboard.
   restores.onmousedown=e=>e.preventDefault()
   function muteSender(name:string,label:string){
