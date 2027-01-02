@@ -40,25 +40,35 @@ export function applyAdaptiveLoad(level:number,traffic:{density:number},foot:{de
   return profile
 }
 
-// One-shot automatic fallback from medium (1) to direct-to-screen low (0) when
-// a GPU-bound device stays pinned at FrameBudget's absolute floor without a
-// manual user preset override.
+// Automatic fallback from medium (1) to low (0) when a GPU-bound device stays
+// pinned at FrameBudget's true floor, with one automatic recovery back to medium
+// if sustained headroom returns (capped at one round-trip to prevent oscillation).
 export function createQualityFallback(allow:boolean){
-  let manual=false,done=false
+  let manual=false,dropped=false,recovered=false
   if(allow&&typeof document!=='undefined'){
     document.addEventListener('change',e=>{
       if(e.isTrusted&&(e.target as HTMLElement|null)?.id==='quality')manual=true
     })
   }
-  return (exhausted:boolean,sky:{quality:number;set(reduceOnly?:boolean):void},budget:{reset():void},resize:()=>void)=>{
-    if(!allow||manual||done||!exhausted||sky.quality!==1)return false
-    done=true
-    sky.quality=0
+  const apply=(next:0|1,sky:{quality:number;set(reduceOnly?:boolean):void},budget:{reset():void},resize:()=>void)=>{
+    sky.quality=next
     sky.set()
     budget.reset()
     const select=typeof document!=='undefined'?document.getElementById('quality') as HTMLSelectElement|null:null
-    if(select)select.selectedIndex=0
+    if(select)select.selectedIndex=next
     resize()
     return true
+  }
+  return (exhausted:boolean,sky:{quality:number;set(reduceOnly?:boolean):void},budget:{reset():void;headroom?:boolean},resize:()=>void)=>{
+    if(!allow||manual)return false
+    if(exhausted&&!dropped&&sky.quality===1){
+      dropped=true
+      return apply(0,sky,budget,resize)
+    }
+    if(dropped&&!recovered&&budget.headroom&&sky.quality===0){
+      recovered=true
+      return apply(1,sky,budget,resize)
+    }
+    return false
   }
 }

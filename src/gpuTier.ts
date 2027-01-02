@@ -11,9 +11,9 @@ const softwareRe=/SwiftShader|llvmpipe|softpipe|software rasterizer|Microsoft Ba
 const intelIntegratedRe=/\bintel\b/i
 const intelArcRe=/\barc\b/i
 // Integrated AMD laptop/APU GPUs ("Radeon(TM) Graphics", "Radeon Vega", "Radeon R5",
-// "Radeon 610M/680M/780M") struggle at ~20 FPS / 46 ms GPU in HDR+shadows, while
-// discrete cards (RX, Pro, FirePro, VII, R9, HD 6xxx-8xxx, Vega 56/64) stay standard.
-const amdIntegratedRe=/\bradeon(?:\(tm\))?\s*(?:graphics\b|vega(?:\s*(?:[3-9]|1[01]|mobile))?\b|r[2-7]\b|[67]\d0m\b)/i
+// "Radeon 610M/620M/740M") struggle at ~20 FPS / 46 ms GPU in HDR+shadows, while
+// faster RDNA2/3 APUs (680M/760M/780M/880M/890M) and discrete cards stay standard.
+const amdIntegratedRe=/\bradeon(?:\(tm\))?\s*(?:graphics\b|vega(?:\s*(?:[3-9]|1[01]|mobile))?\b|r[2-7]\b|(?:6[12]0|740)m\b)/i
 const amdDiscreteRe=/\b(?:rx\b|pro\b|firepro|vii\b|r[89]\b|hd\s*[6789]\d\d\d|vega\s*(?:56|64)|instinct)/i
 const maliRe=/\bmali\b|mali-/i
 const immortalisRe=/immortalis/i

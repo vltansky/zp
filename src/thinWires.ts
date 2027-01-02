@@ -57,7 +57,9 @@ export function wireMaterial(base:T.MeshStandardMaterial){
       if(vWire.x>0.){
         float width=1./vWire.x;
         float coverage=clamp(1.+.5*max(width-1.,0.)-abs(vWire.y)*width,0.,1.);
-        gl_FragColor.a=min(1.,width)*coverage;
+        float alpha=min(1.,width)*coverage;
+        if(alpha<.06)discard;
+        gl_FragColor.a=alpha;
       }`)
   }
   return material

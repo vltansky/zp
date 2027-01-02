@@ -1042,7 +1042,7 @@ async function start(){
     // base window could cut effects and resize the canvas at the same stop.
     const changed=budget.sample(elapsed,active&&!retina.native,script)
     const retinaChanged=active&&adaptive&&retina.sample(elapsed,p.drive?p.speed:0,budget.reduced)
-    if(budget.exhausted&&!reference&&!ui.photo.active&&!ui.overlook.active&&qualityFallback(true,sky,budget,resize)){/* shifted medium->low */}
+    if((budget.exhausted||budget.headroom)&&!reference&&!ui.photo.active&&!ui.overlook.active&&qualityFallback(budget.exhausted,sky,budget,resize)){/* shifted medium<->low */}
     else if(changed||retinaChanged){
       if(prevScale>1&&budget.scale<prevScale)pacer.release()
       if(budget.reduced!==prevReduced)sky.reduce(budget.reduced)

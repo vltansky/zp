@@ -21,7 +21,9 @@ test('classifyGpu identifies software, integrated Intel, Mali, PowerVR and low A
   assert.equal(classifyGpu('ANGLE (AMD, AMD Radeon(TM) Graphics Direct3D11 vs_5_0 ps_5_0)',false),'light')
   assert.equal(classifyGpu('ANGLE (AMD, AMD Radeon(TM) Vega 8 Graphics Direct3D11)',false),'light')
   assert.equal(classifyGpu('ANGLE (AMD, AMD Radeon R5 Graphics Direct3D11)',false),'light')
-  assert.equal(classifyGpu('ANGLE (AMD, AMD Radeon(TM) 680M Direct3D11)',false),'light')
+  assert.equal(classifyGpu('ANGLE (AMD, AMD Radeon(TM) 610M Direct3D11)',false),'light')
+  assert.equal(classifyGpu('ANGLE (AMD, AMD Radeon(TM) 680M Direct3D11)',false),'standard')
+  assert.equal(classifyGpu('ANGLE (AMD, AMD Radeon(TM) 780M Direct3D11)',false),'standard')
   assert.equal(classifyGpu('ANGLE (AMD, Radeon RX Vega 56 Direct3D11)',false),'standard')
   assert.equal(classifyGpu('ANGLE (AMD, AMD Radeon Pro 5500M OpenGL Engine)',false),'standard')
 
@@ -91,18 +93,26 @@ test('adaptiveLoad progressively scales peers, density, substeps, driveCap and v
   assert.equal(peerLimit,0)
 })
 
-test('FrameBudget marks exhausted only on sustained GPU-bound floor saturation and qualityFallback downshifts once',()=>{
+test('FrameBudget marks exhausted only on sustained GPU-bound floor saturation and qualityFallback downshifts and recovers once',()=>{
   const gpuStuck=new FrameBudget(1,true)
-  // Drive GPU-bound (low script work 4 ms, high frame time 38 ms) past step=5, level=3 + 6 s hold.
-  for(let i=0;i<600;i++)gpuStuck.sample(.038,true,.004)
+  // Realistic GPU-bound device: resolution scaling trims frame time (60 -> 36 ms)
+  // so FrameBudget reaches the true floor (step=5, level=3) and still misses 31 FPS for 10 s.
+  for(let i=0;i<1200;i++)gpuStuck.sample(.024+.044*gpuStuck.scale*gpuStuck.scale,true,.004)
+  assert.equal(gpuStuck.steps[0],5)
+  assert.equal(gpuStuck.steps[1],3)
   assert.equal(gpuStuck.exhausted,true)
+
+  // Non-floor slow frames (pixel cut did not help -> restored to step=1) must NOT trigger floor exhaustion.
+  const nonFloor=new FrameBudget(1,true)
+  for(let i=0;i<600;i++)nonFloor.sample(.036,true,.004)
+  assert.equal(nonFloor.exhausted,false)
 
   // Pure CPU-bound throttle (script > 60% of frame) must NOT mark GPU floor exhausted.
   const cpuStuck=new FrameBudget(1,false)
-  for(let i=0;i<600;i++)cpuStuck.sample(.08,true,.07)
+  for(let i=0;i<1200;i++)cpuStuck.sample(.08,true,.07)
   assert.equal(cpuStuck.exhausted,false)
 
-  // One-shot fallback drops quality 1 -> 0 once and resets FrameBudget.
+  // Fallback drops quality 1 -> 0 once, resets FrameBudget, and recovers 0 -> 1 once sustained headroom returns.
   let setCalls=0,resizeCalls=0
   const sky={quality:1,set(){setCalls++}}
   const fallback=createQualityFallback(true)
@@ -111,8 +121,13 @@ test('FrameBudget marks exhausted only on sustained GPU-bound floor saturation a
   assert.equal(setCalls,1)
   assert.equal(resizeCalls,1)
   assert.equal(gpuStuck.exhausted,false)
-  // Second trigger after manual raise does not fight the user.
-  sky.quality=1
+  // Sustained >51 FPS on low earns recovery back to medium once.
+  for(let i=0;i<1000;i++)gpuStuck.sample(1/60,true,.004)
+  assert.equal(gpuStuck.headroom,true)
+  assert.equal(fallback(false,sky,gpuStuck,()=>{resizeCalls++}),true)
+  assert.equal(sky.quality,1)
+  assert.equal(setCalls,2)
+  // No second downshift after recovery (prevents oscillation / fighting user).
   assert.equal(fallback(true,sky,gpuStuck,()=>{resizeCalls++}),false)
   assert.equal(sky.quality,1)
 })

@@ -48,8 +48,9 @@ const fastFrame=1/120
 const smallestGain=1.12
 
 // Once a GPU-bound device stays stuck at the absolute floor (step=max, level=max)
-// below ~38 FPS for this many seconds, signal a one-shot preset downshift to low.
-const floorLimit=.026,floorHoldSeconds=6
+// below ~31 FPS for this many seconds, signal a preset downshift to low.
+// Sustained >51 FPS at full quality signals headroom to recover back to medium.
+const floorLimit=.032,floorHoldSeconds=8,headroomSeconds=15
 
 // Only an offscreen city can change resolution without replacing the visible canvas.
 // Keep the preset floor for presentation and let earned extra sharpness through.
@@ -87,6 +88,8 @@ export class FrameBudget{
   private slow=0
   private floorHold=0
   private _exhausted=false
+  private headroomHold=0
+  private _headroom=false
   private locked=false
   // Frame time to return to when a try at 120 Hz ends in the lock again.
   private paced=0
@@ -126,6 +129,8 @@ export class FrameBudget{
   get reliefLevel(){return this.level}
   // True once a GPU-bound device stayed stuck at max scale cut + max relief.
   get exhausted(){return this._exhausted}
+  // True once a downgraded preset held steady >51 FPS with zero relief/scale cuts.
+  get headroom(){return this._headroom}
   // For the anonymous frame statistics: resolution step and relief level.
   get steps(){return [this.step,this.level] as const}
 
@@ -148,6 +153,8 @@ export class FrameBudget{
     this.slow=this.paced=0
     this.floorHold=0
     this._exhausted=false
+    this.headroomHold=0
+    this._headroom=false
     this.locked=false
     this.pause()
   }
@@ -291,10 +298,14 @@ export class FrameBudget{
     // queue can look the same, so pixels still get their turn afterwards.
     if(script&&this.step&&mean>limit&&this.level<most)return this.rest?false:this.relieve()
     const floor=this.step===this.scales.length-1
-    if(this.step>0&&this.level===most&&!script&&!capped&&mean>floorLimit){
+    if(floor&&this.level===most&&!script&&!capped&&mean>floorLimit){
       this.floorHold+=span
       if(this.floorHold>=floorHoldSeconds)this._exhausted=true
-    }else this.floorHold=0
+    }else if(!this.back)this.floorHold=0
+    if(this.step===0&&this.level===0&&ready&&!script&&!capped){
+      this.headroomHold+=span
+      if(this.headroomHold>=headroomSeconds)this._headroom=true
+    }else this.headroomHold=0
     if(floor&&mean>limit&&this.level<most&&!this.rest)return this.relieve()
     const cut=mean>limit&&!floor&&!(this.step&&(this.hold||this.rest))
     if(this.step>1&&this.full){

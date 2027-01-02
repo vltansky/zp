@@ -2,9 +2,9 @@ import {Color,type Vector3} from 'three'
 import {winter} from './season.ts'
 import {falls,raining} from './wetness.ts'
 
-// Winter opens in the last light of a snowy afternoon: the garlands are on and
-// the whole street is still readable.
-export const initialAtmosphere=winter?{hour:15.75,weather:'Rain'}:{hour:8,weather:'Clear'}
+// Open in clear, low-angle sunlight in both seasons: best visual depth and
+// fastest boot/driving performance without falling-snow or rain overhead.
+export const initialAtmosphere=winter?{hour:13.5,weather:'Clear'}:{hour:8,weather:'Clear'}
 export const hazeByQuality=[.0051,.00337,.00255]
 // Share of that haze left in clear daylight. Street panoramas of August 2016
 // keep near-black windows 300 m away, while the full haze lifted the darkest
