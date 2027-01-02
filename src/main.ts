@@ -1284,7 +1284,7 @@ async function start(){
       }
     }
     beginGlass(!wasHigh&&sky.quality>0&&!sky.reduced&&(!device.mobile||seated),1-sky.light,p)
-    fleet?.update(cam,optic.hidden,tracks.trace,motion,sky.reduced,streetBody,ui.paused?0:dt,load)
+    fleet?.update(cam,optic.hidden,tracks.trace,motion,sky.reduced,streetBody,ui.paused?0:dt,load,sky.sun.castShadow&&!(sky.quality===0&&device.mobile))
     effects.update(p,ui.paused?0:dt,crashFx,slippery(sky.weather),traffic)
     // A device that had to reduce its frame gets the smallest set.
     farCars?.frame(ui.paused||referenceCapture?0:dt,p.x,p.z,farBudget(device,sky.reduced?0:sky.quality),ui.traffic&&!aerial)

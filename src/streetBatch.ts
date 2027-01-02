@@ -14,6 +14,7 @@ import {leaves,leafShadow,unifiedLeaves} from './foliage.ts'
 import {sunflecks} from './sunflecks.ts'
 import {noWireShadow,wireMaterial,wiresLast} from './thinWires.ts'
 import {windBanner} from './flagCloth.ts'
+import {materialVariant} from './materialVariant.ts'
 import type {Parked} from './vehicle.ts'
 
 // A parked car's blocks name its drawn pose, so a push can free it.
@@ -114,7 +115,11 @@ export class Batch {
       // Every page draws its boxes with the wire material, so distant pages
       // still merge them into one draw.
       const lines=cull&&m===metal&&geo===box
-      const mesh=new T.InstancedMesh(geo,lines?wired:geo.userData.windBanner?windBanner(m):m,stamps.length)
+      const receives=near&&m!==ao&&m!==glow&&m!==lensMaterial
+      const baseMat=lines?wired:geo.userData.windBanner?windBanner(m):m
+      const variantKey=(receives?'':'noShadow')+(geo.attributes.uv?'':'-noUv')
+      const mat=variantKey&&m!==ao&&m!==glow&&m!==lensMaterial?materialVariant(baseMat,variantKey):baseMat
+      const mesh=new T.InstancedMesh(geo,mat,stamps.length)
       if(lines)mesh.renderOrder=1
       ;(lines?wiresLast(stamps):stamps).forEach(([matrix,c],i)=>{
         mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,c)
@@ -123,7 +128,7 @@ export class Batch {
         if(prop)bind(prop,mesh,i,m===ao||m===glow||m===lensMaterial,this.boards.get(matrix))
       })
       // A graded soil fringe must never cast an opaque disk onto the lawn.
-      mesh.receiveShadow=near&&m!==ao&&m!==glow&&m!==lensMaterial
+      mesh.receiveShadow=receives
       mesh.castShadow=mesh.receiveShadow&&m!==earth&&!m.userData.thin
       if(mesh.castShadow){
         const leafDepth=leafShadow(m)

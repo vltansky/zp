@@ -729,8 +729,8 @@ ${pavingYears}
  // as much sky as the asphalt beside it. With less, a bright mirrored sky
  // matched the bare paint and the lane marks vanished.
  float film=damp*(1.-water)*max(asphaltMask*polish,.4*m.b*pavedCover);
- // Tyre tracks glint towards a low sun; the rest of dry bitumen hardly shines.
- float dryTar=clamp(.95-.19*polish-.19*trackSheen+.08*spall,.5,.97);
+  // Tyre tracks glint towards a low sun; the rest of dry bitumen hardly shines.
+  float dryTar=clamp(.94-.23*polish-.24*trackSheen+.09*spall,.41,.96);
  float wetTar=clamp(.58-.44*polish-.10*trackSheen+.12*spall,.09,.62);
  float tarFinish=mix(dryTar,wetTar,damp);
  float pavingFinish=mix(baseFinish,tarFinish,asphaltMask);
