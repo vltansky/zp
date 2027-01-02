@@ -326,8 +326,11 @@ function snapshot(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
     const material=normalizeMaterial(raw) as T.MeshStandardMaterial
     // Tiny trim pieces and glass never shaded the street. The shell and
     // wheel silhouettes now cast through one low-poly hull per model.
+    // All opaque parts share receiveShadow=true so tiny body/mirror/window
+    // meshes merge into the main rigid bin instead of spawning extra draws.
     o.geometry.computeBoundingSphere()
     const solid=o.castShadow&&o.geometry.boundingSphere!.radius>.25
+    const receive=!material.transparent
     if(solid)hull.push({geometry:o.geometry,matrix:align.clone().multiply(o.matrixWorld)})
     // The 2107 nests Wheel*Mesh under a Wheel* hub. Only the outer
     // transform is the axle centre. Standalone wheels use their own origin.
@@ -344,19 +347,19 @@ function snapshot(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
       if(!wheel)wheels.set(key,wheel={hub,box:new T.Box3(),disc:new T.Matrix4(),spin:new T.Matrix4()})
       o.geometry.computeBoundingBox()
       wheel.box.union(o.geometry.boundingBox!.clone().applyMatrix4(o.matrixWorld))
-      addPart(o.geometry,material,solid,o.matrixWorld.clone(),tinted,maxTier,wheel)
+      addPart(o.geometry,material,receive,o.matrixWorld.clone(),tinted,maxTier,wheel)
       return
     }
     // Coated shaders read local `position` as `bodyPos`; avoid baking non-identity transforms.
     const coated=Boolean(material.defines&&'USE_CLEARCOAT' in material.defines)
     const matrix=o.matrixWorld.clone()
     if(Array.isArray(o.material)||matrix.determinant()<=0||(coated&&!isIdentity(matrix))){
-      addPart(o.geometry,material,solid,matrix,tinted,maxTier)
+      addPart(o.geometry,material,receive,matrix,tinted,maxTier)
       return
     }
-    const key=`${materialKey(material)}|${solid?1:0}|${tinted?1:0}|${maxTier}|${attrLayout(o.geometry)}`
+    const key=`${materialKey(material)}|${receive?1:0}|${tinted?1:0}|${maxTier}|${attrLayout(o.geometry)}`
     let bin=rigidBins.get(key)
-    if(!bin)rigidBins.set(key,bin={material,solid,paint:tinted,maxTier,items:[]})
+    if(!bin)rigidBins.set(key,bin={material,solid:receive,paint:tinted,maxTier,items:[]})
     bin.items.push({geometry:o.geometry,matrix})
   })
   const occDone=Boolean((globalThis as {carOcclusion?:{done?:boolean}}).carOcclusion?.done)

@@ -75,6 +75,10 @@ const paintOf=(model:number,paint:number)=>{
 }
 const warm=new T.Color(1,.81,.47),brakeRed=new T.Color(1,.09,.05)
 const proxyMask=1<<shadowLayer
+// On 390px phones tier 1 (8mm) and tier 2 (18mm) are sub-pixel indistinguishable
+// past 14 m; collapsing tier 1 into tier 2 halves active fleet LOD pool splits
+// while keeping full tier 0 detail on every close vehicle.
+const mobileTier=(t:number)=>device.mobile&&t===1?2:t
 const transform=new T.Matrix4(),pose=new T.Matrix4()
 function trackBody(motion:VehicleMotion,body:object,model:number,range:number){
   const {head,tail}=lampFits[model]
@@ -437,7 +441,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       // Rows stand still and far apart from the eye: past 20 m they step down
       // sooner, which pays for the cars of vergeCars.ts.
       const parkedLod=(device.mobile?Math.max(range*1.8,range*2.5-10):Math.max(range*1.5,range*2.1-10))*(load?.vehicleLod??1)
-      const tier=parkedTiers.pick(car,screenRange(parkedLod,camera.fov,reduced))
+      const tier=mobileTier(parkedTiers.pick(car,screenRange(parkedLod,camera.fov,reduced)))
       if(loose){
         const {x,z,yaw,vx,vz,spin,rollHit:hit}=loose,u=Math.cos(yaw),v=-Math.sin(yaw)
         if(range<activeTyreRange&&(vx||vz||spin))trace?.(loose,x,car[1],z,u,v,model,vz*u-vx*v,spin,Math.abs(vx*u+vz*v)*.46,hit)
@@ -459,7 +463,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       bounds.center.set(x,e[13]+1,z);bounds.radius=3
       const visible=view.intersectsSphere(bounds)
       if(!visible&&range>18)continue
-      const lod=Math.max(range*1.8,range*2.5-10),tier=peerTiers.pick(car,screenRange(lod,camera.fov,reduced))
+      const lod=Math.max(range*1.8,range*2.5-10),tier=mobileTier(peerTiers.pick(car,screenRange(lod,camera.fov,reduced)))
       wear=2
       fleet[shown(car.model)](car.pose,car.color,car.metres,tier,0,0,0,0,!visible||sight?.covers(car,camera,x,e[13]-.2,z,2.6,2),.5)
       wear=0
@@ -525,7 +529,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       const visible=view.intersectsSphere(bounds)
       if(!visible&&range>18)continue
       // Off-screen cars keep their tier, so only on-screen ranges switch it.
-      const tier=visible?tiers.pick(car,screenRange(range*activeLodScale,camera.fov,reduced)):farthest
+      const tier=visible?mobileTier(tiers.pick(car,screenRange(range*activeLodScale,camera.fov,reduced))):farthest
       if(service){
         wear=.3+hash(car.seed,7)*.5
         if(visible)motion?.track(car,pose,range,longBody(service)?6.1:4.4,3.25,1.27)
@@ -624,7 +628,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       if(range>70&&dx*direction.x+dz*direction.z<range*cosine)continue
       bounds.center.set(t.x,(t.yFront+t.yRear)/2+2,t.z);bounds.radius=8.5
       if(range>25&&!view.intersectsSphere(bounds))continue
-      const tier=tramTiers.pick(t,screenRange(range/1.8,camera.fov,reduced))
+      const tier=mobileTier(tramTiers.pick(t,screenRange(range/1.8,camera.fov,reduced)))
       tramPose(pose,t,t.yFront,t.yRear)
       wear=.25+hash(t.seed,11)*.45
       motion?.track(t,pose,range,7.6,3.6,1.3)

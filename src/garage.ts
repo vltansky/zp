@@ -14,6 +14,7 @@ import {damp,rainfall} from './wetness.ts'
 import {driveLights} from './driveLights.ts'
 import {nitroFlame} from './nitroFlame.ts'
 import {coat,contactPatch,fitFinish} from './carFinish.ts'
+import {refit} from './carFittings.ts'
 import {fitWheel} from './carWheels.ts'
 import {occludeCars} from './carOcclusion.ts'
 import {fittings,driverLamps} from './carTrim.ts'
@@ -82,6 +83,12 @@ export async function importCar(name:string,url:string,length:number,reversed:bo
       }
       else if(m.name.startsWith('White'))m.color.setHex(0x696660)
       else if(m.color.getHex()===0)m.color.setHex(wheel?0x272526:0x242326)
+      // Collapse untextured opaque Samara trim/lens meshes into the shared
+      // Fittings material with identical color/roughness so traffic merges
+      // them into one draw call instead of 6+ tiny 4-to-56-tri pools.
+      if(!wheel&&!m.map&&!m.transparent&&['material','material_13','material_14','Backlight','Hazard','Stoplight'].includes(m.name)){
+        refit(mesh,[m.color.getHex(),m.roughness,m.metalness,0,0])
+      }
     }else if(m.name==='Glass')coat(m,'glass')
     else if(m.name==='Body')coat(m,'paint',[.041,.056,.1])
     if(!wheel){car.add(mesh);continue}
