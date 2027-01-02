@@ -45,15 +45,15 @@ const cage=rect(114.35,115.75,13.7,15.1)
 bins.push({id:prefix+'19-bottle-cage',kind:'fence',estimated:true,material:'wire',fenceType:'chain_link',
   height:1.35,p:[...cage,cage[0]]})
 
-// Reuse the mapped footprints of three of the shade shelters. The other
-// three sites are approximate, in the two rear grounds and at the far end.
+// Reuse the mapped footprints of three of the shade shelters and the outline of
+// the shed in the left rear ground. The other two sites are approximate.
 // Open fronts face the corresponding nursery play yard, not the boundary.
 type Pavilion=[s:number,d:number,length:number,depth:number,open:1|-1,turn?:boolean]
 const pavilions: Pavilion[]=[
   [42.54,49.17,7.7,4.2,1,true],
   [40.15,71.16,7,6.2,-1],
   [64.87,50.02,9.1,3.8,1,true],
-  [81,106,8,5,-1],
+  [77.3,105.8,9.2,6.3,-1],
   [113.5,105,8,5,-1],
   [166,74,8,5,-1],
 ]
@@ -98,12 +98,13 @@ export function withPreobrazhenskoho19(city:City):City{
   const details=[...city.details??[],playground,...bins]
   const survey=city.trees
   const vegetation=survey?{...survey,rows:[...survey.rows??[],yardTrees,exitTrees]}:survey
-  // Three generic buildings inside the nursery are the low open shelters,
-  // not two-storey houses. Leave all neighboring buildings untouched.
+  // Three generic buildings and a shed inside the nursery are the low open
+  // shelters, not houses. Leave all neighboring buildings untouched.
   const mapped=[200241877,200241905,200241914]
+  const shed=93000025041
   const nursery=city.buildings.find(b=>b.id===nurseryId&&b.type==='kindergarten'&&b.number==='19-А')
   const replace=!!nursery&&city.campuses?.some(c=>c.id==='w781853670')&&mapped.every(id=>city.buildings.some(b=>b.id===id&&b.type==='yes'))
-  const buildings=replace?city.buildings.filter(b=>!mapped.includes(b.id)):city.buildings
+  const buildings=replace?city.buildings.filter(b=>!mapped.includes(b.id)&&b.id!==shed):city.buildings
   if(replace){areas.push(...pavilionAreas,poolPad,pool);details.push(...pavilionDetails,poolRim)}
   return {...city,buildings,roads,areas,details,trees:vegetation}
 }
