@@ -93,6 +93,7 @@ export function createDesk(stage:Stage,create?:()=>void){
     const workshop=dlg.querySelector<HTMLButtonElement>('.workshopOpen')
     if(workshop&&create){
       telemetry?.used('gold','shown')
+      telemetry?.used('gold','menu')
       workshop.onclick=()=>{dlg.close();create()}
     }
     const stall=dlg.querySelector<HTMLButtonElement>('.shopOpen')

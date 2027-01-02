@@ -1,3 +1,4 @@
+import {spotlight} from './spotlight.ts'
 import {workshop} from './creator/web.ts'
 import {playerStore} from '../playerSave.ts'
 import {tr} from '../i18n.ts'
@@ -166,23 +167,17 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     if(!workshop.load||loading||desk?.running||editor?.running)return
     loading=true
     try{
+      spot?.()
       editor??=(await workshop.load()).creator(stage)
       editor.open()
     }catch(error){telemetry?.fault('games',error);ui.toast(tr('Завдання не завантажилися. Перевірте з’єднання'))}
     finally{loading=false}
   }
-  // Shared links wait for the city to release its first pause before opening the workshop.
-  if(workshop.load&&new URLSearchParams(location.search).has('creator')){
-    const ready=()=>{
-      if(document.getElementById('loading')||document.getElementById('driveStart')){setTimeout(ready,300);return}
-      if(!document.querySelector('dialog[open]'))void create()
-    }
-    ready()
-  }
   const open=async(who?:Giver,quick?:Quick,from:'road'|'key'|'link'='key')=>{
     if(loading||editor?.running||editor?.editing)return
     loading=true
     try{
+      spot?.()
       desk??=(await import('./index.ts')).createDesk(stage,workshop.load?create:undefined)
       telemetry?.used('games',who?'person':quick?from:'menu')
       if(quick&&!desk.running){invitation.hidden=true;await (quick==='meet'?desk.meetStart(from):desk.trialStart(from))}
@@ -191,6 +186,18 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     }
     catch(error){console.error('games',error);telemetry?.fault('games',error);ui.toast(tr('Завдання не завантажилися. Перевірте з’єднання'))}
     finally{loading=false}
+  }
+  const spot=workshop.load&&!new URLSearchParams(location.search).has('creator')?spotlight(ui.touch,()=>{
+    const p=ui.player
+    return !loading&&!ui.paused&&!editor?.running&&!desk?.running&&!offer&&!ui.rally?.taking&&!p.ride&&!p.trip&&!p.craft?.active&&!p.belowStreet&&!p.seat&&!p.inClub&&!p.swim
+  },create,()=>void open()):undefined
+  // Shared links wait for the city to release its first pause before opening the workshop.
+  if(workshop.load&&new URLSearchParams(location.search).has('creator')){
+    const ready=()=>{
+      if(document.getElementById('loading')||document.getElementById('driveStart')){setTimeout(ready,300);return}
+      if(!document.querySelector('dialog[open]'))void create()
+    }
+    ready()
   }
   ui.openGames=()=>void open()
   addEventListener('keydown',e=>{

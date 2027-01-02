@@ -6,6 +6,9 @@ import {chatShell,mount} from './mount.mjs'
 await withBrowser(async browser=>{
   const html=chatShell.replace('<div id="news">','<button id="goal" hidden></button><div id="news">')
   const source=`
+    import {spotlight} from './src/games/spotlight.ts'
+    window.chosen=[]
+    window.offerGames=touch=>spotlight(touch,()=>true,()=>chosen.push('gold'),()=>chosen.push('games'))
     import {controlsGuide} from './src/controlsGuide.ts'
     import {matchGuide} from './src/discover/matchGuide.ts'
     import {matchStand} from './src/matchday/guide.ts'
@@ -70,6 +73,21 @@ await withBrowser(async browser=>{
   if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/4-hint.png'})
   await page.keyboard.press('Backspace')
   assert.equal(await page.locator('#voiceHint').isVisible(),false)
+  const featured=page.locator('#goldSpot')
+  await page.evaluate(()=>{offerGames(false)})
+  await featured.waitFor({timeout:5000})
+  await page.keyboard.press('Shift+6')
+  assert.deepEqual(await page.evaluate(()=>chosen),[])
+  await page.keyboard.press('6')
+  assert.equal(await featured.count(),0)
+  await page.evaluate(()=>{offerGames(false)})
+  await featured.waitFor({timeout:5000})
+  await page.keyboard.press('j')
+  await page.evaluate(()=>{offerGames(true)})
+  await featured.waitFor({timeout:5000})
+  assert.equal(await page.locator('#gameSpotlight kbd').count(),0)
+  await featured.click()
+  assert.deepEqual(await page.evaluate(()=>chosen),['gold','games','gold'])
   assert.deepEqual(errors,[])
   console.log('card keys passed')
 })
