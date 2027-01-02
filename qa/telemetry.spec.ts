@@ -319,7 +319,7 @@ test('a check that passes for a person is still labelled as automation on the li
     runInNewContext(source,context)
     return {href:location.href,webdriver:navigator.webdriver,sent:events.map(body=>JSON.parse(body).properties)}
   }
-  for(const url of ['https://vltansky.com/zp/','https://www.vltansky.com/zp/index.html?touch=1#damba']){
+  for(const url of ['https://mistoua.com/?touch=1#damba','https://vltansky.com/zp/','https://www.vltansky.com/zp/index.html?touch=1#damba']){
     const {href,webdriver,sent}=visit(url)
     assert.equal(webdriver,false,'the game still sees a person')
     assert.deepEqual(sent.map(p=>[p.automation,p.probe]),[['yes','yes']],url)

@@ -70,7 +70,8 @@ export const visitor={
     // Hiding webdriver would count this check as a player in src/telemetry.ts.
     // Label it after the request, so the site still serves the plain shared URL.
     const url=new URL(location.href)
-    if(!/^(www\.)?vltansky\.com$/.test(url.hostname)||url.searchParams.has('telemetry'))return
+    if(url.searchParams.has('telemetry'))return
+    if(url.origin!=='https://mistoua.com'&&!/^(www\.)?vltansky\.com$/.test(url.hostname))return
     url.searchParams.set('telemetry','automation')
     history.replaceState(history.state,'',url.href)
   }
