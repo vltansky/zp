@@ -3,6 +3,7 @@ import {fountainSpray,poolSurface} from '../../../../fountainSpray.ts'
 import {upright,type Jet} from '../../../../sprayPlan.ts'
 import type {Point} from '../../../../types.ts'
 import {solidRound,type Scene} from '../../scene.ts'
+import {apron} from '../parts/apron.ts'
 
 // The flat round fountain east of the theatre. Its size and place are mapped; the
 // kerb and the jet plan are plain because no dated close photograph was found.
@@ -31,7 +32,8 @@ const scene:Scene={
       jets.push({...upright(u,v,.05,crest,count),spread:.16})
       s.put(u,.03,v,.2,.08,.2,0x605a50,nozzle)
     }
-    out.add(fountainSpray(x,level,z,jets))
+    // Blocks reach the mapped ring path. Their colour is described, the pattern is not.
+    out.add(fountainSpray(x,level,z,jets),apron(w,x,z,radius,19.7))
   },
 }
 export {scene}
