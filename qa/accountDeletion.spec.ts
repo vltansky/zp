@@ -236,3 +236,13 @@ test('the terms page is complete before the contact is known, and names it after
   const [uk,en]=full.split('id="en"').map(part=>[part.match(/<li>/g)!.length,part.match(/<h2>/g)!.length])
   deepEqual(uk[1],en[1])
 })
+
+test('the release pages use a real public support address in both languages',()=>{
+  const files=new Map<string,string>()
+  accountPage().generateBundle.call({emitFile:({fileName,source}:{fileName:string,source:string})=>files.set(fileName,source)})
+  const deletion=files.get('account-deletion/index.html')!
+  for(const part of deletion.split('id="en"')){
+    match(part,/Vlad Tansky/)
+    match(part,/mailto:[^"]+@[^"]+/)
+  }
+})

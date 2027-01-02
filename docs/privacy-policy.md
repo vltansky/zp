@@ -8,7 +8,7 @@ Draft of 31.12.2026, not published and not legal advice. It describes what the c
 
 Чинна з: `[дата]`
 
-Гра «Misto UA» — це сайт https://www.vltansky.com/zp/ і застосунки для Android, iPhone та iPad, які відкривають цей сайт. Відповідає за дані `[ім'я розробника, як у Google Play]`. Питання та запити щодо даних: `[електронна пошта]`.
+Гра «Misto UA» — це сайти https://mistoua.com/ і https://www.vltansky.com/zp/ та застосунки для Android, iPhone, iPad, Mac і Windows. Відповідає за дані Vlad Tansky. Питання та запити щодо даних: vl.tansky@gmail.com.
 
 ## Коротко
 
@@ -20,7 +20,7 @@ Draft of 31.12.2026, not published and not legal advice. It describes what the c
 
 ## Які дані ми обробляємо
 
-**Гра без облікового запису.** Прогрес, налаштування, нікнейм, фото й чернетки зберігаються у вашому браузері. Ми їх не бачимо, доки ви самі щось не надішлете.
+**Гра без облікового запису.** Прогрес, налаштування, нікнейм, фото й чернетки зберігаються у вашому браузері. Під час автоматичного переходу на mistoua.com гра передає збереження, налаштування та дані для відновлення входу через зашифрований пакет. Його можна використати один раз протягом 90 секунд. Фото не входять до пакета. Оригінал збереження залишається у браузері.
 
 **Обліковий запис (за бажанням).** У застосунку для iPhone та iPad входу немає. Вхід через Google, Facebook або електронну пошту забезпечує Wix. Wix зберігає вашу пошту, дані входу та, якщо їх передав Google чи Facebook, ім'я й фото профілю. Ми зберігаємо нікнейм, аватар, вибране авто, точку старту на ігровій мапі, останнє місце, погоду й транспорт у грі, досягнення та ігровий прогрес: відкриті місця, відстань і час у грі. Якщо ви входите через Google і ще не маєте нікнейму чи аватара, гра автоматично візьме ваше ім'я та фото з Google. **Нікнейм бачать інші гравці.** Нікнейм і аватар можна змінити будь-коли.
 
@@ -65,7 +65,7 @@ Draft of 31.12.2026, not published and not legal advice. It describes what the c
 | Обліковий запис, прогрес, фото в хмарі | доки ви їх не видалите |
 | Статистика | 3 місяці |
 | Історія текстового чату з позицією в грі | без обмеження строку |
-| Запити у нашій базі | `[пропозиція: 12 місяців]` |
+| Запити у нашій базі | 12 місяців |
 | Запити на GitHub | доки їх не видалять на ваш запит |
 | Скарги й тимчасові обмеження | до 30 хвилин після обмеження або до перезапуску сервера |
 | Дані у вашому браузері | доки ви їх не очистите |
@@ -73,17 +73,17 @@ Draft of 31.12.2026, not published and not legal advice. It describes what the c
 ## Як видалити дані
 
 - **Обліковий запис:** у грі «Обліковий запис» → «Видалити обліковий запис» або на сторінці https://www.vltansky.com/zp/account-deletion/. Окреме фото з хмари можна видалити в тому самому вікні. Ми видалимо вхід, пошту, профіль, прогрес, фото в хмарі, публічні посилання й дані запрошень.
-- **Не можете увійти:** напишіть на `[електронна пошта]` з адреси облікового запису. Ми відповімо протягом `[30 днів]`.
+- **Не можете увійти:** напишіть на vl.tansky@gmail.com з адреси облікового запису. Ми відповімо протягом 30 днів.
 - **Запит на зміни:** напишіть нам і вкажіть номер або посилання на GitHub. Запити не пов'язані з обліковим записом, тому самі ми їх не знайдемо. Видалення облікового запису не прибирає нікнейм із надісланих запитів.
 - **Дані в браузері:** очистьте дані сайту vltansky.com у налаштуваннях браузера. Застосунок для Android використовує дані Chrome, тому його видалення їх не очищує. Застосунок для iPhone та iPad зберігає дані в собі: вони зникнуть разом із ним.
 
 ## Ваші права
 
-Ви можете попросити копію своїх даних, виправити чи видалити їх, обмежити обробку або заперечити проти неї. Напишіть на `[електронна пошта]`. Ви також можете поскаржитися до органу із захисту даних у своїй країні.
+Ви можете попросити копію своїх даних, виправити чи видалити їх, обмежити обробку або заперечити проти неї. Напишіть на vl.tansky@gmail.com. Ви також можете поскаржитися до органу із захисту даних у своїй країні.
 
 ## Діти
 
-Гра не призначена для дітей молодше `[13]` років. Якщо дитина передала нам дані, напишіть нам, і ми їх видалимо.
+Гра не призначена для дітей молодше 13 років. Якщо дитина передала нам дані, напишіть нам, і ми їх видалимо.
 
 ## Безпека
 
@@ -99,7 +99,7 @@ Draft of 31.12.2026, not published and not legal advice. It describes what the c
 
 Effective: `[date]`
 
-“Misto UA” is the website https://www.vltansky.com/zp/ and the Android, iPhone and iPad apps that open it. The party responsible for your data is `[developer name as shown on Google Play]`. For questions and data requests: `[email]`.
+“Misto UA” runs at https://mistoua.com/ and https://www.vltansky.com/zp/ and in apps for Android, iPhone, iPad, Mac and Windows. The party responsible for your data is Vlad Tansky. For questions and data requests: vl.tansky@gmail.com.
 
 ## In short
 
@@ -111,7 +111,7 @@ Effective: `[date]`
 
 ## What we process
 
-**Playing without an account.** Progress, settings, nickname, photos and drafts stay in your browser. We do not see them unless you send something yourself.
+**Playing without an account.** Progress, settings, nickname, photos and drafts stay in your browser. When you move to mistoua.com the game automatically transfers saved progress, settings and session information in an encrypted packet. It can be claimed once within 90 seconds. Photos are excluded. The original save remains in your browser.
 
 **Account (optional).** The iPhone and iPad app has no sign-in. Wix handles sign-in with Google, Facebook or email. Wix stores your email, sign-in details and, if Google or Facebook provides them, your name and profile photo. We store your nickname, avatar, chosen car, start point on the game map, last place, weather and vehicles in the game, achievements and game progress: places found, distance and play time. If you sign in with Google and have no nickname or avatar yet, the game automatically takes your first name and photo from Google. **Other players see your nickname.** You can change both at any time.
 
@@ -154,7 +154,7 @@ Like any website, these services receive your IP address when you connect. Data 
 | Account, progress, cloud photos | until you delete them |
 | Statistics | 3 months |
 | Text chat history with the position in the game | no fixed limit |
-| Requests in our database | `[proposal: 12 months]` |
+| Requests in our database | 12 months |
 | Requests on GitHub | until removed at your request |
 | Reports and temporary limits | up to 30 minutes after a limit starts, or until the server restarts |
 | Data in your browser | until you clear it |
@@ -162,17 +162,17 @@ Like any website, these services receive your IP address when you connect. Data 
 ## Deleting your data
 
 - **Account:** in the game, open “Обліковий запис” (Account) → “Видалити обліковий запис” (Delete account), or go to https://www.vltansky.com/zp/account-deletion/. You can delete a single cloud photo in the same window. We delete your sign-in, email, profile, progress, cloud photos, public links and invitation data.
-- **Cannot sign in:** write to `[email]` from the account's address. We reply within `[30 days]`.
+- **Cannot sign in:** write to vl.tansky@gmail.com from the account's address. We reply within 30 days.
 - **Change request:** write to us with its GitHub number or link. Requests are not tied to accounts, so we cannot find them ourselves. Deleting your account does not remove your nickname from requests you sent.
 - **Browser data:** clear site data for vltansky.com in your browser settings. The Android app uses Chrome's data, so uninstalling it does not clear it. The iPhone and iPad app keeps its data inside: deleting the app deletes it.
 
 ## Your rights
 
-You can ask for a copy of your data, have it corrected or deleted, restrict its use or object to it. Write to `[email]`. You can also complain to the data protection authority in your country.
+You can ask for a copy of your data, have it corrected or deleted, restrict its use or object to it. Write to vl.tansky@gmail.com. You can also complain to the data protection authority in your country.
 
 ## Children
 
-The game is not intended for children under `[13]`. If a child has given us data, write to us and we will delete it.
+The game is not intended for children under 13. If a child has given us data, write to us and we will delete it.
 
 ## Security
 
@@ -188,13 +188,11 @@ We will announce important changes in the game or on this page and update the da
 
 | Point | Why it is open |
 | --- | --- |
-| Developer name and contact email | Both become public. Use the name shown on Google Play and an address made for this, not a work one |
 | Statistics collected before January 2027 | They are still in PostHog (project 829905). Delete them, or add PostHog and its retention period to the policy |
 | Statistics: legitimate interest or consent | The game stores a browser number without asking. EU rules may require consent for that. A lawyer should decide |
 | Requests in the CMS | They hold the original voice, picture and browser details, and no code removes them. Pick a period, then add the cleanup |
 | Voice files | The transcript replaces the link in the issue, but the public mp3 stays in Wix Media. Delete it at the same time |
 | Google name as nickname | The game fills in the Google name without asking, and other players see it. It is also published with change requests. Asking first would be safer |
-| Minimum age | Must match the target audience in Play Console |
 | Site-wide data | Check in the Wix dashboard what the site itself collects: cookies, visitor analytics, contacts |
 
 Where each statement comes from: `src/telemetry.ts`, `src/playerAccount.ts`, `src/googleProfile.ts`, `account/hostedAccount.mjs`, `account/photoShare.mjs`, `account/referrals.mjs`, `src/changeRequestPanel.ts`, `skills/zp-change-requests/sync.mjs`, `relay/city.js`, `relay/rules.js`.
