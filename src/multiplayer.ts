@@ -48,7 +48,6 @@ import {playsSolo} from './spawnStreets.ts'
 import {cafeSeats,wireSeats,seatAtPose} from './cafeSeats.ts'
 import {clink} from './clink.ts'
 import type {Status,Tick} from './fiveaside/wire.ts'
-import {footballOpen} from './matchday/schedule.ts'
 import {isRally,type Act as RallyAct,type Kind as RallyKind,type Rally,type RallyEvent} from './rally/plan.ts'
 import {sound} from './radio.ts'
 
@@ -760,7 +759,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     url.searchParams.set('damage','2')
     url.searchParams.set('fireworks','1')
     url.searchParams.set('rally','1')
-    if(footballOpen)url.searchParams.set('football','1')
+    url.searchParams.set('football','1')
     url.searchParams.set('stream','1')
     url.searchParams.set('host','1')
     url.searchParams.set('voice','2')

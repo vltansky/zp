@@ -14,7 +14,7 @@ import {backLetters,scarfMap} from './paint.ts'
 import {footballer,players} from './players.ts'
 import {bakePoses} from './poses.ts'
 import {banners,crowdFlags,smoke} from './props.ts'
-import {footballOpen,matchdayForced,matchWindow} from './schedule.ts'
+import {matchdayForced,matchWindow} from './schedule.ts'
 import {attendance} from './attendance.ts'
 import {live} from '../fiveaside/live.ts'
 import {layout,type Group,type Look} from './stadium.ts'
@@ -153,29 +153,16 @@ export function matchday(o:Options){
   }
 
   function currentClock(dt:number){
-    if(manualClock){
-      localClock=(localClock+dt*speedMult)%loopLength
-      return {active:true,T:localClock,soon:false}
-    }
+    if(manualClock)return localClock=(localClock+dt*speedMult)%loopLength
+    // Before the kick-off and between the matches the supporters wait round an empty pitch.
     const w=matchWindow(Date.now(),false)
-    // Nobody plays yet: the supporters wait round an empty pitch.
-    if(w.state==='idle')return {active:footballOpen,T:0,soon:false}
-    return {active:true,T:w.state==='live'?Math.min(w.seconds,loopLength-.01):0,soon:w.state==='soon'}
+    return w.state==='live'?Math.min(w.seconds,loopLength-.01):0
   }
 
   function frame(dt:number,cam:T.PerspectiveCamera,p:Player){
-    const {active,T:matchT}=currentClock(dt)
+    const matchT=currentClock(dt)
     // Attendance counts even while the crowd is still being built.
     watch.frame(dt,p,inStand(p),flagOn,lastState?.lastGoal,!!lastState)
-    if(!active){
-      if(wasActive){
-        wasActive=false
-        root.visible=false
-        if(lastState)hud.update(lastState,false,time)
-        updateBoard(undefined)
-      }
-      return
-    }
     wasActive=true
     if(stage==='waiting'){
       const scans=findScans(o.walker.passers.group)
@@ -187,7 +174,7 @@ export function matchday(o:Options){
     c.fanTime.value=time
     const away=Math.hypot(cam.position.x-arenaCentre[0],cam.position.z-arenaCentre[1])>420
     root.visible=!away
-    const own=live.state?.(),waiting=!own&&footballOpen&&!manualClock&&matchWindow(Date.now(),false).state==='idle'
+    const own=live.state?.(),waiting=!own&&!manualClock&&matchWindow(Date.now(),false).state==='idle'
     const s=own??sim.state(matchT)
     if(own!==playing){playing=own;pitch?.reset()}
     lastState=s
@@ -241,7 +228,7 @@ export function matchday(o:Options){
   }
   o.pastimes.extra=p=>{
     if(stage!=='ready'||!wasActive)return
-    if(footballOpen&&(onPitch(p)||live.state&&inStand(p)))return kickabout(onPitch(p))
+    if(onPitch(p)||live.state&&inStand(p))return kickabout(onPitch(p))
     return inStand(p)?{label:flagOn?tr('Опустити прапор'):tr('Підняти прапор'),first:true,use(){flagOn=!flagOn}}:undefined
   }
 

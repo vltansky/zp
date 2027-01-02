@@ -36,7 +36,7 @@ import {followService} from './passenger.ts'
 import {multiplayer} from './multiplayer.ts'
 import {FireworkPlay} from './newYear/fireworkPlay.ts'
 import {arenaCentre} from './arenaPlan.ts'
-import {footballOpen,matchActive,matchdayForced} from './matchday/schedule.ts'
+import {crowdReach,matchdayForced} from './matchday/schedule.ts'
 import {cityEvents} from './cityEvents.ts'
 import {galaPreview} from './newYear/showPlan.ts'
 import {playerChanges} from './playerChanges.ts'
@@ -1207,7 +1207,7 @@ async function start(){
     matchday?.restore()
     pedestrian?.frame(p,!obscured&&!p.trip,photo.active?0:dt,p.x-x,p.z-z,drink)
     smokes.frame(pedestrian??gestureModel,ui.paused||photo.active?0:dt,!!overlook,p.x-x,p.z-z)
-    if(!matchday&&!matchdayLoading&&pedestrian&&(footballOpen||matchActive())&&(matchdayForced||Math.hypot(p.x-arenaCentre[0],p.z-arenaCentre[1])<480)){
+    if(!matchday&&!matchdayLoading&&pedestrian&&(matchdayForced||Math.hypot(p.x-arenaCentre[0],p.z-arenaCentre[1])<crowdReach())){
       matchdayLoading=true
       const walker=pedestrian
       void import('./matchday/index.ts').then(m=>{matchday=m.matchday({scene,renderer,world,walker,parent:armsGroup,pastimes,calm,stats,play:games.play,football:()=>ui.football})})
