@@ -144,8 +144,10 @@ if(mode==='player'&&q.has('cabin')){
   // &steer turns the wheel, &look and &tilt the driver's head, &lean rolls the car in a bend.
   const lean=+(q.get('lean')??0)
   if(lean)fleet.choices[model].rotation.z=lean
-  const p={model,coat:+(q.get('colour')??0),drive:true,speed:speed||40/3.6,lean,roadContact:{suspension:{roll:0}},steer:+(q.get('steer')??0),view:+(q.get('look')??0),pitch:+(q.get('tilt')??0),gear:3,shiftTime:0,tank:{boost:0}} as unknown as Player
-  addEventListener('frame',()=>drive(p,camera,sky,1,performance.now()/1000,true))
+  const p={model,coat:+(q.get('colour')??0),drive:true,speed:speed||40/3.6,lean,roadContact:{suspension:{roll:0},rain:{sweep:0}},steer:+(q.get('steer')??0),view:+(q.get('look')??0),pitch:+(q.get('tilt')??0),gear:3,shiftTime:0,handbrake:q.has('lever'),tank:{boost:0}} as unknown as Player
+  // A script can change the player, such as gear, and the seconds of each frame.
+  const hand=Object.assign(window,{showroomPlayer:p,showroomStep:1})
+  addEventListener('frame',()=>drive(p,camera,sky,hand.showroomStep,performance.now()/1000,true))
 }
 
 sky.frame(new T.Vector3(),0,{world,drive:false,x:0,y:0,z:0,yaw:0} as never,0,[],0,true,true)

@@ -187,6 +187,9 @@ export function cabinView(choices:readonly T.Group[],street:Parameters<typeof da
     const revs=engineMix({speed:p.speed,gear:p.gear,throttle:0,shifting:p.shiftTime>0,downshift:p.downshift,skid:0,drive:true,audible:false}).rpm/1000
     rpm+=(revs-rpm)*(1-Math.exp(-dt*6))
     set.dash.read(Math.abs(p.speed)*3.6,rpm)
+    set.dash.live.frame(sky.hour,!!p.handbrake,nightPower.value)
+    // Rolling backwards is reverse, past the fifth.
+    set.dash.shift(p.speed<-.5?6:p.gear,p.steer,dt)
     // A damped pendulum driven by braking and the bends.
     const push=dt>0?Math.max(-6,Math.min(6,(p.speed-lastSpeed)/dt)):0
     lastSpeed=p.speed

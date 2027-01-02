@@ -1312,7 +1312,7 @@ export class Controls{
     }
     syncSeat()
     seat.onchange=()=>{
-      syncSeat()
+      syncSeat();telemetry?.used('driver-view',cabin.on?'cabin':'street')
       try{localStorage.setItem('zp-cabin',cabin.on?'1':'0')}catch{}
     }
     viewSeat.onclick=()=>seat.click()

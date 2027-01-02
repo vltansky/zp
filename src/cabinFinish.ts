@@ -191,13 +191,25 @@ export function cabinFinish(openings:Openings,style:ClothStyle){
           // Eyes inside get used to the shade: a cabin looks brighter than it is.
           // Light that has crossed cloth and lining is no longer sky blue.
           vec3 cabinSky=reflectedLight.indirectDiffuse/max(diffuseColor.rgb,vec3(.002));
-          reflectedLight.indirectDiffuse=mix(vec3(dot(cabinSky,vec3(.2126,.7152,.0722))),cabinSky,.4)*vec3(1.05,1.,.93)*diffuseColor.rgb*(.55+5.4*vShade.x);
+          // The windscreen and the side glass are the lamps of a cabin. A face
+          // turned to them is lighter than its neighbour, which draws the form
+          // of a dark dashboard even without any sun on it.
+          vec3 cabinFaceN=transpose(cabinToWorld)*inverseTransformDirection(normal,viewMatrix);
+          float cabinForm=.80+.34*cabinFaceN.y+.20*abs(cabinFaceN.x)+.16*cabinFaceN.z;
+          reflectedLight.indirectDiffuse=mix(vec3(dot(cabinSky,vec3(.2126,.7152,.0722))),cabinSky,.4)*vec3(1.05,1.,.93)*diffuseColor.rgb
+            // Dark plastic needs the lift, pale cloth and enamel already have it.
+            *mix(1.1+6.6*vShade.x,.6+6.*vShade.x,smoothstep(.030,.115,dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))))*max(.4,cabinForm);
           // Shiny parts mirror the bright windows and the dark lining between
           // them. The rougher the plastic, the wider the smear.
           vec3 cabinSee=transpose(cabinToWorld)*inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix);
           float cabinWindow=cabinOpen(vCabin,cabinSee,.02+.75*material.roughness*material.roughness);
           reflectedLight.indirectSpecular=mix(vec3(dot(reflectedLight.indirectSpecular,vec3(.2126,.7152,.0722))),reflectedLight.indirectSpecular,.5);
-          reflectedLight.indirectSpecular*=(.12+2.1*cabinWindow)*mix(1.,smoothstep(.0,.35,vShade.x),${solid?'.85':'.4'});`)
+          reflectedLight.indirectSpecular*=(.12+2.1*cabinWindow)*mix(1.,smoothstep(.0,.35,vShade.x),${solid?'.85':'.4'});
+          ${solid?`// Moulded edges are polished by hands and always find some window: a
+          // thin light line along every rounded corner, none on flat faces.
+          float cabinTurn=length(fwidth(vCabinN))/max(1e-5,length(fwidth(vCabin)));
+          float cabinEdge=smoothstep(25.,150.,cabinTurn)*(1.-smoothstep(.0012,.005,length(fwidth(vCabin))))*max(0.,.45+.55*cabinFaceN.y+.25*cabinFaceN.z);
+          reflectedLight.indirectSpecular+=cabinSky*cabinEdge*(1.-.5*vFinish.w)*(.08+.44*vShade.x)*step(vShade.y,.25);`:''}`)
       // Glass adds light and hides nothing: the lens over the dials shows the
       // windows behind the driver, the windscreen shows the top of the dashboard
       // and lights up its own dust when the sun stands behind it.

@@ -1,3 +1,4 @@
+import {playing} from './radioNow.ts'
 import type * as RadioOwn from './radioOwn.ts'
 import {tr} from './i18n.ts'
 import themeUrl from '../assets/khorta-menu.mp3'
@@ -212,19 +213,19 @@ export function radio(menu:HTMLDialogElement,notify:(message:string,ms?:number)=
     stream.load()
     stream=undefined
   }
-  const silence=()=>{stop();own.stop();tuned='';now.textContent=''}
+  const silence=()=>{stop();own.stop();tuned=playing.station='';now.textContent=''}
   const tune=(attempt=0,dial=false,id=wanted(),asked=id)=>{
     stop()
     select.disabled=toggle.disabled=next.disabled=!musicOn
     loudness.enable(musicOn)
-    if(!musicOn){own.close();tuned=now.textContent='';status.textContent=tr('Музику вимкнено в налаштуваннях');return}
+    if(!musicOn){own.close();tuned=playing.station=now.textContent='';status.textContent=tr('Музику вимкнено в налаштуваннях');return}
     status.textContent=isOn()?tr('Вимкнути радіо'):tr('Увімкнути радіо')
     if(!enabled||menu.open||intro||!near){silence();return}
-    if(!id.startsWith('live-')){tuned=id;own.play(id,dial);return}
+    if(!id.startsWith('live-')){tuned=id;playing.station=title(id);own.play(id,dial);return}
     if(!navigator.onLine){fallBack('offline '+id);return}
     own.stop()
     const at=stations.findIndex(s=>s[0]===id)
-    tuned=id;now.textContent=title(id)
+    tuned=id;now.textContent=playing.station=title(id)
     const audio=stream=new Audio(stations[at][2])
     audio.muted=sound.muted||!volume
     audio.volume=volume

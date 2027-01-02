@@ -8,7 +8,9 @@ const sheetSize=[1024,512] as const
 const faceHeight=384
 export type Dial={x:number;y:number;r:number;max:number;from:number;to:number}
 // A face with the lower strip of its own sheet: screen, keys, climate panel.
-export type Face={speed:Dial;rev?:Dial;draw(g:CanvasRenderingContext2D):void}
+// Where the warning lamps sit on the face: handbrake and main beam.
+type Lamp=readonly [x:number,y:number,w:number,h:number]
+export type Face={speed:Dial;rev?:Dial;lamps?:readonly [brake:Lamp,beam:Lamp];draw(g:CanvasRenderingContext2D):void}
 export type Sheet=Face&{strip(g:CanvasRenderingContext2D):void}
 export type G=CanvasRenderingContext2D
 const white='#ece8dc',turn=Math.PI/180
@@ -68,7 +70,7 @@ export type FaceStyle='classic'|'samara'|'tavria'|'nexia'|'zaz'|'metal'|'lanos'
 export const wide=(x:number,y:number,r:number,max:number,from=-128,to=128):Dial=>({x,y,r,max,from:from*turn,to:to*turn})
 export const faces:Record<FaceStyle,Face>={
   // 2107: rev counter left, speed right, lamps between, four small gauges.
-  classic:{speed:wide(676,196,138,180),rev:wide(340,196,138,8),draw(g){
+  classic:{speed:wide(676,196,138,180),rev:wide(340,196,138,8),lamps:[[508,140,34,18],[508,244,34,18]],draw(g){
     block(g,0,0,1024,faceHeight,'#26272a',0)
     block(g,20,18,984,348,'#303236',10)
     for(const d of [this.speed,this.rev!])disc(g,d.x,d.y,d.r+8,'#131315','#4d4d4a')
@@ -83,7 +85,7 @@ export const faces:Record<FaceStyle,Face>={
     small(g,908,112,74,'бак',{needle:.66,red:[0,.14]});small(g,908,284,74,'12 V',{needle:.6,red:[0,.2],green:[.35,.8]})
   }},
   // 2109 with the high panel: speed, a block of lamps over two gauges, revs.
-  samara:{speed:wide(212,206,150,180,-130,130),rev:wide(812,206,150,8,-130,130),draw(g){
+  samara:{speed:wide(212,206,150,180,-130,130),rev:wide(812,206,150,8,-130,130),lamps:[[354,357,52,26],[218,357,52,26]],draw(g){
     block(g,0,0,1024,faceHeight,'#0e0e10',0)
     g.strokeStyle='#4b4b47';g.lineWidth=3
     for(const x of [404,620]){g.beginPath();g.moveTo(x,14);g.lineTo(x,330);g.stroke()}
@@ -99,7 +101,7 @@ export const faces:Record<FaceStyle,Face>={
     lampRow(g,120,340,60,['#3a9b51','#2f62b8','#3a9b51','#c23a24','#c23a24','#d4a22e','#c23a24','#c23a24','#3a9b51','#d4a22e'])
   }},
   // Tavria: a pale grey card, speed on the left, fuel and warmth on the right.
-  tavria:{speed:wide(270,196,164,160,-126,126),draw(g){
+  tavria:{speed:wide(270,196,164,160,-126,126),lamps:[[512,187,60,32],[512,125,60,32]],draw(g){
     block(g,0,0,1024,faceHeight,'#2f3134',0)
     block(g,24,20,976,344,'#393b3e',14)
     disc(g,270,196,172,'#17181a','#55565a');disc(g,762,196,172,'#17181a','#55565a')
@@ -111,7 +113,7 @@ export const faces:Record<FaceStyle,Face>={
     for(const [i,c] of ['#3a9b51','#2f62b8','#c23a24','#c23a24','#d4a22e'].entries()){block(g,474,40+i*62,76,46,'#0b0b0d',3);g.globalAlpha=.34;block(g,482,47+i*62,60,32,c,3);g.globalAlpha=1}
   }},
   // Nexia: revs, a large speed dial, then fuel and warmth.
-  nexia:{speed:wide(524,204,166,180,-126,126),rev:wide(196,214,140,8,-122,122),draw(g){
+  nexia:{speed:wide(524,204,166,180,-126,126),rev:wide(196,214,140,8,-122,122),lamps:[[354,350,34,20],[694,350,34,20]],draw(g){
     block(g,0,0,1024,faceHeight,'#101113',0)
     for(const [x,y,r] of [[524,204,174],[196,214,148],[848,214,148]])disc(g,x,y,r,'#17181b','#3b3d40')
     marks(g,this.speed,{step:20,figure:.155});label(g,'km/h',524,150,24);mileage(g,524,268,'087416',26,'#111')
@@ -121,7 +123,7 @@ export const faces:Record<FaceStyle,Face>={
     for(const [i,c] of ['#3a9b51','#3a9b51'].entries()){g.globalAlpha=.3;g.fillStyle=c;const x=i?694:354,s=i?1:-1;g.beginPath();g.moveTo(x+20*s,36);g.lineTo(x-10*s,18);g.lineTo(x-10*s,54);g.fill();g.globalAlpha=1}
   }},
   // 968M: a square speed dial between two round ones, in black crackle.
-  zaz:{speed:{...wide(512,262,196,160,-108,108)},draw(g){
+  zaz:{speed:{...wide(512,262,196,160,-108,108)},lamps:[[932,240,32,32],[808,240,32,32]],draw(g){
     block(g,0,0,1024,faceHeight,'#141415',0)
     for(let i=0;i<2600;i++){g.fillStyle=i%2?'rgba(255,255,255,.035)':'rgba(0,0,0,.3)';g.fillRect(i*389%1024,i*197%faceHeight,3,2)}
     block(g,302,34,420,318,'#050505',18);block(g,314,46,396,294,'#24211f',12)
@@ -136,7 +138,7 @@ export const faces:Record<FaceStyle,Face>={
     for(const [x,y,c] of [[92,240,'#d8d4c6'],[154,282,'#2c9a6a'],[216,240,'#2c9a6a'],[808,240,'#2f62b8'],[870,282,'#c23a24'],[932,240,'#c23a24']] as const){g.globalAlpha=.4;disc(g,x,y,19,c);g.globalAlpha=1}
   }},
   // 965: a half round speed scale to 120 and two small windows.
-  metal:{speed:wide(512,214,176,120,-112,112),draw(g){
+  metal:{speed:wide(512,214,176,120,-112,112),lamps:[[860,243,34,34],[164,243,34,34]],draw(g){
     block(g,0,0,1024,faceHeight,'#d8c794',0)
     g.fillStyle='#17100f';g.beginPath();g.arc(512,214,196,Math.PI*.82,Math.PI*2.18);g.closePath();g.fill()
     block(g,330,250,364,96,'#17100f',16)
@@ -152,7 +154,7 @@ export const faces:Record<FaceStyle,Face>={
     }
   }},
   // Lanos without a rev counter: warmth, a large speed dial, fuel.
-  lanos:{speed:wide(512,206,164,220,-128,128),draw(g){
+  lanos:{speed:wide(512,206,164,220,-128,128),lamps:[[89,357,38,18],[769,357,38,18]],draw(g){
     block(g,0,0,1024,faceHeight,'#0d0e10',0)
     disc(g,512,206,174,'#141518','#3f4245')
     marks(g,this.speed,{step:20,figure:.135,text:.64});label(g,'km/h',512,142,22);mileage(g,512,268,'142835',25,'#111');mileage(g,512,298,'0317',20)
@@ -165,6 +167,8 @@ export const faces:Record<FaceStyle,Face>={
 
 // Regions of the sheet below the face, in pixels: x, y, width, height.
 export const printed={radio:[0,388,400,124],clock:[404,388,124,124],heater:[532,388,300,124],badge:[836,388,188,60],switches:[836,452,188,60]} as const
+// The display of the radio, in pixels of its own region.
+export const radioPane=[78,10,244,44] as const
 export function dialSheet(style:FaceStyle|Sheet){
   const canvas=document.createElement('canvas'),scale=device.mobile||device.textureSize<4096?Math.min(1,device.textureSize/sheetSize[0]*2):1.75
   canvas.width=sheetSize[0]*scale;canvas.height=sheetSize[1]*scale
@@ -192,10 +196,10 @@ function strip(g:G,style:FaceStyle){
     g.fillStyle='#c23a24';g.fillRect(214,18,3,42)
     for(let i=0;i<6;i++)block(g,80+i*41,78,35,24,'#3a3b3d',3)
   }else{
-    block(g,78,14,244,32,'#050505',3);g.strokeStyle='#4a4a47';g.lineWidth=2;g.strokeRect(80,16,240,28)
-    block(g,78,56,150,34,'#0b2417',3);label(g,'FM  101.8',153,75,25,'#79e0a0')
-    for(let i=0;i<6;i++)block(g,240+i%3*28,56+(i/3|0)*19,24,14,'#46474a',2)
-    for(let i=0;i<5;i++)block(g,80+i*49,98,42,13,'#35363a',2)
+    // The display is a live card, see cabinLive.ts. Below it the cassette slot.
+    block(g,radioPane[0]-3,radioPane[1]-3,radioPane[2]+6,radioPane[3]+6,'#5a5a57',4);block(g,...radioPane,'#07130d',2)
+    block(g,78,64,244,22,'#050505',3);g.strokeStyle='#6a6a66';g.lineWidth=2;g.strokeRect(80,66,240,18)
+    for(let i=0;i<6;i++){block(g,80+i*41,94,36,17,'#4b4c4f',2);label(g,String(i+1),98+i*41,103,13)}
   }
   g.restore();g.save();g.translate(466,450)
   disc(g,0,0,61,'#77756e');disc(g,0,0,55,'#0d0d0e')
@@ -203,7 +207,6 @@ function strip(g:G,style:FaceStyle){
     const a=i*Math.PI/6;g.strokeStyle=white;g.lineWidth=i%3?3:5
     g.beginPath();g.moveTo(Math.sin(a)*50,-Math.cos(a)*50);g.lineTo(Math.sin(a)*(i%3?43:38),-Math.cos(a)*(i%3?43:38));g.stroke()
   }
-  for(const [a,l,w] of [[1.05,27,6],[3.6,40,4]]){g.strokeStyle=white;g.lineWidth=w;g.beginPath();g.moveTo(0,0);g.lineTo(Math.sin(a)*l,-Math.cos(a)*l);g.stroke()}
   g.restore();g.save();g.translate(532,388)
   block(g,0,0,300,124,'#141416',0)
   for(let i=0;i<3;i++){

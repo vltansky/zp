@@ -81,7 +81,7 @@ function indoors(m:T.MeshStandardMaterial,sun:Sun,toCabin:T.IUniform,hidden:stri
       .replace('#include <aomap_fragment>',`#include <aomap_fragment>
         // Daylight comes from ahead and from the side windows, not from the lap.
         float cabinDay=.42+.34*cabinN.y-.16*cabinN.z+.12*smoothstep(.15,.5,abs(vCabin.x+.33));
-        reflectedLight.indirectDiffuse*=max(.16,cabinDay)*1.35;
+        reflectedLight.indirectDiffuse*=max(.20,cabinDay)*2.;
         reflectedLight.indirectSpecular*=.5;`)
   }
   return made
@@ -230,14 +230,53 @@ export function cabinHands({arms,body}:Arms,hold:Hold,sun:Sun){
     const way=pos(t2).sub(pos(t1)).normalize()
     rotate(t2,new T.Quaternion().setFromUnitVectors(way,spot(.080,-.004,.0075).sub(pos(t2)).normalize()))
   }
-  let last=9
+  // The right hand on the gear lever: the palm lies over the knob, the forearm
+  // behind it. `knob` is its middle in the cabin's frame.
+  const shifter=sides.find(a=>a.s>0)!,atWheel=shifter.rest.map(([o])=>o.quaternion.clone())
+  function grasp(knob:T.Vector3){
+    const {upper,elbow,hand,digits,thumb}=shifter,from=pos(upper)
+    for(const [o,q] of shifter.rest)o.quaternion.copy(q)
+    const ahead=new T.Vector3(-.16,-.42,-1).normalize(),palm=new T.Vector3(-.10,-1,.40).projectOnPlane(ahead).normalize(),inward=new T.Vector3().crossVectors(palm,ahead)
+    const wrist=knob.clone().addScaledVector(ahead,-.072).addScaledVector(palm,-.040)
+    const axis=wrist.clone().sub(from),far=Math.min(axis.length(),(shifter.a+shifter.b)*.995)
+    axis.normalize()
+    const x=(shifter.a**2-shifter.b**2+far**2)/(2*far),pole=new T.Vector3(.55,-.8,.5)
+    pole.addScaledVector(axis,-pole.dot(axis)).normalize()
+    const joint=from.clone().addScaledVector(axis,x).addScaledVector(pole,Math.sqrt(Math.max(0,shifter.a**2-x*x)))
+    aim(upper,pos(elbow).sub(from),joint.clone().sub(from))
+    aim(elbow,pos(hand).sub(pos(elbow)),wrist.clone().sub(pos(elbow)))
+    const lower=wrist.clone().sub(joint).normalize()
+    for(const share of [.65,1]){
+      aim(hand,pos(digits[1][0]).sub(pos(hand)),ahead.clone())
+      const now=pos(digits[0][0]).sub(pos(digits[3][0])).projectOnPlane(ahead).normalize()
+      const want=inward.clone().multiplyScalar(Math.sign(inward.x)*-1).projectOnPlane(ahead).normalize()
+      const roll=Math.atan2(ahead.dot(now.clone().cross(want)),now.dot(want))
+      rotate(share<1?elbow:hand,new T.Quaternion().setFromAxisAngle(share<1?lower:ahead,roll*share))
+    }
+    // Fingers close loosely over the front of the knob, the thumb on its side.
+    const curl=ahead.clone().cross(palm).normalize()
+    for(const chain of digits)for(const [k,bone] of chain.entries())rotate(bone,new T.Quaternion().setFromAxisAngle(curl,[.50,.72,.45][k]))
+    rotate(thumb[0],new T.Quaternion().setFromAxisAngle(curl,.35))
+  }
+  let last=9,held=0
   return {group,meshes,
+    // Takes the right hand off the rim, 0 on the wheel to 1 on the lever.
+    reach(part:number,knob:T.Vector3){
+      if(!part&&!held)return false
+      if(!held)for(const [i,[o]] of shifter.rest.entries())atWheel[i].copy(o.quaternion)
+      held=part
+      if(part)grasp(knob)
+      for(const [i,[o]] of shifter.rest.entries())part?o.quaternion.slerpQuaternions(atWheel[i],o.quaternion.clone(),part):o.quaternion.copy(atWheel[i])
+      holder.updateMatrixWorld(true)
+      return true
+    },
     // Hands follow the first part of a turn, then the rim slides through them.
     steer(wheel:number){
       const swing=Math.tanh(wheel/1.15)*.72
       if(Math.abs(swing-last)<.004)return false
       last=swing
       for(const arm of sides)grip(arm,arm.start-swing)
+      if(held)for(const [i,[o]] of shifter.rest.entries())atWheel[i].copy(o.quaternion)
       holder.updateMatrixWorld(true)
       return true
     },
