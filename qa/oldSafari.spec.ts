@@ -55,9 +55,9 @@ test('game and worker bundles for Safari 15 keep no lookbehind or static blocks'
     b.onResolve({filter:/\?worker(?:&inline)?$/},()=>({path:'worker',namespace:'worker'}))
     b.onLoad({filter:/.*/,namespace:'worker'},()=>({contents:'export default class{}'}))
   }}
-  const {outputFiles}=await build({entryPoints:['src/main.ts','src/groundWorker.ts','src/scanWorker.ts'],plugins:[worker],bundle:true,minify:true,
+  const {outputFiles}=await build({entryPoints:['src/main.ts','src/groundWorker.ts','src/townGroundWorker.ts','src/scanWorker.ts'],plugins:[worker],bundle:true,minify:true,
     write:false,outdir:'out',format:'iife',target:browserTarget,loader:empty,logLevel:'silent'})
-  assert.equal(outputFiles.length,3)
+  assert.equal(outputFiles.length,4)
   for(const {path,text} of outputFiles){
     assert.doesNotMatch(text,lookbehind,path)
     assert.doesNotMatch(text,/\bstatic\{/,path)

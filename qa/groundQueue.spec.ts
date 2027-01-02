@@ -15,7 +15,7 @@ test('terrain can download before the map and fall back if the worker fails earl
   }
   const hooks=registerHooks({
     resolve(specifier,context,next){
-      if(specifier==='./groundWorker.ts?worker')return {url:'data:text/javascript,export default globalThis.Worker',shortCircuit:true}
+      if(specifier.endsWith('roundWorker.ts?worker'))return {url:'data:text/javascript,export default globalThis.Worker',shortCircuit:true}
       return next(specifier,context)
     }
   })

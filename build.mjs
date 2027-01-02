@@ -11,7 +11,12 @@ import {readGameCss} from './qa/readCss.mjs'
 const read=path=>readFile(path,'utf8')
 // ZP_PROFILE=1 keeps readable names for qa/perf.mjs --profile in a separate file.
 const profile=process.env.ZP_PROFILE==='1'
-const result=await build({define:{OFFLINE_MAP_CHANGES:JSON.stringify(mapChanges().map(({photo,...entry})=>entry))},plugins:[inlineWorker],entryPoints:['src/standalone.ts'],format:'iife',bundle:true,minify:!profile,write:false,target:browserTarget,loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl','.glb':'dataurl','.mp3':'dataurl','.hdr':'dataurl'},legalComments:'inline',banner:{js:banner}})
+// The single file holds one map, so it needs neither the other towns' landmarks nor their worker.
+const homeOnly={name:'home-only',setup(builder){
+  builder.onResolve({filter:/townGroundWorker\.ts\?worker$|places\/towns\/load\.ts$/},({path})=>({path,namespace:'home-only'}))
+  builder.onLoad({filter:/.*/,namespace:'home-only'},()=>({contents:'export default undefined\nexport const loadTown=undefined'}))
+}}
+const result=await build({define:{OFFLINE_MAP_CHANGES:JSON.stringify(mapChanges().map(({photo,...entry})=>entry))},plugins:[homeOnly,inlineWorker],entryPoints:['src/standalone.ts'],format:'iife',bundle:true,minify:!profile,write:false,target:browserTarget,loader:{'.jpg':'dataurl','.webp':'dataurl','.png':'dataurl','.glb':'dataurl','.mp3':'dataurl','.hdr':'dataurl'},legalComments:'inline',banner:{js:banner}})
 const data=await cachedPayload(indexedPayload)
 let styles=await readGameCss('src/game.css')
 for(const file of ['april-menu.webp',...['','-winter','-portrait','-winter-portrait'].flatMap(set=>['','-1','-2','-3','-4'].map(n=>'arrival'+set+n+'.webp'))]){
