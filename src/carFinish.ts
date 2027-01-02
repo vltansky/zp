@@ -496,10 +496,17 @@ export function reflectCars(probe:Probe){
           reflected*=mix(vec3(1.),vec3(.81,.94,1.),windowMask);
           outgoingLight=mix(outgoingLight,reflected,gloss)+reflected*coatShare*.5*(1.-windowMask);
         }else{
-          // No street capture on phones. Keep the daylight gradient and
-          // let the scene lighting dim the reflection at night.
-          float daylight=clamp(length(irradiance+iblIrradiance)*.23,0.,1.);
-          outgoingLight+=skyTint*(.35*coatShare+gloss*daylight*skyBand)*carHorizon(ray)*specOpen;
+          // Analytic sky-horizon-ground reflection when roaming street cubes
+          // are disabled (low preset and phones) so glass stays glossy instead of flat grey.
+          float daylight=clamp(length(irradiance+iblIrradiance)*.28,0.,1.25);
+          float cloudBand=.88+.12*sin(ray.x*5.3+ray.z*3.7)*cos(ray.z*4.1-ray.x*2.9);
+          vec3 groundRef=vec3(.13,.13,.14);
+          vec3 horizonRef=mix(vec3(.78,.74,.68),vec3(.88,.93,1.),skyBand);
+          vec3 zenithRef=vec3(.36,.54,.84)*cloudBand;
+          vec3 synth=mix(groundRef,mix(horizonRef,zenithRef,smoothstep(.04,.55,ray.y)),smoothstep(-.12,.08,ray.y));
+          vec3 reflected=synth*daylight*carHorizon(ray)*specOpen;
+          reflected*=mix(vec3(1.),vec3(.82,.94,1.),windowMask);
+          outgoingLight=mix(outgoingLight,reflected,gloss*mix(.52,.82,windowMask))+reflected*coatShare*.45*(1.-windowMask);
         }
         if(windowMask>.5){
           // Faded violet film on the back half only. Clear it from

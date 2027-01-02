@@ -1161,11 +1161,15 @@ export class World {
   // under a raised deck stays open. Camera rays pass it as cameraY.
   // Estimated yard fences stop bodies. A surveyed crown may hang over one.
   // With `climb`, fences a walker can get over do not count as walls.
-  wall(x:number,z:number,radius:number,cameraY?:number,actor=false,level=cameraY,fences=true,climb?:Climb) {
+  wall(x:number,z:number,radius:number,cameraY?:number,actor=false,level=cameraY,fences=true,climb?:Climb,lazyY?:number,lazyDrive=false) {
     const cityBounds=this.city.bounds
     if(x<cityBounds[0]+1||x>cityBounds[2]-1||z<cityBounds[1]+1||z>cityBounds[3]-1)return true
     if(planterBlocked(x,z,radius)||metalYardBlocked(x,z,radius))return true
-    if((actor||cameraY!==undefined)&&lockBlocked(x,z,radius)&&!this.onDeckOver(x,z,level))return true
+    let lvl=level
+    if((actor||cameraY!==undefined)&&lockBlocked(x,z,radius)){
+      if(lvl===undefined&&lazyY!==undefined)lvl=this.ground(x,z,lazyY,lazyDrive)
+      if(!this.onDeckOver(x,z,lvl))return true
+    }
     if(actor||cameraY!==undefined){
       const bed=collegePlanterAt(x,z,radius)
       if(bed&&(cameraY===undefined||cameraY<this.height(bed.p[0],bed.p[1])+bed.height))return true
@@ -1175,8 +1179,8 @@ export class World {
     const cell=this.near(x,z)
     // Only moving bodies and camera rays use deck rails. Ground placement
     // buffers for trees and scenery can safely overlap an elevated shoulder.
-    if(cell.railEdges&&level!==undefined&&railBlocked(this,cell.railEdges,x,z,radius,level,actor))return true
-    if((actor||cameraY!==undefined)&&cell.guardEdges&&guardBlocked(this,cell.guardEdges,x,z,radius,level))return true
+    if(cell.railEdges&&(lvl!==undefined||lazyY!==undefined)&&railBlocked(this,cell.railEdges,x,z,radius,lvl,actor,lazyY,lazyDrive))return true
+    if((actor||cameraY!==undefined)&&cell.guardEdges&&guardBlocked(this,cell.guardEdges,x,z,radius,lvl,lazyY,lazyDrive))return true
     const boulders=cell.boulders
     if(boulders)for(let i=0;i<boulders.length;i++){
       const s=boulders[i],dx=s.x-x,dz=s.z-z,lim=s.r*.76+radius
@@ -1267,7 +1271,8 @@ export class World {
         // Outside the grown footprint bounds neither the polygon nor an edge can hit.
         if(x<boxes[k]-radius||z<boxes[k+1]-radius||x>boxes[k+2]+radius||z>boxes[k+3]+radius)continue
         if((flag&16)&&(actor||cameraY!==undefined)){
-          const blocked=this.rooms.get(walls[n])?.blocked(x,z,radius,level)
+          if(lvl===undefined&&lazyY!==undefined)lvl=this.ground(x,z,lazyY,lazyDrive)
+          const blocked=this.rooms.get(walls[n])?.blocked(x,z,radius,lvl)
           if(blocked!==undefined){
             if(blocked)return true
             continue

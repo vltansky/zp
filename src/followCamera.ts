@@ -240,7 +240,17 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
     const steps=Math.ceil(length/.23)
     for(let step=1;step<=steps;step++){
       sample.copy(anchor).addScaledVector(offset,step/steps)
-      if(p.world.wall(sample.x,sample.z,.18,sample.y)||sample.y<p.world.ground(sample.x,sample.z,p.y,p.drive)+.24)break
+      if(p.world.wall(sample.x,sample.z,.18,sample.y))break
+      if((step&1)===0||step===steps){
+        const g=p.world.ground(sample.x,sample.z,p.y,p.drive)
+        if(sample.y<g+.8&&step>1){
+          const prev=step-1
+          sample.copy(anchor).addScaledVector(offset,prev/steps)
+          if(sample.y<p.world.ground(sample.x,sample.z,p.y,p.drive)+.24){clear=(prev-1)/steps;break}
+          sample.copy(anchor).addScaledVector(offset,step/steps)
+        }
+        if(sample.y<g+.24)break
+      }
       clear=step/steps
     }
 

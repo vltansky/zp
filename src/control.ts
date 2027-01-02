@@ -219,6 +219,7 @@ export class Controls{
   // must only affect its own press, including after a focus change.
   private held=new Map<string|number,string>()
   private stickRadius=0
+  private vehicles:Vehicle[]=[];private lastRev=false;private lastDial=''
   private readStickRadius(){return this.stickRadius=el('base').offsetWidth/2}
   private press(source:string|number,code:string){
     if(typeof source==='number')el(code).classList.add('pressed')
@@ -2124,8 +2125,8 @@ export class Controls{
     if(now-this.last<110&&this.last)return
     if(this.clubAction!==p.clubAction||this.swimming!==!!p.swim)this.mode()
     this.last=now
-    this.ambience?.frame(p,this.traffic?[...cars,...trams]:[],this.sky.hour,raining(this.sky.weather),
-      audible,!this.touch&&p.drive)
+    this.vehicles.length=0;if(this.traffic){this.vehicles.push(...cars,...trams)}
+    this.ambience?.frame(p,this.vehicles,this.sky.hour,raining(this.sky.weather),audible,!this.touch&&p.drive)
     this.radio.frame(p,{hour:this.sky.hour,weather:this.sky.weather,paused:this.paused,talking:this.atlas.talking.size>0})
     const ride=el('ride'),car=p.trip?.car??boardable(p,cars),free=p.nearbyCar?.(),tram=p.trip?.tram
     const rail=!car&&!p.byCar&&!free?p.nearbyTram?.():undefined
@@ -2266,11 +2267,8 @@ export class Controls{
     this.touchExit()
     const locationKey=street&&title===street?street+'|'+detail:title
     if(title&&locationKey!==this.lastLocation){
-      this.lastLocation=locationKey
-      const place=el('place')
-      place.classList.remove('arrived')
-      void place.offsetWidth
-      place.classList.add('arrived')
+      this.lastLocation=locationKey;const place=el('place');place.classList.remove('arrived')
+      requestAnimationFrame(()=>{if(this.lastLocation===locationKey)place.classList.add('arrived')})
     }
     const gaming=document.body.classList.contains('gaming')
     // A pin set at the wheel gets a road route. On foot it stays a straight
@@ -2283,10 +2281,10 @@ export class Controls{
       if(!p.drive||!atlas.goal)this.gps.reset()
     }
     if(p.drive||tram?.driver){
-      const {kmh,gear,dial}=speedReadout(p.speed,p.gear)
+      const {kmh,gear,dial}=speedReadout(p.speed,p.gear),rev=gear==='R',dash=(dial*100).toFixed(1)+' 200'
       this.shown.text('kmh',String(kmh));this.shown.text('gear',tram?'':gear)
-      el('gear').classList.toggle('reverse',gear==='R')
-      el('dial').style.strokeDasharray=dial*100+' 200'
+      if(rev!==this.lastRev){this.lastRev=rev;el('gear').classList.toggle('reverse',rev)}
+      if(dash!==this.lastDial){this.lastDial=dash;el('dial').style.strokeDasharray=dash}
       this.nitroGauge()
     }
     if(!this.paused&&!gaming&&this.trip.current()){
