@@ -296,8 +296,8 @@ test('PageBatches near mode (span=2, allowShadow) pools matching shadow casters 
   assert.equal(scene.children.length,0)
 })
 
-test('PageBatches near span=2 pools mid-size ~1800-tri kerb/bark bins while distant span=4 keeps dense bins split',()=>{
-  const sceneNear=new T.Scene(),near=new PageBatches(sceneNear,2,true)
+test('PageBatches near span=2 with mobile limit pools 1800-tri kerb/bark bins while default span=4 keeps dense bins split',()=>{
+  const sceneNear=new T.Scene(),near=new PageBatches(sceneNear,2,true,1800)
   const sceneFar=new T.Scene(),far=new PageBatches(sceneFar,4,false)
   const geo=new T.BoxGeometry(),mat=new T.MeshStandardMaterial()
   const make=(n:number)=>{
@@ -305,7 +305,7 @@ test('PageBatches near span=2 pools mid-size ~1800-tri kerb/bark bins while dist
     for(let k=0;k<n;k++){m.setMatrixAt(k,new T.Matrix4());m.setColorAt(k,new T.Color(1,1,1))}
     m.computeBoundingSphere();g.add(m);return g
   }
-  // 150 boxes = 1800 tris (> 600 far limit, <= 3200 near limit)
+  // 150 boxes = 1800 tris (> 600 far limit, <= 1800 mobile near limit)
   const n0=near.join(0,0,0,make(150)),n1=near.join(1,0,0,make(150))
   const f0=far.join(0,0,1,make(150)),f1=far.join(1,0,1,make(150))
   near.flush();far.flush()

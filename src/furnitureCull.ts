@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 
 type Stamp=[T.Matrix4,T.Color]
 // Street furniture of a 128 m page used to be one InstancedMesh per material
@@ -59,9 +60,9 @@ export function visibilityRange(mesh:T.InstancedMesh,stamps:Stamp[],near=false):
   const size=2*geo.boundingSphere!.radius*scale
   const {center,radius}=mesh.boundingSphere!
   const reach=Math.max(minRange,size*pixels)+radius
-  // Near (lod=0) pages downgrade to lod=1 by ~250 m and distant pages end near
-  // 320 m; a LOD beyond that never fires and blocks PageBatches pooling.
-  if(reach>(near?260:480))return mesh
+  // On mobile, near (lod=0) pages downgrade by ~200 m; skip redundant LODs
+  // beyond 260 m so near PageBatches can pool medium-size bins across pages.
+  if(reach>(near&&device.mobile?260:480))return mesh
   const lod=new T.LOD()
   lod.position.copy(center)
   mesh.position.copy(center).negate()
@@ -98,9 +99,9 @@ function clipFurniture(mesh:T.InstancedMesh,near=false){
     material.onBeforeCompile!==T.Material.prototype.onBeforeCompile&&!material.userData.wires||
     ('displacementMap' in material&&material.displacementMap))return
   const triangles=(geometry.index?.count??geometry.attributes.position.count)/3
-  // On near (lod=0) pages, leave bins <= 3200 tris hook-free so near PageBatches
-  // (span=2) can pool them across adjacent pages instead of paying per-page draws.
-  if(count*triangles<(near?3600:768))return
+  // On mobile near (lod=0) pages, leave bins <= 1800 tris hook-free so near
+  // PageBatches (span=2) can pool them instead of paying per-page draws.
+  if(count*triangles<(near&&device.mobile?2000:768))return
   if(!geometry.boundingSphere)geometry.computeBoundingSphere()
   const gs=geometry.boundingSphere!
   // Precompute local-space bounding spheres [cx, cy, cz, r] once at setup
