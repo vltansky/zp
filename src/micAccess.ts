@@ -18,36 +18,42 @@ export function micRefusal(error:unknown,state?:PermissionState):MicRefusal{
   return /dismissed/i.test(message)?'dismissed':'denied'
 }
 
-export type MicPlace={os:string;browser:'firefox'|'safari'|'chrome';app:boolean;inApp:boolean;touch:boolean}
+export type MicPlace={os:string;browser:'firefox'|'safari'|'chrome';app:boolean;inApp:boolean;home:boolean;touch:boolean}
 function micPlace(touch:boolean):MicPlace{
   const agent=navigator.userAgent
-  return {touch,os:deviceOs(agent,navigator.maxTouchPoints),inApp:!insideIosApp()&&inAppBrowser(agent),app:insideIosApp()||insideDesktopApp(),
+  // Opened from the iPhone home screen, the game has the same browser string as inside Telegram.
+  const home=!insideIosApp()&&(navigator as Navigator&{standalone?:boolean}).standalone===true
+  return {touch,home,os:deviceOs(agent,navigator.maxTouchPoints),inApp:!home&&!insideIosApp()&&inAppBrowser(agent),app:insideIosApp()||insideDesktopApp(),
     browser:/Firefox\//.test(agent)?'firefox':/Safari\//.test(agent)&&!/Chrome\/|CriOS|FxiOS|EdgiOS|OPiOS/.test(agent)?'safari':'chrome'}
 }
 
 /** What to press, in the order the player meets it on this device. */
-export function micSteps(why:MicRefusal,{os,browser,app,inApp,touch}:MicPlace):string{
+export function micSteps(why:MicRefusal,{os,browser,app,inApp,home,touch}:MicPlace):string{
   const again=touch?tr('Торкніться мікрофона ще раз і виберіть «Дозволити».'):tr('Натисніть ~ ще раз і виберіть «Дозволити».')
+  // iOS 18 moved the page of each app, but this list stays in its place on every iPhone and iPad.
+  const iosBrowser=tr('Налаштування → Приватність і безпека → Мікрофон → ваш браузер.')
   if(why==='missing')return tr('Під’єднайте його або виберіть у налаштуваннях системи.')
   if(why==='busy')return tr('Закрийте програму, яка ним користується, і спробуйте ще раз.')
   if(why==='capture')return tr('Спробуйте ще раз або оновіть сторінку.')
   if(why==='dismissed')return again
   if(inApp)return os==='ios'?tr('Відкрийте гру в Safari.'):tr('Відкрийте гру в Chrome.')
+  // No address bar and no reload button: only a new start makes the system ask again.
+  if(home)return tr('Закрийте гру й відкрийте знову, увімкніть мікрофон і виберіть «Дозволити».')
   // The apps have no address bar: only the system can refuse there.
   if(app||why==='system'){
-    if(os==='ios')return app?tr('Налаштування iPhone → Misto UA → Мікрофон.'):tr('Налаштування iPhone → ваш браузер → Мікрофон.')
+    if(os==='ios')return app?tr('Налаштування → Приватність і безпека → Мікрофон → Misto UA.'):iosBrowser
     if(os==='mac')return tr('Системні параметри → Приватність і безпека → Мікрофон.')
     if(os==='win')return tr('Параметри Windows → Конфіденційність і безпека → Мікрофон.')
     if(os==='android')return tr('Налаштування телефона → Програми → ваш браузер → Дозволи → Мікрофон.')
     return tr('Дозвольте мікрофон у налаштуваннях системи.')
   }
-  if(os==='ios'&&browser!=='safari')return tr('Налаштування iPhone → ваш браузер → Мікрофон.')
+  if(os==='ios'&&browser!=='safari')return iosBrowser
   if(browser==='safari'){
     // Safari keeps a refusal until the page loads again, and only then asks anew.
     if(why==='denied')return tr('Оновіть сторінку, увімкніть мікрофон і виберіть «Дозволити».')
     return os==='ios'?tr('Кнопка біля адреси → Параметри вебсайту → Мікрофон → Дозволити.'):tr('Меню Safari → Параметри для цього вебсайту → Мікрофон → Дозволити.')
   }
-  if(browser==='firefox')return tr('Зніміть блокування: значок мікрофона біля адреси сторінки.')
+  if(browser==='firefox')return os==='android'?tr('Значок щита або замка біля адреси → Дозволи → Мікрофон.'):tr('Зніміть блокування: значок мікрофона біля адреси сторінки.')
   if(why==='denied')return again
   return os==='android'?tr('Значок зліва від адреси → Дозволи → Мікрофон.'):tr('Значок зліва від адреси сторінки → увімкніть «Мікрофон».')
 }
