@@ -225,6 +225,8 @@ await withBrowser(async browser=>{
     assert.deepEqual(await page.locator('#gameDesk li .done').evaluateAll(rows=>rows.map(row=>row.dataset.id)),['yard-1','kiosk-1'])
     if(out)await shot(page,out,'list-done')
     const toast=await page.evaluate(async()=>{
+      // Two jobs do not pay for a rod yet. An old race does.
+      localStorage.setItem('zp-racing',JSON.stringify({v:1,best:{'race-1':{stars:1,pay:300,plays:1}}}))
       const $=s=>document.querySelector('#gameDesk '+s)
       $('.shopOpen').click()
       const before=$('.jar b').textContent
