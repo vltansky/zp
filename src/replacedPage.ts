@@ -7,19 +7,21 @@
 import {mayReload,reopen} from './autoReload.ts'
 
 const script=/assets\/index-[\w-]+\.js/
+// Browsers without import maps run a copy of the code from a folder of its own (stableChunks.mjs).
+const old=/old-[\w-]+\//
 
 /** Whether the page on the site starts another script than this one. */
 function replaced(html:string,running:string){
-  const own=script.exec(running)?.[0],now=script.exec(html)?.[0]
+  const own=script.exec(running.replace(old,''))?.[0],now=script.exec(html)?.[0]
   return !!own&&!!now&&own!==now
 }
 
 export async function leaveReplacedPage(){
   if(!/^https?:$/.test(location.protocol)||location.search.includes('qa'))return false
   const running=document.querySelector<HTMLScriptElement>('script[type=module][src]')?.src
-  if(!running||!script.test(running))return false
+  if(!running||!script.test(running.replace(old,'')))return false
   try{
-    const url=new URL('../index.html',running)
+    const url=new URL('../index.html',running.replace(old,''))
     url.searchParams.set('fresh',String(Date.now()))
     const page=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(4000)})
     if(!page.ok||!replaced(await page.text(),running))return false

@@ -11,6 +11,10 @@ declare const __ZP_RELEASE_CHANGES__:readonly string[]|undefined
 // changelog modal during play, returning-player recap on visit, and an urgent
 // prompt only on real 404 / protocol mismatch.
 const script=/assets\/index-[\w-]+\.js/
+/** The entry of this page. Old browsers run a copy from a folder of its own (stableChunks.mjs). */
+export const ownScript=(running:string|undefined)=>script.exec(running?.replace(/assets\/old-[\w-]+\//,'assets/')??'')?.[0]
+/** Next to the site's page, whichever folder the entry came from. */
+const siteFile=(file:string,running:string)=>new URL(file,running.replace(/assets\/old-[\w-]+\//,'assets/'))
 const seenKey='zp-seen-changes'
 
 const pollMs=5*60_000
@@ -27,7 +31,7 @@ export function releaseScript(html:string){
 
 /** Whether the page on the site starts another script than this one. */
 export function replaced(html:string,running:string|undefined){
-  const own=running&&script.exec(running)?.[0],now=releaseScript(html)
+  const own=ownScript(running),now=releaseScript(html)
   return !!own&&!!now&&own!==now
 }
 
@@ -89,7 +93,7 @@ function writeSeen(ids:readonly string[]){
 
 async function fetchRecent(base:string){
   try{
-    const url=new URL('../changelog/recent.json',base)
+    const url=siteFile('../changelog/recent.json',base)
     url.searchParams.set('fresh',String(Date.now()))
     const res=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(4000)})
     if(!res.ok)return []
@@ -154,11 +158,11 @@ export function watchReleases(spot:()=>Spot,ui?:ReleaseUi){
     if(asking)return
     if(mode==='urgent'&&now<nextUrgentAt)return
     const running=document.querySelector<HTMLScriptElement>('script[type=module][src]')?.src
-    if(!running||!script.test(running))return
+    if(!running||!ownScript(running))return
     asking=true
     if(mode==='urgent')nextUrgentAt=now+urgentThrottleMs
     try{
-      const url=new URL('../index.html',running)
+      const url=siteFile('../index.html',running)
       url.searchParams.set('fresh',String(Date.now()))
       const page=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(4000)})
       if(!page.ok)return
@@ -176,7 +180,7 @@ export function watchReleases(spot:()=>Spot,ui?:ReleaseUi){
     const unseen=new Set(unseenBuildIds(knownList,previous))
     if(!unseen.size)return
     const running=document.querySelector<HTMLScriptElement>('script[type=module][src]')?.src
-    if(!running||!script.test(running))return
+    if(!running||!ownScript(running))return
     const recent=await fetchRecent(running)
     const arrived=recent.filter(entry=>unseen.has(entry.id.slice(0,8)))
     if(!arrived.length)return
@@ -202,8 +206,8 @@ export function watchReleases(spot:()=>Spot,ui?:ReleaseUi){
     if(!detail?.script)return
     if(detail.relay)relayPushes=true
     const running=document.querySelector<HTMLScriptElement>('script[type=module][src]')?.src
-    const own=running&&script.exec(running)?.[0]
-    if(!own||own===detail.script||asking)return
+    const own=ownScript(running)
+    if(!running||!own||own===detail.script||asking)return
     asking=true
     void handleDetected(detail.script,running,'poll').catch(()=>{}).finally(()=>{asking=false})
   })

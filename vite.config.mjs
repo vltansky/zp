@@ -20,6 +20,7 @@ import { build as esbuild } from 'esbuild'
 import {indexedPayload} from './indexedPayload.mjs'
 import {storePayload} from './payloadCache.mjs'
 import {assetCache} from './assetCache.mjs'
+import {stableChunks} from './stableChunks.mjs'
 import {retainRelease} from './retainRelease.mjs'
 import {faultMap} from './faultMap.mjs'
 import {shaderComments} from './shaderComments.mjs'
@@ -208,7 +209,7 @@ export default {
   build: { target: browserTarget, reportCompressedSize: false, sourcemap: 'hidden', rolldownOptions: {output: {postBanner: banner}} },
   assetsInclude: ['**/*.glb','**/*.hdr'],
   worker: { rolldownOptions: {output: {postBanner: banner}}, plugins: () => [packedModels, gltfDecoder, workerTextures, shaderComments] },
-  plugins: [faultMap(), gameCode, wixAccount(), changelog, accountPage(), appLoginPage(), assetCache, retainRelease, shaderComments, streetTextures, packedModels, gltfDecoder, {
+  plugins: [faultMap(), stableChunks, gameCode, wixAccount(), changelog, accountPage(), appLoginPage(), assetCache, retainRelease, shaderComments, streetTextures, packedModels, gltfDecoder, {
     name: 'city-survey',
     async buildStart() {
       if (this.meta.watchMode) return
