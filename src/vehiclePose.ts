@@ -1,5 +1,5 @@
 import {key,size} from './grid.ts'
-import {terrainStep,terrainY} from './lawnField.ts'
+import {terrainStep} from './lawnField.ts'
 import {Euler,type Matrix4,type Mesh} from 'three'
 import type {World} from './geography.ts'
 import type {Motorist} from './traffic.ts'
@@ -29,13 +29,17 @@ export const tracks=[[1.446,.966,.716],[1.285,1.28,.63],[1.17,1.15,.655],[1.25,1
 // Only bare terrain uses the streamed triangles. Keep the collision floor
 // on elevated decks and during page replacement. Never retain an evicted page.
 type RoadPages=ReadonlyMap<number,{ground:Pick<Mesh,'geometry'>}>
+const tileCols=size/terrainStep
 export function tyreSurface({pages,world}:{pages:RoadPages;world:World}){
   return (x:number,z:number,previous:number)=>{
     const floor=world.ground(x,z,previous,true)
     const i=Math.floor(x/size),j=Math.floor(z/size)
     const positions=pages.get(key(i,j))?.ground.geometry.attributes.position
     if(!positions)return floor
-    const y=terrainY(x-i*size,z-j*size,size/terrainStep,k=>positions.getY(k))
+    const u=(x-i*size)/terrainStep,v=(z-j*size)/terrainStep,ti=Math.floor(u),tj=Math.floor(v)
+    const a=u-ti,b=v-tj,k=tj*(tileCols+1)+ti,arr=positions.array,s=positions.itemSize
+    const y=a+b<=1?arr[k*s+1]*(1-a-b)+arr[(k+1)*s+1]*a+arr[(k+tileCols+1)*s+1]*b:
+      arr[(k+tileCols+2)*s+1]*(a+b-1)+arr[(k+1)*s+1]*(1-b)+arr[(k+tileCols+1)*s+1]*(1-a)
     return Math.abs(y-floor)>.002&&world.height(x,z)===floor?y:floor
   }
 }
@@ -69,6 +73,10 @@ export class WheelSupport{
   private fr=0
   private rl=0
   private rr=0
+  copy(src:WheelSupport){
+    this.pitch=src.pitch;this.bank=src.bank;this.height=src.height;this.twist=src.twist
+    this.fl=src.fl;this.fr=src.fr;this.rl=src.rl;this.rr=src.rr
+  }
   contact(axle:number,side:number){
     return (axle>0?(side<0?this.fl:this.fr):(side<0?this.rl:this.rr))+markLift
   }

@@ -497,16 +497,23 @@ function buildSpillway(
   }
 }
 
+const lockRanges=[230,320,420] as const
+const picketRanges=[65,125,185] as const
 export function dniproHes(w:World,scene:T.Scene){
   const runs=[...w.damCrossings.values()]
+  const spots:ReturnType<DamCrossing['locate']>[]=[]
   let landmark:T.Group|undefined
   const pickets:T.Group[][]=[]
   let lockRails:T.Group|undefined
   return (x:number,z:number,quality:number)=>{
     if(!runs.length)return
-    const spots=runs.map(run=>run.locate(x,z))
-    const distances=spots.map(({s,t},i)=>Math.hypot(t,Math.max(-s,0,s-runs[i].length)))
-    const distance=Math.min(...distances)
+    let distance=Infinity
+    for(let i=0;i<runs.length;i++){
+      const spot=runs[i].locate(x,z)
+      spots[i]=spot
+      const d=Math.hypot(spot.t,Math.max(-spot.s,0,spot.s-runs[i].length))
+      if(d<distance)distance=d
+    }
     if(!landmark&&distance<2200){
       landmark=new T.Group()
       landmark.name='DniproHES'
@@ -572,13 +579,18 @@ export function dniproHes(w:World,scene:T.Scene){
     }
     if(!landmark)return
     landmark.visible=distance<2200
-    if(lockRails)lockRails.visible=Math.hypot(x+1440,z+1590)<[230,320,420][quality]
-    pickets.forEach((groups,i)=>{
-      const {s,t}=spots[i]
-      groups.forEach((group,j)=>{
+    if(!landmark.visible)return
+    if(lockRails){
+      const lx=x+1440,lz=z+1590,lr=lockRanges[quality]
+      lockRails.visible=lx*lx+lz*lz<lr*lr
+    }
+    const pr=picketRanges[quality],pr2=pr*pr
+    for(let i=0;i<pickets.length;i++){
+      const groups=pickets[i],{s,t}=spots[i],t2=t*t
+      for(let j=0;j<groups.length;j++){
         const gap=Math.max(j*detailLength-s,0,s-(j+1)*detailLength)
-        group.visible=Math.hypot(t,gap)<[65,125,185][quality]
-      })
-    })
+        groups[j].visible=t2+gap*gap<pr2
+      }
+    }
   }
 }

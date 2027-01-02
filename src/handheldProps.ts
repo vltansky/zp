@@ -2,6 +2,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {lightBody} from './bounceLight.ts'
 import {figurePoint} from './figure.ts'
+import {uploadFrom0} from './instanceTint.ts'
 import {crowdRoom} from './peerCrowd.ts'
 import type {Doing} from './handheld.ts'
 
@@ -21,9 +22,13 @@ function pieces(parts:Piece[],roughness:number){
   const m=new T.MeshStandardMaterial({vertexColors:true,roughness})
   lightBody(m)
   const mesh=new T.InstancedMesh(g,m,crowdRoom)
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  mesh.setColorAt(0,new T.Color(1,1,1))
+  mesh.instanceColor!.setUsage(T.DynamicDrawUsage)
   mesh.castShadow=true
   mesh.count=0
   mesh.visible=false
+  mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false
   return mesh
 }
 function phone(){
@@ -97,13 +102,15 @@ export function handheld(group:T.Group,rig:T.Skeleton,data:Float32Array){
       add(umbrellas,root,size.set(open,1,open))
     },
     finish(){
-      for(const mesh of [phones,umbrellas]){
-        mesh.visible=mesh.count>0
-        if(!mesh.count)continue
+      const flush=(mesh:T.InstancedMesh)=>{
+        const n=mesh.count
+        mesh.visible=n>0
+        if(!n)return
         mesh.computeBoundingSphere()
-        mesh.instanceMatrix.needsUpdate=true
-        if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+        uploadFrom0(mesh.instanceMatrix,n*16)
+        if(mesh.instanceColor)uploadFrom0(mesh.instanceColor,n*3)
       }
+      flush(phones);flush(umbrellas)
     }
   }
 }

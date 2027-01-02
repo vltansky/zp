@@ -381,6 +381,8 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
   // body, some thirty draws per model, is left out.
   type ParkedCache={model:number;pose:T.Matrix4;color:T.Color;wear:number;roll:number;curve:number;owner:number;yawJitter:number}
   const parkedCache=new WeakMap<Parked,ParkedCache>()
+  type StoppedCarCache={x:number;z:number;u:number;v:number;fast:boolean;pose:T.Matrix4;support:WheelSupport}
+  const stoppedCache=new WeakMap<Motorist,StoppedCarCache>()
   const rollMatrix=new T.Matrix4(),groundPose=new T.Matrix4()
   function update(camera:T.PerspectiveCamera,sight?:HiddenDraws,trace?:ReturnType<typeof tyreTracks>['trace'],motion?:VehicleMotion,reduced=false,player?:Player,dt=0,load?:LoadProfile,actorShadows=true){
     drawProxies=actorShadows
@@ -533,8 +535,20 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       }
       const fastPose=!service&&!car.bike&&!car.knock&&range>activePoseRange
       if(service)vehiclePose(pose,w,car)
-      else if(fastPose)trafficCarPoseFast(pose,w,car,support)
-      else trafficCarPose(pose,w,car,model,road,support)
+      else{
+        const held=Math.abs(car.speed)<1e-4&&!car.knock?stoppedCache.get(car):undefined
+        if(held&&held.x===x&&held.z===z&&held.u===car.u&&held.v===car.v&&(held.fast===fastPose||!held.fast)){
+          pose.copy(held.pose)
+          support.copy(held.support)
+        }else{
+          if(fastPose)trafficCarPoseFast(pose,w,car,support)
+          else trafficCarPose(pose,w,car,model,road,support)
+          if(Math.abs(car.speed)<1e-4&&!car.knock){
+            if(held){held.x=x;held.z=z;held.u=car.u;held.v=car.v;held.fast=fastPose;held.pose.copy(pose);held.support.copy(support)}
+            else{const sp=new WheelSupport();sp.copy(support);stoppedCache.set(car,{x,z,u:car.u,v:car.v,fast:fastPose,pose:pose.clone(),support:sp})}
+          }
+        }
+      }
       if(!service&&!car.bike&&range<activeGlassRange)glassCar(range,x,pose.elements[13],z,car.u,car.v,paintOf(model,car.paint),!!car.braking,car.speed)
       bounds.center.set(x,pose.elements[13]+1,z);bounds.radius=radius
       const visible=view.intersectsSphere(bounds)
@@ -587,7 +601,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
         if(!covered){
           boot(pose,car.speed)
           const turn=indicator(car,pose)
-          lamps(pose,model,night,car.braking,turn,turn!==0&&flashing(car,clock),winking(car,clock))
+          lamps(pose,model,night,car.braking,turn,turn!==0&&flashing(car,clock),winking(car,clock),false,range)
         }
         continue
       }
@@ -631,7 +645,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       if(night>.03)for(const sign of sides)stage(beams,transform.makeTranslation(nose+5.45,.058,sign*(head[2]+.2)).premultiply(pose),tint.copy(warm).multiplyScalar(night*.1))
       if(car.braking&&!covered&&range<65)brakeSpill(pose,tail,night)
       const turn=indicator(car,pose)
-      lamps(pose,model,night,car.braking,turn,turn!==0&&flashing(car,clock),winking(car,clock))
+      lamps(pose,model,night,car.braking,turn,turn!==0&&flashing(car,clock),winking(car,clock),false,range)
     }
     // Trams stand out much farther than cars: a 15 m body over the street.
     for(const t of trams.trams){

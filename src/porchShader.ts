@@ -1,27 +1,37 @@
 import * as T from 'three'
 import {bounceShader} from './bounceLight.ts'
 import {lampWash,washUniforms} from './lampGrid.ts'
-import {limit,selectPorches,type PorchLamp} from './porchLights.ts'
+import {limit,pickPorches,type PorchLamp} from './porchLights.ts'
 import {probePass} from './probePass.ts'
+import {shopHour} from './shopHours.ts'
 
 const emitters={value:Array.from({length:limit},()=>new T.Vector4())}
 const shields={value:Array.from({length:limit},()=>new T.Vector4())}
 const active={value:0}
 
+let nightScale=0
+const writePorch=(source:PorchLamp,weight:number)=>{
+  const {x,y,z,nx,nz,kind}=source
+  const hood=kind==='hood'||kind==='round'
+  // Negative radii encode the half-width of a ceiling beam in the same two vectors.
+  const radius=source.halfSpan?-source.halfSpan:kind==='globe'?.145:kind==='round'?.13:.112
+  const i=active.value++
+  emitters.value[i].set(x,y,z,weight*nightScale)
+  shields.value[i].set(nx,nz,radius,source.shopRow!==undefined?2:hood?1:0)
+}
+
+let lastSources:PorchLamp[]|undefined,lastRev=-1,lastX=NaN,lastY=NaN,lastZ=NaN,lastDay=NaN,lastHour=NaN
 // Refresh after the camera moves, before both reflection and main passes.
 // Keep the original four road lights independent of door density.
-export function updatePorches(sources:PorchLamp[],eye:T.Vector3,day:number){
+export function updatePorches(sources:PorchLamp[],eye:T.Vector3,day:number,revision=-1){
+  if(day>=1){active.value=0;lastDay=day;return}
+  const hour=shopHour.value
+  if(revision>=0&&revision===lastRev&&sources===lastSources&&day===lastDay&&hour===lastHour
+    &&Math.abs(eye.x-lastX)<.01&&Math.abs(eye.y-lastY)<.01&&Math.abs(eye.z-lastZ)<.01)return
+  lastRev=revision;lastSources=sources;lastX=eye.x;lastY=eye.y;lastZ=eye.z;lastDay=day;lastHour=hour
   active.value=0
-  if(day>=1)return
-  for(const {source,weight} of selectPorches(sources,eye)){
-    const {x,y,z,nx,nz,kind}=source
-    const hood=kind==='hood'||kind==='round'
-    // Negative radii encode the half-width of a ceiling beam in the same two vectors.
-    const radius=source.halfSpan?-source.halfSpan:kind==='globe'?.145:kind==='round'?.13:.112
-    const i=active.value++
-    emitters.value[i].set(x,y,z,weight*(1-day)**1.5)
-    shields.value[i].set(nx,nz,radius,source.shopRow!==undefined?2:hood?1:0)
-  }
+  nightScale=(1-day)**1.5
+  pickPorches(sources,eye,writePorch)
 }
 
 // A camera balances its white for the sun, so buff and grey plaster in full

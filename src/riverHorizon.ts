@@ -130,6 +130,7 @@ export async function riverHorizon(world:World,background=false,ready?:Promise<H
     if(force)T.Object3D.prototype.updateMatrixWorld.call(this,true)
   }
   const direction=new T.Vector3()
+  const edgeByQuality=[315,475,640] as const
   // `covered` hides the tall blocks while aerialCity.ts draws every building.
   function frame(camera:T.PerspectiveCamera,sky:Atmosphere,seconds:number,covered=false){
     const {x,z}=camera.position
@@ -164,7 +165,7 @@ export async function riverHorizon(world:World,background=false,ready?:Promise<H
     light[2]=sky.light
     light[3]=sky.weather==='Overcast'?1:0
     syncRiverSun(sky.dir,sky.sun.color,sky.light,sky.weather)
-    uniforms.edge.value=[315,475,640][sky.quality]
+    uniforms.edge.value=edgeByQuality[sky.quality]
     uniforms.daylight.value=sky.light
     uniforms.sunVector.value.copy(sky.dir)
     uniforms.atmosphereLut.value=sky.atmosphereLut
@@ -173,8 +174,10 @@ export async function riverHorizon(world:World,background=false,ready?:Promise<H
     crossings.frame(camera,clear)
     works.frame(camera,clear)
     if(!mesh.visible)return
-    // The 10 m terrain survey changes slowly as the camera moves.
-    if(Math.hypot(x-lastX,z-lastZ)>4){
+    // The 10 m (20 m mobile) survey changes slowly; inland views see only distant
+    // banks (>1 km) so a coarser stride keeps the reflection identical at a fraction of the raymarches.
+    const stride=nearShore?(device.mobile?10:4):32
+    if((x-lastX)**2+(z-lastZ)**2>stride*stride){
       bankProfile(pixels,fw,fh,x-left,z-top,bankAngles.value,cell)
       lastX=x;lastZ=z
     }

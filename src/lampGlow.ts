@@ -72,21 +72,33 @@ export function streetTime(day:number){
   glow.visible=nightPower.value>.001
 }
 
+const topLamps:(T.Vector3|undefined)[]=[]
+const topDistSq:number[]=[]
 export function updateLamps(lights:T.PointLight[],lamps:T.Vector3[],p:T.Vector3,power:number){
+  const n=lights.length
   if(power<=0){
-    for(const light of lights)light.intensity=0
+    for(let i=0;i<n;i++)lights[i].intensity=0
     return
   }
-  lamps.sort((a,b)=>a.distanceToSquared(p)-b.distanceToSquared(p))
+  // Keep only the nearest n+1 lamps in O(N) instead of sorting the entire pool.
+  const want=n+1
+  let found=0
+  const px=p.x,py=p.y,pz=p.z
+  for(let j=0;j<lamps.length;j++){
+    const lamp=lamps[j],dx=lamp.x-px,dy=lamp.y-py,dz=lamp.z-pz,d2=dx*dx+dy*dy+dz*dz
+    if(found===want&&d2>=topDistSq[found-1])continue
+    let k=found<want?found++:found-1
+    while(k>0&&d2<topDistSq[k-1]){topLamps[k]=topLamps[k-1];topDistSq[k]=topDistSq[k-1];k--}
+    topLamps[k]=lamp;topDistSq[k]=d2
+  }
   // A fixture must reach zero before its slot moves to a different pole.
   // The first excluded lamp sets the tie distance even in dense squares.
-  const next=lamps[lights.length]
-  const limit=next?Math.min(60,next.distanceTo(p)):60
-  for(let i=0;i<lights.length;i++){
-    const light=lights[i],lamp=lamps[i]
-    const weight=lamp?T.MathUtils.smoothstep(limit-lamp.distanceTo(p),0,18):0
-    light.intensity=weight?power*lampPower(lamp)*weight:0
-    if(light.intensity)light.position.copy(lamp)
+  const limit=found>n?Math.min(60,Math.sqrt(topDistSq[n])):60
+  for(let i=0;i<n;i++){
+    const light=lights[i],lamp=i<found?topLamps[i]:undefined
+    const weight=lamp?T.MathUtils.smoothstep(limit-Math.sqrt(topDistSq[i]),0,18):0
+    light.intensity=weight?power*lampPower(lamp!)*weight:0
+    if(light.intensity)light.position.copy(lamp!)
   }
 }
 

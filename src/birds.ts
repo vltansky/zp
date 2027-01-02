@@ -72,10 +72,14 @@ export class Birds{
   private readonly world:World
   private readonly plan:ReturnType<typeof birdPlan>
   private readonly pools=new Map<string,Pool>()
+  private readonly poolList:Pool[]=[]
+  private readonly speciesPools={} as Record<Species,{near?:Pool;far:Pool;nearRange:number}>
+  private readonly threats:Threat[]=[]
   private readonly clear:(x:number,z:number,r:number)=>boolean
   private readonly mobile:boolean
   private clock=0;private look=0
   private x=NaN;private z=NaN;private hour=NaN
+  private hadVisible=false
   constructor(world:World,blocked:(x:number,z:number,r:number)=>boolean,mobile=false){
     this.world=world;this.mobile=mobile;this.plan=birdPlan(world)
     this.clear=(x,z,r)=>!blocked(x,z,r)
@@ -83,20 +87,29 @@ export class Birds{
     feather.name='Bird'
     const depth=posed(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide}),'bird-depth')
     const limits:Record<Species,[number,number]>={pigeon:[34,64],crow:[6,12],gull:[8,36],swift:[0,24]}
-    for(const species of Object.keys(shapes) as Species[])for(const [i,detail] of (['near','far'] as BirdDetail[]).entries()){
-      const limit=limits[species][i]
-      if(!limit)continue
-      const g=birdShape(species,detail),four=()=>new T.InstancedBufferAttribute(new Float32Array(limit*4),4).setUsage(T.DynamicDrawUsage)
-      const pose=four(),coat=four(),mesh=new T.InstancedMesh(g,feather,limit)
-      g.setAttribute('pose',pose);g.setAttribute('coat',coat)
-      mesh.name=`bird-${species}-${detail}`
-      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-      mesh.customDepthMaterial=depth
-      mesh.boundingSphere=new T.Sphere();mesh.count=0;mesh.visible=false
-      mesh.receiveShadow=true;mesh.castShadow=species!=='swift'
-      mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false
-      this.pools.set(species+detail,{mesh,around:new T.Box3(),pose,coat,limit})
-      this.group.add(mesh)
+    const nearBase=mobile?9:15
+    for(const species of Object.keys(shapes) as Species[]){
+      let nearPool:Pool|undefined,farPool:Pool|undefined
+      for(const [i,detail] of (['near','far'] as BirdDetail[]).entries()){
+        const limit=limits[species][i]
+        if(!limit)continue
+        const g=birdShape(species,detail),four=()=>new T.InstancedBufferAttribute(new Float32Array(limit*4),4).setUsage(T.DynamicDrawUsage)
+        const pose=four(),coat=four(),mesh=new T.InstancedMesh(g,feather,limit)
+        g.setAttribute('pose',pose);g.setAttribute('coat',coat)
+        mesh.name=`bird-${species}-${detail}`
+        mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+        mesh.customDepthMaterial=depth
+        mesh.boundingSphere=new T.Sphere();mesh.count=0;mesh.visible=false
+        mesh.receiveShadow=true;mesh.castShadow=species!=='swift'
+        mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false
+        const entry:Pool={mesh,around:new T.Box3(),pose,coat,limit}
+        this.pools.set(species+detail,entry)
+        this.poolList.push(entry)
+        if(detail==='near')nearPool=entry
+        else farPool=entry
+        this.group.add(mesh)
+      }
+      this.speciesPools[species]={near:nearPool,far:farPool!,nearRange:nearBase*shapes[species].scale}
     }
     this.group.name='birds'
     this.group.matrixAutoUpdate=this.group.matrixWorldAutoUpdate=false
@@ -161,47 +174,66 @@ export class Birds{
       this.gather(eye.x,eye.z,eye.y-this.world.height(eye.x,eye.z),sky,cut)
     }
     if(dt>0){
-      const speed=Math.hypot(p.speed??0,p.side)
-      for(const f of this.flocks.values()){
-        const {x,z}=f.perch,threats:Threat[]=[]
-        if(Math.abs(p.x-x)+Math.abs(p.z-z)<40&&p.y<this.world.height(p.x,p.z)+12)threats.push({x:p.x,z:p.z,reach:p.drive?carReach(speed):personReach(speed)})
-        for(const c of cars){
-          const danger=trafficThreat(c,x,z)
-          if(danger)threats.push(danger)
+      if(this.flocks.size){
+        const speed=Math.hypot(p.speed??0,p.side),pReach=p.drive?carReach(speed):personReach(speed)
+        const threats=this.threats
+        let playerAirChecked=false,playerNearGround=false
+        for(const f of this.flocks.values()){
+          const {x,z}=f.perch
+          threats.length=0
+          if(Math.abs(p.x-x)+Math.abs(p.z-z)<40){
+            if(!playerAirChecked){playerNearGround=p.y<this.world.height(p.x,p.z)+12;playerAirChecked=true}
+            if(playerNearGround)threats.push({x:p.x,z:p.z,reach:pReach})
+          }
+          for(let ci=0;ci<cars.length;ci++){
+            const danger=trafficThreat(cars[ci],x,z)
+            if(danger)threats.push(danger)
+          }
+          for(let wi=0;wi<people.length;wi++){
+            const w=people[wi]
+            if(Math.abs(w.x-x)+Math.abs(w.z-z)<7)threats.push({x:w.x,z:w.z,reach:.75})
+          }
+          const before=f.mode
+          f.frame(dt,this.clock,threats)
+          if(before!=='air'&&f.mode==='air')this.clap(f)
         }
-        for(const w of people)if(Math.abs(w.x-x)+Math.abs(w.z-z)<7)threats.push({x:w.x,z:w.z,reach:.75})
-        const before=f.mode
-        f.frame(dt,this.clock,threats)
-        if(before!=='air'&&f.mode==='air')this.clap(f)
       }
       for(const s of this.soarers.values())s.frame(dt)
     }
     this.draw(cam)
   }
+  private showBird(b:Bird,cx:number,cy:number,cz:number,e8:number,e9:number,e10:number,edge:number){
+    const dx=b.x-cx,dy=b.y-cy,dz=b.z-cz,d=Math.sqrt(dx*dx+dy*dy+dz*dz)
+    // Out of the picture. From close by a shadow can still fall into it.
+    if(d>8&&-(dx*e8+dy*e9+dz*e10)<d*edge)return
+    const sp=this.speciesPools[b.species]
+    const pool=sp.near&&d<sp.nearRange&&sp.near.mesh.count<sp.near.limit?sp.near:sp.far
+    if(pool.mesh.count<pool.limit)this.write(pool,b)
+  }
   private draw(cam:T.PerspectiveCamera|undefined){
-    for(const {mesh,around} of this.pools.values()){mesh.count=0;around.makeEmpty()}
-    if(cam){
-      const e=cam.matrixWorld.elements,near=this.mobile?9:15
+    const hasBirds=this.flocks.size>0||this.soarers.size>0
+    if(!hasBirds&&!this.hadVisible)return
+    const list=this.poolList
+    for(let i=0;i<list.length;i++){list[i].mesh.count=0;list[i].around.makeEmpty()}
+    if(cam&&hasBirds){
+      const e=cam.matrixWorld.elements,cx=cam.position.x,cy=cam.position.y,cz=cam.position.z
+      const e8=e[8],e9=e[9],e10=e[10]
       const half=Math.tan(cam.fov*Math.PI/360),edge=.96/Math.hypot(1,half,half*cam.aspect)
-      const show=(b:Bird)=>{
-        const dx=b.x-cam.position.x,dy=b.y-cam.position.y,dz=b.z-cam.position.z,d=Math.hypot(dx,dy,dz)
-        // Out of the picture. From close by a shadow can still fall into it.
-        if(d>8&&-(dx*e[8]+dy*e[9]+dz*e[10])<d*edge)return
-        const close=this.pools.get(b.species+'near')
-        const pool=close&&d<near*shapes[b.species].scale&&close.mesh.count<close.limit?close:this.pools.get(b.species+'far')!
-        if(pool.mesh.count<pool.limit)this.write(pool,b)
-      }
-      for(const f of this.flocks.values())for(const b of f.birds)show(b)
-      for(const s of this.soarers.values())for(const b of s.birds)show(b)
+      for(const f of this.flocks.values())for(let i=0;i<f.birds.length;i++)this.showBird(f.birds[i],cx,cy,cz,e8,e9,e10,edge)
+      for(const s of this.soarers.values())for(let i=0;i<s.birds.length;i++)this.showBird(s.birds[i],cx,cy,cz,e8,e9,e10,edge)
     }
-    for(const {mesh,around,pose,coat} of this.pools.values()){
+    let anyVisible=false
+    for(let i=0;i<list.length;i++){
+      const {mesh,around,pose,coat}=list[i]
       mesh.visible=mesh.count>0
       if(!mesh.visible)continue
+      anyVisible=true
       // Both the picture and the sun's map skip a flock outside of them.
       around.expandByScalar(.8).getBoundingSphere(mesh.boundingSphere!)
       uploadFrom0(mesh.instanceMatrix,mesh.count*16)
       uploadFrom0(pose,mesh.count*4);uploadFrom0(coat,mesh.count*4)
     }
+    this.hadVisible=anyVisible
   }
   private write({mesh,around,pose,coat}:Pool,b:Bird){
     const i=mesh.count++
@@ -212,8 +244,8 @@ export class Birds{
     rematrix(mesh.instanceMatrix,i,place)
     pose.setXYZW(i,b.open,b.flap,b.peck,b.open>.5?b.hand:b.step)
     if(b.species==='pigeon'){
-      const [,tone,amount]=coats.find(c=>b.tone<=c[0])!
-      paint.set(tone);coat.setXYZW(i,paint.r,paint.g,paint.b,amount)
+      const t=b.tone,c=t<=coats[0][0]?coats[0]:t<=coats[1][0]?coats[1]:t<=coats[2][0]?coats[2]:coats[3]
+      paint.set(c[1]);coat.setXYZW(i,paint.r,paint.g,paint.b,c[2])
     }else coat.setXYZW(i,0,0,0,0)
   }
 }

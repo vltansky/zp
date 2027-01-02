@@ -22,28 +22,46 @@ export function ceilingStrip(face:Wall,halfSpan:number,y:number,d:number):PorchL
 // The terrain already reaches the minimum WebGL2 sampler budget. Two
 // vec4s per local light avoid a new sampler and per-tile shader variants.
 export const limit=10
-export function selectPorches(sources:PorchLamp[],eye:Position){
-  const ranked=[]
-  for(const source of sources){
-    const dx=source.x-eye.x,dy=source.y-eye.y,dz=source.z-eye.z
+const fade=(n:number)=>{
+  const x=Math.min(1,Math.max(0,n))
+  return x*x*(3-2*x)
+}
+const better=(ra:number,a:PorchLamp,rb:number,b:PorchLamp)=>
+  ra!==rb?ra<rb:a.x!==b.x?a.x<b.x:a.z!==b.z?a.z<b.z:a.y<b.y
+
+const topSources:PorchLamp[]=new Array(limit+1)
+const topRanges=new Float64Array(limit+1)
+// Populates top limit+1 fixtures in scratch buffers with zero allocations.
+export function pickPorches(sources:PorchLamp[],eye:Position,visit:(source:PorchLamp,weight:number)=>void){
+  const want=limit+1,hour=shopHour.value,ex=eye.x,ey=eye.y,ez=eye.z
+  let found=0
+  for(let i=0;i<sources.length;i++){
+    const source=sources[i],dx=source.x-ex,dz=source.z-ez
     if(Math.abs(dx)>=56||Math.abs(dz)>=56)continue
-    if(source.shopRow!==undefined&&!openAt(source.shopRow,shopHour.value))continue
+    if(source.shopRow!==undefined&&!openAt(source.shopRow,hour))continue
     // A lamp across a solid pier should fade before one above the viewer.
     // Penalise lateral distance continuously to avoid a jump at the jamb.
     const outside=source.halfSpan?Math.max(0,Math.abs(dx*source.nz-dz*source.nx)-source.halfSpan):0
-    const range=dx*dx+dy*dy+dz*dz+9*outside*outside
-    if(range<56*56)ranked.push({source,range})
+    const dy=source.y-ey,range=dx*dx+dy*dy+dz*dz+9*outside*outside
+    if(range>=56*56)continue
+    if(found===want&&!better(range,source,topRanges[found-1],topSources[found-1]))continue
+    let k=found<want?found++:found-1
+    while(k>0&&better(range,source,topRanges[k-1],topSources[k-1])){
+      topSources[k]=topSources[k-1];topRanges[k]=topRanges[k-1];k--
+    }
+    topSources[k]=source;topRanges[k]=range
   }
   // Compare against the first excluded fixture. When two cross the
   // budget boundary both approach zero before their order flips.
-  ranked.sort((a,b)=>a.range-b.range||a.source.x-b.source.x||a.source.z-b.source.z||a.source.y-b.source.y)
-  const edge=Math.sqrt(ranked[limit]?.range??56*56)
-  const fade=(n:number)=>{
-    const x=Math.min(1,Math.max(0,n))
-    return x*x*(3-2*x)
+  const edge=Math.sqrt(found>limit?topRanges[limit]:56*56)
+  const count=Math.min(found,limit)
+  for(let i=0;i<count;i++){
+    const d=Math.sqrt(topRanges[i])
+    visit(topSources[i],fade((56-d)/23)*fade((edge-d)/4))
   }
-  return ranked.slice(0,limit).map(({source,range})=>{
-    const d=Math.sqrt(range)
-    return {source,weight:fade((56-d)/23)*fade((edge-d)/4)}
-  })
+}
+export function selectPorches(sources:PorchLamp[],eye:Position){
+  const out:{source:PorchLamp;weight:number}[]=[]
+  pickPorches(sources,eye,(source,weight)=>out.push({source,weight}))
+  return out
 }

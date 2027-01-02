@@ -173,12 +173,17 @@ export function poplarFluff(world:World){
   const group=new T.Group(),map=poplarTexture(),ground=deposits(map),air=airborne(map)
   const trail=burnTrail(),flame=poplarFlame()
   group.add(ground.mesh,air.mesh,flame.mesh)
-  const nearby:Bank[]=[],heights:number[]=[],matrix=new T.Matrix4(),roll=random(91237)
+  // Group and children stay at world origin with identity transforms.
+  group.matrixAutoUpdate=group.matrixWorldAutoUpdate=false
+  ground.mesh.matrixAutoUpdate=ground.mesh.matrixWorldAutoUpdate=false
+  air.mesh.matrixAutoUpdate=air.mesh.matrixWorldAutoUpdate=false
+  flame.mesh.matrixAutoUpdate=flame.mesh.matrixWorldAutoUpdate=false
+  const nearby:Bank[]=[],roadBanks:Bank[]=[],roadIndices:number[]=[],heights:number[]=[],matrix=new T.Matrix4(),roll=random(91237)
   const pool=Array.from({length:bursts},()=>({x:0,y:0,z:0,u:0,v:0,side:0,power:0,seed:0,age:5}))
   const lifted=new WeakMap<Bank,number>()
   const cabin={x:0,y:0,z:0,yaw:0,half:0,length:0}
   const own={x:0,z:0,u:0,v:0,speed:0}
-  let cx=Infinity,cz=Infinity,clock=0,cursor=0,seedDirty=true,settlingPiles=false
+  let cx=Infinity,cz=Infinity,clock=0,cursor=0,seedDirty=true,settlingPiles=false,hasWakes=false,lastDrawCount=-1
   const pages: (Bank[]|undefined)[]=[]
   function gather(eye:T.Vector3){
     const x=Math.round(eye.x/3)*3,z=Math.round(eye.z/3)*3,far=reach+3
@@ -201,13 +206,15 @@ export function poplarFluff(world:World){
       const dist=(b:Bank)=>(b.x-x)**2+(b.z-z)**2
       nearby.sort((a,b)=>dist(a)-dist(b));nearby.length=capacity
     }
+    roadBanks.length=0;roadIndices.length=0
     for(let i=0;i<nearby.length;i++){
-      const {x,z,dx,dz,width}=nearby[i],k=width/Math.hypot(dx,dz)
+      const b=nearby[i],{x,z,dx,dz,width}=b,k=width/Math.hypot(dx,dz)
       const h=world.height,y=heights[i]=h(x,z)+.017
       const slope=h(x+dx*.5,z+dz*.5)-h(x-dx*.5,z-dz*.5)
       const cross=h(x-dz*k*.5,z+dx*k*.5)-h(x+dz*k*.5,z-dx*k*.5)
       matrix.set(dx,0,-dz*k,x,slope,1,cross,y,dz,0,dx*k,z,0,0,0,1)
       ground.mesh.setMatrixAt(i,matrix)
+      if(b.road){roadBanks.push(b);roadIndices.push(i)}
     }
     ground.mesh.count=nearby.length
     ground.mesh.instanceMatrix.needsUpdate=true
@@ -232,16 +239,18 @@ export function poplarFluff(world:World){
     roadCount.value=close.length
   }
   function disturb(car:typeof own){
-    if(Math.abs(car.speed)<2.5||(car.x-cx)**2+(car.z-cz)**2>(reach+5)**2)return
-    for(let i=0;i<nearby.length;i++){
-      const b=nearby[i]
-      if(!b.road||trail.spent(b)||clock-(lifted.get(b)??-10)<3)continue
+    if(!roadBanks.length||Math.abs(car.speed)<2.5||(car.x-cx)**2+(car.z-cz)**2>(reach+5)**2)return
+    for(let i=0;i<roadBanks.length;i++){
+      const b=roadBanks[i]
+      // wake() max Euclidean reach is sqrt(9^2 + 4.6^2) = 10.11 m for buses.
+      if(Math.abs(car.x-b.x)>10.2||Math.abs(car.z-b.z)>10.2||trail.spent(b)||clock-(lifted.get(b)??-10)<3)continue
       const side=wake(b,car)
       if(Math.abs(side)<.1)continue
-      lifted.set(b,clock);seedDirty=true
+      lifted.set(b,clock);seedDirty=true;hasWakes=true
+      const hy=heights[roadIndices[i]]
       for(let j=0;j<1+4*Math.abs(side);j++){
         const s=pool[cursor++%bursts],offset=(roll()-.5)*.65
-        s.x=b.x+offset*b.dx;s.z=b.z+offset*b.dz;s.y=heights[i]
+        s.x=b.x+offset*b.dx;s.z=b.z+offset*b.dz;s.y=hy
         s.u=car.u*Math.sign(car.speed);s.v=car.v*Math.sign(car.speed)
         s.seed=roll();s.power=Math.abs(side)*(.6+roll());s.side=Math.sign(side*car.speed);s.age=0
       }
@@ -265,6 +274,7 @@ export function poplarFluff(world:World){
   let ashX=Infinity,ashZ=Infinity,nextAsh=0
   function scatter(x:number,z:number,u:number,v:number,power:number){
     const y=world.height(x,z)+.025
+    hasWakes=true
     for(let i=0;i<5;i++){
       const s=pool[cursor++%bursts]
       s.x=x+(roll()-.5)*.36;s.z=z+(roll()-.5)*.36;s.y=y
@@ -305,7 +315,7 @@ export function poplarFluff(world:World){
     if(!group.visible){
       footX=footZ=Infinity
       flame.mesh.visible=false
-      if(air.mesh.visible){for(const s of pool)s.age=5;air.mesh.visible=false}
+      if(air.mesh.visible){if(hasWakes){for(const s of pool)s.age=5;hasWakes=false}air.mesh.visible=false}
       return
     }
     gather(eye)
@@ -355,22 +365,27 @@ export function poplarFluff(world:World){
     uniforms.light.value=light;uniforms.sun.value.copy(sun);uniforms.pixels.value=height;uniforms.density.value=density*(.18+.82*fluffSupply(eye.x,eye.z))
     mesh.geometry.boundingSphere!.center.copy(eye)
     let n=floating
-    for(const s of pool){
-      if(s.age>=3)continue
-      s.age+=dt
-      const t=s.age/(1.65+1.3*s.seed)
-      if(t>=1)continue
-      const arc=Math.sin(t*Math.PI),turn=t*(6+s.seed*5),lift=s.power*arc
-      const along=s.power*(1-Math.exp(-5*t))*3,curl=s.side*lift*(.9-Math.cos(turn))
-      const x=s.x+s.u*along-s.v*curl+wind[0]*t-eye.x
-      const y=s.y+.04+lift*(1.45+.48*Math.sin(turn))-eye.y
-      const z=s.z+s.v*along+s.u*curl+wind[1]*t-eye.z
-      // A teleport can put an old wake beyond the packed range.
-      if(Math.max(Math.abs(x),Math.abs(y),Math.abs(z))>=40)continue
-      position.setXYZ(n,.5+x/80,.5+y/80,.5+z/80)
-      style.setXY(n++,s.seed,Math.min(1,(1-t)*3,t*2.5))
+    if(hasWakes){
+      let alive=false
+      for(const s of pool){
+        if(s.age>=3)continue
+        s.age+=dt
+        const t=s.age/(1.65+1.3*s.seed)
+        if(t>=1)continue
+        alive=true
+        const arc=Math.sin(t*Math.PI),turn=t*(6+s.seed*5),lift=s.power*arc
+        const along=s.power*(1-Math.exp(-5*t))*3,curl=s.side*lift*(.9-Math.cos(turn))
+        const x=s.x+s.u*along-s.v*curl+wind[0]*t-eye.x
+        const y=s.y+.04+lift*(1.45+.48*Math.sin(turn))-eye.y
+        const z=s.z+s.v*along+s.u*curl+wind[1]*t-eye.z
+        // A teleport can put an old wake beyond the packed range.
+        if(Math.max(Math.abs(x),Math.abs(y),Math.abs(z))>=40)continue
+        position.setXYZ(n,.5+x/80,.5+y/80,.5+z/80)
+        style.setXY(n++,s.seed,Math.min(1,(1-t)*3,t*2.5))
+      }
+      hasWakes=alive
     }
-    mesh.geometry.setDrawRange(0,n)
+    if(n!==lastDrawCount){mesh.geometry.setDrawRange(0,n);lastDrawCount=n}
     if(n>floating){
       // The airborne seeds are immutable. Stream only the short wake tail.
       position.addUpdateRange(floating*4,(n-floating)*4)

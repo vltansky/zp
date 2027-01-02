@@ -1,4 +1,5 @@
 import {flagCloth} from './flagCloth.ts'
+import {recolor,uploadFrom0} from './instanceTint.ts'
 import {raining} from './wetness.ts'
 import * as T from 'three'
 import {boatRoutes,hulls,station,type Craft,type Route} from './boatRoutes.ts'
@@ -66,13 +67,20 @@ const lights:Record<Craft,[number,number,number,number,number,number,number][]>=
 }
 const nearby=230,horizon=2500
 type Weather={hour:number;weather:string}
+type BoatPool={paint:T.InstancedMesh;trim:T.InstancedMesh;glass?:T.InstancedMesh;flag?:T.InstancedMesh;colorDirty:boolean}
+export type BoatCull={frustum:T.Frustum;flying:boolean}
+const cullSphere=new T.Sphere()
+const riverHorizon=(kind:Craft,mobile:boolean,flying:boolean)=>
+  kind==='motorboat'?(mobile&&!flying?900:1500):(mobile&&!flying?1400:horizon)
 
 export class Boats{
   readonly group=new T.Group()
   readonly boats:Afloat[]
   private water:Waterway
   private mobile:boolean
-  private pools=new Map<string,{paint:T.InstancedMesh;trim:T.InstancedMesh;glass?:T.InstancedMesh;flag?:T.InstancedMesh}>()
+  private pools=new Map<string,BoatPool>()
+  private nearPools={} as Record<Craft,BoatPool>
+  private farPools={} as Record<Craft,BoatPool>
   private wakes:ReturnType<typeof boatWakes>
   private lamps:T.InstancedMesh
   private eye={x:NaN,z:NaN}
@@ -91,6 +99,7 @@ export class Boats{
     for(const kind of Object.keys(hulls) as Craft[])for(const far of [false,true]){
       const shape=boatShape(kind,far),make=(g:T.BufferGeometry,m=finish)=>{
         const mesh=new T.InstancedMesh(g,m,count(kind))
+        mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
         mesh.frustumCulled=false;mesh.count=0;mesh.receiveShadow=!far
         mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false
         mesh.name='boat-'+kind+(far?'-far':'')
@@ -103,10 +112,16 @@ export class Boats{
       // Allocate the colours up front: adding them later would recompile.
       const white=new T.Color(1,1,1)
       for(let i=0;i<count(kind);i++){paint.setColorAt(i,white);trim.setColorAt(i,white)}
-      this.pools.set(kind+far,{paint,trim,glass,flag})
+      paint.instanceColor!.setUsage(T.DynamicDrawUsage)
+      const entry:BoatPool={paint,trim,glass,flag,colorDirty:false}
+      this.pools.set(kind+far,entry)
+      if(far)this.farPools[kind]=entry
+      else this.nearPools[kind]=entry
     }
     this.wakes=boatWakes(this.boats.length)
     this.lamps=navLamps(this.boats.length*4)
+    this.lamps.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    if(this.lamps.instanceColor)this.lamps.instanceColor.setUsage(T.DynamicDrawUsage)
     this.wakes.mesh.matrixAutoUpdate=this.wakes.mesh.matrixWorldAutoUpdate=false
     this.lamps.matrixAutoUpdate=this.lamps.matrixWorldAutoUpdate=false
     this.group.add(this.wakes.mesh,this.lamps)
@@ -132,27 +147,41 @@ export class Boats{
     const [l,t,r,h]=this.water.world.city.bounds
     return Math.min(b.x-l,b.z-t,r-b.x,h-b.z)<80
   }
-  frame(eye:{x:number;z:number},seconds:number,sky:Weather){
+  frame(eye:{x:number;z:number},seconds:number,sky:Weather,cull?:BoatCull){
     this.update(eye.x,eye.z,seconds,sky)
-    for(const {paint,trim,glass,flag} of this.pools.values()){
-      paint.count=trim.count=0
-      if(glass)glass.count=0
-      if(flag)flag.count=0
+    for(const p of this.pools.values()){
+      p.paint.count=p.trim.count=0;p.colorDirty=false
+      if(p.glass)p.glass.count=0
+      if(p.flag)p.flag.count=0
     }
     this.wakes.begin(seconds);this.lamps.count=0
     const night=nightPower.value>.001,limit=this.mobile?120:nearby
+    const frustum=cull?.frustum,flying=cull?.flying??false
+    let anyDrawn=false
     for(const b of this.boats){
       if(!b.shown)continue
-      const {kind}=b.route,d=Math.hypot(b.x-eye.x,b.z-eye.z),{length,beam}=hulls[kind]
-      if(d>(kind==='motorboat'?1500:horizon))continue
-      const {paint,trim,glass,flag}=this.pools.get(kind+(d>limit+(kind==='motorboat'?0:120)))!
+      const {kind}=b.route,dx=b.x-eye.x,dz=b.z-eye.z
+      const maxRange=cull?riverHorizon(kind,this.mobile,flying):(kind==='motorboat'?1500:horizon)
+      const d2=dx*dx+dz*dz
+      if(d2>maxRange*maxRange)continue
+      const d=Math.sqrt(d2),{length,beam}=hulls[kind]
+      // Reject off-screen boats before sampling world.height, building matrices,
+      // or dirtying GPU instance buffers.
+      if(frustum){
+        cullSphere.center.set(b.x,(b.y||this.water.world.height(b.x,b.z))+4,b.z)
+        cullSphere.radius=length+(d<900?70:50)
+        if(!frustum.intersectsSphere(cullSphere))continue
+      }
+      anyDrawn=true
+      const entry=d>limit+(kind==='motorboat'?0:120)?this.farPools[kind]:this.nearPools[kind]
+      const {paint,trim,glass,flag}=entry
       this.pose3(b,seconds,sky)
       const i=paint.count++
       trim.count++
       paint.setMatrixAt(i,this.pose);trim.setMatrixAt(i,this.pose)
       if(glass){glass.setMatrixAt(i,this.pose);glass.count=paint.count}
       if(flag){flag.setMatrixAt(i,this.pose);flag.count=paint.count}
-      paint.setColorAt(i,tint.set(paints[kind][b.seed%paints[kind].length]))
+      if(recolor(paint.instanceColor!,i,tint.set(paints[kind][b.seed%paints[kind].length])))entry.colorDirty=true
       if(d<900)this.wakes.add(this.spot.makeRotationY(Math.PI/2-b.yaw).setPosition(b.x,b.y,b.z),b.speed,b.curve,beam,length)
       if(night)for(const [x,y,z,size,red,green,blue] of lights[kind]){
         const {x:u,y:h,z:v}=this.point.set(x,y,z).applyMatrix4(this.pose),n=this.lamps.count++
@@ -160,14 +189,25 @@ export class Boats{
         this.lamps.setColorAt(n,tint.setRGB(red,green,blue))
       }
     }
-    for(const {paint,trim,glass,flag} of this.pools.values())if(paint.count){
-      if(glass)glass.instanceMatrix.needsUpdate=true
-      if(flag)flag.instanceMatrix.needsUpdate=true
-      paint.instanceMatrix.needsUpdate=trim.instanceMatrix.needsUpdate=true
-      paint.instanceColor!.needsUpdate=true
+    this.group.visible=anyDrawn
+    for(const p of this.pools.values()){
+      const n=p.paint.count,show=n>0
+      p.paint.visible=p.trim.visible=show
+      if(p.glass)p.glass.visible=show
+      if(p.flag)p.flag.visible=show
+      if(!show)continue
+      uploadFrom0(p.paint.instanceMatrix,n*16)
+      uploadFrom0(p.trim.instanceMatrix,n*16)
+      if(p.glass)uploadFrom0(p.glass.instanceMatrix,n*16)
+      if(p.flag)uploadFrom0(p.flag.instanceMatrix,n*16)
+      if(p.colorDirty)uploadFrom0(p.paint.instanceColor!,n*3)
     }
     this.wakes.end()
-    if(this.lamps.count)this.lamps.instanceMatrix.needsUpdate=this.lamps.instanceColor!.needsUpdate=true
+    this.lamps.visible=this.lamps.count>0
+    if(this.lamps.visible){
+      uploadFrom0(this.lamps.instanceMatrix,this.lamps.count*16)
+      if(this.lamps.instanceColor)uploadFrom0(this.lamps.instanceColor,this.lamps.count*3)
+    }
   }
   private pose3(b:Afloat,seconds:number,sky:Weather){
     const {length}=hulls[b.route.kind],w=this.water.world

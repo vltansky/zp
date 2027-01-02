@@ -81,22 +81,31 @@ export function projectGranite(pixels:Uint8Array,width:number,height:number,left
 // Angular height of the opposite bank seen from the waterline. The green
 // channel marks water (255) or tree cover. Start each sightline only after
 // crossing open water so a high embankment behind the viewer can't reflect.
+let lutLen=0,lutCos=new Float64Array(0),lutSin=new Float64Array(0)
 export function bankProfile(pixels:Uint8Array,width:number,height:number,x:number,z:number,profile:Float32Array,cell=10){
+  const len=profile.length
+  if(len!==lutLen){
+    lutLen=len;lutCos=new Float64Array(len);lutSin=new Float64Array(len)
+    for(let i=0;i<len;i++){const a=2*Math.PI*i/len;lutCos[i]=Math.cos(a);lutSin[i]=Math.sin(a)}
+  }
+  const invCell=1/cell
   profile.fill(0)
-  for(let i=0;i<profile.length;i++){
-    const angle=2*Math.PI*i/profile.length,dx=Math.cos(angle),dz=Math.sin(angle)
-    let level=0,wet=0
+  for(let i=0;i<len;i++){
+    const dx=lutCos[i],dz=lutSin[i]
+    let level=0,wet=0,best=0
     for(let r=10;r<3500;r+=r<600?10:25){
-      const u=Math.floor((x+dx*r)/cell),v=Math.floor((z+dz*r)/cell)
+      const u=Math.floor((x+dx*r)*invCell),v=Math.floor((z+dz*r)*invCell)
       if(u<0||v<0||u>=width||v>=height)break
-      const k=4*(v*width+u)
-      if(pixels[k+1]===255){
+      const k=4*(v*width+u),g=pixels[k+1]
+      if(g===255){
         if(!wet)level=pixels[k]*.5
         wet++
       }else if(wet>=3){
-        const crown=Math.min(5.5,pixels[k+1]*.33)
-        profile[i]=Math.max(profile[i],(pixels[k]*.5+crown-level)/r)
+        const crown=g*.33<5.5?g*.33:5.5
+        const slope=(pixels[k]*.5+crown-level)/r
+        if(slope>best)best=slope
       }else wet=0
     }
+    profile[i]=best
   }
 }

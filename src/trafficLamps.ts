@@ -203,7 +203,7 @@ const material=new T.ShaderMaterial({
 })
 
 const head=new T.Color(1,.87,.66),white=new T.Color(1,.95,.86),red=new T.Color(1,.014,.005),amber=new T.Color(1,.16,0),dark=new T.Color(0,0,0)
-const local=new T.Matrix4(),tint=new T.Color()
+const local=new T.Matrix4(),tint=new T.Color(),sides=[-1,1] as const
 // Indicators blink at the 1.5 Hz of the regulations. The phase follows the
 // car seed so a queue at a junction does not flash in step.
 const blink=1.5
@@ -220,7 +220,10 @@ export function trafficLamps(pool:Pool,stage:Stage){
   lamps.name='Traffic lamps'
   // A beam not refreshed this frame belongs to a parked or left car.
   lamps.onBeforeRender=()=>{if(performance.now()-headBeam.stamp>250)headBeam.power.value=0}
-  function put(pose:T.Matrix4,[x,y,z,w,h,round,rake=0,sweep=0]:Lens,side:number,kind:Kind,color:T.Color,power:number,halo:number){
+  function put(pose:T.Matrix4,[x,y,z,w,h,round,rake=0,sweep=0]:Lens,side:number,kind:Kind,color:T.Color,power:number,halo:number,range:number){
+    // Vertex shader discards unlit headlamps at all distances (energy=0) and
+    // unlit rear/amber/stop glass past 45 m unless tail retroreflectors are lit.
+    if(power<=0&&(kind===Kind.head&&range>0||range>46&&(kind!==Kind.tail||headBeam.power.value<=0)))return
     const back=x<0?-1:1,out=back*.012
     // Mirrored rear quads keep their outward axis in column 0 for the halo.
     local.makeScale(back,h,w).setPosition(x+out,y,z*side)
@@ -233,20 +236,26 @@ export function trafficLamps(pool:Pool,stage:Stage){
     local.elements[3]=0;local.elements[7]=1;local.elements[11]=kind
     stage(lamps,local,tint.copy(color).multiplyScalar(power))
   }
-  return (pose:T.Matrix4,model:number,night:number,braking:boolean,turn:number,on:boolean,wink=false,backing=false)=>{
+  return (pose:T.Matrix4,model:number,night:number,braking:boolean,turn:number,on:boolean,wink=false,backing=false,range=0)=>{
     const fit=lampFits[model],beam=beamLevel(night)
-    for(const side of [-1,1]){
-      if(fit.head[2]||side===1)put(pose,fit.head,side,Kind.head,head,wink?4.6:beam>.03?1.4+2*beam:0,wink?1.1:.45+.45*beam)
-      // Brake lamps outshine the night tail lamps in either light.
-      const rear=braking?1.5+1.1*night:.95*night
-      for(const lens of fit.tail)if(lens[2]||side===1)put(pose,lens,side,Kind.tail,red,rear,braking?.5+.4*night:.36*night)
+    const headPower=wink?4.6:beam>.03?1.4+2*beam:0,headHalo=wink?1.1:.45+.45*beam
+    // Brake lamps outshine the night tail lamps in either light.
+    const rear=braking?1.5+1.1*night:.95*night,rearHalo=braking?.5+.4*night:.36*night
+    const amberHalo=.3+.3*night
+    for(let si=0;si<2;si++){
+      const side=sides[si]
+      if(fit.head[2]||side===1)put(pose,fit.head,side,Kind.head,head,headPower,headHalo,range)
+      for(let ti=0;ti<fit.tail.length;ti++){
+        const lens=fit.tail[ti]
+        if(lens[2]||side===1)put(pose,lens,side,Kind.tail,red,rear,rearHalo,range)
+      }
       const flash=on&&turn===side?2.4+1.2*night:0
-      put(pose,fit.front,side,Kind.amber,amber,flash,.3+.3*night)
-      put(pose,fit.back,side,Kind.amber,amber,flash,.3+.3*night)
+      put(pose,fit.front,side,Kind.amber,amber,flash,amberHalo,range)
+      put(pose,fit.back,side,Kind.amber,amber,flash,amberHalo,range)
     }
     // The headlamp kind keeps white light free of the red and amber correction.
-    if(backing&&fit.reverse)for(const side of [-1,1])put(pose,fit.reverse,side,Kind.head,white,1.7+.5*night,.5-.08*night)
-    if(fit.stop)put(pose,fit.stop,1,Kind.stop,red,braking?1.8+1.2*night:0,.3+.25*night)
+    if(backing&&fit.reverse)for(let si=0;si<2;si++)put(pose,fit.reverse,sides[si],Kind.head,white,1.7+.5*night,.5-.08*night,range)
+    if(fit.stop)put(pose,fit.stop,1,Kind.stop,red,braking?1.8+1.2*night:0,.3+.25*night,range)
   }
 }
 

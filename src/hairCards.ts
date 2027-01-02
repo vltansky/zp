@@ -3,6 +3,7 @@ import bob02 from '../assets/bob02.webp'
 import short03 from '../assets/short03.webp'
 import short04 from '../assets/short04.webp'
 import ponytail01 from '../assets/ponytail01.webp'
+import {uploadFrom0} from './instanceTint.ts'
 import {crowdRoom} from './peerCrowd.ts'
 
 // The diffuse maps have different exposure. Convert each to relative
@@ -64,6 +65,9 @@ export function hairCards(){
         g.setIndex(index)
         g.computeVertexNormals()
         const mesh=new T.InstancedMesh(g,material,crowdRoom)
+        mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+        mesh.setColorAt(0,new T.Color(1,1,1))
+        mesh.instanceColor!.setUsage(T.DynamicDrawUsage)
         mesh.count=0
         mesh.visible=false
         mesh.castShadow=mesh.receiveShadow=true
@@ -87,23 +91,28 @@ export function hairCards(){
       groups.add(group)
       if(all.length)group.add(...all)
     },
-    start(){for(const mesh of all)mesh.count=0},
+    start(){for(let i=0;i<all.length;i++)all[i].count=0},
     place(name:string,distant:boolean,head:T.Matrix4,color:T.Color,longer=0){
       const mesh=batches.get(name)![Number(distant)]
-      const length=mesh.geometry.attributes.longer
+      const length=mesh.geometry.attributes.longer as T.BufferAttribute
       if(length.getX(mesh.count)!==longer){
         length.setX(mesh.count,longer)
-        length.needsUpdate=true
+        mesh.userData.longerDirty=true
       }
       mesh.setMatrixAt(mesh.count,head)
       mesh.setColorAt(mesh.count++,color)
     },
     finish(){
-      for(const mesh of all){
-        mesh.visible=mesh.count>0
-        if(!mesh.visible)continue
-        mesh.instanceMatrix.needsUpdate=true
-        mesh.instanceColor!.needsUpdate=true
+      for(let i=0;i<all.length;i++){
+        const mesh=all[i],n=mesh.count
+        mesh.visible=n>0
+        if(!n)continue
+        uploadFrom0(mesh.instanceMatrix,n*16)
+        uploadFrom0(mesh.instanceColor!,n*3)
+        if(mesh.userData.longerDirty){
+          uploadFrom0(mesh.geometry.attributes.longer as T.BufferAttribute,n)
+          mesh.userData.longerDirty=false
+        }
       }
     },
   }

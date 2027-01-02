@@ -27,7 +27,7 @@ const forward=new T.Vector3()
 // Metres to the lamp, stretched towards the sides and the back: only a lamp
 // ahead of the eye leaves a streak on the road in view.
 export function lampRank(dx:number,dz:number,fx:number,fz:number){
-  const d=Math.hypot(dx,dz)
+  const d=Math.sqrt(dx*dx+dz*dz)
   return d*(1+1.6*(1-T.MathUtils.smoothstep((dx*fx+dz*fz)/(d+.01),-.2,.75)))
 }
 
@@ -70,15 +70,17 @@ export function lampHidden(world:Pick<World,'near'|'height'>,ex:number,ey:number
 }
 
 let turn=0
+const ranked:Lamp[]=[]
 export function updateLampStreaks(heads:readonly number[],camera:T.Camera,world:Pick<World,'near'|'height'>){
   if(nightPower.value<.001){
     if(lamps[0].w)for(const lamp of lamps)lamp.w=0
     return
   }
   const e=camera.matrixWorld.elements,x=e[12],y=e[13],z=e[14]
-  if(heads!==source||Math.hypot(x-centre.x,z-centre.y)>24){
+  if(heads!==source||(x-centre.x)**2+(z-centre.y)**2>24*24){
     // A streamed page replaces the list. Keep what is known of lamps that stay.
-    const known=new Map(near.map(l=>[`${l.x},${l.z}`,l]))
+    const known=new Map<string,Lamp>()
+    for(let i=0;i<near.length;i++){const l=near[i];known.set(`${l.x},${l.z}`,l)}
     source=heads;centre.set(x,z)
     near=lampPoles(heads,x,z,reach+24).map(pole=>{
       const old=known.get(`${pole.x},${pole.z}`)
@@ -88,17 +90,25 @@ export function updateLampStreaks(heads:readonly number[],camera:T.Camera,world:
   forward.set(-e[8],0,-e[10])
   if(forward.lengthSq()<1e-6)forward.set(e[4],0,e[6])
   forward.normalize()
-  for(const lamp of near)lamp.rank=lampRank(lamp.x-x,lamp.z-z,forward.x,forward.z)
-  near.sort((a,b)=>a.rank-b.rank)
+  // Only the top streakSlots+1 lamps are consumed; select in O(N) without sorting all poles.
+  const want=streakSlots+1,fx=forward.x,fz=forward.z
+  let found=0
+  for(let j=0;j<near.length;j++){
+    const lamp=near[j],r=lamp.rank=lampRank(lamp.x-x,lamp.z-z,fx,fz)
+    if(found===want&&r>=ranked[found-1].rank)continue
+    let k=found<want?found++:found-1
+    while(k>0&&r<ranked[k-1].rank){ranked[k]=ranked[k-1];k--}
+    ranked[k]=lamp
+  }
   // Walls move past slowly, so one known lamp is checked again per frame.
   // A lamp that has just come into range is checked at once.
   turn=(turn+1)%streakSlots
-  const limit=Math.min(reach,near[streakSlots]?.rank??reach)
+  const limit=found>streakSlots?Math.min(reach,ranked[streakSlots].rank):reach
   // At dusk the sky still outshines a mirrored lamp. The shaders multiply by
   // nightPower once more, so a streak grows later than the light of its lamp.
   const dusk=nightPower.value
   for(let i=0;i<streakSlots;i++){
-    const lamp=near[i],slot=lamps[i]
+    const lamp=i<found?ranked[i]:undefined,slot=lamps[i]
     if(!lamp||lamp.rank>=limit){slot.w=0;continue}
     if(lamp.seen<0||i===turn)lamp.seen=lampHidden(world,x,y,z,lamp)?0:1
     lamp.open=lamp.open<0?lamp.seen:lamp.open+T.MathUtils.clamp(lamp.seen-lamp.open,-.08,.08)

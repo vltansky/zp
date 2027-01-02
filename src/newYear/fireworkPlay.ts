@@ -31,6 +31,8 @@ export class FireworkPlay{
   // Seconds of play: the invitation stays for 20 and returns after a quarter of an hour.
   private invited=0
   private readonly hint=document.createElement('div')
+  private hintText=''
+  private loadingGone=false
   private lastShowEnd=0
   private lastOwnEnd=0
   private lastAuthor=''
@@ -193,8 +195,9 @@ export class FireworkPlay{
     let title='',detail=''
     // One line at a time: a new player finishes the driving lesson first.
     const learning=document.body.classList.contains('learning')
+    if(!this.loadingGone&&!document.getElementById('loading'))this.loadingGone=true
     // The square and its launcher stand only on the home map.
-    if(!town&&!paused&&!learning&&!this.gala&&!this.pending&&!this.ui.photo.active&&!document.getElementById('loading')){
+    if(!town&&!paused&&!learning&&!this.gala&&!this.pending&&!this.ui.photo.active&&this.loadingGone){
       const dx=standX-p.x,dz=standZ-p.z,d=Math.hypot(dx,dz),now=this.now(),left=this.nextLaunch()-now,party=invitation(now,this.plan)
       if((this.invited+=dt)>900)this.invited=0
       if(this.show){
@@ -240,19 +243,20 @@ export class FireworkPlay{
       }
     }
     const text=title+(detail?'\n'+detail:'')
-    if(text!==this.hint.textContent){
+    if(text!==this.hintText){
+      this.hintText=text
       this.hint.textContent=text
       this.hint.hidden=!title
     }
   }
   light?:{colour:T.Color;strength:number}
   frame(paused:boolean,eye:T.Vector3,dt:number){
-    this.city(this.gala??nextGala(this.now(),this.plan),this.now(),eye,this.ui.audio,this.hidden)
+    const now=this.now()
+    this.city(this.gala??nextGala(now,this.plan),now,eye,this.ui.audio,this.hidden)
     this.guide(paused,dt)
     this.light=undefined
     skyGlow.shellLight.value.w=0
     if(!this.show&&!this.pending)return
-    const now=this.now()
     if(this.pending&&now>=this.pending){
       this.pending=0
       this.ui.toast(tr('Салют не запустився. Спробуйте ще раз.'))

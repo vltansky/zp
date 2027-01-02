@@ -241,12 +241,15 @@ function buildModernSpan(sp:Spine,w:World,cableStayed:boolean){
   return {outer,fine}
 }
 
+const modernFineRanges=[85,140,210] as const
 export function modernBridges(w:World,scene:T.Scene){
   const models=modernPlans(w).map(plan=>({...plan,group:undefined as ReturnType<typeof buildModernSpan>|undefined}))
   // The river horizon takes over all spans at the same threshold. Keeping
   // these detailed decks beyond it makes their unlit undersides clip the arches.
   return (x:number,z:number,quality:number)=>{
-    for(const model of models){
+    const max=modernFineRanges[quality],max2=max*max
+    for(let m=0;m<models.length;m++){
+      const model=models[m]
       const {d,s,t}=model.spine.distTo(x,z)
       const vis=spanDetail(d)==='full'
       if(!model.group&&vis){
@@ -255,10 +258,11 @@ export function modernBridges(w:World,scene:T.Scene){
       }
       if(!model.group)continue
       model.group.outer.visible=vis
-      model.group.fine.forEach((group,i)=>{
+      const fine=model.group.fine,t2=t*t
+      for(let i=0;i<fine.length;i++){
         const gap=Math.max(i*96-s,s-(i+1)*96,0)
-        group.visible=vis&&Math.hypot(t,gap)<[85,140,210][quality]
-      })
+        fine[i].visible=vis&&t2+gap*gap<max2
+      }
     }
   }
 }

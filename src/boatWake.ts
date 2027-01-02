@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {uploadFrom0} from './instanceTint.ts'
 import {skyDay} from './skyLighting.ts'
 
 // Foam behind a hull: a flat strip per boat, drawn just above the water.
@@ -73,6 +74,7 @@ export function boatWakes(capacity:number){
   })
   const mesh=new T.InstancedMesh(geometry,material,capacity)
   mesh.name='boat-wakes'
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   mesh.frustumCulled=false;mesh.count=0;mesh.renderOrder=2
   return {
     mesh,
@@ -83,7 +85,12 @@ export function boatWakes(capacity:number){
       flow.setXYZW(mesh.count,Math.abs(speed),curvature,beam,length)
       mesh.setMatrixAt(mesh.count++,pose)
     },
-    end(){if(mesh.count){mesh.instanceMatrix.needsUpdate=true;flow.needsUpdate=true}},
+    end(){
+      mesh.visible=mesh.count>0
+      if(!mesh.visible)return
+      uploadFrom0(mesh.instanceMatrix,mesh.count*16)
+      uploadFrom0(flow,mesh.count*4)
+    },
     dispose(){geometry.dispose();material.dispose();mesh.dispose()}
   }
 }

@@ -2,7 +2,7 @@ import type * as T from 'three'
 import {Frustum,Group,Matrix4,Mesh,Sphere} from 'three'
 import {finish,inSlices} from './startupWork.ts'
 import {findSpots} from './craftSpots.ts'
-import {boatRoutes,hulls} from './boatRoutes.ts'
+import {boatRoutes} from './boatRoutes.ts'
 import {prepareBoats} from './boatModel.ts'
 import {prepareHelicopter} from './helicopterModel.ts'
 import type {Player} from './motion.ts'
@@ -12,7 +12,7 @@ import type {District} from './stream.ts'
 import {AerialCity} from './aerialCity.ts'
 import type {farCountry as FarCountry} from './farCountry.ts'
 import {nightPower} from './lampGlow.ts'
-import {Boats} from './boats.ts'
+import {Boats,type BoatCull} from './boats.ts'
 import {createCraft} from './craft.ts'
 import {craftPlay} from './craftPlay.ts'
 import {device} from './deviceProfile.ts'
@@ -22,13 +22,11 @@ import {reliefCamera} from './relief.ts'
 const smooth=(t:number)=>{t=clamp(t,0,1);return t*t*(3-2*t)}
 // Frustum/distance culling scratch objects reused every frame to avoid GC.
 const projScreen=new Matrix4(),frustum=new Frustum(),sphere=new Sphere()
-const visiblePools=new Set<string>()
+const boatCull:BoatCull={frustum,flying:false}
 // Remember which helicopter sub-meshes originally cast shadows so restoring
 // castShadow within range never enables it on glazing or rotor discs.
 const shadowCasters=new WeakSet<T.Object3D>(),seenHelis=new WeakSet<T.Object3D>()
 const shadowRange=80,behindShadowRange=20
-const riverHorizon=(kind:keyof typeof hulls,mobile:boolean,flying:boolean)=>
-  kind==='motorboat'?(mobile&&!flying?900:1500):(mobile&&!flying?1400:2500)
 
 // Everything main.ts needs for the river and the air, behind one object:
 // passing boats, the player's craft, and the simplified city seen from above.
@@ -137,38 +135,14 @@ export function craftScene(player:Player,ui:Controls,scene:T.Scene,district:Dist
         wanted=undefined
       }
       if(!craft.flying)relief!.drop()
-      fleet.frame(camera.position,seconds,sky)
-      // Gate river traffic and parked helicopters by camera frustum and range
-      // so inland views don't emit off-screen vessel draw calls or burn 24k
-      // helicopter shadow triangles in the sun shadow map.
+      // Compute the camera frustum once and pass it into fleet.frame so
+      // inland/off-screen boats skip posing, wakes and GPU uploads altogether.
       camera.updateMatrixWorld()
       projScreen.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
       frustum.setFromProjectionMatrix(projScreen)
+      boatCull.flying=flying
+      fleet.frame(camera.position,seconds,sky,boatCull)
       const cx=camera.position.x,cy=camera.position.y,cz=camera.position.z
-      const nearLimit=device.mobile?120:230
-      visiblePools.clear()
-      let anyWake=false,anyLamp=false
-      for(const b of fleet.boats){
-        if(!b.shown)continue
-        const {kind}=b.route
-        const d=Math.hypot(b.x-cx,b.z-cz)
-        if(d>riverHorizon(kind,device.mobile,flying))continue
-        sphere.center.set(b.x,b.y+4,b.z)
-        sphere.radius=hulls[kind].length+(d<900?70:50)
-        if(!frustum.intersectsSphere(sphere))continue
-        const far=d>nearLimit+(kind==='motorboat'?0:120)
-        visiblePools.add('boat-'+kind+(far?'-far':''))
-        if(d<900)anyWake=true
-        if(nightPower.value>.001)anyLamp=true
-      }
-      fleet.group.visible=visiblePools.size>0
-      if(fleet.group.visible){
-        for(const child of fleet.group.children){
-          if(child.name.startsWith('boat-'))child.visible=visiblePools.has(child.name)
-          else if(child.name==='boat-wakes')child.visible=anyWake
-          else if(child.name==='navigation-lights')child.visible=anyLamp
-        }
-      }
       const heliLimit=flying||craft.active==='heli'?Infinity:device.mobile?260:450
       for(const child of craft.group.children){
         if(child.name!=='helicopter'||!child.visible)continue

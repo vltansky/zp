@@ -5,6 +5,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {footContact} from './footContact.ts'
 import {lightBody} from './bounceLight.ts'
+import {uploadFrom0} from './instanceTint.ts'
 import type {Run} from './stairPose.ts'
 import {crowdRoom} from './peerCrowd.ts'
 import {strapPath} from './packStraps.ts'
@@ -22,8 +23,14 @@ function batch(parts:Piece[]){
   const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.88})
   lightBody(mat)
   const mesh=new T.InstancedMesh(mergeGeometries(geometries),mat,crowdRoom)
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  mesh.setColorAt(0,new T.Color(1,1,1))
+  mesh.instanceColor!.setUsage(T.DynamicDrawUsage)
+  mesh.count=0
+  mesh.visible=false
   mesh.castShadow=mesh.receiveShadow=true
   mesh.frustumCulled=false
+  mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false
   return mesh
 }
 
@@ -152,13 +159,17 @@ const plain:Posture={frame:1,stoop:0,right:1,bag:0}
 export function personalEffects(group:T.Group,rig:T.Skeleton,data:Float32Array,material:T.MeshBasicMaterial){
   const poses=rig.bones.length*16
   const capMesh=cap(),packMesh=rucksack(),frames=spectacles(),bagMesh=carrier()
+  const meshes:T.InstancedMesh[]=[capMesh,packMesh,frames,bagMesh]
   // One pack for each scanned body that carries one, made when it first appears.
   const fitted=new Map<T.BufferGeometry,T.InstancedMesh>()
   // Four moments of the first walk in the pose atlas.
   const steps=[0,8,16,24].map(row=>data.subarray(row*poses,(row+1)*poses))
   function packFor(body:T.BufferGeometry){
     let mesh=fitted.get(body)
-    if(!mesh){fitted.set(body,mesh=rucksack(strapPath(body,steps,back/16),true));mesh.count=0;group.add(mesh)}
+    if(!mesh){
+      fitted.set(body,mesh=rucksack(strapPath(body,steps,back/16),true))
+      meshes.push(mesh);group.add(mesh)
+    }
     return mesh
   }
   const head=rig.bones.indexOf(rig.getBoneByName('head')!)*16
@@ -173,39 +184,45 @@ export function personalEffects(group:T.Group,rig:T.Skeleton,data:Float32Array,m
   const left=rig.bones.indexOf(rig.getBoneByName('foot_l')!)*16
   const right=rig.bones.indexOf(rig.getBoneByName('foot_r')!)*16
   const sizing=new T.Matrix4(),axes=new T.Vector3()
+  const scratchPt=new Array<number>(15).fill(0)
   group.add(capMesh,packMesh,shade.shadows,frames,bagMesh)
+  let curRoot:T.Matrix4,curRow=0,curNext=0,curR=0,curT=0,curRestRow=0,curBlend=0
+  let curWidth=0,curJaw=0,curYaw=0,curPosture:Posture=plain
+  function sample(bone:number,shape=true){
+    const walk=bone===grip?curBlend*curPosture.right:curBlend
+    const rowOff=curRow*poses+bone,nextOff=curNext*poses+bone,rOff=curR*poses+bone,rNextOff=(curR+1)*poses+bone
+    const ft=curT-curRow,fr=curRestRow-curR,pe=pose.elements
+    for(let i=0;i<16;i++){
+      const a=data[rowOff+i],b=data[nextOff+i]
+      const start=data[rOff+i],rest=start+(data[rNextOff+i]-start)*fr
+      pe[i]=rest+walk*(a+(b-a)*ft-rest)
+    }
+    if(shape){
+      // Follow the shader's figure at the height where this one is worn.
+      const y=bone===head?1.5:bone===back?1.3:0
+      const x=pe[12]+pe[4]*y+pe[8]*.03,h=pe[13]+pe[5]*y+pe[9]*.03,z=pe[14]+pe[6]*y+pe[10]*.03
+      scratchPt[12]=x;scratchPt[13]=h;scratchPt[14]=z
+      figurePoint(scratchPt,curPosture.frame,curPosture.stoop,false)
+      pe[12]+=scratchPt[12]-x;pe[13]+=scratchPt[13]-h;pe[14]+=scratchPt[14]-z
+    }
+    return pose
+  }
+  function atHead(){
+    const anchor=sample(head).premultiply(curRoot)
+    // Match the shader's neck pivot in bind space before sampling
+    // the pose, so rims and cap turn together with the face.
+    sizing.makeRotationY(curYaw).scale(axes.set(1+curWidth*.07,1,1))
+    sizing.setPosition(-.043*Math.sin(curYaw),.005*curJaw,.043*(1-Math.cos(curYaw)))
+    return anchor.multiply(sizing)
+  }
+  function attach(mesh:T.InstancedMesh,bone:number,key:number){
+    mesh.setMatrixAt(mesh.count,bone===head?atHead():sample(bone).premultiply(curRoot))
+    mesh.setColorAt(mesh.count++,(mesh===capMesh?caps:cloth)[key%cloth.length])
+  }
   function fit(root:T.Matrix4,seed:number,t:number,blend:number,restRow:number,distance:number,grounded=true,width=0,jaw=0,yaw=0,run?:Run,heading=0,hair?:T.Matrix4,support=root,posture=plain){
-    const row=Math.floor(t),next=row+1,r=Math.floor(restRow)
-    function sample(bone:number,shape=true){
-      const walk=bone===grip?blend*posture.right:blend
-      for(let i=0;i<16;i++){
-        const k=i+bone
-        const a=data[row*poses+k],b=data[next*poses+k]
-        const start=data[r*poses+k],rest=start+(data[(r+1)*poses+k]-start)*(restRow-r)
-        pose.elements[i]=rest+walk*(a+(b-a)*(t-row)-rest)
-      }
-      if(shape){
-        // Follow the shader's figure at the height where this one is worn.
-        const e=pose.elements,y=bone===head?1.5:bone===back?1.3:0
-        const p=[0,0,0,0,0,0,0,0,0,0,0,0,e[12]+e[4]*y+e[8]*.03,e[13]+e[5]*y+e[9]*.03,e[14]+e[6]*y+e[10]*.03]
-        const x=p[12],h=p[13],z=p[14]
-        figurePoint(p,posture.frame,posture.stoop,false)
-        e[12]+=p[12]-x;e[13]+=p[13]-h;e[14]+=p[14]-z
-      }
-      return pose
-    }
-    function atHead(){
-      const anchor=sample(head).premultiply(root)
-      // Match the shader's neck pivot in bind space before sampling
-      // the pose, so rims and cap turn together with the face.
-      sizing.makeRotationY(yaw).scale(axes.set(1+width*.07,1,1))
-      sizing.setPosition(-.043*Math.sin(yaw),.005*jaw,.043*(1-Math.cos(yaw)))
-      return anchor.multiply(sizing)
-    }
-    function attach(mesh:T.InstancedMesh,bone:number,key:number){
-      mesh.setMatrixAt(mesh.count,bone===head?atHead():sample(bone).premultiply(root))
-      mesh.setColorAt(mesh.count++,(mesh===capMesh?caps:cloth)[key%cloth.length])
-    }
+    curRoot=root;curT=t;curRestRow=restRow;curBlend=blend
+    curRow=Math.floor(t);curNext=curRow+1;curR=Math.floor(restRow)
+    curWidth=width;curJaw=jaw;curYaw=yaw;curPosture=posture
     if(grounded&&!run)shade.body(support)
     if(grounded&&distance<18){
       shade.foot(support,sample(left,false),1,run,heading)
@@ -222,21 +239,25 @@ export function personalEffects(group:T.Group,rig:T.Skeleton,data:Float32Array,m
       // The grip in bind space sits inside the curled fingers. The bag hangs
       // straight down from there, whatever the wrist does.
       const e=sample(grip,false).elements,x=-.557,y=1.0,z=.297
-      const at=[0,0,0,0,0,0,0,0,0,0,0,0,e[0]*x+e[4]*y+e[8]*z+e[12],e[1]*x+e[5]*y+e[9]*z+e[13],e[2]*x+e[6]*y+e[10]*z+e[14]]
-      figurePoint(at,posture.frame,posture.stoop,true)
+      scratchPt[12]=e[0]*x+e[4]*y+e[8]*z+e[12]
+      scratchPt[13]=e[1]*x+e[5]*y+e[9]*z+e[13]
+      scratchPt[14]=e[2]*x+e[6]*y+e[10]*z+e[14]
+      figurePoint(scratchPt,posture.frame,posture.stoop,true)
       const small=posture.bag===2,s=(small?.7:1)*(.9+(seed>>>18)%8*.03)
-      pose.makeScale(small?1.05:s,s,s).setPosition(at[12],at[13],at[14]).premultiply(root)
+      pose.makeScale(small?1.05:s,s,s).setPosition(scratchPt[12],scratchPt[13],scratchPt[14]).premultiply(root)
       bagMesh.setMatrixAt(bagMesh.count,pose)
       bagMesh.setColorAt(bagMesh.count++,bags[(seed>>>20)%bags.length])
     }
   }
   function finish(){
     shade.finish()
-    for(const mesh of [capMesh,packMesh,...fitted.values(),frames,bagMesh]){
-      mesh.visible=mesh.count>0
-      mesh.instanceMatrix.needsUpdate=true
-      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+    for(let i=0;i<meshes.length;i++){
+      const mesh=meshes[i],n=mesh.count
+      mesh.visible=n>0
+      if(!n)continue
+      uploadFrom0(mesh.instanceMatrix,n*16)
+      if(mesh.instanceColor)uploadFrom0(mesh.instanceColor,n*3)
     }
   }
-  return {start(){shade.start();for(const mesh of fitted.values())mesh.count=0;capMesh.count=packMesh.count=frames.count=bagMesh.count=0},fit,finish}
+  return {start(){shade.start();for(let i=0;i<meshes.length;i++)meshes[i].count=0},fit,finish}
 }

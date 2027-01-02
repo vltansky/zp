@@ -27,10 +27,12 @@ export class FineCrowns{
     const {crown,twigs}=fineCrown(column)
     return [new T.InstancedMesh(crown,fineLeaves,most),new T.InstancedMesh(twigs,limbBark,most)]
   })
+  private readonly all=this.parts.flat()
+  private cleared=true
   private shown?:readonly FineTree[]
   private at=new T.Vector3(Infinity,0,0)
   constructor(){
-    for(const mesh of this.parts.flat()){
+    for(const mesh of this.all){
       mesh.receiveShadow=true
       mesh.frustumCulled=false
       // Empty but visible, so the opening warmup compiles its program.
@@ -45,27 +47,33 @@ export class FineCrowns{
     const step=dt/.4
     fineStrength.value=T.MathUtils.clamp(fineStrength.value+(on?step:-step),0,1)
     if(!fineStrength.value){
-      fineRange.value=0
-      for(const mesh of this.parts.flat())mesh.count=0
-      this.shown=undefined
+      if(!this.cleared){
+        fineRange.value=0
+        for(let i=0;i<this.all.length;i++)this.all[i].count=0
+        this.shown=undefined
+        this.cleared=true
+      }
       return
     }
+    this.cleared=false
     if(trees===this.shown&&this.at.distanceToSquared(eye)<1)return
     this.shown=trees
     this.at.copy(eye)
     const near=nearTrees(trees,eye)
     fineRange.value=near.range
-    for(const [column,[leaves,twigs]] of this.parts.entries()){
-      const mine=near.trees.filter(tree=>+tree.column===column)
-      for(const [i,tree] of mine.entries()){
-        leaves.setMatrixAt(i,tree.matrix);leaves.setColorAt(i,tree.color)
-        twigs.setMatrixAt(i,tree.matrix);twigs.setColorAt(i,bark)
+    for(let column=0;column<2;column++){
+      const [leaves,twigs]=this.parts[column]
+      let n=0
+      for(let k=0;k<near.trees.length;k++){
+        const tree=near.trees[k]
+        if(+tree.column!==column)continue
+        leaves.setMatrixAt(n,tree.matrix);leaves.setColorAt(n,tree.color)
+        twigs.setMatrixAt(n,tree.matrix);twigs.setColorAt(n,bark)
+        n++
       }
-      for(const mesh of [leaves,twigs]){
-        mesh.count=mine.length
-        mesh.instanceMatrix.needsUpdate=true
-        mesh.instanceColor!.needsUpdate=true
-      }
+      leaves.count=twigs.count=n
+      leaves.instanceMatrix.needsUpdate=twigs.instanceMatrix.needsUpdate=true
+      leaves.instanceColor!.needsUpdate=twigs.instanceColor!.needsUpdate=true
     }
   }
 }

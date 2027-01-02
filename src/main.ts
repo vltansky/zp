@@ -75,6 +75,7 @@ import {LooseCars} from './looseCars.ts'
 import {npcSync} from './npcSync.ts'
 import {turnShaders} from './turnShaders.ts'
 import {updateLampGrid} from './lampGrid.ts'
+import {beamLevel} from './lampGlow.ts'
 import {updateLampStreaks} from './lampStreaks.ts'
 import {FineCrowns} from './crownDetail.ts'
 import {leftOut,programReady} from './programReady.ts'
@@ -970,8 +971,8 @@ async function start(){
   const landmarkEnds=bootStart+(device.mobile&&!params.has('qa')?3000:60_000)
   // Script time of the last drawn frame, in seconds.
   let script=0,renderSec=0,birdDt=0,birdSkip=false,footDt=0,fxDt=0,fxMoved=0
-  const standList:RiderStand[]=[]
-  let settling=0,last=performance.now(),frames=0,streetObscured=false,landmarkCut=-1,wasHigh=false
+  const standList:RiderStand[]=[],qualityNames=['low','medium','high'] as const,streetState={people:foot.people,riders:foot.riders,following:false,hide:crowd.hide}
+  let settling=0,last=performance.now(),frames=0,streetObscured=false,landmarkCut=-1,wasHigh=false,holidayLast=false
   // Skip redundant GPU renders after 45 static paused frames (idle pacing).
   const idleMatrix=new T.Matrix4(),idleNow=new T.Matrix4()
   const requestForm=document.getElementById('changeRequest') as HTMLDialogElement|null
@@ -984,7 +985,6 @@ async function start(){
   // hands pixels to disk so slow writes never skip a simulation step.
   type Replay={step?:number;hold?:boolean;pose?:()=>void;capture?:(canvas:HTMLCanvasElement)=>void}
   const replay:Replay|undefined=params.has('qa')&&params.has('reel')?{}:undefined
-  let holidayLast=false
   const ambientBefore=new T.Color()
   function render(now:number){
     if(replay?.hold){requestAnimationFrame(render);return}
@@ -1154,16 +1154,16 @@ async function start(){
     }
     watchDriving(p,dt,driving&&!games.running&&!traffic.worn&&!p.trip&&!referenceCapture&&!reference,
       ui.paused||document.hidden)
-    const street={people:foot.people,riders:foot.riders,following:crowd.following,hide:crowd.hide}
-    if(!ui.traffic)riders.clear(street)
-    else if(fleet&&pedestrian&&!referenceCapture&&!ui.paused)riders.frame(seen,collectStands(standList,p.drive?p.borrowed?.bus:undefined,traffic.cars,trams.trams),street,dt)
+    streetState.people=foot.people;streetState.riders=foot.riders;streetState.following=crowd.following;streetState.hide=crowd.hide
+    if(!ui.traffic)riders.clear(streetState)
+    else if(fleet&&pedestrian&&!referenceCapture&&!ui.paused)riders.frame(seen,collectStands(standList,p.drive?p.borrowed?.bus:undefined,traffic.cars,trams.trams),streetState,dt)
     if(p.trip&&!ui.paused){
       if(!p.trip.tram){followService(p);ui.checkExit()}
       else if(!followTram(p,trams.trams))ui.mode()
       else if(p.trip.tram.passenger)ui.checkExit()
     }
-    const qualityPreset=(['low','medium','high'] as const)[sky.quality??1],playView=budget.reduced?'reduced':qualityPreset,playing=frames>=opens&&!menu.open&&!ui.paused&&!document.hidden&&!referenceCapture
-    telemetry?.frame(elapsed,playing,Math.hypot(p.x-x,p.z-z),p.trip||vessels.active?'ride':p.drive?'drive':'walk',
+    const qualityPreset=qualityNames[sky.quality??1],playView=budget.reduced?'reduced':qualityPreset,playing=frames>=opens&&!menu.open&&!ui.paused&&!document.hidden&&!referenceCapture,stepMoved=Math.hypot(p.x-x,p.z-z)
+    telemetry?.frame(elapsed,playing,stepMoved,p.trip||vessels.active?'ride':p.drive?'drive':'walk',
       p.trip?p.trip.tram?'tram':'bus':vessels.active??(p.drive?garageFleet.choices[p.model]?.name:'foot'),
       playView,{script,steps:budget.steps,render:renderSec,draws:stats.draws,tris:stats.triangles,preset:qualityPreset})
     perf.frame(elapsed,playing,qualityPreset,playView,stats.draws,stats.triangles)
@@ -1180,7 +1180,7 @@ async function start(){
     }
     const speedChase=!ui.steady&&!still&&!inCabin(p,false),dynamicChase=speedChase&&!ui.touch
     if(!ui.paused)ui.gesture.frame(p,now,!!ui.smoke?.lit||!!pastimes.inHand)
-    const tilt=p.drive?clamp((world.ground(p.x+Math.sin(p.yaw)*2,p.z-Math.cos(p.yaw)*2,p.y,true)-p.y)/2,-.21,.21):0
+    const tilt=p.drive&&(beamLevel(1-sky.light)>0||sky.turning)?clamp((world.ground(p.x+Math.sin(p.yaw)*2,p.z-Math.cos(p.yaw)*2,p.y,true)-p.y)/2,-.21,.21):0
     if(!overlook&&!photo.active)streetObscured=vessels.craft?.view(cam,p,ui.paused?0:dt)||games.look(dt,
       swimCamera(cam,p,ui.paused?0:dt,frameCamera(p,referenceCapture||reference,ui.paused?0:dt,!!traffic.worn,speedChase,ui.touch)))
     if(matchday&&!overlook&&!photo.active&&matchday.chase(cam,p))streetObscured=false
@@ -1235,7 +1235,7 @@ async function start(){
     party?.frame(pedestrian?.body)
     const crashFx=!calm&&!sky.reduced&&sky.quality>0&&!photo.active&&!overlook
     tracks.update(p,ui.paused?0:dt,slippery(sky.weather),crashFx&&!device.mobile)
-    if(Math.hypot(p.x-x,p.z-z)>.02)movedAt=performance.now()
+    if(stepMoved>.02)movedAt=performance.now()
     district.damage.frame(p)
     newYear?.frame(now*.001,cam.position,district.heads)
     fireworks?.frame(ui.paused,cam.position,dt)
@@ -1243,7 +1243,7 @@ async function start(){
     ui.modes?.frame(ui.paused,dt)
     if(fireworks)celebrate?.(cam.position,ui.paused?0:dt,fireworks.gathering,fireworks.looking,winter||holiday)
     visitors?.(cam,p,ui.paused?0:dt)
-    const mobPace=device.mobile&&budget.reliefLevel>=1&&!photo.active&&!referenceCapture&&(frames&1)===1,stepMoved=Math.hypot(p.x-x,p.z-z)
+    const mobPace=device.mobile&&budget.reliefLevel>=1&&!photo.active&&!referenceCapture&&(frames&1)===1
     if(mobPace){fxDt+=dt;fxMoved+=stepMoved}
     else{
       const adt=dt+fxDt,amoved=stepMoved+fxMoved;fxDt=fxMoved=0
@@ -1298,11 +1298,11 @@ async function start(){
         birdSkip=budget.relief.parts>0
       }
     }
-    if(!stagger||even)updatePorches(district.porches,cam.position,sky.light)
+    if(!stagger||even)updatePorches(district.porches,cam.position,sky.light,district.shadowRevision)
     const ambientDt=breeze&&!calm&&!photo.active?dt:0
     sun.cloudTime=(sun.cloudTime+ambientDt)%256
     streetSpill(cam.position,traffic.cars,p,ambientDt,sky.quality>0&&!sky.reduced&&!wasHigh)
-    if(!stagger||!even)bounce.frame(cam.position,cam.position.y-world.height(cam.position.x,cam.position.z),sky.sun,sky.dir,sky.quality>0&&!sky.reduced,district.pages.values())
+    if(!stagger||!even){const on=sky.quality>0&&!sky.reduced&&sky.sun.intensity>0;bounce.frame(cam.position,on?cam.position.y-world.height(cam.position.x,cam.position.z):0,sky.sun,sky.dir,on,district.pages.values(),district.shadowRevision)}
     // Keep transient players out of the cached window reflections.
     if(session)session.group.visible=false
     vessels.group.visible=smokes.group.visible=pastimes.group.visible=false

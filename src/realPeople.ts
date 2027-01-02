@@ -4,7 +4,7 @@ import winterWear from '../assets/people-winter.glb'
 import {device} from './deviceProfile.ts'
 import {figureShader} from './figure.ts'
 import {crowdRoom} from './peerCrowd.ts'
-import {rematrix} from './instanceTint.ts'
+import {rematrix,uploadFrom0} from './instanceTint.ts'
 import {loadModel} from './models.ts'
 import {winter} from './season.ts'
 import {ownSnow} from './snowCover.ts'
@@ -137,9 +137,10 @@ export function realPeople(group:T.Group,pose:(m:T.MeshStandardMaterial|T.MeshDe
     hair(kind:number,seed:number){const {hat,grey}=kinds[kind].look;return hat?hatOf(seed):grey?hairOf(seed):undefined},
     start(){
       crowded.set(about);about.fill(0);arrived.fill(0)
-      for(const {near,far} of kinds)for(const pool of [near,far]){
-        pool.mesh.count=0
-        pool.room.makeEmpty()
+      for(let i=0;i<kinds.length;i++){
+        const {near,far}=kinds[i]
+        near.mesh.count=0;near.room.makeEmpty()
+        far.mesh.count=0;far.room.makeEmpty()
       }
     },
     add(kind:number,distance:number,root:T.Matrix4,t:number,blend:number,rest:number,swing:number,grade:T.Vector2,yaw:number,eyes:number,shirt:T.Color|undefined,hair:T.Color|undefined,legs:T.Color|undefined){
@@ -153,15 +154,17 @@ export function realPeople(group:T.Group,pose:(m:T.MeshStandardMaterial|T.MeshDe
       pool.crowns.setXYZW(i,hair?.r??0,hair?.g??0,hair?.b??0,hair?1:0)
     },
     finish(){
-      for(const {near,far} of kinds)for(const {mesh,phases,slopes,gaze,dyes,crowns,room} of [near,far]){
-        mesh.visible=mesh.count>0
-        if(!mesh.visible)continue
+      const flush=({mesh,phases,slopes,gaze,dyes,crowns,room}:Pool)=>{
+        const n=mesh.count
+        mesh.visible=n>0
+        if(!n)return
         // Head to feet and a stride around everybody in this batch.
         room.getBoundingSphere(mesh.boundingSphere!).radius+=2.2
-        for(const [a,n] of [[mesh.instanceMatrix,16],[phases,4],[slopes,4],[gaze,4],[dyes,4],[crowns,4]] as const){
-          a.clearUpdateRanges();a.addUpdateRange(0,mesh.count*n);a.needsUpdate=true
-        }
+        uploadFrom0(mesh.instanceMatrix,n*16)
+        uploadFrom0(phases,n*4);uploadFrom0(slopes,n*4);uploadFrom0(gaze,n*4)
+        uploadFrom0(dyes,n*4);uploadFrom0(crowns,n*4)
       }
+      for(let i=0;i<kinds.length;i++){flush(kinds[i].near);flush(kinds[i].far)}
     }
   }
 }

@@ -28,7 +28,7 @@ function partsReach(root:T.Object3D){
 
 // A part hides by size when each piece is small and all of them together
 // cover little: a hundred leaves are a crown, three bolts are nothing.
-type Part={node:T.Object3D;x:number;y:number;z:number;spread:number;size:number;cover:number}
+type Part={node:T.Object3D;x:number;y:number;z:number;spread:number;weight:number}
 const sphere=new T.Sphere()
 function measurePart(node:T.Object3D,mesh:T.Mesh):Part|undefined{
   if(mesh.children.length||mesh instanceof T.BatchedMesh)return
@@ -49,7 +49,7 @@ function measurePart(node:T.Object3D,mesh:T.Mesh):Part|undefined{
   const size=g.boundingSphere!.radius*scale
   // Larger things never get small enough within the street view.
   if(!(size>0&&size<6))return
-  return {node,x:sphere.center.x,y:sphere.center.y,z:sphere.center.z,spread:sphere.radius,size,cover:Math.max(1,Math.sqrt(pieces/12))}
+  return {node,x:sphere.center.x,y:sphere.center.y,z:sphere.center.z,spread:sphere.radius,weight:size*Math.max(1,Math.sqrt(pieces/12))}
 }
 function smallParts(root:T.Object3D){
   const parts:Part[]=[]
@@ -74,14 +74,16 @@ function smallParts(root:T.Object3D){
 
 // Set from the frame budget. Zero draws everything, and then costs nothing.
 export const partLimit={value:0}
-let least=0
+let least=0,invLeast=0,least4=0
 function hideParts(root:T.Object3D){
   const parts=(root.userData.smallParts??=smallParts(root)) as Part[]
+  const ex=eyePoint.x,ey=eyePoint.y,ez=eyePoint.z
   for(let i=0;i<parts.length;i++){
     const p=parts[i]
     if(!p.node.visible)continue
-    const d=Math.hypot(p.x-eyePoint.x,p.y-eyePoint.y,p.z-eyePoint.z)-p.spread
-    if(d>4&&p.size*p.cover<least*d){p.node.visible=false;hidden.push(p.node)}
+    const dx=p.x-ex,dy=p.y-ey,dz=p.z-ez
+    const thresh=p.spread+(p.weight>least4?p.weight*invLeast:4)
+    if(dx*dx+dy*dy+dz*dz>thresh*thresh){p.node.visible=false;hidden.push(p.node)}
   }
 }
 
@@ -93,8 +95,9 @@ function cullList(children:T.Object3D[]){
     if(!child.visible)continue
     const box=child.userData.cullBox as T.Box3|undefined
     if(box){
+      const reach=child.userData.cullReach as number
       // Part centres lie inside the box, so past this range all of them are hidden.
-      if(eye&&box.distanceToPoint(eye)>child.userData.cullReach||!frustum.intersectsBox(box)){
+      if(eye&&reach<Infinity&&box.distanceToPoint(eye)>reach||!frustum.intersectsBox(box)){
         child.visible=false
         hidden.push(child)
       }else if(eye&&least)hideParts(child)
@@ -113,6 +116,8 @@ export function withFrustumCull<R>(camera:T.Camera,scene:T.Scene,fn:()=>R):R{
   // Distance ranges follow the eye, not the sun's cameras.
   eye=camera instanceof T.PerspectiveCamera&&camera.zoom===1?eyePoint.setFromMatrixPosition(camera.matrixWorld):undefined
   least=eye?partLimit.value*Math.tan((camera as T.PerspectiveCamera).fov*Math.PI/360):0
+  invLeast=least>0?1/least:0
+  least4=least*4
   cullList(scene.children)
   try{
     return fn()

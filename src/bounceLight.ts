@@ -133,10 +133,12 @@ export class BounceLight{
   private districts=-1
   private wanted=false
   private filled=new WeakMap<T.BufferGeometry,BounceData>()
+  private filledData?:BounceData
+  private filledRevision=-1
   constructor(queue:Queue){this.queue=queue}
   // True while a trace for the current view is missing.
   busy=false
-  frame(eye:T.Vector3,height:number,light:T.DirectionalLight,dir:T.Vector3,enabled:boolean,pages:Iterable<Page>){
+  frame(eye:T.Vector3,height:number,light:T.DirectionalLight,dir:T.Vector3,enabled:boolean,pages:Iterable<Page>,pagesRevision=-1){
     const on=enabled&&this.strength>0&&light.intensity>0&&height<108
     this.busy=false
     if(on){
@@ -162,8 +164,10 @@ export class BounceLight{
     const colour=uniforms.bounceSun.value
     if(!on||!this.data){colour.setScalar(0);return}
     colour.copy(light.color).multiplyScalar(light.intensity*this.strength)
+    if(pagesRevision>=0&&pagesRevision===this.filledRevision&&this.filledData===this.data)return
     // One page per frame. A streamed page joins the light as it arrives.
-    for(const {lod,ground} of pages)if(lod<2&&this.fill(ground.geometry))break
+    for(const {lod,ground} of pages)if(lod<2&&this.fill(ground.geometry))return
+    if(pagesRevision>=0){this.filledRevision=pagesRevision;this.filledData=this.data}
   }
   private accept(data:BounceData){
     this.data=data

@@ -492,6 +492,7 @@ function freezeSpan(root:T.Object3D){
   }
 }
 
+const fineRanges=[70,118,178] as const
 export function riverSpans(w:World,scene:T.Scene){
   const models=[...new Set(w.riverBridges.values())].map(run=>({
     run,group:undefined as ReturnType<typeof build>|undefined
@@ -500,8 +501,9 @@ export function riverSpans(w:World,scene:T.Scene){
   // A span can cross six pages. Load it once on approach and share it
   // between all visible pages so the far end never vanishes mid-crossing.
   return (x:number,z:number,quality:number)=>{
-    for(const model of models){
-      const {run}=model
+    const fineMax=fineRanges[quality],fineMax2=fineMax*fineMax
+    for(let m=0;m<models.length;m++){
+      const model=models[m],{run}=model
       const {s,t}=run.locate(x,z),d=Math.hypot(t,Math.max(0,-s,s-run.length))
       const detail=spanDetail(d)
       if(!model.group&&detail==='full'){
@@ -511,10 +513,11 @@ export function riverSpans(w:World,scene:T.Scene){
       }
       if(!model.group)continue
       model.group.outer.visible=detail==='full'
-      model.group.fine.forEach((group,i)=>{
+      const fine=model.group.fine,t2=t*t
+      for(let i=0;i<fine.length;i++){
         const gap=Math.max(i*88-s,s-(i+1)*88,0)
-        group.visible=Math.hypot(t,gap)<[70,118,178][quality]
-      })
+        fine[i].visible=t2+gap*gap<fineMax2
+      }
     }
     const before=scene.children.length
     showModern(x,z,quality)
