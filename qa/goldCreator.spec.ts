@@ -18,7 +18,7 @@ test('untrusted origins cannot access games',async()=>{
   const req=new Request('https://example.org/games',{method:'POST'})
   assert.equal((await worker.fetch(req,{ORIGINS:'https://example.org'})).status,403)
 })
-test('two distinct test wins, replay verification, deduped votes and admin promotion',t=>{
+test('publication without tests, replay verification, deduped votes and admin promotion',t=>{
   const db=new DatabaseSync(':memory:');t.after(()=>db.close())
   const games=new GoldGames({storage:{sql:{exec:(s:string,...args:any[])=>({toArray:()=>s.startsWith('CREATE')?db.exec(s):db.prepare(s).all(...args)})},transactionSync:(f:()=>unknown)=>f()}})
   const call=(player:string,op:string,data={})=>games.handle({player,op,...data})
@@ -34,11 +34,11 @@ test('two distinct test wins, replay verification, deduped votes and admin promo
     assert.equal(call(player,'finish',{key,trace}).winner,side)
     assert.throws(()=>call(player,'finish',{key,trace}))
   }
-  win('maker','cops')
-  assert.throws(()=>call('maker','publish',{design}))
-  win('maker','robbers')
-  assert.throws(()=>call('maker','publish',{design:{...design,speed:14}}))
+  assert.throws(()=>call('maker','publish',{design:{...design,points:{}}}))
   const {id}=call('maker','publish',{design}).game
+  assert.equal(call('other','publish',{design}).existing,true)
+  assert.equal(call('other','publish',{design}).game.id,id)
+  assert.equal(call('other','list').games.length,1)
   assert.throws(()=>call('stranger','vote',{id,vote:1}))
   for(const player of ['maker','a','b','b','c']){
     assert.throws(()=>call('owner','official',{id,on:true,admin:true}))
