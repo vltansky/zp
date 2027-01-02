@@ -1,5 +1,5 @@
 import {execFileSync} from 'node:child_process'
-import {copyFileSync,existsSync,mkdtempSync,readFileSync} from 'node:fs'
+import {copyFileSync,existsSync,mkdtempSync,readdirSync,readFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {parseArgs} from 'node:util'
@@ -8,15 +8,48 @@ import {checkChange,checkUnfinished,isPhoto} from '../relay/playerChangeRules.js
 // Sends a player's finished change to the game, without a GitHub account. ChatGPT runs it from the repository root:
 //   node tools/sendChange.mjs --code <code> --title "One line" --about about.txt
 //   node tools/sendChange.mjs --code <code> --status
-//   --base <commit>   where the code came from a ZIP and git knows only a local commit (docs/contribute-with-ai.md)
+// Code from GitHub's ZIP has no git history: the archive itself then shows what changed. It is found beside the folder, or:
+//   --zip <path>      where the archive is
+//   --base <commit>   the archive is gone, and git has a local commit of the untouched code
 //   node tools/sendChange.mjs --code <code> --step researched --note "Found two photos"   tells us how it goes
 // The same command with the same code sends a correction. It replaces the change until it is in the game.
 // With "stuck" and "feedback" the unfinished code goes too, unless the change was sent. It appears in the public issue of the player's note.
-const {values}=parseArgs({options:{code:{type:'string'},title:{type:'string'},about:{type:'string'},status:{type:'boolean'},step:{type:'string'},note:{type:'string'},base:{type:'string'},to:{type:'string'}}})
+const {values}=parseArgs({options:{code:{type:'string'},title:{type:'string'},about:{type:'string'},status:{type:'boolean'},step:{type:'string'},note:{type:'string'},base:{type:'string'},zip:{type:'string'},to:{type:'string'}}})
 const inbox=values.to??'https://zp-player-changes.vl-tansky.workers.dev',url=inbox+(values.step?'/progress':'/change')
 const stop=message=>{console.error(message);process.exit(1)}
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:1e8})
-const start=()=>git('merge-base','HEAD','origin/main').trim()
+// The commit in the code's own folder that the change started from, unless a player's agent made it (docs/contribute-with-ai.md).
+function known(){
+  try{
+    const quiet=(...args)=>execFileSync('git',args,{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim(),base=quiet('merge-base','HEAD','origin/main')
+    return values.base||quiet('show','-s','--format=%ae',base)!=='zp@localhost'?base:undefined
+  }catch{/* No git here, or no history. */}
+}
+let first
+function start(){
+  if(first)return first
+  first=values.zip?undefined:known()
+  if(first)return first
+  const zip=values.zip??['..','../..'].flatMap(dir=>readdirSync(dir).filter(f=>f.endsWith('.zip')).map(f=>join(dir,f))).find(commitOf)
+  if(!zip)throw Error('Git does not know which code you started from. Pass the archive you unpacked with --zip <path>: the same unchanged ZIP from GitHub.')
+  fromZip(zip)
+  return first=git('rev-parse','HEAD').trim()
+}
+const commitOf=path=>/[\da-f]{40}$/.exec(readFileSync(path).subarray(-40).toString('latin1'))?.[0]
+// GitHub's archive has no history, but it ends with the id of its commit. The untouched files become a git
+// repository outside this folder, so the rest of the script compares with them as usual.
+function fromZip(path){
+  const commit=existsSync(path)&&commitOf(path)
+  if(!commit)throw Error(path+' is not an unchanged ZIP from GitHub: it does not name its commit.')
+  const folder=mkdtempSync(join(tmpdir(),'zp-zip-')),files=join(folder,'files'),repository=join(folder,'git')
+  process.on('exit',()=>rmSync(folder,{recursive:true,force:true}))
+  try{execFileSync('unzip',['-q',path,'-d',files])}
+  catch{execFileSync('python3',['-m','zipfile','-e',path,files])}
+  const clean={...process.env,GIT_DIR:repository,GIT_WORK_TREE:join(files,readdirSync(files)[0])}
+  for(const args of [['init','-q'],['add','-A','-f'],['-c','user.name=zp','-c','user.email=zp@localhost','-c','commit.gpgsign=false','commit','-q','--no-verify','-m','base'],['read-tree','--empty'],['read-tree','HEAD']])execFileSync('git',args,{env:clean,stdio:['ignore','ignore','pipe']})
+  Object.assign(process.env,{GIT_DIR:repository,GIT_WORK_TREE:process.cwd()})
+  values.base=commit
+}
 if(!/^[\da-f]{32}$/.test(values.code??''))stop('Pass --code with the 32-character code from the message.')
 
 // Some cloud computers let only curl through their proxy.
@@ -41,7 +74,7 @@ function unfinished(){
   return patch&&{base:values.base??base,patch}
 }
 // Said where the agent looks next, so that it does not forget the last report.
-const reflect='Before you finish, look back: what went wrong or slowly, and what one thing in our guide, tools or rules should change first? Send it with --step feedback --note "..." (English, up to 1500 characters, nothing about the player).'
+const reflect='Before you finish, look back: what went wrong or slowly, why (if so) the change was not sent, and what one thing in the first message, our guide, tools or rules should change first? Send it with --step feedback --note "..." (English, up to 1500 characters, nothing about the player or their home).'
 // A report is a courtesy: whatever happens to it, the work goes on.
 if(values.step){
   const answer=await post(JSON.stringify({step:values.step,note:values.note})).catch(()=>({}))
@@ -57,7 +90,8 @@ if(values.step){
 let body
 if(!values.status){
   if(!values.about||!existsSync(values.about))stop('Pass --about with a text file: what changed, the source and what was not checked.')
-  const base=start()
+  let base
+  try{base=start()}catch(error){stop('Not sent. '+error.message)}
   // Committed or not, everything that differs from main. A new file that should stay here belongs outside the repository.
   const changed=git('diff','--name-only','--no-renames','-z',base).split('\0'),added=git('ls-files','--others','--exclude-standard','-z').split('\0')
   const files=[...new Set([...changed,...added])].filter(path=>path&&path!==values.about)

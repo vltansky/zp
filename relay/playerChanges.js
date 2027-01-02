@@ -95,6 +95,8 @@ export default {
       if(error)return reply({ok:false,error},422)
       return ask('keep',{code,...work})
     }
+    // ChatGPT asks here first: an ordinary chat has no internet and learns it before the work.
+    if(url.pathname==='/'&&(method==='GET'||method==='HEAD'))return reply({ok:true,message:'This computer can send a change to the game.'})
     const entry=/^\/queue(?:\/([\da-f]{12})(\/work)?)?$/.exec(url.pathname)
     if(entry){
       if(!await fromJob(request.headers.get('Authorization'),env))return reply({ok:false},401)

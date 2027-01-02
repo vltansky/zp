@@ -61,7 +61,9 @@ test('a chat that cannot run commands explains why and offers ways on',()=>{
   assert.ok(prompt.indexOf('Work mode')<prompt.indexOf('1. Get the code'))
   assert.match(prompt,/Tell me why: [^]*which way I want[^]*to Work[^]*I key/)
   // On 2 January 2027 a free chat asked a player on a phone to download the ZIP and attach it.
-  assert.match(prompt,/sandbox without internet cannot[^\n]*Never ask me to download, attach or paste code or a ZIP/)
+  assert.match(prompt,/First run[^\n]*curl https:\/\/zp-player-changes[^\n]*without internet[^\n]*Do not ask me for code or a ZIP/)
+  // And a Work chat whose git clone failed had a ZIP and no way to send.
+  assert.match(prompt,/Only if both fail, ask me to attach that ZIP[^\n]*Keep the ZIP/)
   assert.match(prompt,/never just refuse[^\n]*Say why[^\n]*smaller version/)
   assert.match(prompt,/maintainers already have my first note/)
 })
@@ -76,6 +78,6 @@ test('the prompt checks without pictures first and reports its steps',()=>{
   // By 2 January 2027 five finished changes waited for an approval and never came.
   assert.match(prompt,/As soon as the check passes, send it\. Do not wait for my approval[^]*run the same command again: it replaces/)
   assert.match(prompt,/hand the code over with --step stuck/)
-  assert.match(prompt,/Always end with a reflection, even if you stop early: --step feedback/)
+  assert.match(prompt,/Always end with a reflection, even if you stop early: --step feedback[^\n]*why the change was not sent/)
   assert.match(prompt,/Before the first report, tell me[^\n]*the change, this log and unfinished code are public[^\n]*If I refuse, send nothing/)
 })
