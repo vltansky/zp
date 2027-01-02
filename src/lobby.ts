@@ -19,7 +19,8 @@ import {commitName,savedNick} from './playerProfile.ts'
 import {nickTerms,signInTerms} from './playerTerms.ts'
 import {activeSeconds} from './playRewards.ts'
 import {saveColours} from './carLook.ts'
-import {paintCount,colours,coloursKey,factory,readColours} from './palette.ts'
+import {earnedPaint,paintOpen} from './paintLock.ts'
+import {colours,coloursKey,factory,readColours} from './palette.ts'
 import {accountsEnabled,chosenCarKey,hostedAccounts,playerStore,saveScope} from './playerSave.ts'
 import {rides,type Ride} from './rides.ts'
 import {telemetry} from './telemetry.ts'
@@ -462,7 +463,7 @@ export function openLobby(tips:()=>void):Lobby{
     settlePlace({last})
     went=true
     telemetry?.lobby('go')
-    settleReady({car:Math.max(0,cars.findIndex(c=>c[0]===car)),colour:colours.slice(0,paintCount(activeSeconds())).findIndex(c=>c.id===colour)+1,
+    settleReady({car:Math.max(0,cars.findIndex(c=>c[0]===car)),colour:colours.findIndex((c,i)=>c.id===colour&&paintOpen(i+1,activeSeconds()))+1,
       nick:savedNick(),ride:foot?undefined:ride,weather,hour})
   }
   function highlighted():Start{
@@ -495,9 +496,10 @@ export function openLobby(tips:()=>void):Lobby{
     // Colours stay on the device. A new one knows only that of the last car, from the account.
     const mine=cars.findIndex(c=>c[0]===last?.car)
     if(mine>=0&&last?.colour&&read(()=>localStorage.getItem(coloursKey))===null)paints[factory[mine][0]]=last.colour
-    let elapsed=activeSeconds(),unlocked=paintCount(elapsed)
+    const openPaints=()=>colours.filter((_,i)=>paintOpen(i+1,elapsed)).length
+    let elapsed=activeSeconds(),unlocked=openPaints()
     let preview=0
-    const colourOf=(i:number)=>colours.slice(0,unlocked).findIndex(c=>c.id===paints[factory[i][0]])+1
+    const colourOf=(i:number)=>colours.findIndex((c,at)=>c.id===paints[factory[i][0]]&&paintOpen(at+1,elapsed))+1
     const saved=cars.findIndex(([name])=>name===read(()=>playerStore.getItem(chosenCarKey)))
     // The last ones first. Somebody new gets our advice instead.
     const recent=(last?.recent??[]).map(name=>rides.find(r=>r.id===name)?.id??cars.findIndex(c=>c[0]===name))
@@ -542,11 +544,11 @@ export function openLobby(tips:()=>void):Lobby{
     const paint=[tr('Заводський колір'),...colours.map(c=>c.name)].map((title,n)=>{
       const b=button(swatches,n?'':'stock','',()=>{
         // Keep the preview out of the start request, prewarm and saved paints.
-        preview=n>unlocked?n:0
+        preview=paintOpen(n,elapsed)?0:n
         if(preview)previewPaint(n)
         else{
           colour=n
-          if(colours[n-1]?.seconds)telemetry?.used('reward-equip',colours[n-1].id)
+          if(earnedPaint(n))telemetry?.used('reward-equip',colours[n-1].id)
         }
         draw()
       })
@@ -620,7 +622,7 @@ export function openLobby(tips:()=>void):Lobby{
       else delete all[factory[car][0]]
       read(()=>saveColours(all))
       read(()=>localStorage.setItem(rideKey,ride??''))
-      if(!ride&&colours[colour-1]?.seconds)telemetry?.used('reward-start',colours[colour-1].id)
+      if(!ride&&earnedPaint(colour))telemetry?.used('reward-start',colours[colour-1].id)
       const pick={car,colour,ride,nick:commitName(nick).nick,weather:weather[0]}
       left=true
       clearTimeout(resting)
@@ -643,11 +645,12 @@ export function openLobby(tips:()=>void):Lobby{
     const watching=new AbortController()
     // The pass and the hours from the account both come a moment after the lobby is drawn.
     const reopen=()=>{
-      const count=paintCount(elapsed=activeSeconds())
+      elapsed=activeSeconds()
+      const count=openPaints()
       if(count!==unlocked){
         unlocked=count
         if(!colour)colour=colourOf(car)
-        if(preview<=unlocked)preview=0
+        if(paintOpen(preview,elapsed))preview=0
         paint.forEach((b,n)=>{if(n)markPaint(b,n,elapsed,colours[n-1].name)})
         draw()
       }else lock()

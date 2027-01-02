@@ -1,6 +1,7 @@
 import {activeSeconds} from './playRewards.ts'
 import {carIndex} from './carChoice.ts'
 import {saveColours} from './carLook.ts'
+import {paintOpen} from './paintLock.ts'
 import {colours,coloursKey,factory,readColours} from './palette.ts'
 import type {StreetCar} from './takeCar.ts'
 
@@ -18,7 +19,7 @@ const saved=()=>{
     kept=readColours(localStorage.getItem(coloursKey),localStorage.getItem('zp-purse'))
     // Paint preferences are device-wide, but unlocks belong to the active save.
     const seconds=activeSeconds()
-    for(const [key,id] of Object.entries(kept))if((colours.find(c=>c.id===id)?.seconds??0)>seconds)delete kept[key]
+    for(const [key,id] of Object.entries(kept))if(!paintOpen(colours.findIndex(c=>c.id===id)+1,seconds))delete kept[key]
   }catch{kept={}}// Blocked storage: lives until the page closes.
   return kept
 }
@@ -31,7 +32,7 @@ export function coatOf(p:Driver){
 }
 export const hexOf=(n:number)=>colours[n-1]?.hex
 export function setCoat(p:Driver,n:number){
-  if((colours[n-1]?.seconds??0)>activeSeconds())return
+  if(!paintOpen(n,activeSeconds()))return
   // A car taken in the street keeps its colour until it is left behind.
   if(p.borrowed&&!p.borrowed.selected){p.borrowed.coat=n;return}
   p.coat=undefined

@@ -4,7 +4,7 @@ import {rewardActions} from './rewardActions.ts'
 import {lockedPaint,markPaint,previewPaint} from './paintPreview.ts'
 import {telemetry} from './telemetry.ts'
 import {platePicker} from './personalPlate.ts'
-import {paintCount} from './palette.ts'
+import {earnedPaint,paintOpen} from './paintLock.ts'
 import {activeSeconds} from './playRewards.ts'
 import {coatOf,colours,factory,rereadCoats,setCoat} from './carCoat.ts'
 import {carIndex} from './carChoice.ts'
@@ -37,7 +37,7 @@ export function colourRow(hosts:Iterable<HTMLElement>,p:Player,title:(colour:str
           return
         }
         setCoat(p,n)
-        if(colours[n-1]?.seconds)telemetry?.used('reward-equip',colours[n-1].id)
+        if(earnedPaint(n))telemetry?.used('reward-equip',colours[n-1].id)
         show()
       }
       line.append(b)
@@ -69,9 +69,11 @@ export function colourRow(hosts:Iterable<HTMLElement>,p:Player,title:(colour:str
     buttons:(root:HTMLElement)=>rows.find(r=>root.contains(r.host))!.buttons,
     next(){
       if(!available())return
-      setCoat(p,(coatOf(p)+1)%(paintCount(activeSeconds())+1))
-      const paint=colours[coatOf(p)-1]
-      if(paint?.seconds)telemetry?.used('reward-equip',paint.id)
+      const seconds=activeSeconds(),size=colours.length+1
+      let n=(coatOf(p)+1)%size
+      while(!paintOpen(n,seconds))n=(n+1)%size
+      setCoat(p,n)
+      if(earnedPaint(n))telemetry?.used('reward-equip',colours[n-1].id)
       show()
     }}
 }

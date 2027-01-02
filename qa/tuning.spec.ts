@@ -118,7 +118,8 @@ test('an administrator has every finish, paint and time award without the hours'
   const {own}=await import('../src/roleBadge.ts')
   const {activeSeconds}=await import('../src/playRewards.ts')
   const {timeAwards,badges}=await import('../src/playerBadges.ts')
-  const {paintCount,colours}=await import('../src/palette.ts')
+  const {colours}=await import('../src/palette.ts')
+  const {paintOpen}=await import('../src/paintLock.ts')
   const {ownScore}=await import('../src/scoreboard.ts')
   const pass=(role:string)=>role+'.'+(Date.now()+60000)+'.'+'a'.repeat(86)
   const hood=tuningCode(0,0,1),all=tuningCode(3,5,3)
@@ -130,7 +131,7 @@ test('an administrator has every finish, paint and time award without the hours'
   assert.ok(validTuning(hood,activeSeconds(),true))
   assert.ok(applyTuning(0,all,parked))
   assert.equal(tuningOf(0),all)
-  assert.equal(paintCount(activeSeconds()),colours.length)
+  assert.ok(colours.every((_,i)=>paintOpen(i+1,activeSeconds())))
   assert.ok(time(timeAwards(activeSeconds())))
   assert.ok(time(badges({})))
   // The scoreboard still tells the real hours.

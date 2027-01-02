@@ -39,7 +39,7 @@ function restored(p:Player){
   if(plateDigits())telemetry?.used('reward-restored','plate')
   if(district())telemetry?.used('reward-restored','district')
   const paint=colours[coatOf(p)-1]
-  if(paint?.seconds)telemetry?.used('reward-restored',paint.id)
+  if(paint?.seconds||paint?.streak)telemetry?.used('reward-restored',paint.id)
 }
 export function rewardActions(p:Player,refresh:()=>void,available:()=>boolean,tuning:ReturnType<typeof tuningMenu>){
   const settings=document.querySelector<HTMLDialogElement>('#settings')!
@@ -188,7 +188,7 @@ export function rewardActions(p:Player,refresh:()=>void,available:()=>boolean,tu
   // swatch alone does not mean that the player actually drove the car.
   window.addEventListener('zp-reward-drive',()=>{
     const paint=colours[coatOf(p)-1]
-    if(paint?.seconds)telemetry?.used('reward-drive',paint.id)
+    if(paint?.seconds||paint?.streak)telemetry?.used('reward-drive',paint.id)
     if(p.borrowed&&!p.borrowed.selected)return
     if(plateDigits())telemetry?.used('reward-drive','plate')
     if(district())telemetry?.used('reward-drive','district')

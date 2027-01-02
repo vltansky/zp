@@ -54,6 +54,8 @@ export default {
   'Темно-фіолетова':'Deep purple',
   'Золотиста':'Gold',
   'Перлинна':'Pearl',
+  'Коралова':'Coral',
+  'Завдання дня 7 днів поспіль':'Daily task 7 days in a row',
 
   // playerProfile.ts
   'Без лайки, будь ласка':'No swearing, please',

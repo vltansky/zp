@@ -87,6 +87,31 @@ export function retentionSummary(rows,today=dayNumber(Date.now())){
   })
 }
 
+// Who came back on the next Israel day: those who did the task of the day against
+// everybody else who reached the city on the same day, guests and accounts apart.
+export function dailySummary(rows,today=dayNumber(Date.now())){
+  const seen=new Map()
+  for(const row of rows){
+    if(!row.who)continue
+    if(!seen.has(row.who))seen.set(row.who,new Map())
+    const days=seen.get(row.who),day=Number(row.day),d=days.get(day)??{}
+    days.set(day,{member:d.member||!!Number(row.member),done:d.done||!!Number(row.done),match:d.match||!!Number(row.evening)})
+  }
+  const groups=new Map()
+  for(const days of seen.values())for(const [day,{member,done,match}] of days)
+    for(const did of [...done?['task']:[],...match?['evening match']:[],...!done&&!match?['neither']:[],'all']){
+      const who=member?'account':'guest',k=[day,who,did].join()
+      if(!groups.has(k))groups.set(k,{day,who,did,visitors:0,back:0})
+      const g=groups.get(k)
+      g.visitors++
+      if(days.has(day+1))g.back++
+    }
+  return [...groups.values()].sort((a,b)=>a.day-b.day||a.who.localeCompare(b.who)||a.did.localeCompare(b.did)).map(({day,back,...g})=>{
+    const known=today>day+1
+    return {cohort:dayName(day),...g,back_d1:known?back:null,d1_pct:known?pct(back,g.visitors):null}
+  })
+}
+
 // One wide row per device comes back; people read one row per district instead.
 // A visitor counts once in every district they spent time in, so visitors do not add up.
 const districtNames={voz:'Voznesenivskyi',ole:'Oleksandrivskyi',zav:'Zavodskyi',kom:'Komunarskyi',dni:'Dniprovskyi',kho:'Khortytskyi',she:'Shevchenkivskyi',out:'outside the districts'}
@@ -552,6 +577,13 @@ LIMIT 100000`},
 ${from(hours,['zp_ready'])} AND ${slot('zp_ready','account')} != ''
 GROUP BY who, day, device
 LIMIT 100000`},
+  daily:{about:'next-day return of those who did the task of the day or the evening match, against the others, guests and accounts apart',sql:hours=>`SELECT SUM(${rows}) AS samples, ${slot('zp_ready','distinct_id')} AS who, intDiv(toUInt32(timestamp)+${israel},86400) AS day,
+  max(if(${is('zp_ready')} AND ${slot('zp_ready','account')}!='',1,0)) AS member,
+  max(if(${is('zp_use')} AND ${use('used')} LIKE '% daily:done-%',1,0)) AS done,
+  max(if(${is('zp_use')} AND ${use('used')} LIKE '% evening:paid-%',1,0)) AS evening
+${from(hours,['zp_ready','zp_use'])}
+GROUP BY who, day
+LIMIT 100000`},
   districts:{about:'active minutes and visitors by city district and device, on foot, driving and riding',sql:hours=>`SELECT ${use('device')} AS device,
 ${districtCodes.map(code=>`  count(DISTINCT if(${inDistrict(code)}>0,${use('distinct_id')},''))-max(if(${inDistrict(code)}>0,0,1)) AS ${code}_visitors,
   ${districtSeconds(code,0)} AS ${code}_walk, ${districtSeconds(code,5)} AS ${code}_drive, ${districtSeconds(code,10)} AS ${code}_ride`).join(',\n')}
@@ -646,7 +678,7 @@ async function main(args){
   const days=args.indexOf('--days')
   if(days>=0&&at>=0)throw Error('Use either --hours or --days')
   // Retention starts with the data, on 1 January 2027, unless a period is given.
-  const wanted=args.find(a=>a==='retention'||a==='retentionaccounts')
+  const wanted=args.find(a=>a==='retention'||a==='retentionaccounts'||a==='daily')
   const since=Math.max(24,Math.ceil((Date.now()-Date.UTC(2026,11,31,22))/3600000))
   const hours=at>=0?Number(args.splice(at,2)[1]):days>=0?24*Number(args.splice(days,2)[1]):wanted?since:24
   if(!Number.isInteger(hours)||hours<1)throw Error('--hours takes a whole number, for example --hours 48')
@@ -665,7 +697,7 @@ async function main(args){
   const records=await query(sql)
   const found=name==='voice'?voiceSummary(records):name==='players'?playersSummary(records):name==='match'?matchSummary(records):name==='districts'?districtsSummary(records):name==='aisteps'?stepsSummary(records):name==='ai'?aiSummary(records,await playerPulls(hours)):
     name==='perfcheck'?perfCheckSummary(records):
-    name==='retention'||name==='retentionaccounts'?retentionSummary(records):records
+    name==='retention'||name==='retentionaccounts'?retentionSummary(records):name==='daily'?dailySummary(records):records
   if(json)return console.log(JSON.stringify(found,null,1))
   if(!found.length)return console.log('No rows.')
   console.table(found.map(row=>'hour' in row?{...row,hour:new Date(row.hour*1000).toISOString().slice(0,13)+'h'}:

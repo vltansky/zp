@@ -235,6 +235,7 @@
   "facadeReview": {
    "manual": "needs a facade sweep in dist/facades first"
   },
+  "daily": {},
   "firstPlaces": {},
   "firstSteps": {
    "timing": true

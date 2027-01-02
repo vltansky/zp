@@ -187,7 +187,7 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     }catch(error){telemetry?.fault('games',error);ui.toast(tr('Завдання не завантажилися. Перевірте з’єднання'))}
     finally{loading=false}
   }
-  const open=async(who?:Giver,quick?:Quick,from:'road'|'key'|'link'='key')=>{
+  const open=async(who?:Giver,quick?:Quick|'daily',from:'road'|'key'|'link'='key')=>{
     if(elsewhere())return
     if(loading||editor?.running||editor?.editing)return
     if(quick&&from==='road')telemetry?.used('spot','start-'+quick)
@@ -217,6 +217,10 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     ready()
   }
   ui.openGames=()=>void open()
+  // Checks that drive the game with ?qa must not meet a card they did not ask for.
+  const asked=new URLSearchParams(location.search)
+  if(!town&&(!asked.has('qa')||asked.has('daily')))void import('../daily/card.ts').then(({dailyCard})=>dailyCard(ui.touch,()=>!loading&&!ui.paused&&!desk?.running&&!editor?.running&&!editor?.editing&&!ui.player.trip&&!ui.player.ride,()=>void open(undefined,'daily','road')))
+    .catch(()=>{})// The task list still has it.
   addEventListener('keydown',e=>{
     if((e.code!=='KeyJ'&&!(e.code==='Backspace'&&desk?.trial))||e.ctrlKey||e.metaKey||e.altKey||ui.paused||document.querySelector('dialog[open]'))return
     const target=e.target as HTMLElement|null

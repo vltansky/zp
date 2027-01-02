@@ -452,8 +452,7 @@ await withBrowser(async browser=>{
     // The saved campaign opens all eight steps and the first task of each side job.
     const available=await page.locator('#gameDesk li button:not([aria-disabled])').evaluateAll(rows=>rows.map(row=>row.dataset.id))
     assert.deepEqual(available.sort(),[...steps,'chase-1','shift-1','phone-1'].sort())
-    const lap=page.locator('#gameDesk').getByRole('button',{name:/^Коло на час/})
-    assert.ok(await lap.evaluate(e=>e.matches(':focus')),'time trial has focus after reload')
+    assert.ok(await page.locator('#gameDesk .daily').evaluate(e=>e.matches(':focus')),'the task of the day has focus after reload')
     assert.equal(await page.locator('#gameDesk .next').getAttribute('data-id'),'round-3')
     if(out)await shot(page,out,'list-saved')
     assert.deepEqual(errors,[]);await page.close()

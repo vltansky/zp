@@ -38,6 +38,7 @@
 | Другие игроки на картах | `src/mapPeople.ts` |
 | Интерфейс на экране | `src/cityHud.ts` |
 | Мини-игры | `src/games/index.ts` |
+| Завдання дня, серія днів | `src/daily/desk.ts`, [daily.md](daily.md) |
 | Места с историей на карте и на улице | `src/discover/places.ts`, [discoveries.md](discoveries.md) |
 | Свет, тени, отражения | `src/light.ts`, `src/optics.ts`, `src/sunCascade.ts`, `src/shadowCache.ts`, `src/reflections.ts`, `src/lampStreaks.ts` (ночные дорожки фонарей на асфальте и лаке) |
 | Дождь, лужи, гроза | `src/rain.ts`, `src/wetness.ts`, `src/storm.ts` |

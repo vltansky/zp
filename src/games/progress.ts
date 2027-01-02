@@ -65,6 +65,7 @@ export class Progress{
     this.data=parse(text)
   }
   best(id:string){return this.data.best[id]}
+  get results():Readonly<Record1['best']>{return this.data.best}
   stars(id:string){return this.data.best[id]?.stars??0}
   get money(){return this.missions.reduce((s,m)=>s+(this.best(m.id)?.pay??0),0)}
   get total(){return this.missions.reduce((s,m)=>s+this.stars(m.id),0)}
