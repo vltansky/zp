@@ -4,6 +4,7 @@ import {mkdirSync,readFileSync,realpathSync,writeFileSync} from 'node:fs'
 import {join,sep} from 'node:path'
 import {parseArgs} from 'node:util'
 import sharp from 'sharp'
+import {prepareSurvey} from './placeSurvey.mjs'
 import {planAngles} from './placeAngles.mjs'
 import frames,{validateViews} from './placeCapture.mjs'
 import {freezeBuild} from './placeBuild.mjs'
@@ -12,6 +13,7 @@ import {acquire} from './schedule.mjs'
 
 const read=file=>JSON.parse(readFileSync(file,'utf8'))
 const save=(file,value)=>writeFileSync(file,JSON.stringify(value)+'\n',{flag:'wx'})
+export const approaches=views=>views.map(v=>({...v,id:'street-'+v.id}))
 export function checkDistrict(views,rows){
   assert.deepEqual(rows.map(r=>r.id),views.map(v=>v.id),'Missing district frame')
   for(const row of rows)assert(row.free&&!row.lost&&row.clearance?.blocked===0,'Invalid approach '+row.id)
@@ -50,8 +52,11 @@ export async function district(args){
     views=manifest.views
   }else{
     const near=await planAngles([ways[0],ways.at(-1)],[],'wall')
-    views=[...near,...await planAngles(ways,[],'district')]
-    if(v.roofs)views.push(...await planAngles(ways,[],'roof'))
+    views=[...approaches(near),...await planAngles(ways,[],'district')]
+    if(v.roofs){
+      const survey=prepareSurvey(ways,{street:true})
+      views.push(...await planAngles(ways,read(join(survey,'poses.json')),'roof'))
+    }
   }
   validateViews(views)
   save(join(out,'manifest.json'),{ways,views})

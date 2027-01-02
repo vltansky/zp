@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {annotate,summaries} from './placeDossier.mjs'
 import {groupRows} from './placeSpecialist.mjs'
-import {checkDistrict} from './placeDistrict.mjs'
+import {approaches,checkDistrict} from './placeDistrict.mjs'
 
 const sides=[{edge:0,length:20,v:-5},{edge:1,length:10,v:0},{edge:2,length:20,v:5},{edge:3,length:10,v:0}]
 const item={way:8,sides,source:['tile'],rights:'local',date:'unknown'}
@@ -33,4 +33,9 @@ test('whole scene review rejects missing, obstructed or reordered approaches',()
   assert.throws(()=>checkDistrict([a,b],[b,a]),/Missing/)
   assert.throws(()=>checkDistrict([a,b],[a]),/Missing/)
   assert.throws(()=>checkDistrict([a],[{...a,clearance:{blocked:1}}]),/Invalid/)
+})
+
+test('street and roof views can use the same building in one manifest',()=>{
+  const a={id:'h1-1'}
+  assert.deepEqual([...approaches([a]),a].map(v=>v.id),['street-h1-1','h1-1'])
 })
