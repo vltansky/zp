@@ -47,10 +47,10 @@ function axis(p:Point,q:Point,half:number,clearance:number,walkOnly=false):RowAr
 
 // Intersect each outer mouth with its actual facade. A plan may include
 // one mapped elbow. The two linings meet on the angle bisector there.
-function footway(path:Point[],b:Building,walls:readonly number[],half:number,rise:number){
+function footway(path:Point[],b:Building,walls:readonly number[],half:number,rise:number,clip=false){
   const legs=path.slice(1).map((q,i)=>axis(path[i],q,half,rise,true))
   for(const [i,a] of legs.entries()){
-    if(!(a.length>4&&a.length<19))return []
+    if(!clip&&!(a.length>4&&a.length<19))return []
     const trim={start:0,end:0,innerStart:i>0,innerEnd:i<legs.length-1}
     for(const front of [true,false]){
       if(front?trim.innerStart:trim.innerEnd)continue
@@ -62,13 +62,15 @@ function footway(path:Point[],b:Building,walls:readonly number[],half:number,ris
       if(left*right>=0||Math.min(Math.abs(left),Math.abs(right))<half+.2)return []
       const slope=((q[0]-p[0])*a.v-(q[1]-p[1])*a.u)/(right-left)
       const delta=(p[0]-x)*a.v-(p[1]-z)*a.u-slope*left
-      if(Math.abs(delta)>.1||Math.abs(slope)>.7)return []
+      // A through sidewalk may start and end outside. Never extend it to reach a wall.
+      if(Math.abs(slope)>.7||(clip?(front?delta<0:delta>0):Math.abs(delta)>.1))return []
       if(front){trim.start=slope;a.x+=a.v*delta;a.z-=a.u*delta;a.length-=delta}
       else{trim.end=slope;a.length+=delta}
     }
     a.front=[a.x,a.z]
     a.back=[a.x+a.length*a.v,a.z-a.length*a.u]
     a.trim=trim
+    if(clip)a.paved=true
   }
   if(legs.length===2){
     const [first,last]=legs,dot=first.u*last.u+first.v*last.v
@@ -109,7 +111,7 @@ export function indexRows(city:City,primary:WeakMap<Building,CourtArch>){
     const main=primary.get(b),group:RowArch[]=[]
     if(walk){
       const path=roads.get(walk.road)
-      if(path?.length===(walk.bend?3:2))group.push(...footway(path,b,walk.walls,walk.half,walk.rise))
+      if(path?.length===(walk.bend?3:2))group.push(...footway(path,b,walk.walls,walk.half,walk.rise,walk.clip))
     }else if(plan&&b.p.length===plan.points){
       for(const i of plan.returns){
         const [x,z]=b.p[i],[u,v]=b.p[i-1],q:Point=[(x+u)/2,(z+v)/2]
