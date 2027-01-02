@@ -8,6 +8,7 @@ export default {
   'Миша — озирнутися':'Move the mouse to look around',
   'Джойстик угору':'Push the joystick up',
   'Це газ. Потягніть униз — гальмо й задній хід':'That’s the gas. Pull down to brake and reverse.',
+  'Стрілки ліворуч':'Arrows on the left',
   'Джойстик убік':'Push the joystick sideways',
   'Так авто повертає':'That’s how the car turns',
   'LT — гальмо й задній хід':'LT to brake and reverse',

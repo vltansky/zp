@@ -698,6 +698,11 @@
     "src/modes/"
    ]
   },
+  "friendInvite": {
+   "args": [
+    "{out}"
+   ]
+  },
   "meetups": {
    "args": [
     "{out}"

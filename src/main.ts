@@ -163,7 +163,7 @@ async function start(){
   const flying=!!window.zpArrival
   // Resolve the private start alongside city loading. Explicit trips and links
   // must keep their own destinations, including returning from another city.
-  const startTask=directStart&&!away&&!seasonSpot&&!drive&&!params.has('trial')&&!params.has('meet')&&
+  const startTask=directStart&&!away&&!seasonSpot&&!drive&&!params.has('trial')&&!params.has('meet')&&!params.has('friend')&&
     params.get('account')!=='connected'?initialSpawn():undefined
   // A place picked in the lobby wins over the kept start.
   const lobby=startup.lobby
@@ -873,7 +873,7 @@ async function start(){
   }
   const accountReturn=params.get('account')
   const dueLesson=directStart&&!away&&lessonDue(firstVisit)
-  const shouldPromptArrival=!lobby&&directStart&&opening&&!atHome&&!seasonSpot&&player.drive&&!params.has('trial')&&
+  const shouldPromptArrival=!lobby&&directStart&&opening&&!atHome&&!seasonSpot&&player.drive&&!params.has('trial')&&!params.has('friend')&&
     accountReturn!=='connected'&&accountReturn!=='ready'&&accountReturn!=='error'
   let revealed=false,arrivalPrompted=false
   let entered=!lobby

@@ -284,7 +284,7 @@ async function open(){
   const query=new URLSearchParams(location.search)
   const asked=stored(()=>sessionStorage,'zp-lobby')
   if(asked)sessionStorage.removeItem('zp-lobby')
-  const lobby=directStart&&(!retry||asked)&&!seasonSpot&&!['trial','meet','inspect','town','train'].some(k=>query.has(k))&&
+  const lobby=directStart&&(!retry||asked)&&!seasonSpot&&!['trial','meet','friend','inspect','town','train'].some(k=>query.has(k))&&
     !navigator.webdriver&&!robot(navigator.userAgent)
   if(lobby){
     stillArrival()
@@ -303,7 +303,8 @@ async function open(){
     // The aerial poster drifts behind the invitation.
     const invite=document.createElement('p')
     invite.id='invite'
-    invite.textContent=matchMedia('(hover:hover)').matches?tr('Натисніть будь-яку клавішу, щоб поїхати'):tr('Торкніться, щоб поїхати')
+    const friend=query.has('friend')?tr('Друг чекає на вас у місті.')+' ':''
+    invite.textContent=friend+(matchMedia('(hover:hover)').matches?tr('Натисніть будь-яку клавішу, щоб поїхати'):tr('Торкніться, щоб поїхати'))
     document.getElementById('loading')?.append(invite)
     telemetry?.loading('invite',0)
     await gesture()

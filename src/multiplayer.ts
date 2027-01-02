@@ -50,6 +50,7 @@ import {cafeSeats,wireSeats,seatAtPose} from './cafeSeats.ts'
 import {clink} from './clink.ts'
 import {modeOf,openModes,type Ask,type ModeId} from './modes/list.ts'
 import {isMode,type BaseTick,type Status} from './modes/wire.ts'
+import {friendInvite} from './friendInvite.ts'
 import {isRally,type Act as RallyAct,type Kind as RallyKind,type Rally,type RallyEvent} from './rally/plan.ts'
 import {sound} from './radio.ts'
 
@@ -357,6 +358,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     admin:()=>moderated&&roles.get(self)==='admin',
     display
   })
+  friendInvite(ui,{self:()=>self,id:()=>roomId,online:()=>link==='online'&&!!socket,bodies,display})
   // Everyone else changes, the player stays where they are.
   function move(city:number){
     // The list can still be open while a lost connection waits for its next try.

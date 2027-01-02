@@ -22,7 +22,7 @@ import {KeyboardDrive} from './keyboardDrive.ts'
 import {steadyChase,saveSteadyChase} from './speedView.ts'
 import type {Role} from './roleBadge.ts'
 import {hud,markRole,type Hud} from './cityHud.ts'
-import {icon,button,pedals,pedalLayout,slidePedal} from './controlIcons.ts'
+import {icon,button,pedals,slidePedal} from './controlIcons.ts'
 import type {PerspectiveCamera} from 'three'
 import {Photo} from './photo.ts'
 import {tramStopState,type Tram,type Trams} from './trams.ts'
@@ -68,6 +68,7 @@ import {openGround} from './mapPoint.ts'
 import {addressPanel,travel as arriveAt,travelToMatch as matchTravel} from './addressPanel.ts'
 import {driftBrake,Thumb,keyDrive,sprint,touchMode} from './joystick.ts'
 import {touchGuard} from './touchGuard.ts'
+import {touchLayout,watchHold} from './phoneHold.ts'
 import {saveSplitPedals,savedSplitPedals,saveSteering,savedSteering,steering,steeringScale} from './steeringSensitivity.ts'
 import {raining,slippery} from './wetness.ts'
 import type {craftPlay} from './craftPlay.ts'
@@ -1285,13 +1286,10 @@ export class Controls{
     const wheel=el<HTMLInputElement>('steering')
     wheel.oninput=()=>saveSteering(this.thumb.sensitivity=steeringScale(wheel.valueAsNumber))
     const split=el<HTMLInputElement>('splitPedals')
-    split.checked=this.thumb.splitPedals
-    pedalLayout(el('pad'),split.checked)
-    split.onchange=()=>{
-      this.release()
-      saveSplitPedals(this.thumb.splitPedals=split.checked)
-      pedalLayout(el('pad'),split.checked)
-    }
+    split.checked=savedSplitPedals()
+    const lay=touchLayout(el('pad'),this.thumb,()=>this.release())
+    if(this.touch)watchHold(()=>player.drive&&!this.paused,this.thumb)
+    split.onchange=()=>{this.release();saveSplitPedals(split.checked);lay()}
     const haptics=el<HTMLInputElement>('haptics')
     haptics.onchange=()=>saveHaptics(this.haptics=haptics.checked)
     hour.oninput=()=>{
@@ -2009,7 +2007,7 @@ export class Controls{
     if(this.coach.active)this.coach.frame(dt,{drive:p.drive&&!p.ride&&!p.trip&&!p.craft?.active,speed:p.speed,steer:s},{
       covered:this.paused||this.photo.active||this.overlook.active||!!this.operator||!el('chooser').hidden||
         document.body.classList.contains('gaming')||document.body.classList.contains('clean'),
-      pad:this.padUsed,keys:this.keys,split:this.thumb.splitPedals})
+      pad:this.padUsed,keys:this.keys,split:this.thumb.arrows?'arrows':this.thumb.splitPedals})
     const boost=p.drive&&!this.paused&&!!(has('ShiftLeft')||has('ShiftRight')||has('Nitro')||pad.drive.fast)
     p.updateGhost(now,(driving||!p.drive)&&!this.paused&&!!(f||s||boost||has('Space')||pad.brake))
     if(this.mapHint&&driving&&!this.paused&&!this.overlook.active&&!this.touch&&

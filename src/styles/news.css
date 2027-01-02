@@ -21,6 +21,10 @@ body:is(.photograph,.gaming) #news,body:has(dialog[open]) #news,#ui:has(#chooser
 #firstPlaces .answers button{flex:1;justify-content:center;min-height:44px;gap:8px;border-radius:12px;font-weight:700;white-space:nowrap}
 #firstPlaces .tell{background:oklch(1 0 0/.12)}
 
+/* A friend beside the player comes first, and Y belongs to that card alone. */
+#news>#friendCard{order:0}
+#news:has(>#friendCard:not([hidden]))>:is(#event,#events,#changeLive,#fairHint,#gameSpotlight,#found,#firstPlaces){display:none!important}
+
 .newsCard{display:flex;align-items:center;gap:12px;max-width:100%;padding:8px 8px 8px 14px;border:1px solid var(--line);border-radius:16px;background:var(--panel);box-shadow:0 2px 12px #0005;line-height:1.25;pointer-events:auto}
 :is(.newsCard,#voiceArea,#events) [hidden],:is(.newsCard,.newsChip,#events)[hidden]{display:none!important}
 .newsCard small{display:block;color:var(--muted);font-size:.8rem;font-variant-numeric:tabular-nums}

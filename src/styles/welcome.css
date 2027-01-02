@@ -123,6 +123,14 @@ body:is(.gaming,.photograph) #myruStart,#myruStart[hidden]{display:none}
   .touchUi.driving:has(#pad.pedals.split) #action:has(#viewSeat:not([hidden])){bottom:calc(var(--edge) + 2 * var(--pedal) + 18px)}
 }
 
+/* Sideways, two thumbs: arrows on the left where the joystick stands upright. */
+#pad:not(.pedals.arrows) :is(#ArrowLeft,#ArrowRight){display:none}
+.touchUi #pad.pedals.arrows :is(#ArrowLeft,#ArrowRight){--arrow:calc(var(--pedal)*1.25);position:fixed;bottom:calc(var(--edge) + 4px);width:var(--arrow);height:var(--arrow);color:white;border:1.5px solid #ffffff80}
+.touchUi #pad.pedals.arrows #ArrowLeft{left:calc(var(--pad) + var(--safeL))}
+.touchUi #pad.pedals.arrows #ArrowRight{left:calc(var(--pad) + var(--safeL) + var(--pedal)*1.25 + 14px)}
+.touchUi #stick:has(~ #pad.pedals.arrows){display:none!important}
+.touchUi #ui:has(#pad.pedals.arrows) #speed,#driveStart:has(#pad.pedals.arrows) output{left:calc(var(--pad) + var(--safeL) + var(--pedal)*2.5 + 32px)}
+
 /* Only shown during a desktop free-drive skill chain. */
 #drivingSkills{
   position:absolute;right:8px;bottom:calc(100% + 4px);

@@ -13,6 +13,7 @@ import {english,placeName,switchLanguage,tr} from './i18n.ts'
 import {askCities,shownCities,startCity,type Cities} from './cityList.ts'
 import {keptCity} from './citySeat.ts'
 import {cityNumber,configuredCity,endpoint} from './cityWire.ts'
+import {inviteFriend} from './lobbyFriend.ts'
 import {commitName,savedNick} from './playerProfile.ts'
 import {nickTerms,signInTerms} from './playerTerms.ts'
 import {activeSeconds} from './playRewards.ts'
@@ -140,7 +141,7 @@ export function openLobby(tips:()=>void):Lobby{
   let own=panels.length-1
   let open=last?0:panels.findIndex(p=>p.id===read(()=>localStorage.getItem(placeKey)))
   if(open<0||open===own&&!choice)open=choice?own:0
-  let stopCounting=()=>{},settleServer=()=>{}
+  let stopCounting=()=>{},settleServer=()=>{},pinServer=():number|undefined=>undefined
   // The last answer of the relay, so the number is there at once on the next step.
   let known:Cities|undefined
   let weather=weathers[0]
@@ -268,6 +269,8 @@ export function openLobby(tips:()=>void):Lobby{
       at.searchParams.set('city',String(now))
       history.replaceState(history.state,'',at)
     }
+    // A friend's link names a server, so the player has to start on the same one.
+    if(choosing)pinServer=()=>mine=startCity(cities,mine)??mine
     stopCounting=()=>{clearInterval(timer);document.removeEventListener('pointerdown',outside)}
   }
 
@@ -342,6 +345,8 @@ export function openLobby(tips:()=>void):Lobby{
     const title=element(head,'div','title')
     element(title,'h1','',tr('Звідки почнемо?'))
     count(title,true)
+    const friend=button(title,'friend','',()=>inviteFriend(root,pinServer))
+    friend.innerHTML=icon('people')+tr('Запросити друга')
     const updates=element(title,'a','lobbyUpdates')
     updates.href='https://t.me/misto_ua_updates'
     updates.target='_blank'

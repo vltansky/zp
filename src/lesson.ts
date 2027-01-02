@@ -76,13 +76,16 @@ const lines:Record<Input,Record<'gas'|'steer',[picture:string,title:string,note:
     steer:[cap(tr('Лівий стік')),tr('Кермо'),tr('Правий стік — озирнутися')]
   }
 }
-export function lessonHtml(step:Step,input:Input,split=false){
+/** Pedals of their own, and arrows instead of the joystick. */
+export type Split=boolean|'arrows'
+export function lessonHtml(step:Step,input:Input,split:Split=false){
   if(step==='more')return input==='touch'
     ?'<div>'+icon('menu')+'<b>'+tr('Сезон і час доби')+'</b></div><p>'+tr('Щоб іти пішки, зупиніться й натисніть «Вийти».')+' '+tr('Камера — кнопка внизу екрана.')+'</p>'
     :'<div class="keys">'+([['F',tr('Вийти й піти пішки')],['Z',tr('Камера: салон або ззовні')],['V',tr('Інший транспорт')],['J',tr('Перегони й завдання')],['Esc',tr('Сезон і час доби')]] as const)
       .map(([key,what])=>'<span>'+cap(key)+what+'</span>').join('')+'</div>'
   const [picture,title,note]=split&&input==='touch'&&step==='gas'
-    ?[icon('up'),tr('Газ'),tr('Натисніть газ праворуч')]:lines[input][step]
+    ?[icon('up'),tr('Газ'),tr('Натисніть газ праворуч')]:
+    split==='arrows'&&input==='touch'&&step==='steer'?[icon('swap'),tr('Стрілки ліворуч'),tr('Так авто повертає')]:lines[input][step]
   return '<div>'+picture+'<b>'+title+'</b></div>'+'<p>'+note+'</p>'
 }
 
@@ -94,7 +97,7 @@ export function coach(root:HTMLElement,touch:boolean,used?:(step:string)=>void){
   line.setAttribute('role','status')
   box.append(line)
   root.append(box)
-  let input:Input=touch?'touch':'keys',split=false
+  let input:Input=touch?'touch':'keys',split:Split=false
   const steps=lesson(step=>{
     document.body.classList.toggle('learning',!!step)
     document.body.dataset.lesson=step??''
@@ -112,7 +115,7 @@ export function coach(root:HTMLElement,touch:boolean,used?:(step:string)=>void){
     start:steps.start,
     stop:steps.stop,
     get active(){return !!steps.step},
-    frame(dt:number,p:Drive,view:{covered:boolean;pad:boolean;keys:Set<string>;split:boolean}){
+    frame(dt:number,p:Drive,view:{covered:boolean;pad:boolean;keys:Set<string>;split:Split}){
       if(!steps.step)return
       // Menus, the map and the photo mode stop the clock too.
       if(box.hidden!==view.covered)box.hidden=view.covered

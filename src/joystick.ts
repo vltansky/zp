@@ -71,6 +71,8 @@ export class Thumb{
   back=false
   sensitivity:number
   splitPedals:boolean
+  // Arrows stand in for the stick, see phoneHold.ts.
+  arrows=false
   constructor(sensitivity=1,splitPedals=false){this.sensitivity=sensitivity;this.splitPedals=splitPedals}
   get wheel(){return wheel(this.travel,this.sensitivity)}
   walk(keys:Drive){return steer(keys,this.value)}

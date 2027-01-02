@@ -20,7 +20,7 @@ const icons=new Map([
  ['bus','M5 4h14v13H5zM5 11h14M8 17v3m8-3v3M8 14h.01m8 0h.01'],['swap','M7 4 3 8l4 4M3 8h14m0 12 4-4-4-4m4 4H7'],
  ['boat','M3 14h18l-3 6H6ZM7 14V9h7l3 5M10 9V5'],['stork','M3 14c3-4.5 7-4.500 10.500-2.500 2-1.500.5-4.500 1.500-6.500.6-1.300 2.400-1.300 3 0L22 7.500M13.500 11.500c0 3.500-3.500 5-7 4L3 14M8.500 16v5m3-5.700V21m-3 0H10m1.500 0H13'],['heli','M4 5h16M12 5v3M5 9l4 1h6a4 4 0 0 1 4 4v2h-8a5 5 0 0 1-3-4L4 11ZM9 20h11M12 16v4m5-4v4'],
  ['walk','M15 4a1.6 1.6 0 1 1-3.2 0A1.6 1.6 0 0 1 15 4ZM6 13l1.5-4 5-1.5L16 12h3M13 8l-2 6 4 3 1.3 5M11 14l-2 5-4 2'],
- ['down','M12 4V20m-7-7 7 7 7-7'],['up','M12 20V4m-7 7 7-7 7 7'],['jump','M12 16V4m-6 6 6-6 6 6M5 20h14'],
+ ['right','M9 5l7 7-7 7'],['down','M12 4V20m-7-7 7 7 7-7'],['up','M12 20V4m-7 7 7-7 7 7'],['jump','M12 16V4m-6 6 6-6 6 6M5 20h14'],
  ['turn','M7 21v-8a4 4 0 0 1 4-4h8m-5-5 5 5-5 5'],['uturn','M17 21V9a5 5 0 0 0-10 0v8m-4-4 4 4 4-4'],
  ['rain','M6 15a4 4 0 0 1-1-8 7 7 0 0 1 13-1 4.5 4.5 0 0 1 0 9M8 18l-1 3m5-3-1 3m5-3-1 3'],
  ['storm','M6 15a4 4 0 0 1-1-8 7 7 0 0 1 13-1 4.5 4.5 0 0 1 0 9M13 10l-3 5h4l-3 6'],
@@ -51,7 +51,8 @@ export function pedals(){
   return `<button id="FootBrake" aria-label="${tr('Назад — тримайте «Гальмо»')}"><span>${tr('Гальмо')}</span></button>
     <button id="Throttle" aria-label="${tr('Газ')}"><span>${tr('Газ')}</span></button>
     <button id="Reverse" aria-label="${tr('Задній хід')}"><span>R</span></button>
-    <button id="Nitro" aria-label="${tr('Нітро')}">${icon('nitro')}<span>${tr('Нітро')}</span></button>`
+    <button id="Nitro" aria-label="${tr('Нітро')}">${icon('nitro')}<span>${tr('Нітро')}</span></button>
+    <button id="ArrowLeft" aria-label="${tr('Ліворуч')}">${icon('back')}</button><button id="ArrowRight" aria-label="${tr('Праворуч')}">${icon('right')}</button>`
 }
 
 export function pedalLayout(pad:HTMLElement,split:boolean){
@@ -60,10 +61,11 @@ export function pedalLayout(pad:HTMLElement,split:boolean){
 }
 
 // Pointer capture keeps one thumb on the pad. Crossing a gap retains the
-// last pedal so sliding across the pad takes just one finger.
-const pedalIds=new Set(['Nitro','FootBrake','Throttle','Reverse'])
+// last pedal so sliding across the pad takes just one finger. The arrows are the other thumb's.
+const thumbs=[new Set(['Nitro','FootBrake','Throttle','Reverse']),new Set(['ArrowLeft','ArrowRight'])]
 export function slidePedal(e:PointerEvent,current?:string){
-  if(!current||!pedalIds.has(current))return
+  const mine=thumbs.find(ids=>ids.has(current!))
+  if(!mine)return
   const id=document.elementFromPoint(e.clientX,e.clientY)?.closest('#pad button')?.id
-  if(id&&id!==current&&pedalIds.has(id))return id
+  if(id&&id!==current&&mine.has(id))return id
 }

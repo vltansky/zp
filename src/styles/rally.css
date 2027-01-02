@@ -30,7 +30,7 @@ body:not(.touchUi) #news:has(>#rally:not([hidden])){max-width:min(510px,50vw)}
   .touchUi #rally.line .pic{display:none}
 }
 /* The open list of players has its own row of the event and lies over the card. */
-body:not(.touchUi) #ui:has(#roomList:not([hidden])) #rally{visibility:hidden}
+body:not(.touchUi) #ui:has(#roomList:not([hidden])) #news{visibility:hidden}
 /* The sign-up for a game with other people, src/modes/lobby.ts. */
 .modeCard{order:-1;font-variant-numeric:tabular-nums}
 .modeCard .x{gap:5px;padding:0 6px}
