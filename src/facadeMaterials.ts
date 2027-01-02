@@ -27,9 +27,9 @@ export function masonryMaterial(src:string,kind:MasonryKind){
   const flat='rgb(128,128,255)'
   const normalMap=brick?repeat(brickNormal,false,flat):(grain??=repeat(plasterNormal,false,flat))
   const roughnessMap=repeat(brick?brickRoughness:kind==='stone'?stoneRoughness:plasterRoughness,false,'#fff')
-  const scale=brick?.55:.24
+  const scale=brick?.74:.34
   const material=new T.MeshStandardMaterial({map,normalMap,roughnessMap,vertexColors:true,
-    roughness:brick?.86:.92,normalScale:new T.Vector2(scale,scale)})
+    roughness:brick?.84:.90,normalScale:new T.Vector2(scale,scale)})
   // All masonry kinds share one compiled program; per-kind weathering strength
   // and rain soak factors are passed as uniforms to avoid redundant PSO builds.
   material.customProgramCacheKey=()=>'masonry'
@@ -56,16 +56,16 @@ const weatherNoise=`
 const facadeDetailFade=[140,190] as const
 function weather(s:Program,kind:MasonryKind){
   // The August 2016 panorama of 173 Sobornyi varies by L* 5 across its brick.
-  const strength=kind==='brick'?.42:1
+  const strength=kind==='brick'?.46:1
   // Porous render darkens most when soaked; fired brick and dense stone less.
-  const soak=kind==='plaster'?.36:kind==='brick'?.3:.24
+  const soak=kind==='plaster'?.38:kind==='brick'?.32:.26
   const [fadeStart,fadeEnd]=facadeDetailFade
   s.uniforms.facadeDamp=damp
   s.uniforms.facadeStrength={value:strength}
   s.uniforms.facadeSoak={value:soak}
   // Render is laid by hand and waves by a centimetre or two in a metre. Brick
   // is flat, and its relief read large would show giant bricks.
-  s.uniforms.facadeWave={value:kind==='brick'?0:.13}
+  s.uniforms.facadeWave={value:kind==='brick'?0:.18}
   s.vertexShader='varying vec3 facadeSite;\nvarying vec2 aprilWallUV;\nvarying float vFacadeNear;\n'+aprilBlockAxis+s.vertexShader.replace('#include <worldpos_vertex>',`#include <worldpos_vertex>
     vec3 siteNormal=normalize(mat3(modelMatrix)*objectNormal);
     vec4 sitePoint=modelMatrix*vec4(transformed,1.);
@@ -119,8 +119,11 @@ function weather(s:Program,kind:MasonryKind){
         vec3 lime=mix(vec3(1.14,1.12,1.08),vec3(.64,.57,.51),smoothstep(.22,.81,scar));
         tint*=mix(vec3(1.),lime,vFacadeNear*smoothstep(.01,.28,scar));
         tint*=1.-.28*streak;
+        // Subtle road-spray and damp darkening near the base of vertical walls.
+        float splash=(1.-smoothstep(0.,2.2,site.y))*smoothstep(.25,.75,facadeNoise(site*vec2(1.4,.9)+7.3));
+        tint*=1.-.18*splash;
         diffuseColor.rgb*=mix(vec3(1.),tint,wall);
-        roughnessFactor=clamp(roughnessFactor+wall*(.06*(broad-.5)+.05*streak),0.,1.);
+        roughnessFactor=clamp(roughnessFactor+wall*(.06*(broad-.5)+.05*streak-.08*splash),0.,1.);
         // Rain soaks walls unevenly: the old streak paths and the weathered
         // patches hold water longest, so a wet facade reads blotchy, not dimmed.
         float soaked=facadeDamp*mix(.5,1.,broad)*mix(.75,1.,streak);

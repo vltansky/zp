@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import {snowRooms,snowShelter} from './snowShelter.ts'
 import {snowPowder,snowRule} from './snowCover.ts'
 
@@ -29,7 +30,27 @@ const lay=(rough:string)=>`
     #endif
     snowLay*=underRoof(snowAt)?0.:snowRule.x*smoothstep(snowRule.y,snowRule.y+.35,length(vViewPosition));
     vec3 mound=snowSample(snowAt.xz*1.8);
-    diffuseColor.rgb=mix(diffuseColor.rgb,${snowPowder}*(.83+.19*mound.x),snowLay);
+    // #1 Procedural Noise: multi-octave fBm grit & road-slush dirt variation (2 octaves on mobile)
+    float dirtN=${device.mobile
+      ?'snowNoise(snowAt.xz*.42+snowAt.y*.15)*.65+snowNoise(snowAt.xz*1.35-snowAt.y*.4)*.35'
+      :'snowNoise(snowAt.xz*.42+snowAt.y*.15)*.55+snowNoise(snowAt.xz*1.35-snowAt.y*.4)*.30+snowNoise(snowAt.xz*4.1)*.15'};
+    float dirtMask=smoothstep(.58,.86,dirtN)*smoothstep(.98,.55,snowFace);
+    vec3 snowTint=mix(${snowPowder}*(.83+.19*mound.x),vec3(.42,.40,.37),dirtMask*.52);
+    // #9 Subsurface Scattering: cool blue internal scatter & velvety grazing Fresnel rim in clean snow
+    vec3 snowView=normalize(vViewPosition);
+    float snowFresnel=pow(1.-clamp(dot(normal,snowView),0.,1.),3.);
+    float sssClean=1.-dirtMask*.85;
+    vec3 snowSSS=mix(vec3(.72,.84,1.),vec3(.96,.98,1.),snowFace)*snowFresnel*.16*sssClean;
+    ${device.mobile?'diffuseColor.rgb=mix(diffuseColor.rgb,snowTint+snowSSS,snowLay);':`
+    // Crystalline snow micro-sparkle (view-dependent glints on nearby clean snow, desktop only)
+    float snowDist=length(vViewPosition);
+    float snowGlint=0.;
+    if(snowDist<28.&&sssClean>.25){
+      float gCell=snowHash(floor(snowAt.xz*18.5+snowAt.y*6.)+floor(snowView.xy*5.));
+      float gFade=(1.-smoothstep(8.,28.,snowDist))*smoothstep(.55,.95,snowFace)*sssClean;
+      snowGlint=smoothstep(.984,.999,gCell)*gFade*.95;
+    }
+    diffuseColor.rgb=mix(diffuseColor.rgb,snowTint+snowSSS+vec3(.94,.97,1.)*snowGlint,snowLay);`}
     #if !defined(USE_CLEARCOAT) && !defined(ALPHA_TO_COVERAGE)
       if(snowRule.w<.5&&snowLay>0.&&length(vViewPosition)<24.){
         vec2 slope=mound.yz*(.18*snowLay*(1.-smoothstep(9.,24.,length(vViewPosition))));

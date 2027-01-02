@@ -154,12 +154,12 @@ export const roadShader=`
 export const roadNormals=`
  // Reuse gradients computed in roadShader; skip fine normal scans past fade.
  float roadWeight=fade*(1.-customBlock)*clamp(m.g+m.b+loose*.75,0.,1.);
- if(roadWeight>0.){
+  if(roadWeight>0.){
    vec2 chips=sampleScanGrad(normals,laneUV,0.,laneDx,laneDy).rg-.5;
    // Worn tire tracks burnish micro-aggregate peaks, sharpening grazing highlights.
-   chips*=1.-.35*clamp(bandWear,0.,1.);
+   chips*=1.-.42*clamp(bandWear,0.,1.);
    vec2 stone=vec2(0.);
    if(m.b>.002)stone=sampleScanGrad(normals,stoneUV,1.,stoneDx,stoneDy).rg-.5;
-   vec2 rough=mat2(.835,.549,-.549,.835)*mix(chips*mix(.58,.34,damp),stone*.75,m.b);
+   vec2 rough=mat2(.835,.549,-.549,.835)*mix(chips*mix(.78,.38,damp),stone*.92,m.b);
    grain=mix(grain,rough,roadWeight);
- }`
+  }`
