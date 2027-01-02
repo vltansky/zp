@@ -57,3 +57,21 @@ test('access counters cannot change the decision',async()=>{
   assert.equal((await worker.fetch(request('/spawn','RU'),env)).status,403)
   assert.equal(await (await worker.fetch(request('/','UA',true),env)).text(),'room')
 })
+
+test('bulk crawlers cannot use the game endpoints and robots cannot index the relay',async()=>{
+  const {env,visits}=setup()
+  for(const path of ['/','/cities','/spawn','/t']){
+    const req=request(path,'UA',path==='/')
+    req.headers.set('User-Agent','Mozilla/5.0 (compatible; GPTBot/1.0)')
+    assert.equal((await worker.fetch(req,env)).status,403)
+  }
+  assert.match(await (await worker.fetch(request('/robots.txt','UA'),env)).text(),/Disallow: \//)
+  assert.equal(visits(),0)
+})
+
+test('excessive listing and spawn requests are stopped before the city',async()=>{
+  const {env,visits}=setup()
+  const limited={...env,ZP_READ_RATE:{limit:async()=>({success:false})}}
+  for(const path of ['/cities','/spawn'])assert.equal((await worker.fetch(request(path,'UA'),limited)).status,429)
+  assert.equal(visits(),0)
+})

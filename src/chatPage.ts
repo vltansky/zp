@@ -1,3 +1,4 @@
+import {verifyJoin} from './verifyJoin.ts'
 import {admitAdmin} from '../src/adminGate.ts'
 import {addWords,english,locale,tr} from '../src/i18n.ts'
 import {blockedChat,blockedMessage,sharesContact} from '../src/chatFilter.ts'
@@ -415,11 +416,13 @@ function takeSeat(){
 }
 takeSeat()
 window.addEventListener('pagehide',()=>{
+  verification?.abort()
   if(resume)try{sessionStorage.setItem(seat,resume)}catch{/* Ignore. */}
 })
 
-function connect(){
-  if(!allowed)return
+let verification:AbortController|undefined
+function connect(ticket?:string){
+  if(!allowed||verification)return
   clearTimeout(retry)
   const base=address()
   if(!base){link='outdated';status();return}
@@ -429,6 +432,7 @@ function connect(){
   link=socket||attempt?'reconnecting':'connecting'
   status()
   let ws:WebSocket
+  if(ticket)url.searchParams.set('ticket',ticket)
   try{ws=new WebSocket(url)}catch{lost();return}
   socket=ws
   ws.onmessage=e=>{if(socket===ws&&typeof e.data==='string')receive(e.data)}
@@ -436,6 +440,16 @@ function connect(){
     if(socket!==ws)return
     socket=undefined
     if(pending)finish(tr('Доставку не підтверджено'),true)
+    if(e.code===4006&&!ticket){
+      const check=verification=new AbortController()
+      void verifyJoin(base,check.signal).then(pass=>{
+        verification=undefined
+        if(pass)connect(pass)
+        else{link='banned';status()}
+      })
+      return
+    }
+    if(e.code===4006){link='banned';status();return}
     if(e.code===4001){link='outdated';status();return}
     if(e.code===4005){link='banned';status();return}
     if(e.code===4002){link='full';status();schedule(30000);return}

@@ -1,3 +1,4 @@
+import {verifyJoin} from './verifyJoin.ts'
 import {tuningOf} from './carTuning.ts'
 import {carIndex} from './carChoice.ts'
 import {meetups} from './meetups.ts'
@@ -475,7 +476,10 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }else for(const game of games())game?.clear()
     actors.welcome(performance.now(),same,stay,driver)
   }
+  let verification:AbortController|undefined
   function stop(next:Link,reconnecting=false){
+    verification?.abort()
+    verification=undefined
     voice.connect()
     if(!reconnecting||!gap)clearCity()
     clearTimeout(retry)
@@ -713,7 +717,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       }
     }
   }
-  function connect(){
+  function connect(ticket?:string){
     // Every way in ends here. The recovery note closes the title, and that must
     // not seat a page that can no longer draw or drive.
     if(ui.pictureLost?.())return stop('solo')
@@ -748,6 +752,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     if(wanted)url.searchParams.set('city',String(wanted))
     const key=seat.key
     if(key)url.searchParams.set('resume',key)
+    if(ticket)url.searchParams.set('ticket',ticket)
     const ws=socket=new WebSocket(url)
     ws.binaryType='arraybuffer'
     budget=sendBudget()
@@ -768,7 +773,19 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         roomId&&event.roomId?roomId!==event.roomId:undefined)
       receive(event)
     }
-    ws.onclose=e=>lost(ws,e.code,closeReason(e.code,e.reason))
+    ws.onclose=e=>{
+      if(e.code!==4006)return lost(ws,e.code,closeReason(e.code,e.reason))
+      if(socket!==ws)return
+      stop('connecting',true)
+      // Retry once with a fresh, short-lived ticket. Never loop on a failed challenge.
+      if(ticket)return stop('solo')
+      const check=verification=new AbortController()
+      void verifyJoin(address,check.signal).then(pass=>{
+        if(check.signal.aborted)return
+        if(pass)connect(pass)
+        else stop('solo')
+      })
+    }
   }
   function lost(ws:WebSocket,code:number,reason:string){
     if(socket!==ws)return
