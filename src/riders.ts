@@ -17,7 +17,7 @@ import type {Point} from './types.ts'
 
 type Vehicle=Tram|Motorist
 // Doors along the body, on its right side. `line` is where the body ends.
-type Stand={on:Vehicle;x:number;z:number;u:number;v:number;doors:readonly number[];line:number;sill:number;keep:()=>void}
+export type Stand={on:Vehicle;x:number;z:number;u:number;v:number;doors:readonly number[];line:number;sill:number;keep:()=>void}
 type Visit={out:number;wait:number;boarded:number;door:number}
 type Rider={w:Person;from?:Person;on:Vehicle;phase:'to'|'up'|'down'|'away';t:number;a:Point;b:Point;low:number;high:number;step?:Step}
 export type Crowd={
@@ -54,10 +54,18 @@ export function busStand(c:Motorist,mine=false):Stand|undefined{
   return {on:c,x:c.x,z:c.z,u:c.u,v:c.v,doors:long?longDoors:[opening(s.coach)],line:long?1.25:stance(s.coach)-.32,
     sill:long?.6:busFloor(s.coach),keep:()=>{if(s.atStop!==undefined)s.remaining=Math.max(s.remaining,1.1)}}
 }
+export function collectStands(out:Stand[],mine:Motorist|undefined,cars:readonly Motorist[],trams:readonly Tram[]){
+  out.length=0
+  if(mine){const s=busStand(mine,true);if(s)out.push(s)}
+  for(let i=0;i<cars.length;i++){const s=busStand(cars[i]);if(s)out.push(s)}
+  for(let i=0;i<trams.length;i++){const s=tramStand(trams[i]);if(s)out.push(s)}
+  return out
+}
 
 export class Riders{
   private list:Rider[]=[]
   private visits=new Map<object,Visit>()
+  private readonly open=new Set<object>()
   private count=0
   private world:World
   private blocked:(x:number,z:number,r:number)=>boolean
@@ -65,12 +73,18 @@ export class Riders{
   clear(crowd:Crowd){
     if(!this.list.length&&!this.visits.size)return
     for(const r of this.list)if(r.from)crowd.hide?.(r.from,false)
-    this.list=[];this.visits.clear();crowd.riders.length=0
+    this.list.length=0;this.visits.clear();crowd.riders.length=0
   }
   frame(p:Observer,stands:readonly (Stand|undefined)[],crowd:Crowd,dt:number){
     if(dt<=0)return
-    const open=new Set<object>()
-    for(const s of stands){
+    if(!stands.length&&!this.list.length&&!this.visits.size){
+      if(crowd.riders.length)crowd.riders.length=0
+      return
+    }
+    const open=this.open
+    open.clear()
+    for(let i=0;i<stands.length;i++){
+      const s=stands[i]
       if(!s||Math.hypot(s.x-p.x,s.z-p.z)>near)continue
       const key=keyOf(s.on)
       open.add(key)
@@ -87,11 +101,19 @@ export class Riders{
         this.alight(s,visit,p)
       }else if(visit.boarded<most&&ridersIn(key)<seats&&this.invite(s,crowd,p))visit.boarded++
     }
-    for(const key of this.visits.keys())if(!open.has(key))this.visits.delete(key)
-    for(const s of stands)if(s&&this.list.some(r=>r.on===s.on&&r.phase!=='away'))s.keep()
-    this.list=this.list.filter(r=>this.move(r,stands,crowd,p,dt))
+    if(this.visits.size)for(const key of this.visits.keys())if(!open.has(key))this.visits.delete(key)
+    for(let i=0;i<stands.length;i++){
+      const s=stands[i]
+      if(s&&this.list.some(r=>r.on===s.on&&r.phase!=='away'))s.keep()
+    }
+    let keep=0
+    for(let i=0;i<this.list.length;i++){
+      const r=this.list[i]
+      if(this.move(r,stands,crowd,p,dt))this.list[keep++]=r
+    }
+    this.list.length=keep
     crowd.riders.length=0
-    for(const r of this.list)crowd.riders.push(r.w)
+    for(let i=0;i<keep;i++)crowd.riders.push(this.list[i].w)
   }
   // Just outside a door, and the middle of the vehicle behind it.
   private door(s:Stand,along:number){

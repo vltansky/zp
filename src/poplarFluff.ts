@@ -178,7 +178,7 @@ export function poplarFluff(world:World){
   const lifted=new WeakMap<Bank,number>()
   const cabin={x:0,y:0,z:0,yaw:0,half:0,length:0}
   const own={x:0,z:0,u:0,v:0,speed:0}
-  let cx=Infinity,cz=Infinity,clock=0,cursor=0
+  let cx=Infinity,cz=Infinity,clock=0,cursor=0,seedDirty=true,settlingPiles=false
   const pages: (Bank[]|undefined)[]=[]
   function gather(eye:T.Vector3){
     const x=Math.round(eye.x/3)*3,z=Math.round(eye.z/3)*3,far=reach+3
@@ -212,6 +212,7 @@ export function poplarFluff(world:World){
     ground.mesh.count=nearby.length
     ground.mesh.instanceMatrix.needsUpdate=true
     ground.mesh.boundingSphere=null
+    seedDirty=true
   }
   function sweep(eye:T.Vector3){
     const found=new Map<Edge,number>(),far=54
@@ -237,7 +238,7 @@ export function poplarFluff(world:World){
       if(!b.road||trail.spent(b)||clock-(lifted.get(b)??-10)<3)continue
       const side=wake(b,car)
       if(Math.abs(side)<.1)continue
-      lifted.set(b,clock)
+      lifted.set(b,clock);seedDirty=true
       for(let j=0;j<1+4*Math.abs(side);j++){
         const s=pool[cursor++%bursts],offset=(roll()-.5)*.65
         s.x=b.x+offset*b.dx;s.z=b.z+offset*b.dz;s.y=heights[i]
@@ -280,7 +281,7 @@ export function poplarFluff(world:World){
       if(Math.abs(p.x-b.x)>3||Math.abs(p.z-b.z)>3||trail.spent(b))continue
       const t=Math.min(.4,Math.max(-.4,((p.x-b.x)*b.dx+(p.z-b.z)*b.dz)/(b.dx*b.dx+b.dz*b.dz)))
       if(Math.hypot(p.x-b.x-t*b.dx,p.z-b.z-t*b.dz)<.28+.17*b.width){
-        lifted.set(b,clock);hit=true
+        lifted.set(b,clock);seedDirty=true;hit=true
       }
     }
     if(hit)scatter(p.x,p.z,dx/d,dz/d,.24)
@@ -324,18 +325,25 @@ export function poplarFluff(world:World){
     }
     const gust=dt>0&&density>.4&&windGust.value>.56&&lastGust<=.56
     lastGust=windGust.value
-    for(let i=0;i<nearby.length;i++){
-      const b=nearby[i],age=clock-(lifted.get(b)??-10)
-      if(gust&&age>6&&b.seed>.78&&!trail.spent(b)&&(b.x-eye.x)**2+(b.z-eye.z)**2<100){
-        lifted.set(b,clock)
-        scatter(b.x,b.z,wind[0],wind[1],.54)
+    if(nearby.length&&(seedDirty||settlingPiles||trail.active.size>0||gust)){
+      let activePiles=false
+      for(let i=0;i<nearby.length;i++){
+        const b=nearby[i],age=clock-(lifted.get(b)??-10)
+        if(gust&&age>6&&b.seed>.78&&!trail.spent(b)&&(b.x-eye.x)**2+(b.z-eye.z)**2<100){
+          lifted.set(b,clock)
+          scatter(b.x,b.z,wind[0],wind[1],.54)
+        }
+        const curAge=clock-(lifted.get(b)??-10)
+        const front=trail.marks.get(b),elapsed=front?trail.now-front.start:-1
+        if(curAge<6||front!==undefined&&elapsed<returnTime)activePiles=true
+        if(front&&elapsed>=0&&elapsed<2.5&&trail.active.has(b))flame.add(b,front,elapsed,heights[i])
+        ground.seedPile.setXYZW(i,Math.floor(b.seed*4),(.76+.24*b.seed)*(1-.57*Math.max(0,1-curAge/6)),elapsed,front?.offset??0)
       }
-      const front=trail.marks.get(b),elapsed=front?trail.now-front.start:-1
-      if(front&&elapsed>=0&&elapsed<2.5&&trail.active.has(b))flame.add(b,front,elapsed,heights[i])
-      ground.seedPile.setXYZW(i,Math.floor(b.seed*4),(.76+.24*b.seed)*(1-.57*Math.max(0,1-age/6)),elapsed,front?.offset??0)
+      ground.seedPile.needsUpdate=true
+      seedDirty=false
+      settlingPiles=activePiles
     }
     flame.flush(height)
-    ground.seedPile.needsUpdate=true
     ground.mesh.material.opacity=groundFluff.value
     air.mesh.visible=density>0
     const {uniforms,mesh,position,style}=air

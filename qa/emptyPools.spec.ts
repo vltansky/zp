@@ -53,3 +53,16 @@ test('empty pools warm up and refresh the shadow and scene shaders separately',(
   for(let i=0;i<128;i++)draw()
   assert.equal(calls.length,6)
 })
+
+test('custom refresh period spaces out empty pool re-warms on mobile',()=>{
+  const calls:unknown[]=[]
+  const renderer={info:{render:{frame:1}},renderBufferDirect(...args:unknown[]){calls.push(args[4])}}
+  skipEmptyPools(renderer as unknown as T.WebGLRenderer,256)
+  const pool=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),3)
+  pool.count=0
+  const draw=()=>{renderer.info.render.frame++;renderer.renderBufferDirect(0,{},0,0,pool)}
+  draw()
+  assert.equal(calls.length,1)
+  for(let i=0;i<256;i++)draw()
+  assert.equal(calls.length,2)
+})
