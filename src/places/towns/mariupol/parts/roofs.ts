@@ -22,7 +22,7 @@ export function recess(f:Face,x0:number,x1:number,y:number,top:number,depth:numb
 }
 
 /** The ring moved inwards by d along mitred corners. Edges must be longer than the setback removes. */
-export function inset(ring:readonly Point[],d:number):Point[]{
+function inset(ring:readonly Point[],d:number):Point[]{
   return ring.map((p,i)=>{
     const a=ring[(i+ring.length-1)%ring.length],c=ring[(i+1)%ring.length]
     const l=Math.hypot(p[0]-a[0],p[1]-a[1]),m=Math.hypot(c[0]-p[0],c[1]-p[1])

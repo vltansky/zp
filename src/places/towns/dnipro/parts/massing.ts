@@ -11,7 +11,7 @@ export type Span=readonly [from:number,to:number]
 export const wall=(f:Face,a:Point,b:Point)=>new Face(inward(f,...a),inward(f,...b),f.batches)
 
 /** Front, right, back and left wall of a rectangular part. */
-export const sides=(f:Face,[l,r]:Span,front:number,back:number)=>[
+const sides=(f:Face,[l,r]:Span,front:number,back:number)=>[
   wall(f,[l,front],[r,front]),wall(f,[r,front],[r,back]),wall(f,[r,back],[l,back]),wall(f,[l,back],[l,front])]
 
 /** A face on every edge of a mapped footprint, looking outward whichever way the ring runs. */
@@ -20,7 +20,7 @@ export function edges(b:Batches,p:Point[]){
   return ring.map((q,i)=>new Face(q,ring[(i+1)%ring.length],b))
 }
 
-export function fill(f:Face,y0:number,y1:number,col:number,shade=1){
+function fill(f:Face,y0:number,y1:number,col:number,shade=1){
   f.panel(f.length/2,y0,f.length,y1-y0,0,col,f.batches.plain,3,shade)
 }
 

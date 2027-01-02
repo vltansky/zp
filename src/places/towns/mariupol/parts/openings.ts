@@ -2,7 +2,7 @@ import type {Face} from '../../../../masonry.ts'
 import {halfDisc} from '../../../../turnedForms.ts'
 
 export type Lod=0|1|2
-export const darkGlass=0x2b3338
+const darkGlass=0x2b3338
 
 /** A straight stroke of one width on the wall plane, drawn in any direction. */
 export function stroke(f:Face,x0:number,y0:number,x1:number,y1:number,w:number,d:number,c:number){

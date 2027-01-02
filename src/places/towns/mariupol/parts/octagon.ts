@@ -2,7 +2,7 @@ import {Face,type Batches} from '../../../../masonry.ts'
 import {tangent,type Axis} from '../../../../turnedForms.ts'
 import type {Point} from '../../../../types.ts'
 
-export const apothem=Math.cos(Math.PI/8)
+const apothem=Math.cos(Math.PI/8)
 
 /** A frame on the centre of a mapped regular octagon. `side(k,r)` is the wall plane of
  * side k for a corner radius r, with its zero in the middle of the side. */
