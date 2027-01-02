@@ -1,4 +1,5 @@
 import type {Point,Road} from '../../types.ts'
+import {seatWestOverpassDecks,westOverpassBanks} from './westOverpass.ts'
 
 function railSegments(roads:Road[],first:number,second:number){
   const tracks=roads.filter(r=>r.type==='rail'&&(r.id===first||r.id===second))
@@ -44,7 +45,7 @@ function railGrade(roads:Road[],base:(x:number,z:number)=>number){
 // the missing fill as far as the next junction on each bank. Heights in
 // metres are interpolated for vehicle clearance, not survey observations.
 export function velycharaBanks(roads:Road[],terrain:(x:number,z:number)=>number){
-  const base=railGrade(roads,terrain)
+  const base=westOverpassBanks(roads,railGrade(roads,terrain))
   const bridge=roads.find(r=>r.id===263983534&&r.bridge)
   if(!bridge||bridge.p.length!==2)return base
   const ramps=bridge.p.map(([x,z],i)=>{
@@ -69,6 +70,7 @@ export function velycharaBanks(roads:Road[],terrain:(x:number,z:number)=>number)
 }
 
 export function seatVelycharaDeck(bridges:Map<Road,Point>,height:(x:number,z:number)=>number){
+  seatWestOverpassDecks(bridges,height)
   for(const [road,ends] of bridges)if(road.id===263983534&&road.p.length===2){
     for(const i of [0,1])ends[i]=height(...road.p[i])-.14
   }
