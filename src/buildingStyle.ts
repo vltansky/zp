@@ -107,6 +107,7 @@ export const photographedWall=new Map<number,BlockWall>([
   ...kosmosPanoramaWalls,
   [129560735,'panel'],[129560675,'panel'],[311086690,'brick'], // qa/seen/workshop-glazing.json
   [161851491,'render'], // Моторобудівників, 64 (docs/places/motorobudivnykiv-64.md)
+  [102808891,'brick'],[200241834,'brick'],[200241861,'brick'], // qa/seen/baburka-brick-towers.json
   [98942005,'brick'], // Запорізького Козацтва, 17-А (docs/places/baburka.md)
   [115330947,'brick'], // Центральний, 22-А (docs/places/centralnyi-towers.md)
   [163207061,'brick'], // Дитсадок на Краківській

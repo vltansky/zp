@@ -95,7 +95,7 @@ test('former cinema and school 80 keep their stepped roofs, street faces and ped
   }
 })
 
-test('Kosmichna 96 has one shop door and the seven brick towers keep their ground floors',async()=>{
+test('Kosmichna 96 has one shop door and the ten brick towers keep their ground floors',async()=>{
   const {render}=await importSource(`
     import {buildingHooks} from './src/places/registry.ts'
     import {batches} from './src/masonry.ts'
@@ -105,7 +105,7 @@ test('Kosmichna 96 has one shop door and the seven brick towers keep their groun
       doorways.set(b,doors)
       const ok=h.facade({b,building,bottom:-1,top:building.levels===14?43.36:12.66,y:0,lod,tint:0xdad5c7,elevation:()=>0})
       const xyz=b.plain.positions
-      return {ok,n:xyz.length,doors,sign:b.sign.positions.length,stacks:building.p.filter((_,i)=>h.upperBay?.(i,0)).length,
+      return {ok,n:xyz.length,doors,sign:b.sign.positions.length,stacks:building.p.flatMap((_,i)=>h.upperBay?.(i,0)?[i]:[]),
         low:Math.min(...xyz.filter((_,i)=>i%3===1))}
     }`)
   const supermarket=building(195056680)
@@ -115,10 +115,14 @@ test('Kosmichna 96 has one shop door and the seven brick towers keep their groun
   assert.ok(d.nx>0&&d.nz<0&&d.name==='АТБ')
   for(let s=.5;s<=5;s+=.25)assert.ok(!world.wall(d.x+s*d.nx,d.z+s*d.nz,.4))
   assert.ok(near.sign>0&&render(supermarket,2).sign===0)
-  for(const id of [195056856,195056853,195056748,195056705,195056692,195056808,195056812]){
+  const edges=new Map([[102808891,[0,9,11,13]],[200241834,[8,16,19]],
+    [200241861,[2,12,14,16]],[195056812,[2,15,17,19]]])
+  for(const id of [195056856,195056853,195056748,195056705,195056692,195056808,195056812,102808891,200241834,200241861]){
     const b=building(id),views=[0,1,2].map(lod=>render(b,lod))
     assert.equal(b.levels,14)
-    assert.ok(views.every(v=>v.stacks>0&&v.low>2.9&&!v.ok&&v.sign===0),String(id))
+    assert.equal(buildingStyle(b).block,'brick')
+    if(edges.has(id))for(const view of views)assert.deepEqual(view.stacks,edges.get(id),String(id))
+    assert.ok(views.every(v=>v.stacks.length>0&&v.low>2.9&&!v.ok&&v.sign===0),String(id))
     assert.ok(views[0].n>views[1].n&&views[1].n>views[2].n)
   }
   for(const id of [309261931,195056875,195056876,195056680])

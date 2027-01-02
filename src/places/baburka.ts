@@ -1,3 +1,4 @@
+import {baburkaTowers} from './scenery/kosmosTowers.ts'
 import {shopMark} from '../chains.ts'
 import {amstor,entry} from './scenery/baburkaAmstor.ts'
 import {collegeLink,southClassrooms,westClassrooms} from './scenery/baburkaCollege.ts'
@@ -295,6 +296,7 @@ export const place:Place={name:'baburka',buildings:[
   [hospital5,hospital],[southAnnex,hospital],[westWing,hospital],[-westWing,hospital],
   // Rubana receives the single shop door. Only glass on the highway side.
   [357563055,atbHall(4,3,0,false)],
+  ...baburkaTowers,
   [98942006,library],[98942005,libraryTower],
   [99250334,palace],[amstor,mall],[99982611,twins],[200241785,twins],
   ...Array.from(baburkaPavilions.keys(),id=>[id,pavilion] as const)
