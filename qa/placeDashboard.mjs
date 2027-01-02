@@ -29,13 +29,15 @@ function sample(s,row){
     !['height','storefront','custom'].includes(kind)||!['verified','unchanged','unresolved'].includes(result)||
     row.kind!==kind||row.way!==way||row.target!==s.target||result==='verified'&&!s.verify)
     throw Error('Invalid or mismatched place handoff')
+  if(s.ways&&(!Array.isArray(s.ways)||s.ways[0]!==way||s.ways.length>20||!s.ways.every(Number.isSafeInteger)||
+    JSON.stringify(s.ways)!==JSON.stringify(row.ways)))throw Error('Invalid street handoff')
   const attempts=s.attempts
   const retries=attempts&&phases.every(p=>count(attempts[p]??0))?
     phases.reduce((n,p)=>n+Math.max(0,(attempts[p]??0)-1),0):null
   // Older tasks only retain the last successful capture for each phase.
   const waits=[s.startCapture,s.preview,s.verify].filter(Boolean).map(c=>c.waitMs)
   const queueMs=count(s.queueMs)?s.queueMs:waits.length&&waits.every(count)?waits.reduce((a,b)=>a+b,0):null
-  return {start,elapsedMs,legacy:!attempts&&!s.audit,kind:s.audit?'audit':kind,result,way:Number.isSafeInteger(way)&&way!==0?way:null,retries,queueMs,
+  return {start,elapsedMs,ways:s.ways,legacy:!attempts&&!s.audit,kind:s.audit?'audit':kind,result,way:Number.isSafeInteger(way)&&way!==0?way:null,retries,queueMs,
     tokens:counters.every(k=>count(tokens?.[k]))?Object.fromEntries(counters.map(k=>[k,tokens[k]])):null}
 }
 
@@ -46,7 +48,7 @@ function metrics(rows){
     const next=r.start+r.elapsedMs
     activeMs+=Math.max(0,next-Math.max(end,r.start))
     end=Math.max(end,next)
-    if(r.result==='verified'&&r.way!==null)ways.add(r.way)
+    if(r.result==='verified'&&r.way!==null)for(const way of r.ways??[r.way])ways.add(way)
   }
   const mean=a=>a.length?a.reduce((n,v)=>n+v,0)/a.length:null
   const metered=rows.filter(r=>r.tokens),measured=field=>rows.map(r=>r[field]).filter(count)

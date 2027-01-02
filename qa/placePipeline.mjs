@@ -65,6 +65,7 @@ export function brief(dir,s){
   const poses=read(join(dir,'poses.json'))
   const base={target:s.target,way:s.way,kind:s.kind,base:s.base,baseline:s.startCapture?.sheet,
     cameras:poses.map(({id,x,z,yaw,pitch,fov})=>({id,x,z,yaw,pitch,fov})),audit:!!s.audit}
+  if(s.ways)return {...base,ways:s.ways,packet:join(s.survey,'packet.json'),evidence:s.evidence,route:'street'}
   if(s.spot)return {...base,route:'custom',spot:s.spot,tests:defaults([])}
   const a=read(join(dir,'survey/inspect.json'))
   assert.equal(a.way,s.way,'Wrong survey')
@@ -90,7 +91,7 @@ export function recordFacts(file,way){
   const data=read(file)
   const issues=problems(data)
   assert(!issues.length,issues.join('\n'))
-  assert(data.items.every(o=>o.way===way),'Observations must belong to this building')
+  assert(data.items.every(o=>Array.isArray(way)?way.includes(o.way):o.way===way),'Observations must belong to this building')
   const saved=join('qa/seen',data.batch+'.json')
   if(existsSync(saved)){
     assert.deepEqual(read(saved),data,'Batch already exists with different observations')
@@ -142,12 +143,12 @@ export async function runPipeline(phase,args,run){
     return close()
   }
   assert(!v.change&&!v.view&&!v.note&&!v.source,'Pass finish options with --review after checking the comparison')
-  const tests=v.test??defaults(testsFor(s.way))
+  const tests=v.test??defaults([...new Set((s.ways??[s.way]).flatMap(testsFor))])
   assert(tests.every(p=>testPath.test(p)&&existsSync(p)),'Expected an existing qa/*.spec.ts with each --test')
-  if(v.observations)recordFacts(v.observations,s.way)
+  if(v.observations)recordFacts(v.observations,s.ways??s.way)
   await run(['verify','--dir',dir,...tests.map(p=>'--test='+p),...(v.refs?['--refs='+v.refs]:[])])
   const {verify}=task(dir).s
   save(review,{folder:verify.folder,key:reviewKey(verify),sheet:verify.sheet,tests,checks:verify.checks})
-  console.log({review,sheet:verify.sheet,checks:verify.checks,
+  console.log({review,sheet:verify.sheet,overview:verify.overview,checks:verify.checks,
     next:'Check source, second view, passage, LOD and independent review. Then run pnpm place complete --dir '+dir+' --source "…" --review "…" --note "…"'})
 }

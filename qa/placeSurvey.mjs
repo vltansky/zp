@@ -18,8 +18,8 @@ function id(value){
   assert(Number.isSafeInteger(n)&&n!==0,'Expected nonzero integer building IDs')
   return n
 }
-function ways(ids){
-  assert(Array.isArray(ids)&&ids.length>0&&ids.length<=8,'Survey needs 1–8 buildings')
+function ways(ids,street=false){
+  assert(Array.isArray(ids)&&ids.length>0&&ids.length<=(street?20:8),street?'Street exceeds 20 buildings':'Survey needs 1–8 buildings')
   const list=ids.map(id)
   assert.equal(new Set(list).size,list.length,'Duplicate way in survey')
   return list
@@ -69,8 +69,8 @@ function evidence(items,refs){
   return hash(JSON.stringify([...files].sort().map(path=>[path,hash(readFileSync(path))])))
 }
 
-export function prepareSurvey(ids,{refs}={}){
-  const list=ways(ids),dir=realpathSync(mkdtempSync(join(tmpdir(),'zp-survey-')))
+export function prepareSurvey(ids,{refs,street=false}={}){
+  const list=ways(ids,street),dir=realpathSync(mkdtempSync(join(tmpdir(),'zp-survey-')))
   write(dir,'ways',list)
   const key=inputs()
   const args=['qa/city.mjs','inspect','--list',join(dir,'ways.json'),'--out',dir]
@@ -82,14 +82,14 @@ export function prepareSurvey(ids,{refs}={}){
   split(report,poses,list)
   const images=evidence(report.items,refs)
   assert(key===inputs(),'Inputs changed during inspection. Prepare again.')
-  write(dir,'survey',{ids:list,key,images,contents:hash(JSON.stringify([report,poses]))})
+  write(dir,'survey',{ids:list,street,key,images,contents:hash(JSON.stringify([report,poses]))})
   return dir
 }
 
 function load(dir,{refs}={}){
   const meta=read(dir,'survey'),report=read(dir,'inspect'),poses=read(dir,'poses')
   assert(meta.contents===hash(JSON.stringify([report,poses])),'Survey data changed. Prepare again.')
-  const records=split(report,poses,ways(meta.ids))
+  const records=split(report,poses,ways(meta.ids,meta.street))
   assert(meta.key===inputs(),'Stale survey inputs. Prepare again.')
   assert(meta.images===evidence(report.items,refs),'Survey photos changed. Prepare again.')
   return {report,records}

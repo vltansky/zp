@@ -27,6 +27,7 @@ export function validateViews(views){
     ids.add(c.id.toLowerCase())
     assert.ok([c.x,c.z,c.yaw,c.pitch,c.fov].every(Number.isFinite)&&c.fov>0&&c.fov<180,'Invalid pose '+c.id)
     for(const size of [c.viewportWidth??1120,c.viewportHeight??680])assert.ok(Number.isInteger(size)&&size>0&&size<=8192)
+    if(c.eyeM!==undefined)assert(Number.isFinite(c.eyeM)&&c.eyeM>=2&&c.eyeM<=120,'Invalid eyeM')
     if(c.clearance){
       const {from,to,mode}=c.clearance
       assert.ok(['walk','drive'].includes(mode),'clearance needs walk or drive')
@@ -69,6 +70,9 @@ export default async function frames({page,errors},folder){
     await page.setViewportSize(loading)
     await page.evaluate(c=>{
       document.body.classList.add('clean')
+      // Only the inspection camera rises. The player stays on the checked pavement.
+      if(c.eyeM!==undefined)sim.replay.pose=()=>{sim.cam.position.y=sim.player.y+c.eyeM}
+      else delete sim.replay.pose
       Object.assign(sim.sky,{hour:c.hour??13,weather:c.weather??'Clear',quality:c.quality??1})
       sim.sky.set()
     },c)
@@ -81,6 +85,7 @@ export default async function frames({page,errors},folder){
         width:innerWidth,pixels:innerHeight,hour:sky.hour,quality:sky.quality,weather:sky.weather,
         free:p.free(p.x,p.z),lost:renderer.getContext().isContextLost()}
     })
+    if(c.eyeM!==undefined)assert(tiny(c.eyeM,row.eye),'Camera height drifted at '+c.id)
     checkFrame(c,row)
     if(c.clearance)row.clearance=await page.evaluate(sampleClearance,c.clearance)
     const path=join(folder,c.id+'.png')
@@ -167,7 +172,7 @@ export async function capture(options){
   }
 }
 
-async function runCapture({dir,phase,way,poses,refs,viewIds}){
+async function runCapture({dir,phase,way,ways,poses,refs,viewIds}){
   assert.ok(['start','preview','verify'].includes(phase))
   const all=read(poses),before=join(dir,'before'),preview=join(dir,'preview.html')
   validateViews(all)
@@ -212,6 +217,10 @@ async function runCapture({dir,phase,way,poses,refs,viewIds}){
           const game=await openGame(browser,{file,viewport:loading,query,deviceScaleFactor:1,console:true,timeout:300_000})
           fresh=await frames(game,folder)
           lod=await probe(game.page,way,views[0])
+          if(ways){
+            lod.others=[]
+            for(const id of ways.slice(1))lod.others.push({way:id,...await probe(game.page,id,views[0])})
+          }
           assert.deepEqual(game.errors,[])
         })
       }
@@ -224,8 +233,27 @@ async function runCapture({dir,phase,way,poses,refs,viewIds}){
   views.forEach((view,i)=>checkFrame(view,rows[i],base?.rows.find(r=>r.id===view.id)))
   cache?.save(fresh)
   await contactSheet(views,folder,start?null:before,refs)
+  if(ways)await streetOverview(views,folder,start?null:before)
   if(start)renameSync(folder,before)
   const path=start?before:folder
-  return {folder:path,sheet:join(path,'comparison.jpg'),...build,waitMs,reusedViews,
+  return {folder:path,sheet:join(path,'comparison.jpg'),overview:ways?join(path,'overview.jpg'):undefined,...build,waitMs,reusedViews,
     checks:{matched:base?views.length:0,free:rows.length,routes:rows.filter(r=>r.clearance).length,lod:lod?.row.map(r=>r[0])??null}}
+}
+
+// The overview is for triage. Keep full frames and the comparison with crops.
+export async function streetOverview(views,folder,before){
+  const inputs=[],width=260,height=140
+  const columns=before?[before,folder]:[folder]
+  const background='#142a32'
+  for(const [i,c] of views.entries()){
+    const top=Math.floor(i/2)*(height+24),x=i%2*columns.length*(width+2)
+    for(const [j,dir] of columns.entries()){
+      const left=x+j*(width+2)
+      const label=c.id+' '+(before&&j?'After':'Before')
+      inputs.push({left,top,input:Buffer.from(`<svg width="260" height="22"><text x="3" y="16" font-family="sans-serif" font-size="13" fill="white">${label}</text></svg>`)})
+      inputs.push({left,top:top+22,input:await sharp(join(dir,c.id+'.png')).resize(width,height,{fit:'contain',background}).png().toBuffer()})
+    }
+  }
+  await sharp({create:{width:2*columns.length*(width+2),height:Math.ceil(views.length/2)*(height+24),channels:3,background}})
+    .composite(inputs).jpeg({quality:88}).toFile(join(folder,'overview.jpg'))
 }

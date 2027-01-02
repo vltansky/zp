@@ -97,3 +97,15 @@ test('matched outcome deltas use metered samples and retain negative building id
   assert.match(html,/-60%/)
   assert.match(html,/\+100%/)
 })
+
+test('a street counts each verified building once across overlapping jobs',t=>{
+  const {run,task}=fixture(t)
+  const ways=[10,20,30]
+  const a=task('street',0,10,{ways},{ways})
+  const b=task('individual',0,20)
+  const report=run(a.dir,b.dir)
+  assert.equal(report.overall.buildings,3)
+  assert.equal(report.overall.buildingsPerHour,3)
+  const bad=task('mismatch',1,10,{ways},{ways:[10,20]})
+  assert.throws(()=>run(bad.dir))
+})
