@@ -15,14 +15,17 @@ export const winning=4,most=7
 export const roundSeconds=80
 /** Balls in the hopper, spare pods for a round, seconds to pour one in and between two balls. */
 export const hopper=30,pods=2,loadTime=1.7,rate=.17
-export const speed=55,gravity=9.81
+export const speed=55
+const gravity=9.81
 const pace=5.1,firing=3.3,low=1.9,body=.36,wide=.3,ballSize=.04
 /** How tall a man is for a ball, and where his own leaves, standing and crouching. */
-export const tall=1.78,small=1.2,muzzle=1.42,lowMuzzle=.9
+const tall=1.78,small=1.2
+export const muzzle=1.42,lowMuzzle=.9
 /** Where those who are out wait for the next round, beside the field. */
 const bench=arena.side+1.9
 /** How near the flag is picked up, and the other side's base it has to reach. */
-export const flagReach=.95,base={v:arena.half-2.4,u:3.4}
+const flagReach=.95
+export const base={v:arena.half-2.4,u:3.4}
 const spread=.008,moving=.022
 
 /** Bunkers: middle, half sizes, height. A round one has `a` for its radius. */
@@ -47,7 +50,7 @@ export type Man=Gun&{team:0|1,place:number,u:number,v:number,vu:number,vv:number
   crouch:boolean,out:boolean,/** Carries the flag. */flag:boolean,
   person:boolean,idle:number,tally:Tally,mind:Mind}
 /** What a bot remembers. */
-export type Mind={look:number,foe:number,since:number,near:number,u:number,v:number,post:number,until:number,step:'go'|'hide'|'peek',peeks:number,side:number,miss:number,rise:number,patience:number}
+type Mind={look:number,foe:number,since:number,near:number,u:number,v:number,post:number,until:number,step:'go'|'hide'|'peek',peeks:number,side:number,miss:number,rise:number,patience:number}
 export type Ball={by:number,u:number,v:number,h:number,vu:number,vv:number,vh:number,age:number}
 export type Phase='ready'|'play'|'round'|'full'
 export type Happening={kind:'shot',man:number,yaw:number,pitch:number,u:number,v:number,h:number}

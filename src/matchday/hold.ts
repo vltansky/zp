@@ -10,7 +10,8 @@ const waist:Joint=[0,.9655,.0067],neck:Joint=[0,1.5209,.0151]
 /** Joints of the left side; x changes its sign for the right one. */
 const limb={shoulder:[.2075,1.4168,.0217],elbow:[.3742,1.2261,.0192],palm:[.515,1.045,.27],hip:[.1098,.9597,-.0038],knee:[.15,.5305,.0307],ankle:[.1964,.0887,.019]} satisfies Record<string,Joint>
 /** How far the hips come down, and how long a whole low step is, in metres. */
-export const crouchDrop=.52,crouchCycle=1.1
+const crouchDrop=.52
+export const crouchCycle=1.1
 /** The arms turn up and down about this point between the shoulders. */
 export const holdPivot:Joint=[0,1.42,.02]
 /** Where the hands are, right and left, seen from the body at rest. */
