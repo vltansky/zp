@@ -1,4 +1,5 @@
 import {markOldTown} from './oldTown.ts'
+import {markTradeHalls} from './tradeHall.ts'
 import {withTitan} from './places/scenery/titan.ts'
 import {peremohyGrade} from './places/terrain/peremohyApron.ts'
 import {victoryBanks,withVictoryStream} from './places/terrain/victoryStream.ts'
@@ -442,9 +443,11 @@ export class World {
     roundArterials(roads,city)
     city=withTownSquares({...city,buildings,roads})
     const ways=new Set(city.places.map(p=>p.way))
-    markOldTown(city,buildings,id=>bespoke.has(id)||profiles.has(id)||ways.has(id))
+    const exempt=(id:number)=>bespoke.has(id)||profiles.has(id)||ways.has(id)
+    markOldTown(city,buildings,exempt)
+    markTradeHalls(city,buildings,exempt)
     yield
-    const campus=yield* planCampuses(city,id=>bespoke.has(id)||profiles.has(id)||ways.has(id),surveyOnly)
+    const campus=yield* planCampuses(city,exempt,surveyOnly)
     return {city,buildings,forecourts:[] as ReturnType<typeof avenueForecourts>,campus}
   }
   // The audit needs the same campus decisions and tenant matches as play.

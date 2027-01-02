@@ -86,7 +86,6 @@ import {citrusPair,frontageTop} from './retail.ts'
 import {citrusFront,steelFront} from './sobornyi190.ts'
 import {jointWall,heritagePassage} from './heritagePassage.ts'
 import {mouth,passage} from './courtyardArch.ts'
-import {fanatska14a,fanatska14aStair} from './quarter07.ts'
 import {fanatska14aPorch} from './quarter07Facades.ts'
 import {metalurhivFront} from './metalurhivFront.ts'
 import {bookshop,leshchynskyiBuilding} from './avenueEvenPlan.ts'
@@ -101,7 +100,7 @@ import {arcadeId} from './arcadePlan.ts'
 import {onFront,plateEdge} from './plates.ts'
 import {avenueShops} from './sobornyi196.ts'
 import {corner} from './wallShade.ts'
-import {oldTownBays,oldTownFront} from './oldTownFront.ts'
+import {townFront} from './townFronts.ts'
 import {baida} from './baida.ts'
 import {cornices,quarterColors} from './profiles.ts'
 import {residenceWall} from './residenceWall.ts'
@@ -472,8 +471,7 @@ export function facadeWalls(s:WallScope){
       ?fanatska21Porch(f,elevation,lod)
       :id===honcharenka11&&a===p[honcharenkaShop.edge+1]&&end===p[honcharenkaShop.edge]
         ?honcharenkaPorch(f,elevation,lod)
-        :id===fanatska14a&&a===p[fanatska14aStair.edge+1]&&end===p[fanatska14aStair.edge]
-          ?fanatska14aPorch(f,y,bottom,rise,elevation,lod):undefined
+        :fanatska14aPorch(f,{id,p,a,end},y,bottom,rise,elevation,lod)
     const romashka=id===dontsova6&&a===p[romashkaStair.edge+1]&&end===p[romashkaStair.edge]
     if(romashka)romashkaEntrance(f,elevation,lod)
     const dense=!!fabric&&!wings&&!stepped&&!tiers&&(!gate||!!walk)
@@ -493,15 +491,7 @@ export function facadeWalls(s:WallScope){
       // from it before the windows are spaced more closely.
       dense&&!openings?.length?Array.from({length:walkBays},(_,i)=>i).filter(i=>facadeEntry(walkBays,i,edge,ring)).map(i=>(i+.5)*w/walkBays)
         .filter(x=>clearThreshold(f.x+x*f.u,f.z+x*f.v,f.u,f.v,blocked,s.wet)):entryOffsets(f,openings)
-    if(building.oldTown&&!gate&&!cuts?.length){
-      const house=building.oldTown
-      if(lod===2&&mat.windows){
-        mat.windows.wall(faceStart,oldTownBays(w),levels,rise,h,.44,seed)
-        if(house.street.includes(edge))f.box(w/2,top-.42,w+.1,.42,.4,.43,0xe9e0cf)
-      }else oldTownFront(f,{id,house,edge,ring,y,top,walkBays,mapped:openings?.length?entrances:undefined,
-        shops:[...shops??[],...measured??[]],elevation,blocked,wet:s.wet,lod})
-      continue
-    }
+    if((building.tradeHall||building.oldTown)&&!gate&&!cuts?.length&&townFront(f,s,{edge,ring,y,top,rise,height:h,levels,walkBays,start:faceStart,seed,doors:openings?.length?entrances:undefined,shops:[...shops??[],...measured??[]],elevation}))continue
     if(id===parkovyi11&&lod<2&&w>20)parkovyiPlinth(f,y+h,top,rise,entrances)
     const mapped=!!building.entrances?.length&&entrances.length>0
     // Keep cut walls, surveyed openings and sloping foundations on the

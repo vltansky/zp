@@ -28,6 +28,7 @@ const retailOutlines=new Set([
 
 // Ukraina and Athena own their curtain walls and their tenant signs.
 export function commercialWall(b:Building){
+  if(b.tradeHall)return false
   // Chaika was a local grocery before the 2018 rebuild.
   const mall=b.shop==='mall'||retailOutlines.has(b.id)
   return b.id!==112565554&&mall&&!centres.has(b.id)&&b.id!==60908531&&b.id!==312042813

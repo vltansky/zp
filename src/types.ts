@@ -10,7 +10,9 @@ export interface Building {party?:[Point,Point];id:number;p:Point[];levels?:numb
   // Standing but empty in 2014–2016 (data/ruins.json): no shop, cafe or name sign.
   abandoned?:true
   // Set for other towns only (oldTown.ts), before the first reader of buildingStyle.
-  oldTown?:OldTown}
+  oldTown?:OldTown
+  /** Street edges of a shopping hall, longest first. Other towns only (tradeHall.ts). */
+  tradeHall?:number[]}
 export interface Road {
   footway?:'sidewalk'|'crossing'
   sidewalk?:'left'|'right'|'both'|'no'

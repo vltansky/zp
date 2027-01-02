@@ -229,7 +229,7 @@ export function buildingStyle(building:Building){
   const finish=!profile&&!building.material&&!survey?schoolFinishes.get(id):undefined
   const made=surveyedHome(id)&&type==='house'?surveyedFinish(id):undefined
   // A shop node in a residential block cannot change its host's roofline.
-  const market=!profile&&building.shop==='supermarket'&&(type==='yes'||type==='retail')&&
+  const market=!profile&&!building.tradeHall&&building.shop==='supermarket'&&(type==='yes'||type==='retail')&&
     (building.levels??1)===1&&!building.height
   const seen=damYards05Mass.get(id)??photographed.get(id)
   // Mapped trading rows and lock-ups on market grounds are one storey.
