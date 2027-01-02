@@ -1,8 +1,11 @@
+import {keyCap} from './cardKeys.ts'
+import {graphicsSettingsMarkup,wireGraphicsSettings} from './graphicsSettings.ts'
 import {mapChanges} from './mapChanges.ts'
 import {Gesture,type Move} from './gesture.ts'
 import {afoot} from './pastimes/solid.ts'
 import {homePicker} from './homePicker.ts'
 import {homeDestination} from './homePosition.ts'
+import {town} from './towns.ts'
 import {savedHome} from './homeSave.ts'
 import {trolleyDoors} from './takenBus.ts'
 import {ridersIn} from './riders.ts'
@@ -35,8 +38,9 @@ import {soundSwitches} from './soundSwitches.ts'
 import {startRide,transportChooser} from './transportChooser.ts'
 import {shortcut,carLabel,speedReadout} from './transport.ts'
 import {honk} from './roadside.ts'
-import {bestTime,finishLine} from './bestTime.ts'
-import {atFinish,descent,descentFrom,duration} from './itinerary.ts'
+import {RouteClock} from './routeClock.ts'
+import {bestTime} from './bestTime.ts'
+import {descent,descentFrom,duration} from './itinerary.ts'
 import type {citySound} from './citySound.ts'
 import type {Vehicle} from './soundScene.ts'
 import {gameClock} from './gameClock.ts'
@@ -58,7 +62,8 @@ import {Atlas,type Sight} from './map.ts'
 import {coastSwings} from './swing.ts'
 import {Overlook,type MapTravel} from './overlook.ts'
 import type {MapPerson} from './mapPeople.ts'
-import {addressPanel,travel as arriveAt} from './addressPanel.ts'
+import {peopleTab} from './peopleTab.ts'
+import {addressPanel,travel as arriveAt,travelToMatch as matchTravel} from './addressPanel.ts'
 import {driftBrake,Thumb,keyDrive,sprint,touchMode} from './joystick.ts'
 import {touchGuard} from './touchGuard.ts'
 import {saveSplitPedals,savedSplitPedals,saveSteering,savedSteering,steering,steeringScale} from './steeringSensitivity.ts'
@@ -75,10 +80,11 @@ import {crashHaptics,deckHaptics,savedHaptics,saveHaptics} from './haptics.ts'
 import {impacts} from './impact.ts'
 import {telemetry} from './telemetry.ts'
 import {drivingPrompt,hintMode,keyHints} from './keyHints.ts'
-import {bindings,escapeAction,forecasts,gestures,links,lookScale,presets,savedLook,saveLook,seasons,sensitivity,tabs,winterNames,winterPresets,type Tab} from './pauseMenu.ts'
+import {controlsGuide} from './controlsGuide.ts'
+import {bindings,escapeAction,forecasts,gestures,links,lookScale,ownership,presets,savedLook,saveLook,seasons,sensitivity,tabs,winterNames,winterPresets,type Tab} from './pauseMenu.ts'
 import {cityDay} from './cityDay/mode.ts'
 import {keepSpot,leaveFair,openFair,season,switchSeason,winter,type Season} from './season.ts'
-import {cityDistrict} from './cityDistrict.ts'
+import {cityDistrict,districtCode} from './cityDistrict.ts'
 import {clamp,distance} from './planar.ts'
 import type {Operator} from './games/types.ts'
 import {fullscreenLabel,fullscreenSupported,platform,shortcutHint,toggleFullscreen} from './fullscreen.ts'
@@ -103,8 +109,7 @@ import {noSmoking,type Smoking} from './smoking.ts'
 import type {Deed,Pastimes} from './pastimes/index.ts'
 import {ranking,type Score} from './playerScore.ts'
 import {showReward} from './profileMilestones.ts'
-import {playSeconds} from './playRewards.ts'
-import {ownScore,scoreCells,scoreHeader} from './scoreboard.ts'
+import {ownScore,scoreCells,scoreHeader,showStyle} from './scoreboard.ts'
 import type {Atmosphere} from './light.ts'
 import type {Place,Point} from './types.ts'
 type View={arrival?:boolean;id:string;x:number;z:number;yaw:number;pitch:number;fov:number;source:string;credit:string}
@@ -155,7 +160,7 @@ export class Controls{
   onFireworksClock?:(now:number)=>void
   onFireworks?:(event:unknown,mine:boolean,tabs?:boolean)=>void
   onFireworksWait?:(until:number)=>void
-  onFireworksDismiss?:()=>boolean
+  rally?:import('./rally/rally.ts').RallyPlay;football?:import('./fiveaside/lobby.ts').Lobby;onFootball?:(run:(lobby:import('./fiveaside/lobby.ts').Lobby)=>void)=>void
   private deed?:Deed
   private readonly shown=hudText(el)
   nick=savedNick()
@@ -190,7 +195,6 @@ export class Controls{
       const row=document.createElement('li')
       const label=document.createElement('bdi')
       label.textContent=player
-      if((scores.get(player)?.[0]??0)>=playSeconds.frame)label.classList.add('veteran')
       markRole(label,roles?.get(player))
       const who=document.createElement('span')
       who.append(label)
@@ -207,6 +211,7 @@ export class Controls{
         left.textContent=tr('Відійшов')
         who.append(left)
       }
+      showStyle(who,scores.get(player))
       row.append(who,...scoreCells(scores.get(player)))
       return row
     }))
@@ -218,6 +223,7 @@ export class Controls{
   // must only affect its own press, including after a focus change.
   private held=new Map<string|number,string>()
   private stickRadius=0
+  private vehicles:Vehicle[]=[];private lastRev=false;private lastDial=''
   private readStickRadius(){return this.stickRadius=el('base').offsetWidth/2}
   private press(source:string|number,code:string){
     if(typeof source==='number')el(code).classList.add('pressed')
@@ -264,7 +270,6 @@ export class Controls{
     this.keys.delete(code)
   }
   atlas:Atlas
-  memoryTap?:(point:Point)=>void
   overlook:Overlook
   photo:Photo
   player:Player
@@ -278,14 +283,14 @@ export class Controls{
   /** The big map with the discoveries, at one of them if named. */
   mapFinds?:(id?:string)=>void
   invite?:(p:Point)=>void
-  arrive?:(p:Point,label:string,then:()=>void)=>void
+  arrive?:(p:Point,label:string,then:()=>void,face?:Point)=>void
   // The page with the history of a place on the map.
   story?:(id:string)=>void
   // With `wait` the player only takes the start line, and `begin` runs the clock.
   race?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string;wait?:boolean})=>void
-  begin?:(route:{id:string;to:Point;drive:boolean;title:string})=>void
+  begin?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string})=>void
   // Someone nearby with a task.
-  talk?:{readonly offer:string|undefined;readonly card?:{note:string;title:string;go:string};use():void}
+  talk?:{readonly offer:string|undefined;readonly card?:{note:string;title:string;go:string};readonly wide?:boolean;use():void}
   // The door in front of a walker, or something to touch behind it.
   door?:{readonly offer:string|undefined;use():void}
   poplarFluff=true
@@ -331,6 +336,7 @@ export class Controls{
   setWeather!:(id:string,hour?:number)=>void
   /** The start picked in the lobby. False when it is not possible here or not yet. */
   startRide!:(ride:Ride)=>Promise<boolean>
+  quest?:{foot:boolean;arrived(target?:Point):void} // Trips from the address search.
   arrivalOpen=()=>false
   arriving=()=>false
   // The first drive starts at once and teaches on the way.
@@ -345,6 +351,7 @@ export class Controls{
     const p=this.player,stop=this.trip.current()
     return stop?.action==='eat'&&!p.drive&&!p.trip&&!p.craft?.active&&!p.seat&&Math.hypot(p.x-stop.p[0],p.z-stop.p[1])<8
   }
+  private garage:()=>void
   private gps:ReturnType<typeof roadGuide>
   private hits=impacts()
   private recoverHintUntil=0
@@ -390,7 +397,7 @@ export class Controls{
     <dialog id="places" aria-label="${tr('Мапа міста')}"><div id="mapSide"><canvas id="atlas"></canvas>
     <div id="zoom"><button id="layer">${tr('Супутник')}</button>${button('minus','minus',tr('Віддалити'))}${button('plus','plus',tr('Наблизити'))}${button('fit','full',tr('Усе місто'))}</div></div>
     <aside><header><select id="mapGroup" aria-label="${tr('Категорія місць')}"><option value="main">${tr('Основні місця')}</option><option value="culture">${tr('Пам’ятки й розваги')}</option><option value="food">${tr('Кафе та їжа')}</option><option value="market">${tr('Ринки')}</option><option value="finds">${tr('Цікаві місця')}</option><option value="activities">${tr('Чим зайнятися')}</option></select><button aria-label="${tr('Закрити мапу')}" class="close">${icon('close')}</button></header>
-    <button id="fireworkMap">✴ ${fireworkPlace.name}</button>
+    <button id="fireworkMap"${town?' hidden':''}>✴ ${fireworkPlace.name}</button>
     <div id="list"></div><div id="detail"><strong id="address"></strong><p id="note"></p><div id="creditRow"><a id="reference" target="_blank" rel="noopener noreferrer"></a></div><button id="tell" hidden>${icon('history')}${tr('Історія місця')}</button><div class="row"><button id="mark">${tr('Позначити')}</button><button id="pose" title="${tr('Стати на місце зйомки')}" aria-label="${tr('Ракурс знімка')}">${icon('camera')} ${tr('Ракурс')}</button><button id="go">${tr('Перейти')}</button></div><button id="homeMap">${icon('homeScreen')}${tr('Це мій дім')}</button><button id="meetHere" hidden></button><button id="followPeer" hidden>${tr('Слідувати за гравцем')}</button><button id="sharePin" hidden>${tr('Поділитися точкою')}</button><button id="takePin" hidden></button><button id="walkRoute" hidden></button><button id="timedRoute" hidden></button></div></aside></dialog>
     <dialog id="settings" class="pause" aria-label="${tr('Меню')}"><button id="menuBack">${icon('back')}${tr('Меню')}</button><nav class="rail"><h2><span id="menuPlace"></span><output id="menuClock"></output></h2>
     <button id="resume">${icon('play')}${tr('Продовжити')}<kbd>Esc</kbd></button>
@@ -423,7 +430,7 @@ export class Controls{
     <label>${tr('Вид із салону')} <kbd>Z</kbd><input type="checkbox" id="cabinSeat"></label>
     <button id="recover">${tr('Повернути авто на дорогу')} <kbd>X</kbd></button>
     <h4>${tr('Місто')}</h4>
-    <label>${tr('Дорожній рух і перехожі')}<input type="checkbox" id="traffic"></label>
+    <label>${tr('Дорожній рух і перехожі')}<input type="checkbox" id="traffic"></label><label>${tr('Поліція зупиняє за порушення')}<input type="checkbox" id="patrols" checked></label>
     <h4>${tr('Радіо')}</h4>
     <label>${tr('Станція')}<select id="station"></select></label>
     <button id="music"><span id="radioStatus" aria-live="polite"></span></button></section>
@@ -437,7 +444,7 @@ export class Controls{
     <label>Мова · Language<select id="language"><option value="uk" lang="uk"${english?'':' selected'}>Українська</option><option value="en" lang="en"${english?' selected':''}>English</option></select></label>
     <label id="serverOption" hidden>${tr('Сервер')}<button id="cityServer" type="button" aria-haspopup="dialog"></button></label>
     <h4>${tr('Графіка')}</h4>
-    <label>${tr('Якість і тіні')}<select id="quality"><option>${tr('Низька')}</option><option selected>${tr('Середня')}</option><option>${tr('Висока')}</option></select></label>
+    ${graphicsSettingsMarkup()}
     ${this.touch?'':'<label>'+tr('Стабільна камера за авто')+'<input type="checkbox" id="steadyChase"></label>'}
     <label${winter?' hidden':''}>${tr('Тополиний пух')}<input id="poplarFluff" type="checkbox" checked></label>
     <label id="streetOption">${tr('Завжди показувати назву вулиці')}<input id="keepStreet" type="checkbox"></label>
@@ -447,6 +454,7 @@ export class Controls{
     <h4>${tr('Звук')}</h4>
     <label>${tr('Звук гри')}<span id="soundSlot"></span></label>
     <label>${tr('Музика й радіо')}<input type="checkbox" id="musicSound" checked></label>
+    <label>${tr('Гучність радіо')}<input type="range" id="radioVolume" min="0" max="100" step="5" value="100"></label>
     <label>${tr('Звук двигуна')}<input type="checkbox" id="sound" checked></label>
     <label>${tr('Звуки міста')}<input type="checkbox" id="citySound" checked></label>
     <label hidden>${tr('Голоси гравців поруч')}<input type="checkbox" id="voiceListen"></label>
@@ -458,7 +466,7 @@ export class Controls{
     <h4>${tr('Про гру')}</h4>
     <div class="aboutLinks">${links.filter(l=>'about' in l).map(l=>`<a href="${l.href}" target="_blank" rel="noopener">${icon(l.icon)}${l.label}</a>`).join('')}</div>
     <small>${tr('Чат зберігається на сервері, його можуть читати автор гри й адміністратори.')} ${tr('Гравці в місті бачать час у грі, шлях, зірки й місця одне одного.')}</small>
-    <small>${tr('Мапа ©')} <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">${tr('учасники OpenStreetMap')}</a> · ODbL<br>${tr('Контури гаражів ©')} <a target="_blank" rel="noopener" href="https://github.com/microsoft/GlobalMLBuildingFootprints">Microsoft</a> · ODbL<br>Streets GL · Poly Haven<br>${tr('Персонаж Сем від')} <a href="https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f" target="_blank" rel="noopener">Innerscene</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a><br>${tr('Авто адаптовано для гри ·')} <a href="https://sketchfab.com/3d-models/618faa96c84b41ccab437ae32e78e327" target="_blank" rel="noopener">${tr('Самара від Broniev')}</a> · <a href="https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1" target="_blank" rel="noopener">${tr('Nexia від vsevolod_smoki')}</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>${tr('ВАЗ-2107 за моделлю')} <a href="https://sketchfab.com/3d-models/old-car-vaz-2107-91270dab9d1a47c7ba7ffaaf8c8b0beb" target="_blank" rel="noopener">Arkady Gribachev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>${tr('Розташування дерев за даними Meta та WRI')} <a href="https://registry.opendata.aws/dataforgood-fb-forests/" target="_blank" rel="noopener">CHM</a> and <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noopener">CHMv2</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source imagery © 2016 Maxar / Vantor.<br>Contains modified Copernicus Sentinel data 2016, 2021.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The Copernicus programme authorities accept no liability for use of WorldDEM-30.</small></section>
+    ${ownership}<small>${tr('Мапа ©')} <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">${tr('учасники OpenStreetMap')}</a> · ODbL<br>${tr('Контури гаражів ©')} <a target="_blank" rel="noopener" href="https://github.com/microsoft/GlobalMLBuildingFootprints">Microsoft</a> · ODbL<br>Streets GL · Poly Haven<br>${tr('Персонаж Сем від')} <a href="https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f" target="_blank" rel="noopener">Innerscene</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a><br>${tr('Авто адаптовано для гри ·')} <a href="https://sketchfab.com/3d-models/618faa96c84b41ccab437ae32e78e327" target="_blank" rel="noopener">${tr('Самара від Broniev')}</a> · <a href="https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1" target="_blank" rel="noopener">${tr('Nexia від vsevolod_smoki')}</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>${tr('ВАЗ-2107 за моделлю')} <a href="https://sketchfab.com/3d-models/old-car-vaz-2107-91270dab9d1a47c7ba7ffaaf8c8b0beb" target="_blank" rel="noopener">Arkady Gribachev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>${tr('Розташування дерев за даними Meta та WRI')} <a href="https://registry.opendata.aws/dataforgood-fb-forests/" target="_blank" rel="noopener">CHM</a> and <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noopener">CHMv2</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source imagery © 2016 Maxar / Vantor.<br>Contains modified Copernicus Sentinel data 2016, 2021.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The Copernicus programme authorities accept no liability for use of WorldDEM-30.</small></section>
     </div>
     <button id="closeMenu" class="close touch" aria-label="${tr('Закрити меню')}">${icon('close')}</button></dialog>`
     const fluff=el<HTMLInputElement>('poplarFluff')
@@ -494,10 +502,11 @@ export class Controls{
         try{localStorage.setItem('zp-screen-chat',screenChat.checked?'1':'0')}catch{}
       }
     }
-    this.hints=keyHints(el('hint'),this.touch)
+    this.hints=keyHints(el('hint'),this.touch);controlsGuide(this)
     const canvas=el('game'),places=el<HTMLDialogElement>('places'),settings=el<HTMLDialogElement>('settings')
     this.photo=new Photo(camera,this,sky)
     const atlas=this.atlas=new Atlas(player.world.city,player)
+    telemetry?.district(()=>districtCode(player.x,player.z))
     let pendingArrival:{dialog?:HTMLDialogElement}|undefined
     const cancelArrival=(dialog?:HTMLDialogElement)=>{
       if(!dialog||pendingArrival?.dialog===dialog)pendingArrival=undefined
@@ -533,7 +542,8 @@ export class Controls{
         this.mode();atlas.goal=undefined;places.close();menu.close()
       })
     },()=>cancelArrival(places),action=>telemetry?.used('map-news',action))
-    const search=addressPanel(el('ui'),[fireworkPlace,...player.world.city.places],()=>[player.x,player.z],hit=>{
+    const company=peopleTab(atlas,places,player,()=>this.others(),(p,name,then)=>this.arrive?.(p,name,then))
+    const search=addressPanel(el('ui'),[...town?[]:[fireworkPlace],...player.world.city.places],()=>[player.x,player.z],hit=>{
       if(departure.point(hit.target,hit.label)){
         search.dialog.close()
         return
@@ -541,11 +551,10 @@ export class Controls{
       if(privateHome.select(hit))return
       if(intro.select(hit)){search.dialog.close();return}
       afterDestination(hit.target,search.dialog,()=>{
-        const spot=arriveAt(player,jump,hit)
-        telemetry?.used('travel',spot?'search':'search-blocked')
+        const spot=arriveAt(player,jump,hit,this.quest?.foot?false:undefined);telemetry?.used('travel',spot?'search':'search-blocked')
         search.dialog.close();menu.close()
         this.mode();atlas.goal=undefined
-        this.toast(spot?hit.label:tr('Немає вільного місця поруч'))
+        this.toast(spot?hit.label:tr('Немає вільного місця поруч'));this.quest?.arrived(spot&&hit.target)
       })
     })
     search.dialog.addEventListener('input',()=>cancelArrival(search.dialog))
@@ -565,7 +574,7 @@ export class Controls{
         this.mapCompany()
         // The rows lead to the nearest things, and the player has moved since.
         if(group.value==='activities'){fillList();select(atlas.selection)}
-        atlas.fit();atlas.render()
+        company.opened();atlas.fit();atlas.render()
         // The selected destination may be below the fold on a deep link.
         el('list').querySelector('[aria-current="true"]')?.scrollIntoView({block:'nearest'})
       }
@@ -803,7 +812,8 @@ export class Controls{
       const focus=tab?(singlePane()?'menuBack':'tab-'+tab):'resume'
       el(focus).focus()
       if(!tab&&player.drive)this.installation?.finish()
-      if(!tab)offerSharing(settings)
+      settings.dispatchEvent(new Event('zp-pause'))
+      if(!tab&&!settings.querySelector('.rewardSummary:not([hidden])'))offerSharing(settings)
     }
     const resume=(lock:boolean)=>{
       cancelArrival(settings)
@@ -830,7 +840,7 @@ export class Controls{
     const overlook=this.overlook=new Overlook(camera,player.world,()=>{
       this.paused=!!document.querySelector('dialog[open]');this.last=0
     },navigation)
-    overlook.people=()=>this.others()
+    overlook.people=()=>this.others();overlook.spots=company.spots
     // Both maps share the preference. Remove flat-map hit targets with the dots.
     // The 3D map keeps its own green position marker.
     const playerLayer=(id:string)=>button(id,'people',tr('Інші гравці на мапі'))
@@ -899,7 +909,7 @@ export class Controls{
       if(document.pointerLockElement&&document.querySelector('dialog[open]')){document.exitPointerLock();return}
       if(document.pointerLockElement&&this.look?.edge!==undefined){this.look=undefined;this.dragging=false}
       document.body.classList.toggle('looking',document.pointerLockElement===canvas)
-      if(document.pointerLockElement||this.paused||this.photo.active||!el('chooser').hidden||document.querySelector('dialog[open],#cityChat.writing'))return
+      if(document.pointerLockElement||this.paused||this.photo.active||!el('chooser').hidden||document.querySelector('dialog[open],#cityChat.writing,#micHelp.asking'))return
       pause()
     })
     // Arrivals leave every menu layer, including the pause menu under the map.
@@ -922,7 +932,8 @@ export class Controls{
     let leader:string|undefined
     const select=(p:Place,peer?:string)=>{
       leader=peer
-      el('homeMap').hidden=!!peer||p.id==='water'
+      el('go').textContent=p.id.startsWith('game/')?tr('Грати'):tr('Перейти')
+      el('homeMap').hidden=!!peer||p.id==='water'||p.id.startsWith('game/')
       el('followPeer').hidden=!leader
       el('go').hidden=p.id==='water'||!!leader&&!!(player.world.wall(...p.p,.4)||player.world.wet(...p.p))
       cancelArrival()
@@ -931,7 +942,7 @@ export class Controls{
         fillList()
       }
       el('fireworkMap').setAttribute('aria-pressed',String(p===fireworkPlace))
-      atlas.selection=p
+      atlas.selection=p;company.picked()
       ;[...el('list').children].forEach((node,i)=>node.setAttribute('aria-current',String(atlas.destinations[i].id===p.id)))
       const timed=el('timedRoute')
       timed.hidden=p.id!=='home'&&p.id!=='april'&&p.id!=='damba'
@@ -955,13 +966,11 @@ export class Controls{
     }
     el('fireworkMap').onclick=()=>{
       atlas.cx=fireworkPlace.p[0];atlas.cz=fireworkPlace.p[1];atlas.zoom=1.25
-      select(fireworkPlace)
-      el('go').focus()
+      select(fireworkPlace);el('go').focus()
     }
     function fillList(){
       atlas.group(group.value)
-      const list=el('list')
-      list.replaceChildren()
+      const list=el('list');list.replaceChildren()
       atlas.destinations.forEach((p,i)=>{
         const b=document.createElement('button')
         const n=document.createElement('b'),pic=(p as Partial<Sight>).icon
@@ -979,13 +988,12 @@ export class Controls{
     }
     const regroup=(id?:string)=>{
       fillList()
-      atlas.fit()
+      company.leave();atlas.fit()
       select(atlas.destinations.find(p=>p.id===id)??atlas.destinations[0]??origin)
     }
     group.onchange=()=>regroup()
     this.mapFinds=id=>{
-      group.value='finds'
-      if(!places.open)open(places)
+      group.value='finds';if(!places.open)open(places)
       regroup(id)
     }
     fillList()
@@ -997,6 +1005,7 @@ export class Controls{
     }
     el('go').onclick=()=>{
       const p=atlas.selection,view=p.id==='april'?square:p.id==='damba'?damArrival:undefined
+      if(p.id.startsWith('game/')&&atlas.games){places.close();settings.close();menu.close();atlas.games.play(p.id);return}
       const target:Point=view===damArrival?[damArrival.x,damArrival.z]:p.p
       afterDestination(target,places.open?places:settings,()=>{
         if(p.id.startsWith('poi/')){
@@ -1017,32 +1026,32 @@ export class Controls{
         this.mode();atlas.goal=undefined;places.close();menu.close()
       })
     }
-    const startWalk=(timed:boolean)=>{
-      const p=atlas.selection,path=p.id==='home'?polyakWalk:polyakWalk.slice().reverse()
+    const startWalk=(timed:boolean,p=atlas.selection)=>{
+      const path=p.id==='home'?polyakWalk:polyakWalk.slice().reverse()
       afterDestination(path[0],places,()=>{
         jump({...p,p:path[0],target:path[1]})
         atlas.guideWalk(path)
         telemetry?.used('route',(timed?'timed-':'walk-')+p.id)
-        if(timed&&atlas.walk)atlas.timed={route:p.id,drive:false,elapsed:0}
+        if(timed&&atlas.walk)atlas.timed=new RouteClock(p.id,false,player,atlas.goal!,()=>startWalk(true,p))
         this.mode();places.close();menu.close()
       })
     }
     el('walkRoute').onclick=()=>startWalk(false)
-    el('timedRoute').onclick=()=>{
-      const p=atlas.selection
-      if(p.id!=='damba'){startWalk(true);return}
+    el('timedRoute').onclick=()=>startTimed(atlas.selection)
+    const startTimed=(p:Place)=>{
+      if(p.id!=='damba'){startWalk(true,p);return}
       afterDestination(descent[0],places,()=>{
         jump({...p,id:'descent',p:descent[0],target:descent[1]})
         if(player.toggle('opening'))atlas.guideWalk(descent)
         else{atlas.goal=undefined;this.toast(tr('Немає місця для старту'))}
-        if(atlas.walk){atlas.timed={route:p.id,drive:true,elapsed:0};telemetry?.used('route','timed-'+p.id)}
+        if(atlas.walk){atlas.timed=new RouteClock(p.id,true,player,atlas.goal!,()=>startTimed(p));telemetry?.used('route','timed-'+p.id)}
         this.mode();places.close();menu.close()
       })
     }
     // A route between two places, against the player's own best time.
-    const runTo=({id,drive,title}:{id:string;drive:boolean;title:string},end:{x:number;z:number})=>{
+    const runTo=({id,drive,title,from,to}:{id:string;drive:boolean;title:string;from:Point;to:Point},end:{x:number;z:number})=>{
       atlas.goal=[end.x,end.z]
-      atlas.timed={route:id,drive,elapsed:0,reach:drive?14:6}
+      atlas.timed=new RouteClock(id,drive,player,atlas.goal,()=>this.race?.({id:id.replace(/^joint-/,''),drive,title,from,to}),drive?14:6)
       telemetry?.used('route','timed-'+id)
       this.toast(title+tr(' · час пішов'))
     }
@@ -1058,7 +1067,7 @@ export class Controls{
       else player.yaw=Math.atan2(end.x-player.x,player.z-end.z)
       this.mode();places.close();menu.close()
       if(wait)atlas.goal=undefined
-      else runTo({id,drive,title},end)
+      else runTo({id,drive,title,from,to},end)
     })
     const destination=():Point=>{
       const p=atlas.selection
@@ -1072,8 +1081,7 @@ export class Controls{
     }
     el('homeMap').onclick=()=>{
       const p=atlas.selection
-      const point=p.id.startsWith('poi/')?p.target:p.p
-      const [x,z]=point
+      const point=p.id.startsWith('poi/')?p.target:p.p,[x,z]=point
       if(places.classList.contains('pickSpawn')){
         places.close()
         departure.point(point,placeName(p.current||p.name))
@@ -1091,24 +1099,22 @@ export class Controls{
       mark(point)
     }
     el('meetHere').onclick=()=>this.invite?.(destination())
-    this.arrive=(target,label,then)=>afterDestination(target,places,()=>{
+    this.arrive=(target,label,then,face)=>afterDestination(target,places,()=>{
       const hit={label,detail:'',target}
-      if(!arriveAt(player,jump,hit)&&!arriveAt(player,jump,hit,false)){this.toast(tr('Немає вільного місця поруч'));return}
-      this.mode();atlas.goal=undefined;this.toast(label);then()
+      if(face){if(this.operator||document.body.classList.contains('gaming')){this.toast(tr('Спершу завершіть завдання'));return}if(!matchTravel(player,jump,target,label,face)){this.toast(tr('Немає вільного місця поруч'));return}}
+      else if(!arriveAt(player,jump,hit)&&!arriveAt(player,jump,hit,false)){this.toast(tr('Немає вільного місця поруч'));return}
+      if(face){places.close();menu.close()}
+      this.mode();atlas.goal=undefined;if(!face)this.toast(label);then()
     })
     el('sharePin').onclick=()=>{
       const point=destination()
       if(this.crew?.share(point))mark(point)
       else el('note').textContent=tr('Не вдалося надіслати точку. Спробуйте ще раз.')
     }
-    el('takePin').onclick=()=>{
-      const pin=this.crew?.offered(true)
-      if(pin)mark(pin.point)
-    }
+    el('takePin').onclick=()=>{const pin=this.crew?.offered(true);if(pin)mark(pin.point)}
     el('goal').onclick=()=>{atlas.goal=undefined}
     el('layer').onclick=()=>{atlas.satellite=!atlas.satellite;el('layer').textContent=atlas.satellite?tr('Вулиці'):tr('Супутник');atlas.render()}
-    el('fit').onclick=()=>{atlas.fit();atlas.render()}
-    el('minus').onclick=()=>atlas.zoomBy(.65);el('plus').onclick=()=>atlas.zoomBy(1.6)
+    el('layer').hidden=!!town;el('fit').onclick=()=>{atlas.fit();atlas.render()};el('minus').onclick=()=>atlas.zoomBy(.65);el('plus').onclick=()=>atlas.zoomBy(1.6)
     atlas.map.onwheel=e=>{e.preventDefault();atlas.zoomBy(e.deltaY>0?.8:1.25,atlas.point(e))}
     let pan:Point|undefined,travel=0
     atlas.map.onpointerdown=e=>{if(!e.isPrimary)return;pan=[e.clientX,e.clientY];travel=0;atlas.map.setPointerCapture(e.pointerId)}
@@ -1123,10 +1129,10 @@ export class Controls{
       pan=undefined
       if(travel>4)return
       const tap=atlas.point(e)
-      // A memory can sit inside a building or on water. Navigation would snap it to a POI.
-      if(this.memoryTap){this.memoryTap(tap);return}
-      if(news.tap(tap))return
-      const place=atlas.hit(tap)??atlas.sight(tap),caller=atlas.caller(tap),who=atlas.person(tap)
+      if(news.tap(tap)||this.rally?.tap(tap))return
+      const who=atlas.person(tap),garage=!who&&atlas.garages.hit(tap,atlas.zoom)
+      if(garage&&!places.classList.contains('pickSpawn')){mark(garage.p);telemetry?.used('garage-map',garage.id);return}
+      const place=atlas.hit(tap)??atlas.sight(tap),caller=atlas.caller(tap)
       const p:Point=who?[who.x,who.z]:tap
       if(who?.peer){
         select({id:'pin',name:who.name,current:who.name,p,target:[p[0],p[1]-12],note:tr('Стрілка вестиме за гравцем. Натисніть її, щоб зупинити супровід.')},who.peer)
@@ -1134,12 +1140,11 @@ export class Controls{
       }
       if(place){select(place);return}
       if(caller){
-        const [x,z]=caller.p
-        select({id:'pin',name:caller.who,current:caller.who,p:caller.p,target:[x,z-12],note:tr('Має для вас завдання. Позначте місце, щоб доїхати, або перейдіть одразу.')})
+        const [x,z]=caller.p;caller.picked?.()
+        select({id:'pin',name:caller.who,current:caller.who,p:caller.p,target:[x,z-12],note:caller.note??tr('Має для вас завдання. Позначте місце, щоб доїхати, або перейдіть одразу.')})
         return
       }
-      const [l,t,r,b]=atlas.city.bounds
-      const inside=p[0]>=l&&p[0]<=r&&p[1]>=t&&p[1]<=b
+      const [l,t,r,b]=atlas.city.bounds,inside=p[0]>=l&&p[0]<=r&&p[1]>=t&&p[1]<=b
       if(inside&&player.craft?.active&&player.world.wet(...p)){
         select({id:'water',name:tr('На воді'),current:tr('На воді'),p,target:[p[0],p[1]-12],note:tr('Точка для навігації на воді.')})
         return
@@ -1156,7 +1161,8 @@ export class Controls{
       select({id:'pin',name:road,current:road,p,target:[p[0],p[1]-12],note:tr('Вибрана точка. Погляд на північ.')})
     }
     const model=el<HTMLSelectElement>('model')
-    const colour=colourRow(document.querySelectorAll<HTMLElement>('#ui .colours'),player,name=>carLabel(models[carIndex(player)]??'')+' · '+name)
+    const colour=colourRow(document.querySelectorAll<HTMLElement>('#ui .colours'),player,name=>carLabel(models[carIndex(player)]??'')+' · '+name,mark)
+    this.garage=colour.garage
     for(const name of models)model.add(new Option(carLabel(name)))
     // A saved VIP car waits for the pass. The profile keeps its name meanwhile.
     let waiting=-1
@@ -1174,7 +1180,7 @@ export class Controls{
           this.paused=!!document.querySelector('dialog[open]')
           this.last=0
         },{once:true})
-      },()=>!this.paused&&!document.getElementById('loading')&&!document.querySelector('dialog[open]'))
+      },()=>!this.paused&&!document.getElementById('loading')&&!document.querySelector('dialog[open]'),()=>[player.x,player.z])
       el('accountMenu').onclick=()=>openPlayerAccount('menu')
     }
     const rememberCar=()=>{
@@ -1226,7 +1232,7 @@ export class Controls{
     el('chooseMenu').onclick=()=>{resume(false);chooser.open()}
     const music=this.radio=radio(menu,(message,ms)=>this.toast(message,ms),ownStations)
     el('music').onclick=music.toggle
-    if(this.touch)radioWheel(music,active=>{
+    const stationWheel=radioWheel(music,active=>{
       if(active)this.release()
       this.paused=active||!!document.querySelector('dialog[open]')
       this.last=0
@@ -1293,11 +1299,9 @@ export class Controls{
       lighting()
     }
     hour.onblur=()=>{hour.value=clock(sky.hour)}
-    for(const k of ['time','weather','quality'])el(k).oninput=lighting
-    // Jobs set the weather through the same fields; only a person's own choice counts.
-    el('quality').addEventListener('change',e=>{if(e.isTrusted)telemetry?.used('quality',['low','medium','high'][sky.quality??1])})
+    for(const k of ['time','weather'])el(k).oninput=lighting
+    wireGraphicsSettings(el,sky,lighting,resize)
     el<HTMLSelectElement>('weather').value=sky.weather
-    el<HTMLSelectElement>('quality').selectedIndex=sky.quality??1
     lighting()
     const seat=el<HTMLInputElement>('cabinSeat')
     const viewSeat=el('viewSeat')
@@ -1523,7 +1527,7 @@ export class Controls{
     el('mode').onclick=()=>changeMode()
     el('myCar').onclick=()=>{if(!this.paused){telemetry?.used('shortcut','my-car');changeMode(true)}}
     this.mode()
-    for(const [name,view] of homeViews){
+    for(const [name,view] of town?[]:homeViews){
       const b=document.createElement('button')
       b.textContent=name
       b.onclick=()=>{
@@ -1539,7 +1543,7 @@ export class Controls{
       el('views').append(b)
     }
     el('goHome').onclick=()=>{
-      const pin=savedHome()
+      const pin=town?undefined:savedHome()
       if(!pin){
         afterDestination(origin.p,settings,()=>{select(origin);jump(origin);went('go-home',origin.id);this.mode();atlas.goal=undefined})
         return
@@ -1613,12 +1617,12 @@ export class Controls{
       // A focused field keeps its own arrows and letters.
       const target=e.target as HTMLElement|null
       if(target?.isContentEditable||target?.matches?.('input,textarea,select'))return
-      if(e.code==='KeyR'&&!e.repeat&&(!menu.open||settings.open)){music.cycle();return}
+      if(e.code==='KeyR'&&(!menu.open||settings.open)){stationWheel.press(e);return}
       if(e.code==='KeyN'&&!e.repeat&&(!menu.open||settings.open)){music.next();return}
       if(e.code==='KeyK'&&!e.repeat&&(!menu.open||settings.open)){pause('controls');return}
       if(e.code==='KeyU'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){void fullscreen();return}
       if(this.paused)return
-      if((e.code==='Digit0'||e.code==='Numpad0')&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&this.onFireworksDismiss?.())return
+      if(this.football?.pressed(e)||this.rally?.pressed(e))return
       if(e.code==='Tab'){
         // Keep native focus traversal in dialogs, forms and the vehicle picker.
         if(e.shiftKey||e.isComposing||e.defaultPrevented||document.querySelector('dialog[open],#cityChat.writing')||
@@ -1982,6 +1986,7 @@ export class Controls{
     if(take.hidden===!!pin)take.hidden=!pin
     if(pin)this.shown.text('takePin',tr('Прийняти точку · ')+pin.name+' · '+metres(distance([this.player.x,this.player.z],pin.point)))
   }
+  private routeToast=(s:string,ms:number)=>this.toast(s,ms)
   toast(s:string,ms=2400){
     clearTimeout(this.clearToast);el('toast').textContent=s;el('toast').hidden=false
     this.clearToast=window.setTimeout(()=>{el('toast').hidden=true},ms)
@@ -2013,7 +2018,7 @@ export class Controls{
     }
     // Inside a car or bus the street stays audible through the cabin.
     const audible=!this.paused&&!sound.muted
-    const startX=p.x,startZ=p.z
+    const startX=p.x,startZ=p.z;p.timed=!!atlas.timed?.drive
     if(this.operator&&!this.paused){
       this.operator({f,s,lift:dt>0?clamp(pad.look[1]/(1.6*dt),-1,1):0,act:!!has('Space')||pad.brake,keys:this.keys})
     }else if(!this.paused&&!this.photo.active){
@@ -2043,19 +2048,14 @@ export class Controls{
         }
         // Settle on the first active movement tick inside the finish. The
         // slower HUD refresh can run during pause or after a second rolls over.
-        if(atlas.timed&&atlas.goal){
-          atlas.timed.elapsed+=step
-          const {reach}=atlas.timed
-          if(reach?distance([p.x,p.z],atlas.goal)<reach:atFinish(p.x,p.z,atlas.goal,atlas.timed.drive)){
-            this.toast(finishLine(atlas.timed.route,atlas.timed.elapsed))
-            telemetry?.used('route','finished-'+atlas.timed.route)
-            atlas.goal=undefined;this.last=0
-          }
+        if(atlas.timed&&atlas.goal&&atlas.timed.tick(step,p,atlas.goal,this.routeToast)){
+          atlas.goal=undefined;this.last=0
         }
       }
       if(keyboard)this.timing.frame(p,this.keys,now,dt,move)
       else{
-        const n=Math.ceil(dt*100)
+        const still=!f&&!s&&Math.abs(p.speed)<.05&&Math.abs(p.side)<.05&&Math.abs(p.vertical)<.05&&!p.craft?.active&&!p.swim
+        const n=still?1:this.touch?Math.min(3,Math.ceil(dt*60)):Math.ceil(dt*100)
         for(let i=0;i<n;i++){
           const brake=!!has('Space')||pad.brake||driving&&driftBrake(this.keys,p.speed,s)
           if(move(dt/n,f,s,p.drive?boost:fast,brake)===false)break
@@ -2119,9 +2119,9 @@ export class Controls{
     if(now-this.last<110&&this.last)return
     if(this.clubAction!==p.clubAction||this.swimming!==!!p.swim)this.mode()
     this.last=now
-    this.ambience?.frame(p,this.traffic?[...cars,...trams]:[],this.sky.hour,raining(this.sky.weather),
-      audible,!this.touch&&p.drive)
-    this.radio.frame(p,{hour:this.sky.hour,weather:this.sky.weather,paused:this.paused})
+    this.vehicles.length=0;if(this.traffic){this.vehicles.push(...cars,...trams)}
+    this.ambience?.frame(p,this.vehicles,this.sky.hour,raining(this.sky.weather),audible,!this.touch&&p.drive)
+    this.radio.frame(p,{hour:this.sky.hour,weather:this.sky.weather,paused:this.paused,talking:this.atlas.talking.size>0})
     const ride=el('ride'),car=p.trip?.car??boardable(p,cars),free=p.nearbyCar?.(),tram=p.trip?.tram
     const rail=!car&&!p.byCar&&!free?p.nearbyTram?.():undefined
     const boarding=rail&&canRideTram(p,rail)
@@ -2261,13 +2261,11 @@ export class Controls{
     this.touchExit()
     const locationKey=street&&title===street?street+'|'+detail:title
     if(title&&locationKey!==this.lastLocation){
-      this.lastLocation=locationKey
-      const place=el('place')
-      place.classList.remove('arrived')
-      void place.offsetWidth
-      place.classList.add('arrived')
+      this.lastLocation=locationKey;const place=el('place');place.classList.remove('arrived')
+      requestAnimationFrame(()=>{if(this.lastLocation===locationKey)place.classList.add('arrived')})
     }
     const gaming=document.body.classList.contains('gaming')
+    this.garage()
     // A pin set at the wheel gets a road route. On foot it stays a straight
     // line, and a game brings its own.
     const following=this.convoy.update(atlas,now,this.findPeer)
@@ -2278,10 +2276,10 @@ export class Controls{
       if(!p.drive||!atlas.goal)this.gps.reset()
     }
     if(p.drive||tram?.driver){
-      const {kmh,gear,dial}=speedReadout(p.speed,p.gear)
+      const {kmh,gear,dial}=speedReadout(p.speed,p.gear),rev=gear==='R',dash=(dial*100).toFixed(1)+' 200'
       this.shown.text('kmh',String(kmh));this.shown.text('gear',tram?'':gear)
-      el('gear').classList.toggle('reverse',gear==='R')
-      el('dial').style.strokeDasharray=dial*100+' 200'
+      if(rev!==this.lastRev){this.lastRev=rev;el('gear').classList.toggle('reverse',rev)}
+      if(dash!==this.lastDial){this.lastDial=dash;el('dial').style.strokeDasharray=dash}
       this.nitroGauge()
     }
     if(!this.paused&&!gaming&&this.trip.current()){
@@ -2310,7 +2308,7 @@ export class Controls{
       }
       this.shown.html('goal',(mission?'<strong>'+mission+'</strong>':'')+icon(sign)+(way?.ahead===undefined?left:'<b>'+metres(way.ahead)+'</b><small>'+tr('ще')+' '+left+'</small>')+
         (following&&p.craft?.flying?this.convoy.altitude(p.y):'')+
-        (atlas.timed?' · '+duration(atlas.timed.elapsed):''))
+        (atlas.timed?' · '+duration(atlas.timed.elapsed):'')+(gaming?'':' '+keyCap('Backspace',this.touch)))
       el('goal').querySelector('svg')!.style.transform=pose
     }
     if(!document.body.classList.contains('clean'))atlas.render(true)

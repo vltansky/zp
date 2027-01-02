@@ -1,6 +1,6 @@
 import {lanePath} from './kerbRun.ts'
 import type {Cell,Edge} from './geography.ts'
-import {isDrive} from './geography.ts'
+import {isDrive,kerbless} from './geography.ts'
 import {unlined} from './paths.ts'
 import {avenuePaint,paintBusEntry,sobornyiSection} from './places/terrain/sobornyiRoad.ts'
 import {asphaltProfile,looseRoad} from './roadFinish.ts'
@@ -87,7 +87,7 @@ function strokeRange(g:CanvasRenderingContext2D,points:Point[],distances:number[
   g.stroke()
 }
 function paintRoad(g:CanvasRenderingContext2D,r:Road,edges:Edge[],width:number){
-  if(unlined.has(r.id)||r.bridge||!isDrive(r)||r.w<5.7||r.type==='service'||looseRoad(r))return
+  if(unlined.has(r.id)||r.bridge||!isDrive(r)||r.w<5.7||kerbless(r)||looseRoad(r))return
   const profile=asphaltProfile(r)
   if(profile==='local'&&r.type==='residential'&&!r.lanes&&r.w<6)return
   const section=profile==='avenue'?sobornyiSection(r):undefined

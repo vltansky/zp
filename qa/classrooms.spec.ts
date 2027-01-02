@@ -115,7 +115,7 @@ test('numbered school signs sit above a rendered door and never repeat on blind 
       // found for this portico (docs/places/gymnasium11.md).
       assert.equal(porticoDoors,1,'Gymnasium 11 doorway at '+lod)
       assert.equal(n,0,'unexpected generic board at Gymnasium 11, LOD '+lod)
-    }else if([163207055,379096451,103801287,273097791,901653413,164362734,91462310,99256205,112678890,1586481,112579543,195056875,87141213,22206015,154159415].includes(id))assert.equal(n,0,'custom porch '+id)
+    }else if([163207055,379096451,103801287,273097791,901653413,164362734,91462310,99256205,112678890,1586481,112579543,112565559,195056875,87141213,22206015,154159415,98977339].includes(id))assert.equal(n,0,'custom porch '+id)
     else assert.equal(n,1,id+' sign count at '+lod)
     assert.ok(clear,id+' sign overlaps classroom at '+lod)
     assert.ok(aligned,id+' sign alignment at '+lod)

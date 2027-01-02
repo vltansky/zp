@@ -89,6 +89,10 @@ test('webm Opus from the browser becomes mp3',{skip:!hasFfmpeg&&'ffmpeg not inst
   const mp3=await toMp3(webm,'audio/webm')
   assert.ok(mp3.subarray(0,3).toString()==='ID3'||(mp3[0]===0xff&&(mp3[1]&0xe0)===0xe0),'mp3 header')
   await assert.rejects(toMp3(Buffer.from('not audio'),'audio/webm'),/ffmpeg: /)
+  // A playlist that names another file is not opened, whatever type it claims.
+  const list=Buffer.from('#EXTM3U\n#EXTINF:1,\nfile:///etc/hostname\n#EXT-X-ENDLIST\n')
+  for(const type of ['audio/webm','audio/ogg'])await assert.rejects(toMp3(list,type),/ffmpeg: /)
+  await assert.rejects(toMp3(list,'audio/x-mpegurl'),/not converted/)
 })
 
 function world({failCms=false,rejectAudio=true,existing=[] as any[]}={}){

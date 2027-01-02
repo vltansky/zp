@@ -23,6 +23,11 @@ const walks=[
 // Paved mouths are visible on both archive years. Their outer margins
 // are fitted to the shared yard walk and the existing sidewalk.
 const courtPaving:Area[]=[
+  // The short paved path to AFRICANA meets the existing sidewalk.
+  // Street view of 17 August 2016, docs/places/africana.md.
+  {id:-260612,type:'pedestrian',use:'footway',surface:'paving_stones',p:[
+    [2459.94,1691.66],[2461.64,1689.56],[2470.7,1697.52],[2468.87,1699.57]
+  ]},
   {id:-260610,type:'pedestrian',use:'footway',surface:'asphalt',p:[
     [2482.7,1646.8],[2486.5,1642.3],[2496.7,1649.5],[2505.1,1655.9],[2505.3,1661.8],[2499.1,1658.6],[2492.76,1653.16]
   ]},

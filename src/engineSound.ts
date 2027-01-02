@@ -40,30 +40,34 @@ export function engineSound(audio:AudioContext,world?:World){
   const out=audio.createGain()
   out.gain.value=1
   out.connect(audio.destination)
+  // Lower the engine and starter only. Brakes, impacts and tyres remain audible.
+  const engine=audio.createGain()
+  engine.connect(out)
+  let dipped=false
   const note=audio.createGain(),low=audio.createBiquadFilter(),pipe=audio.createBiquadFilter()
   low.type='lowpass';low.Q.value=-3
   pipe.type='peaking';pipe.Q.value=1.25;pipe.gain.value=5
   note.gain.value=0
   const motor=audio.createGain(),intake=audio.createBiquadFilter(),breath=audio.createGain()
   intake.type='bandpass';intake.Q.value=.8;breath.gain.value=0
-  motor.connect(pipe).connect(low).connect(note).connect(out)
-  motor.connect(intake).connect(breath).connect(out)
+  motor.connect(pipe).connect(low).connect(note).connect(engine)
+  motor.connect(intake).connect(breath).connect(engine)
   // Soft saturation adds harmonics tied to the recorded crank, with a
   // broad midrange resonance that follows the firing rate between gears.
   const drive=audio.createWaveShaper(),body=audio.createBiquadFilter(),growl=audio.createGain()
   drive.curve=Float32Array.from({length:1025},(_,i)=>Math.tanh(5*(i/512-1)))
   body.type='bandpass';body.Q.value=.85
   growl.gain.value=0
-  motor.connect(drive).connect(body).connect(growl).connect(out)
-  const echo=room&&reflections(audio,note,out)
+  motor.connect(drive).connect(body).connect(growl).connect(engine)
+  const echo=room&&reflections(audio,note,engine)
   const dash=audio.createBiquadFilter(),rattle=audio.createGain()
   dash.type='bandpass';dash.Q.value=4;rattle.gain.value=0
-  motor.connect(dash).connect(rattle).connect(out)
+  motor.connect(dash).connect(rattle).connect(engine)
   const start=audio.currentTime+.02
   const turnKey=ignition(),crank=samples(starter),key=audio.createGain()
   const clip=audio.createBuffer(1,crank.length,recordingRate)
   clip.getChannelData(0).set(crank)
-  key.gain.value=.074;key.connect(out)
+  key.gain.value=.074;key.connect(engine)
   let starterVoice:AudioBufferSourceNode|undefined,started=-Infinity
   // A separate closed-throttle take fades in above idle. Match crank
   // speed throughout so a pedal lift never causes a sudden pitch step.
@@ -94,6 +98,10 @@ export function engineSound(audio:AudioContext,world?:World){
   const pads=loop(2650,86),rubber=loop(920,32)
   const squeal=loop(1400,9),brake=loop(720,1.8)
   const rolling=loop(360,.75),spray=loop(3150,.9),wind=loop(830,.52)
+  // Reuse the tyre hiss and its noise buffer. Allocate the pan and blade
+  // filter only on first contact, never per splash or per stroke.
+  let pan:StereoPannerNode|undefined,blade:ReturnType<typeof loop>|undefined
+  let direction=0
   // Reuse a filtered noise stream per impact type. Audio-clock envelopes
   // keep the attack sharp even at low frame rates.
   const strikes={suspension:loop(145,1.15),dash:loop(460,2.2),stone:loop(1800,1.6),
@@ -135,6 +143,12 @@ export function engineSound(audio:AudioContext,world?:World){
   let wetness=0,nextProbe=0
   let wobble=0,lastJoints:number|undefined
   return {
+    speech(active:boolean){
+      if(active===dipped)return false
+      dipped=active
+      engine.gain.setTargetAtTime(active?.45:1,audio.currentTime,active?.055:.35)
+      return active&&audio.state==='running'
+    },
     frame(input:EngineInput,dt:number){
       wetness=roadWetness(wetness,input.wet?1:damp.value,dt)
       const m=engineMix({...input,wetness},lastJoints),t=audio.currentTime
@@ -190,7 +204,34 @@ export function engineSound(audio:AudioContext,world?:World){
       lastJoints=input.joints
       rolling.g.gain.setTargetAtTime(m.roll,t,.055)
       rolling.f.frequency.setTargetAtTime(m.rollBand,t,.06)
-      spray.g.gain.setTargetAtTime(m.spray,t,.07)
+      const rain=active&&input.drive?input.pose?.roadContact?.rain:undefined
+      const speed=Math.min(1,Math.abs(input.speed)/17)
+      const left=(rain?.left??0)*speed,right=(rain?.right??0)*speed
+      const splash=Math.max(left,right)
+      if(splash&&!pan){
+        pan=audio.createStereoPanner()
+        spray.g.disconnect(out)
+        spray.g.connect(pan).connect(out)
+      }
+      pan?.pan.setTargetAtTime(.83*(right-left),t,.025)
+      spray.g.gain.setTargetAtTime(m.spray+.078*splash,t,splash?.012:.07)
+      if(pan)spray.f.frequency.setTargetAtTime(3150-1850*splash,t,.025)
+      const sweep=input.outside?0:rain?.sweep??0
+      if(sweep||direction){
+        blade??=loop(570,1.6)
+        const sign=Math.sign(sweep),rate=Math.abs(sweep)
+        const level=blade.g.gain
+        level.cancelScheduledValues(t)
+        const reversal=direction&&sign!==direction&&rain&&!input.outside
+        if(reversal){
+          level.setTargetAtTime(.063,t,.002)
+        }
+        blade.f.frequency.setTargetAtTime((sweep<0?410:570)+rate*220+230*(1-damp.value),t,.03)
+        level.setTargetAtTime(.036*rate,reversal?t+.009:t,.014)
+        // Silence even if the tab stops producing frames mid-stroke.
+        level.setTargetAtTime(0,t+.12,.035)
+        direction=sign
+      }
       wind.g.gain.setTargetAtTime(m.wind,t,.12)
       wind.f.frequency.setTargetAtTime(m.windBand,t,.16)
       dash.frequency.setTargetAtTime(280+m.air*.28,t,.12)

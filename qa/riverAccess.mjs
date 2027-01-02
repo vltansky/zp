@@ -12,7 +12,7 @@ const {rows,views}=await surveyPiers(folder)
 // Lock walls retain pier tags in the survey but have no walkable deck.
 assert.deepEqual(rows.filter(r=>!r.exit.seeds).map(r=>r.id).sort(),[...guidePiers].sort())
 await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{file:source,viewport:{width:920,height:600},console:true,frames:4})
+  const {page,errors}=await openGame(browser,{noRaster:'runner',file:source,viewport:{width:920,height:600},console:true,frames:4})
   // Search again after streaming. A tree, vehicle or fence may obstruct
   // the shortest route even when the footprints alone suggest a path.
   await page.addScriptTag({content:'window.shoreExit='+shoreExit.toString()})

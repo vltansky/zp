@@ -1,3 +1,4 @@
+import {buildCourse} from '../src/games/creator/planTrack.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Lap,loop,grid,Records,sampleAt} from '../src/games/timeTrial.ts'
@@ -77,6 +78,9 @@ test('Myru time trial uses ordered crossings, elapsed time and distance-based sp
     }
     assert.equal(lap.invalid,'')
     assert.equal(lap.passed,loop.length)
+    assert.equal(lap.splits.length,2)
+    for(const [i,g] of [loop[2],loop[5]].entries())
+      assert.ok(Math.abs(lap.splits[i]-g.distance/speed-(stall?.45:0))<1e-6)
     return lap
   }
   const best=drive(60,15)
@@ -121,4 +125,19 @@ test('the quicker Tavria completes a clean Myru lap on the real streets',()=>{
   assert.equal(lap.invalid,'','gate '+lap.passed+' at '+p.x+','+p.z)
   assert.equal(lap.passed,loop.length)
   console.log('Myru lap',lap.elapsed)
+})
+
+test('community gates follow the selected streets and stay separate from the cup',()=>{
+  const world=packedWorld.world
+  const course=buildCourse(world,{kind:'race',stops:[[710,-298],[898.68,-145.35],[750,35]],pace:12,rain:true})!
+  assert.ok(course)
+  const race=new Race(course)
+  assert.equal(race.course.weather,'Rain')
+  assert.equal(race.course.pace,12)
+  assert.ok(race.gates.some(g=>Math.hypot(g.x-898.68,g.z+145.35)<.1))
+  assert.ok(race.gates.every(g=>g.len>0&&g.len<=106))
+  race.elapsed=0
+  for(const g of race.gates)race.frame(.1,g.x,g.z)
+  assert.ok(race.result().seconds)
+  assert.equal(new Race(0).course.laps,2)
 })

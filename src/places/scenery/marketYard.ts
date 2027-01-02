@@ -1,6 +1,20 @@
-import {kosmosAprons} from './kosmosPlan.ts'
+import {withMarketHalls} from './marketHalls.ts'
+import {withSamsonaForecourt} from './samsonaForecourt.ts'
+import {withChumachenkaAtb} from './chumachenkaAtb.ts'
+import {withCentralVarus} from './varusCentral.ts'
+import {withLadozkaAtb} from './ladozkaAtb.ts'
+import {withOleksandrivskyiMarket} from './oleksandrivskyiMarket.ts'
+import {withZvenyhorodskaMarket} from './zvenyhorodskaMarket.ts'
+import {withAmstorApron} from './baburkaAmstor.ts'
+import {kosmosAprons,withKosmosTrees} from './kosmosPlan.ts'
+import {withRekordnyi} from './rekordnyi.ts'
 import {withPisky} from './piskyPlan.ts'
+import {withPiskyShell} from './piskyShellPlan.ts'
+import {withPiskyModules} from './piskyModules.ts'
+import {withSilpoPisky} from './silpoPisky.ts'
 import {withBorodynskyiRetail} from './borodynskyiMarket.ts'
+import {withNovhorodskyiMarket} from './novhorodskyiMarket.ts'
+import {withSerhiienkaMarket} from './serhiienkaMarket.ts'
 import type {MapDetail} from '../../mapDetail.ts'
 import type {Area,Building,City,Point} from '../../types.ts'
 
@@ -45,8 +59,20 @@ function cinemaPaving():Area{
 }
 
 export function withMarketYard(city:City):City{
-  city=withPisky(city)
+  city=withMarketHalls(city)
+  city=withAmstorApron(city)
+  city=withRekordnyi(city)
+  city=withPiskyModules(withPiskyShell(withSilpoPisky(withPisky(city))))
   city=withBorodynskyiRetail(city)
+  city=withLadozkaAtb(city)
+  city=withCentralVarus(city)
+  city=withChumachenkaAtb(city)
+  city=withNovhorodskyiMarket(city)
+  city=withOleksandrivskyiMarket(city)
+  city=withZvenyhorodskaMarket(city)
+  city=withSerhiienkaMarket(city)
+  city=withSamsonaForecourt(city)
+  city=withKosmosTrees(city)
   const buildings:Building[]=[],areas:Area[]=kosmosAprons(city),details:MapDetail[]=[]
   if(city.buildings.some(b=>b.id===marketHall))areas.push(cinemaPaving())
   if(city.buildings.some(b=>b.id===marketHall)&&!city.buildings.some(b=>b.id===shedId)){

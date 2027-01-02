@@ -74,13 +74,16 @@ async function serve(event){
 }
 
 // Keep navigations network-first. Never cache the HTML across game releases.
+// The host sends the short address through two redirects, so ask for the file.
 async function launch(request){
+  const url=new URL(request.url)
+  const address=scope+'index.html'+url.search
   let busy=false
   // A busy host's own error page has no way back, so ask again, then offer one.
   for(const delay of [600,1800,0]){
     let response
     // Ask the network past a page the browser kept from an earlier visit.
-    try{response=await fetch(request,{cache:'reload'})}
+    try{response=await fetch(address,{cache:'reload',redirect:'manual'})}
     catch{busy=false;break}
     if(response.status!==429&&response.status<500)return response
     busy=true
@@ -96,11 +99,11 @@ async function launch(request){
     en?'Check your internet connection and try again.':'Перевірте підключення до інтернету й спробуйте ще раз.'
   return new Response(`<!doctype html><html lang="${en?'en':'uk'}"><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Запоріжжя</title><style>
+    <title>Misto UA</title><style>
     body{background:#11191e;color:white;font:1rem/1.5 system-ui;display:grid;place-items:center;min-height:100vh;margin:0}
     main{padding:24px;max-width:24rem}h1{font-size:1.5rem}
     button{font:inherit;font-weight:bold;padding:14px 24px;border:0;border-radius:12px;background:#ffc14d;color:#11191e}
-    </style><main>Запоріжжя<h1>${title}</h1><p>${hint}</p>
+    </style><main>Misto UA<h1>${title}</h1><p>${hint}</p>
     <button onclick="location.reload()">${en?'Retry':'Спробувати ще'}</button></main></html>`,
     {status:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}})
 }
@@ -108,7 +111,7 @@ async function launch(request){
 self.addEventListener('fetch',event=>{
   const {request}=event
   if(request.mode==='navigate'){
-    const path=request.url.split('?')[0]
+    const path=request.url.split(/[?#]/)[0]
     if(request.method==='GET'&&(path===scope||path===scope+'index.html'))event.respondWith(launch(request))
     return
   }

@@ -1,3 +1,4 @@
+import {GaragePins} from './garagePins.ts'
 import {MapLabels,type LabelStyle} from './mapLabels.ts'
 import {fireworkPlace} from './newYear/fireworkPlace.ts'
 import {tr} from './i18n.ts'
@@ -7,8 +8,9 @@ import {MiniLayer} from './miniLayer.ts'
 import {device} from './deviceProfile.ts'
 import {roadBlocks} from './streetFittings.ts'
 import {kioskPlans} from './kioskPlans.ts'
+import {town} from './towns.ts'
 import type {walkGuide} from './polyakWalk.ts'
-import {MapPeople,type MapPerson} from './mapPeople.ts'
+import {MapPeople,type MapPerson,type MapSpot} from './mapPeople.ts'
 import {atlasPois,destinations,drawPois} from './atlasPois.ts'
 import summer from '../assets/satellite.jpg'
 import type {Point,Place,City} from './types.ts'
@@ -37,6 +39,9 @@ function nearbyStreets(world:World,x:number,z:number,across:number,down:number):
 type Streets={roads:Iterable<City['roads'][number]>;areas:Iterable<City['areas'][number]>;buildings:Iterable<City['buildings'][number]>;walks:Iterable<{p:Point;to?:Point}>}
 type Size={width:number;height:number}
 type MiniDraw={at:number;x:number;z:number;heading:number;goalX:number;goalZ:number;guide:Atlas['guide'];width:number;height:number}
+// Someone or something on the map that is worth the trip. Without a `note` it is
+// a person with a task. `reach`: metres from which it waits at the minimap's rim.
+export interface Caller{who:string;p:Point;note?:string;tone?:string;reach?:number;picked?:()=>void}
 export interface Sight extends Place{icon:string;seen:boolean}
 const craftMark:LabelStyle={font:'bold 9px Arial',size:9,fill:'#112521'}
 const miniFirework:LabelStyle={font:'bold 13px system-ui',size:13,fill:'#ffd279'}
@@ -49,6 +54,7 @@ const names=(size:number)=>{
 }
 const miniNames=names(10),mapNames=names(12)
 export class Atlas{
+  readonly garages=new GaragePins()
   private readonly streets:MiniLayer
   private cone?:CanvasGradient
   private pois?:ReturnType<typeof atlasPois>
@@ -61,11 +67,14 @@ export class Atlas{
   map:HTMLCanvasElement
   mini:HTMLCanvasElement
   player:Player
+  games?:{readonly list:readonly Place[];play:(id:string)=>void}
+  private gameLayer=false
   private category?:readonly Place[]
   get destinations():readonly Place[]{return this.category??this.city.places}
   group(name:string){
     const {x,z,world}=this.player
-    this.category=name==='main'?undefined:name==='finds'?this.sights?.()??[]:name==='activities'?activityList(world,[x,z]):
+    this.gameLayer=name==='games'
+    this.category=this.gameLayer?this.games?.list:name==='main'?undefined:name==='finds'?this.sights?.()??[]:name==='activities'?activityList(world,[x,z]):
       destinations(this.pois??=atlasPois(world),name)
     this.exploring=name==='finds'
     this.doing=name==='activities'
@@ -76,8 +85,10 @@ export class Atlas{
   walk?:Point[]
   // Boats and helicopters the player can take.
   craft?:()=>readonly {kind:string;x:number;z:number}[]
-  // People with a task for the player.
-  callers?:()=>readonly {who:string;p:Point}[]
+  // People with a task for the player, and games that start at a place.
+  callers?:()=>readonly Caller[]
+  // What the whole city is called to right now: one marker, or a dot for each thing to collect.
+  rally?:()=>{title:string;joined:boolean;mark?:Point;dots:readonly Point[];open:()=>void}|undefined
   // Everyone else in the shared city.
   people?:()=>readonly MapPerson[]
   /** Whose voice is heard now, by peer. */
@@ -94,8 +105,7 @@ export class Atlas{
   private readonly badges=new Map<string,Path2D>()
   private readonly sprites=new MapLabels()
   private marks?:MapPeople
-  // `reach` is the finish radius of a route between places, in metres.
-  timed?:{route:string;drive:boolean;elapsed:number;reach?:number}
+  timed?:import('./routeClock.ts').RouteClock
   // A driving route follows the streets and is drawn as a solid line.
   guide?:ReturnType<typeof walkGuide>&{road?:true}
   get goal(){return this.pin}
@@ -109,6 +119,9 @@ export class Atlas{
     this.goal=path.at(-1)
     this.walk=path
   }
+  /** The «Люди» tab: people and busy spots, without the marks of places. */
+  company=false
+  spots:readonly MapSpot[]=[]
   satellite=false
   image=new Image()
   zoom=1
@@ -159,7 +172,8 @@ export class Atlas{
     this.refreshSize(false)
     const {width,height}=this.size(false)
     let [l,t,r,b]=this.city.bounds
-    if(!this.news&&(this.exploring||this.doing)){
+    if(!this.news&&this.company)[l,t,r,b]=this.peopleBounds()
+    if(!this.news&&(this.exploring||this.doing||this.gameLayer)){
       // All of them at once rather than the whole countryside.
       const all=(this.doing?activities():this.destinations).map(d=>d.p),edge=300
       if(all.length){
@@ -168,10 +182,22 @@ export class Atlas{
       }
     }
     this.cx=(l+r)/2;this.cz=(t+b)/2
+    // Keep the crowds and the names under them clear of the buttons above and below.
+    if(this.company&&!this.news){this.zoom=Math.min(width/(r-l),(height-144)/(b-t),.25);this.cz+=8/this.zoom;return}
     const compactNews=this.news&&height<400
     this.zoom=Math.min(width/(r-l),height/(b-t))*(compactNews ? .72 : .96)
     // Leave the southern clusters above the phone's zoom controls.
     if(compactNews)this.cz+=12/this.zoom
+  }
+  // Where most people are. A few far travellers must not shrink the city for everyone.
+  private peopleBounds():[number,number,number,number]{
+    const me=this.player,all=[...this.people?.()??[],me],edge=300
+    const span=(list:number[],own:number)=>{
+      const sorted=list.sort((a,b)=>a-b),cut=Math.floor(sorted.length*.07)
+      return [Math.min(sorted[cut],own)-edge,Math.max(sorted[sorted.length-1-cut],own)+edge]
+    }
+    const [l,r]=span(all.map(p=>p.x),me.x),[t,b]=span(all.map(p=>p.z),me.z)
+    return [l,t,r,b]
   }
   // Everything that stays in place: water, parks, houses, streets and kiosks.
   private ground(g:CanvasRenderingContext2D,cx:number,cz:number,k:number,radius:number,streets:Streets,mini:boolean){
@@ -264,11 +290,11 @@ export class Atlas{
     }
     if(!mini&&!this.news){
       g.fillStyle='#9cbab3';g.font='600 '+11/k+'px system-ui';g.textAlign='center'
-      for(const [name,px,pz] of [[tr('ХОРТИЦЯ'),-2380,2010],[tr('ДНІПРО'),-580,2450],[tr('ЗАПОРІЖЖЯ'),2740,-810]] as const)g.fillText(name,px,pz)
+      if(!town)for(const [name,px,pz] of [[tr('ХОРТИЦЯ'),-2380,2010],[tr('ДНІПРО'),-580,2450],[tr('ЗАПОРІЖЖЯ'),2740,-810]] as const)g.fillText(name,px,pz)
       // The expanded atlas owns these labels. Build them only on a zoomed-in
       // map so minimap frames and opening the overview do no extra indexing.
       this.offered=this.offers(width,height)
-      if(k>.29){
+      if(!this.company&&!this.gameLayer&&k>.29){
         this.pois??=atlasPois(world)
         g.save();g.setTransform(ratio,0,0,ratio,0,0)
         const occupied=[...this.destinations.map(p=>p.p),...(this.sights?.()??[]).map(p=>p.p),...this.offered.map(p=>p.p),[x,z] as Point]
@@ -294,15 +320,15 @@ export class Atlas{
         g.fillStyle=selected?'#9df5cc':'#f7f7f3';g.fill();g.strokeStyle='#152321';g.lineWidth=2/k;g.stroke()
         g.fillStyle='#112521';g.font='bold '+11/k+'px Arial';g.fillText(String(i+1),p.p[0],p.p[1]+4/k)
       }
-      this.drawSights(g,cx,cz,k,width,height,false,ratio)
-      if(!this.exploring&&!this.doing){
+      if(!this.company&&!this.gameLayer)this.drawSights(g,cx,cz,k,width,height,false,ratio)
+      if(!this.company&&!this.exploring&&!this.doing){
         const active=this.destinations.findIndex(p=>this.selection.id===p.id)
         this.destinations.forEach((p,i)=>{if(i!==active)drawPin(p,i,false)})
         if(active>=0)drawPin(this.destinations[active],active,true)
       }
     }
     // The map of discoveries leaves out what other categories are for.
-    const own=!mini&&(this.exploring||this.doing||!!this.news)
+    const own=!mini&&(this.company||this.exploring||this.doing||this.gameLayer||!!this.news)
     if(!own)for(const m of this.craft?.()??[]){
       if(Math.abs(m.x-cx)>radius||Math.abs(m.z-cz)>radius)continue
       g.save();g.translate(m.x,m.z);g.scale(1/k,1/k)
@@ -314,7 +340,11 @@ export class Atlas{
     if(mini)this.drawSights(g,cx,cz,k,width,height,true,ratio)
     if(mini)this.drawPeople(g,cx,cz,radius,k)
     if(mini)this.drawEvents(g,cx,cz,k,width)
-    if(!own&&!document.body.classList.contains('gaming'))this.drawCallers(g,x,z,k,mini,width,ratio)
+    if(!own&&!document.body.classList.contains('gaming')){
+      this.drawCallers(g,x,z,k,mini,width,ratio)
+      this.drawRally(g,x,z,k,mini,width,ratio)
+    }
+    if(!town)this.garages.draw(g,k,cx,cz,width,height,mini,!own&&(mini||!this.category)&&!document.body.classList.contains('gaming'))
     // Show the physical obstruction across the lane at street scale.
     // Keep the player arrow above it and leave citywide navigation uncluttered.
     for(const b of blocks){
@@ -326,7 +356,7 @@ export class Atlas{
       for(const side of [-1,1])g.fillRect(side*4-1,-2,2,4)
       g.restore()
     }
-    if(!own){
+    if(!own&&!town){
       const [sx,sz]=fireworkPlace.target
       g.save();g.translate(sx,sz);g.scale(1/k,1/k)
       const offset=mini?0:34
@@ -380,17 +410,18 @@ export class Atlas{
     const {width,height}=this.size(false),{cx,cz,zoom}=this
     if(!width||!height)return
     this.marks??=new MapPeople(this.map.parentElement!,(x,z)=>{this.cx=x;this.cz=z;this.render()},()=>document.querySelector('#places .close'))
-    this.marks.frame(people,undefined,[this.player.x,this.player.z],{
+    const me=this.player,spots=this.company&&zoom<.45?this.spots:undefined
+    // The glow would hide the arrow on the canvas, so the player stands over it too.
+    this.marks.frame(people,spots&&{name:'',x:me.x,y:me.y,z:me.z,yaw:me.yaw+me.view,drive:me.drive},[me.x,me.z],{
       width,height,turn:0,inset:[84,28,84,84],
       project:p=>[width/2+(p.x-cx)*zoom,height/2+(p.z-cz)*zoom],
       toward:p=>[p.x-cx,p.z-cz]
-    },now)
+    },now,spots)
   }
   hidePeople(){this.marks?.hide()}
   person(p:Point){
     return this.people?.().map(who=>({who,d:distance(p,[who.x,who.z])*this.zoom})).filter(a=>a.d<16).sort((a,b)=>a.d-b.d)[0]?.who
   }
-  // On the minimap the closest caller outside the circle waits at its rim.
   // An icon for each place, amber until the player has been there. Names go where
   // they do not cover another icon or name, so zooming in brings the rest.
   private drawSights(g:CanvasRenderingContext2D,cx:number,cz:number,k:number,width:number,height:number,mini:boolean,ratio:number){
@@ -440,7 +471,7 @@ export class Atlas{
   // Known places show from the middle zoom on, and what stands in every yard only close up.
   private offers(width:number,height:number):readonly Activity[]{
     const {zoom:k,cx,cz,doing}=this
-    if(this.exploring||!doing&&k<.2)return []
+    if(this.company||this.exploring||this.gameLayer||!doing&&k<.2)return []
     const list=[...activities()]
     if(k>=(doing?.5:1.2)){
       const w=width/2/k,h=height/2/k
@@ -456,14 +487,19 @@ export class Atlas{
     if(!this.nearby||Math.hypot(this.nearby.x-x,this.nearby.z-z)>8)this.nearby={x,z,list:nearbyActivities(world,[x,z],reach)}
     return this.nearby.list
   }
+  // On the minimap the closest person outside the circle waits at its rim. A
+  // caller with its own `reach` waits there too, but only from that near.
   private drawCallers(g:CanvasRenderingContext2D,x:number,z:number,k:number,mini:boolean,width:number,ratio:number){
     const rim=mini?width/2/k-9/k:Infinity
     const list=(this.callers?.()??[]).map(c=>({...c,d:distance(c.p,[x,z])})).sort((a,b)=>a.d-b.d)
-    for(const [i,{who,p,d}] of list.entries()){
-      if(d>rim&&i)break
+    let first=true
+    for(const {who,p,d,tone,reach} of list){
+      const waits=reach?d<reach:first
+      if(!reach)first=false
+      if(d>rim&&!waits)continue
       const t=Math.min(1,rim/d)
       g.save();g.translate(x+(p[0]-x)*t,z+(p[1]-z)*t);g.scale(1/k,1/k)
-      g.beginPath();g.arc(0,0,mini?7:9,0,TAU);g.fillStyle='#ffc64d';g.fill()
+      g.beginPath();g.arc(0,0,mini?7:9,0,TAU);g.fillStyle=tone??'#ffc64d';g.fill()
       g.lineWidth=1.5;g.strokeStyle='#152321';g.stroke()
       this.sprites.draw(g,'★',0,mini?3.6:4.3,mini?miniCaller:mapCaller,ratio)
       if(!mini){
@@ -474,17 +510,46 @@ export class Atlas{
       g.restore()
     }
   }
+  private drawRally(g:CanvasRenderingContext2D,x:number,z:number,k:number,mini:boolean,width:number,ratio:number){
+    const rally=this.rally?.()
+    if(!rally)return
+    g.save()
+    g.fillStyle='#8fe388';g.strokeStyle='#152321';g.lineWidth=1.2/k
+    for(const p of rally.dots){
+      g.beginPath();g.arc(p[0],p[1],(mini?3:6)/k,0,TAU);g.fill();g.stroke()
+    }
+    g.restore()
+    const p=rally.mark
+    if(!p)return
+    const d=distance(p,[x,z]),t=mini?Math.min(1,(width/2-9)/k/d):1
+    g.save();g.translate(x+(p[0]-x)*t,z+(p[1]-z)*t);g.scale(1/k,1/k)
+    g.beginPath();g.arc(0,0,mini?7:10,0,TAU);g.fillStyle='#8fe388';g.fill()
+    g.lineWidth=1.5;g.strokeStyle='#152321';g.stroke()
+    this.sprites.draw(g,'!',0,mini?3.6:4.3,mini?miniCaller:mapCaller,ratio)
+    if(!mini){
+      g.textAlign='center'
+      g.font='600 12px system-ui';g.lineWidth=3;g.strokeText(rally.title,0,25)
+      g.fillStyle='#c9f5c4';g.fillText(rally.title,0,25)
+    }
+    g.restore()
+  }
+  event(p:Point){
+    const rally=this.exploring||this.company?undefined:this.rally?.()
+    return rally?.mark&&distance(p,rally.mark)*this.zoom<18?rally:undefined
+  }
   point(e:MouseEvent):Point{
     const {left,top,width,height}=this.map.getBoundingClientRect()
     return [this.cx+(e.clientX-left-width/2)/this.zoom,this.cz+(e.clientY-top-height/2)/this.zoom]
   }
-  caller(p:Point){return this.exploring?undefined:this.callers?.().find(c=>distance(p,c.p)*this.zoom<16)}
+  caller(p:Point){return this.company||this.exploring||this.gameLayer?undefined:this.callers?.().find(c=>distance(p,c.p)*this.zoom<16)}
   sight(p:Point):Place|undefined{
+    if(this.company||this.gameLayer)return
     return [...this.doing?[]:this.sights?.()??[],...this.offered].filter(a=>distance(p,a.p)*this.zoom<16).sort((a,b)=>distance(p,a.p)-distance(p,b.p))[0]
   }
   hit(p:Point){
     const [x,z]=fireworkPlace.target
-    if(!this.exploring&&Math.hypot((p[0]-x)*this.zoom,(p[1]-z)*this.zoom+34)<16)return fireworkPlace
+    if(this.company)return
+    if(!town&&!this.gameLayer&&!this.exploring&&Math.hypot((p[0]-x)*this.zoom,(p[1]-z)*this.zoom+34)<16)return fireworkPlace
     return this.destinations.filter(a=>distance(p,a.p)*this.zoom<18).sort((a,b)=>distance(p,a.p)-distance(p,b.p))[0]
   }
   zoomBy(n:number,anchor:Point=[this.cx,this.cz]){

@@ -1,9 +1,9 @@
-<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><link rel="manifest" href="%BASE_URL%manifest.webmanifest">
+<!doctype html><!-- Misto UA (ZP). Copyright (c) 2026 Vlad Tansky and ZP contributors. License: AGPL-3.0-only. Source code: https://github.com/vltansky/zp --><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><link rel="canonical" href="https://mistoua.com/"><meta property="og:url" content="https://mistoua.com/"><link rel="manifest" href="%BASE_URL%manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Запоріжжя">
+<meta name="apple-mobile-web-app-title" content="Misto UA">
 <meta name="theme-color" content="#11191e">
-<meta name="zp-relay" content="wss://zp-multiplayer.vl-tansky.workers.dev/"><meta name="zp-requests" content="https://zp-player-notes.vl-tansky.workers.dev"><script>addEventListener('error',(()=>{
+<meta name="zp-relay" content="wss://zp-multiplayer.vl-tansky.workers.dev/"><meta name="zp-requests" content="https://zp-player-notes.vl-tansky.workers.dev"><script>if(/^http/.test(location.protocol)&&!/\/$/.test(location.pathname))history.replaceState(history.state,'',location.pathname.replace(/\/index\.html$/,'')+'/'+location.search+location.hash)</script><script>addEventListener('error',(()=>{
   // The host refused the game's own entry, so nothing of ours runs yet. Ask for the page until the host
   // answers, then open it once in ten minutes. A refused page would leave the player on a bare error.
   // Files of a running game arrive after the page is complete and never reload it.
@@ -38,11 +38,14 @@
     dead||=e.target.tagName==='SCRIPT'
     if(asking){if(over)show();return}
     asking=true
+    // The same count as src/autoReload.ts. A fresh mark without the count means the storage forgets between pages.
     try{
-      if(Date.now()-sessionStorage.getItem('zp-reload')<600000){show();return}
-      sessionStorage.setItem('zp-reload',Date.now())
+      const now=Date.now(),marked=new URL(location.href).searchParams.get('fresh')
+      if(String(sessionStorage.getItem('zp-reload')||'').split(',').some(t=>now-t<600000)||marked&&now-marked<600000){show();return}
+      sessionStorage.setItem('zp-reload',now)
+      if(sessionStorage.getItem('zp-reload')!=now){show();return}
     }catch{show();return}
     void ask()
   }
-})(),true)</script><title>Запоріжжя · Місто, яке ми пам’ятаємо</title><meta name="description" content="Тривимірна прогулянка Запоріжжям 2015–2016 років: Соборний проспект, Дніпро, дворики й маршрутки. Місто, яке ми пам’ятаємо."><meta property="og:type" content="website"><meta property="og:locale" content="uk_UA"><meta property="og:site_name" content="Запоріжжя"><meta property="og:title" content="Запоріжжя · Місто, яке ми пам’ятаємо"><meta property="og:description" content="Тривимірна прогулянка Запоріжжям 2015–2016 років: Соборний проспект, Дніпро, дворики й маршрутки. Місто, яке ми пам’ятаємо."><link rel="icon" type="image/svg+xml" href="./assets/zaporizhzhia-arms.svg"><link rel="apple-touch-icon" href="./assets/zaporizhzhia-arms-180.png"><link rel="stylesheet" href="./src/game.css"></head>
+})(),true)</script><title>Misto UA · Запоріжжя, яке ми пам’ятаємо</title><meta name="description" content="Тривимірна прогулянка Запоріжжям 2015–2016 років: Соборний проспект, Дніпро, дворики й маршрутки. Місто, яке ми пам’ятаємо."><meta property="og:type" content="website"><meta property="og:locale" content="uk_UA"><meta property="og:site_name" content="Misto UA"><meta property="og:title" content="Misto UA · Запоріжжя, яке ми пам’ятаємо"><meta property="og:description" content="Тривимірна прогулянка Запоріжжям 2015–2016 років: Соборний проспект, Дніпро, дворики й маршрутки. Місто, яке ми пам’ятаємо."><link rel="icon" type="image/svg+xml" href="./assets/zaporizhzhia-arms.svg"><link rel="apple-touch-icon" href="./assets/zaporizhzhia-arms-180.png"><link rel="stylesheet" href="./src/game.css"></head>
 <body><canvas id="game"></canvas><div id="loading" role="status"><div class="loadTrack"><i aria-hidden="true"></i><strong>Завантаження…</strong> <span aria-hidden="true">0%</span><small>Запускаємо гру</small></div></div><div id="ui"></div><!--ARRIVAL--><script type="application/octet-stream" id="data">CITYDATA</script><script type="module" src="./src/launch.ts"></script></body></html>

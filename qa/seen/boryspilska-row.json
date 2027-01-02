@@ -1,0 +1,16 @@
+{
+ "batch": "boryspilska-row",
+ "date": "2027-01-01",
+ "pick": "survey",
+ "source": "Панорами Yandex, docs/places/boryspilska-row.md",
+ "captured": "2016",
+ "rights": "Для звірки, права у власників панорам. Без поширення.",
+ "items": [
+  {"way":346370533,"fact":"levels","value":1,"note":"Вітрини з рожевою та білою вивіскою ProStor.","captured":"2016-08","source":"Панорама Yandex 2016-08-18, 1282814048_749318570_23_1471520431, 96°, docs/places/boryspilska-row.md"},
+  {"way":346370533,"fact":"entrances","value":null,"note":"Лише з боку вулиці, не видно всіх дверей.","captured":"2016-08","source":"Панорама Yandex 2016-08-18, 1282814048_749318570_23_1471520431, 96°, docs/places/boryspilska-row.md"},
+  {"way":346370683,"fact":"levels","value":1,"note":"Низький ломбард зі спільним карнизом.","captured":"2016-08","source":"Панорама Yandex 2016-08-18, 1282814048_749318570_23_1471520431, 41°, docs/places/boryspilska-row.md"},
+  {"way":346370683,"fact":"entrances","value":null,"note":"Лише з боку вулиці, не видно всіх дверей.","captured":"2016-08","source":"Панорама Yandex 2016-08-18, 1282814048_749318570_23_1471520431, 41°, docs/places/boryspilska-row.md"},
+  {"way":346370779,"fact":"levels","value":1,"note":"Західна частина ряду під спільним карнизом. Напис на закладі харчування нечитабельний.","captured":"2016-08","source":"Панорама Yandex 2016-08-18, 1282810850_749316290_23_1471520427, 97°, docs/places/boryspilska-row.md"},
+  {"way":346370779,"fact":"entrances","value":null,"note":"Лише з боку вулиці, не видно всіх дверей.","captured":"2016-08","source":"Панорама Yandex 2016-08-18, 1282810850_749316290_23_1471520427, 97°, docs/places/boryspilska-row.md"}
+ ]
+}

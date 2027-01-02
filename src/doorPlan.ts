@@ -1,6 +1,7 @@
 import {tread} from './entrances.ts'
 import {schools} from './schoolSites.ts'
 import {postFeet,railDepth,vaultBlock} from './porchPlan.ts'
+import {shkilna7} from './places/scenery/shkilnaPlan.ts'
 import {clearThreshold,facadeEntry} from './stairBays.ts'
 import {courtArches} from './courtyardArchPlan.ts'
 import {rows} from './passageRows.ts'
@@ -126,6 +127,8 @@ function supportPairs(world:World,b:Building,faces:Wall[],doors:Door[]){
     return
   }
   if(sealed(b)||visibleFronts(b)?.size)return
+  // Shkilna 7 draws its own doors straight onto the pavement (docs/places/shkilna.md).
+  if(b.id===shkilna7&&b.p.length===4)return
   if(b.id!==52500958&&(b.type!=='apartments'||b.levels!==5&&!precast(b)))return
   for(const d of doors){
     if(!d.to||d.source==='type'||distance(d.p,d.to)<5.4)continue
@@ -155,15 +158,21 @@ function laneDoors(world:World,b:Building,faces:Wall[]){
     }
     const count=Math.max(2,Math.round(f.length/20))
     const row:Door[]=[]
+    let skipped=0
     for(let j=0;j<count;j++){
       const t=(j+.5)/count
       const p:Point=[f.a[0]+(f.end[0]-f.a[0])*t,f.a[1]+(f.end[1]-f.a[1])*t]
+      // A through sidewalk replaces one stair bay, not the whole courtyard row.
+      if(rows.get(b)?.some(a=>a.trim&&a.paved&&(distance(p,a.front)<a.half+2||distance(p,a.back)<a.half+2))){
+        skipped++
+        continue
+      }
       if(blocked(b,f,p))break
       const to=target(world,f,p,true)
       if(!to)break
       row.push({p,to,source:'lane'})
     }
-    if(row.length===count)candidates.push(row)
+    if(row.length&&row.length+skipped===count)candidates.push(row)
     else if(!split&&b.type==='apartments'&&!precast(b)&&!sealed(b)){
       const alt=setback(world,f,count,b)
       if(alt)extended.push(alt)

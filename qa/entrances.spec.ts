@@ -41,7 +41,7 @@ test('Pillars stop pedestrians at the college, institute and station',()=>{
   }
 })
 
-for(const [id,edge,ratio] of [[5674898,9,.5],[475839945,4,.5],[156580012,21,.5],[363114078,4,.5]]){
+for(const [id,edge,ratio] of [[5674898,9,.5],[475839945,4,.5],[156580012,21,.5],[363114078,4,.5],[164033407,0,.5],[167623494,6,.71]]){
   test('Walk up to the door and back down without passing through the wall at '+id,()=>{
     const player=new Player(world),p=approach(id,edge,ratio)
     const start=p(0,13),end=p(0,0)

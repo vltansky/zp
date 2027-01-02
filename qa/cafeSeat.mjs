@@ -13,10 +13,10 @@ const seat=cafeSeats(world).find(s=>s.venue==='Думка')
 const from=[seat.x-Math.sin(seat.yaw)*.68+Math.cos(seat.yaw)*.75,seat.z+Math.cos(seat.yaw)*.68+Math.sin(seat.yaw)*.75]
 
 await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{viewport:{width:960,height:640},console:true})
+  const {page,errors}=await openGame(browser,{noRaster:'runner',viewport:{width:960,height:640},console:true})
   await jumpTo(page,{id:'dumka-terrace',name:'Думка',current:'',p:from,target:[seat.x,seat.z],note:''},undefined,{glazing:false,timeout:180_000})
   await page.evaluate(()=>document.body.focus())
-  await page.waitForFunction(()=>!document.getElementById('sit').hidden,null,{timeout:5000})
+  await page.waitForFunction(()=>!document.getElementById('sit').hidden)
   assert.match(await page.textContent('#sit'),/Сісти/)
   const approach=await page.evaluate(()=>[sim.player.x,sim.player.z])
   await page.keyboard.press('KeyE')
@@ -29,7 +29,7 @@ await withBrowser(async browser=>{
   assert.equal(seated.seat.z,expected.z)
   assert.equal(seated.seat.drink,'beer')
   assert.ok(seated.drink)
-  await page.waitForFunction(()=>/Ковток пива/.test(document.getElementById('sip').textContent),null,{timeout:5000})
+  await page.waitForFunction(()=>/Ковток пива/.test(document.getElementById('sip').textContent))
   // Seated eye: 0.76 m over a 0.495 m cushion, well under the standing 1.64 m.
   await page.waitForFunction(()=>Math.abs(sim.cam.position.y-sim.player.seat.y-.76)<.001)
   const eye=await page.evaluate(()=>sim.cam.position.y-sim.world.height(sim.player.x,sim.player.z))
@@ -37,7 +37,7 @@ await withBrowser(async browser=>{
   await shot(page,out,'dumka-seated')
   await page.keyboard.press('Space')
   // Software rendering runs slower than real time: wait on game time.
-  await page.waitForFunction(()=>sim.drink.raise>.99,null,{timeout:30_000})
+  await page.waitForFunction(()=>sim.drink.raise>.99)
   const sipping=await page.evaluate(()=>({raise:sim.drink.raise,level:sim.drink.level}))
   assert.ok(sipping.raise>.9,`raise ${sipping.raise}`)
   const checkGrip=async()=>page.evaluate(()=>{
@@ -49,23 +49,23 @@ await withBrowser(async browser=>{
   const grip=await checkGrip()
   assert.ok(grip.visible&&grip.offset<.025,JSON.stringify(grip))
   await shot(page,out,'dumka-sip')
-  await page.waitForFunction(()=>sim.drink.raise===0,null,{timeout:30_000})
+  await page.waitForFunction(()=>sim.drink.raise===0)
   const after=await page.evaluate(()=>({raise:sim.drink.raise,level:sim.drink.level,x:sim.player.x}))
   assert.equal(after.raise,0)
   assert.ok(after.level<.95&&after.level>.85,`level ${after.level}`)
   // A toast alone still raises the glass over the table centre.
-  await page.waitForFunction(()=>/Будьмо/.test(document.getElementById('cheer').textContent),null,{timeout:5000})
+  await page.waitForFunction(()=>/Будьмо/.test(document.getElementById('cheer').textContent))
   await page.keyboard.press('KeyG')
-  await page.waitForFunction(()=>sim.drink.raise>.99,null,{timeout:30_000})
+  await page.waitForFunction(()=>sim.drink.raise>.99)
   const toast=await checkGrip()
   assert.ok(toast.visible&&toast.offset<.025,JSON.stringify(toast))
   await shot(page,out,'dumka-cheers')
   assert.equal(await page.evaluate(()=>sim.drink.cheers),1)
-  await page.waitForFunction(()=>sim.drink.raise===0,null,{timeout:30_000})
+  await page.waitForFunction(()=>sim.drink.raise===0)
   // Freeze mid-sip in photo mode and look at the body from the side, as
   // another player at the next table would.
   await page.keyboard.press('Space')
-  await page.waitForFunction(()=>sim.drink.raise>.99,null,{timeout:30_000})
+  await page.waitForFunction(()=>sim.drink.raise>.99)
   await page.keyboard.press('KeyP')
   await page.evaluate(()=>{
     const s=sim.player.seat,side=s.yaw+Math.PI/2+.5
@@ -100,7 +100,7 @@ await withBrowser(async browser=>{
   assert.equal(await page.evaluate(()=>sim.walker.arms.visible),false)
   await shot(page,out,'dumka-grip')
   await page.keyboard.press('KeyP')
-  await page.waitForFunction(()=>sim.drink.raise===0,null,{timeout:30_000})
+  await page.waitForFunction(()=>sim.drink.raise===0)
   await page.keyboard.down('KeyW');await page.waitForFunction(()=>!sim.player.seat);await page.keyboard.up('KeyW')
   const stood=await page.evaluate(()=>({seat:sim.player.seat,x:sim.player.x,z:sim.player.z,drink:sim.drink.group.visible}))
   assert.equal(stood.seat,undefined)

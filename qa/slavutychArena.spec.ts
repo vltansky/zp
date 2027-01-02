@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {buildLandmarkObstacles} from '../src/landmark-collision.ts'
-import {aisle,aisles,arenaCampus,arenaFence,arenaLevel,arenaPoint,flightLength,rowsEnd,seatTop,stands,standWorld,tread} from '../src/arenaPlan.ts'
+import {aisle,aisles,arenaCampus,arenaFence,arenaLevel,arenaPoint,flightLength,rowsEnd,seatTop,sectorPlates,stands,standWorld,tread} from '../src/arenaPlan.ts'
 import type {Point} from '../src/types.ts'
 import {surveyWith} from './surveyWith.ts'
 
@@ -60,4 +60,12 @@ test('nothing else stands on the arena ground and the street fence keeps clear o
     const {edge,d}=world.street(x,z)
     assert.ok(!edge||d>edge.r.w/2+1.5,`${edge?.r.name} ${x.toFixed(1)}, ${z.toFixed(1)}`)
   }
+})
+
+test('sector numbers run left to right from the pitch and close the circle at 16',()=>{
+  const seen=(name:keyof typeof sectorPlates)=>sectorPlates[name].filter(Boolean).reverse()
+  assert.deepEqual(seen('west'),[1,2,3,4,5])
+  // The south stand repeats 1-3 next to the west corner.
+  const ring=[...seen('west'),...seen('north'),...seen('east'),...seen('south').filter(n=>n>3)]
+  assert.deepEqual(ring,Array.from({length:16},(_,i)=>i+1))
 })

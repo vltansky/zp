@@ -259,3 +259,34 @@ node --test qa/borodynskyi.spec.ts qa/zavodskyi.spec.ts qa/horizon.spec.ts qa/ed
 На [панорамі з вулиці](https://yandex.com/maps/?l=stv&panorama%5Bpoint%5D=35.0653034323%2C47.8900388492&panorama%5Bdirection%5D=297.7%2C10) знак VARUS стоїть ліворуч від жовтих літер «Континент». [Від рогу](https://yandex.com/maps/?l=stv&panorama%5Bpoint%5D=35.0649632021%2C47.8896568166&panorama%5Bdirection%5D=328.4%2C10) видно дві смуги скла й помаранчеву лінію під знаком. Обидві панорами Yandex від 17 серпня 2016 року, 1282914505_749175003_23_1471428462 і 1282912476_749178391_23_1471428458. Права належать власникам, кадри використані лише для звірки.
 
 [Позначка магазину](https://www.openstreetmap.org/node/4328995392/history/1) від 31 липня 2016 року потрапляє на сусідній корпус. За обома ракурсами вивіска належить [скляній прибудові](https://www.openstreetmap.org/way/154151525/history), грань 3→2 з боку вулиці. Розмір, опори та відтінок смуги оцінені. Літери та двоколірну емблему відтворено за панорамами, обриси приблизні. Нижню частину закривають автомобілі й намети, тож двері й підхід залишені на місці. [Спостереження](../../qa/seen/tovaryska-varus.json).
+
+## Майданчик на Ладозькій біля школи №100
+
+17 серпня 2016 року на [виді з боку проїзду](https://yandex.com/maps/?l=stv&panorama%5Bpoint%5D=35.0709141932%2C47.8862410639&panorama%5Bdirection%5D=54%2C10)
+та [з дороги](https://yandex.com/maps/?l=stv&panorama%5Bpoint%5D=35.071387112%2C47.8860218365&panorama%5Bdirection%5D=11.2%2C10)
+перед дев’ятиповерхівкою №20 видно відкритий бетонний майданчик.
+[З боку EVA](https://yandex.com/maps/?l=stv&panorama%5Bpoint%5D=35.0719309693%2C47.8857697247&panorama%5Bdirection%5D=-11.4%2C10)
+видно низьку будівлю №18 і невеликий павільйон біля вулиці.
+Яндекс, відповідно 1282947975_749208684_23_1471428035,
+1282950796_749210629_23_1471428031 та 1282954040_749212864_23_1471428026.
+[Спостереження](../../qa/seen/ladozka-lot.json). Кадри лише для звірки.
+
+У серпні 2016 року на карті вже були [№18](https://www.openstreetmap.org/way/310983653/history/3),
+[№18-А](https://www.openstreetmap.org/way/310983652/history/3),
+[№20](https://www.openstreetmap.org/way/154151526/history/3)
+і [проїзд](https://www.openstreetmap.org/way/261411237/history/1).
+[Знімок будівництва 29 січня 2020 року](https://zp.vgorode.ua/news/sobytyia/420728-vnezapno-na-borodynskom-stroiat-novyi-tts-foto)
+показує металевий каркас поряд із вивіскою EVA. У грудні 2020 року відкрили
+[перший торговий центр](https://zp.vgorode.ua/news/sobytyia/a1143925-na-borodinskom-otkryli-novyj-tts-chto-tam-est)
+і [П-подібний ряд із клумбою](https://zp.vgorode.ua/news/sobytyia/a1146131-dazhe-zona-otdykha-est-na-borodinskom-pojavilsja-novyj-torhovyj-kompleks).
+Обидва контури [909386606](https://www.openstreetmap.org/way/909386606/history/1)
+та [909386605](https://www.openstreetmap.org/way/909386605/history/1) внесли
+до карти 21 лютого 2021 року, чотири точки магазинів 8875348700–8875348703
+додали 29 червня 2021 року. Вони й [клумба](https://www.openstreetmap.org/way/1389457253/history/1)
+не належать до літнього міста 2016 року.
+
+Межі покриття оцінені за панорамами й [архівною мозаїкою Esri](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/23448/18/91248/156610)
+у випуску від 14.12.2018. Контури сусідніх будинків і траса проїзду в грі
+не змінені. Збережено вільний прохід через майданчик. Шви бетону умовні.
+Положення й розміри придорожнього павільйону та споруд під деревами в глибині
+майданчика не визначені, їх не додавали.

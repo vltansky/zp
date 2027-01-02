@@ -294,3 +294,26 @@ test('the fleet transfers each surface once for all distance tiers, even with sh
     assert.deepEqual(one[i].geometry.index!.array,simplify(surface,error).index!.array)
   }
 })
+
+test('cars that arrive together each get a worker, and both workers end',async()=>{
+  const {buildFleet,fleetReady}=await import('../src/vehicleLod.ts')
+  const {reduceSurface}=await import('../src/vehicleReduction.ts')
+  await lodReady
+  const jobs:number[]=[],ended:number[]=[]
+  let made=0
+  class WorkerStub{
+    id=made++
+    onmessage?:(event:{data:unknown})=>void
+    postMessage(data:Parameters<typeof reduceSurface>[0]&{errors:number[]}){
+      jobs.push(this.id)
+      this.onmessage?.({data:data.errors.map(e=>reduceSurface(data,e))})
+    }
+    terminate(){ended.push(this.id)}
+  }
+  const arrive=()=>buildFleet(WorkerStub as unknown as new()=>Worker,async()=>lodPools(new T.SphereGeometry(1,48,32),g=>new T.InstancedMesh(g,undefined,1)))
+  const cars=await Promise.all([arrive(),arrive()])
+  await fleetReady()
+  assert.deepEqual(jobs,[0,1])
+  assert.deepEqual(ended,[0,1])
+  for(const tiers of cars)assert.notEqual(tiers[3],tiers[0])
+})

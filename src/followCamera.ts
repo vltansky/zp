@@ -130,6 +130,29 @@ function slideRoll(){
   }
 }
 
+const wrap=(angle:number)=>Math.atan2(Math.sin(angle),Math.cos(angle))
+// Keeps the view still while the car turns under it. Past about 15 degrees it
+// starts to go along, and at 35 it turns with the car, so the street after a
+// corner stays in the picture. Once the car runs straight it swings back behind.
+const loose=.26,limit=.61
+function turnHold(){
+  let last=0,straight=1,pace=0
+  return (yaw:number,dt:number,reset:boolean,heading=yaw)=>{
+    const turned=wrap(yaw-last)
+    last=yaw
+    if(reset){straight=1;pace=0;return yaw}
+    if(dt<=0)return heading
+    // Nearly straight for a moment, so a lane change or a slalom never starts it.
+    const calm=1-clamp(Math.abs(turned/dt)/.2,0,1)
+    straight+=(calm-straight)*(1-Math.exp(-dt*(calm<straight?12:2.5)))
+    const away=wrap(yaw-heading),t=clamp((away*Math.sign(turned)-loose)/(limit-loose),0,1)
+    const want=turned/dt*t*t*(3-2*t)+away*1.9*straight*straight
+    // The view has weight: it neither starts nor stops in one frame.
+    pace+=(want-pace)*(1-Math.exp(-dt*9))
+    return heading+pace*dt
+  }
+}
+
 export function followCamera(camera:T.PerspectiveCamera,still=false){
   const railPose=new T.Matrix4()
   const speedView=new SpeedView(),bank=slideRoll()
@@ -137,23 +160,27 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
   let struck={x:0,z:0}
   let strolling=false,sitting=0
   const anchor=new T.Vector3(),offset=new T.Vector3(),sample=new T.Vector3(),target=new T.Vector3()
+  const hold=turnHold()
   let heading=0,following=false,lastX=0,lastZ=0
   let reach=1,lastRear=false,time=0,lastReset=-1
   // A minibus is a metre taller than a car and longer behind the wheel.
   return (p:Player,fixed:boolean,dt=1/60,minibus=false,dynamic=false,phone=false)=>{
     const framed=firstPerson(p,fixed)
-    // Smooth the chassis heading only. Mouse look, rear view, and
-    // teleports stay immediate and the wall test runs on the final ray.
+    const rail=p.trip?.tram,chase=dynamic&&!still&&!framed&&!minibus&&!rail&&!p.rear
+    // On a computer the view holds its direction while the car turns. Phones
+    // keep a narrow picture, so there it turns with the car. Mouse look, rear
+    // view and teleports stay immediate and the wall test runs on the final ray.
+    const held=!phone&&!still&&!framed&&!rail&&p.drive&&!p.rear
     const reset=lastReset!==p.poseVersion||!following||framed||Math.hypot(p.x-lastX,p.z-lastZ)>6
     lastReset=p.poseVersion
+    if(reset||!held)hold(p.yaw,0,true)
     if(reset)heading=p.yaw
+    else if(held)heading=hold(p.yaw,dt,false,heading)
     else{
       // Fade out slip as the car slows so a slide cannot snap the view near a stop.
       const drift=Math.atan2(p.side,Math.max(3,p.speed))*.18*clamp((p.speed-3)/5,0,1)
-      const angle=p.yaw+drift-heading
-      heading+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*7.5))
+      heading+=wrap(p.yaw+drift-heading)*(1-Math.exp(-dt*7.5))
     }
-    const rail=p.trip?.tram,chase=dynamic&&!still&&!framed&&!minibus&&!rail&&!p.rear
     const roll=bank(p,dt,chase&&!reset)
     speedView.frame(camera,p,dt,chase,reset,phone)
     const moved=Math.hypot(p.x-lastX,p.z-lastZ)
@@ -200,7 +227,7 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
     // axes even while looking sideways, then test the displaced boom.
     const suspension=p.roadContact.suspension
     const dive=still?0:clamp(p.dive+suspension.pitch,-.048,.03)
-    const lean=still?0:clamp(p.lean+suspension.roll,-.048,.048)
+    const lean=still?0:clamp(p.lean+suspension.roll,-.048,.048)*(chase?.4:1)
     const u=Math.sin(p.yaw),v=Math.cos(p.yaw)
     offset.x-=dive*1.2*u+lean*.7*v
     offset.z+=dive*1.2*v-lean*.7*u
@@ -211,9 +238,20 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
     // courtyard facade or wind up below the road when following downhill.
     let clear=0
     const steps=Math.ceil(length/.23)
+    const span=p.world.crossingAt?.(p.x,p.z),aside=span?Math.abs(span.locate(p.x,p.z).t):0
     for(let step=1;step<=steps;step++){
       sample.copy(anchor).addScaledVector(offset,step/steps)
-      if(p.world.wall(sample.x,sample.z,.18,sample.y)||sample.y<p.world.ground(sample.x,sample.z,p.y,p.drive)+.24)break
+      if(p.world.wall(sample.x,sample.z,.18,sample.y)||span?.hides(sample.x,sample.z,sample.y,aside))break
+      if((step&1)===0||step===steps){
+        const g=p.world.ground(sample.x,sample.z,p.y,p.drive)
+        if(sample.y<g+.8&&step>1){
+          const prev=step-1
+          sample.copy(anchor).addScaledVector(offset,prev/steps)
+          if(sample.y<p.world.ground(sample.x,sample.z,p.y,p.drive)+.24){clear=(prev-1)/steps;break}
+          sample.copy(anchor).addScaledVector(offset,step/steps)
+        }
+        if(sample.y<g+.24)break
+      }
       clear=step/steps
     }
 
@@ -225,8 +263,8 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
     reach=clear;lastRear=p.rear
     camera.position.copy(anchor).addScaledVector(offset,clear)
     const lookAhead=4.4
-    target.set(anchor.x+forwardX*lookAhead-forwardZ*speedView.aim,
-      anchor.y+clamp(p.pitch,-1,1)*2.2,anchor.z+forwardZ*lookAhead+forwardX*speedView.aim)
+    target.set(anchor.x+forwardX*lookAhead,
+      anchor.y+clamp(p.pitch,-1,1)*2.2,anchor.z+forwardZ*lookAhead)
     camera.lookAt(target)
     if(roll)camera.rotateZ(roll)
     if(crash)jolt(camera,crash*.25,time,struck)

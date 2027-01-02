@@ -5,7 +5,7 @@ const [dir='dist/people',file]=process.argv.slice(2)
 const poses=JSON.parse(readFileSync('qa/trafficViews.json'))
 mkdirSync(dir,{recursive:true})
 await withBrowser(async b=>{
-  const {page:p,errors}=await openGame(b,{file,query:'qa',viewport:{width:1120,height:680},console:true})
+  const {page:p,errors}=await openGame(b,{noRaster:'runner',file,query:'qa',viewport:{width:1120,height:680},console:true})
   const wait=async(n=0)=>p.waitForFunction(n=>window.sim?.stats.frames>n+7&&!sim.district.queue.length&&!sim.glazing.busy,n)
   await wait()
   // Materials sharing the same Three program key must also emit the
@@ -39,7 +39,7 @@ await withBrowser(async b=>{
   await p.waitForFunction(()=>!sim.foot.people.length&&!sim.passers.group.children.some(m=>m.visible))
   await p.locator('#traffic').check()
   await p.waitForFunction(()=>sim.foot.people.length)
-  await loadGame(p,{file})
+  await loadGame(p,{noRaster:'runner',file})
   await wait()
   const rows=[]
   for(const id of ['pravda','from-entrance','peremohy','sobornyi','hall-106','theatre','station','night-hall-106','pair','damba']){

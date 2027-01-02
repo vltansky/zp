@@ -3,6 +3,7 @@
 // sign-up time, ready becomes true after ten active minutes.
 // profile holds all play seconds and the time of the last report.
 import {entitlement, qualifyingSeconds} from '../src/referralRewards.ts'
+import {reserveBrowser} from './guestReferral.mjs'
 import {blockedChat, sharesContact} from '../src/chatFilter.ts'
 const week = 7 * 86400000
 const referralCode = /^[a-f0-9]{10}$/
@@ -26,12 +27,15 @@ export async function codeOf(store, member) {
 }
 
 /** Called only when the account row has just been created, so old players never count. */
-export async function join(store, member, code, now = Date.now()) {
-  if (typeof code !== 'string' || !referralCode.test(code)) return
+export async function join(store, member, code, now = Date.now(), guest) {
+  if (typeof code !== 'string' || !referralCode.test(code)) return 'invalid'
   const inviter = (await store.get('zp-ref-' + code))?.memberId
-  if (!inviter || inviter === member) return
-  await store.insertIfAbsent(rowOf(member), {kind: 'referral', memberId: inviter, date: now, ready: false,
+  if (!inviter) return 'unknown'
+  if (inviter === member) return 'self'
+  if (!await reserveBrowser(store,guest)) return 'duplicate'
+  const inserted = await store.insertIfAbsent(rowOf(member), {kind: 'referral', memberId: inviter, date: now, ready: false,
     profile: {seconds: 0, at: now}})
+  return inserted ? 'credited' : 'duplicate'
 }
 
 /** Whether this member came through a link, so the game reports play time. */
@@ -42,13 +46,16 @@ export async function counting(store, member) {
 /** Adds reported play time. A client can never add more than the time that has really passed. */
 export async function play(store, member, seconds, now = Date.now()) {
   const row = await store.get(rowOf(member))
-  if (!row) return true
+  if (!row) return {done: true}
   const passed = Math.max(0, (now - row.profile.at) / 1000)
   const total = row.profile.seconds + Math.min(seconds, reportGap, passed)
   const qualifiedAt = row.profile.qualifiedAt ?? (row.profile.seconds < qualifyingSeconds && total >= qualifyingSeconds ? now : undefined)
   await store.save(rowOf(member), {kind: 'referral', memberId: row.memberId, date: row.date, ready: total >= qualifyingSeconds,
     profile: {seconds: total, at: now, ...(qualifiedAt && {qualifiedAt})}})
-  return false
+  // Report crossings after persistence, never on every two-minute heartbeat.
+  const referral = total >= qualifyingSeconds && row.profile.seconds < qualifyingSeconds ? 'qualified'
+    : total > 0 && !row.profile.seconds ? 'active' : undefined
+  return {done: false, referral}
 }
 
 /** Counts a browser that opened a link. Eight rows share the count, so two simultaneous
@@ -95,15 +102,25 @@ export async function report(store, now = Date.now(), limit = 30) {
 // balance outside the editable profile and derive grants instead of adding
 // hours on every visit. Only a play report can change the amount spent.
 const rewardKey = member => member + '-vip'
+/** Both rows of the balance, for account deletion. */
+export const rewardKeys = member => [rewardKey(member), rewardKey(member) + '-usage']
+// Only the private reward row can carry a one-time bonus. Both reads and
+// usage must include it, even before the first referral milestone.
+function pass(best, profile) {
+  const {seconds, title} = entitlement(best)
+  const bonus = profile?.bonusSeconds
+  return {seconds: seconds + (Number.isSafeInteger(bonus) && bonus > 0 ? bonus : 0), title}
+}
+
 export async function balance(store, member, played, now = Date.now()) {
   const key = rewardKey(member)
   const row = await store.get(key)
   const best = Math.max(played, row?.profile.best ?? 0)
-  const {seconds, title} = entitlement(best)
+  const {seconds, title} = pass(best, row?.profile)
   if (!seconds) return {remaining: 0}
   const spent = (await store.get(key + '-usage'))?.profile.spent ?? 0
   if (best !== row?.profile.best) {
-    await store.save(key, {kind: 'referral-vip', memberId: member, profile: {best, at: row?.profile.at ?? now}})
+    await store.save(key, {kind: 'referral-vip', memberId: member, profile: {...row?.profile, best, at: row?.profile.at ?? now}})
   }
   return {remaining: title ? 0 : seconds - spent, title}
 }
@@ -114,7 +131,7 @@ export async function spend(store, member, seconds, now = Date.now(), manual) {
   if (!row) return
   const {best} = row.profile
   const {spent, at} = (await store.get(key + '-usage'))?.profile ?? {spent: 0, at: row.profile.at}
-  const grant = entitlement(best)
+  const grant = pass(best, row.profile)
   if (grant.title || await manual?.()) return
   if (spent >= grant.seconds) return 0
   const used = Math.min(seconds, reportGap, Math.max(0, (now - at) / 1000), grant.seconds - spent)

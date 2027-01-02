@@ -30,7 +30,7 @@ export function offerSharing(menu:HTMLDialogElement){
   const button=note.querySelector<HTMLButtonElement>('[data-game]')!
   button.onclick=async()=>{
     if(typeof navigator.share==='function'){
-      try{await navigator.share({title:tr('Запоріжжя'),url:gameUrl});return}
+      try{await navigator.share({title:'Misto UA',url:gameUrl});return}
       catch(error){if(error instanceof Error&&error.name==='AbortError')return}
     }
     try{await navigator.clipboard.writeText(gameUrl);button.textContent=tr('Посилання скопійовано')}

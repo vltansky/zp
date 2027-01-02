@@ -1,6 +1,7 @@
 import {blockedChat} from './chatFilter.ts'
 import {tr} from './i18n.ts'
 import {playerStore} from './playerSave.ts'
+import {nickTerms} from './playerTerms.ts'
 // Display text only. Guest IDs remain the authority for rides, chat and sync.
 export function nickname(value:unknown){
   if(typeof value!=='string')return ''
@@ -32,6 +33,7 @@ export function saveStart(place:'april'|'home'){
 
 export function nameField(input:HTMLInputElement,value:string,apply:(nick:string,refused?:boolean)=>void){
   input.value=value
+  nickTerms(input)
   input.onkeydown=e=>{
     if(e.key==='Escape')return
     e.stopPropagation()

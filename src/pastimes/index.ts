@@ -72,6 +72,8 @@ export class Pastimes{
   }
   charge(now:number){return this.deed?.charge!==undefined?this.deed.charge:this.held?clamp((now-this.held.start)/900,0,1):0}
   /** Asked by the hud several times a second. */
+  /** The pitch a match has taken over: its free ball is put away. */
+  closed?:string
   /** A lazily loaded feature's own offer, asked first (the ?matchday flag). */
   extra?:(p:Player)=>Deed|undefined
   look(p:Player):Deed|undefined{
@@ -112,6 +114,12 @@ export class Pastimes{
   }
   /** A tap, a pad button or a screen reader: a middling throw. */
   tap(now:number){this.deed?.use(.35,now)}
+  /** Puts the ball of a pitch away for a match, or everything back after it. */
+  close(court?:string){
+    this.closed=court
+    if(court)this.balls.delete(court)
+    this.surveyed.x=Infinity
+  }
   cancel(){this.held=undefined;this.snow.cancel();this.yard.cancel()}
   fields(now:number){
     const p=this.ui.player,snow=this.snow.fields(now)
@@ -123,7 +131,8 @@ export class Pastimes{
     return mine&&pose&&(!mine.resting||mine.secondsLeft(now))?pose:gestureFields(this.ui.gesture.move,this.around.party?.fields())??pose
   }
   receive(name:string,p:Pose){
-    this.snow.receive(name,p,this.ui.player)
+    // Others may play in winter. Their snowballs stay out of a summer city (#1366).
+    if(winter||this.temporarySnow)this.snow.receive(name,p,this.ui.player)
     const id=ballSeat(p)
     if(id===undefined)return
     let near:Ball|undefined,best=90
@@ -172,7 +181,7 @@ export class Pastimes{
       this.angler.survey(w,p.x,p.z)
       this.coffee.survey(w,p.x,p.z)
       const near=courtsNear(w,p.x,p.z),ids=new Set(near.map(c=>c.id))
-      for(const c of near)if(!this.balls.has(c.id))this.balls.set(c.id,new Ball(c,w))
+      for(const c of near)if(c.id!==this.closed&&!this.balls.has(c.id))this.balls.set(c.id,new Ball(c,w))
       for(const [id,b] of this.balls)if(!ids.has(id)&&Math.hypot(b.x-p.x,b.z-p.z)>110){
         if(b.score[0]||b.score[1])b.court.display?.get(w)?.(0,0)
         this.balls.delete(id)

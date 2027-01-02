@@ -1,0 +1,65 @@
+# Chooses the best changes of the day with a local model and asks the site repository to post them.
+# adr/0011-telegram-evening-post.md, docs/changelog.md
+name: Evening post in Telegram
+
+on:
+  schedule:
+    # 18:50 in Kyiv in winter, 19:50 in summer. Choosing takes about 5 minutes.
+    - cron: '50 16 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: preview prints the post in the site run, evening sends it
+        type: choice
+        options: [preview, evening]
+        default: preview
+      hours:
+        description: How far back to look for changes
+        default: '25'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evening-post
+
+jobs:
+  post:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The day's entries are found by the commits that added them.
+          fetch-depth: 0
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /changes/
+            /changelog.mjs
+            /qa/changelogModel.sh
+            /qa/eveningSummary.mjs
+            /src/*.ts
+            /src/en/
+            /data/city.json
+            /data/cityDistricts.json
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Choose the best changes
+        id: choose
+        # A failed model must not cancel the post: the sender then picks by itself.
+        continue-on-error: true
+        timeout-minutes: 30
+        env:
+          HOURS: ${{ inputs.hours || '25' }}
+        run: bash qa/changelogModel.sh qa/eveningSummary.mjs 12288
+      - name: Ask the site repository to post
+        env:
+          GH_TOKEN: ${{ secrets.SITE_ACTIONS_TOKEN }}
+          MODE: ${{ inputs.mode || 'evening' }}
+          SUMMARY: ${{ steps.choose.outputs.summary || '{"picks":[]}' }}
+        run: |
+          gh api --method POST repos/vltansky/vltansky.com/actions/workflows/zp-telegram.yml/dispatches \
+            -f ref=main -f "inputs[mode]=$MODE" -f "inputs[summary]=$SUMMARY"

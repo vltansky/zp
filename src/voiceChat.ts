@@ -1,6 +1,12 @@
-import {micKey,plainKey,voiceControls} from './voiceControls.ts'
+import {voiceCurve,voiceLevel} from './voiceLevel.ts'
+import {saveVoiceMutes,voiceMutes} from './voiceMutes.ts'
+import {plainKey} from './cardKeys.ts'
+import {micAccess} from './micAccess.ts'
+import {micKey,voiceControls} from './voiceControls.ts'
+import {voiceGaps,voiceGate,voiceQueue} from './voiceQueue.ts'
 import {voiceStats} from './voiceStats.ts'
 import {telemetry} from './telemetry.ts'
+import {withTerms} from './termsGate.ts'
 import {Quaternion,Vector3,type Camera} from 'three'
 import {tr} from './i18n.ts'
 import {sound} from './radio.ts'
@@ -14,7 +20,7 @@ declare function registerProcessor(name:string,processor:typeof AudioWorkletProc
 
 // Serialized into a standalone module. Average input samples across each
 // output interval, retaining fractional timing for 44.1 kHz devices.
-function capture(rate:number,size:number){
+function capture(rate:number,size:number,gate:number){
   // One node per context. Class fields would inject a bundler helper
   // that isn't present in the isolated AudioWorklet global scope.
   let frame=new Int16Array(size),index=0,phase=0,count=0,sum=0,peak=0,tail=0
@@ -32,7 +38,8 @@ function capture(rate:number,size:number){
         peak=Math.max(peak,Math.abs(value))
         frame[index++]=value*32767
         if(index===size){
-          if(peak>.006)tail=5
+          this.port.postMessage(peak)
+          if(peak>gate)tail=5
           if(tail>0){
             this.port.postMessage(frame.buffer,[frame.buffer])
             frame=new Int16Array(size)
@@ -53,8 +60,14 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
   let room:string|undefined,v2=false,subscribed=false,invited=false,watching=false,clock=0
   let preference:string|null=null
   try{preference=localStorage.getItem('zp-listen')}catch{/* Session only. */}
-  const stats=telemetry&&voiceStats(telemetry.voice)
+  const stats=telemetry&&voiceStats(telemetry.voice,telemetry.voiceQuality)
+  const gaps=stats?.quality??voiceGaps()
   const muted=new Set<string>()
+  let held=0
+  // The key went up while the browser was still asking: nobody is holding it to talk.
+  let letGo=false
+  const access=micAccess(ui.touch,()=>ui.toast(ui.touch?tr('Мікрофон дозволено. Торкніться його, щоб говорити.'):tr('Мікрофон дозволено. Натисніть ~, щоб говорити.'),6000))
+  let pendingMutes:string[]=[]
   const controls=voiceControls(ui.touch,display,muted,(name,flag)=>{
     if(flag&&!report(name))return ui.toast(tr('Немає зв’язку'))
     if(flag||!muted.has(name)){
@@ -63,6 +76,10 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
       if(stats)stats.data[flag?'reports':'mutes']++
       ui.toast(display(name)+(flag?tr(' · скаргу надіслано, голос вимкнено'):tr(' · голос вимкнено')))
     }else muted.delete(name)
+    if(room){
+      const saved=saveVoiceMutes(room,muted)
+      telemetry?.used('voice-mute-save',saved?'ok':'failed')
+    }
     syncMute(name)
   })
   function send(raw:string){
@@ -77,7 +94,10 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
   }
   let input:MediaStreamAudioSourceNode|undefined,node:AudioWorkletNode|undefined
   let timer=0,request=0,waiting=false,loaded=false
-  const sources=new Map<string,{pan:PannerNode,gain:GainNode,end:number}>()
+  let mix:WaveShaperNode|undefined,limited=false
+  // A source ends with every phrase. What is known about the speaker's link outlives it.
+  const queues=new Map<string,ReturnType<typeof voiceQueue>>()
+  const sources=new Map<string,{pan:PannerNode,gain:GainNode,queue:ReturnType<typeof voiceQueue>,level:ReturnType<typeof voiceLevel>,audibleUntil:number}>()
   const direction=new Vector3(),rotation=new Quaternion()
   function position(name:string){
     const b=bodies.get(name)
@@ -95,10 +115,11 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
     if(!audio)return
     camera.getWorldQuaternion(rotation).invert()
     const time=audio.currentTime
+    let audible=false
     const voices:{name:string;metres:number}[]=[]
     for(const [name,source] of sources){
       const b=position(name)
-      if(!b||source.end<time-.25){
+      if(!b||source.queue.end<time-.25){
         drop(name)
         continue
       }
@@ -109,11 +130,13 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
       controls.heard(name,performance.now())
       speaking(name,true)
       const {pan,gain}=source
-      gain.gain.setTargetAtTime(voiceGain(direction.length()),time,.015)
+      if(source.audibleUntil>time)audible=true
+      gain.gain.setTargetAtTime(voiceGain(metres),time,.015)
       pan.positionX.setTargetAtTime(direction.x,time,.015)
       pan.positionY.setTargetAtTime(direction.y,time,.015)
       pan.positionZ.setTargetAtTime(direction.z,time,.015)
     }
+    if(ui.engine?.speech(audible)&&ui.player.drive)telemetry?.used('voice-engine-dip')
     controls.active(voices.sort((a,b)=>a.metres-b.metres),performance.now())
     if(!sources.size){clearInterval(timer);timer=0}
   }
@@ -121,36 +144,63 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
     if(!subscribed||!audio||audio.state!=='running'||packet.byteLength!==4+voiceSamples*2)return
     if(stats)stats.data.received++
     const name='Гість '+new DataView(packet).getUint32(0)
-    if(!position(name))return
+    const body=position(name)
+    if(!body)return
     const now=audio.currentTime
     let source=sources.get(name)
+    const first=!source
     if(!source){
       const pan=new PannerNode(audio,{panningModel:'HRTF',rolloffFactor:0})
       const gain=new GainNode(audio,{gain:0})
-      pan.connect(gain).connect(audio.destination)
-      sources.set(name,source={pan,gain,end:now})
-      update()
-      if(!timer)timer=window.setInterval(update,75)
+      if(!mix){
+        mix=audio.createWaveShaper()
+        mix.curve=voiceCurve()
+        mix.connect(audio.destination)
+      }
+      pan.connect(gain).connect(mix)
+      let queue=queues.get(name)
+      if(!queue)queues.set(name,queue=voiceQueue(gaps))
+      sources.set(name,source={pan,gain,queue,level:voiceLevel(),audibleUntil:0})
     }
-    if(source.end>now+.24)return
     const samples=new Int16Array(packet,4),buffer=audio.createBuffer(1,voiceSamples,voiceRate)
     const data=buffer.getChannelData(0)
-    for(let i=0;i<data.length;i++)data[i]=samples[i]/32768
+    const result=source.level(samples,data)
+    if(result.limited&&!limited){limited=true;telemetry?.used('voice-limited')}
+    const place=source.queue.place(now,buffer.duration,result.peak)
+    if(!place){if(first)drop(name);return}
     const chunk=audio.createBufferSource()
     chunk.buffer=buffer
     chunk.connect(source.pan)
-    const start=source.end<=now?now+.075:source.end
-    chunk.start(start)
+    chunk.playbackRate.value=place.rate
+    chunk.start(place.start)
     stats?.frame('played',performance.now())
-    source.end=start+buffer.duration
+    if(result.level*voiceGain(voiceDistance(ui.player,body))>.003)source.audibleUntil=source.queue.end+.3
+    if(first)update()
+    if(!timer)timer=window.setInterval(update,75)
   }
   function render(){
     controls.render(!!socket,subscribed,waiting,!!node)
+  }
+  // The microphone went off without the player's hand: another window, a lost
+  // connection, a phone call. Say so once the player is back and can switch it on.
+  let off=false,asking=false
+  function interrupted(why:string){
+    if(!stream||held)return
+    off=true
+    if(stats){stats.quality.losses++;stats.quality.lost=why}
+  }
+  function tellOff(){
+    if(!off||!socket||document.hidden||!document.hasFocus())return
+    off=false
+    ui.toast(tr('Мікрофон вимкнувся. Увімкніть його знову, якщо хочете говорити.'),5000)
   }
   function mute(){
     if(node&&v2)send('voice:quiet')
     request++
     waiting=false
+    // A card about a refusal stays: the player may have left for the settings it names.
+    if(asking)access.close()
+    asking=false
     stream?.getTracks().forEach(track=>track.stop())
     stream=undefined
     input?.disconnect()
@@ -158,6 +208,7 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
     node?.disconnect()
     node?.port.close()
     node=undefined
+    controls.status(false)
     render()
   }
   function stop(){
@@ -165,8 +216,12 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
     clearInterval(timer)
     timer=0
     for(const name of sources.keys())drop(name)
+    queues.clear()
     if(subscribed||watching)send('voice:off')
     subscribed=watching=false
+    ui.engine?.speech(false)
+    mix?.disconnect()
+    mix=undefined
     void audio?.close()
     audio=undefined
     loaded=false
@@ -197,7 +252,7 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
       context.onstatechange=()=>{
         if(context!==audio)return
         if(context.state==='running')resume()
-        else if(subscribed)stop()
+        else if(subscribed){interrupted('audio');stop();tellOff()}
       }
       if(context.state==='running')resume()
       else void context.resume().then(resume,()=>{if(context===audio)stop()})
@@ -217,7 +272,6 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
   controls.dismiss.onclick=disable
   controls.join.onclick=()=>{start('hint')}
   // A tap of the key switches the microphone, a long press talks while it is held.
-  let held=0
   window.addEventListener('keydown',e=>{
     if(!micKey(e)||!plainKey(e)||controls.mic.hidden||ui.paused)return
     e.preventDefault()
@@ -228,24 +282,51 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
     if(!micKey(e)||!held)return
     const long=performance.now()-held>450
     held=0
-    if(long&&(waiting||stream))mute()
+    if(!long)return
+    // A question of the browser outlives the press. Dropping it here would lose the answer.
+    if(asking)letGo=true
+    else if(waiting||stream)mute()
   })
-  controls.mic.onclick=async()=>{
+  controls.mic.onclick=()=>{
+    off=false
     if(waiting||stream)return mute()
+    withTerms('voice',locked=>{void speak(locked)},ui)
+  }
+  async function speak(locked:boolean){
     const context=start('talk')
     if(!context)return
     if(stats)stats.data.attempt=1
     const id=++request
     waiting=true
+    letGo=false
+    access.close()
+    asking=access.asks()
+    if(asking){
+      // The captured mouse cannot reach the browser's question, and Esc would open the menu.
+      access.asking()
+      if(document.pointerLockElement)document.exitPointerLock()
+    }
     render()
+    const answered=()=>{
+      if(id!==request)return
+      asking=false
+      access.close()
+      if(locked&&!ui.paused&&!document.pointerLockElement&&document.hasFocus())document.getElementById('game')?.requestPointerLock?.()?.catch(()=>{})
+    }
     try{
-      const media=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}})
+      const media=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
       if(request!==id)return media.getTracks().forEach(track=>track.stop())
       if(stats)stats.data.granted=1
+      answered()
+      if(letGo){
+        media.getTracks().forEach(track=>track.stop())
+        mute()
+        return ui.toast(tr('Мікрофон дозволено. Натисніть ~, щоб говорити.'),6000)
+      }
       stream=media
-      media.getAudioTracks()[0].onended=()=>{if(id===request)mute()}
+      media.getAudioTracks()[0].onended=()=>{if(id===request){interrupted('device');mute();tellOff()}}
       if(!loaded){
-        const url=URL.createObjectURL(new Blob(['('+capture.toString()+')('+voiceRate+','+voiceSamples+')'],{type:'text/javascript'}))
+        const url=URL.createObjectURL(new Blob(['('+capture.toString()+')('+voiceRate+','+voiceSamples+','+voiceGate+')'],{type:'text/javascript'}))
         try{await context.audioWorklet.addModule(url)}
         finally{URL.revokeObjectURL(url)}
         if(request!==id)return
@@ -255,8 +336,27 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
       node.onprocessorerror=()=>{
         if(id===request){if(stats)stats.data.failure='capture';mute();ui.toast(tr('Голосовий чат недоступний'))}
       }
+      // Six seconds without one sound through the gate: a wrong or switched-off device.
+      let silence=0
       node.port.onmessage=({data})=>{
-        if(id!==request||!subscribed||ui.paused||document.hidden||socket?.readyState!==WebSocket.OPEN||socket.bufferedAmount>=4096)return
+        if(id!==request)return
+        if(typeof data==='number'){
+          controls.level(data)
+          if(silence<0)return
+          if(data>voiceGate){
+            if(silence>=100)controls.status(false)
+            silence=-1
+          }else if(++silence===100){
+            controls.status(true)
+            if(stats)stats.quality.silent=1
+            ui.toast(tr('Мікрофон нічого не чує. Перевірте, чи ввімкнений він і чи той пристрій вибрано в браузері.'),6000)
+          }
+          return
+        }
+        if(!subscribed||ui.paused||document.hidden||socket?.readyState!==WebSocket.OPEN)return
+        // About 0.7 s of speech. A slow frame of the game hands over several packets
+        // at once, and a limit of two used to cut words there.
+        if(socket.bufferedAmount>=12*voiceSamples*2){if(stats)stats.quality.unsent++;return}
         socket.send(data)
         stats?.frame('sent',performance.now())
       }
@@ -267,11 +367,11 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
       render()
       ui.toast(tr('Мікрофон увімкнено · до 100 м'))
     }catch(error){
-      if(stats&&id===request){
-        const reason=error instanceof DOMException?error.name:''
-        stats.data.failure=reason==='NotAllowedError'?'denied':reason==='NotFoundError'?'missing':reason==='NotReadableError'?'busy':'capture'
-      }
-      if(id===request){mute();ui.toast(tr('Не вдалося ввімкнути мікрофон. Перевірте дозвіл браузера.'))}
+      if(id!==request)return
+      answered()
+      mute()
+      const why=access.refused(error)
+      if(stats)stats.data.failure=why
     }
   }
   const visible=()=>!document.hidden&&!ui.paused&&!document.body.dataset.lesson&&
@@ -279,6 +379,9 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
     (controls.mic.checkVisibility?.({visibilityProperty:true,opacityProperty:true})??true)
   function tick(){
     if(!socket||document.hidden)return
+    // A large saved list must not consume the relay's movement budget at join.
+    // Local filtering is immediate, even while the server catches up.
+    if(pendingMutes.length)for(const name of pendingMutes.splice(0,3))syncMute(name)
     if(v2&&!ui.paused&&stats){
       const data=stats.data
       data.seconds++
@@ -292,12 +395,18 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
       watching=true
     }
   }
-  function signal(type:string){
+  function signal(type:string,count=0){
     if(!v2)return false
     if(type==='voice-ready'){
       if(stats&&subscribed)stats.data.listening=1
     }else if(type==='voice-forwarded'){
       if(stats)stats.data.forwarded=1
+    }else if(type==='voice-heard'){
+      if(node)controls.status(false,count)
+      if(stats){
+        stats.quality.heard_max=Math.max(stats.quality.heard_max,count)
+        if(!count)stats.quality.unheard++
+      }
     }else if(type==='voice-near'){
       watching=false
       if(!invited&&!preference&&!audio&&!sound.muted&&visible()){
@@ -316,13 +425,15 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
     if(!socket||!interacted||preference==='off'||sound.muted||document.hidden||subscribed)return
     if(!audio||audio.state==='suspended')start(preference==='on'?'saved':'')
   }
-  function hide(){
+  function hide(why:string){
+    interrupted(why)
     if(v2&&stats&&(stats.data.seconds||stats.data.attempt))stats.flush()
     stop()
   }
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)hide();else restore()})
-  window.addEventListener('pagehide',()=>{if(!document.hidden)hide()})
-  window.addEventListener('blur',()=>{if(stream)mute()})
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)hide('hidden');else{restore();tellOff()}})
+  window.addEventListener('pagehide',()=>{if(!document.hidden)hide('hidden')})
+  window.addEventListener('blur',()=>{if(stream){interrupted('blur');mute()}})
+  window.addEventListener('focus',tellOff)
   function gesture(e:Event){
     if(!e.isTrusted)return
     interacted=true
@@ -334,18 +445,25 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
   document.addEventListener('pointerup',gesture,true)
   document.addEventListener('keydown',gesture,true)
   return {play,mute,signal,syncMute,connect(ws?:WebSocket,advanced=false,id?:string){
-    if(socket)hide()
+    if(socket)hide('connection')
     clearInterval(clock)
+    pendingMutes=[]
     socket=typeof AudioContext==='function'?ws:undefined
     v2=!!socket&&advanced
     if(socket){
-      if(!id||id!==room)muted.clear()
+      if(!id||id!==room){
+        muted.clear()
+        if(id)for(const name of voiceMutes(id))muted.add(name)
+        if(muted.size)telemetry?.used('voice-mute-restored')
+      }
       room=id
       if(v2){
-        for(const name of new Set([...muted,...blocked]))syncMute(name)
+        pendingMutes=[...new Set([...muted,...blocked])]
+        for(const name of pendingMutes.splice(0,12))syncMute(name)
       }
       clock=window.setInterval(tick,1000)
       restore()
+      tellOff()
     }
     render()
   }}

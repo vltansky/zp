@@ -23,7 +23,7 @@ const review = [
 // The temporary profile belongs to this run, including failed captures.
 await withBrowser(async browser => {
   await mkdir(dir, { recursive: true })
-  const { page, errors } = await openGame(browser, { file: game, deviceScaleFactor: 1, console: true, waitUntil: 'load' })
+  const { page, errors } = await openGame(browser, { file: game, noRaster: 'runner', deviceScaleFactor: 1, console: true, waitUntil: 'load' })
   const destinations = await page.evaluate(() => sim.city.places.map(p => p.id))
   assert.deepEqual(cameras.map(c => c.id).sort(), destinations.sort(), 'Every destination needs a camera')
   for (const c of cameras) {
@@ -46,7 +46,7 @@ await withBrowser(async browser => {
       return stats.frames
     }, c)
     // The first frame after a jump may still contain placeholders from a distant cell.
-    await page.waitForFunction(f => sim.stats.frames > f + 5 && !sim.district.queue.length, frame, { timeout: 60000 })
+    await page.waitForFunction(f => sim.stats.frames > f + 5 && !sim.district.queue.length, frame)
     // Leave one frame per reflection probe after the queue drains, plus the final draw.
     await page.waitForFunction(n => sim.stats.frames >= n + 4, await page.evaluate(() => sim.stats.frames))
     const result = await page.evaluate(id => {

@@ -1,0 +1,25 @@
+name = "zp-creator"
+main = "creator.js"
+compatibility_date = "2026-01-01"
+workers_dev = true
+preview_urls = false
+[observability]
+enabled = true
+[observability.logs]
+enabled = true
+invocation_logs = false
+[vars]
+ORIGINS = "https://mistoua.com,https://www.vltansky.com,https://vltansky.com"
+BADGE_KEY = "https://www.vltansky.com/api/zp/account/badge-key"
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "1034"
+[ratelimits.simple]
+limit = 60
+period = 60
+[[durable_objects.bindings]]
+name = "GAMES"
+class_name = "GoldGames"
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["GoldGames"]

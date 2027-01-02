@@ -2,7 +2,7 @@ import {cinema} from './scenery/kosmosCinema.ts'
 import {school80} from './scenery/kosmosSchool.ts'
 import {kosmosTowers} from './scenery/kosmosTowers.ts'
 import {retail96} from './scenery/kosmosRetail.ts'
-import {ridgedRoof} from '../roofline.ts'
+import {arcade98} from './scenery/kosmosArcade.ts'
 import {Face} from '../masonry.ts'
 import type {BuildingHooks,Place} from './place.ts'
 
@@ -74,24 +74,68 @@ const slabs:BuildingHooks={
   }
 }
 
+// Esri Wayback 11351, see docs/places/kosmos.md. The source edge
+// refers to building.p before clockwise() reverses these rings.
+// A setback or a turn starts a new run with its own spacing.
+function roofRows(...rows:[number,number][]):BuildingHooks{
+  return {facade({building,b,top,lod}){
+    const p=building.p
+    for(const [edge,count] of rows){
+      const f=new Face(p[(edge+1)%p.length],p[edge],b)
+      for(let j=0;j<count;j++){
+        const x=(j+.5)*f.length/count
+        f.box(x,top-.05,4.8,1.96,-1,4.8,0x938f83,true)
+        if(lod<2)f.box(x,top+1.91,5.2,.19,-.8,5.2,0x565556,true)
+      }
+    }
+    return false
+  }}
+}
+
 export const place:Place={name:'kosmos',buildings:[
+  ...[47895647,47895648,47895654].map(id=>[id,roofRows([3,4])] as const),
+  [47895653,roofRows([3,5])],
+  ...[109442849,109442854,109442856,109442862,109442874].map(id=>[id,roofRows([1,4])] as const),
+  ...[118441767,118441768,118441769].map(id=>[id,roofRows([1,3])] as const),
+  [118442056,roofRows([2,3])],
+  [118705986,roofRows([1,2])],
+  [195056719,roofRows([1,4])],
+  [195056737,roofRows([3,2])],
+  [195056767,roofRows([2,3])],
+  [195056781,roofRows([2,2])],
+  [195056848,roofRows([2,3])],
+  [195056862,roofRows([2,5])],
+  [109442848,roofRows([1,4])],
+  [109442877,roofRows([1,4])],
+  [118441771,roofRows([2,3])],
+  [118441775,roofRows([2,3])],
+  [118442057,roofRows([0,2])],
+  [118710347,roofRows([3,4])],
+  [118710351,roofRows([1,6])],
+  [118710354,roofRows([6,1],[4,2])],
+  [118710356,roofRows([1,2])],
+  [184470571,roofRows([0,1],[2,1])],
+  [184470573,roofRows([0,1],[2,1],[4,1])],
+  [195056746,roofRows([4,1],[3,4])],
+  [195056749,roofRows([0,1],[2,1])],
+  [195056764,roofRows([1,4])],
+  [195056772,roofRows([0,1],[2,1])],
+  [195056791,roofRows([0,1],[2,1])],
+  [195056793,roofRows([0,1],[2,1])],
+  [195056825,roofRows([1,2],[3,4])],
+  [195056920,roofRows([3,4],[0,1])],
+  [300550670,roofRows([3,1],[5,1])],
   [300505633,centre],
   [309261931,cinema],
   [195056875,school80],
   [195056680,retail96],
   ...kosmosTowers,
-  [195056869,{facade({b,building,top,lod}){
-    // The cafe-side gable is split into two collinear edges on the map.
-    const f=new Face(building.p[1],building.p[2],b)
-    ridgedRoof(f,top+.03,15.25,top+2.6,7.4,0xd4d3c8,0xc0c1b8)
-    if(lod<2)for(const x of [12,25,37])f.box(x,top,.84,2.94,-6,.75,0x8b8479,true)
-    return false
-  }}],
+  [195056869,arcade98],
   [195056695,{facade({b,building,top,lod}){
-    const f=new Face(building.p[1],building.p[2],b),span=f.length/3
+    const f=new Face(building.p[2],building.p[1],b),span=f.length/3
     for(let i=0;i<3;i++){
       const x=span*(i+.5)
-      f.box(x,top,span-.08,.26,0,14.5,i===2?0x958a82:0xa7a7a2,true)
+      f.box(x,top,span-.08,.26,0,14.5,i===0?0x958a82:0xa7a7a2,true)
       if(lod<2)for(const s of [-1,1])f.box(x+s,top+.25,.48,.82,-9,3,0x686562,true)
     }
     return false

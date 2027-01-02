@@ -70,12 +70,15 @@ if(!isMainThread){
   }
   parentPort.postMessage(results)
 }else{
-  const [{rows},{courtArches,indexCourtArches}]=await Promise.all([
+  const [{rows},{courtArches,indexCourtArches},{resolvedOutlines}]=await Promise.all([
     import('../src/passageRows.ts'),
     import('../src/courtyardArchPlan.ts'),
+    import('../src/outlines.ts'),
   ])
   const rawCity=await indexedCityJson()
   const city=JSON.parse(rawCity)
+  // Passage wall indices refer to the resolved rings, including the split at Babury 10.
+  city.buildings=resolvedOutlines(city.buildings)
   indexCourtArches(city)
   const routes=new Map([[60908477,1353938034],[60908481,1353938030],[112577435,1353938033],[112577440,1353938032]])
   const passages=[]
@@ -90,8 +93,9 @@ if(!isMainThread){
     }
   }
   // The shared arch at 192 is probed in both building tiles.
-  // 55 surveyed segments (including the elbow at Vodohrajna 3) minus the gated university passage (archDrive.spec.ts).
-  assert.equal(passages.length,54)
+  // 56 surveyed segments (including the elbow at Vodohrajna 3) minus the gated university passage (archDrive.spec.ts).
+  assert.equal(passages.length,55)
+  for(const id of [6152833,300573236])assert.ok(passages.some(p=>p.id===id&&p.walkOnly))
   assert.equal(passages.filter(p=>p.id===113220540&&p.walkOnly).length,2)
   assert.deepEqual(passages.filter(p=>p.id===92417267).map(p=>p.walkOnly).sort(),[false,true,true])
 

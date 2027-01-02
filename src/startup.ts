@@ -5,6 +5,7 @@ import type {streetRenderer} from './streetRenderer.ts'
 import type {Player} from './motion.ts'
 import type {Thumb} from './joystick.ts'
 import {telemetry} from './telemetry.ts'
+import {mayReload,reopen} from './autoReload.ts'
 
 type DriveStart={cars:()=>import('./traffic.ts').Motorist[];shot:ReturnType<typeof arrivalCamera>;shared?:ReturnType<typeof streetRenderer>;player:Player;thumb:Thumb;timing:KeyboardDrive;keys:Set<string>;held:Map<number,string>;stop:()=>void;finish:()=>void}
 // Loading time counts from the gesture that asked for the city, or from navigation.
@@ -19,7 +20,7 @@ export const startup:{
 }={began:0}
 // Track two independent milestones: a drivable street, then the full city.
 // Asset completion and scene preparation have fixed weights, never a timer.
-let previous=-1,stage:typeof startup.stage
+let previous=-1,shown=-1,stage:typeof startup.stage
 let returning:AbortController|undefined
 let hintTimer:number|undefined,slowTimer:number|undefined,stalledTimer:number|undefined
 
@@ -35,12 +36,9 @@ function reload(){
 // A page left open during a release asks for files that no longer exist. The
 // new page has them. Only once in ten minutes, so a real fault still shows.
 function reloadOnce(){
-  if(location.search.includes('qa'))return false
-  try{
-    if(Date.now()-Number(sessionStorage.getItem('zp-reload'))<600000)return false
-    sessionStorage.setItem('zp-reload',String(Date.now()))
-  }catch{return false}
-  reload()
+  if(location.search.includes('qa')||!mayReload())return false
+  try{sessionStorage.setItem('zp-retry','1')}catch{/* The reload asks for a gesture. */}
+  reopen()
   return true
 }
 
@@ -86,7 +84,7 @@ function warnStalled(meter:HTMLElement){
 }
 
 function showCityProgress(meter:HTMLElement){
-  if(stage==='city')meter.textContent=tr('Завантаження міста ')+previous+'%'
+  if(stage==='city')meter.textContent=tr('Завантаження міста ')+shown+'%'
 }
 
 const drawing=92
@@ -158,20 +156,25 @@ export function mapBytes(){
   if(document.querySelector('.loadTrack small'))watchWait()
 }
 
-export function progress(n:number){
+// n is the step statistics count time under. The screen may show a finer value
+// within the step, and never goes back.
+export function progress(n:number,screen=n){
   if(stage!==startup.stage){
-    stage=startup.stage;previous=-1
+    stage=startup.stage;previous=shown=-1
   }
-  if(n<=previous)return
-  previous=n
-  telemetry?.loading(stage??'city',n,startup.began)
-  watchWait()
-  window.zpArrival?.progress(n)
+  if(n>previous){
+    previous=n
+    telemetry?.loading(stage??'city',n,startup.began)
+    watchWait()
+  }
+  if(screen<=shown)return
+  shown=screen
+  window.zpArrival?.progress(screen)
   const label=document.querySelector('.loadTrack span')
   if(label){
-    label.textContent=n+'%'
-    showStep(label.parentElement!,n)
-    document.getElementById('loading')?.style.setProperty('--progress',n+'%')
+    label.textContent=screen+'%'
+    showStep(label.parentElement!,screen)
+    document.getElementById('loading')?.style.setProperty('--progress',screen+'%')
   }else{
     const city=document.getElementById('cityProgress')
     if(city)showCityProgress(city)

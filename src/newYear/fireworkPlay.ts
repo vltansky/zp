@@ -4,6 +4,7 @@ import * as T from 'three'
 import {skyGlow} from './skyGlow.ts'
 import {winter} from '../season.ts'
 import {tr} from '../i18n.ts'
+import {town} from '../towns.ts'
 import type {Controls} from '../control.ts'
 import type {Player} from '../motion.ts'
 import type {Deed} from '../pastimes/index.ts'
@@ -192,7 +193,8 @@ export class FireworkPlay{
     let title='',detail=''
     // One line at a time: a new player finishes the driving lesson first.
     const learning=document.body.classList.contains('learning')
-    if(!paused&&!learning&&!this.gala&&!this.pending&&!this.ui.photo.active&&!document.getElementById('loading')){
+    // The square and its launcher stand only on the home map.
+    if(!town&&!paused&&!learning&&!this.gala&&!this.pending&&!this.ui.photo.active&&!document.getElementById('loading')){
       const dx=standX-p.x,dz=standZ-p.z,d=Math.hypot(dx,dz),now=this.now(),left=this.nextLaunch()-now,party=invitation(now,this.plan)
       if((this.invited+=dt)>900)this.invited=0
       if(this.show){
@@ -277,7 +279,7 @@ export class FireworkPlay{
     const seconds=Math.ceil(remaining/1000)
     const timer=remaining>0?tr('Салют за {n} с').replace('{n}',String(seconds)):''
     let label=''
-    if(!covered&&!this.ui.photo.active&&active&&(remaining>0||playing&&now<this.bannerUntil)){
+    if(!town&&!covered&&!this.ui.photo.active&&active&&(remaining>0||playing&&now<this.bannerUntil)){
       if(this.gala)label=this.gala.kind==='rehearsal'?(timer||tr('Репетиція салюту'))+' · '+tr('Великий салют — опівночі.'):timer||tr('З Новим роком, Запоріжжя!')
       else{
         label=(timer?timer+' · ':'')+(this.credit(this.show.name)||tr('Салют на площі Фестивальній'))

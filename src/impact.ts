@@ -36,7 +36,7 @@ export function railMass(t:{mass:number;axis?:readonly [number,number]},nx:numbe
 // effectively infinite mass, even when it is a narrow post.
 export const mass=[1.05,1,.78,1.25,.72,.65,1.1,1.45,1.55]
 
-const heft=(p:Player)=>p.bulk?.mass??mass[sentModel(p.model,p.borrowed?.model)]
+const heft=(p:Player)=>p.bulk?.mass??(mass[sentModel(p.model,p.borrowed?.model)]??mass[p.model])
 // A bus rocks on its springs and stays on its wheels.
 function rock(p:Player,lateral:number,threshold:number){if(!p.bulk)tip(p,lateral,threshold)}
 

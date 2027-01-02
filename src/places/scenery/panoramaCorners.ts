@@ -1,7 +1,8 @@
 import {maharFrontage} from './maharPlan.ts'
+import {withSobornyi111a} from './sobornyi111a.ts'
 import type {MapDetail} from '../../mapDetail.ts'
 import {streetFridges} from '../../fridgePlan.ts'
-import type {Area,Building,City,Point} from '../../types.ts'
+import type {Area,Building,City,Item,Point} from '../../types.ts'
 
 // Corners tagged in issues #112, #125, #127, #128, #154 and #159 where the
 // August 2016 panoramas show something else than the map data. Positions come
@@ -18,7 +19,8 @@ function station(city:City):City{
   const at=(u:number,v:number):Point=>[p[0]+c*u-s*v,p[1]+s*u+c*v]
   const detail:MapDetail={id:'fuel/'+stationRoof,kind:'fuel_canopy',p:[p,end,at(width,depth),at(0,depth)],
     fuel:{p,angle,width,depth,livery:'grey',fixtures:[
-      ...[4.2,10.2].flatMap(u=>[4.6,12.4].map(v=>({kind:'pump' as const,p:at(u,v),width:2.25,depth:1.16}))),
+      // Leave room for the turn from 763046214 onto 763046215.
+      ...[4.2,9.8].flatMap(u=>[2.25,12.4].map(v=>({kind:'pump' as const,p:at(u,v),width:2.25,depth:1.16}))),
       {kind:'pylon',p:[391.4,853],width:.65,depth:1.25}]}}
   const paving:Area={type:'pedestrian',use:'forecourt',surface:'asphalt',p:[
     [392.5,846.5],[399,852],[421,869.5],[426,874.5],[417,881],[404,893],[381,879]]}
@@ -63,7 +65,8 @@ const zelinskoho:Area={type:'pedestrian',use:'forecourt',surface:'paving_stones'
 
 export function withPanoramaCorners(city:City):City{
   if(city.buildings.some(b=>b.id===domovychokId))return city
-  city=libraryCorner(lakhti(station(city)))
+  city=withSobornyi111a(city)
+  city=kosmosGrove(libraryCorner(lakhti(station(city))))
   const details:MapDetail[]=[]
   // Sobornyi 70. The gate by No. 72 and the street around the corner
   // both stay open beyond the ends of the raised hospital railing.
@@ -137,4 +140,20 @@ function libraryCorner(city:City):City{
     parking:{id:-60905925,access:'yes',surface:'asphalt',
       cars:[0,3.6,7.2].map(s=>[...bay(s,4.85),-Math.atan2(.8,.6)])}}
   return {...city,buildings:city.buildings.filter(b=>b!==shop),areas:[...city.areas,lot]}
+}
+
+// Kosmichna 126-Б opened in September 2019. The August 2016 street views
+// show continuous crowns here. Only the grove extent is known, not the stems.
+function kosmosGrove(city:City):City{
+  const shop=city.buildings.find(b=>b.id===796963744)
+  if(shop?.type!=='retail'||shop.number!=='126-Б'||shop.p.length!==6||shop.p[0][0]!==9178.12)return city
+  const grove:Point[]=[[9195,7118],[9193,7126],[9199,7132],[9191,7137],[9201,7142],
+    [9195,7146],[9188,7150],[9204,7153],[9197,7157],[9186,7161],[9206,7165],[9196,7169]]
+  const nodes=grove.map(([x,z]):[number,number,string,number,number]=>{
+    const seed=x*917+z*311
+    return [x,z,'unknown',seed,9+seed%5]
+  })
+  return {...city,buildings:city.buildings.filter(b=>b!==shop),
+    items:[...city.items,...grove.map((p):Item=>({type:'tree',p}))],
+    trees:city.trees&&{...city.trees,nodes:[...city.trees.nodes,...nodes]}}
 }

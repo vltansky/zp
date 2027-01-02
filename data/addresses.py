@@ -168,6 +168,21 @@ def period_landmarks(marks, addresses):
     for mark in marks:
         if mark[5] in cultural_names:
             mark[4] = list(dict.fromkeys([*mark[4], *cultural_names[mark[5]]]))
+        elif mark[5] == "w109373489":
+            # The 2016 north entrance, before the steakhouse. See docs/places/fontan.md.
+            mark[0] = "Кафе «Фонтан»"
+            mark[2:4] = [-5561, 3834]
+            mark[4] = list(dict.fromkeys([*mark[4], "Фонтан", "Fontan", "Лас-Вегас", "Стейк хаус “Art”"]))
+        elif mark[5] == "w113199747":
+            # Shark took over in 2017. See docs/places/sahara.md.
+            mark[0] = "Сахара"
+            mark[2:4] = [4879, 7419]  # The centroid sends visitors to the back wall.
+            mark[4] = list(dict.fromkeys([*mark[4], "Shark", "Sahara"]))
+        elif mark[5] == "n1143576337":
+            # The number now on this pin belongs to another office in 2016.
+            # Its earlier position was 270 m away. See docs/places/summer-services.md.
+            mark[0] = "Пошта"
+            mark[4] = [name for name in mark[4] if "69097" not in name and "69076" not in name]
         elif mark[5] == "w117093248":
             mark[0] = "Палац спорту «Юність»"
             mark[4] = list(dict.fromkeys([*mark[4], "ПС Юність", "Yunist Sports Palace"]))

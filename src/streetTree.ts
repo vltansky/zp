@@ -62,8 +62,7 @@ export function stampTree(batch:Batch,w:World,blocks:Blocker[],lod:number,tree:T
   const birch=species===Species.birch,girth=tree.stem?tree.stem.circumference/Math.PI:(birch?.021:.03)*h
   const young=lod<2&&!scenery&&h>=4&&h<=5.5&&girth<=.17&&!column
   const start=blocks.length
-  if(solid&&!young)batch.beginProp?.('branch',x,y,z)
-  if(young)batch.beginProp?.('tree',x,y,z)
+  if(solid||young)batch.beginProp?.('tree',x,y,z)
   if(solid){
     const q=new T.Quaternion().setFromAxisAngle(up,a)
     if(dx||dz)q.premultiply(new T.Quaternion().setFromUnitVectors(up,new T.Vector3(dx,1,dz).normalize()))
@@ -125,5 +124,8 @@ export function stampGrove(batch:Batch,w:World,c:Cell,blocks:Blocker[],lod:numbe
 
 // The rendered trunk may have been displaced from the surveyed crown.
 export function nearTrunk(blocks:Blocker[],x:number,z:number){
-  return blocks.some(b=>Math.hypot(x-b[0],z-b[1])<b[2]+1.2&&owners.get(b)?.kind==='branch')
+  return blocks.some(b=>{
+    const kind=owners.get(b)?.kind
+    return Math.hypot(x-b[0],z-b[1])<b[2]+1.2&&(kind==='tree'||kind==='branch')
+  })
 }

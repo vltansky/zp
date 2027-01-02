@@ -1,0 +1,90 @@
+{
+ "batch": "shkilna",
+ "date": "2026-12-31",
+ "pick": "survey",
+ "source": "Google Street View, viewed one stop at a time",
+ "rights": "reference only, not stored in repo",
+ "captured": "2015-07",
+ "note": "docs/places/shkilna.md",
+ "items": [
+  {
+   "way": 354362963,
+   "fact": "levels",
+   "value": 4
+  },
+  {
+   "way": 354362963,
+   "fact": "wall",
+   "value": "render",
+   "note": "Белая глазурованная плитка, местами отпала."
+  },
+  {
+   "way": 164165397,
+   "fact": "levels",
+   "value": 13,
+   "note": "11 рядов над пристройкой, нижние закрыты.",
+   "sure": false
+  },
+  {
+   "way": 164165397,
+   "fact": "wall",
+   "value": "brick"
+  },
+  {
+   "way": 300601887,
+   "fact": "levels",
+   "value": 3
+  },
+  {
+   "way": 300601887,
+   "fact": "wall",
+   "value": "brick"
+  },
+  {
+   "way": 52500957,
+   "fact": "levels",
+   "value": 6,
+   "note": "Нижний ряд закрыт пристройкой.",
+   "sure": false
+  },
+  {
+   "way": 52500957,
+   "fact": "wall",
+   "value": "brick"
+  },
+  {
+   "way": 52500968,
+   "fact": "levels",
+   "value": 5
+  },
+  {
+   "way": 52500968,
+   "fact": "wall",
+   "value": "render",
+   "note": "Крупные блоки без покраски, видны швы."
+  },
+  {
+   "way": 60905941,
+   "fact": "levels",
+   "value": 10,
+   "note": "Деревья закрывают середину.",
+   "sure": false
+  },
+  {
+   "way": 60905941,
+   "fact": "wall",
+   "value": "brick"
+  },
+  {
+   "way": 354412802,
+   "fact": "levels",
+   "value": 1
+  },
+  {
+   "way": 60905938,
+   "fact": "wall",
+   "value": null,
+   "note": "Деревья закрывают фасад."
+  }
+ ]
+}

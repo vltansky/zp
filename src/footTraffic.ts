@@ -54,6 +54,8 @@ export type Person=Step & Holding & {
   visit?:Visit
   starting?:boolean
   ride?:Ride
+  // Seconds accumulated while skipping simulation beyond 45 m; crowd.ts glides visually.
+  acc?:number
   seed:number;x:number;z:number;y:number;heading:number;speed:number
   stride:typeof strides[number]
   jersey?:number;garb?:number;suit?:number;lead?:number
@@ -100,9 +102,10 @@ function errand(v:Visit,to:Point):FootEdge{
 }
 export class FootTraffic{
   seconds=0
-  private tick=0
   private previousSpeed?:number
   people:Person[]=[]
+  // Scaled down by adaptiveLoad under CPU/GPU relief; 1 keeps full crowd.
+  density=1
   // People a running game stages itself. The crowd draws them first, but
   // nothing here moves, retires or shares them with other players.
   readonly cast:Person[]=[]
@@ -310,7 +313,8 @@ export class FootTraffic{
     const rank=(s:typeof starts[number])=>s.post?.named?-1:s.step.edge.crossing ? s.d*.23 : s.post||s.visit ? s.d*.5 : s.stop ? s.d-3.4 : s.d
     // Someone with a task must be there when the player arrives, so walkers
     // leave places free for them a little before they come into range.
-    const room=pedestrianLimit-givers.filter(g=>Math.hypot(g.p[0]-p.x,g.p[1]-p.z)<220&&!this.people.some(w=>w.seed===g.seed)).length
+    const cap=Math.max(6,Math.round(pedestrianLimit*this.density))
+    const room=cap-givers.filter(g=>Math.hypot(g.p[0]-p.x,g.p[1]-p.z)<220&&!this.people.some(w=>w.seed===g.seed)).length
     starts.sort((a,b)=>rank(a)-rank(b)||a.seed-b.seed)
     for(const {step,seed,x,z,d,face,stop,look,seated,jersey,post,visit} of starts){
       if(this.people.length>=(post?.named?pedestrianLimit:room))break
@@ -751,7 +755,6 @@ export class FootTraffic{
   frame(p:Observer,dt:number,wet=false){
     if(dt<=0)return
     if(!this.free){
-      this.tick??=0
       this.occupied=(x,z)=>this.near(x,z)
       this.landing=(x,z,w)=>this.landingImpl(x,z,w)
       this.free=(x,z,w)=>!this.near(x,z)&&this.landingImpl(x,z,w)
@@ -813,15 +816,21 @@ export class FootTraffic{
       else this.share=Math.min(this.share,share)
     }
     invite(cars,this.people,this.world,this.free!,dt,this.alight!)
-    const step=dt,even=this.tick++&1,people=this.people
+    const step=dt,people=this.people,farCadence=device.mobile?.12:.066
     for(let pi=0;pi<people.length;pi++){
       const w=people[pi]
       dt=step
-      // Beyond 45 m a walker moves on every other frame by twice as much.
-      // Long frames keep single steps, so nobody jumps past an obstacle.
-      if(step<.045&&!w.ride&&!w.reaction&&(w.x-p.x)**2+(w.z-p.z)**2>45**2){
-        if((w.seed&1)===even)continue
-        dt=step*2
+      // Beyond 45 m accumulate dt across frames (even on slow mobile frames or
+      // doubled relief steps) while clamping travel <= 0.35 m so nobody tunnels
+      // past an obstacle; crowd.ts glides the drawn pose between steps.
+      if(!w.ride&&!w.reaction&&!w.post&&!w.chat&&!w.visit&&w.waiting===undefined&&(w.x-p.x)**2+(w.z-p.z)**2>45**2){
+        const acc=(w.acc??0)+step
+        if(acc<farCadence&&w.speed*acc<.35){w.acc=acc;continue}
+        dt=Math.min(.25,acc)
+        w.acc=0
+      }else if(w.acc){
+        dt=Math.min(.25,step+w.acc)
+        w.acc=0
       }
       // The walk is driven by distance. Advance weight shifts separately
       // in simulation time so pausing and reference shots remain exact.

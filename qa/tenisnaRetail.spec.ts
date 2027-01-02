@@ -9,16 +9,19 @@ import {arcade,supermarket} from '../src/places/scenery/tenisnaPlan.ts'
 import {inArea} from '../src/geography.ts'
 
 const {world,city}=surveyWorld
-test('one two-floor supermarket has a single mapped retail tenant and faces a separate trading row',()=>{
+test('two-floor single-tenant supermarkets include the ATB facing the Tenisna trading row',()=>{
   const single=world.city.buildings.filter(b=>b.shop==='supermarket'&&b.levels===2
     &&[...shopfronts.get(b)?.values()??[]].flat().length===1)
-  assert.deepEqual(single.map(b=>b.id),[supermarket])
-  assert.equal(shopfronts.get(single[0])!.get(single[0].p[0])![0].name,'АТБ-Маркет')
+  assert.deepEqual(single.map(b=>b.id).sort(),[164033390,supermarket])
+  const atb=single.find(b=>b.id===supermarket)!
+  const silpo=single.find(b=>b.id===164033390)!
+  assert.equal([...shopfronts.get(silpo)!.values()].flat()[0].name,'Сільпо')
+  assert.equal(shopfronts.get(atb)!.get(atb.p[0])![0].name,'АТБ-Маркет')
   const row=world.city.buildings.find(b=>b.id===arcade)!
   assert.ok(!shopfronts.has(row))
   const later=city.items.find(i=>i.node===14379699306)!
   assert.equal(world.city.items.find(i=>i.p===later.p)?.type,'frontage')
-  for(const b of [row,single[0]]){
+  for(const b of [row,atb]){
     const style=buildingStyle(b)
     assert.equal(style.levels,2)
     assert.ok(!style.domesticBalconies)

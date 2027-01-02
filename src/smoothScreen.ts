@@ -4,18 +4,25 @@ import * as T from 'three'
 // the result to the canvas. A smoothed canvas would hold four samples of
 // colour and depth per pixel for that copy: up to 131 MB on a large screen.
 // Views drawn straight to the screen, the low preset and the opening street,
-// get the same four samples here, allocated only while they are used.
+// get the same four samples here, allocated only while they are used. A view
+// short of time asks for two.
 export class SmoothScreen{
   private target?:T.WebGLRenderTarget
   private readonly size=new T.Vector2()
   private readonly renderer:T.WebGLRenderer
   private readonly enabled:boolean
   constructor(renderer:T.WebGLRenderer,enabled:boolean){this.renderer=renderer;this.enabled=enabled}
-  render(scene:T.Scene,camera:T.Camera){
+  render(scene:T.Scene,camera:T.Camera,samples=4){
     const {renderer,size}=this
     if(!this.enabled){renderer.render(scene,camera);return}
     renderer.getDrawingBufferSize(size)
     const target=this.target??=this.create()
+    // Three reads the count only when it allocates. Free the old buffers first;
+    // the draw below fills the new ones before anything is copied to the screen.
+    if(target.samples!==samples){
+      target.dispose()
+      target.samples=samples
+    }
     target.setSize(size.x,size.y)
     renderer.setRenderTarget(target)
     try{renderer.render(scene,camera)}

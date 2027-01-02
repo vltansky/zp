@@ -1,0 +1,10 @@
+{
+ "places": [
+  {"id": 309260899, "name": "Нова Пошта №7", "p": [8173, 6792], "status": "drawn", "why": "Відділення на стіні 0→3 за картою серпня 2016 року. docs/places/summer-services.md"},
+  {"id": 310856409, "name": "ПриватБанк", "p": [-7041, -3522], "status": "drawn", "why": "Відділення на стіні 5→4 за картою серпня 2016 року. docs/places/summer-services.md"},
+  {"id": 99858309, "name": "УкрСиббанк", "p": [-4781, 3276], "status": "drawn", "why": "Відділення на стіні 2→1 за картою серпня 2016 року. docs/places/summer-services.md"},
+  {"id": 293584941, "name": "Нова Пошта №22", "p": [7693, 1344], "status": "drawn", "why": "Відділення на стіні 0→5 за картою серпня 2016 року. docs/places/summer-services.md"},
+  {"id": 378128358, "name": "Ощадбанк", "p": [9393, -723], "status": "drawn", "why": "Відділення на стіні 4→3 за картою серпня 2016 року. docs/places/summer-services.md"},
+  {"id": 200241784, "name": "А-Банк", "p": [-5463, 3292], "status": "drawn", "why": "Відділення на стіні 7→6 за картою серпня 2016 року. docs/places/summer-services.md"}
+ ]
+}

@@ -7,7 +7,12 @@ const hourMs=3_600_000
 const preMatchMs=5*60_000
 // Matches loopLength in match.ts (390 + 40 + 396.5 + 40 = 866.5 s).
 const matchDurationMs=867_000
+// The final whistle in match.ts: both halves and the break. The remaining 40 s are the celebration.
+export const matchFinalSeconds=390+40+396.5
 export const matchdayForced=new URLSearchParams(globalThis.location?.search).has('matchday')
+
+/** How near the stadium, in metres, its crowd loads. Between the hourly matches it waits only for those who come to play. */
+export const crowdReach=(now=Date.now())=>matchActive(now)?480:240
 
 type MatchPhaseWindow={
   state:'idle'|'soon'|'live'
@@ -36,4 +41,4 @@ export function matchWindow(now=Date.now(),forced=matchdayForced):MatchPhaseWind
   return {state:'idle',seconds:0,minutesUntil:Math.ceil(left/60_000),hourKey:nextHour,kickoffAt:nextHour*hourMs}
 }
 
-export const matchActive=(now=Date.now(),forced=matchdayForced)=>matchWindow(now,forced).state!=='idle'
+const matchActive=(now=Date.now(),forced=matchdayForced)=>matchWindow(now,forced).state!=='idle'

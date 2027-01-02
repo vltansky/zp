@@ -1,3 +1,4 @@
+import {raceSignalStyle} from './raceSignal.ts'
 // Loaded with the games, so none of this reaches the start-up page. Colours
 // and radii are the tokens of game.css.
 export const style=`
@@ -22,6 +23,7 @@ export const style=`
 #gameDesk li button[aria-disabled=true]:hover{background:none}
 #gameDesk li .next{background:oklch(.34 .045 81)}
 #gameDesk li .next .no{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+#gameDesk li .done .no{background:oklch(.34 .07 152);border-color:oklch(.62 .12 152);color:oklch(.92 .08 152)}
 #gameDesk .stars{color:var(--gold);letter-spacing:2px;white-space:nowrap}
 #gameDesk .stars i{font-style:normal;color:oklch(1 0 0/.24)}
 #gameDesk .talk{display:grid;gap:9px;padding:18px 22px 4px}
@@ -33,6 +35,12 @@ export const style=`
 #gameDesk .rules span:first-child{color:var(--gold)}#gameDesk .rules .off span:first-child{color:oklch(1 0 0/.3)}
 #gameDesk .help{margin:0 22px 16px}
 #gameDesk .sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:12px;margin:4px 22px 16px;padding:0;border:0}
+#gameDesk .routeResult{margin:4px 22px 14px;width:auto;max-width:none}
+#gameDesk .routeResult table{margin:0;border-collapse:collapse;color:var(--ink)}
+#gameDesk .routeResult :is(td,th){padding:6px 3px;border-bottom:1px solid var(--line)}
+#gameDesk .routeResult .faster td:last-child{color:#81ffb6}
+#gameDesk .routeResult span{color:var(--gold);font-weight:600}
+@media(max-width:460px){#gameDesk .routeResult{margin-inline:12px;font-size:12px}}
 #gameDesk .sum div{display:grid;gap:1px}
 #gameDesk .sum dt{color:var(--muted);font-size:.78rem}
 #gameDesk .sum dd{color:var(--ink);font-size:1.05rem;font-weight:600;font-variant-numeric:tabular-nums}
@@ -105,6 +113,8 @@ export const style=`
 .touchUi #gameHud .restart{top:106px;padding:0;font-size:1.45rem}
 /* The card before the start already says it. */
 .touchUi.gaming:not(.operating) #gameTip,.touchUi.gaming #ui #place{display:none}
+/* The night meet lights the button at the moment to press it, until the first lap. */
+.touchUi.tapBrake #pad #FootBrake{background:#ffc64d;border-color:#ffc64d;color:#111;text-shadow:none;opacity:1;transition:none}
 .touchUi.operating #gameHud{left:calc(var(--pad) + var(--safeL,0px));background:var(--glass);padding:7px 11px}
 /* The crane's load hangs in the middle, so its strip keeps to the left. */
 .operating:not(.touchUi,:has(.kiosk)) #gameHud{left:var(--pad);transform:none;width:min(400px,42vw)}
@@ -120,7 +130,7 @@ export const style=`
 .touchUi.operating:has(.kiosk) #stick{display:none!important}
 @media(max-width:560px){
   #gameDesk>header{padding:14px 10px 12px 16px}#gameDesk ol{padding-inline:6px}
-  #gameDesk .talk{padding-inline:16px}#gameDesk :is(.rules,.help,.sum){margin-inline:16px}#gameDesk .jar{padding-inline:16px}#gameDesk footer{padding-inline:16px}#gameDesk .big{padding-inline:16px}
+  #gameDesk .talk{padding-inline:16px}#gameDesk :is(.rules,.help,.sum,.vote){margin-inline:16px}#gameDesk .jar{padding-inline:16px}#gameDesk footer{padding-inline:16px}#gameDesk .big{padding-inline:16px}
   .kiosk .guest em{display:none}
   .kiosk .guests{grid-auto-columns:minmax(0,1fr)}.kiosk .guest{padding:8px 7px 12px}
   .kiosk .counter{grid-auto-flow:row;grid-template-columns:1fr 1fr}
@@ -139,8 +149,11 @@ export const style=`
 #gameDesk li button:has(.track){grid-template-columns:46px 1fr auto;min-height:74px}
 #gameDesk li .track{width:46px;height:46px;stroke-width:3}
 #gameDesk li .next .track{color:#caff59}
+#gameDesk li .done .track{color:oklch(.78 .13 152)}
 #gameDesk .cup{display:flex;width:calc(100% - 32px);margin:14px auto 0;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:14px 18px 14px 44px;border-radius:10px;color:#102024;background:linear-gradient(110deg,#caff59,#62e8c9);position:relative;overflow:hidden}
 #gameDesk .cup::before{content:"";position:absolute;inset:0 auto 0 -8px;width:38px;transform:skew(-15deg);background:repeating-conic-gradient(#102024 0 25%,transparent 0 50%) 0 0/20px 20px}
+#gameDesk .rallyStart{padding-left:18px;background:linear-gradient(110deg,#ffc24d,#ffe2a3)}
+#gameDesk .rallyStart::before{content:none}
 #gameDesk .cup b{font-size:1.14rem;font-style:italic}
 #gameDesk .cup span{font-weight:650}
 #gameDesk .cup:hover{filter:brightness(1.1)}
@@ -148,8 +161,7 @@ export const style=`
 .racing #gameHud .meters>div:first-child b{color:var(--accent)}
 .racing #gameHud .line{font-size:1.1em}
 .racing #gameTip{display:none}
-#raceSignal{position:absolute;top:30%;left:50%;transform:translateX(-50%) skew(-9deg);font-size:clamp(20px,4vw,54px);white-space:nowrap;font-weight:900;background:#caff59;color:#111927;padding:0 .48em;box-shadow:5px 5px #111927}
-#raceSignal:empty{display:none}
+${raceSignalStyle}
 @media(max-width:600px){.racing #gameHud .meters>div{display:flex;flex-direction:column;gap:0}.racing #gameHud .meters i{display:none}}
 
 .taxi #gameHud{--accent:#ffc640;border-top:3px solid var(--accent)}
@@ -176,12 +188,26 @@ export const style=`
 #gameDesk .lapStart span{flex:1}
 #gameDesk .lapStart small{display:block;color:#b9d6dc}
 #gameDesk .lapStart svg{width:38px;height:38px;color:#66f5fa;stroke-width:3}
+#gameDesk .meetStart{background:#3a2412;border-color:#ffb25c69;margin-top:10px}
+#gameDesk .meetStart:hover{background:#4b3019}
+#gameDesk .meetStart small{color:#e6cbb0}
+#gameDesk .meetStart svg{color:#ffb25c}
+#gameDesk .track path{fill:none;stroke:currentColor}
 .trial #gameHud{--accent:#66f5fa}
 .trial #gameHud .restart{width:auto;padding-inline:6px;font-size:.85em;color:var(--accent)}
 .trial #gameHud .meters>div:nth-child(2):not(.low) b{color:#81ffb6}
 .trial #gameHud .meters>div{display:flex;flex-direction:column;gap:0}
 .trial #gameHud .meters i{display:none}
+.meet #gameHud{--accent:#ffb25c;background:#15120eed!important}
+.meet :is(#fireworkHint,#fireworkStatus),.touchUi.meet #photoHud{display:none!important}
+.trial.meet #gameHud .meters>div:first-child i{display:block;width:100%}
+/* The meet starts without a card, so its tip stays. It keeps clear of the buttons under the menu. */
+.touchUi.meet #gameHud{padding:7px 10px 8px}
+.touchUi.gaming.trial.meet #gameTip{display:block;max-width:calc(100vw - 150px)}
 .trial #gameHud .meters b{font-size:1rem}
 .touchUi.trial #gameHud .restart{font-size:1.45rem;width:48px}
 @media(max-width:540px){.trial #gameHud .meters b{font-size:.8rem}.trial #gameHud .line{font-size:.9rem}.trial #gameHud .top{gap:4px}}
+#gameDesk .vote{display:flex;align-items:center;gap:10px;min-height:48px;margin-inline:22px}
+#gameDesk .vote span{flex:1}
+#gameDesk .vote button{min-width:56px;min-height:48px;font-size:1.3rem}
 `

@@ -1,3 +1,4 @@
+import type {MeetupRequest} from './meetupWire.ts'
 import type {Fireworks} from './newYear/showPlan.ts'
 import type {Strike} from './streetDamage.ts'
 import {decode,revision,type Npc,type Pose} from './cityWire.ts'
@@ -7,7 +8,7 @@ export function tabRoute(url:URL,host:string){
     !['qa','reference','benchmark','multiplayer'].some(key=>url.searchParams.has(key))
 }
 
-type TabEvent={type:'leave',name:string}|(Exclude<NonNullable<ReturnType<typeof decode>>,{type:'fireworks-request'|'report'|'badge'|'moderate'|'score'}>&{name:string})
+type TabEvent={type:'leave',name:string}|(Exclude<NonNullable<ReturnType<typeof decode>>,{type:'fireworks-request'|'rally-request'|'football-request'|'football-input'|'report'|'badge'|'moderate'|'score'|MeetupRequest['type']}>&{name:string})
 export function cityTabs(receive:(event:TabEvent)=>void,snapshot?:()=>Strike[]){
   // A new channel and identity belong to one page lifetime, never shared storage.
   const bytes=crypto.getRandomValues(new Uint32Array(1))
@@ -34,7 +35,7 @@ export function cityTabs(receive:(event:TabEvent)=>void,snapshot?:()=>Strike[]){
     const event=decode(raw)
     if(event?.type==='chat')delete event.view
     // Only a validated position admits a peer. Match the relay's 12-player limit.
-    if(!event||event.type==='fireworks-request'||event.type==='report'||event.type==='badge'||event.type==='moderate'||event.type==='score'||!seen.has(peer)&&(event.type!=='pose'||seen.size>=11))return
+    if(!event||event.type==='fireworks-request'||event.type==='rally-request'||event.type==='football-request'||event.type==='football-input'||event.type==='report'||event.type==='badge'||event.type==='moderate'||event.type==='score'||event.type==='meetup'||event.type==='meetup-join'||event.type==='meetup-drop'||!seen.has(peer)&&(event.type!=='pose'||seen.size>=11))return
     seen.set(peer,Date.now())
     receive({...event,name:peer})
   }

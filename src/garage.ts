@@ -1,3 +1,5 @@
+import {tuningOf} from './carTuning.ts'
+import {district} from './districtBadge.ts'
 import {launchHeight} from './games/launch.ts'
 import {resumeLater} from './startupWork.ts'
 import {WheelSupport,playerFleet,type Surface} from './vehiclePose.ts'
@@ -12,6 +14,7 @@ import {damp,rainfall} from './wetness.ts'
 import {driveLights} from './driveLights.ts'
 import {nitroFlame} from './nitroFlame.ts'
 import {coat,contactPatch,fitFinish} from './carFinish.ts'
+import {refit} from './carFittings.ts'
 import {fitWheel} from './carWheels.ts'
 import {occludeCars} from './carOcclusion.ts'
 import {fittings,driverLamps} from './carTrim.ts'
@@ -80,6 +83,12 @@ export async function importCar(name:string,url:string,length:number,reversed:bo
       }
       else if(m.name.startsWith('White'))m.color.setHex(0x696660)
       else if(m.color.getHex()===0)m.color.setHex(wheel?0x272526:0x242326)
+      // Collapse untextured opaque Samara trim/lens meshes into the shared
+      // Fittings material with identical color/roughness so traffic merges
+      // them into one draw call instead of 6+ tiny 4-to-56-tri pools.
+      if(!wheel&&!m.map&&!m.transparent&&['material','material_13','material_14','Backlight','Hazard','Stoplight'].includes(m.name)){
+        refit(mesh,[m.color.getHex(),m.roughness,m.metalness,0,0])
+      }
     }else if(m.name==='Glass')coat(m,'glass')
     else if(m.name==='Body')coat(m,'paint',[.041,.056,.1])
     if(!wheel){car.add(mesh);continue}
@@ -190,7 +199,7 @@ function createGarageController(
       }
       car.visible=visible&&p.drive
       if(!car.visible)return
-      paintCar(choices[active],hexOf(coatOf(player)),plateDigits())
+      paintCar(choices[active],hexOf(coatOf(player)),plateDigits(),district(),tuningOf(active))
       if(driven!==player.drive){driven=player.drive;show(driven)}
       // Blurred rims cover the capped spin at speed (wheelBlur.ts).
       const spin=spinSpeed(p.speed)

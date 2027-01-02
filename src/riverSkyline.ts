@@ -4,6 +4,7 @@ import {delegated} from './profiles.ts'
 import {buildingStyle,windowCount} from './buildingStyle.ts'
 import {palaceId,palaceParts,wingEnd} from './palacePlan.ts'
 import type {Building,Point} from './types.ts'
+import type {BuildingHooks} from './places/place.ts'
 import {key} from './grid.ts'
 
 type Block={first:number;start:number;ring:Point[];top:number}
@@ -58,7 +59,8 @@ function shelter(blocks:Block[],positions:number[],tint:number[]){
 
 // A seam at every corner keeps the local bay count independent of the
 // neighbouring wall. All faces, including the hotel, share one indexed draw.
-export function skylineWalls(buildings:Building[],height:(x:number,z:number)=>number){
+export function skylineWalls(buildings:Building[],height:(x:number,z:number)=>number,
+  hooks?:ReadonlyMap<number,BuildingHooks>){
   const positions:number[]=[],indices:number[]=[],grid:number[]=[],tint:number[]=[]
   const blocks:Block[]=[]
   function strip(a:Point,b:Point,low:number,high:number,start:number,end:number,count:number,
@@ -74,6 +76,23 @@ export function skylineWalls(buildings:Building[],height:(x:number,z:number)=>nu
   }
   for(const b of buildings){
     if(b.p.length<3||delegated.has(b.id))continue
+    const far=hooks?.get(b.id)?.far
+    if(far){
+      const [p,q]=b.p,n=b.p.length,w=Math.hypot(q[0]-p[0],q[1]-p[1])
+      const x=b.p.reduce((s,c)=>s+c[0],0)/n,z=b.p.reduce((s,c)=>s+c[1],0)/n
+      const u=(q[0]-p[0])/w,v=(q[1]-p[1])/w,y=height(x,z)
+      const corner=(i:number,h:number):Point=>{
+        const a=i===1||i===2?h:-h,d=i>1?h:-h
+        return [x+a*u-d*v,z+a*v+d*u]
+      }
+      // An open mast throws no shade on its neighbours, so its block has no top.
+      blocks.push({first:positions.length/3,start:indices.length,ring:b.p,top:y})
+      for(const {low,high,foot,head,tint} of far)for(let i=0;i<4;i++){
+        const j=(i+1)%4
+        strip(corner(i,foot),corner(j,foot),y+low,y+high,0,1,1,0,0,tint,0,corner(j,head),corner(i,head))
+      }
+      continue
+    }
     const {type,profile,levels,rise,estimated,tint:colour}=buildingStyle(b)
     // Generic street defaults do not qualify a footprint for the skyline.
     if(!(profile||b.levels||b.height||estimated)||levels*rise<15)continue

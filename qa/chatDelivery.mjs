@@ -23,7 +23,7 @@ window.game={multiplayer}`,{query:'qa&multiplayer=local',viewport:{width:700,hei
       emit(data){this.onmessage({data:JSON.stringify(data)})}
       welcome(){this.emit({type:'welcome',roomId:'test',chat:true,name:'self',roster:[]})}
     }
-    game.multiplayer({player:{drive:false},release(){},toast(){}},{follow(){},guests(){}},{add(){}})
+    game.multiplayer({atlas:{},player:{drive:false},release(){},toast(){}},{follow(){},guests(){}},{add(){}})
     socket.welcome()
   })
   const input=page.locator('#message'),output=page.locator('#cityChat output')
@@ -96,6 +96,10 @@ window.game={multiplayer}`,{query:'qa&multiplayer=local',viewport:{width:700,hei
   await submit()
   await echo()
   assert.equal(await input.inputValue(),'')
+  await submit('бля, не туда едем')
+  assert.equal(await page.evaluate(()=>sent.at(-1).text),'бля, не туда едем')
+  await echo()
+  assert.equal(await page.locator('#cityLog bdi',{hasText:'бля, не туда едем'}).count(),1)
   // Older relays do not take reports, so the button appears only after an offer.
   await page.evaluate(()=>{
     socket.emit({type:'join',name:'Гість 7'})
@@ -105,7 +109,7 @@ window.game={multiplayer}`,{query:'qa&multiplayer=local',viewport:{width:700,hei
   assert.equal(await page.locator('#cityLog .report').count(),0)
   await page.evaluate(()=>{
     socket.emit({type:'welcome',roomId:'test',chat:true,name:'self',roster:[{name:'Гість 7'},{name:'Гість 8'}],reports:true})
-    socket.emit({type:'chat',id:2,text:'Їдемо на Хортицю?',name:'Гість 7'})
+    socket.emit({type:'chat',id:2,reportId:'11111111-1111-4111-8111-111111111111',text:'Їдемо на Хортицю?',name:'Гість 7'})
     socket.emit({type:'chat',id:3,text:'Так',name:'Гість 8'})
     socket.emit({type:'chat',id:4,text:'Чекаю біля мосту',name:'self'})
   })
@@ -117,11 +121,18 @@ window.game={multiplayer}`,{query:'qa&multiplayer=local',viewport:{width:700,hei
   const flags=page.locator('#cityLog .report')
   assert.equal(await flags.count(),2)
   if(process.env.SHOT)await page.screenshot({path:process.env.SHOT})
+  assert.equal(await flags.first().getAttribute('title'),'Надіслати повідомлення на перевірку')
   await flags.first().click()
-  assert.deepEqual(await page.evaluate(()=>sent.at(-1)),{type:'report',name:'Гість 7'})
+  assert.deepEqual(await page.evaluate(()=>sent.at(-1)),{type:'report',name:'Гість 7',reportId:'11111111-1111-4111-8111-111111111111'})
   assert.equal(await page.locator('#cityLog bdi',{hasText:'Хортицю'}).count(),0)
   await page.evaluate(()=>socket.emit({type:'chat',id:5,text:'Знову я',name:'Гість 7'}))
   assert.equal(await page.locator('#cityLog bdi',{hasText:'Знову'}).count(),0)
+  await page.evaluate(()=>{
+    const reportId='22222222-2222-4222-8222-222222222222'
+    socket.emit({type:'chat',id:5,name:'Гість 8',text:'Так',reportId})
+    socket.emit({type:'chat-erase',items:[],reportId})
+  })
+  assert.equal(await page.locator('#cityLog bdi',{hasText:'Так'}).count(),1)
   await page.keyboard.press('Escape')
   await page.keyboard.press('t')
   await input.fill(' local draft ')
@@ -152,7 +163,7 @@ await withBrowser(async browser=>{
       close(){}
       emit(data){this.onmessage({data:JSON.stringify(data)})}
     }
-    window.ui={player:{drive:false,x:125.678,y:12.345,z:-80.111,yaw:0},release(){},toast(){}}
+    window.ui={atlas:{},player:{drive:false,x:125.678,y:12.345,z:-80.111,yaw:0},release(){},toast(){}}
     window.cam=new game.PerspectiveCamera()
     cam.position.set(130,20,-70)
     cam.lookAt(cam.position.x+10,cam.position.y-5,cam.position.z)

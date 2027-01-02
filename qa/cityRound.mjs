@@ -7,7 +7,7 @@ const [folder,source]=process.argv.slice(2)
 assert.ok(folder,'Pass an output directory for the map and LOD report')
 await mkdir(folder,{recursive:true})
 await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{file:source,query:'qa&reel',hash:'alef',viewport:{width:1280,height:800},frames:6})
+  const {page,errors}=await openGame(browser,{noRaster:'runner',file:source,query:'qa&reel',hash:'alef',viewport:{width:1280,height:800},frames:6})
   await page.waitForFunction(()=>!sim.district.queue.length)
   await page.keyboard.press('Shift+m')
   await page.locator('#places').waitFor()

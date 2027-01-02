@@ -1,3 +1,4 @@
+import {nextTuning} from './tuning.ts'
 import {playSeconds} from './playRewards.ts'
 import {statsSummary,trackPlayerStats} from './playerStats.ts'
 import {discoveryIds,discoveryList,type AccountProgress} from './accountProgress.ts'
@@ -51,9 +52,13 @@ export function badges(data:AccountProgress){
   ]
 }
 
-export function trackPlayRewards(toast:(text:string,ms:number)=>void,position:Parameters<typeof trackPlayerStats>[0]){
+export function trackPlayRewards(position:Parameters<typeof trackPlayerStats>[0]){
   trackPlayerStats(position,(before,after)=>{
+    if(position()?.car)window.dispatchEvent(new Event('zp-reward-drive'))
+    const target=nextTuning(before)
     const award=timeAwards(after).find(b=>b.earned&&before<b.target)
-    if(award)toast(award.title+' · '+award.hint,5000)
+    if(award)window.dispatchEvent(new CustomEvent('zp-reward',{detail:award}))
+    // Deliver the base reward first so the workshop can share its notice.
+    if(target&&target<=after)window.dispatchEvent(new CustomEvent('zp-tuning-unlock',{detail:{target,after,shared:award?.target===target}}))
   })
 }

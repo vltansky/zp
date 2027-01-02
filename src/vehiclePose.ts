@@ -42,8 +42,12 @@ export function tyreSurface({pages,world}:{pages:RoadPages;world:World}){
 
 // The playable 968M follows the Nexia. Traffic has three extra models in
 // between. The 965 and the Lanos come next: only the player drives them.
-// The VIP BMW and Audi close the list, see sharedRide.ts.
-export const playerFleet=[0,1,2,3,7,8,9,14,15] as const
+// The VIP BMW and Audi close the list.
+export const garageFleet=[0,1,2,3,7,8,9,14,15] as const
+// What others can be seen in: the garage, then the bodies taken from the street,
+// the 2104, the 2101, the Octavia, the Aveo, the police car and the ambulance.
+// Only append: the places travel online, see sharedRide.ts.
+export const playerFleet=[...garageFleet,4,5,6,10,11,12] as const
 // Upper end of each model's share of `shape`, paired with the stable traffic ID below.
 const bands=[.22,.47,.61,.74,.78,.87,.93,.975,1]
 const streetModels=[0,1,2,3,10,4,5,6,7]
@@ -94,4 +98,13 @@ export function trafficCarPose(out:Matrix4,w:World,car:Placed,model:number,road:
   const {x,z,u,v}=car
   support.fit(road,x,w.ground(x,z,level(w,car),true),z,u,v,model,.012)
   return out.makeRotationFromEuler(angles.set(-support.bank,-Math.atan2(v,u),support.pitch,'YZX')).setPosition(x,support.height,z)
+}
+
+// Distant passenger cars past wheel-tilt visibility use one centre ground
+// sample instead of five world.ground + four terrainY wheel fits.
+export function trafficCarPoseFast(out:Matrix4,w:World,car:Placed,support:WheelSupport){
+  const {x,z,u,v}=car
+  const y=w.ground(x,z,level(w,car),true)+.012
+  support.height=y;support.pitch=0;support.bank=0;support.twist=0
+  return out.makeRotationY(-Math.atan2(v,u)).setPosition(x,y,z)
 }

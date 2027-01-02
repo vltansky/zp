@@ -122,7 +122,7 @@ function kickoffSpot(p:number,half:number,kicker:number):Vec{
 
 type Kind='rest'|'dribble'|'ground'|'loft'|'shot'|'net'|'hold'
 type Seg={t0:number;t1:number;kind:Kind;a:Vec;b:Vec;h0:number;h1:number;apex:number}
-type Pose='kick'|'celebrate'|'dive'|'clap'
+type Pose='kick'|'pass'|'slide'|'trip'|'celebrate'|'dive'|'clap'
 type Task={start:number;full:number;hold:number;end:number;p:Vec;carry?:Seg;face?:Vec;pose?:Pose;from?:number;to?:number;roll?:number}
 type Event={t:number;kind:'goal'|'save'|'miss';team:number}
 /** `scored`: when each goal of the half crosses the line, in seconds of the half. */
@@ -351,7 +351,9 @@ function last<X>(list:X[],key:(x:X)=>number,t:number){
 type Phase='first'|'halftime'|'second'|'fulltime'
 export type Figure={u:number;v:number;visible:boolean;number:number;kit:number;pose?:Pose;poseAt:number;roll:number;face?:Vec}
 export type MatchState={phase:Phase;minute:number;half:0|1;clock:string;score:[number,number];lastGoal?:Goal;
-  ball:[number,number,number];figures:Figure[];mood:{home:number;away:number;roarHome:number;roarAway:number;north:number;south:number}}
+  ball:[number,number,number];
+  /** Drawn larger for somebody who has to play it. */
+  ballSize?:number;figures:Figure[];mood:{home:number;away:number;roarHome:number;roarAway:number;north:number;south:number}}
 
 export function createMatch(){
   const halvesPlan=[plan(0),plan(1)]

@@ -169,9 +169,17 @@ test('the archetype never claims a bespoke landmark', () => {
   // Shevchenka 23 keeps the institutional shell; the panoramas only give its wall material.
   assert.ok(institutions.get(byId.get(115537703)!))
   assert.ok(literals.delete(115537703))
+  // The measured storeys at Istorychna 65 preserve the clinic and its mapped doors.
+  const clinic=byId.get(311086644)!
+  assert.equal(institutions.get(clinic)?.kind,'clinic')
+  assert.equal(clinic.entrances?.length,2)
+  assert.ok(literals.delete(clinic.id))
   // Nezalezhnoi 60-Б keeps the shell too; countedFloors.ts only gives its storeys.
   assert.ok(institutions.get(byId.get(87141813)!))
   assert.ok(literals.delete(87141813))
+  // Shkilna 3, the college: the panorama gives only its storeys and wall.
+  assert.ok(institutions.get(byId.get(300601887)!))
+  assert.ok(literals.delete(300601887))
   // These two Stalevariv details share the existing public shell. Keep
   // the original school courtyard door and the hospital street risalit.
   for(const [id,kind,vertex] of [[164367176,'school',13],[47497163,'hospital',3]] as const){

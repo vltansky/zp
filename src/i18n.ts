@@ -1,4 +1,5 @@
 import start from './enStart.ts'
+import {telemetry} from './telemetry.ts'
 
 // The game speaks Ukrainian and English. Ukrainian text stays in the code, and
 // tr() finds its English line in en.ts. Without a line the player still reads
@@ -108,6 +109,7 @@ export function switchLanguage(next:Language,keep?:()=>void){
   // The new page opens at once, without the starting gesture.
   try{sessionStorage.setItem('zp-retry','1')}catch{/* It asks for a gesture. */}
   keep?.()
+  telemetry?.navigating()
   url.hash=''
   history.replaceState(null,'',url)
   location.reload()

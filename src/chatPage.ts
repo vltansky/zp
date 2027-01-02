@@ -1,5 +1,8 @@
+import {verifyJoin} from './verifyJoin.ts'
+import {admitAdmin} from '../src/adminGate.ts'
+import {contributing} from '../src/gameUrl.ts'
 import {addWords,english,locale,tr} from '../src/i18n.ts'
-import {blockedChat,sharesContact} from '../src/chatFilter.ts'
+import {blockedChat,blockedMessage,sharesContact} from '../src/chatFilter.ts'
 import {markRole,players,shownName} from '../src/cityHud.ts'
 import {isRole,type Role} from '../src/roleBadge.ts'
 import {waitingRow,type Stored} from '../src/chatHistoryRows.ts'
@@ -109,16 +112,17 @@ function setPeople(open:boolean){
 online.onclick=()=>setPeople(!people.classList.contains('open'))
 
 // Local notices, as in the game: on connection, then the alpha notice every five
-// minutes and the community link every twenty.
-const notices:{every:number,prefix:string,href?:string,text?:string}[]=[
+// minutes, the community link every twenty and the invitation to the code between them.
+const notices:{every:number,at?:number,prefix:string,href?:string,text?:string}[]=[
   {every:4,prefix:tr('Спільнота:'),href:'https://t.me/gta_zp',text:'t.me/gta_zp'},
+  {every:4,at:2,prefix:tr('Вайбкодите? Долучайтеся:'),href:contributing,text:'github.com/vltansky/zp'},
   {every:1,prefix:tr('Це альфа-версія! Всі ідеї та претензії щодо локацій бажано висловлювати через внутрішню ігрову кнопку "I" прив\'язкою по місцевості')}
 ]
 let round=0,noticeTimer=0,greeted=false
 function showNotices(){
   for(const row of [...feed.querySelectorAll('.chatNotice')])row.remove()
   for(const item of notices){
-    if(round%item.every)continue
+    if(round%item.every!==(item.at??0))continue
     const row=document.createElement('div')
     row.className='chatSystem'
     row.append(item.prefix)
@@ -162,11 +166,12 @@ function toast(text:string){
 }
 let toastTimer=0
 
-function append(name:string,text:string){
+function append(name:string,text:string,reportId?:string){
   if(muted.has(name))return
   const mine=name===self
   const row=document.createElement('div'),sender=document.createElement('button'),body=document.createElement('bdi')
   row.dataset.sender=name
+  if(reportId)row.dataset.reportId=reportId
   live.push({room,name,text,row})
   if(mine)row.classList.add('mine')
   sender.type='button'
@@ -183,10 +188,10 @@ function append(name:string,text:string){
     flag.type='button'
     flag.className='report'
     flag.textContent='⚑'
-    flag.title=flag.ariaLabel=tr('Поскаржитися')
+    flag.title=flag.ariaLabel=reportId?tr('Надіслати повідомлення на перевірку'):tr('Поскаржитися')
     flag.onclick=()=>{
       if(socket?.readyState===WebSocket.OPEN){
-        socket.send(JSON.stringify({type:'report',name}))
+        try{socket.send(JSON.stringify({type:'report',name,reportId}))}catch{return toast(tr('Немає зв’язку'))}
         mute(name,tr(' · скаргу надіслано, повідомлення вимкнено'))
       }else toast(tr('Немає зв’язку'))
     }
@@ -302,7 +307,7 @@ function submit(text:string,retry=false){
     note.textContent=tr('До 140 символів без керівних знаків')
     return
   }
-  if(blockedChat(text)){
+  if(blockedMessage(text)){
     note.textContent=tr('Повідомлення заблоковано. Змініть текст і спробуйте ще раз.')
     return
   }
@@ -380,6 +385,15 @@ function receive(raw:string){
       if(p&&nick!==undefined&&p.nick!==nick){p.nick=nick;changed=true}
     }
     if(changed)renderPeople()
+  }else if(type==='chat-erase'){
+    const items:{name:string,text:string}[]=Array.isArray(event.items)?event.items:[]
+    const names:string[]=Array.isArray(event.names)?event.names:[]
+    const gone=(name:unknown,text:unknown)=>typeof name==='string'&&(names.includes(name)||items.some(i=>i?.name===name&&i?.text===text))
+    for(const l of [...live])if(event.reportId&&l.row.dataset.reportId===event.reportId||gone(l.name,l.text)){l.row.remove();live.splice(live.indexOf(l),1)}
+    for(const row of [...document.querySelectorAll<HTMLElement>('[data-sender]')]){
+      const body=row.querySelector('bdi')
+      if(body&&gone(row.dataset.sender,body.textContent))row.remove()
+    }
   }else if(type==='chat'||type==='reject'){
     const id=Number(event.id)
     if(waiting&&id===waiting&&(type==='reject'||event.name===self)){
@@ -388,11 +402,11 @@ function receive(raw:string){
       finish(type==='reject'?(event.reason==='moderation'?tr('Повідомлення заблоковано. Змініть текст і спробуйте ще раз.'):tr('Зачекайте й повторіть')):'')
     }
     if(type==='chat'&&typeof event.name==='string'&&typeof event.text==='string'){
-      if(blockedChat(event.text)||sharesContact(event.text))return
+      if(blockedMessage(event.text)||sharesContact(event.text))return
       const seen=seenChat.get(event.name)??0
       if(id>seen){
         seenChat.set(event.name,id)
-        append(event.name,event.text)
+        append(event.name,event.text,typeof event.reportId==='string'?event.reportId:undefined)
       }
     }
   }
@@ -404,11 +418,13 @@ function takeSeat(){
 }
 takeSeat()
 window.addEventListener('pagehide',()=>{
+  verification?.abort()
   if(resume)try{sessionStorage.setItem(seat,resume)}catch{/* Ignore. */}
 })
 
-function connect(){
-  if(!allowed)return
+let verification:AbortController|undefined
+function connect(ticket?:string){
+  if(!allowed||verification)return
   clearTimeout(retry)
   const base=address()
   if(!base){link='outdated';status();return}
@@ -418,6 +434,7 @@ function connect(){
   link=socket||attempt?'reconnecting':'connecting'
   status()
   let ws:WebSocket
+  if(ticket)url.searchParams.set('ticket',ticket)
   try{ws=new WebSocket(url)}catch{lost();return}
   socket=ws
   ws.onmessage=e=>{if(socket===ws&&typeof e.data==='string')receive(e.data)}
@@ -425,6 +442,16 @@ function connect(){
     if(socket!==ws)return
     socket=undefined
     if(pending)finish(tr('Доставку не підтверджено'),true)
+    if(e.code===4006&&!ticket){
+      const check=verification=new AbortController()
+      void verifyJoin(base,check.signal).then(pass=>{
+        verification=undefined
+        if(pass)connect(pass)
+        else{link='banned';status()}
+      })
+      return
+    }
+    if(e.code===4006){link='banned';status();return}
     if(e.code===4001){link='outdated';status();return}
     if(e.code===4005){link='banned';status();return}
     if(e.code===4002){link='full';status();schedule(30000);return}
@@ -470,47 +497,5 @@ async function words(){
 }
 await words()
 
-const back='/zp-chat'
-function loginUrl(provider?:string){
-  const q=new URLSearchParams({returnToUrl:back})
-  if(provider)q.set('idp',provider)
-  return '/api/auth/login?'+q
-}
-
-function gate(kind:'wait'|'guest'|'member'|'error'){
-  const signed=kind==='member'
-  app.innerHTML=`<section id="gate">
-    <b>${tr('Чат міста')}</b>
-    <p>${kind==='wait'?tr('Перевіряємо вхід…'):signed?tr('Цей обліковий запис не має доступу до чату.'):kind==='error'?tr('Не вдалося перевірити вхід.'):tr('Чат міста лише для адміністраторів.')}</p>
-    ${kind==='guest'||kind==='error'?`<div class="gateActions">
-      <a href="${loginUrl('google')}">${tr('Увійти через Google')}</a>
-      <a href="${loginUrl('facebook')}">${tr('Увійти через Facebook')}</a>
-      <form action="/api/auth/login" method="post">
-        <input type="hidden" name="returnToUrl" value="${back}">
-        <input name="email" type="email" autocomplete="username" required placeholder="${tr('Електронна пошта')}" aria-label="${tr('Електронна пошта')}">
-        <input name="password" type="password" autocomplete="current-password" required placeholder="${tr('Пароль')}" aria-label="${tr('Пароль')}">
-        <button type="submit">${tr('Увійти')}</button>
-      </form>
-    </div>`:''}
-    ${signed?`<a class="gateOut" href="/api/auth/logout?returnToUrl=${encodeURIComponent(back)}">${tr('Вийти з облікового запису')}</a>`:''}
-    <a class="gatePlay" href="/zp/">${tr('Грати')}</a>
-  </section>`
-}
-
-async function admit(){
-  gate('wait')
-  try{
-    const reply=await fetch('/api/zp/account/session',{credentials:'same-origin',cache:'no-store'})
-    if(!reply.ok)throw new Error('session')
-    const session=await reply.json() as {member?:string|null,role?:string}
-    if(session.member&&session.role==='admin'){
-      allowed=true
-      startChat()
-      return
-    }
-    gate(session.member?'member':'guest')
-  }catch{
-    gate('error')
-  }
-}
-void admit()
+void admitAdmin(app,{title:tr('Чат міста'),back:'/zp-chat',guest:tr('Чат міста лише для адміністраторів.'),
+  denied:tr('Цей обліковий запис не має доступу до чату.')},()=>{allowed=true;startChat()})

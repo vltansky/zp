@@ -39,6 +39,8 @@ import {paintLandings} from './parkWalks.ts'
 import {paintYardTrails} from './yardGames.ts'
 import {paintGroveWear} from './groveWear.ts'
 import {paintTrodden} from './troddenYards.ts'
+import {paintTownFronts} from './townFrontage.ts'
+import {paintTownWalks,paintTownWear} from './townWear.ts'
 import {paintDesirePaths} from './desirePaths.ts'
 import {avenueLayout} from './avenueLayout.ts'
 import {sandPaths} from './sandPaths.ts'
@@ -80,7 +82,7 @@ import type {Point,Road} from './types.ts'
 import {terrainStep} from './lawnField.ts'
 import * as T from 'three'
 import type {Cell} from './geography.ts'
-import {World,size,isDrive,isRail,random,key,inside} from './geography.ts'
+import {World,size,isDrive,isRail,kerbless,random,key,inside} from './geography.ts'
 const alleyBox=[Math.min(...farAlley.map(p=>p[0])),Math.min(...farAlley.map(p=>p[1])),
   Math.max(...farAlley.map(p=>p[0])),Math.max(...farAlley.map(p=>p[1]))]
 // Link the uphill door to the mapped transverse path. Share the
@@ -191,6 +193,7 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
   // Let the original paving win wherever a bench bay meets a square.
   paintLandings(g,w,cell)
   paintYardTrails(g,w,cell)
+  paintTownWear(g,w,cell)
   paintMetalYards15sv(g,x,z,size)
   paintGagarinSector10(g,x,z)
   // Preserve the northwest corner in both texture gutters at x=2432.
@@ -527,6 +530,8 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     line(r.w+.66+verge()*.46,'#510b00')
     g.setLineDash([]);g.lineDashOffset=0
   }
+  paintTownWalks(g,w,cell)
+  paintTownFronts(g,w,cell)
   paintShops(g,w,cell,lod)
   // Include adjacent owners so terrace paving crosses the texture gutter.
   const layout=avenueLayout(w)
@@ -605,7 +610,7 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
         pointPath(g,blockSidewalk(r,dir))
         line(2.19,'#460011');line(1.56,'#0a00a7')
       }
-    }else if(width>4&&r.type!=='service'&&asphaltProfile(r)!=='yard'&&!looseRoad(r)){
+    }else if(width>4&&!kerbless(r)&&asphaltProfile(r)!=='yard'&&!looseRoad(r)){
       line(width+.56,'#000077');line(width+.35,'#0000f8')
     }
   }
@@ -709,6 +714,11 @@ export function paint(w:World,cell:Cell,lod:number,c:HTMLCanvasElement|Offscreen
     if(looseRoad(r))line(r.w+.38,'#3e0000')
     else line(r.w+.08,'#007300')
     line(r.w,pavementInk(r))
+  }
+  // A lot kept open for sliding is one sheet. Cover the gravel fringe of the
+  // lanes that end inside it, or snow lies along it. See paintCircles in wear.ts.
+  for(const a of cell.areas)if(a.parking?.circles){
+    g.beginPath();pointPath(g,a.p,true);g.fillStyle='#00d01b';g.fill()
   }
   if(cell.i===1&&cell.j===-2){
     // The paved square runs across both branches of the service drive.

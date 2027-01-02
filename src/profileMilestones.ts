@@ -1,3 +1,4 @@
+import {equipTitle} from './rewardActions.ts'
 import {icon} from './controlIcons.ts'
 import {locale,tr} from './i18n.ts'
 import {discoveryIds,type AccountProgress} from './accountProgress.ts'
@@ -72,7 +73,7 @@ export function showMilestones(panel:HTMLElement,data:AccountProgress,status:(me
       button.onclick=()=>{
         const id=button.getAttribute('aria-pressed')==='true'?'':b.id
         try{
-          playerStore.setItem(titleKey,id)
+          equipTitle(id)
           show(id)
         }catch{status(tr('Не вдалося зберегти титул.'),true)}
       }

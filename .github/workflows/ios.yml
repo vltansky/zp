@@ -23,7 +23,13 @@ env:
   PROJECT: ios/Zaporizhzhia.xcodeproj
 
 jobs:
-  build:
+  simulator:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {device: iPhone 17 Pro Max, name: iphone}
+          - {device: iPad Pro 13, name: ipad}
     runs-on: macos-26
     timeout-minutes: 40
     steps:
@@ -31,10 +37,9 @@ jobs:
         with:
           sparse-checkout: ios
           persist-credentials: false
-      - run: xcodebuild -version
       - name: Build for the simulator
         run: xcodebuild -project "$PROJECT" -scheme Zaporizhzhia -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet build
-      - name: Open the game on an iPhone and an iPad
+      - name: Open the game
         run: |
           mkdir shots
           shot() {
@@ -47,27 +52,43 @@ jobs:
             # A place in the address skips the start screen, and ?qa stays out of the shared city.
             xcrun simctl launch --terminate-running-process "$id" com.vltansky.zp -ZPStartURL 'https://www.vltansky.com/zp/?qa&telemetry=automation#festival'
             sleep 90; xcrun simctl io "$id" screenshot "shots/$2-city.png"
+            xcrun simctl launch --terminate-running-process "$id" com.vltansky.zp -ZPStartURL 'https://www.vltansky.com/zp/?qa&telemetry=automation&graphics=low#festival'
+            sleep 90; xcrun simctl io "$id" screenshot "shots/$2-city-light.png"
+            # The same page in Safari tells a limit of the simulator from a fault of the app.
+            xcrun simctl openurl "$id" 'https://www.vltansky.com/zp/?qa&telemetry=automation#festival'
+            sleep 90; xcrun simctl io "$id" screenshot "shots/$2-safari.png"
             # The app must still be running, not only have started.
             xcrun simctl spawn "$id" launchctl list | grep com.vltansky.zp
             xcrun simctl shutdown "$id"
           }
-          shot 'iPhone 17 Pro Max' iphone
-          shot 'iPad Pro 13' ipad
+          shot '${{ matrix.device }}' ${{ matrix.name }}
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ios-${{ matrix.name }}
+          path: shots
+
+  build:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: ios
+          persist-credentials: false
+      - run: xcodebuild -version
       - name: Archive for real devices, unsigned
         run: |
           xcodebuild -project "$PROJECT" -scheme Zaporizhzhia -configuration Release -destination 'generic/platform=iOS' -archivePath build/Zaporizhzhia.xcarchive CODE_SIGNING_ALLOWED=NO -quiet archive
           ditto -c -k --keepParent build/Zaporizhzhia.xcarchive Zaporizhzhia-unsigned.xcarchive.zip
-      - if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ios
-          path: |
-            shots
-            Zaporizhzhia-unsigned.xcarchive.zip
+          path: Zaporizhzhia-unsigned.xcarchive.zip
 
   upload:
     if: github.event_name == 'workflow_dispatch' && inputs.upload && github.ref == 'refs/heads/main'
-    needs: build
+    needs: [simulator, build]
     runs-on: macos-26
     timeout-minutes: 40
     steps:

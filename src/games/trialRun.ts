@@ -1,16 +1,18 @@
-import {tr} from '../i18n.ts'
+import {Sectors} from '../sectors.ts'
+import {decimal,tr} from '../i18n.ts'
 import * as T from 'three'
 import {defaultModel} from '../handling.ts'
 import {seat} from './drive.ts'
 import {discard} from './kit.ts'
 import {arch,ghost,reflectors} from './raceRun.ts'
-import {time} from './race.ts'
+import {time as raceTime} from './race.ts'
 import {Lap,Records,grid,loop,sampleAt} from './timeTrial.ts'
 import type {Game,Mission,Run,Stage} from './types.ts'
 
 const records=new Records()
 export const trial:Mission={id:'myru-trial',kind:'race',level:0,title:tr('Коло на час'),place:tr('Квартал Миру'),who:'',intro:[],win:'',lose:'',pay:0}
-const difference=(n:number)=>(n<-.005?'−':'+')+Math.abs(n).toFixed(2)+tr(' с')
+const time=(seconds:number)=>decimal(raceTime(seconds))
+const difference=(n:number)=>(n<-.005?'−':'+')+decimal(Math.abs(n).toFixed(2))+tr(' с')
 
 function create(stage:Stage):Run{
   const {player:p,world}=stage,previous=p.model
@@ -22,7 +24,7 @@ function create(stage:Stage):Run{
   group.add(gate,finish,car,reflectors(world,loop))
   stage.scene.add(group)
   document.body.classList.add('racing','trial')
-  let lap:Lap,version=0,since=1
+  let lap:Lap,sectors:Sectors,version=0,since=1
   function target(){
     const g=lap.gate
     if(!g)return
@@ -35,6 +37,7 @@ function create(stage:Stage):Run{
   }
   function restart(){
     lap=new Lap()
+    sectors=new Sectors(trial.id)
     Object.assign(p,grid)
     p.board(defaultModel)
     p.y=world.ground(p.x,p.z,undefined,true)
@@ -47,13 +50,17 @@ function create(stage:Stage):Run{
   restart()
   return {
     captures:false,restart,
+    card:result=>({eyebrow:tr('Квартал Миру · 790 м'),title:!result?tr('Коло на час'):result.met[1]?tr('Новий рекорд!'):result.met[0]?tr('Фініш'):tr('Коло не зараховано')}),
     frame(dt){
       if(!p.drive||p.model!==defaultModel||p.poseVersion!==version)lap.invalid=tr('Зміна авто або позиції')
       if(p.impactDelay>0)lap.invalid=tr('Зіткнення')
       if(!lap.invalid&&(lap.elapsed||p.speed>0)){
         const before=lap.passed
         lap.step(dt,p,records.best)
-        if(lap.passed!==before)target()
+        if(lap.passed!==before){
+          target()
+          if(!lap.invalid&&lap.splits.length>sectors.count)stage.toast(sectors.split(lap.splits[sectors.count]))
+        }
       }else if(!lap.invalid&&p.speed<0)restart()
       if(lap.invalid||!lap.gate){
         const prior=records.best?.at(-1)?.t
@@ -62,7 +69,8 @@ function create(stage:Stage):Run{
         if(lap.invalid)rows.push([tr('Спроба не зарахована'),lap.invalid])
         else if(prior)rows.push([tr('Різниця'),difference(lap.elapsed-prior)])
         if(records.best)rows.push([records.saved?tr('Рекорд'):tr('Рекорд цієї сесії'),time(records.best.at(-1)!.t)])
-        return {met:[!lap.invalid,improved,false],rows}
+        const times=lap.invalid?undefined:sectors.finish(lap.elapsed)
+        return {met:[!lap.invalid,improved,false],rows,sectors:times?sectors.result(times):undefined}
       }
       const best=records.best
       if(best&&lap.elapsed>0&&lap.elapsed<best.at(-1)!.t){

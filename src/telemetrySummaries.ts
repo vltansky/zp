@@ -1,4 +1,4 @@
-import type {EventName} from './telemetryWire.ts'
+import type {DistrictCode,EventName} from './telemetryWire.ts'
 
 // Numbers that used to go out every thirty seconds. A visit keeps them in memory and
 // sends one summary when the page hides, and every five minutes of a long game: a
@@ -15,6 +15,9 @@ export function lagMeter(send:Send){
   let host:string|undefined,last=0,start:number|undefined
   let pongs=0,rtt=0,maxRtt=0,gaps=0,total=0,maxGap=0,late=0,expired=0
   let previous:number|undefined,stallEnd=-Infinity,stalls=0,maxDelay=0
+  // Players nearby who were far from where they were shown, and those of them
+  // who were placed there at once instead of being driven there.
+  let leaps=0,placed=0
   let stalled=0,maxStalled=0,network=0,maxNetwork=0
   // A socket event may run before an overdue timer. Observe both, and count
   // one blocked interval even when several replies were waiting behind it.
@@ -31,15 +34,17 @@ export function lagMeter(send:Send){
   }
   function flush(){
     const clean=pongs-stalled
-    if(pongs||gaps||stalls)send('zp_lag',{pongs,gaps,late,expired,
+    if(pongs||gaps||stalls||leaps)send('zp_lag',{pongs,gaps,late,expired,
       browser_stalls:stalls,stalled_pongs:stalled,network_pongs:clean,
       ...(stalls?{browser_stall_max_ms:Math.round(maxDelay)}:{}),
       ...(stalled?{stalled_rtt_max_ms:Math.round(maxStalled)}:{}),
       ...(clean?{network_rtt_avg_ms:Math.round(network/clean),network_rtt_max_ms:Math.round(maxNetwork)}:{}),
       ...(pongs?{rtt_avg_ms:Math.round(rtt/pongs),rtt_max_ms:Math.round(maxRtt)}:{}),
-      ...(gaps?{gap_avg_ms:Math.round(total/gaps),gap_max_ms:Math.round(maxGap)}:{})})
+      ...(gaps?{gap_avg_ms:Math.round(total/gaps),gap_max_ms:Math.round(maxGap)}:{}),
+      ...(leaps?{peer_leaps:leaps,peer_placed:placed}:{})})
     // A pending ping can span report windows, so its overlap history outlives them.
     stalls=maxDelay=stalled=maxStalled=network=maxNetwork=0
+    leaps=placed=0
     pongs=rtt=maxRtt=gaps=total=maxGap=late=expired=0
     start=undefined
   }
@@ -71,6 +76,7 @@ export function lagMeter(send:Send){
     expire(now:number){
       if(host!==undefined){gap(now);expired++;host=undefined;tick(now)}
     },
+    leap(now:boolean){leaps++;if(now)placed++},
     leave(){host=undefined},
     // The page hides or the connection changes: no gap or stall may span that.
     reset(){host=previous=undefined;stallEnd=-Infinity},
@@ -79,8 +85,9 @@ export function lagMeter(send:Send){
 }
 
 // Whether the processor or the graphics card holds the frames up: script time
-// of a frame in seconds, and how far the frame budget has already stepped down.
-type Effort={script:number;steps:readonly [number,number]}
+// and draw-call time of a frame in seconds, draw/triangle counts, and how far
+// the frame budget has already stepped down.
+type Effort={script:number;steps:readonly [number,number];render?:number;draws?:number;tris?:number;preset?:'low'|'medium'|'high'}
 
 export function meter(send:Send){
   let total=0,started=false,idle=Infinity,kept=0
@@ -89,17 +96,25 @@ export function meter(send:Send){
   let near:number|undefined,whole=0,others=0,city:'solo'|'shared'='solo'
   // One record is either solo or shared and has one picture quality, so losses divide
   // by the right play time and quality levels compare. Trips between them add up.
-  const fresh=(city:string,view?:string)=>({city,view,seconds:0,frames:0,slow:0,worst:0,script:0,near:0,whole:0,others:0,
+  const fresh=(city:string,view?:string,preset?:string)=>({city,view,preset,seconds:0,frames:0,slow:0,stutters:0,worst:0,script:0,
+    render:0,draws:0,tris:0,drawn:0,near:0,whole:0,others:0,
     walk:0,drive:0,ride:0,effort:undefined as Effort|undefined,vehicles:new Map<string,number>()})
   const parts=new Map<string,ReturnType<typeof fresh>>()
+  // Time by district leaves with the usage summary: zp_play has no free column.
+  // Crossing a border is slow next to a frame, so the district is looked up once a second.
+  let district:(()=>DistrictCode)|undefined,here:DistrictCode|undefined,looked=Infinity
+  const spent=new Map<DistrictCode,Record<Mode,number>>()
+  const four=(seconds:number)=>String(Math.min(9999,Math.round(seconds))).padStart(4,'0')
   function flush(){
     for(const p of parts.values()){
       const vehicle=[...p.vehicles].sort((a,b)=>b[1]-a[1])[0]?.[0]
       send('zp_play',{seconds:+p.seconds.toFixed(3),walk_m:+p.walk.toFixed(2),drive_m:+p.drive.toFixed(2),ride_m:+p.ride.toFixed(2),
         fps:Math.round(p.frames/p.seconds),slow_s:+p.slow.toFixed(3),worst_ms:Math.round(p.worst*1000),city:p.city,
         // The vehicle that took the most time; the rest of the trip shares its record.
-        ...vehicle&&{vehicle},...p.view&&{view:p.view},
+        ...vehicle&&{vehicle},...p.view&&{view:p.view},...p.preset&&{preset:p.preset},
+        ...p.stutters&&{stutter_n:p.stutters},
         ...p.effort&&{script_ms:+(1000*p.script/p.frames).toFixed(1),pixel_step:p.effort.steps[0],relief:p.effort.steps[1]},
+        ...p.drawn&&{render_ms:+(1000*p.render/p.drawn).toFixed(1),draws:Math.round(p.draws/p.drawn),tris_k:+(p.tris/p.drawn/1000).toFixed(1)},
         ...p.city==='shared'&&{near:+(p.near/p.seconds).toFixed(1),near_full:+(p.whole/p.seconds).toFixed(1),online:Math.round(p.others/p.seconds)}})
     }
     parts.clear()
@@ -108,6 +123,13 @@ export function meter(send:Send){
   return {
     flush,
     input(){idle=0},
+    district(at:typeof district){district=at},
+    districts(){
+      const list=[...spent].filter(([,t])=>t.walk+t.drive+t.ride>=.5)
+        .map(([code,t])=>code+':'+four(t.walk)+':'+four(t.drive)+':'+four(t.ride)).join(' ')
+      spent.clear()
+      return list&&' '+list+' '
+    },
     crowd(now?:number,online=0,full=0){
       city=now===undefined?'solo':'shared'
       near=now
@@ -125,9 +147,10 @@ export function meter(send:Send){
       if(idle>30)return
       if(!started){started=true;send('zp_started')}
       if(total<60&&(total+=dt)>=60)send('zp_active60')
-      const key=city+' '+(quality??'')
+      const preset=now?.preset
+      const key=city+' '+(quality??'')+' '+(preset??'')
       let p=parts.get(key)
-      if(!p)parts.set(key,p=fresh(city,quality))
+      if(!p)parts.set(key,p=fresh(city,quality,preset))
       p[mode]+=step
       p.seconds+=dt
       p.frames++
@@ -135,10 +158,25 @@ export function meter(send:Send){
       p.whole+=whole*dt
       p.others+=others*dt
       p.effort=now
-      if(now)p.script+=now.script
+      if(now){
+        p.script+=now.script
+        if(now.render!==undefined){
+          p.render+=now.render
+          p.draws+=now.draws??0
+          p.tris+=now.tris??0
+          p.drawn++
+        }
+      }
+      if(district){
+        if((looked+=dt)>=1){here=district();looked=0}
+        let t=spent.get(here!)
+        if(!t)spent.set(here!,t={walk:0,drive:0,ride:0})
+        t[mode]+=dt
+      }
       if(by)p.vehicles.set(by,(p.vehicles.get(by)??0)+dt)
       // An average hides stutter. Below 20 fps the car stops feeling connected to the wheel.
       if(dt>.05)p.slow+=dt
+      if(dt>=.25)p.stutters++
       if(dt>p.worst)p.worst=dt
       if((kept+=dt)>=summaryPeriod)flush()
     }
@@ -149,7 +187,7 @@ export function meter(send:Send){
 // count of taps. Both lists are space-padded, so SQL finds a whole entry with
 // LIKE '% weather:rain %'. Callers pass fixed names only. The pattern is a second guard:
 // sentences, addresses and Cyrillic text do not fit it. The cap bounds one page load.
-export function usageMeter(send:Send){
+export function usageMeter(send:Send,where:()=>string=()=>''){
   const seen=new Set<string>()
   let tried:string[]=[],shown:string[]=[]
   const list=(names:string[])=>names.length?' '+names.join(' ')+' ':''
@@ -162,8 +200,9 @@ export function usageMeter(send:Send){
     },
     shown(feature:string){shown.push(feature)},
     flush(){
-      if(!tried.length&&!shown.length)return
-      send('zp_use',{used:list(tried),shown:list(shown)})
+      const districts=where()
+      if(!tried.length&&!shown.length&&!districts)return
+      send('zp_use',{used:list(tried),shown:list(shown),...districts&&{districts}})
       tried=[];shown=[]
     }
   }

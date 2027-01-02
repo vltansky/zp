@@ -9,6 +9,10 @@ Browser-based 3D city recreations, open-world driving/cycling/walking demos, and
   - GitHub: https://github.com/ivo/roamhere
   - Description: Curated open directory of 270+ real-place eye-level browser 3D worlds (`WORLDS.md` / `worlds.json`) with play URLs, GitHub repos, licences, engines, and map data sources (`zp` is listed under Zaporizhzhia).
 
+- **VibeGamer**
+  - Project: https://vibegamer.io/
+  - Description: Catalogue of about 4,700 AI-built games with genre pages (`/games/open-world`, `/games/driving`); `zp` is listed as GTA Zaporizhzhia. Checked on 1 January 2027.
+
 ## Real-city recreations
 
 - **Slop New York** (`@mrdoob`)
@@ -120,6 +124,36 @@ Browser-based 3D city recreations, open-world driving/cycling/walking demos, and
   - Project: https://rhyflitzer.ch/
   - GitHub: https://github.com/freaxnx01/game-rhyflitzer
   - Description: Open-source (MIT) Three.js multiplayer arcade racer across Rhine border towns with missions and a historical mode.
+
+- **Crosstown (Manhattan)** (`@mattshumer`)
+  - Project: https://nyc.somethingbig.ai/
+  - GitHub: none found
+  - Description: Three.js Manhattan whose code files ship readable, with measurements in the comments: shader building on Windows, loading in a hidden tab, ordered downloads, GTFS buses, GPU crowd, chase camera that avoids buses. No licence found: techniques only.
+
+- **Okaden (Okayama)**
+  - Project: https://okayama-sim.pages.dev/
+  - GitHub: none found
+  - Description: Trams, buses and trains on real timetables. Reference for tram driving: early or late bar, stopping accuracy, comfort score, scored and free modes.
+
+- **Tashkent Drive**
+  - Project: https://tashkentdrive.com/en
+  - GitHub: none found
+  - Description: Real-city driving game with taxi, story and walking. Reference for driver temperaments and for how residents share finding their own home.
+
+- **Barcelona Open City**
+  - Project: https://barcelonaopencity.com/
+  - GitHub: none found
+  - Description: Full-scale Barcelona in Three.js + Rapier with landmark geometry built in workers and online matches.
+
+- **Kei Drive (Greater Tokyo)**
+  - Project: https://kei.enoki.xyz/
+  - GitHub: none found
+  - Description: PLATEAU and OSM city with traffic simulated on the server and shared by all players. Playing needs an account.
+
+- **Kudowa-Zdrój**
+  - Project: https://kudowa-zdroj.kotrys.dev/?lang=en
+  - GitHub: none found
+  - Description: Polish spa town and mountains with many short local activities in Three.js.
 
 ## Open-world city & environment sandboxes
 

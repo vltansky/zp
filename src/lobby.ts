@@ -1,4 +1,10 @@
-import {configurePlayerAccount,openPlayerAccount,prepareHostedSignIn,rememberProvider,wixSocialUrl} from './accountEntry.ts'
+import {manualMove,supported} from './siteBridge.ts'
+import {offerDesktop} from './desktopDownload.ts'
+import {exitButton} from './exitApp.ts'
+import {sample,tuningPreview} from './tuningPreview.ts'
+import {tuningPanel} from './tuningPanel.ts'
+import {lockedPaint,markPaint,previewPaint} from './paintPreview.ts'
+import {configurePlayerAccount,openPlayerAccount,prepareHostedSignIn,loginOffer,rememberProvider,wixSocialUrl} from './accountEntry.ts'
 import type {Tell} from './carStage.ts'
 import {players} from './playerCount.ts'
 import {garagePhotos} from './garagePhotos.ts'
@@ -8,6 +14,7 @@ import {askCities,shownCities,startCity,type Cities} from './cityList.ts'
 import {keptCity} from './citySeat.ts'
 import {cityNumber,configuredCity,endpoint} from './cityWire.ts'
 import {commitName,savedNick} from './playerProfile.ts'
+import {nickTerms,signInTerms} from './playerTerms.ts'
 import {activeSeconds} from './playRewards.ts'
 import {paintCount,colours,coloursKey,factory,readColours} from './palette.ts'
 import {accountsEnabled,chosenCarKey,hostedAccounts,playerStore,saveScope} from './playerSave.ts'
@@ -15,6 +22,7 @@ import {rides,type Ride} from './rides.ts'
 import {telemetry} from './telemetry.ts'
 import {season,switchSeason,type Season} from './season.ts'
 import {icon} from './controlIcons.ts'
+import {own as pass} from './roleBadge.ts'
 import {vipCar} from './carChoice.ts'
 import {poweredBy} from './poweredBy.ts'
 import {driveNote,locked,vipNote,watchVip} from './vipCars.ts'
@@ -22,6 +30,8 @@ import {savedSpawnChoice,saveSpawnChoice,type SpawnChoice} from './spawnChoice.t
 import {savedVisit,type Visit} from './lastVisit.ts'
 import type {Hit} from './addressSearch.ts'
 import type {Place,Point} from './types.ts'
+
+tuningPreview.load=()=>import('./carStage.ts')
 
 // The start lobby: pick a place, then a car and its colour, while the city loads
 // behind the pictures. Nothing here needs Three.js, so it answers at once. The
@@ -61,7 +71,7 @@ const places:readonly Panel[]=[
   {id:'dam',title:tr('ДніпроГЕС'),note:tr('Просто на греблі'),at:[[-1453,-1917.6],[-1488.9,-1969.2]]},
   {id:'island',title:tr('Хортиця'),note:tr('Біля Запорозької Січі'),at:[[-2619.5,-796],[-2621,-816]]},
   {id:'bridge',title:tr('Мости'),note:tr('З міста на Хортицю'),at:[[-1610,339.5],[-1748.7,428.6]]},
-  {id:'own',title:tr('Своє місце'),note:tr('Дім, адреса або точка на мапі')}
+  {id:'own',title:tr('Додому'),note:tr('Дім, адреса або точка на мапі')}
 ]
 // Roughly where each picture was taken, to show a familiar one for the last visit.
 const around:readonly (readonly [id:string,at:Point])[]=[['april',[63,-489]],['dam',[-1453,-1918]],['island',[-2620,-796]],['bridge',[-1610,340]]]
@@ -87,7 +97,7 @@ const kindGroups:readonly {title:string;kinds:readonly (number|Ride)[]}[]=[
 const quick:readonly (readonly [id:string,name:string])[]=[['festival',tr('Площа Фестивальна')],['damba',tr('Дамба')],['station',tr('Запоріжжя I')]]
 // The weather of the pause menu, under the same names. The first is how the season opens.
 const skies=(when:Season):readonly (readonly [id:string,pic:string,name:string])[]=>when==='winter'
-  ?[['Rain','snow',tr('Снігопад')],['Clear','sun',tr('Ясно')],['Overcast','cloud',tr('Хмарно')],['Mist','mist',tr('Туман')],['Storm','snow',tr('Хуртовина')]]
+  ?[['Clear','sun',tr('Ясно')],['Rain','snow',tr('Снігопад')],['Overcast','cloud',tr('Хмарно')],['Mist','mist',tr('Туман')],['Storm','snow',tr('Хуртовина')]]
   :[['Clear','sun',tr('Ясно')],['Overcast','cloud',tr('Хмарно')],['Rain','rain',tr('Дощ')],['Mist','mist',tr('Туман')],['Storm','storm',tr('Гроза')]]
 const weathers=skies(season)
 const startKey='zp-lobby-start',placeKey='zp-lobby-place',rideKey='zp-lobby-ride'
@@ -101,8 +111,9 @@ export function openLobby(tips:()=>void):Lobby{
   loading.append(root)
   let settle!:(p:Start)=>void,settleReady!:(p:Pick)=>void
   let wake=()=>{}
-  const settlePlace=(p:Start)=>{lobby.picked=p;telemetry?.lobby('place');settle(p)}
-  const lobby:Lobby={place:new Promise(r=>settle=r),likely:highlighted,wish:{},changed:()=>new Promise(r=>wake=r),ready:new Promise(r=>settleReady=r),leave,loaded:()=>{loading.dataset.ready='';telemetry?.lobby('ready')}}
+  const settlePlace=(p:Start)=>{lobby.picked=p;telemetry?.lobby('place');if(!placeSettled){placeSettled=true;settle(p)}}
+  let placeSettled=false
+  const lobby:Lobby={place:new Promise(r=>settle=r),likely:highlighted,wish:{},changed:()=>new Promise(r=>wake=r),ready:new Promise(r=>settleReady=r),leave,loaded:()=>{loading.dataset.ready='';telemetry?.lobby('ready');cityReady=true;if(!returning())touched=performance.now();consider()}}
   // An account may bring its home and last start a moment later.
   let choice:SpawnChoice|{kind:'home'}|{kind:'map'}|undefined,label='',asHome=false,home=savedHome()
   const kept=()=>{
@@ -144,14 +155,34 @@ export function openLobby(tips:()=>void):Lobby{
     b.type='button';b.onclick=click
     return b
   }
+  const placeEvents=new AbortController()
+  // Where the player is in the lobby, for the auto-enter and for the exit report.
+  let here:'place'|'sky'|'garage'|'wait'='place'
+  let cityReady=false,went:'go'|'auto'|undefined,stayed=false
+  // What the open step would start with. The garage knows its own car and nickname.
+  let garagePick:(()=>Pick|undefined)|undefined
+  let garageBegin:(auto:boolean)=>void=()=>{}
   function phase(name:'place'|'sky'|'garage'|'wait'){
+    if(name!=='place')placeEvents.abort()
     stopCounting()
+    here=name
+    if(name==='wait')stopAuto()
     root.replaceChildren()
     loading.dataset.lobby=name
   }
 
   function account(parent:Element){
     if(!accountsEnabled)return
+    if(hostedAccounts){
+      const vip=button(parent,'vip','♛ VIP',()=>openPlayerAccount('vip'))
+      const balance=element(vip,'span')
+      const refresh=()=>{
+        const minutes=Math.ceil(pass.remaining/60)
+        balance.textContent=minutes?(minutes>=60?Math.floor(minutes/60)+tr('год')+' ':'')+minutes%60+tr('хв'):''
+      }
+      refresh()
+      watchVip(refresh,placeEvents.signal)
+    }
     const name=()=>saveScope?savedNick()||tr('Обліковий запис'):tr('Увійти')
     const b=button(parent,'account',name(),()=>{
       if(saveScope||!hostedAccounts)openPlayerAccount('connect')
@@ -167,14 +198,17 @@ export function openLobby(tips:()=>void):Lobby{
     for(const [id,title] of [['google','Google'],['facebook','Facebook']] as const){
       const link=element(dialog,'a','plain',title)
       link.href=wixSocialUrl(id)
-      link.onclick=()=>{prepareHostedSignIn('connect');rememberProvider(id)}
+      link.onclick=()=>{prepareHostedSignIn('connect',id);rememberProvider(id)}
     }
+    element(dialog,'p','terms').innerHTML=signInTerms()
     button(dialog,'plain',tr('Інші способи входу'),()=>{dialog.close();openPlayerAccount('connect')})
+    if(supported())button(dialog,'plain',tr('Відновити прогрес з іншого сайту'),manualMove)
     button(dialog,'quiet',tr('Закрити'),()=>dialog.close())
     dialog.onkeydown=e=>e.stopPropagation()
     dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
     dialog.onclose=()=>dialog.remove()
     dialog.showModal()
+    loginOffer('lobby')
   }
   // Everybody online, and which server to join. Without a choice it is the first one with people and a free seat.
   // Later steps show the number only, as the server is settled by then.
@@ -264,7 +298,9 @@ export function openLobby(tips:()=>void):Lobby{
     element(foot,'p','',panels[open].title)
     const name=element(foot,'h2')
     const seasons=element(foot,'div','seasons'),list=element(foot,'div','weathers')
-    const next=button(foot,'go',tr('Далі'),garage)
+    const next=button(foot,'go',tr('Поїхали'),depart)
+    progress(next)
+    button(foot,'next',tr('Далі'),garage)
     seasons.role=list.role='group'
     seasons.ariaLabel=tr('Сезон')
     list.ariaLabel=tr('Погода')
@@ -312,14 +348,21 @@ export function openLobby(tips:()=>void):Lobby{
     const title=element(head,'div','title')
     element(title,'h1','',tr('Звідки почнемо?'))
     count(title,true)
+    const updates=element(title,'a','lobbyUpdates')
+    updates.href='https://t.me/zp_game_updates'
+    updates.target='_blank'
+    updates.rel='noopener'
+    updates.innerHTML=icon('send')+tr('Новини в Telegram')
     const tools=element(head,'div','tools')
     account(tools)
+    offerDesktop(tools,'lobby')
     const languages=element(tools,'div','languages')
     for(const [id,name,short] of [['uk',`Українська`,'UA'],['en','English','EN']] as const){
       const b=button(languages,'',name,()=>switchLanguage(id,()=>sessionStorage.setItem('zp-lobby','1')))
       b.dataset.short=short
       b.setAttribute('aria-pressed',String((id==='en')===english))
     }
+    exitButton(tools,'lobby')
     tools.insertAdjacentHTML('beforeend',poweredBy)
     const row=element(root,'div','places'+(last?' returning':''))
     const items=panels.map((p,i)=>{
@@ -330,7 +373,10 @@ export function openLobby(tips:()=>void):Lobby{
       const note=element(item,'p','',p.note)
       const starts=i===own?element(item,'div','starts'):undefined
       const actions=element(item,'div','actions')
-      const go=button(actions,'go',tr('Грати'),()=>choose(false))
+      // «Поїхали» starts at once with the saved car and weather; «Грати» goes on to choose them.
+      const go=button(actions,'go',tr('Поїхали'),()=>{if(choose(false))depart()})
+      progress(go)
+      button(actions,'next',tr('Грати'),()=>choose(false))
       button(actions,'plain',tr('Грати соло'),()=>choose(true))
       return {item,name,note,go,actions,starts}
     })
@@ -390,20 +436,21 @@ export function openLobby(tips:()=>void):Lobby{
     show(open,true)
     function choose(solo:boolean){
       // Nowhere picked yet: the button asks for the address instead.
-      if(open===own&&!choice){mine.starts!.querySelector('button')!.click();return}
+      if(open===own&&!choice){mine.starts!.querySelector('button')!.click();return false}
       const panel=panels[open]
       if(panel.id!=='last')read(()=>localStorage.setItem(placeKey,panel.id))
       read(()=>sessionStorage.setItem('zp-solo',solo?'1':'0'))
       if(!solo)settleServer()
-      if(panel.id==='last')return goOn()
+      if(panel.id==='last'){goOn();return false}
       if(open===own)keepOwn()
       const start=highlighted()
       settlePlace(start)
       sky(start)
+      return true
     }
   }
   // Everything is as it was, so the only thing left is to wait for the city.
-  function goOn(){
+  function goOn(auto=false){
     const {season:when,car,colour,ride,foot,weather,hour}=last!
     if(when!==season){
       read(()=>{
@@ -416,7 +463,8 @@ export function openLobby(tips:()=>void):Lobby{
     }
     wait()
     settlePlace({last})
-    telemetry?.lobby('go')
+    went=auto?'auto':'go'
+    if(!auto)telemetry?.lobby('go')
     settleReady({car:Math.max(0,cars.findIndex(c=>c[0]===car)),colour:colours.slice(0,paintCount(activeSeconds())).findIndex(c=>c.id===colour)+1,
       nick:savedNick(),ride:foot?undefined:ride,weather,hour})
   }
@@ -450,7 +498,8 @@ export function openLobby(tips:()=>void):Lobby{
     // Colours stay on the device. A new one knows only that of the last car, from the account.
     const mine=cars.findIndex(c=>c[0]===last?.car)
     if(mine>=0&&last?.colour&&read(()=>localStorage.getItem(coloursKey))===null)paints[factory[mine][0]]=last.colour
-    const unlocked=paintCount(activeSeconds())
+    const elapsed=activeSeconds(),unlocked=paintCount(elapsed)
+    let preview=0
     const colourOf=(i:number)=>colours.slice(0,unlocked).findIndex(c=>c.id===paints[factory[i][0]])+1
     const saved=cars.findIndex(([name])=>name===read(()=>playerStore.getItem(chosenCarKey)))
     // The last ones first. Somebody new gets our advice instead.
@@ -471,7 +520,7 @@ export function openLobby(tips:()=>void):Lobby{
     const canvas=element(stage,'canvas')
     const turn=element(stage,'p','hint',tr('Покрутіть'))
     canvas.addEventListener('pointerdown',()=>turn.remove(),{once:true})
-    let live:{show:(model:number|Ride,hex?:number)=>void;stop:()=>void}|undefined,left=false
+    let live:{show:(model:number|Ride,hex?:number,tuning?:number)=>void;stop:()=>void}|undefined,left=false
     const seen=(m:Tell)=>{
       if(m.type==='shown')stage.classList.toggle('live',m.model===(ride??car))
       else{
@@ -479,26 +528,54 @@ export function openLobby(tips:()=>void):Lobby{
         if(m.model===-1){live?.stop();live=undefined;turn.remove()}
       }
     }
-    void import('./carStage.ts').then(({carStage})=>{
+    void tuningPreview.load!().then(({carStage})=>{
       if(left)return
       live=carStage(canvas,seen)
-      if(live)live.show(ride??car,hex())
+      if(live)live.show(ride??car,hex(),draft)
       else turn.remove()
     }).catch(()=>turn.remove())
-    const hex=()=>ride?undefined:colours[colour-1]?.hex??(car>6?factory[car][1]:undefined)
+    const hex=()=>ride?undefined:colours[(preview||colour)-1]?.hex??(car>6?factory[car][1]:undefined)
 
     const card=element(root,'div','card')
     const name=element(card,'h2'),about=element(card,'p','about')
     const swatches=element(card,'div','paints')
     swatches.setAttribute('role','group');swatches.setAttribute('aria-label',tr('Колір авто'))
-    const paint=[tr('Заводський колір'),...colours.slice(0,unlocked).map(c=>c.name)].map((title,n)=>{
-      const b=button(swatches,n?'':'stock','',()=>{colour=n;draw()})
-      b.title=title;b.setAttribute('aria-label',title)
+    const paint=[tr('Заводський колір'),...colours.map(c=>c.name)].map((title,n)=>{
+      const b=button(swatches,n?'':'stock','',()=>{
+        // Keep the preview out of the start request, prewarm and saved paints.
+        preview=n>unlocked?n:0
+        if(preview)previewPaint(n)
+        else{
+          colour=n
+          if(colours[n-1]?.seconds)telemetry?.used('reward-equip',colours[n-1].id)
+        }
+        draw()
+      })
+      markPaint(b,n,elapsed,title)
       if(n)b.style.setProperty('--paint','#'+colours[n-1].hex.toString(16).padStart(6,'0'))
       return b
     })
+    const sketch=element(stage,'canvas','tuneSketch')
+    sketch.width=360;sketch.height=128
+    let draft=0
+    const tune=tuningPanel(code=>{
+      draft=code
+      const fallback=!ride&&!tune.root.hidden
+      stage.classList.toggle('tuneFallback',fallback)
+      if(fallback)sample(sketch,hex()??factory[car][1],code)
+      if(!ride)live?.show(car,hex(),code)
+    })
+    const change=button(card,'tuneTab',tr('Тюнінг'),()=>{
+      tune.root.hidden=!tune.root.hidden
+      swatches.hidden=!tune.root.hidden
+      change.textContent=tune.root.hidden?tr('Тюнінг'):tr('Фарба')
+      tune.refresh(car)
+    })
+    tune.root.hidden=true
+    card.append(tune.root)
     const nickLabel=element(card,'label','',tr('Нік у грі')),nick=element(nickLabel,'input')
     nick.maxLength=20;nick.placeholder=tr('Гість');nick.autocomplete='off';nick.value=savedNick()
+    nickTerms(nick)
     const strip=element(root,'div','strip')
     strip.setAttribute('role','group');strip.setAttribute('aria-label',tr('Авто'))
     const tabs=element(root,'div','kinds')
@@ -512,6 +589,7 @@ export function openLobby(tips:()=>void):Lobby{
     // One kind may stand in two groups, so the open group is kept apart from the choice.
     let group=0,thumbs:HTMLButtonElement[]=[]
     function take(kind:number|Ride,into=group){
+      preview=0
       if(typeof kind==='number'){ride=undefined;car=kind;colour=colourOf(kind)}
       else ride=kind
       if(into!==group){group=into;fill()}
@@ -529,23 +607,32 @@ export function openLobby(tips:()=>void):Lobby{
     }
     const shut=()=>!ride&&locked(car)
     // It stays in reach of the keyboard, so the reason on it can be read.
-    const go=button(root,'go',tr('Поїхали'),()=>{
-      if(shut())return
+    const go=button(root,'go',tr('Поїхали'),()=>begin(false))
+    // The car and nickname as they stand, or nothing while a locked VIP car is chosen.
+    garagePick=()=>shut()?undefined:{car,colour,ride,nick:commitName(nick).nick,weather:weather[0]}
+    const begin=garageBegin=(auto:boolean)=>{
+      if(shut()){
+        if(auto)return
+        if(hostedAccounts)openPlayerAccount('vip')
+        return
+      }
       const all={...paints}
       if(colour)all[factory[car][0]]=colours[colour-1].id
       else delete all[factory[car][0]]
       read(()=>localStorage.setItem(coloursKey,JSON.stringify(all)))
       read(()=>localStorage.setItem(rideKey,ride??''))
-      const pick={car,colour,ride,nick:commitName(nick).nick,weather:weather[0]}
+      if(!ride&&colours[colour-1]?.seconds)telemetry?.used('reward-start',colours[colour-1].id)
+      const pick=garagePick!()!
+      went=auto?'auto':'go'
       left=true
       clearTimeout(resting)
       meter.disconnect()
       watching.abort()
       live?.stop()
       wait()
-      telemetry?.lobby('go')
+      if(!auto)telemetry?.lobby('go')
       settleReady(pick)
-    })
+    }
     // The button fills up while the city loads, and can be pressed all the while.
     const load=element(go,'small'),percent=loading.querySelector('.loadTrack span')
     load.ariaHidden='true'
@@ -555,11 +642,13 @@ export function openLobby(tips:()=>void):Lobby{
     meter.observe(loading,{attributeFilter:['data-ready']})
     tell()
     const watching=new AbortController()
-    watchVip(lock,watching.signal)
+    watchVip(()=>{lock();if(!ride)tune.refresh(car)},watching.signal)
     function lock(){
-      go.ariaDisabled=String(shut())
-      go.firstChild!.textContent=shut()?vipNote():tr('Поїхали')
-      load.hidden=shut()
+      const blocked=shut()
+      go.ariaDisabled=String(blocked&&!hostedAccounts)
+      go.classList.toggle('unlock',blocked&&hostedAccounts)
+      go.firstChild!.textContent=blocked?(hostedAccounts?tr('Відкрити VIP'):vipNote()):tr('Поїхали')
+      load.hidden=blocked
     }
     // A car looked at for a moment is not worth a picture of the city.
     let resting:number|undefined
@@ -569,11 +658,17 @@ export function openLobby(tips:()=>void):Lobby{
       if(!ride&&!shut())resting=window.setTimeout(()=>{lobby.wish.car=car;lobby.wish.colour=colour;wake()},900)
       stage.classList.remove('live')
       const kind=ride??car,other=rides.find(r=>r.id===ride)
-      poster.src=ride?shot(ride):picture('cars/'+car+'-'+colour)
-      live?.show(kind,hex())
+      poster.src=ride?shot(ride):picture('cars/'+car+'-'+(preview||colour))
+      change.hidden=!!ride
+      if(ride){
+        stage.classList.remove('tuneFallback')
+        tune.root.hidden=true
+        change.textContent=tr('Тюнінг')
+        live?.show(kind,hex())
+      }else tune.refresh(car)
       name.textContent=other?.name??cars[car][1]
-      about.textContent=other?.note??driveNote(car)
-      swatches.hidden=!!ride
+      about.textContent=preview?lockedPaint(preview,elapsed):other?.note??driveNote(car)
+      swatches.hidden=!!ride||!tune.root.hidden
       kinds.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===group)))
       const at=kindsOf(group).indexOf(kind)
       thumbs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===at)))
@@ -603,6 +698,145 @@ export function openLobby(tips:()=>void):Lobby{
     draw()
     go.focus({preventScroll:true})
   }
+
+  // «Поїхали» on the place and weather steps: into the city with the car, colour and
+  // ride the garage would offer, and the weather chosen so far or the season's own.
+  function keptPick():Pick{
+    const paints=readColours(read(()=>localStorage.getItem(coloursKey)),read(()=>localStorage.getItem('zp-purse')))
+    const mine=cars.findIndex(c=>c[0]===last?.car)
+    if(mine>=0&&last?.colour&&read(()=>localStorage.getItem(coloursKey))===null)paints[factory[mine][0]]=last.colour
+    const unlocked=paintCount(activeSeconds())
+    const saved=cars.findIndex(([name])=>name===read(()=>playerStore.getItem(chosenCarKey)))
+    const recent=(last?.recent??[]).map(name=>rides.find(r=>r.id===name)?.id??cars.findIndex(c=>c[0]===name))
+      .filter(k=>k!==-1&&!(typeof k==='number'&&locked(k)))
+    const car=typeof recent[0]==='number'?recent[0]:saved<0||locked(saved)&&!saveScope?2:saved
+    const ride:Ride|undefined=recent.length?typeof recent[0]==='string'?recent[0]:undefined:rides.find(r=>r.id===read(()=>localStorage.getItem(rideKey)))?.id
+    return {car,colour:colours.slice(0,unlocked).findIndex(c=>c.id===paints[factory[car][0]])+1,ride,nick:savedNick(),weather:weather[0]}
+  }
+  function depart(auto=false){
+    if(went||here==='wait')return
+    if(here==='garage'){root.querySelector<HTMLButtonElement>(':scope>.go')?.click();return}
+    if(here==='place'){
+      // The last visit keeps everything as it was, season included.
+      if(panels[open].id==='last'){goOn(auto);return}
+      if(open===own&&!choice){
+        // Nothing to start at yet: ask for the address, unless nobody is choosing.
+        if(!auto)root.querySelector<HTMLButtonElement>('.open .starts .find')?.click()
+        return
+      }
+      const panel=panels[open]
+      read(()=>localStorage.setItem(placeKey,panel.id))
+      read(()=>sessionStorage.setItem('zp-solo','0'))
+      settleServer()
+      if(open===own)keepOwn()
+      settlePlace(highlighted())
+    }
+    const pick=keptPick()
+    went=auto?'auto':'go'
+    wait()
+    if(!auto)telemetry?.lobby('go')
+    settleReady(pick)
+  }
+  // The loading share on a «Поїхали» outside the garage, as on the garage button.
+  const meters:{tell:()=>void}[]=[]
+  function progress(go:HTMLButtonElement){
+    const load=element(go,'small'),percent=loading.querySelector('.loadTrack span')
+    load.ariaHidden='true'
+    const tell=()=>{load.textContent='ready' in loading.dataset?tr('Місто готове'):tr('Завантаження')+' '+(percent?.textContent??'')}
+    const meter=new MutationObserver(tell)
+    if(percent)meter.observe(percent,{childList:true,characterData:true,subtree:true})
+    meter.observe(loading,{attributeFilter:['data-ready']})
+    tell()
+    meters.push({tell})
+  }
+
+  // The city is ready before the player pressed: go in with the choices so far, as the
+  // city used to open by itself. Somebody busy choosing gets a short countdown with a
+  // way to stay instead, and «Залишитися» keeps the lobby for the rest of the visit.
+  // A first visit always sees the steps: its «Поїхали» lights up with «Місто готове»,
+  // and the lobby goes in by itself only after 30 seconds without any interaction.
+  const busyFor=5000,idleFor=30000,countFrom=3
+  // A saved visit, a previous game or a kept lobby choice means the player has been here.
+  // Read once, when the lobby opens: choosing a place writes zp-lobby-place during this visit.
+  const cameBack=!!(last||read(()=>localStorage.getItem('zp-played'))||read(()=>localStorage.getItem(placeKey))||
+    read(()=>localStorage.getItem(rideKey))||read(()=>playerStore.getItem(chosenCarKey)))
+  const returning=()=>cameBack||!!last
+  let touched=performance.now(),autoTimer=0,counting=0,note:HTMLElement|undefined,left=0,say:(n:number)=>void=()=>{}
+  const typing=()=>{
+    const a=document.activeElement
+    return a instanceof HTMLInputElement||a instanceof HTMLTextAreaElement||a instanceof HTMLSelectElement||!!root.querySelector('dialog[open]')||
+      !!document.querySelector('dialog[open]')||[...document.querySelectorAll<HTMLElement>('#lobby .servers')].some(l=>!l.hidden)
+  }
+  function stopAuto(){clearTimeout(autoTimer);clearInterval(counting);autoTimer=counting=0;note?.remove();note=undefined}
+  function consider(){
+    if(!cityReady||went||stayed||here==='wait'||!root.isConnected)return
+    if(!returning())root.classList.add('cityReady')
+    if(document.hidden)return
+    clearTimeout(autoTimer);autoTimer=0
+    const idle=performance.now()-touched
+    if(!returning()){
+      // Still choosing, or not idle long enough yet: look again once the idle time is up.
+      if(typing()||idle<idleFor){
+        if(note){note.remove();note=undefined;clearInterval(counting);counting=0}
+        autoTimer=window.setTimeout(consider,typing()?1000:idleFor-idle+50)
+        return
+      }
+      if(!note)showCount()
+      return
+    }
+    if(typing()||idle<busyFor){if(!note)showCount()}
+    else if(!note)autoEnter()
+  }
+  function autoEnter(){
+    stopAuto()
+    if(went||stayed||here==='wait')return
+    if(here==='garage'){
+      const pick=garagePick?.()
+      if(!pick)return
+      garageBegin(true)
+      return
+    }
+    depart(true)
+  }
+  function showCount(){
+    left=countFrom
+    note=element(root,'div','autoEnter')
+    note.setAttribute('role','status')
+    const text=element(note,'span')
+    const stay=button(note,'stay',tr('Залишитися'),()=>{stayed=true;stopAuto()})
+    const draw=()=>{text.textContent=tr('Заходимо через')+' '+left+'…'}
+    say=draw
+    draw()
+    counting=window.setInterval(()=>{
+      if(document.hidden)return
+      // Still typing or choosing in a dialog: hold the count.
+      if(typing()){left=countFrom;draw();return}
+      left--
+      if(left>0)return draw()
+      autoEnter()
+    },1000)
+    void stay
+  }
+  const touch=(e:Event)=>{
+    // Returning players keep the former rule: only presses, keys and input count.
+    if(returning()&&!['pointerdown','keydown','input','focusin'].includes(e.type))return
+    touched=performance.now()
+    if(!returning()){
+      // A first visit that does anything starts its idle time again, countdown included.
+      // Keep «Залишитися» until its click, or pressing it would never keep the lobby.
+      const onStay=e.target instanceof Element&&!!e.target.closest('#lobby .autoEnter .stay')
+      if(note&&!onStay){note.remove();note=undefined;clearInterval(counting);counting=0}
+      if(cityReady&&!note)consider()
+      return
+    }
+    // Busy again during the count: back to the full count, keeping the same note and its button.
+    if(note&&!typing()){left=countFrom;say(left)}
+    if(cityReady&&!note)consider()
+  }
+  for(const type of ['pointerdown','pointermove','keydown','input','wheel','touchmove'])window.addEventListener(type,touch,{capture:true,passive:true})
+  root.addEventListener('focusin',e=>{if(e.target instanceof HTMLInputElement)touch(e)},true)
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)consider()})
+  telemetry?.lobbyExit(()=>({lobby_step:here,lobby_go:went==='go'?'1':'0',lobby_ready:cityReady?'1':'0',lobby_auto:went==='auto'?'1':'0',lobby_who:returning()?'back':'new'}))
 
   // The usual loading screen comes back, over the chosen place.
   const overAvenue=()=>panels[open].id==='april'||open===own&&choice?.kind==='map'

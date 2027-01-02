@@ -1,4 +1,5 @@
-import {prepareHostedSignIn,rememberProvider,wixSocialUrl} from './accountEntry.ts'
+import {signInTerms} from './playerTerms.ts'
+import {prepareHostedSignIn,loginOffer,rememberProvider,wixSocialUrl} from './accountEntry.ts'
 import {icon} from './controlIcons.ts'
 import {garagePhotos} from './garagePhotos.ts'
 import {tr} from './i18n.ts'
@@ -82,6 +83,7 @@ export function arrivalSetup(models:string[],profile:ArrivalSetupProfile,done:()
                 <a data-social-login="google" href="${wixSocialUrl('google').replaceAll('&','&amp;')}">Google</a>
                 <a data-social-login="facebook" href="${wixSocialUrl('facebook').replaceAll('&','&amp;')}">Facebook</a>
               </div>
+              <small class="nickTerms">${signInTerms()}</small>
               <button type="button" class="accountOther" data-login-progress>${tr('Інші способи входу')}</button>
             </div>`
           :`<div class="accountRow"><button type="button" data-login-progress>${tr('Увійти, щоб зберегти прогрес')}</button></div>`
@@ -128,10 +130,11 @@ export function arrivalSetup(models:string[],profile:ArrivalSetupProfile,done:()
       }
     }
 
+    if(dialog.querySelector('[data-social-login]'))loginOffer('arrival')
     for(const link of dialog.querySelectorAll<HTMLAnchorElement>('[data-social-login]')){
       link.onclick=()=>{
         commitNick()
-        prepareHostedSignIn('connect')
+        prepareHostedSignIn('connect',link.dataset.socialLogin??'')
         rememberProvider(link.dataset.socialLogin)
       }
     }

@@ -7,7 +7,7 @@ assert.ok(folder)
 await mkdir(folder,{recursive:true})
 const report=[]
 await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{file:source,viewport:{width:1120,height:680},frames:4})
+  const {page,errors}=await openGame(browser,{noRaster:'runner',file:source,viewport:{width:1120,height:680},frames:4})
   for(const [name,id,column] of [['baida',9298377,false],['library',60905925,false],
     ['mahar',127596501,false],['column',127596501,true]]){
     const pose=await page.evaluate(({id,column})=>{

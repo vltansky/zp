@@ -4,6 +4,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import type {Riders} from './seated.ts'
 import type {Pool,Stage} from './busFleet.ts'
+import {device} from './deviceProfile.ts'
 import {lodPools} from './vehicleLod.ts'
 
 const driverCoat=new T.Color(0x647480)
@@ -73,7 +74,7 @@ export function cabin(pool:Pool,stage:Stage,riders:Riders){
       local.makeScale(a,a,a).setPosition(x,h,z).premultiply(pose)
       const neighbour=(k>>>23)%3
       const model=neighbour===0?occupants.forward:neighbour===1?occupants.left:occupants.right
-      stage(model[tier],local,trim[((k>>>12)+i*3)%trim.length])
+      stage(model[device.mobile&&tier===1?2:tier],local,trim[((k>>>12)+i*3)%trim.length])
     }
     if(tram){
       place(5.36,-.5,0,!passenger)

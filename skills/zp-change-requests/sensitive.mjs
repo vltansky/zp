@@ -6,7 +6,10 @@ export const wartimeStems=['ппо(?!\\p{L})','пво(?!\\p{L})','всу(?!\\p{L
   'подстанц','підстанц','трансформатор','электростанц','електростанц','тэц(?!\\p{L})','тец(?!\\p{L})','заэс','заес','нефтебаз','нафтобаз','водозаб',
   'air defen[cs]e','military','missile','drone','shelling','air ?strike','shelter','checkpoint','substation','power (?:plant|station)']
 // Years after the game's own go here only: every issue body carries the date it was sent.
-const pattern=new RegExp(`(?<![\\p{L}\\p{N}])(?:${[...wartimeStems,'202[2-9](?!\\d)'].join('|')})`,'iu')
+const starting=words=>new RegExp(`(?<![\\p{L}\\p{N}])(?:${words.join('|')})`,'iu')
+const pattern=starting([...wartimeStems,'202[2-9](?!\\d)']),wartimePattern=starting(wartimeStems)
 // Hidden characters and look-alike forms must not carry a word past the check.
 const plain=text=>String(text??'').normalize('NFKC').replace(/[\p{Cf}\u034f]/gu,'')
 export const sensitive=text=>pattern.test(plain(text))
+/** For the work log of a player's ChatGPT: it names the years of its sources and the shelters of tram stops. */
+export const wartime=text=>wartimePattern.test(plain(text).replace(/(?:tram|bus|stop)[ _-]?shelters?/gi,''))

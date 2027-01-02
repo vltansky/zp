@@ -1,6 +1,7 @@
 import {placeName,tr} from './i18n.ts'
 import {AddressIndex,formatDistance,type AddressData,type Category,type Hit} from './addressSearch.ts'
 import {arrivalSpot,clear,type Spot} from './arrivalSpot.ts'
+export {matchTravel as travelToMatch} from './matchday/travel.ts'
 import {outsideStreets,type OutsideRow} from './outsideStreets.ts'
 import {icon} from './controlIcons.ts'
 import type {Player} from './motion.ts'

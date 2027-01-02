@@ -53,6 +53,34 @@ test('play time carries the players nearby, and solo time adds up in a separate 
   assert.deepEqual([records[2].near,records[2].online],[0,0])
 })
 
+test('active seconds split by district and way of moving leave with the usage summary',()=>{
+  const records:any[]=[]
+  let at:'voz'|'dni'|'out'='voz',looks=0
+  const m=meter(()=>{}),usage=usageMeter((event,data)=>records.push({event,...data}),m.districts)
+  m.district(()=>{looks++;return at})
+  m.input()
+  for(let i=0;i<40;i++)m.frame(.25,true,.5,'walk')
+  assert.equal(looks,10)
+  m.frame(.25,false,5,'drive')
+  at='dni'
+  // A change of picture quality and the five-minute play record do not split the time.
+  for(let i=0;i<80;i++)m.frame(.25,true,5,'drive','car',i<40?'high':'low')
+  m.flush()
+  at='out'
+  m.frame(.25,true,.5,'ride')
+  usage.flush()
+  // The lookup may lag by up to a second, and a stay shorter than half a second is dropped.
+  assert.equal(records.length,1)
+  assert.equal(records[0].event,'zp_use')
+  assert.match(records[0].districts,/^ voz:0010:000[01]:0000 dni:0000:00(19|20):0000 $/)
+  // Nothing is sent twice, and without a city there is no field.
+  usage.flush()
+  assert.equal(records.length,1)
+  const plain=usageMeter((event,data)=>records.push({event,...data}))
+  plain.used('open','map');plain.flush()
+  assert.deepEqual(records[1],{event:'zp_use',used:' open:map ',shown:''})
+})
+
 test('input starts a stationary session, background flushes once and a long ride checkpoints every five minutes',()=>{
   const events:string[]=[]
   const m=meter((event,data)=>events.push(event+':'+(data?.ride_m??0)))
@@ -82,6 +110,14 @@ test('time splits by picture quality under the longest vehicle, and stutter show
   for(const script of [.03,.02])m.frame(.05,true,1,'drive','VAZ-2101','reduced',{script,steps:[1,2]})
   m.flush()
   assert.deepEqual([records[0].script_ms,records[0].pixel_step,records[0].relief],[25,1,2])
+  // Render split, draw/triangle averages, preset and 250 ms+ stutter counts stay separate per preset.
+  records.length=0
+  m.frame(.3,true,1,'drive','VAZ-2101','reduced',{script:.04,steps:[2,2],render:.018,draws:280,tris:620000,preset:'low'})
+  m.frame(.02,true,1,'drive','VAZ-2101','reduced',{script:.02,steps:[2,2],render:.012,draws:320,tris:580000,preset:'low'})
+  m.frame(.26,true,1,'drive','VAZ-2101','reduced',{script:.05,steps:[2,2],render:.025,draws:410,tris:810000,preset:'medium'})
+  m.flush()
+  assert.deepEqual(records.map(r=>[r.preset,r.render_ms,r.draws,r.tris_k,r.stutter_n]),
+    [['low',15,300,600,1],['medium',25,410,810,1]])
 })
 
 test('an abandoned load reports its last milestone once, and a finished load never does',()=>{
@@ -96,6 +132,17 @@ test('an abandoned load reports its last milestone once, and a finished load nev
   loaded.ready()
   loaded.leave(9000)
   assert.deepEqual(events,[{event:'zp_leave',stage:'city',percent:40,starter:0,graphics:'normal',retry:0,files_ms:8000,hidden_ms:0,waited_ms:8000}])
+})
+
+test('a reload for another season or language is no abandoned load',()=>{
+  const events:any[]=[]
+  const load=loadingMeter((event,data)=>events.push({event,...data}))
+  load.at('city',40,0,1000)
+  load.navigating()
+  load.leave(5000)
+  assert.deepEqual(events,[])
+  const source=readFileSync('src/season.ts','utf8')+readFileSync('src/i18n.ts','utf8')
+  assert.equal(source.match(/telemetry\?\.navigating\(\)\n\s*(const url|url\.hash)/g)?.length,4,'each switch says so right before it leaves')
 })
 
 test('a load says how long each step was on screen and keeps background time apart',()=>{
@@ -170,6 +217,8 @@ test('browser events omit private values and respect storage, privacy and offlin
     if(leaving)for(let i=0;i<2;i++)window.dispatchEvent(new Event('pagehide'))
     return events
   }
+  assert.equal(visit('https://mistoua.com','',{},'/').length,2)
+  assert.deepEqual(visit('https://mistoua.com.evil.test','',{},'/'),[])
   const site='https://vltansky.com'
   assert.deepEqual(visit('null'),[])
   assert.deepEqual(visit('http://localhost'),[])
@@ -270,7 +319,7 @@ test('a check that passes for a person is still labelled as automation on the li
     runInNewContext(source,context)
     return {href:location.href,webdriver:navigator.webdriver,sent:events.map(body=>JSON.parse(body).properties)}
   }
-  for(const url of ['https://vltansky.com/zp/','https://www.vltansky.com/zp/index.html?touch=1#damba']){
+  for(const url of ['https://mistoua.com/?touch=1#damba','https://vltansky.com/zp/','https://www.vltansky.com/zp/index.html?touch=1#damba']){
     const {href,webdriver,sent}=visit(url)
     assert.equal(webdriver,false,'the game still sees a person')
     assert.deepEqual(sent.map(p=>[p.automation,p.probe]),[['yes','yes']],url)
@@ -478,7 +527,7 @@ test('chat exposure observes the corner button players see, and the phone menu e
       return elements.get(id)
     }
     const create=runInNewContext(source+'\ncityChat',{document:Object.assign(new EventTarget(),{createElement:blank,getElementById:item}),
-      window:new EventTarget(),tr:(text:string)=>text,icon:()=>"",tagPicker:()=>({}),telemetry:{expose:(target:Element)=>observed.push(target.id)}})
+      window:new EventTarget(),contributing:'',tr:(text:string)=>text,icon:()=>"",tagPicker:()=>({}),telemetry:{expose:(target:Element)=>observed.push(target.id)}})
     create({touch},()=>{},()=>{})
     assert.deepEqual(observed,touch?['chatMenu','barChat']:['barChat'])
   }
@@ -727,6 +776,7 @@ test('the Android app is told apart, its first start counts once and downloads n
   assert.deepEqual(open('',store(),store(),'',undefined,true),[['zp_open','standalone']])
   assert.equal(open(app,store(),store(),'',undefined,true)[0][1],'android')
   assert.deepEqual(open('',store(),store(),'',undefined,true,1,'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile/15E148 ZaporizhzhiaApp/1.0.0'),[['zp_open','ios']])
+  assert.deepEqual(open('',store(),store(),'',undefined,false,1,'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/156.0.0.0 Safari/537.36 ZaporizhzhiaDesktop/1.0.0'),[['zp_open','desktop']])
   // Chrome on the same phone, and other apps that open the link.
   for(const other of ['','https://t.me/','android-app://org.telegram.messenger/','android-app://com.vltansky.zpfake/'])
     assert.deepEqual(open(other,store()),[['zp_open','none']],other)

@@ -5,8 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "desktop:release": "node tools/desktopRelease.mjs",
     "change": "node changelog.mjs",
-    "build:chat": "esbuild src/chatPage.ts --bundle --minify --format=esm --target=es2022 --splitting --outdir=chat-dist --entry-names=chat && cp chat-page/index.html chat-page/chat.css chat-dist/",
+    "build:chat": "esbuild src/chatPage.ts --bundle --minify --format=esm --target=es2022 --splitting --outdir=chat-dist --entry-names=chat && cp chat-page/index.html chat-page/chat.css chat-page/gate.css chat-dist/",
+    "build:kpi": "rm -rf kpi-dist && esbuild src/kpiPage.ts --bundle --minify --format=esm --target=es2022 --splitting --outdir=kpi-dist --entry-names=kpi && cp kpi-page/index.html kpi-page/kpi.css chat-page/gate.css kpi-dist/",
     "build": "node qa/schedule.mjs build build.mjs",
     "reel": "node skills/zp-reel/reel.mjs",
     "standalone": "node qa/schedule.mjs standalone build.mjs",
@@ -49,17 +51,20 @@
     "qa:live": "node qa/live.mjs",
     "qa:status": "node qa/schedule.mjs status",
     "land": "node qa/land.mjs",
-    "worktrees": "node qa/worktrees.mjs"
+    "worktrees": "node qa/worktrees.mjs",
+    "place": "node qa/place.mjs"
   },
   "dependencies": {
     "@wix/sdk": "1.21.20",
+    "fflate": "0.8.4",
+    "ipaddr.js": "2.5.0",
     "three": "0.187.0",
-    "uqr": "^0.1.3",
-    "fflate": "0.8.4"
+    "uqr": "^0.1.3"
   },
   "devDependencies": {
     "@dgreenheck/ez-tree": "1.1.0",
     "@types/three": "0.187.0",
+    "draco3dgltf": "1.5.7",
     "esbuild": "0.28.2",
     "knip": "6.50.0",
     "playwright": "1.65.2",

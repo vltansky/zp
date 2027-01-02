@@ -236,3 +236,41 @@ body>#loading #lobby .poweredBy{left:var(--edge);right:auto;padding:10px 12px 20
 @media(orientation:landscape){#lobby .returning section:not(.open){padding-inline:clamp(9px,1.1vw,18px)}#lobby .returning section:not(.open) .name{font-size:clamp(13.5px,1.55vw,24px)}}
 #lobby .returning section.open:first-child .name{font-size:clamp(34px,4.4vw,64px)}
 @media(orientation:portrait){#lobby .returning section.open{flex-grow:4.8}#lobby .returning section.open:last-child{flex-grow:7.4}}
+#lobby .vip{display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--accent);color:#22170b;font:800 15px/1 system-ui;white-space:nowrap}
+#lobby .vip:hover{background:#ffd06e}
+#lobby .vip span:not(:empty){margin-left:9px;padding-left:9px;border-left:1px solid #22170b55;font:650 14px/1.2 system-ui;font-variant-numeric:tabular-nums}
+[data-lobby=garage] #lobby>.go.unlock{background:var(--accent)}
+@media(orientation:landscape) and (max-width:850px){
+#lobby .tools:has(.vip) .languages [aria-pressed=true]{display:none}
+#lobby .tools:has(.vip) .account{max-width:120px}
+}
+@media(max-width:620px){
+#lobby h1{white-space:normal}
+#lobby .languages [aria-pressed=true]{display:none}
+#lobby .languages button{font-size:0;padding:0 11px}
+#lobby .languages button::before{content:attr(data-short);font-size:13px}
+#lobby .tools:has(.vip){display:grid;grid-template-columns:minmax(0,1fr) auto;width:min(46vw,182px)}
+#lobby .vip{grid-row:2;grid-column:1/-1;padding:0 6px}
+#lobby .account{display:block;min-width:0;padding:0 6px}
+}
+
+/* «Поїхали» on the place and weather steps starts at once; «Грати» and «Далі» go on choosing. */
+#lobby .actions .go,#lobby .skyFoot .go{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+#lobby .go small{color:#22170b;font:600 12px/1 system-ui;font-variant-numeric:tabular-nums;opacity:.8}
+#lobby .next{min-height:52px;padding:0 20px;border:1px solid #ffffff59;border-radius:12px;background:#10131899;color:#fff;font:700 16px/1 system-ui;text-shadow:none;white-space:nowrap}
+#lobby .skyFoot .next{height:64px}
+@media(orientation:landscape){#lobby .skyFoot{grid-template-columns:auto 1fr auto auto}}
+@media(orientation:portrait){#lobby .skyFoot{grid-template-columns:1fr 1fr}#lobby .skyFoot>:is(.seasons,.weathers){grid-column:1/-1}#lobby .skyFoot .next{height:58px}}
+/* The city is ready while the player is still choosing: a short count, with a way to stay. */
+#lobby .autoEnter{position:absolute;z-index:3;left:50%;top:max(14px,env(safe-area-inset-top) + 8px);transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 8px 8px 18px;border-radius:14px;background:#101318e6;color:#fff;font:700 17px/1.2 system-ui;box-shadow:0 10px 30px #0007;white-space:nowrap}
+#lobby .autoEnter .stay{min-height:40px;padding:0 14px;border:1px solid #ffffff59;border-radius:10px;background:#ffffff14;color:#fff;font:700 15px/1 system-ui;text-shadow:none}
+@media(orientation:portrait){
+#lobby .open .actions{flex-wrap:wrap;height:auto}
+#lobby .skyFoot .next{height:52px}
+#lobby .autoEnter{top:max(64px,env(safe-area-inset-top) + 56px);font-size:16px}
+}
+/* A first visit keeps its steps: once the city is ready, «Поїхали» lights up. */
+#lobby.cityReady .go:not([aria-disabled=true]){box-shadow:0 0 0 3px #fff,0 0 26px 6px #ffc857cc;animation:lobbyReady 1.6s ease-in-out infinite}
+#lobby.cityReady .go small{opacity:1;font-weight:800}
+@keyframes lobbyReady{50%{box-shadow:0 0 0 3px #fff,0 0 10px 2px #ffc85766}}
+@media(prefers-reduced-motion:reduce){#lobby.cityReady .go{animation:none}}

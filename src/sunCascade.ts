@@ -102,16 +102,20 @@ function triangles(mesh:T.Mesh){
 const callWeight=1500
 function markFarCasters(scene:T.Object3D,texel:number){
   const load=sliceMasks.map(()=>0)
+  let hasEmpty=false
   scene.traverse(o=>{
     if(!(o instanceof T.Mesh)||!o.castShadow)return
     o.layers.mask&=~allSlices
-    if(casterDiameter(o)<texel){o.layers.disable(farLayer);return}
+    const d=casterDiameter(o)
+    if(d===0)hasEmpty=true
+    if(d<texel){o.layers.disable(farLayer);return}
     o.layers.enable(farLayer)
     if(o.layers.isEnabled(shadowLayer))return
     const next=load.indexOf(Math.min(...load))
     load[next]+=callWeight+triangles(o)
     o.layers.mask|=sliceMasks[next]
   })
+  return hasEmpty
 }
 
 // The overhead map looks at whole neighbourhoods. While reach is set, the
@@ -137,13 +141,21 @@ const smoothTaps=`vec2 at = shadowCoord.xy * shadowMapSize + 0.5;
           low.y * ( low.x * texture( shadowMap, vec3( tap.xy, shadowCoord.z ) ) + high.x * texture( shadowMap, vec3( tap.zy, shadowCoord.z ) ) ) +
           high.y * ( low.x * texture( shadowMap, vec3( tap.xw, shadowCoord.z ) ) + high.x * texture( shadowMap, vec3( tap.zw, shadowCoord.z ) ) )
         ) * 0.0625;`
-function smoothShadows(){
+// On mobile GPUs (iOS/Mali/Adreno), 2 opposing rotated hardware-PCF taps keep
+// smooth bilinear shadow edges with zero noise while halving shadow texture fetches.
+const mobileTaps=`vec2 o = vec2( 0.749, 0.36 ) * texelSize;
+        shadow = (
+          texture( shadowMap, vec3( shadowCoord.xy + o, shadowCoord.z ) ) +
+          texture( shadowMap, vec3( shadowCoord.xy - o, shadowCoord.z ) )
+        ) * 0.5;`
+export const shadowTaps=(mobile:boolean)=>mobile?mobileTaps:smoothTaps
+function smoothShadows(mobile:boolean){
   const chunk=T.ShaderChunk.shadowmap_pars_fragment
-  T.ShaderChunk.shadowmap_pars_fragment=chunk.replace(noisyTaps,smoothTaps)
+  T.ShaderChunk.shadowmap_pars_fragment=chunk.replace(noisyTaps,shadowTaps(mobile))
 }
 
 export function sunCascade(scene:T.Scene,mobile=device.mobile){
-  smoothShadows()
+  smoothShadows(mobile)
   const chunk=T.ShaderChunk.lights_fragment_begin
   const supported=chunk.includes(anchor)
   if(supported&&!chunk.includes(blend)){
@@ -167,7 +179,7 @@ export function sunCascade(scene:T.Scene,mobile=device.mobile){
   Object.assign(shadow.camera,{left:-192,right:192,bottom:-192,top:192,near:5,far:480})
   shadow.camera.updateProjectionMatrix()
   const state:FarShadow={light:far,gradual:false,building:false,streamRevision:-1,depthType:T.UnsignedShortType,slices}
-  let revision=-1,reach=192,refreshed=0,asked=2048
+  let revision=-1,reach=192,refreshed=0,asked=2048,markedRevision=-1,markedTexel=-1
   // Bias grows with the texel, or wide maps would stripe every flat roof.
   const fit=()=>{
     const texel=2*reach/shadow.mapSize.x
@@ -198,6 +210,7 @@ export function sunCascade(scene:T.Scene,mobile=device.mobile){
       far.color.copy(sun.color)
       far.intensity=sun.intensity
       if(same)return
+      markedRevision=-1
       state.gradual=state.building=false
       shadow.needsUpdate=far.visible&&(far.intensity>0||!shadow.map)
       if(!far.visible&&shadow.map){
@@ -245,7 +258,15 @@ export function sunCascade(scene:T.Scene,mobile=device.mobile){
       target.set(x,y,z)
       far.position.copy(target).addScaledVector(dir,reach*1.25)
       // Pages streamed since the last refresh join or leave the layer here.
-      if(shadow.needsUpdate)markFarCasters(scene,2*reach/shadow.mapSize.x)
+      // Skip full scene traversal when geometry and texel size are unchanged.
+      if(shadow.needsUpdate){
+        const texel=2*reach/shadow.mapSize.x
+        if(!shadow.map||streamRevision!==markedRevision||texel!==markedTexel){
+          const hasEmpty=markFarCasters(scene,texel)
+          markedRevision=hasEmpty?-1:streamRevision
+          markedTexel=texel
+        }
+      }
     }
   }
 }

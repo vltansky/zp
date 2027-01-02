@@ -37,8 +37,8 @@ export function kerbShape(lowA:boolean,lowB:boolean){
   // mortar line visible without a separate draw for each joint.
   function profile(low:boolean){
     const h=low?.022:.115
-    return [[-.095,-.085,.4],[-.095,h-.019,.77],[-.076,h,1],
-      [.076,h,1],[.095,h-.019,.77],[.095,-.085,.4]]
+    return [[-.095,-.085,.32],[-.095,h-.019,.74],[-.076,h,1],
+      [.076,h,1],[.095,h-.019,.74],[.095,-.085,.32]]
   }
   const a=profile(lowA),b=profile(lowB)
   function vertex(x:number,[z,y,light]:number[],u:number,v:number,tint=1){
@@ -54,7 +54,7 @@ export function kerbShape(lowA:boolean,lowB:boolean){
   }
   for(const side of [-1,1]){
     const n=positions.length/3
-    for(const p of side<0?a:b)vertex(side*.5,p,p[0],p[1],.72)
+    for(const p of side<0?a:b)vertex(side*.5,p,p[0],p[1],.60)
     for(let j=1;j<5;j++){
       if(side<0)indices.push(n,n+j+1,n+j)
       else indices.push(n,n+j,n+j+1)

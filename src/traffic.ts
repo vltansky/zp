@@ -99,7 +99,9 @@ export type Motorist=Start&Body&{
   // A car in a chase: runs the lights along the crown of the road. `pace` is
   // its top speed. Others pull over for it by `drift` metres to the right.
   // `way` names the streets it takes, in order, each once.
-  dash?:{pace:number;siren?:boolean;way?:readonly string[]}
+  // `patrol` marks a police car stopping the player, see patrolStop.ts: it
+  // keeps its livery and stays behind instead of overtaking them.
+  dash?:{pace:number;siren?:boolean;way?:readonly string[];patrol?:boolean}
   drift?:number
   // Getting out of the way of a player's car, see dodge.ts. `startled` lasts a
   // moment: the horn and the flashed headlamps.
@@ -200,7 +202,7 @@ function exit(lane:Lane,seed:number,service?:Service,way?:readonly string[]){
     const i=way.indexOf(lane.road.name??'')
     return i>=0&&lane.next.find(l=>l.road.name===way[i+1])||lane.next[0]
   }
-  const preferred=lane.next[0],other=lane.next[1]
+  const preferred=lane.next[0],second=lane.next[1],other=second?.routeOnly?undefined:second
   // Branch occasionally at a genuine junction. A fixed choice per car
   // and approach keeps previewing a turn independent of render cadence.
   return other&&random(seed^lane.road.id^Math.round(lane.b[0]*31))()<.114?other:preferred
@@ -542,7 +544,7 @@ function swerve(c:Motorist,p:Observer,cars:readonly Motorist[],half:number,usual
     const along=(x-c.x)*u+(z-c.z)*v,at=(z-a[1])*u-(x-a[0])*v
     if(along>-5&&along<far&&Math.abs(at)<half+1)others.push([at,wide])
   }
-  if(!p.ghost&&p.drive&&!p.trip&&!p.belowStreet)meet(p.x,p.z,2.35+1.5*Math.abs(Math.sin(p.yaw)*v+Math.cos(p.yaw)*u),reach)
+  if(!c.dash!.patrol&&!p.ghost&&p.drive&&!p.trip&&!p.belowStreet)meet(p.x,p.z,2.35+1.5*Math.abs(Math.sin(p.yaw)*v+Math.cos(p.yaw)*u),reach)
   for(const o of cars){
     if(o===c||o.dash)continue
     const same=o.u*u+o.v*v
@@ -591,6 +593,7 @@ export class Traffic {
   private clock=0
   private wave=0
   private world:World
+  get place(){return this.world}
   private blocked:Blocked
   // Cars by 24 m cell. Rebuilt when the array is replaced or resized and
   // moved with each car inside frame(), the only writer of car positions.
@@ -609,6 +612,8 @@ export class Traffic {
   private around:Neighbour[]=[]
   // Cars this place holds, and the player's course since the last refill.
   private limit=capacity
+  // Scaled down by adaptiveLoad under CPU/GPU relief; 1 keeps full traffic.
+  density=1
   private last?:{x:number;z:number}
   private probe:Body&Pick<Motorist,'lane'>={x:0,z:0,u:0,v:0,service:undefined,lane:undefined as unknown as Lane}
   private probeEdged:Body&Pick<Motorist,'lane'>={x:0,z:0,u:0,v:0,service:undefined,lane:undefined as unknown as Lane}
@@ -619,7 +624,7 @@ export class Traffic {
     const lanes=this.lanes=world.signals?.lanes??lanesFor(cityDay?openRoads(world.city.roads):world.city.roads)
     this.buses=new BusNetwork(world,lanes)
     this.trolleys=new BusNetwork(world,lanes,true)
-    const trials=startTrials(lanes)
+    const trials=startTrials(lanes.filter(l=>!l.routeOnly))
     for(const trial of trials){
       const spacing=trial.limit>=12?41:trial.limit>=11?58:trial.limit>9?93:164
       for(let s=rnd()*spacing;s<trial.len;s+=spacing){
@@ -670,6 +675,22 @@ export class Traffic {
   reset(p:Observer){
     this.cars=[];this.clock=0;this.wave=0;this.last=undefined
     this.seed(p,true)
+    this.cars=this.arrivals(this.cars,p)
+  }
+  // A protected driver lets live traffic pass through. At a cut a bus can
+  // already be inside the car or its chase camera before the first frame.
+  // Check only the fleets about to be revealed, including an early handoff.
+  private arrivals(cars:Motorist[],p:Observer){
+    if(!p.drive||!p.ghost)return cars
+    const {x,y,z,yaw,bulk}=p,driver={x,y,z,yaw,bulk,drive:true}
+    const u=Math.sin(yaw),v=Math.cos(yaw),boom=bulk?.boom??6.85
+    const reach=boom+longest+1
+    return cars.filter(c=>{
+      if(Math.abs(c.x-x)>reach||Math.abs(c.z-z)>reach)return true
+      if(this.touches(c,driver))return false
+      for(let d=boom;d>1;d-=1)if(hits(c,x-u*d,z+v*d,.6))return this.apart(c,y)
+      return true
+    })
   }
   // A district expansion replaces the lane graph. A network mirror has no
   // lanes at all. Keep the last displayed poses and recover local routes
@@ -694,7 +715,7 @@ export class Traffic {
         if(score<best){best=score;lane=l;at=along}
       }
       if(!lane)continue
-      const next=motorist({...c,lane,at,exit:exit(lane,c.seed,c.service),waiting:undefined,committed:undefined,space:undefined,dodge:undefined,startled:false,weave:undefined})
+      const next=motorist({...c,dash:c.dash?.patrol?undefined:c.dash,lane,at,exit:exit(lane,c.seed,c.service),waiting:undefined,committed:undefined,space:undefined,dodge:undefined,startled:false,weave:undefined})
       if(this.clear(next,p))cars.push(next)
     }
     if(!cars.length)return false
@@ -724,7 +745,7 @@ export class Traffic {
         this.cars=[]
         if(lights){time=lights.time;lights.time=shown!}
       }
-    }finally{this.cars=cars}
+    }finally{this.cars=this.arrivals(cars,p)}
   }
   private clear(c:Body&Pick<Motorist,'lane'>,p:Observer,solid=true){
     return !this.touches(c,p)&&this.room(c,solid)
@@ -781,7 +802,7 @@ export class Traffic {
     const busy=bustle(this.world,p.x,p.z)
     // Buses keep their timetable. Everybody else goes home for the night.
     const crowded=busy>.5,share=outdoors()
-    this.limit=Math.round(capacity+(most-capacity)*busy)
+    this.limit=Math.max(8,Math.round((capacity+(most-capacity)*busy)*this.density))
     // Metres since the last refill a second ago. A longer step is a jump.
     let mx=p.x-(this.last?.x??p.x),mz=p.z-(this.last?.z??p.z),pace=Math.hypot(mx,mz)
     if(pace<5||pace>70||!busy)pace=0
@@ -939,6 +960,20 @@ export class Traffic {
     if(this.cars.length>=this.limit)this.cars=this.cars.sort((a,b)=>Number(!!b.dash)-Number(!!a.dash)||distance(a,car)-distance(b,car)).slice(0,this.limit-1)
     this.cars.push(car)
     return car
+  }
+  // The same stretch of a two-way road, the other way.
+  private opposite(l:Lane){
+    if(l.road.oneway||l.road.bridge||l.road.w<6.5)return
+    return this.lanes.find(o=>o.road===l.road&&o.sign===-l.sign&&o.a[0]===l.b[0]&&o.a[1]===l.b[1]&&o.b[0]===l.a[0]&&o.b[1]===l.a[1])
+  }
+  canTurnBack=(c:Motorist)=>!!this.opposite(c.lane)
+  // Put a car on the lane back. The usual steering swings it round.
+  turnBack(c:Motorist){
+    const back=this.opposite(c.lane)
+    if(!back)return false
+    c.at=(c.x-back.a[0])*back.u+(c.z-back.a[1])*back.v
+    c.lane=back;c.exit=exit(back,c.seed,c.service,c.dash?.way);c.drift=c.committed=undefined
+    return true
   }
   // Apply a velocity change (ix, iz) at the point (px, pz). The driver lets go
   // of the lane: the car slides and turns until tyre friction stops it.

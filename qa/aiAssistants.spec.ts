@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
 import {chatLink,issueFromRequest,maxLink,promptFor} from '../src/aiAssistants.ts'
+import {steps} from '../relay/playerChangeRules.js'
 import {spot} from '../src/changeRequests.ts'
 
 const id='2af74f10-241b-4e78-ba5b-96e99eb6d6c2'
@@ -53,4 +54,23 @@ test('the prompt sends ChatGPT to the repository skills and to real sources befo
   for(const skill of skills)assert.ok(existsSync(new URL('../'+skill,import.meta.url)),skill)
   assert.match(prompt,/real photos[^\n]*OpenStreetMap[^\n]*never put them/)
   assert.ok(prompt.indexOf('OpenStreetMap')<prompt.indexOf('pnpm check'))
+})
+
+test('a chat that cannot run commands explains why and offers ways on',()=>{
+  const prompt=promptFor({text:'Лавка'},code)
+  assert.ok(prompt.indexOf('Work mode')<prompt.indexOf('1. Get the code'))
+  assert.match(prompt,/Tell me why: [^]*offer me these ways[^]*to Work[^]*I key/)
+  assert.match(prompt,/never just refuse[^\n]*Say why[^\n]*smaller version/)
+  assert.match(prompt,/maintainers already have my first note/)
+})
+
+test('the prompt checks without pictures first and reports its steps',()=>{
+  const prompt=promptFor({text:'Лавка'},code)
+  for(const step of steps)assert.ok(prompt.includes(step),step)
+  assert.ok(prompt.indexOf('qa/drawn.mjs')<prompt.indexOf('pnpm check'))
+  assert.ok(existsSync(new URL('./drawn.mjs',import.meta.url)))
+  // Two pictures took 35 of the 55 minutes of the trial on 1 January 2027.
+  assert.match(prompt,/take no pictures[^\n]*gives up after five minutes/)
+  assert.match(prompt,/Always end with a reflection, even if you stop early: --step feedback/)
+  assert.match(prompt,/Before the first report, tell me[^\n]*unfinished code are public[^\n]*If I refuse, send neither/)
 })

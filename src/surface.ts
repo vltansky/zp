@@ -237,10 +237,13 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
   const beach=cell.areas.some(a=>a.type==='sand')
   const river=cell.water.length>0,bank=lod===0&&river
   const aprilFinish=aprilBlockTile(cell.i,cell.j)
-  // Keep the full substrate where water or an interior can expose it.
+  // Keep the full substrate where water can expose it. Rooms lay their own floor.
   const powder=winter&&!rock&&!river&&!beach&&!cell.areas.some(a=>a.type==='water')
-    &&!cell.walls?.some(b=>w.rooms.has(b))
-  const key=powder?'ground-snow':'ground'
+  // Most summer pages have no river, yet each fragment carried its waves, banks
+  // and shallows. uGroundA.z and .w already skipped them there, so a page with
+  // water and its dry neighbour draw the same street.
+  const dry=!winter&&!river
+  const key=powder?'ground-snow':dry?'ground-dry':'ground'
   m.customProgramCacheKey=()=>padCap===18&&cutCap===4?key:`${key}-${padCap}-${cutCap}`
   m.onBeforeCompile=(shader,renderer)=>{
     const names=['sod','asphalt','paver','soil','grit','waves','stonePath','aerial']
@@ -296,8 +299,8 @@ ${paverTone}
 ${puddleFunctions}
 ${aerialSampling}
 ${aprilBlockAxis+aprilRoadFinish}
-uniform vec4 riverLight;
-${riverWater}
+${dry?'':`uniform vec4 riverLight;
+${riverWater}`}
 `+shader.fragmentShader.replace('#include <map_fragment>',`
  vec4 groundMask=texture2D(map,vMapUv);
  vec3 m=groundMask.rgb;
@@ -306,6 +309,7 @@ ${riverWater}
  ${cuts}
  float camDist=length(cameraPosition.xz-st);
  float microFade=1.-smoothstep(65.,95.,camDist);
+ if(inProbe>.5)microFade=0.;
  ${powder?snowBase:`
  // A painted line is little more than one mask texel wide. Magnified, its
  // filtered slope looked like a soft glow, so cut it at half coverage and keep
@@ -627,7 +631,7 @@ ${pavingYears}
  shade=mix(shade,.66,smoothstep(.3,.8,m.g)*(1.-customBlock));
  vec3 surf=m.r*ground+m.g*road+m.b*foot+dry*max(0.,1.-m.r-m.b-m.g);
  surf=mix(surf,vec3(.56,.55,.51)*mix(1.,tarTone,.45),marking*.9*(1.-.8*cracked)*mix(.72,1.,macro));
- float _shallow=0.;
+ ${dry?'':`float _shallow=0.;
  if(uGroundA.w>.5){
    // Sample the same banks as the collision mask. Restrict the silt band to
    // unpaved land so hard quays and paths retain their surveyed boundaries.
@@ -643,7 +647,7 @@ ${pavingYears}
    float grains=texture2D(soil,st*.54).r;
    float bank=wash*smoothstep(.018,.21,grains*.64+noiseVal.r);
    surf=mix(surf,vec3(.139,.111,.082)*(.48+grains*3.2+noiseVal.g*1.6),bank);
- }
+ }`}
  vec3 _rFN=vec3(0.,1.,0.),_rW=vec3(0.),_rRP=vec3(0.);
  float _rMin=0.;
  if(uGroundA.x>.5){
@@ -657,9 +661,9 @@ ${pavingYears}
    _beachWeight=beachWeight;_beachUV=beachUV;
  }
  vec3 waterTint=mix(vec3(.016,.062,.072),vec3(.021,.045,.041),boulevard);
- if(uGroundA.w>.5){
+ ${dry?'':`if(uGroundA.w>.5){
    waterTint=mix(waterTint,vec3(.085,.147,.105),_shallow*(1.-boulevard)*.68);
- }
+ }`}
  diffuseColor.rgb=mix(surf*mix(shade,1.,marking*damp)*(1.-damp*mix(.3+.2*smoothstep(.3,.8,m.g+m.b),-.2,marking)),waterTint,water);
  if(uGroundA.x>.5){
    ${stoneWash}
@@ -729,8 +733,8 @@ ${pavingYears}
  // as much sky as the asphalt beside it. With less, a bright mirrored sky
  // matched the bare paint and the lane marks vanished.
  float film=damp*(1.-water)*max(asphaltMask*polish,.4*m.b*pavedCover);
- // Tyre tracks glint towards a low sun; the rest of dry bitumen hardly shines.
- float dryTar=clamp(.95-.19*polish-.19*trackSheen+.08*spall,.5,.97);
+  // Tyre tracks glint towards a low sun; the rest of dry bitumen hardly shines.
+  float dryTar=clamp(.94-.23*polish-.24*trackSheen+.09*spall,.41,.96);
  float wetTar=clamp(.58-.44*polish-.10*trackSheen+.12*spall,.09,.62);
  float tarFinish=mix(dryTar,wetTar,damp);
  float pavingFinish=mix(baseFinish,tarFinish,asphaltMask);
@@ -742,7 +746,7 @@ ${pavingYears}
  // Carry the asphalt mask in unused opaque alpha. Sampling probes in this
  // shader would exceed the 16-sampler WebGL2 limit on high quality.
  // Values above 1 only survive on the HDR path. Rain keeps [0,1].
- gl_FragColor.a=(uGroundA.z>.5&&water>.92)?2.:1.-film;`)
+ gl_FragColor.a=${dry?'1.-film':'(uGroundA.z>.5&&water>.92)?2.:1.-film'};`)
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
  vec2 grain=vec2(0.);
  ${winter?'':`if(microFade>0.){
@@ -787,24 +791,24 @@ ${pavingYears}
  // the mask so the wet edge keeps the same mip level and anisotropy.
  vec4 wind=windUV(st,clockSec);
  vec4 windDx=dFdx(wind),windDy=dFdy(wind);
- vec2 capUV=vec2(0.),frontUV=vec2(0.),capDx=vec2(0.),capDy=vec2(0.),frontDx=vec2(0.),frontDy=vec2(0.);
+ ${dry?'':`vec2 capUV=vec2(0.),frontUV=vec2(0.),capDx=vec2(0.),capDy=vec2(0.),frontDx=vec2(0.),frontDy=vec2(0.);
  if(uGroundA.z>.5){
    capUV=st/2.7+vec2(-.034,.018)*clockSec;
    frontUV=st*vec2(.095,.32)+vec2(.011,.052)*clockSec;
    capDx=dFdx(capUV);capDy=dFdy(capUV);
    frontDx=dFdx(frontUV);frontDy=dFdy(frontUV);
- }
+ }`}
  float filmRipple=film*microFade;
  if(filmRipple>0.||water>0.){
    vec2 swell=textureGrad(waves,wind.xy,windDx.xy,windDy.xy).rg-.5;
    vec2 chop=textureGrad(waves,wind.zw,windDx.zw,windDy.zw).rg-.5;
    vec2 ripple=swell+chop;
    vec2 waterSlope=ripple*.23;
-   if(uGroundA.z>.5&&water>0.){
+   ${dry?'':`if(uGroundA.z>.5&&water>0.){
      vec2 capillary=textureGrad(waves,capUV,capDx,capDy).rg-.5;
      vec2 fronts=textureGrad(waves,frontUV,frontDx,frontDy).rg-.5;
      waterSlope+=capillary*.108+fronts*vec2(.07,.21);
-   }
+   }`}
    bump=mix(mix(grain,grain*.28+ripple*.047,filmRipple),waterSlope,water);
    // Still water hides the aggregate completely.
    bump=mix(bump,ripple*.012,pool);
@@ -817,14 +821,14 @@ ${pavingYears}
    float mineral=_rMin;
    ${bedrockNormal}
  }`}`)
-      .replace('#include <tonemapping_fragment>',powder?'#include <tonemapping_fragment>':`
+      .replace('#include <tonemapping_fragment>',powder||dry?'#include <tonemapping_fragment>':`
  float _riverOverlap=0.;
  if(uGroundA.z>.5){
    ${blendRiver.replace('#include <tonemapping_fragment>','')}
    _riverOverlap=overlap;
  }
  #include <tonemapping_fragment>`)
-      .replace('#include <fog_fragment>',powder?'#include <fog_fragment>':`
+      .replace('#include <fog_fragment>',powder||dry?'#include <fog_fragment>':`
  vec3 clearWater=gl_FragColor.rgb;
  #include <fog_fragment>
  if(uGroundA.z>.5)gl_FragColor.rgb=mix(gl_FragColor.rgb,clearWater,_riverOverlap);`)

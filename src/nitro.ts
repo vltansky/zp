@@ -27,13 +27,14 @@ export class NitroTank{
 
 // The speed limit for this step. A burn lifts it to the nitro top, then it
 // falls back to cruise no slower than the bleed rate.
-export function speedCap(active:boolean,prior:number,dt:number,cruise:number=nitro.cruise){
-  return active?nitro.top:Math.max(cruise,Math.min(nitro.top,prior-dt*nitro.bleed))
+export function speedCap(active:boolean,prior:number,dt:number,cruise:number=nitro.cruise,top:number=nitro.top){
+  top=Math.min(top,nitro.top)
+  return active?Math.max(top,Math.min(nitro.top,prior-dt*nitro.bleed)):Math.max(cruise,Math.min(nitro.top,prior-dt*nitro.bleed))
 }
 
 // The push tapers over the last 3 m/s so the car settles on the top speed.
-export function thrust(active:boolean,speed:number,grip:number){
-  return active?nitro.thrust*Math.sqrt(grip)*Math.min(1,Math.max(0,(nitro.top-speed)/3)):0
+export function thrust(active:boolean,speed:number,grip:number,push:number=nitro.thrust,top:number=nitro.top){
+  return active?push*Math.sqrt(grip)*Math.min(1,Math.max(0,(Math.min(top,nitro.top)-speed)/3)):0
 }
 
 // Gauge state for the HUD: fill fraction and the state classes.

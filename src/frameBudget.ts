@@ -30,6 +30,8 @@ const recoverySeconds=2,failedSeconds=20
 // frames get less than 7% shorter, the processor holds them up, not the pixels.
 const helped=.93
 const judgedStep=3
+// Slower than 30 frames a second before the first move.
+const heavyFrame=.033,heavyStep=4
 // Wait between attempts whose answer is unlikely to change.
 const firstWait=8,longestWait=160
 // The full picture goes away again at once when the small one was this much
@@ -45,6 +47,11 @@ const fastFrame=1/120
 // Less than this is not worth a new size of every buffer.
 const smallestGain=1.12
 
+// Once a GPU-bound device stays stuck at the absolute floor (step=max, level=max)
+// below ~31 FPS for this many seconds, signal a preset downshift to low.
+// Sustained >51 FPS at full quality signals headroom to recover back to medium.
+const floorLimit=.032,floorHoldSeconds=8,headroomSeconds=15
+
 // Only an offscreen city can change resolution without replacing the visible canvas.
 // Keep the preset floor for presentation and let earned extra sharpness through.
 export const presentationRatio=(city:number,base:number,offscreen:boolean)=>offscreen?Math.max(city,base):city
@@ -54,6 +61,7 @@ export class FrameBudget{
   private level=0
   private rest=0
   private busy=0
+  private updateBusy=0
   private failed=failedSeconds
   private frames=0
   private elapsed=0
@@ -79,6 +87,10 @@ export class FrameBudget{
   private normal=0
   private sharpWait=sharpSeconds
   private slow=0
+  private floorHold=0
+  private _exhausted=false
+  private headroomHold=0
+  private _headroom=false
   private locked=false
   // Frame time to return to when a try at 120 Hz ends in the lock again.
   private paced=0
@@ -98,14 +110,34 @@ export class FrameBudget{
     this.reset()
     this.step=this.scales.length-1
   }
+  startLight(){
+    this.reset()
+    this.level=1
+  }
+  // `seconds` is one street frame timed behind the loading screen. A card that
+  // needs this long ends up near this step anyway, seconds into the drive.
+  // Higher relief also thins out players and traffic, so leave that to play.
+  startFor(seconds:number){
+    if(!(seconds>heavyFrame))return false
+    this.step=Math.max(this.step,heavyStep)
+    this.level=Math.max(this.level,1)
+    this.full=Math.min(seconds,heavyFrame)
+    this.rest=reliefRest
+    return true
+  }
   get scale(){return this.sharp?this.ceiling:this.scales[this.step]}
   get reduced(){return this.step>0}
   get relief():Relief{return reliefs[this.level]}
+  get reliefLevel(){return this.level}
+  // True once a GPU-bound device stayed stuck at max scale cut + max relief.
+  get exhausted(){return this._exhausted}
+  // True once a downgraded preset held steady >51 FPS with zero relief/scale cuts.
+  get headroom(){return this._headroom}
   // For the anonymous frame statistics: resolution step and relief level.
   get steps(){return [this.step,this.level] as const}
 
   private clearWindow(){
-    this.frames=this.elapsed=this.peak=this.misses=this.total=this.longest=this.busy=0
+    this.frames=this.elapsed=this.peak=this.misses=this.total=this.longest=this.busy=this.updateBusy=0
   }
   pause(){
     this.clearWindow()
@@ -121,6 +153,10 @@ export class FrameBudget{
     this.ceiling=this.first
     this.sharpWait=sharpSeconds
     this.slow=this.paced=0
+    this.floorHold=0
+    this._exhausted=false
+    this.headroomHold=0
+    this._headroom=false
     this.locked=false
     this.pause()
   }
@@ -210,8 +246,10 @@ export class FrameBudget{
     this.settled=this.slow=0
     return true
   }
-  // `work` is the time the script itself took, when it is known.
-  sample(seconds:number,active=true,work=0){
+  // `work` is total JS frame time; `update` is non-render simulation/UI time
+  // (script - render) when known, so update-bound phones relieve load at step 0
+  // without blurring pixels first.
+  sample(seconds:number,active=true,work=0,update=0){
     if(!active){this.pause();return false}
     // A resumed tab can report the entire hidden interval as one frame.
     if(this.resumed){this.resumed=false;return false}
@@ -225,6 +263,7 @@ export class FrameBudget{
     this.total+=seconds
     this.longest=Math.max(this.longest,seconds)
     this.busy+=Math.min(work,seconds)
+    this.updateBusy+=Math.min(update,seconds)
     if(dt>.029)this.misses++
     this.frames++
     if(this.elapsed<.5)return false
@@ -233,10 +272,13 @@ export class FrameBudget{
     const real=(this.total-this.longest)/(this.frames-1)
     const uneven=this.misses*3>=this.frames
     const busy=this.busy/this.frames
+    const updateMean=this.updateBusy/this.frames
     const script=busy>scriptBound*this.total/this.frames
-    // Battery saving on an iPhone paces every frame at 33 ms. Giving up detail
-    // cannot change that, so leave the street alone unless script fills them.
-    const capped=!script&&busy>0&&real>.0325&&this.longest<.0355
+    const updateBound=updateMean>scriptBound*this.total/this.frames
+    // Battery saving on an iPhone or MacBook paces every frame at 33.3 ms.
+    // Allow small scheduling jitter (<= 38.5 ms) so a single 36 ms tick never
+    // crushes resolution or triggers preset fallback to low.
+    const capped=!script&&busy>0&&real>.0330&&real<.0342&&this.longest<.0385
     this.clearWindow()
     if(this.sharpen(real,span))return true
     if(this.sharp)return false
@@ -260,12 +302,21 @@ export class FrameBudget{
         return true
       }
     }else if(this.step===1&&this.hold&&(real*worthIt>this.full||real<this.full*worthIt))this.hold=0
-    // Try the lighter street first when script fills the frame. A full command
-    // queue can look the same, so pixels still get their turn afterwards.
-    if(script&&this.step&&mean>limit&&this.level<most)return this.rest?false:this.relieve()
+    // Try the lighter street first when simulation/UI alone fills the frame
+    // (even at step 0, avoiding a pointless pixel cut), or when total script
+    // fills the frame after step 1.
+    if((updateBound||script&&this.step)&&mean>limit&&this.level<most)return this.rest?false:this.relieve()
     const floor=this.step===this.scales.length-1
-    if(floor&&mean>limit&&this.level<most&&!this.rest)return this.relieve()
-    const cut=mean>limit&&!floor&&!(this.step&&(this.hold||this.rest))
+    if(floor&&this.level===most&&!script&&!capped&&mean>floorLimit){
+      this.floorHold+=span
+      if(this.floorHold>=floorHoldSeconds)this._exhausted=true
+    }else if(!this.back)this.floorHold=0
+    if(this.step===0&&this.level===0&&ready&&!script&&!capped){
+      this.headroomHold+=span
+      if(this.headroomHold>=headroomSeconds)this._headroom=true
+    }else this.headroomHold=0
+    if(floor&&mean>limit&&this.level<most&&!capped&&!this.rest)return this.relieve()
+    const cut=mean>limit&&!floor&&!capped&&!(this.step&&(this.hold||this.rest))
     if(this.step>1&&this.full){
       this.settled++
       this.stuck=ready?0:this.stuck+span

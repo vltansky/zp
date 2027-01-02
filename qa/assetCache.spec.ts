@@ -30,11 +30,12 @@ function serveWorker(){
     delete:async(request:Request)=>stored.delete(request.url)
   }
   runInNewContext(script,{
-    Response,setTimeout:(fn:()=>void)=>fn(),
+    Response,URL,setTimeout:(fn:()=>void)=>fn(),
     self:{navigator:{language:'en'},registration:{scope},clients:{claim:async()=>{claimed=true}},addEventListener:(name:string,handler:(event:unknown)=>void)=>events.set(name,handler)},
     caches:{open:async()=>{if(state.failStorage)throw Error('storage disabled');return cache}},
     Date:class extends Date{static now(){return state.now}},
-    fetch:async(request:Request,options?:RequestInit)=>{
+    fetch:async(input:Request|string,options?:RequestInit)=>{
+      const request=new Request(input)
       if(options?.cache==='only-if-cached'){
         assert.equal(options.mode,'same-origin')
         return state.local?.clone()??new Response(null,{status:504})
@@ -134,6 +135,12 @@ test('an offline launch offers retry without caching HTML or intercepting other 
   assert.match(await offline!.text(),/location.reload/)
   assert.equal((await worker.request(scope,{},true))!.status,200)
   assert.equal(worker.stored.size,0)
+})
+
+test('the short address opens the page file without the redirects of the host',async()=>{
+  const worker=serveWorker()
+  for(const end of ['','?en','?en#april','#april','index.html?en'])await worker.request(scope+end,{},true)
+  assert.deepEqual(worker.calls,['','?en','?en','','?en'].map(query=>scope+'index.html'+query))
 })
 
 test('a busy host is asked for the page again, then the player gets a retry button',async()=>{

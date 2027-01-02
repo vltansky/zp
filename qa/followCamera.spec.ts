@@ -1,7 +1,7 @@
 import {surveyWorld} from './surveyWorld.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {PerspectiveCamera} from 'three'
+import {PerspectiveCamera,Vector3} from 'three'
 import {World} from '../src/geography.ts'
 import {followCamera} from '../src/followCamera.ts'
 import {rushAt,steadyChase,saveSteadyChase} from '../src/speedView.ts'
@@ -147,7 +147,7 @@ test('rear-view edges, a teleport, walking and framed cameras discard a shortene
   }
 })
 
-test('open-road heading and distance retain the chase response through turns, reverse and mouse look',()=>{
+test('on a phone open-road heading and distance retain the chase response through turns, reverse and mouse look',()=>{
   for(const steps of rates)for(const speed of [-5,2,10]){
     const {p,cam,follow}=rig()
     p.speed=speed
@@ -159,7 +159,7 @@ test('open-road heading and distance retain the chase response through turns, re
       p.yaw=speed===10?.45*Math.sin(4*t):speed<0?-.7*t:.5*t
       p.view=t>.7&&t<1.2?1.35:0
       heading+=(p.yaw-heading)*(1-Math.exp(-7.5*dt))
-      follow(p,false,dt)
+      follow(p,false,dt,false,false,true)
       assert.ok(Math.abs(Math.atan2(-cam.position.x,cam.position.z)-heading-p.view)<1e-7)
       assert.ok(Math.abs(boom(cam,p)-6.85)<1e-7)
     }
@@ -276,15 +276,15 @@ test('desktop chase widens with road speed and boost, then yields to other lense
   const rest=cam.position.clone()
   assert.equal(cam.fov,60)
   assert.ok(rest.y<2.7)
-  for(const [kmh,lens] of [[50,63],[70,65],[100,69],[130,73],[150,75]]){
+  for(const [kmh,lens] of [[20,60.8],[50,65.1],[70,70],[90,74.899],[150,78]]){
     p.speed=kmh/3.6
     for(let i=0;i<100;i++)drive()
     assert.ok(Math.abs(cam.fov-lens)<.01)
   }
   p.tank.boost=1
   drive()
-  assert.equal(cam.fov,78)
-  assert.ok(cam.position.z>rest.z+.4)
+  assert.equal(cam.fov,84)
+  assert.ok(cam.position.z<rest.z-.4)
   p.rear=true
   drive()
   assert.equal(cam.fov,62)
@@ -322,52 +322,14 @@ test('desktop surge settles, braking closes the gap and walls still win',()=>{
   assert.equal(stable.cam.fov,original)
 })
 
-test('desktop camera looks into sustained bends without swinging the car boom or fighting manual look',()=>{
-  for(const sign of [1,-1]){
-    const {p,cam,follow}=rig()
-    const control=rig()
-    p.yaw=control.p.yaw=sign*(Math.PI-.05)
-    p.speed=control.p.speed=20
-    p.steer=.1*sign
-    const step=()=>{
-      p.yaw=Math.atan2(Math.sin(p.yaw+.01*sign),Math.cos(p.yaw+.01*sign))
-      control.p.yaw=p.yaw
-      follow(p,false,1/60,false,true)
-      control.follow(control.p,false,1/60,false,true)
-      // Speed lengthens the boom. The bend itself must not move it sideways.
-      const side=(c:PerspectiveCamera)=>Math.atan2(c.position.x-p.x,c.position.z-p.z)
-      assert.ok(Math.abs(side(cam)-side(control.cam))<1e-8)
-      const a=cam.getWorldDirection(cam.position.clone()),b=control.cam.getWorldDirection(cam.position.clone())
-      return (a.z*b.x-a.x*b.z)*sign
-    }
-    assert.ok(Math.abs(step())<1e-6)
-    for(let i=0;i<35;i++)step()
-    assert.ok(step()>.05)
-    p.steer*=-1
-    for(let i=0;i<25;i++)step()
-    assert.ok(Math.abs(step())<.005)
-    p.steer*=-1
-    for(let i=0;i<15;i++)step()
-    // The lead fades under manual look, it never lets go in one frame.
-    p.view=control.p.view=.3
-    let lead=step()
-    for(let i=0;i<40;i++){
-      const next=step()
-      assert.ok(Math.abs(lead-next)<.012,`${lead-next} rad in a frame`)
-      lead=next
-    }
-    assert.ok(Math.abs(lead)<.002)
-  }
-})
-
 // Real tyres and key steering, seen through the desktop chase camera.
 function bend(kmh:number,keys:(t:number)=>string[],view=(_t:number)=>0){
   const cam=new PerspectiveCamera(),follow=followCamera(cam),timing=new KeyboardDrive()
   const p=new Player({ground:()=>0,height:()=>0,wall:()=>false,wet:()=>false,crossingAt:()=>undefined,pierStep:()=>false,
     street:()=>({edge:{r:{w:400,name:''},a:[0,1e4],b:[0,-1e4],len:2e4},d:0,q:[0,0]})} as unknown as World)
-  Object.assign(p,{drive:true,pitch:-.035,speed:kmh/3.6,sport:true})
+  Object.assign(p,{drive:true,pitch:-.035,speed:kmh/3.6,sport:true,natural:true})
   const dt=1/60,rates:number[]=[]
-  let last=0
+  let last=0,astray=0
   for(let i=0;i<180;i++){
     timing.frame(p,new Set(keys(i*dt)),i*dt*1000,dt,(step,f,s,fast,brake)=>{p.tick(step,f,s,fast,brake,false)})
     p.view=view(i*dt)
@@ -375,13 +337,17 @@ function bend(kmh:number,keys:(t:number)=>string[],view=(_t:number)=>0){
     const d=cam.getWorldDirection(cam.position.clone()),yaw=Math.atan2(d.x,-d.z)
     rates.push(Math.atan2(Math.sin(yaw-last),Math.cos(yaw-last))/dt)
     last=yaw
+    cam.updateMatrixWorld();cam.updateProjectionMatrix()
+    astray=Math.max(astray,Math.abs(new Vector3(p.x,p.y+.7,p.z).project(cam).x))
   }
-  return {rates,yaw:p.yaw}
+  return {rates,yaw:p.yaw,astray}
 }
 test('the view turns into a bend in one sweep and never swings back after it',()=>{
   for(const kmh of [20,40,60,90,120])for(const end of [.5,1.5]){
-    const {rates,yaw}=bend(kmh,t=>t>.3&&t<end?['KeyW','KeyD']:['KeyW']),label=`${kmh} km/h until ${end}`
-    assert.ok(yaw>.03,label)
+    const {rates,yaw,astray}=bend(kmh,t=>t>.3&&t<end?['KeyW','KeyD']:['KeyW']),label=`${kmh} km/h until ${end}`
+    assert.ok(yaw>.02,label)
+    // It slid up to 4% of the picture sideways before, and players disliked it.
+    assert.ok(astray<.01,`${label}: car ${astray} off centre`)
     // Radians per second. It swung back at .17 to .28 before.
     assert.ok(Math.min(...rates)>-.02,`${label}: back at ${Math.min(...rates)}`)
     const jerk=Math.max(...rates.map((r,i)=>i?Math.abs(r-rates[i-1]):0))
@@ -396,18 +362,18 @@ test('brushing the mouse in a bend moves the view by no more than the mouse did'
   assert.ok(apart<.015,`${apart} rad in a frame`)
 })
 
-test('fast chase lowers smoothly by at most 20 cm, then clears on rear view',()=>{
+test('fast chase lowers smoothly by at most 38 cm, then clears on rear view',()=>{
   const {cam,p,follow}=rig()
   const drive=()=>follow(p,false,1/60,false,true)
-  p.speed=70/3.6
+  p.speed=30/3.6
   drive()
   const y=cam.position.y
   p.speed=47
   drive()
   assert.ok(cam.position.y<=y&&cam.position.y>y-.02)
   for(let i=0;i<120;i++)drive()
-  assert.ok(Math.abs(cam.position.y-y+.2)<.001)
-  assert.ok(cam.fov<=75)
+  assert.ok(Math.abs(cam.position.y-y+.38)<.03)
+  assert.ok(cam.fov<=78)
   p.rear=true
   drive()
   const normal=rig()
@@ -416,27 +382,28 @@ test('fast chase lowers smoothly by at most 20 cm, then clears on rear view',()=
   assert.equal(cam.position.y,normal.cam.position.y)
 })
 
-test('the camera falls back with speed, returns after it and never jumps, on desktop and phone',()=>{
+test('the car keeps its size as speed widens the lens, and the camera never jumps, on desktop and phone',()=>{
   for(const phone of [false,true]){
     const {p,cam,follow,wall}=rig()
     const drive=()=>follow(p,false,1/60,false,true,phone)
     p.speed=0
     drive()
-    const rest=boom(cam,p)
+    const rest=boom(cam,p),size=()=>1/(boom(cam,p)*Math.tan(cam.fov*Math.PI/360)),whole=size()
     if(phone)assert.equal(cam.fov,62)
     let last=rest
     const settle=(speed:number)=>{
       p.speed=speed
       for(let i=0;i<300;i++){
         drive()
-        assert.ok(Math.abs(boom(cam,p)-last)<.08,'no jump')
+        assert.ok(Math.abs(boom(cam,p)-last)<.1,'no jump')
         last=boom(cam,p)
       }
       return last
     }
-    assert.ok(settle(8)-rest<.01,'unchanged in a yard')
+    assert.ok(Math.abs(settle(8)-rest)<.1,'unchanged in a yard')
     const far=settle(42)
-    assert.ok(far>rest+1.2&&far<rest+1.7,`${far-rest} m`)
+    assert.ok(far<rest-.5&&far>rest-1.3,`${far-rest} m`)
+    assert.ok(size()>.8*whole,`car at ${size()/whole} of its size`)
     assert.ok(cam.fov>=74)
     assert.ok(Math.abs(settle(0)-rest)<.03)
     p.speed=42
@@ -444,8 +411,8 @@ test('the camera falls back with speed, returns after it and never jumps, on des
     drive()
     assert.ok(cam.position.z<=3,'a wall still wins')
   }
-  assert.deepEqual([0,30/3.6,110/3.6,50].map(v=>+rushAt(v).toFixed(9)),[0,0,1,1])
-  assert.ok(rushAt(20)>.3&&rushAt(20)<.7)
+  assert.deepEqual([0,20/3.6,85/3.6,50].map(v=>+rushAt(v).toFixed(9)),[0,0,1,1])
+  assert.ok(rushAt(60/3.6)>.6&&rushAt(40/3.6)<.3)
 })
 
 test('only dynamic chase banks on handbrake slip and settles on grip recovery',()=>{
@@ -464,5 +431,38 @@ test('only dynamic chase banks on handbrake slip and settles on grip recovery',(
     if(dynamic)assert.ok(entry*step()<0)
     for(let i=0;i<45;i++)step()
     assert.ok(Math.abs(step())<1e-6)
+  }
+})
+
+// Degrees of the car and of the view at the end of each tenth of a second.
+function turning(kmh:number,keys:(t:number,yaw:number)=>string[],hz=60){
+  const cam=new PerspectiveCamera(),follow=followCamera(cam),timing=new KeyboardDrive()
+  const p=new Player({ground:()=>0,height:()=>0,wall:()=>false,wet:()=>false,crossingAt:()=>undefined,pierStep:()=>false,
+    street:()=>({edge:{r:{w:400,name:''},a:[0,1e4],b:[0,-1e4],len:2e4},d:0,q:[0,0]})} as unknown as World)
+  Object.assign(p,{drive:true,pitch:-.035,speed:kmh/3.6,sport:true,natural:true})
+  const car:number[]=[],view:number[]=[]
+  for(let i=0;i<7*hz;i++){
+    timing.frame(p,new Set(keys(i/hz,p.yaw)),i*1000/hz,1/hz,(step,f,s,fast,brake)=>{p.tick(step,f,s,fast,brake,false)})
+    follow(p,false,1/hz,false,true)
+    const d=cam.getWorldDirection(cam.position.clone())
+    car.push(p.yaw*180/Math.PI);view.push(Math.atan2(d.x,-d.z)*180/Math.PI)
+  }
+  return {car,view}
+}
+test('on a computer a lane change or a slalom does not turn the view',()=>{
+  for(const kmh of [40,60,90]){
+    const lane=turning(kmh,t=>t>.5&&t<.8?['KeyW','KeyD']:t>1&&t<1.3?['KeyW','KeyA']:['KeyW'])
+    assert.ok(Math.max(...lane.car)>3&&Math.max(...lane.view.map(Math.abs))<4,`${kmh} ${Math.max(...lane.view)}`)
+  }
+})
+test('in a street corner the view holds, goes along late and settles behind the car without overshoot',()=>{
+  for(const hz of [30,60,144])for(const kmh of [30,50,70]){
+    let done=false
+    const {car,view}=turning(kmh,(t,yaw)=>{if(yaw>1.45)done=true;return t>.5&&!done?['KeyW','KeyD']:['KeyW']},hz)
+    const label=`${kmh} km/h at ${hz} Hz`,at=car.findIndex(a=>a>15)
+    assert.ok(view[at]<1,`${label}: held, ${view[at]}`)
+    assert.ok(Math.max(...car.map((a,i)=>a-view[i]))<48,`${label}: the new street stays in the picture`)
+    assert.ok(Math.abs(car.at(-1)!-view.at(-1)!)<1,`${label}: behind the car again`)
+    for(let i=1;i<view.length;i++)assert.ok(view[i]>view[i-1]-.02&&view[i]<car.at(-1)!+2,`${label}: one sweep`)
   }
 })

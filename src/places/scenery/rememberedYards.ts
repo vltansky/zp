@@ -3,12 +3,14 @@ import {gymnasium11,gymnasium11Walk} from '../../edu/oldTown.ts'
 import {withCharivnaParking} from './charivnaParking.ts'
 import {withPreobrazhenskoho19} from './preobrazhenskoho19.ts'
 import {withNurseryYard} from './krakivskaNursery.ts'
+import {withPiskyGate} from './piskyCampuses.ts'
 import {withIntradeParking} from './intradeParking.ts'
 import type {City,Item,Point,Road} from '../../types.ts'
 import type {MapDetail,PlayUnit} from '../../mapDetail.ts'
 import {panelCentre} from '../../labourRecreationPlan.ts'
 import {practiceCourse} from './practiceCourse.ts'
 import {withSkelnaParking} from './skelnaParking.ts'
+import {withRainbowSquare} from './rainbowSquare.ts'
 import {streetFridges} from '../../fridgePlan.ts'
 
 function ground(id:string,x:number,z:number,w:number,d:number,play:PlayUnit[]):MapDetail{
@@ -50,9 +52,9 @@ const avramenkaWalk:Road={id:-132637283,type:'footway',surface:'asphalt',w:1.6,
   p:[[9199.7,-284.85],[9207.08,-292.36],[9277.7,-345.94],[9283.2,-347.3]]}
 
 export function rememberedYards(city:City){
-  city=withPreobrazhenskoho19(withNurseryYard(city))
+  city=withPreobrazhenskoho19(withPiskyGate(withNurseryYard(city)))
   city=withCharivnaStop(city)
-  city=withIntradeParking(withCharivnaParking(withSkelnaParking(practiceCourse(city))))
+  city=withIntradeParking(withCharivnaParking(withSkelnaParking(withRainbowSquare(practiceCourse(city)))))
   if(city.buildings.some(b=>b.id===gymnasium11)&&!city.roads.some(r=>r.id===gymnasium11Walk.id))
     city={...city,roads:[...city.roads,gymnasium11Walk]}
   if(city.roads.some(r=>r.id===132637283)&&!city.roads.some(r=>r.id===avramenkaWalk.id))

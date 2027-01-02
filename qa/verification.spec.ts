@@ -12,7 +12,7 @@ test('baseline survives a clean build and compares assertion details',t=>{
   const git=(...args:string[])=>execFileSync('git',args,{cwd})
   const qa=join(cwd,'qa')
   mkdirSync(qa)
-  for(const f of ['baseline.mjs','failure.mjs','timing.mjs','schedule.mjs'])cpSync('qa/'+f,join(qa,f))
+  for(const f of ['baseline.mjs','failure.mjs','timing.mjs','schedule.mjs','ghWatch.mjs'])cpSync('qa/'+f,join(qa,f))
   writeFileSync(join(qa,'scripts.json'),JSON.stringify({scripts:{probe:{}}}))
   // Streaming hashes the bundle before the first call to openGame.
   writeFileSync(join(qa,'harness.mjs'),`

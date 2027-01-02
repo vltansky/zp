@@ -55,6 +55,12 @@ code for 30 days. When a **new** account is created, `referrals.mjs` stores a ro
 inviter. Existing accounts never count. The game then reports active play time (visible page, input within
 the last minute) every two minutes. The server never adds more than the time that
 really passed. A friend qualifies at 600 cumulative seconds. Existing seconds count too.
+First-time guests can instead qualify with 900 active moving seconds. POST /guest returns
+signed progress until qualification. Signup and guest credit compete for the same browser
+claim. The first three guest credits per inviter and IP each UTC day are eligible.
+POST /invite-motion records the inviter's last moving report for review only.
+Guest totals include only qualified guests and freeze at 900 seconds. See [ADR 0009](../adr/0009-guest-referrals.md).
+
 The card shows link opens, joins and qualifications. Only the owner sees private totals
 per inviter, including time played and activity over the last seven days.
 `POST /open` counts first visits per browser approximately.
@@ -66,7 +72,7 @@ are returned. The weekly reset never resets lifetime progress.
 
 The schedule lives in `src/referralRewards.ts`. The service remembers the best
 qualified count and spent seconds separately from player saves. At 10, 25, 50
-and 100 friends the grants add up to 1, 4, 14 and 44 hours. At 250 the pass
+and 100 friends the grants add up to 4, 7, 17 and 47 hours. At 250 the pass
 becomes permanent. Diamond (500) and City Legend (1000) appear on the card and
 weekly list. The city sees the usual signed VIP pass. Temporary passes renew
 during play and last at most three minutes. A manual VIP or admin takes precedence
@@ -81,7 +87,7 @@ Without the first the feature is off and the section stays hidden.
 
 `POST /delete` removes the member's rows, photo files, role and Wix sign-in. `DELETE /photos/:id` removes one
 cloud photo with its link. The site adapter must pass `removeMember`, `store.owned(member)` and `media.remove(ids)`.
-Without them both are off and the buttons stay hidden. Every row about a player must carry their ID in `memberId`.
+Without them both are off and the buttons stay hidden. Pass `canRemove` too, so a missing Wix permission stops the deletion before it starts. Every row about a player must carry their ID in `memberId`.
 [How it works and how to release it](../docs/account-deletion.md).
 
 ## Hosted photo links

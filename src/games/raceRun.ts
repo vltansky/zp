@@ -60,8 +60,8 @@ export function ghost(paint:number){
   return kit.mesh(new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.63,depthWrite:false}))
 }
 
-function create(stage:Stage,level:number):Run{
-  const race=new Race(level),{course,gate:first}=race,{player:p,world}=stage
+export function raceRun(stage:Stage,race:Race):Run{
+  const {course,gate:first}=race,{player:p,world}=stage
   const restore=stage.closedRoads()
   stage.weather(course.hour,course.weather)
   const ready=seat(stage,{x:first.a,z:first.b,yaw:first.yaw},true)
@@ -151,6 +151,6 @@ function create(stage:Stage,level:number):Run{
   }
 }
 
-export const game:Game={create,
+export const game:Game={create:(stage,level)=>raceRun(stage,new Race(level)),
   goals:l=>[l===courses.length-1?tr('Виграти фінал'):tr('Фінішувати в першій трійці'),l===courses.length-1?tr('Перемогти за ')+time(courses[l].gold+20):tr('Посісти перше місце'),tr('Час до ')+time(courses[l].gold)],
   help:touch=>(touch?tr('Джойстик і кнопка нітро.'):tr('WASD або стрілки · Shift для нітро · пробіл для ручника.'))+tr(' Проїжджайте ворота по черзі. Ворота дають 22 % нітро. У повороті ')+(touch?tr('торкніться «Гальмо» й вирівняйте джойстик'):tr('торкніться ручника, тримайте газ і вирівняйте авто'))+tr('. За дрифт ще 15 %.')}

@@ -1,0 +1,164 @@
+name: Baseline QA compare
+
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Base commit SHA or ref (e.g. origin/main)
+        type: string
+        required: true
+      scripts:
+        description: Space-separated QA script names from qa/scripts.json
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Plan baseline matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      base_sha: ${{ steps.plan.outputs.base_sha }}
+      head_sha: ${{ steps.plan.outputs.head_sha }}
+      scripts: ${{ steps.plan.outputs.scripts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          BASE_REF: ${{ inputs.base }}
+          SCRIPTS: ${{ inputs.scripts }}
+        run: |
+          git fetch --no-tags origin main 2>/dev/null || true
+          base_sha=$(git rev-parse --verify "${BASE_REF}^{commit}")
+          head_sha=$(git rev-parse HEAD)
+          scripts_json=$(jq -cn --arg s "$SCRIPTS" '$s | split(" ") | map(select(length > 0)) | unique')
+          echo "base=$base_sha head=$head_sha scripts=$scripts_json"
+          echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$head_sha" >> "$GITHUB_OUTPUT"
+          echo "scripts=$scripts_json" >> "$GITHUB_OUTPUT"
+
+  prepare:
+    name: Prepare dist (${{ matrix.side }})
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        side:
+          - base
+          - head
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select ${{ matrix.side }} revision
+        id: rev
+        env:
+          SIDE: ${{ matrix.side }}
+          BASE_SHA: ${{ needs.plan.outputs.base_sha }}
+          HEAD_SHA: ${{ needs.plan.outputs.head_sha }}
+        run: |
+          sha="$HEAD_SHA"
+          if [ "$SIDE" = "base" ]; then
+            sha="$BASE_SHA"
+            git checkout --detach --force "$BASE_SHA"
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.22.1'
+          cache: pnpm
+      - name: Restore cached dist for ${{ steps.rev.outputs.sha }}
+        id: cache-dist
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist
+          key: zp-dist-${{ steps.rev.outputs.sha }}
+      - name: Install and build if not cached
+        if: steps.cache-dist.outputs.cache-hit != 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          node node_modules/vite/bin/vite.js build
+          node build.mjs
+      - name: Save dist cache for compare matrix
+        if: steps.cache-dist.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist
+          key: zp-dist-${{ steps.rev.outputs.sha }}
+
+  compare:
+    name: Baseline (${{ matrix.side }} / ${{ matrix.script }})
+    needs: [plan, prepare]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        side:
+          - base
+          - head
+        script: ${{ fromJSON(needs.plan.outputs.scripts) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select ${{ matrix.side }} revision
+        id: rev
+        env:
+          SIDE: ${{ matrix.side }}
+          BASE_SHA: ${{ needs.plan.outputs.base_sha }}
+          HEAD_SHA: ${{ needs.plan.outputs.head_sha }}
+        run: |
+          sha="$HEAD_SHA"
+          if [ "$SIDE" = "base" ]; then
+            sha="$BASE_SHA"
+            git checkout --detach --force "$BASE_SHA"
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.22.1'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Restore cached dist for ${{ steps.rev.outputs.sha }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist
+          key: zp-dist-${{ steps.rev.outputs.sha }}
+          fail-on-cache-miss: true
+      - name: Run ${{ matrix.script }} (${{ matrix.side }})
+        env:
+          SCRIPT: ${{ matrix.script }}
+        run: |
+          touch dist/index.html dist/Zaporizhzhia.html 2>/dev/null || true
+          mkdir -p dist/qa
+          set +e
+          ZP_NO_REBUILD=1 ZP_BROWSER_LIMIT=1 ZP_HEADLESS_WORKERS=2 node qa/run.mjs --fresh "$SCRIPT"
+          code=$?
+          set -e
+          echo "$code" > dist/qa/exit.txt
+          echo "${{ steps.rev.outputs.sha }}" > dist/qa/sha.txt
+      - name: Upload baseline logs
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: baseline-${{ matrix.side }}-${{ matrix.script }}
+          path: |
+            dist/qa/*.log
+            dist/qa/summary.json
+            dist/qa/exit.txt
+            dist/qa/sha.txt
+          if-no-files-found: ignore
+          retention-days: 1

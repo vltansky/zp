@@ -1,5 +1,6 @@
 import {cleanEmail, listRoles, setRole} from './playerRoles.mjs'
-import {codeKey, rowOf} from './referrals.mjs'
+import {movementKey} from './guestReferral.mjs'
+import {codeKey, rewardKeys, rowOf} from './referrals.mjs'
 
 const atOnce = 10
 
@@ -11,46 +12,59 @@ async function drop(store, id) {
   if (await store.get(id)) await store.remove(id)
 }
 
-async function dropAll(store, media, rows) {
-  // A public link must stop working before anything else is touched.
-  const order = row => ['publication', 'share'].includes(row.kind) ? 0 : 1
-  const queue = [...rows].sort((a, b) => order(a) - order(b))
-  // The files go before the rows that name them, so a retry can still find what is left.
-  const files = rows.map(row => row.fileId).filter(Boolean)
-  const links = queue.filter(row => order(row) === 0), rest = queue.filter(row => order(row) === 1)
-  const remove = async list => {
-    for (let i = 0; i < list.length; i += atOnce) {
-      await Promise.all(list.slice(i, i + atOnce).map(row => drop(store, row._id)))
-    }
+async function dropEach(store, rows) {
+  for (let i = 0; i < rows.length; i += atOnce) {
+    await Promise.all(rows.slice(i, i + atOnce).map(row => drop(store, row._id)))
   }
-  await remove(links)
+}
+
+/** The index rows of the photos' public links. Not every store can list them by member. */
+async function linksOf(store, owner, photos) {
+  const links = []
+  for (let i = 0; i < photos.length; i += atOnce) {
+    links.push(...await Promise.all(photos.slice(i, i + atOnce).map(row => store.get(owner + '-share-' + row.photoId))))
+  }
+  return links.filter(row => row?.memberId === owner)
+}
+
+async function dropAll(store, media, owner, listed) {
+  const photos = listed.filter(row => row.kind === 'photo')
+  const links = await linksOf(store, owner, photos)
+  const rows = [...new Map([...listed, ...links].map(row => [row._id, row])).values()]
+  // A public link must stop working before anything else is touched. Each step removes only what
+  // the steps after it do not need, so a retry can still find what is left: a link is found by
+  // its index, the index by its photo, and a file by the row that names it.
+  const tokens = rows.filter(row => row.kind === 'publication').map(row => row.profile?.token).filter(Boolean).map(token => ({_id: 'shared-' + token}))
+  await dropEach(store, tokens)
+  await dropEach(store, rows.filter(row => ['publication', 'share'].includes(row.kind)))
+  const files = photos.map(row => row.fileId).filter(Boolean)
   if (files.length) await media.remove(files)
-  await remove(rest)
+  await dropEach(store, rows.filter(row => !['publication', 'share'].includes(row.kind)))
 }
 
 /** Deletes one cloud photo with its public link. */
 export async function deletePhoto(store, media, owner, id) {
   const photo = await store.get(owner + '-photo-' + id)
-  const link = await store.get(owner + '-share-' + id)
-  const mine = [photo, link].filter(row => row?.memberId === owner)
-  const token = link?.memberId === owner && link.profile?.token
-  if (token) await drop(store, 'shared-' + token)
-  await dropAll(store, media, mine)
+  // The link is looked up even when only it is left of an earlier attempt.
+  if (photo && photo.memberId !== owner) return
+  await dropAll(store, media, owner, [photo ?? {_id: owner + '-photo-' + id, kind: 'photo', photoId: id}])
 }
 
 /**
  * Removes everything stored about a member, then the Wix sign-in itself. Each step can be
  * repeated: after a failure the account stays closed and the player can ask again.
+ * `canRemove` throws when the site may not delete a sign-in, before anything is touched.
  */
-export async function deleteAccount({store, media, removeMember, confirmedEmail, roles}, owner) {
+export async function deleteAccount({store, media, removeMember, canRemove, confirmedEmail, roles}, owner) {
+  await canRemove?.()
   const email = cleanEmail(await confirmedEmail(owner))
   await store.save(owner, {kind: 'deleted', memberId: owner})
   const clear = async () => {
     const rows = await store.owned(owner)
-    await dropAll(store, media, rows.filter(row => row.memberId === owner && row._id !== owner))
-    // This row belongs to the inviter, so the query above does not return it.
-    await drop(store, rowOf(owner))
-    await drop(store, await codeKey(owner))
+    await dropAll(store, media, owner, rows.filter(row => row.memberId === owner && row._id !== owner))
+    // The first row belongs to the inviter. The others may live where only photos and invited
+    // players can be listed by member.
+    for (const key of [rowOf(owner), movementKey(owner), await codeKey(owner), ...rewardKeys(owner)]) await drop(store, key)
   }
   await clear()
   if (email && (await listRoles(store, roles)).some(row => row.email === email)) await setRole(store, email, null, roles)

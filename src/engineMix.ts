@@ -1,3 +1,4 @@
+import type {RainDrive} from './rainDrive.ts'
 import {clamp} from './planar.ts'
 import type {Impact,Scrape} from './impact.ts'
 
@@ -13,7 +14,7 @@ export type EngineInput={
   desktop?:boolean;downshift?:boolean;side?:number
   model?:number;surface?:string;wet?:boolean;joints?:number;wheelImpact?:number;wetness?:number
   grade?:number;acceleration?:number;steer?:number;braking?:boolean;handbrake?:boolean
-  iron?:boolean;distance?:number;wheelbase?:number;pose?:{x:number;z:number;y:number}
+  iron?:boolean;distance?:number;wheelbase?:number;pose?:{x:number;z:number;y:number;roadContact?:{rain:RainDrive}}
   impact?:Impact; scrape?:Scrape
 }
 
@@ -70,8 +71,8 @@ export function engineMix({desktop=false,outside=false,speed,gear,throttle,shift
   // even at top speed, with only a small change in tone as speed rises.
   const airSpeed=on?clamp(Math.abs(speed)/46,0,1):0
   // Behind the car it grows with the square of speed and meets the tyres near
-  // 150 km/h. The level is a game choice, not a measurement.
-  const wind=outside?.036*airSpeed**2:(desktop?.0045:.0035)*airSpeed**1.5
+  // 120 km/h. The level is a game choice, not a measurement.
+  const wind=outside?.036*clamp(airSpeed*1.38,0,1)**2:(desktop?.0045:.0035)*airSpeed**1.5
   const punch=desktop&&!shifting?1+.24*load:1
   // Bring out the firing pulses under load. Back off at sustained high
   // speed, and leave idle, the shift cut and the overrun recording alone.

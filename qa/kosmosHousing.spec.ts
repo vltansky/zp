@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {buildingStyle} from '../src/buildingStyle.ts'
-import {kosmosWalls} from '../src/kosmosPanels.ts'
+import {kosmosPanoramaWalls,kosmosWalls} from '../src/kosmosPanels.ts'
 import {schools} from '../src/schoolSites.ts'
 import {surveyCity} from './surveyCity.ts'
 
@@ -26,4 +26,18 @@ test('school 90 on Chumachenka belongs to the 1970 classroom footprint',()=>{
   assert.equal(schools.get(b.id),90)
   assert.equal(b.number,'13-Б')
   assert.equal(buildingStyle(b).levels,4)
+})
+
+test('Kosmos panorama matches retain the five and nine storey apartment blocks',()=>{
+  const blocks=new Map(surveyCity.buildings.map(b=>[b.id,b]))
+  const levels:number[]=[]
+  for(const [id] of kosmosPanoramaWalls){
+    const b=blocks.get(id)!,style=buildingStyle(b)
+    assert.equal(b.type,'apartments',String(id))
+    assert.equal(style.levels,b.levels,String(id))
+    assert.equal(style.block,'panel',String(id))
+    assert.equal(style.brick,false,String(id))
+    levels.push(style.levels)
+  }
+  assert.deepEqual(levels.sort(),[5,5,5,5,5,5,5,9,9,9,9,9,9])
 })

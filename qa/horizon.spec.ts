@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {bankProfile,coastWeight,projectGranite,reachGrid} from '../src/horizonGrid.ts'
+import {bankProfile,coastWeight,downsampleHorizon,projectGranite,reachGrid} from '../src/horizonGrid.ts'
 import {surveyCity} from './surveyCity.ts'
 
 test('the shipped horizon covers the playable bounds at ten metres per pixel',()=>{
@@ -107,4 +107,25 @@ test('bank reflections use the local water level and ignore land on the near sid
   }
   bankProfile(new Uint8Array(4),1,1,-200,-200,profile)
   assert.ok(profile.every(s=>s===0))
+})
+
+test('downsampleHorizon keeps water sentinel separate from land crowns and preserves max granite',()=>{
+  // 4x2 grid: left 2x2 block has 3 water + 1 land pixel; right 2x2 has 3 land + 1 water pixel.
+  const src=new Uint8Array(4*2*4)
+  const put=(x:number,y:number,r:number,g:number,b:number,a:number)=>{
+    const k=4*(y*4+x);src[k]=r;src[k+1]=g;src[k+2]=b;src[k+3]=a
+  }
+  put(0,0,20,255,200,0);put(1,0,22,255,200,0);put(0,1,24,255,200,10);put(1,1,120,40,100,90)
+  put(2,0,100,30,40,0);put(3,0,110,50,40,180);put(2,1,90,40,40,20);put(3,1,20,255,200,0)
+  const out=downsampleHorizon(src,4,2,2)
+  assert.deepEqual([out.width,out.height],[2,1])
+  // Majority water block: water altitude average (22), sentinel 255, averaged coast B (175), max granite A (90).
+  assert.deepEqual([...out.pixels.slice(0,4)],[22,255,175,90])
+  // Majority land block: land altitude average (100), land crown average (40, never contaminated by 255), averaged B (80), max A (180).
+  assert.deepEqual([...out.pixels.slice(4,8)],[100,40,80,180])
+  // coastWeight with 20 m cell matches the downsampled centre at (10, 10).
+  const single=new Uint8Array(16)
+  single[2]=255
+  assert.equal(coastWeight(single,2,2,10,10,20),1)
+  assert.equal(coastWeight(single,2,2,20,20,20),.25)
 })

@@ -52,7 +52,6 @@ import {cityDay} from './cityDay/mode.ts'
 import {regions as fairRegions} from './cityDay/plan.ts'
 import {railRegions} from './childRail/plan.ts'
 import {oakPlace,oakRegions} from './oakGlade/plan.ts'
-import {portalPoints} from './portal/plan.ts'
 import {islandRegions} from './khortytsia/plans.ts'
 import {trailBoards} from './khortytsiaTrailPlan.ts'
 import {finish} from './startupWork.ts'
@@ -64,6 +63,7 @@ import plaster from '../assets/plaster_wall_diffuse.png'
 import pavement from '../assets/pavement_diffuse.png'
 import {uploadOnce} from './uploadOnce.ts'
 import {still} from './still.ts'
+import {scenes,ownsFountain} from './places/towns/scene.ts'
 import {markCullBox} from './sceneCull.ts'
 
 const tau=Math.PI*2,bit=new T.BoxGeometry(),rod=new T.CylinderGeometry(.5,.5,1,12)
@@ -181,17 +181,18 @@ export class Site {
         const size=2*g.boundingSphere!.radius*Math.max(...part.map(([matrix])=>matrix.getMaxScaleOnAxis()))
         // Sub-65 cm props are sub-texel in the sun shadow map; keep benches, poles, bollards, trees and buildings casting.
         mesh.castShadow=this.shadows&&size>=.65&&m!==water&&m!==poolSurface&&!m.userData.noShadow
-        mesh.receiveShadow=true
+        mesh.receiveShadow=!(m instanceof T.ShaderMaterial)
         if(m===flagCloth){
           // The shadow trails the cloth by a tick, so it must not fall on it.
           mesh.customDepthMaterial=flagDepth
           mesh.receiveShadow=false
         }
         mesh.computeBoundingSphere()
-        // Drop small parts once they shrink below about two pixels. The
-        // largest instance sets the range; Three's LOD switches by distance.
+        // Drop small parts once they shrink below about two pixels. Phones have
+        // half the viewport width so sub-1.2 m ornaments shrink below 2 px sooner.
         const {center,radius}=mesh.boundingSphere!
-        const reach=Math.min(this.range,size<1.2?Math.max(70,size*550):Math.max(90,size*700))+radius
+        const smallReach=size<1.2?Math.max(device.mobile?48:70,size*(device.mobile?360:550)):Math.max(90,size*700)
+        const reach=Math.min(this.range,smallReach)+radius
         if(reach>1200)out.add(mesh)
         else{
           const lod=new T.LOD()
@@ -587,10 +588,11 @@ export function landmarks(w:World){
     if(!points.length)return
     work.push({bounds:landmarkBounds(points,margin),load})
   }
-  const clockPoint=w.city.items.find(i=>i.type==='clock')?.p
+  const clockPoint=!w.city.town&&w.city.items.find(i=>i.type==='clock')?.p
   if(clockPoint)stamp('boulevard-clock',[clockPoint,...boulevardLights(clockPoint),...promenadeBeds],12,s=>clock(w,s))
   const glory=gloryBeds(w.city)
   stamp('glory-beds',glory.map(({x,z})=>[x,z]),Math.max(0,...glory.map(({length})=>length*.5))+10,s=>plantGlory(w,s,glory))
+  for(const scene of scenes)stamp(scene.name,scene.points,scene.margin,(s,out)=>scene.draw(w,s,out))
   monumentSites(w,()=>new Site(),add)
   genericMonumentSites(w,()=>new Site(),add)
   const helicopters=w.city.items.filter(i=>i.type==='monument'&&i.name==='Мі-2').map(i=>i.p)
@@ -603,7 +605,7 @@ export function landmarks(w:World){
 
   const pools=w.city.areas.filter(a=>basinKind(a))
   add('boulevard-pools',pools.flatMap(a=>a.p),7,out=>boulevardPools(w,out,pools))
-  for(const item of w.city.items)if(item.type==='fountain'&&parkFountain(...item.p)!=='cascade'){
+  for(const item of w.city.items)if(item.type==='fountain'&&parkFountain(...item.p)!=='cascade'&&!ownsFountain(item.p)){
     add('fountain-'+item.p.join(','),[item.p,...(mappedPool(item)??[])],64,out=>fountain(w,out,group,item))
   }
   stamp('union-garden',[gardenCenter,...gardenArcs.flat()],10,s=>unionGarden(s,w,plant))
@@ -670,11 +672,6 @@ export function landmarks(w:World){
       return [stampWork('dubovyi-wheel',[wheel],18,(s,out)=>drawWheel(w,s,out))]
     })
   }
-  const portals=portalPoints(w.city)
-  if(portals.length)lazy(portals,3,async()=>{
-    const {drawPortals}=await import('./portal/model.ts')
-    return [stampWork('town-portals',portals,3,(_,out)=>drawPortals(w,out))]
-  })
   let parkDetailsChunk:Promise<typeof import('./parkDetails.ts')>|undefined
   const loadParkDetails=()=>parkDetailsChunk??=import('./parkDetails.ts')
   const rainbowPoints:Point[]=[terrace(0,-bay),terrace(0,6*bay)]

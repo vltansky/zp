@@ -1,5 +1,6 @@
 import {fireworkPlace} from './newYear/fireworkPlace.ts'
 import {placeName,tr} from './i18n.ts'
+import {town} from './towns.ts'
 import {Matrix4,Vector3,type PerspectiveCamera} from 'three'
 import {atlasPois} from './atlasPois.ts'
 import type {World} from './geography.ts'
@@ -35,6 +36,7 @@ export class OverlookPlaces{
   private height=0
   private overlays:HTMLElement[]
   private covered:Box[]=[]
+  private signs=''
 
   constructor(private dialog:HTMLDialogElement,private world:World,private navigate:(point:Point,place?:Place)=>void){
     this.layer.className='overlook-places'
@@ -43,7 +45,7 @@ export class OverlookPlaces{
     this.layer.hidden=true
     this.overlays=[...dialog.querySelectorAll<HTMLElement>('footer > *, .overlook-zoom, #fireworkTravel')]
     this.hints=world.city.places.map(place=>this.hint(place.id,'place',place.name,place.p,place))
-    this.hints.push(this.hint(fireworkPlace.id,'place',tr('Пульт салюту'),fireworkPlace.target,fireworkPlace))
+    if(!town)this.hints.push(this.hint(fireworkPlace.id,'place',tr('Пульт салюту'),fireworkPlace.target,fireworkPlace))
     if(this.measure)this.measure.font='600 13px system-ui'
     dialog.append(this.layer)
   }
@@ -54,11 +56,15 @@ export class OverlookPlaces{
     for(const hint of this.visible)if(hint.button?.contains(element))return hint
   }
 
-  frame(camera:PerspectiveCamera,focus:Vector3){
+  frame(camera:PerspectiveCamera,focus:Vector3,taken:readonly Box[]=[]){
     const {clientWidth:width,clientHeight:height}=this.dialog
     if(!width||!height)return
     this.clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
-    if(!this.layer.hidden&&width===this.width&&height===this.height&&this.clip.equals(this.last))return
+    // Busy spots shift a little every second. Only a real step moves the labels.
+    const signs=taken.map(box=>box.map(v=>Math.round(v/16))).join(';')
+    const still=!this.layer.hidden&&width===this.width&&height===this.height&&this.clip.equals(this.last)
+    if(still&&signs===this.signs)return
+    this.signs=signs
     // Reading these after moving the labels would force a layout every frame.
     if(this.layer.hidden||width!==this.width||height!==this.height)this.covered=this.overlays.map(el=>{
       const {left,top,right,bottom}=el.getBoundingClientRect()
@@ -81,7 +87,7 @@ export class OverlookPlaces{
       return [{hint,x,y,centre:(x-width/2)**2+(y-height/2)**2}]
     }).sort((a,b)=>Number(b.hint.place===fireworkPlace)-Number(a.hint.place===fireworkPlace)||rank[a.hint.kind]-rank[b.hint.kind]||a.centre-b.centre)
 
-    const blocked=[...this.covered]
+    const blocked=[...this.covered,...taken]
     const visible=new Set<Hint>(),names=new Set<string>()
     const limit=Math.min(10,Math.max(3,Math.floor(width*height/43000)))
     const buttonHeight=this.coarse.matches?44:34
@@ -110,7 +116,7 @@ export class OverlookPlaces{
       hint.button!.hidden=true
     }
     this.visible=visible
-    return true
+    return !still
   }
 
   private hint(id:string,kind:Kind,label:string,point:Point,place?:Place):Hint{

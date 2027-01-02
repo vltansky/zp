@@ -2,6 +2,7 @@
 // pushing a game change, CI does not. Limits are in qa/guard.json.
 //   pnpm build && pnpm guard                         all parts
 //   pnpm guard phone day files                       only these parts
+//   pnpm guard day:courtyard,avenue day:car          subset of views in a part
 //   pnpm guard --update --reason "why it may grow"   record the current numbers
 //   --html file   a prepared standalone build   --out dir   pictures and report
 // The game runs on a clock that moves only when this script asks for a frame,
@@ -14,7 +15,7 @@ import {parseArgs} from 'node:util'
 import sharp from 'sharp'
 import {openGame,withBrowser} from './harness.mjs'
 import {gpuMemory} from './gpuMemory.mjs'
-import {compareGuard,pictureStats} from './guardRules.mjs'
+import {compareGuard,guardReportName,parseGuardPart,pictureStats} from './guardRules.mjs'
 
 const root=resolve(import.meta.dirname,'..'),limitsFile=join(root,'qa/guard.json')
 const {values:opt,positionals}=parseArgs({allowPositionals:true,options:{
@@ -180,7 +181,7 @@ async function settle(page,id){
     last=revision
   }
 }
-async function measure(part){
+async function measure({part,selected,runShaderStops}){
   const report={},frames=12
   await withBrowser(async browser=>{
     const {page,errors}=await openGame(browser,{...devices[part],file:opt.html,init:[gpuMemory,heldClock,...small(part)?[fewUniforms]:[]],console:true,maxLength:400,timeout:300_000})
@@ -191,7 +192,7 @@ async function measure(part){
     await cdp.send('Profiler.enable')
     // Skips pixels, not work: every draw call and triangle is still issued.
     const pixels=on=>page.evaluate(on=>{const gl=sim.renderer.getContext();on?gl.disable(gl.RASTERIZER_DISCARD):gl.enable(gl.RASTERIZER_DISCARD)},on)
-    for(const [i,v] of views[part].entries()){
+    for(const {v,index:i} of selected){
       const id=`${part} ${v.id}`,started=Date.now()
       const arrive=time=>page.evaluate(({v,time})=>{
         __held.reset(time);__held.rows=[]
@@ -265,7 +266,7 @@ async function measure(part){
     // A shader the browser refuses leaves its surface undrawn without an error:
     // the game does not ask, for speed. Look at every program, and at places
     // with materials of their own that no measured view shows.
-    for(const [x,z,yaw] of shaderStops[part]??[]){
+    for(const [x,z,yaw] of runShaderStops?shaderStops[part]??[]:[]){
       await page.evaluate(([x,z,yaw])=>{
         sim.jump({...sim.city.places[0],id:'probe',p:[x,z],target:[x+Math.sin(yaw),z-Math.cos(yaw)]},{x,z,yaw});sim.district.load(Infinity)
       },[x,z,yaw])
@@ -302,17 +303,16 @@ async function files(){
 }
 
 await mkdir(opt.out,{recursive:true})
-const unknown=parts.find(part=>part!=='files'&&!views[part])
-if(unknown)throw Error('Unknown part '+unknown)
+const parsed=parts.map(spec=>({spec,...parseGuardPart(spec,views)}))
 // Guard owns the browser queue for the entire comparison, but each
 // simultaneous page still consumes a software renderer.
 const jobs=browserLimit
-const queue=[...new Set(parts)],measured={}
+const queue=[...new Map(parsed.map(item=>[item.spec,item])).values()],measured={}
 await Promise.all(Array.from({length:Math.min(jobs,queue.length)},async()=>{
-  while(queue.length){const part=queue.shift();measured[part]=part==='files'?await files():await measure(part)}
+  while(queue.length){const item=queue.shift();measured[item.spec]=item.part==='files'?await files():await measure(item)}
 }))
-const report=Object.assign({},...parts.map(part=>measured[part]))
-await writeFile(join(opt.out,`report-${parts.join('-')}.json`),JSON.stringify(report,null,1))
+const report=Object.assign({},...parts.map(spec=>measured[spec]))
+await writeFile(join(opt.out,guardReportName(parts)),JSON.stringify(report,null,1))
 for(const [view,{numbers}] of Object.entries(report))console.log(view.padEnd(18),Object.entries(numbers).map(([k,v])=>k+' '+v).join('  '))
 
 const saved=JSON.parse(await readFile(limitsFile,'utf8').catch(()=>'{"views":{}}'))

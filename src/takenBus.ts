@@ -77,7 +77,10 @@ export function takenBus(){
     bus.speed=p.drive?Math.abs(p.speed):0;bus.metres+=run;bus.braking=p.drive&&p.braking
     bus.curvature=Math.abs(run)>.01?turn/run:0;bus.sweep=(bus.sweep??0)+turn
     if(p.drive&&network){
-      lostContact(p.world,bus,s,dt)
+      // Only trolleybuses draw current. A diesel bus or marshrutka off the
+      // wired streets kept its speed and never showed «Немає контакту з дротами» (#976).
+      if(s.trolley||s.trolleybus)lostContact(p.world,bus,s,dt)
+      else s.unwired=0
       approach(bus,s,stops)
     }else if(s.destination)s.destination.open=false
     s.door=Math.max(0,Math.min(1,s.door+(p.drive&&!s.destination?.open?-dt:dt)/1.1))

@@ -156,9 +156,9 @@ export class Sight{
   }
   // The best street position for each wall longer than 7 m, best wall first.
   // OpenFACADES calls this an isovist search; here only outlines and mapped crowns block a view.
-  views(b,levels=5){
+  views(b,levels=5,{alternate=false}={}){
     const turn=Math.sign(b.p.reduce((s,[x,z],i)=>{const [u,v]=b.p[(i+1)%b.p.length];return s+x*v-z*u},0))
-    const height=levels*3.05,out=[]
+    const height=levels*3.05,out=[],candidates=[]
     for(const [i,a] of b.p.entries()){
       const e=b.p[(i+1)%b.p.length],l=Math.hypot(e[0]-a[0],e[1]-a[1])
       if(l<7)continue
@@ -175,9 +175,22 @@ export class Sight{
         const trees=open.reduce((s,m)=>s+this.leaves(at,m),0)/open.length
         // Full height fits a 60 degree view from about 0.8 of the height away.
         const score=open.length/3*square*Math.min(1,d/(height*.8))*Math.min(1,45/d)/(1+trees)
-        if(!best||score>best.score)best={wall:i,length:l,at,street,distance:d,open:open.length/3,trees,score,...aim(at,mid,height)}
+        if(!alternate&&best&&score<=best.score)continue
+        const view={wall:i,length:l,at,street,distance:d,open:open.length/3,trees,score,...aim(at,mid,height)}
+        if(!best||score>best.score)best=view
+        if(alternate&&open.includes(marks[1]))candidates.push(view)
       }
       if(best)out.push(best)
+    }
+    // A long workshop may expose just one wall to a street. Look for
+    // parallax on the same wall without changing public city rankings.
+    if(alternate&&out.length===1){
+      const [front]=out
+      const second=candidates.filter(v=>{
+        const gap=Math.abs(v.heading-front.heading)
+        return Math.min(gap,360-gap)>=15&&Math.hypot(v.at[0]-front.at[0],v.at[1]-front.at[1])>=6
+      }).sort((a,b)=>b.score-a.score)[0]
+      if(second)out.push(second)
     }
     return out.sort((p,q)=>q.score*Math.min(q.length,40)-p.score*Math.min(p.length,40))
   }

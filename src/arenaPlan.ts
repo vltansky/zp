@@ -12,6 +12,8 @@ export type ScoreInfo={homeName?:string;awayName?:string;clock?:string;subtitle?
 export const arenaDisplay=new WeakMap<World,(home:number,away:number,info?:ScoreInfo)=>void>()
 export const arenaCampus='w95359781'
 export const arenaCentre:Point=[-981,-1068],arenaTilt=.033,arenaLevel=74
+/** Top of the grass: slavutychArena.ts lays the pitch this far over the ground. */
+export const arenaGrass=arenaLevel+.06
 const cos=Math.cos(arenaTilt),sin=Math.sin(arenaTilt)
 /** u runs across the pitch towards the east stand, v along it to the south. */
 export const arenaPoint=(u:number,v:number):Point=>
@@ -35,6 +37,15 @@ export const stands:Stand[]=[
   {name:'east',turn:Math.PI/2,front:41,shift:0,half:55,base:2.9,rows:24,sectors:9,back:24.1,stairs:[1,8]},
   {name:'west',turn:-Math.PI/2,front:42,shift:3,half:50,base:3.6,rows:16,sectors:8,back:21,stairs:[1,7]},
 ]
+/** Sector numbers run clockwise from the south end of the west stand: seen from
+ * the pitch, left to right. Listed here along `a`, so against that order; 0 is a
+ * bare column. Plates 1-3 repeat outside the south stand, as on the photographs. */
+export const sectorPlates:Record<Stand['name'],number[]>={
+  west:[5,4,3,2,1],
+  north:[0,8,0,0,7,0,0,0,6],
+  east:[0,13,0,0,12,0,0,11,0,0,10,0,0,9],
+  south:[1,2,3,16,15,0,14],
+}
 /** Glazed boxes over the middle of the west stand. */
 export const boxes={middle:-2,half:26}
 export const rowsEnd=(s:Stand)=>walkway+s.rows*tread

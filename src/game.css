@@ -1,6 +1,7 @@
 @import './styles/base.css';
 @import './styles/loading.css';
 @import './styles/lobby.css';
+@import './styles/desktopDownload.css';
 @import './styles/overlook.css';
 @import './styles/hud.css';
 @import './styles/touch.css';
@@ -9,9 +10,15 @@
 @import './styles/chat.css';
 @import './styles/ai.css';
 @import './styles/news.css';
+@import './styles/release.css';
 @import './styles/dialogs.css';
 @import './styles/compactHud.css';
 @import './styles/mobileLayout.css';
 @import './styles/welcome.css';
 @import './styles/spawnPicker.css';
 @import './styles/fireworks.css';
+@import './styles/rewards.css';
+@import './styles/tuning.css';
+@import './styles/controlsGuide.css';
+@import './styles/rally.css';
+@import './styles/trains.css';

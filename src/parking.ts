@@ -20,6 +20,8 @@ export interface Lot {
   orientation?:string
   capacity?:number
   cars:[x:number,z:number,yaw:number][]
+  // Circles worn by sliding cars. They run from `from` for `sweep` radians.
+  circles?:{x:number;z:number;r:number;from:number;sweep:number}[]
 }
 export interface ParkedCar {
   x:number;z:number;yaw:number;dx:number;dz:number;seed:number

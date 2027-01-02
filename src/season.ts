@@ -4,6 +4,7 @@
 // menu switches by opening the same spot again.
 import {asked as cityDayAsked,cityDay} from './cityDay/mode.ts'
 import {length as fairLength,spot as fairSpot} from './cityDay/plan.ts'
+import {telemetry} from './telemetry.ts'
 
 export type Season='summer'|'winter'
 /** What a player sees who has never chosen. The one line to flip for a holiday. */
@@ -27,7 +28,7 @@ function read(){
 export const season=pickSeason(globalThis.location?.search??'',read(),globalThis.document?defaultSeason:'summer',cityDay)
 export const winter=season==='winter'
 
-export type Spot={x:number;z:number;yaw:number;foot?:boolean}
+export type Spot={x:number;z:number;yaw:number;foot?:boolean;car?:number;coat?:number;craft?:'boat'|'heli'|'stork';goal?:[number,number]}
 /** The next page opens here. */
 export function keepSpot(spot:Spot){
   try{sessionStorage.setItem(spotKey,JSON.stringify(spot))}catch{/* Private mode: the page opens at the start. */}
@@ -39,6 +40,7 @@ export function switchSeason(next:Season,spot?:Spot){
     localStorage.setItem(key,next)
   }catch{/* Private mode: the address below still carries the choice. */}
   if(spot)keepSpot(spot)
+  telemetry?.navigating()
   const url=new URL(location.href)
   url.searchParams.delete('fair')
   url.searchParams.set('season',next)
@@ -57,6 +59,7 @@ export function openFair(from?:Spot){
   }
   const {x,z,u,v}=fairSpot('park',s,-1)
   keepSpot({x,z,yaw:Math.atan2(u,-v),foot:true})
+  telemetry?.navigating()
   const url=new URL(location.href)
   url.searchParams.delete('season')
   url.searchParams.set('fair','1')
@@ -66,6 +69,7 @@ export function openFair(from?:Spot){
 /** Back to the ordinary city in the season chosen before. */
 export function leaveFair(spot:Spot){
   keepSpot(spot)
+  telemetry?.navigating()
   const url=new URL(location.href),saved=read()
   url.searchParams.delete('fair')
   // A named season also keeps the October fair from opening again at once.
@@ -79,7 +83,14 @@ export const seasonSpot=(():Spot|undefined=>{
     const text=globalThis.sessionStorage?.getItem(spotKey)
     if(!text)return
     sessionStorage.removeItem(spotKey)
-    const {x,z,yaw,foot}=JSON.parse(text)
-    if([x,z,yaw].every(Number.isFinite))return {x,z,yaw,foot:foot===true}
+    const raw=JSON.parse(text)
+    const {x,z,yaw,foot,car,coat,craft,goal}=raw
+    if(![x,z,yaw].every(Number.isFinite))return
+    const out:Spot={x,z,yaw,foot:foot===true}
+    if(Number.isInteger(car)&&car>=0)out.car=car
+    if(Number.isInteger(coat)&&coat>=0)out.coat=coat
+    if(craft==='boat'||craft==='heli'||craft==='stork')out.craft=craft
+    if(Array.isArray(goal)&&goal.length===2&&goal.every(Number.isFinite))out.goal=[goal[0],goal[1]]
+    return out
   }catch{/* No storage, no spot. */}
 })()

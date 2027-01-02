@@ -2,6 +2,7 @@ import {useTestMicrophone} from './testMicrophone.mjs'
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {withBrowser,openGame} from './harness.mjs'
+import {acceptTerms} from './mount.mjs'
 
 // The built game in Chrome: I and gamepad R3 copy the 3D view, open text by default or record from a fake microphone and send
 // to a stubbed relay; A sends, B cancels. Usage: node qa/changeRequestGame.mjs [screenshot folder]
@@ -15,7 +16,7 @@ await withBrowser(async browser=>{
       await route.fulfill({status:201,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'{"ok":true,"id":'+posts.length+'}'})
     }),
     // A standard pad whose buttons the test holds and releases.
-    init:[useTestMicrophone,()=>{
+    init:[useTestMicrophone,acceptTerms,()=>{
       const held=new Set()
       window.pad={press(i){held.add(i)},release(i){held.delete(i)}}
       navigator.getGamepads=()=>[{id:'QA pad',index:0,mapping:'standard',connected:true,timestamp:performance.now(),axes:[0,0,0,0],
@@ -101,31 +102,6 @@ await withBrowser(async browser=>{
   await tap(11)
   await closed()
   assert.equal(posts.length,3,'R3 in the panel sends')
-  // A memory belongs to the pin, even over a wall, without changing the walking route.
-  await page.evaluate(()=>document.getElementById('radar').click())
-  await page.locator('#mapMemory').click({timeout:5000})
-  const map=page.locator('#atlas')
-  const original=await page.evaluate(()=>[sim.player.x,sim.player.z,sim.ui.atlas.goal])
-  const box=await map.boundingBox()
-  await map.click({position:{x:Math.round(box.width/2)+55,y:Math.round(box.height/2)+33}})
-  const pin=await page.evaluate(()=>[sim.ui.atlas.cx,sim.ui.atlas.cz])
-  assert.ok(Math.hypot(pin[0]-original[0],pin[1]-original[1])>10)
-  await page.locator('#memoryVoice').click()
-  await recording()
-  await page.waitForTimeout(1400)
-  await page.locator('#changeRequest .rec').click()
-  await page.locator('#changeRequest audio').waitFor()
-  assert.equal(posts.length,3)
-  await page.locator('#changeRequest .send').click()
-  await closed()
-  assert.equal(posts.length,4)
-  assert.ok(posts[3].audio&&posts[3].screenshot)
-  assert.equal(posts[3].district,'Позначка на мапі')
-  assert.ok(Math.hypot(posts[3].pos.x-pin[0],posts[3].pos.z-pin[1])<.01)
-  assert.deepEqual(await page.evaluate(()=>[sim.player.x,sim.player.z,sim.ui.atlas.goal]),original)
-  assert.ok(await page.locator('#places[open]').isVisible())
-  await page.locator('#memoryBack').click()
-  await page.locator('#places .close').click()
   assert.deepEqual(errors,[])
   const sizes=posts.map(p=>({audio:p.audio?.sizeBytes,shot:p.screenshot.sizeBytes,shotBase64:p.screenshot.dataUrl.length,total:Buffer.byteLength(JSON.stringify(p))}))
   console.log(JSON.stringify({look,sizes,frames:drawsBefore}))

@@ -2,9 +2,9 @@ import {Color,type Vector3} from 'three'
 import {winter} from './season.ts'
 import {falls,raining} from './wetness.ts'
 
-// Winter opens in the last light of a snowy afternoon: the garlands are on and
-// the whole street is still readable.
-export const initialAtmosphere=winter?{hour:15.75,weather:'Rain'}:{hour:8,weather:'Clear'}
+// Open in clear, low-angle sunlight in both seasons: best visual depth and
+// fastest boot/driving performance without falling-snow or rain overhead.
+export const initialAtmosphere=winter?{hour:13.5,weather:'Clear'}:{hour:8,weather:'Clear'}
 export const hazeByQuality=[.0051,.00337,.00255]
 // Share of that haze left in clear daylight. Street panoramas of August 2016
 // keep near-black windows 300 m away, while the full haze lifted the darkest
@@ -56,20 +56,20 @@ export function lightingProfile(hour:number,weather:string){
   // is blue, so shade reads neutral instead of brown. Dusk leans lilac.
   // A closed cloud layer hides the blue and its image lighting is grey too
   // (cloudDeck.ts), so the fill is almost neutral and a shade cool.
-  const skyColor=new Color(0x9aadd0).lerp(new Color(storm?0xa8b0ba:wet?0xc9cdd2:cloud?0xd2d7dc:0xceddf6),day)
-  skyColor.lerp(new Color(0xbcb6e2),twilight*(cloud?.25:.65))
-  const groundColor=new Color(0x9b9b9e).lerp(new Color(0xc1b199),day)
+  const skyColor=new Color(0x93a8cf).lerp(new Color(storm?0xa6afb9:wet?0xc7ccd2:cloud?0xd2d7dc:0xbfd4f8),day)
+  skyColor.lerp(new Color(0xb8b2e4),twilight*(cloud?.25:.72))
+  const groundColor=new Color(0x98989c).lerp(new Color(0xc4b092),day)
   // Without sun the street returns grey light, not the warm summer bounce.
-  groundColor.lerp(new Color(wet?0xa3a29f:cloud?0xb6b2aa:0xe2c8a0),day)
-  const fogColor=new Color(0x1d2b40).lerp(new Color(storm?0x66737f:wet?0xbec2c3:cloud?0xbec5ca:0xe9d8bb),day)
-  fogColor.lerp(new Color(storm?0x3c4757:cloud?0x647287:0x7a789f),twilight*.82)
+  groundColor.lerp(new Color(wet?0xa3a29f:cloud?0xb6b2aa:0xe8c996),day)
+  const fogColor=new Color(0x18253a).lerp(new Color(storm?0x66737f:wet?0xbec2c3:cloud?0xbec5ca:0xe8d9bf),day)
+  fogColor.lerp(new Color(storm?0x3a4556:cloud?0x617087:0x76749e),twilight*.85)
   // Fade the warm horizon before blue twilight takes over. Keep the
   // calibrated noon and overcast palette, including the cool sky in shade.
   // By eight in the morning, when the game opens, the August sun stands almost
   // thirty degrees up and lights the street nearly as white as at noon.
   const lowSun=cloud?0:smooth(0,.32,altitude)*(1-smooth(.22,.52,altitude))
-  const sunColor=new Color(0xffa45c).lerp(new Color(cloud?0xf6f7f8:0xffe0b0),cloud?1:clamp01(altitude*1.6)*(1-.53*lowSun))
-  fogColor.lerp(new Color(0xffb373),.56*lowSun)
+  const sunColor=new Color(0xff9c4d).lerp(new Color(cloud?0xf6f7f8:0xffe2b3),cloud?1:clamp01(altitude*1.6)*(1-.55*lowSun))
+  fogColor.lerp(new Color(0xffad66),.62*lowSun)
   // Ease visibility at both ends of the clear morning so moving the
   // clock never switches fog abruptly or overrides an explicit weather preset.
   const hazeScale=cloud?1:1-smooth(6,7.5,hour)+smooth(9,10.5,hour)
@@ -78,15 +78,15 @@ export function lightingProfile(hour:number,weather:string){
   // Daylight adds a cool component to distant air. Vanish at low sun so
   // amber sunsets and the lilac twilight keep their existing colours.
   const air=cloud?0:smooth(.18,.66,altitude)
-  const airTint=new Color(1-.26*air,1-.04*air,1+.45*air)
+  const airTint=new Color(1-.28*air,1-.04*air,1+.48*air)
   // A white ground returns cold sky light from below, and the air over it is pale.
   if(winter){
     // The low sun gilds the snow at the ends of the day and is white at noon.
-    sunColor.lerp(new Color(0xfff1e2),.62*smooth(.16,.38,altitude))
-    skyColor.lerp(new Color(0xc3d0e4),.45*day)
-    groundColor.lerp(new Color(0xc9d4e4),.8)
-    fogColor.lerp(new Color(cloud?0xd3dae3:0xd8dfea),.6*day)
-    fogColor.lerp(new Color(0x46546f),.5*(1-day)*(cloud?1:.5))
+    sunColor.lerp(new Color(0xfff0dc),.58*smooth(.16,.38,altitude))
+    skyColor.lerp(new Color(0xb7c9e6),.52*day)
+    groundColor.lerp(new Color(0xc4d1e6),.82)
+    fogColor.lerp(new Color(cloud?0xd0d8e3:0xd5deeb),.58*day)
+    fogColor.lerp(new Color(0x3f4e6b),.55*(1-day)*(cloud?1:.55))
   }
   // A thunderhead takes about half the light of an ordinary rain cloud. The
   // horizon stays a little brighter than the zenith, as under a squall line.
@@ -97,10 +97,10 @@ export function lightingProfile(hour:number,weather:string){
     glow,hazeScale,airTint,sunColor,angle,altitude,day,twilight,skyColor,groundColor,fogColor,
     // What is left of the sun under cloud only models form. At .63 it still
     // drew the shadow of every car and post.
-    sunIntensity:(storm?.12:wet?.2:cloud?.26:4.35)*day,
-    ambient:(.32+day*(cloud?2.36:.76)+twilight*(cloud?.25:.36))*(storm?.56:wet?.78:1),
-    environment:.04+day*(storm?.22:wet?.35:cloud?.29:.32)+twilight*(cloud?.045:.075),
-    background:.045+day*(storm?.27:wet?.76:cloud?.82:1.22)+twilight*(cloud?.13:.24)
+    sunIntensity:(storm?.12:wet?.2:cloud?.28:5.1)*day,
+    ambient:(.32+day*(cloud?2.32:.72)+twilight*(cloud?.24:.34))*(storm?.56:wet?.78:1),
+    environment:.04+day*(storm?.22:wet?.35:cloud?.3:.34)+twilight*(cloud?.045:.075),
+    background:.042+day*(storm?.27:wet?.76:cloud?.82:1.22)+twilight*(cloud?.13:.24)
   }
 }
 

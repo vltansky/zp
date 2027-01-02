@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {withBrowser} from './harness.mjs'
 import {chatShell,mount} from './mount.mjs'
 
-const minute=60*1000
+const minute=60*1000,join='Вайбкодите? Долучайтеся: github.com/vltansky/zp'
 const alpha='Це альфа-версія! Всі ідеї та претензії щодо локацій бажано висловлювати через внутрішню ігрову кнопку "I" прив\'язкою по місцевості'
 await withBrowser(async browser=>{
   for(const touch of [false,true]){
@@ -25,7 +25,7 @@ window.game={multiplayer}`,{query:'qa&multiplayer=local'+(touch?'&touch=1':''),v
         welcome(roomId='test'){this.emit({type:'welcome',roomId,chat:true,name:'self',roster:[]})}
       }
       const loading=document.createElement('div');loading.id='loading';document.body.append(loading)
-      game.multiplayer({touch,player:{drive:false},release(){},toast(){}},{follow(){},guests(){}},{add(){}})
+      game.multiplayer({touch,atlas:{},player:{drive:false},release(){},toast(){}},{follow(){},guests(){}},{add(){}})
       socket.welcome()
     },touch)
     const history=()=>page.locator('#cityLog .chatSystem').allTextContents()
@@ -64,7 +64,7 @@ window.game={multiplayer}`,{query:'qa&multiplayer=local'+(touch?'&touch=1':''),v
     assert.equal(await fresh(),1)
     assert.deepEqual(await history(),['Спільнота: t.me/gta_zp',alpha])
     for(let i=0;i<3;i++)await page.clock.fastForward(5*minute)
-    assert.deepEqual(await history(),['Спільнота: t.me/gta_zp','Спільнота: t.me/gta_zp',alpha])
+    assert.deepEqual(await history(),['Спільнота: t.me/gta_zp',join,'Спільнота: t.me/gta_zp',alpha])
     assert.deepEqual(await page.evaluate(()=>sent.filter(m=>m.type==='chat')),[],'system notices must stay local')
     await page.evaluate(()=>document.getElementById('connection').click())
     assert.equal((await history()).length,0)

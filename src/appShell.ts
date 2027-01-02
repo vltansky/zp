@@ -1,5 +1,20 @@
-// The iPhone and iPad app (ios/) adds this name to the browser string. No imports: the
+// The apps add their name to the browser string: ios/ and desktop/. No imports: the
 // statistics and the save code ask before anything else loads.
-/** Inside the app there is no sign-in: Google refuses embedded pages, and Apple wants its
- * own sign-in beside it. Progress stays on the device, as for any guest. */
-export const insideIosApp=()=>/\bZaporizhzhiaApp\//.test(globalThis.navigator?.userAgent??'')
+const named=(name:string)=>(globalThis.navigator?.userAgent??'').includes(name+'/')
+export const insideIosApp=()=>named('ZaporizhzhiaApp')
+/** Windows and Mac. */
+export const insideDesktopApp=()=>named('ZaporizhzhiaDesktop')
+export const insideShell=()=>insideIosApp()||insideDesktopApp()
+/** iPads report a Mac with a touch screen. */
+export const deviceOs=(agent:string,touch=0)=>/iPhone|iPad|iPod/.test(agent)||/Mac/.test(agent)&&touch>1?'ios':
+  /Android/.test(agent)?'android':
+  /Mac/.test(agent)?'mac':
+  /Windows|Win32|Win64|WOW64/.test(agent)?'win':
+  /Linux|X11/.test(agent)?'linux':'other'
+/** A page opened inside Telegram, Instagram and the like, without the browser's own settings. */
+export const inAppBrowser=(agent:string)=>/Instagram|Telegram|FBAN|FBAV|FB_IAB|TikTok|BytedanceWebview|musical_ly|Viber|\bLine\/|; wv\)|\bwv\b/i.test(agent)
+  ||/iPhone|iPad|iPod/.test(agent)&&/AppleWebKit/.test(agent)&&!/Safari\/|CriOS|FxiOS|EdgiOS|OPiOS/.test(agent)
+/** Google refuses embedded pages. The Windows and Mac app signs in through the browser since
+ * 1.1 (desktop/login.mjs). The iPhone app does not: Apple wants its own sign-in beside it.
+ * Without one, progress stays on the device, as for any guest. */
+export const withoutAccounts=()=>insideIosApp()||/ZaporizhzhiaDesktop\/1\.0\./.test(globalThis.navigator?.userAgent??'')

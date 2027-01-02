@@ -7,9 +7,9 @@ import {mount} from './mount.mjs'
 import {withBrowser} from './harness.mjs'
 
 const html=`<canvas id="game"></canvas><div id="toast" hidden></div><dialog id="cityMenu"><button id="playCity">Грати</button><button id="theme" hidden></button></dialog>
-<span id="soundSlot"></span><select id="station"></select><input id="musicSound" type="checkbox"><button id="music"><span id="radioStatus"></span></button>`
+<span id="soundSlot"></span><select id="station"></select><input id="musicSound" type="checkbox"><label><input id="radioVolume" type="range" min="0" max="100" step="5" value="100"></label><button id="music"><span id="radioStatus"></span></button>`
 // Every live host in radio.ts: a missed one would reach the real network.
-const live=/hitfm|kissfm|radioroks|nasheradio|tvstitch|radiorelax|radiojazz|radioplayer/
+const live=/hitfm|kissfm|radioroks|nasheradio|tvstitch|radiorelax|radiojazz|radioplayer|radiobayraktar|melodiafm|mediaonline/
 const source=`
   import {radio,sound} from './src/radio.ts'
   import * as own from './src/radioOwn.ts'
@@ -39,7 +39,9 @@ const source=`
 `
 await withBrowser(async browser=>{
   const streams=[]
-  const options={html,css:false,query:'',route:request=>{
+  const telemetry=`window.faults=[];window.used=[]
+    export const telemetry={fault:(issue,error,resource,why)=>faults.push(issue+' '+why),used:(feature,choice)=>used.push(feature+':'+choice)}`
+  const options={html,css:false,query:'',telemetry,route:request=>{
     if(!live.test(request.url()))return
     streams.push(request.url())
     return {status:404,body:''}
@@ -51,13 +53,18 @@ await withBrowser(async browser=>{
     throw error
   })
   const mean=async(ms=2500)=>page.evaluate(async ms=>{let s=0,n=0;const end=performance.now()+ms;while(performance.now()<end){s+=level()**2;n++;await new Promise(r=>setTimeout(r,60))}return Math.sqrt(s/n)},ms)
-  assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#station optgroup')].map(g=>[g.label,g.children.length])),[['Прямий ефір',11],['Станції гри',4]])
+  assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#station optgroup')].map(g=>[g.label,g.children.length])),[['Прямий ефір',17],['Станції гри',4]])
   assert.equal(await page.evaluate(()=>contexts.length),0,'no context before a gesture')
   await page.locator('#playCity').click()
   await until(()=>window.meter&&level()>.004)
   assert.match(streams[0],/HitFM_Best/)
   assert.equal(await page.evaluate(()=>contexts.length),1)
   await until(()=>toasts.some(t=>t.includes('«Шовковиця»')))
+  // All three tries failed: the report names the station that was asked for.
+  const report=await page.evaluate(()=>({faults,skipped:used.filter(u=>u.startsWith('radio-skip'))}))
+  assert.equal(report.faults.length,1)
+  assert.match(report.faults[0],/^radio error \w+ live-10$/)
+  assert.deepEqual(report.skipped,['radio-skip:live-10','radio-skip:live-0','radio-skip:live-1'])
   await page.waitForTimeout(2500)
   const cabin=await mean()
   // Out of the car: the same song, muffled, from where it stands.
@@ -131,8 +138,8 @@ await withBrowser(async browser=>{
     return document.querySelector('#radioStatus').textContent==='Увімкнути радіо'?'off':document.querySelector('#station').value
   })
   const order=[]
-  for(let i=0;i<17;i++)order.push(await cycle())
-  assert.deepEqual(order,['live-10',...Array.from({length:10},(_,i)=>'live-'+i),'shovkovytsia','zmina','naberezhna','proizd','off','live-10'])
+  for(let i=0;i<23;i++)order.push(await cycle())
+  assert.deepEqual(order,['live-10',...Array.from({length:10},(_,i)=>'live-'+i),...Array.from({length:6},(_,i)=>'live-'+(i+11)),'shovkovytsia','zmina','naberezhna','proizd','off','live-10'])
   assert.equal(await again.page.evaluate(()=>localStorage.getItem('zp-radio-station')),'zmina','a QA page keeps nothing')
   assert.deepEqual(again.errors,[])
 })
@@ -154,6 +161,19 @@ await withBrowser(async browser=>{
   await page.waitForFunction(()=>tracks.at(-1).muted)
   await page.evaluate(()=>{player.drive=true})
   await page.waitForFunction(()=>!tracks.at(-1).muted&&tracks.at(-1).volume===.14)
+  // Someone talks nearby: the music steps back and returns to the same loudness.
+  await page.evaluate(()=>{state.talking=true})
+  await page.waitForFunction(()=>tracks.at(-1).volume<.04&&!tracks.at(-1).muted)
+  await page.evaluate(()=>{state.talking=false})
+  await page.waitForFunction(()=>tracks.at(-1).volume>.137)
+  const slide=value=>page.locator('#radioVolume').evaluate((input,value)=>{input.value=value;input.dispatchEvent(new Event('input'));input.dispatchEvent(new Event('change'))},value)
+  await slide('50')
+  await page.waitForFunction(()=>Math.abs(tracks.at(-1).volume-.035)<.002)
+  assert.equal(await page.evaluate(()=>localStorage.getItem('zp-radio-volume')),'50')
+  await slide('0')
+  await page.waitForFunction(()=>tracks.at(-1).muted)
+  await slide('100')
+  await page.waitForFunction(()=>!tracks.at(-1).muted&&tracks.at(-1).volume>.137)
   assert.deepEqual(errors,[])
 })
 await withBrowser(async browser=>{
@@ -209,11 +229,12 @@ await withBrowser(async browser=>{
   const {page,errors}=await mount(browser,source+`
     import {radioWheel} from './src/radioWheel.ts'
     document.body.classList.add('touchUi','driving')
-    radioWheel(set,active=>state.paused=active)
+    const wheel=radioWheel(set,active=>state.paused=active)
+    addEventListener('keydown',e=>{if(e.code==='KeyR')wheel.press(e)})
   `,{html:html+'<button id="viewSeat"></button>',hasTouch:true,viewport:{width:844,height:390},route:r=>live.test(r.url())?{status:404,body:''}:undefined})
   await page.tap('#playCity')
   await page.tap('#radioBtn')
-  assert.equal(await page.locator('[data-station]').count(),11)
+  assert.equal(await page.locator('[data-station]').count(),17)
   await page.tap('#radioGroup')
   assert.equal(await page.locator('[data-station]').count(),4)
   await page.tap('[data-station=zmina]')
@@ -228,5 +249,23 @@ await withBrowser(async browser=>{
   await page.tap('#radioBtn')
   await page.keyboard.press('Escape')
   await page.waitForFunction(()=>!state.paused)
+  // R on a keyboard: a tap steps to the next station, a hold opens the wheel.
+  const station=()=>page.locator('#station').inputValue(),from=await station()
+  await page.keyboard.down('r');await page.waitForTimeout(500);await page.keyboard.up('r')
+  assert.ok(await page.locator('#radioWheel').evaluate(d=>d.open))
+  assert.equal(await station(),from,'holding does not step')
+  // Neighbours keep a finger's width on the smallest phone.
+  await page.evaluate(()=>{if(document.querySelectorAll('[data-station]').length<17)document.querySelector('#radioGroup').click()})
+  const gaps=await page.evaluate(()=>{
+    const boxes=[...document.querySelectorAll('[data-station],#radioOff')].map(b=>b.getBoundingClientRect())
+    return {small:Math.min(...boxes.map(b=>b.width)),out:boxes.some(b=>b.left<0||b.right>innerWidth),
+      near:Math.min(...boxes.flatMap((a,i)=>boxes.slice(i+1).map(b=>Math.hypot(a.x-b.x,a.y-b.y))))}
+  })
+  assert.ok(gaps.small>43.5&&gaps.near>=44&&!gaps.out,JSON.stringify(gaps))
+  await page.keyboard.press('r')
+  await page.waitForFunction(()=>!state.paused)
+  assert.equal(await station(),from,'closing does not step')
+  await page.keyboard.press('r')
+  await page.waitForFunction(()=>set.current()!=='')
   assert.deepEqual(errors,[])
 })

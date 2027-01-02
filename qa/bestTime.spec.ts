@@ -9,6 +9,8 @@ test('a timed route keeps the best time and tells the difference',()=>{
   assert.equal(finishLine('damba',62.4),'Фініш · 1:02 · перший результат')
   assert.equal(finishLine('damba',64.9),'Фініш · 1:04 · до рекорду 2,5 с')
   assert.equal(bestTime('damba'),62.4)
+  assert.equal(finishLine('damba',62.3999),'Фініш · 1:02 · повтор рекорду')
+  assert.equal(finishLine('damba',62.41),'Фініш · 1:02 · до рекорду 0,01 с')
   assert.equal(finishLine('damba',60.4),'Фініш · 1:00 · новий рекорд, швидше на 2,0 с')
   assert.equal(bestTime('damba'),60.4);assert.equal(bestTime('home'),undefined)
 })

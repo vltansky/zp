@@ -73,7 +73,7 @@
 #ride,#horn,#sit,#sip,#cheer,#puff,#stub{border-right:1px solid var(--line)}
 #sit,#sip,#cheer,#puff{color:var(--accent)}
 .passenger:not(.photograph) #stick.touch,.passenger:not(.photograph) #pad.touch{display:none!important}
-.photograph :is(#cityChat,.cityTag,#find,#place,#hint,#action,#radar,#goal,#speed,#chooser){display:none}
+.photograph :is(#cityChat,.cityTag,#find,#place,#hint,#action,#radar,#goal,#speed,#chooser,#rally){display:none}
 
 #homeMap{width:100%;margin-top:7px;border:1px solid var(--line);border-radius:8px}
 #homeMap svg{width:18px}

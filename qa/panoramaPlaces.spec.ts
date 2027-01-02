@@ -1,3 +1,4 @@
+import {Player} from '../src/motion.ts'
 import {surveyWorld} from './surveyWorld.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
@@ -67,7 +68,39 @@ test('ЗНП has a canopy on posts, a low shop and a free lane between the pumps
   for(let v=1;v<depth-1;v+=.5)assert.ok(!world.wall(x+c*width/2-s*v,z+s*width/2+c*v,1),'the lane under the canopy is blocked at '+v)
 })
 
+test('ЗНП leaves the mapped turn and exit clear in both directions',()=>{
+  const driver=new Player(world)
+  for(const id of [119569156,763046214,763046215]){
+    const [a,b]=world.city.roads.find(r=>r.id===id)!.p
+    for(const [[x,z],[u,v]] of [[a,b],[b,a]]){
+      const length=Math.hypot(u-x,v-z),c=(u-x)/length,s=(v-z)/length,yaw=Math.atan2(c,-s)
+      for(let t=0;t<=length;t+=.2){
+        assert.ok(driver.free(x+t*c,z+t*s,true,yaw),'driveway '+id+' at '+t)
+      }
+      if(id!==763046215)continue
+      const car=new Player(world)
+      car.board(0)
+      car.x=x;car.z=z;car.yaw=yaw;car.y=world.ground(x,z)
+      const progress=()=>(car.x-x)*c+(car.z-z)*s
+      for(let t=0;t<300&&progress()<length;t++)car.tick(1/60,1,0,false,false,false)
+      assert.ok(progress()>=length,'exit blocked at '+[car.x,car.z])
+    }
+  }
+})
+
 test('the round pavilion on Сталеварів leaves the walk round it free (#154)',()=>{
   assert.ok(world.wall(...pavilionPoint(0,4),.3))
   for(const u of [-4.4,4.4])for(let d=-2;d<9;d+=.5)assert.ok(!world.wall(...pavilionPoint(u,d),.32),`walk blocked at ${u}, ${d}`)
+})
+
+test('Kosmichna keeps the 2016 grove clear of the later supermarket and its access lane open',()=>{
+  const site=surveyWorld.city.buildings.find(b=>b.id===796963744)!
+  assert.ok(site)
+  assert.ok(!world.city.buildings.some(b=>b.id===site.id))
+  const stems=world.city.items.filter(i=>i.type==='tree'&&inside(...i.p,site.p))
+  assert.equal(stems.length,12)
+  for(const id of [195056728,195056732,195056734,195056740])
+    assert.ok(world.city.buildings.some(b=>b.id===id))
+  for(let t=.1;t<1;t+=.05)
+    assert.ok(!world.wall(9170.11+18.18*t,7164.96-85.32*t,1))
 })

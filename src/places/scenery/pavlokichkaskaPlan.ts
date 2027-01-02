@@ -1,3 +1,5 @@
+import {kichkasHall} from './kichkasHall.ts'
+import {withKichkasCampuses} from './kichkasCampuses.ts'
 import type {MapDetail} from '../../mapDetail.ts'
 import type {Area,City,Point} from '../../types.ts'
 
@@ -18,16 +20,30 @@ export function forecourt(s:number,d:number):Point{
 }
 
 export function withPavlokichkaska(city:City):City{
+  city=withKichkasCampuses(city)
   let buildings=city.buildings
   let street43=false,hasTower=false
   let apron:Area|undefined
   for(const [i,b] of city.buildings.entries()){
+    const hall=kichkasHall(b)
+    if(hall!==b){
+      if(buildings===city.buildings)buildings=buildings.slice()
+      buildings[i]=hall
+      continue
+    }
     if(b.id===311086689)street43=true
     if(b.id===tower43)hasTower=true
     if(b.type==='yes'&&!b.shop&&!b.name&&lassaliaHouses.has(b.id)){
       if(buildings===city.buildings)buildings=buildings.slice()
       const estimate=largerHouses.has(b.id)&&b.levels==null&&b.height==null&&b.guess==null
       buildings[i]={...b,type:'house',...estimate?{guess:1}:{}}
+      continue
+    }
+    // Symchycha 63 and 68. Both rows of windows are visible on 18 August
+    // 2016. Discard only the two-metre import so a future survey can win.
+    if((b.id===311086272||b.id===311086791)&&b.type==='apartments'&&b.height===2&&b.levels==null){
+      if(buildings===city.buildings)buildings=buildings.slice()
+      buildings[i]={...b,levels:2,height:undefined,roof:'hipped',colour:b.id===311086791?'#c2b180':'#bab3a2'}
       continue
     }
     // Nasosna 17, #789. Estimated from the neighbouring shop's shadow.

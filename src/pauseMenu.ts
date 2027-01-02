@@ -1,6 +1,6 @@
-import {tr} from './i18n.ts'
-import {guideUrl} from './aiAssistants.ts'
-import {outbound} from './gameUrl.ts'
+import {english,tr} from './i18n.ts'
+import {contributing,outbound} from './gameUrl.ts'
+import {termsUrl} from './playerTerms.ts'
 // The pause menu groups controls by purpose. Settings keeps only technical
 // preferences. Weather, places and vehicles each have their own tab.
 export const tabs=[
@@ -36,7 +36,7 @@ export const bindings:[string,[string,string][]][]=[
   [tr('Трамвай'),[['F',tr('Біля трамвая на зупинці: за кермо · вийти')],['W S',tr('Хід · гальмо')],['Shift',tr('Прискорення')],[tr('Пробіл'),tr('Екстрене гальмо')],['E',tr('Двері')],['G',tr('Дзвінок')]]],
   [tr('За столиком'),[[tr('Пробіл'),tr('Ковток пива або кави')],['G',tr('Будьмо! · підніміть келихи за одним столиком упродовж 3 с, щоб отримати ще по напою')],['E',tr('Встати')]]],
   [tr('Місця'),[['M',tr('Тривимірна мапа')],['Shift+M',tr('Мапа місць')],['/',tr('Пошук адреси')]]],
-  [tr('Меню'),[['Esc',tr('Меню · закрити вікно')],['K',tr('Усі клавіші')],['U',tr('На весь екран · назад')],['J',tr('Перегони й завдання')],['Shift + J',tr('Коло на час')],['Backspace',tr('Коло з початку')],['I',tr('Запросити зміни на карті')],['T',tr('Чат')],['~',tr('Мікрофон: натиснути або тримати')],['Tab',tr('Гравці й рахунок (утримуйте)')],['R',tr('Перемикати станції · після останньої вимкнути радіо')],['P',tr('Фоторежим')],['H',tr('Сховати інтерфейс')]]],
+  [tr('Меню'),[['Esc',tr('Меню · закрити вікно')],['K',tr('Усі клавіші')],['U',tr('На весь екран · назад')],['J',tr('Перегони й завдання')],['Shift + J',tr('Коло на час')],['Backspace',tr('Закрити підказку · прибрати позначку · у перегонах: коло з початку')],['I',tr('Запросити зміни на карті')],['T',tr('Чат')],['[',tr('Сховати або показати чат')],['~',tr('Мікрофон: натиснути або тримати')],[']',tr('Голоси поруч: кого чути')],['Tab',tr('Гравці й рахунок (утримуйте)')],['R',tr('Наступна станція · утримуйте, щоб вибрати за логотипом')],['P',tr('Фоторежим')],['H',tr('Сховати інтерфейс')]]],
   [tr('Геймпад'),[[tr('Лівий · правий стік'),tr('Рух · огляд')],['RT · LT',tr('Газ · гальмо й задній хід')],[tr('RB або B · LB'),tr('Ручник · вид назад')],['A · L3',tr('Стрибок (тримай — вище), у повітрі ще раз, на паркан — перелізти · біг')],[tr('A в авто'),tr('Нітро')],[tr('RT · LT у гелікоптері'),tr('Вище · нижче')],['L3 · B',tr('Сигнал в авто · дія поруч пішки')],[tr('LB пішки'),tr('Закурити · затяжка')],[tr('A · X за столиком'),tr('Ковток · будьмо')],['Y · X',tr('Сісти в авто або вийти · транспорт')],['Back · Start',tr('Мапа · меню')],['R3',tr('Запросити зміни на карті')],[tr('A · B у запиті'),tr('Надіслати · скасувати')],[tr('Хрестовина · A · B'),tr('Вибір у меню')]]]
 ]
 
@@ -49,13 +49,18 @@ const policy=typeof __ZP_POLICY__!=='undefined'&&__ZP_POLICY__
   ?[{icon:'history',label:tr('Політика конфіденційності'),href:'https://www.vltansky.com/zp/privacy/',about:true}] as const:[]
 export const links=[
   {icon:'heart',label:tr('Донат фонду «Повернись живим»'),href:outbound('https://savelife.in.ua/donate/')},
-  // aiContribute.ts opens its sheet instead; the address is the same story in words.
-  {icon:'code',label:tr('Зробити зміну з ChatGPT'),href:guideUrl,id:'aiMenu'},
   {icon:'news',label:tr('Що нового'),href:'https://www.vltansky.com/zp/changelog/',about:true},
   {icon:'send',label:tr('Спільнота в Telegram'),href:'https://t.me/gta_zp',highlighted:true},
+  {icon:'news',label:tr('Новини в Telegram'),href:'https://t.me/zp_game_updates'},
+  {icon:'code',label:tr('Вайбкодите? Долучайтеся до проєкту!'),href:contributing},
+  {icon:'news',label:tr('Безпека та прозорість'),href:'https://www.vltansky.com/zp/security/'+(english?'?lang=en':'?lang=uk'),about:true},
   {icon:'code',label:tr('Код гри на GitHub'),href:'https://github.com/vltansky/zp',about:true},
+  {icon:'history',label:tr('Умови користування'),href:termsUrl,about:true},
   ...policy
 ] as const
+
+// Whose game this is and on what terms. ownership.mjs says the same in the built files.
+export const ownership=`<small id="ownership">© 2026 Vlad Tansky ${tr('та учасники ZP')} · <a target="_blank" rel="noopener" href="https://github.com/vltansky/zp/blob/main/LICENSE">AGPL-3.0</a> · <a target="_blank" rel="noopener" href="https://github.com/vltansky/zp">${tr('Початковий код')}</a><br>${tr('Публікуєте змінену версію гри — відкрийте її код за тією самою ліцензією.')}</small>`
 
 // Mouse look turns 0.0034 rad per pixel at the default sensitivity.
 export const sensitivity={min:.4,max:2.5,initial:1}

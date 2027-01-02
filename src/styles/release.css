@@ -1,0 +1,59 @@
+/* Compact update notice in chat (or top-left fallback when solo/offline) and changelog dialog. */
+#cityLog>div.chatRelease,#release.chatRelease{
+  display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;width:fit-content;max-width:100%;
+  padding:4px 9px;border-left:3px solid var(--accent);border-radius:7px;
+  background:#1f1a0ee6;color:#fff5dc;font-size:13px;line-height:1.35;text-shadow:0 1px 2px #000;
+  pointer-events:auto;
+}
+#release.chatRelease{width:fit-content;max-width:min(440px,calc(100vw - 2 * var(--pad)));margin-top:5px}
+#ui>#release.chatRelease{position:absolute;top:var(--pad);left:var(--pad);margin-top:0;z-index:3}
+#release.chatRelease[hidden]{display:none!important}
+.chatRelease.urgent{background:#2a1f0df2}
+.chatRelease .releaseLabel{min-width:0;overflow-wrap:anywhere;font-weight:560}
+#cityLog .chatRelease button,#release.chatRelease button{
+  display:inline-flex;align-items:center;gap:5px;min-height:24px;padding:1px 8px;
+  border-radius:6px;font-size:12.5px;font-weight:700;line-height:1.2;text-shadow:none;white-space:nowrap;
+}
+#cityLog .chatRelease .releaseOpen,#release.chatRelease .releaseOpen{background:var(--accent);color:#1d1608}
+#cityLog .chatRelease .releaseOpen:hover,#release.chatRelease .releaseOpen:hover{background:#ffd37e}
+#cityLog .chatRelease .releaseNow,#release.chatRelease .releaseNow{background:oklch(1 0 0/.14);color:#fff}
+#cityLog .chatRelease .releaseNow:hover,#release.chatRelease .releaseNow:hover{background:oklch(1 0 0/.24)}
+#cityLog .chatRelease .releaseClose,#release.chatRelease .releaseClose{padding:0 5px;color:#fff9;background:none;font-size:15px}
+.chatRelease kbd{min-width:17px;height:17px;padding:0 4px;display:inline-grid;place-items:center;border:0;border-radius:4px;background:#1d1608;color:var(--accent);font-size:11px;line-height:1;font-weight:750}
+.touchUi #release.chatRelease{margin-top:0;max-width:min(360px,100%);padding:6px 10px}
+.touchUi #release.chatRelease button{min-height:32px;padding:0 10px}
+body:is(.photograph,.gaming) #release.chatRelease,body:has(dialog[open]) #release.chatRelease{visibility:hidden}
+
+#releaseDialog{width:min(520px,94vw);max-height:92dvh;padding:16px 18px;overscroll-behavior:contain}
+#releaseDialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:12px}
+#releaseDialog [hidden]{display:none!important}
+#releaseDialog>*{min-width:0;margin:0}
+#releaseDialog header{padding:0;align-items:flex-start;gap:10px}
+#releaseDialog h2{margin:0;font-size:1.18rem}
+#releaseDialog .lead{margin:4px 0 0;font-size:.9rem;color:var(--muted)}
+#releaseDialog .releaseBody{overflow:auto;max-height:62dvh;padding-right:4px;touch-action:pan-y}
+#releaseDialog .releaseSub,#releaseDialog .releaseMore,#releaseDialog .releaseEmpty{margin:0 0 10px;font-size:.86rem;color:var(--muted);line-height:1.45}
+#releaseDialog .releaseMore{margin:10px 0 0}
+#releaseDialog .releaseList{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#releaseDialog .releaseList li{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:oklch(.14 .008 265)}
+#releaseDialog .releaseRow{display:flex;align-items:baseline;gap:10px;font-size:.92rem;line-height:1.4}
+#releaseDialog .releaseRow time{flex:none;font-size:.78rem;font-weight:650;color:var(--accent);font-variant-numeric:tabular-nums}
+#releaseDialog .releaseRow span{min-width:0;overflow-wrap:anywhere}
+#releaseDialog .releasePhoto{display:block;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+#releaseDialog .releasePhoto img{display:block;width:100%;height:auto}
+#releaseDialog .releaseRoute{justify-self:start;display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:oklch(1 0 0/.07);color:var(--accent);font-size:.82rem;font-weight:650}
+#releaseDialog .releaseRoute:hover{background:oklch(1 0 0/.14);border-color:color-mix(in oklch,var(--accent) 50%,var(--line))}
+#releaseDialog .releaseRoute svg{width:15px;height:15px;flex:none}
+#releaseDialog .releaseActions{display:grid;gap:10px;padding-top:2px}
+#releaseDialog .releaseGo{min-height:44px;border-radius:11px;background:var(--accent);color:#1d1608;font-weight:700;font-size:.95rem}
+#releaseDialog .releaseGo:hover{background:#ffd37e}
+#releaseDialog .releaseLinks{display:flex;flex-wrap:wrap;gap:8px}
+#releaseDialog .releaseLinks a{flex:1 1 160px;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:oklch(.22 .008 265);color:var(--ink);font-size:.88rem;font-weight:600;text-decoration:none}
+#releaseDialog .releaseLinks a:hover{background:oklch(.28 .008 265)}
+#releaseDialog .releaseLinks a.releaseTg{border-color:color-mix(in oklch,var(--accent) 45%,var(--line));color:var(--accent)}
+#releaseDialog .releaseLinks svg{width:18px;height:18px;flex:none}
+#releaseDialog :is(a,button):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+#updateMenu{border-color:color-mix(in oklch,var(--accent) 55%,var(--line));color:var(--accent)}
+#updateMenu .releaseBadge{margin-left:auto;padding:2px 7px;border-radius:999px;background:var(--accent);color:#1d1608;font-style:normal;font-size:.76rem;font-weight:750;font-variant-numeric:tabular-nums}
+.touchUi #releaseDialog .close{display:inline-flex!important;flex:none;width:44px;height:44px;border-radius:50%;background:oklch(.27 .008 265)}

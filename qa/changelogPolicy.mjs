@@ -13,9 +13,8 @@ export function missingEntries(base, head, cwd = process.cwd()) {
   // Only newly added fragments still present at the final revision can cover a change.
   const fresh = new Set(paths('diff','--name-only','--diff-filter=A','-z',start,head,'--','changes/*.md'))
   const missing = []
-  for (const sha of git('rev-list',start+'..'+head).trim().split('\n').filter(Boolean)) {
-    // Combined diffs skip changes inherited from either parent. Their original commits are checked separately.
-    const files = paths('diff-tree','-r','-c','--no-commit-id','--name-status','--no-renames','-z',sha)
+  for (const sha of git('rev-list','--no-merges',start+'..'+head).trim().split('\n').filter(Boolean)) {
+    const files = paths('diff-tree','-r','--no-commit-id','--name-status','--no-renames','-z',sha)
     let game = false
     let entry = false
     for (let i=0; i<files.length; i+=2) {
@@ -24,7 +23,11 @@ export function missingEntries(base, head, cwd = process.cwd()) {
       if (/^A+$/.test(files[i]) && fresh.delete(path)) entry = true
     }
     if (!game || entry) continue
-    const reason = git('show','-s','--format=%(trailers:key=Changelog-exempt,valueonly)',sha).trim()
+    // Git's %(trailers) only inspects the last paragraph, so fall back to scanning
+    // the full body when Co-Authored-By/session trailers follow a blank line.
+    const trailer = git('show','-s','--format=%(trailers:key=Changelog-exempt,valueonly)',sha).trim()
+    const bodyMatch = trailer ? null : git('show','-s','--format=%B',sha).match(/^Changelog-exempt:[ \t]*(\S.*)$/im)
+    const reason = trailer || bodyMatch?.[1]?.trim() || ''
     if (reason) console.log(sha.slice(0,7) + ' exempt: ' + reason.replaceAll('\n',' '))
     else missing.push(sha)
   }

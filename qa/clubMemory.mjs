@@ -3,7 +3,7 @@ import {withBrowser,openGame,shot,settle} from './harness.mjs'
 
 const [out]=process.argv.slice(2)
 await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{viewport:{width:1280,height:800},hash:'city-igroteka',idle:true,timeout:150000})
+  const {page,errors}=await openGame(browser,{noRaster:'runner',viewport:{width:1280,height:800},hash:'city-igroteka',idle:true,timeout:150000})
   const action=page.locator('#mode')
   await action.waitFor({state:'visible'})
   assert.match(await action.innerText(),/Увійти в ігротеку/)

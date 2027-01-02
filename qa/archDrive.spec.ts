@@ -26,17 +26,18 @@ const onFoot=new Map([
   [200241864,'path through Starodniprovska 30'],
   [6152833,'footway below the raised section of Kozaka Babury 10'],
   [200241932,'oblique footway 759537782'],
+  [300573236,'sidewalk 1196164450 through Chumachenka 12'],
   [113220540,'right-angle footway under Vodohrajna 3']
 ])
 
 test('only the reviewed pedestrian passages stay closed to cars',()=>{
-  assert.equal(arches.length,55)
+  assert.equal(arches.length,56)
   assert.equal(arches.filter(({id})=>id===113220540).length,2)
   const closed=arches.filter(({a})=>a.walkOnly)
   assert.deepEqual([...new Set(closed.map(c=>c.id))].sort(),[...onFoot.keys()].sort())
   // Every opening wider than a typical 3.5 m courtyard drive takes a car,
-  // except the shut gate and the stepped cafe portal.
-  for(const {id,a} of closed)assert.ok(a.half<1.75||id===60905932||id===164367174,id+' '+onFoot.get(id))
+  // except the shut gate, stepped cafe portal and dedicated sidewalk.
+  for(const {id,a} of closed)assert.ok(a.half<1.75||id===60905932||id===164367174||id===300573236&&a.half===1.8,id+' '+onFoot.get(id))
 })
 
 function run(a:CourtArch,model:number,dir:1|-1,shift:number){

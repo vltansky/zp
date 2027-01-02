@@ -1,0 +1,13 @@
+{
+ "batch": "children-depot",
+ "date": "2027-01-01",
+ "pick": "survey",
+ "source": "Панорама 16.08.2016 з шляхопроводу та архів OSM, 31.08.2016",
+ "rights": "reference only, not stored in repo",
+ "captured": "2016-08",
+ "note": "docs/places/children-railway.md",
+ "items": [
+  {"way":113464163,"fact":"levels","value":1,"sure":false,"note":"Низька покрівля депо. Торцева стіна за деревами, точна висота невідома."},
+  {"way":113464163,"fact":"wall","value":null,"note":"Світлий відтінок читається, матеріал за деревами не визначити."}
+ ]
+}
