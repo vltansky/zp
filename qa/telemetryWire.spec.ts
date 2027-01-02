@@ -124,7 +124,7 @@ function browser(){
     const requests:{url:string,body:any}[]=[],time={ms:500}
     const deliver=runInNewContext(sender+'\ndelivery',{Date:{now:()=>clock.now},performance:{now:()=>time.ms},
       localStorage:{getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>{store.set(k,v)}},
-      fetch:async(url:string,{body}:{body:string})=>{requests.push({url,body:JSON.parse(body)})}})(common,persist)
+      fetch:async(url:string,{body}:{body:string})=>{requests.push({url,body:JSON.parse(body)})}})(common,persist,()=>true)
     return {deliver,time,requests,sent:()=>requests.flatMap(r=>r.body.events.map((e:any)=>e.event)),opens:()=>requests.flatMap(r=>r.body.events).filter((e:any)=>e.event==='zp_open')}
   }}
 }

@@ -1,12 +1,12 @@
-# Privacy policy draft / Чернетка політики конфіденційності
+# Privacy policy / Політика конфіденційності
 
-Draft of 31.12.2026, not published and not legal advice. It describes what the code does today. Fill every `[…]` and settle the open points at the end before publishing. The deletion section becomes true once [account deletion](account-deletion.md) is released.
+Public policy effective 2 January 2027. The last section is internal.
 
 ---
 
 # Політика конфіденційності гри «Misto UA»
 
-Чинна з: `[дата]`
+Чинна з: 2 січня 2027 року
 
 Гра «Misto UA» — це сайти https://mistoua.com/ і https://www.vltansky.com/zp/ та застосунки для Android, iPhone, iPad, Mac і Windows. Відповідає за дані Vlad Tansky. Питання та запити щодо даних: vl.tansky@gmail.com.
 
@@ -30,13 +30,13 @@ Draft of 31.12.2026, not published and not legal advice. It describes what the c
 
 **Голосовий чат.** Після першої взаємодії з грою ви автоматично чуєте гравців поруч. Щоб вимкнути прослуховування, торкніться імені того, хто говорить, і виберіть «Не чути нікого» або вимкніть «Голоси гравців поруч» у налаштуваннях. Мікрофон залишається вимкненим, доки ви не натиснете кнопку мікрофона. Якщо ви ввімкнете мікрофон, сервер передаватиме ваш голос гравцям у межах 100 м у грі, які слухають голосовий чат. Сервер не зберігає аудіо розмов. Гра запам’ятовує на пристрої вибір прослуховування. Щоб після перезавантаження ви й далі не чули окремих гравців, гра зберігає на пристрої їхні гостьові номери разом з ідентифікатором кімнати. Якщо сервер видасть новий номер або перезапустить кімнату, голос знову буде чути. Гравці поруч можуть отримати запрошення без вашого імені й аудіо. Статистика гри включає використання голосового чату, результат запиту дозволу на мікрофон і кількість переданих та отриманих звукових пакетів. До неї не входять голос, зміст розмов чи імена співрозмовників. Інші гравці можуть записати те, що чують.
 
-**Запити на зміни.** Коли ви надсилаєте запит, ми отримуємо текст, голосовий запис, кадр гри або додане фото, місце в грі, мову, версію гри й дані браузера. **Текст, запис, кадр, фото, місце в грі й ваш нікнейм, якщо він є, публікуються на GitHub.** Форма показує нікнейм до надсилання. Дані браузера не публікуються. Не називайте в запиті себе чи інших людей. Мікрофон працює лише під час запису, який ви почали самі. Запити можуть опрацьовувати автоматичні інструменти, зокрема для перетворення голосу на текст.
+**Запити на зміни.** Голосове вкладення може залишатися у відкритому доступі на Wix після заміни посилання на GitHub текстом запису. Коли ви надсилаєте запит, ми отримуємо текст, голосовий запис, кадр гри або додане фото, місце в грі, мову, версію гри й дані браузера. **Текст, запис, кадр, фото, місце в грі й ваш нікнейм, якщо він є, публікуються на GitHub.** Форма показує нікнейм до надсилання. Дані браузера не публікуються. Не називайте в запиті себе чи інших людей. Мікрофон працює лише під час запису, який ви почали самі. Запити можуть опрацьовувати автоматичні інструменти, зокрема для перетворення голосу на текст.
 
 **Зміни з ChatGPT.** Якщо ви робите зміну з ChatGPT, він надсилає нам файли зміни, опис, знімки, ваш нікнейм і короткий журнал роботи: як він зрозумів запит, які джерела знайшов, що пробував, вирішив і що не вдалося. Якщо він застряг, то надсилає й незавершений код. Зміна, опис і нікнейм відкрито публікуються на GitHub, а нікнейм автора прийнятої зміни — ще й у «Що нового» та в Telegram-каналі гри. Журнал і незавершений код ми відкрито публікуємо у вашому запиті на GitHub, щоб інші могли продовжити роботу. Копія зберігається в Cloudflare до трьох місяців. Якщо ви не згодні, скажіть ChatGPT не надсилати журнал. Щоб сказати вам, що зміну прийнято, гра зберігає у вашому браузері, а якщо ви увійшли, то й в обліковому записі початок вашого запиту, місце й випадковий код зміни. На GitHub зв’язку з обліковим записом немає. Саму розмову з ChatGPT ми не бачимо.
 
 **Запрошення друзів.** Якщо ви створили обліковий запис за посиланням друга, ми зберігаємо, хто вас запросив, дату, загальний час гри й час останньої гри. Ми також рахуємо, скільки браузерів відкрило посилання. Друг бачить загальні показники без імен запрошених. За 10 хвилин активної гри після входу ми зараховуємо запрошення та зберігаємо час зарахування. У щотижневій десятці лідерів інші гравці бачать псевдонім того, хто запрошує, кількість зарахованих друзів за тиждень і відзнаку. Гостя зараховуємо після 15 хвилин активного руху. Для захисту від повторів зберігаємо випадковий ідентифікатор у браузері та в cookie на 30 днів, на сервері — його хеш. Для добового ліміту обчислюємо окрему мітку IP для кожного посилання й дня без збереження адреси в записах запрошень. Протягом доби після поширення посилання оновлюємо час останнього руху того, хто запросив. Позначаємо збіги часу, повтори мережі й серії запрошень без координат. Для нагород зберігаємо досягнутий результат і витрачений час VIP.
 
-**Статистика.** Ми збираємо події гри: запуск, час і відстань, швидкість роботи, помилки, використані функції, тип пристрою й системи, сайт, з якого ви прийшли, завантаження й перший запуск застосунку для Android. Вони пов'язані з випадковим номером браузера, який змінюється кожні 30 днів, а не з обліковим записом. Тексту чату, пошти й нікнейму там немає. Статистика вимкнена, якщо браузер надсилає сигнал Do Not Track або Global Privacy Control.
+**Статистика.** За замовчуванням статистику гри вимкнено. Щоб допомогти нам покращити гру, виберіть Меню → Налаштування → Ділитися статистикою гри з наступного запуску. Вибір діє для цього браузера чи застосунку на цьому сайті. Там само можна будь-коли відкликати згоду. Надсилання припиниться одразу, а гра залишиться доступною. Сигнали Do Not Track і Global Privacy Control мають пріоритет. За згодою ми збираємо дані про запуски, час і відстань, швидкодію, помилки, використані функції, результати перенесення даних, тип пристрою й системи, джерело переходу, завантаження й перший запуск застосунку для Android. Випадковий номер браузера змінюється кожні 30 днів. Деякі звіти містять код, отриманий з ідентифікатора вашого облікового запису. За ним ми можемо пов’язати сеанси на різних пристроях із вашим записом. Звіти не містять тексту чату, пошти чи нікнейму.
 
 Гра не запитує доступ до геолокації, контактів чи файлів. Файл потрапляє до нас, лише якщо ви самі його вибрали. «Місце» в цій політиці — це місце на ігровій мапі.
 
@@ -44,7 +44,7 @@ Draft of 31.12.2026, not published and not legal advice. It describes what the c
 
 - щоб працювали гра, обліковий запис і мультиплеєр (виконання угоди з вами);
 - щоб захищати гравців від зловживань і виправляти помилки (законний інтерес);
-- щоб розуміти, як покращити гру (`[законний інтерес або згода]`);
+- щоб розуміти, як покращити гру (ваша згода);
 - щоб розглядати запити, які ви надіслали (ваша згода).
 
 ## Хто отримує дані
@@ -63,9 +63,10 @@ Draft of 31.12.2026, not published and not legal advice. It describes what the c
 | Дані | Строк |
 | --- | --- |
 | Обліковий запис, прогрес, фото в хмарі | доки ви їх не видалите |
-| Статистика | 3 місяці |
+| Статистика в Cloudflare | 3 місяці |
+| Попередня статистика в PostHog, зібрана до січня 2027 року | зберігається, дату видалення не підтверджено |
 | Історія текстового чату з позицією в грі | без обмеження строку |
-| Запити у нашій базі | 12 місяців |
+| Запити у нашій базі | цільовий строк 12 місяців, видалення вручну |
 | Запити на GitHub | доки їх не видалять на ваш запит |
 | Скарги й тимчасові обмеження | до 30 хвилин після обмеження або до перезапуску сервера |
 | Дані у вашому браузері | доки ви їх не очистите |
@@ -97,7 +98,7 @@ Draft of 31.12.2026, not published and not legal advice. It describes what the c
 
 # Privacy policy for the game “Misto UA”
 
-Effective: `[date]`
+Effective: 2 January 2027
 
 “Misto UA” runs at https://mistoua.com/ and https://www.vltansky.com/zp/ and in apps for Android, iPhone, iPad, Mac and Windows. The party responsible for your data is Vlad Tansky. For questions and data requests: vl.tansky@gmail.com.
 
@@ -121,11 +122,11 @@ Effective: `[date]`
 
 **Voice chat.** After you interact with the game, nearby voices play by default. To stop listening, tap a speaker's name and choose to hear nobody, or turn off nearby voices in settings. Your microphone stays off until you press the microphone button. When you turn on your microphone, the server forwards your voice to players listening within 100 metres in the game. The server does not store voice chat audio. This device remembers your listening preference. To keep individual players muted after a reload, the game stores their guest numbers with the current room identifier on this device. The mute ends if the server assigns a new number or restarts the room. Nearby players can receive an invitation without your name or audio. Game statistics include voice chat use, microphone permission outcomes and counts of sent and received audio packets. They exclude audio, conversation content and speaker names. Other players can record what they hear.
 
-**Change requests.** When you send a request, we receive the text, voice recording, game screenshot or attached photo, place in the game, language, game version and browser details. **The text, recording, screenshot, photo, in-game place and your nickname, if you have one, are published on GitHub.** The form shows the nickname before you send. Browser details are not published. Do not name yourself or other people. The microphone works only while you are making a recording you started. Automated tools may process requests, for example to turn speech into text.
+**Change requests.** A voice attachment may remain publicly accessible on Wix after a transcript replaces its GitHub link. When you send a request, we receive the text, voice recording, game screenshot or attached photo, place in the game, language, game version and browser details. **The text, recording, screenshot, photo, in-game place and your nickname, if you have one, are published on GitHub.** The form shows the nickname before you send. Browser details are not published. Do not name yourself or other people. The microphone works only while you are making a recording you started. Automated tools may process requests, for example to turn speech into text.
 
 **Inviting friends.** If you create an account through a friend's link, we store who invited you, the date, your total play time and when you last played. We also count how many browsers opened the link. Your friend sees totals without the names of invitees. We record when a friend reaches ten minutes of active play while signed in. Signed-in players can see the top ten inviters of the week, their nicknames, weekly counts and distinctions. Guests qualify after 15 minutes of active movement. To prevent repeat credit we keep a random ID in local storage, a 30-day cookie and a hash on the server. We derive a separate daily tag per invitation link from the IP address for rate limiting. Referral records omit the raw IP. For a day after sharing we update the inviter’s last movement time. We flag overlap, shared networks and bursts without recording coordinates for referrals. We store the highest count reached and VIP time spent to calculate rewards.
 
-**Statistics.** We collect game events: starts, time and distance, performance, errors, features used, device and system type, the site you came from, and the download and first start of the Android app. They are tied to a random browser number that changes every 30 days, not to your account. They contain no chat text, email or nickname. Statistics are off if your browser sends a Do Not Track or Global Privacy Control signal.
+**Statistics.** Optional game statistics are off by default. To help us improve the game, choose Menu → Settings → Share game statistics from next launch. This applies to this browser or app on this site. Turn it off there at any time to stop new reports immediately. You can still play. Do Not Track and Global Privacy Control override this choice. With consent, we collect starts, play time, distance, performance, errors, feature use, migration results, device and system type, referral source and Android downloads and first launches. A random browser ID rotates every 30 days. Some reports include a code derived from your account ID so we can link sessions across devices and associate them with your account. Reports exclude chat text, email and nickname.
 
 The game does not ask for your real location, contacts or files. We receive a file only if you pick it. “Place” in this policy means a place on the game map.
 
@@ -133,7 +134,7 @@ The game does not ask for your real location, contacts or files. We receive a fi
 
 - to run the game, your account and multiplayer (our agreement with you);
 - to protect players from abuse and fix errors (legitimate interest);
-- to learn how to improve the game (`[legitimate interest or consent]`);
+- to learn how to improve the game (your consent);
 - to handle requests you send (your consent).
 
 ## Who receives data
@@ -152,9 +153,10 @@ Like any website, these services receive your IP address when you connect. Data 
 | Data | Period |
 | --- | --- |
 | Account, progress, cloud photos | until you delete them |
-| Statistics | 3 months |
+| Cloudflare statistics | 3 months |
+| Earlier statistics in PostHog, collected before January 2027 | still stored, deletion date unconfirmed |
 | Text chat history with the position in the game | no fixed limit |
-| Requests in our database | 12 months |
+| Requests in our database | target of 12 months, manual deletion |
 | Requests on GitHub | until removed at your request |
 | Reports and temporary limits | up to 30 minutes after a limit starts, or until the server restarts |
 | Data in your browser | until you clear it |
@@ -184,13 +186,11 @@ We will announce important changes in the game or on this page and update the da
 
 ---
 
-# Open points before publishing
+# Operational follow-up
 
 | Point | Why it is open |
 | --- | --- |
-| Statistics collected before January 2027 | They are still in PostHog (project 829905). Delete them, or add PostHog and its retention period to the policy |
-| Statistics: legitimate interest or consent | The game stores a browser number without asking. EU rules may require consent for that. A lawyer should decide |
-| Requests in the CMS | They hold the original voice, picture and browser details, and no code removes them. Pick a period, then add the cleanup |
+| Requests in the CMS | They hold the original voice, picture and browser details, and no code removes them. Automate the 12-month cleanup |
 | Voice files | The transcript replaces the link in the issue, but the public mp3 stays in Wix Media. Delete it at the same time |
 | Google name as nickname | The game fills in the Google name without asking, and other players see it. It is also published with change requests. Asking first would be safer |
 | Site-wide data | Check in the Wix dashboard what the site itself collects: cookies, visitor analytics, contacts |

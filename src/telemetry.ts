@@ -1,3 +1,4 @@
+import {statisticsGrant} from './statisticsConsent.ts'
 import type {IdleStep} from './idleSeat.ts'
 import {deviceOs,insideAndroidApp,inAppBrowser,insideDesktopApp,insideIosApp} from './appShell.ts'
 import {clockPeriod,lagMeter,meter,usageMeter,type Send} from './telemetrySummaries.ts'
@@ -417,6 +418,8 @@ function connect(){
     ||('globalPrivacyControl' in navigator&&navigator.globalPrivacyControl))return
   const params=new URLSearchParams(location.search)
   if(params.has('qa'))return
+  const grant=statisticsGrant()
+  if(!grant)return
   watchAccount()
   const mode=params.get('telemetry')
   // Existing dashboards exclude probes. Automated browsers also need a separate
@@ -441,7 +444,7 @@ function connect(){
   const app=insideIosApp()?'ios':insideDesktopApp()?'desktop':insideAndroidApp()?'android':globalThis.matchMedia?.('(display-mode: standalone)').matches?'standalone':'none'
   const rawDpr=window.devicePixelRatio
   const dpr=Math.min(3,Math.max(1,Math.round(Number.isFinite(rawDpr)&&rawDpr>0?rawDpr:1)))
-  const deliver=delivery({distinct_id,run,build,device,os,webview,app,dpr,probe,automation},probe==='no')
+  const deliver=delivery({distinct_id,run,build,device,os,webview,app,dpr,probe,automation},probe==='no',()=>statisticsGrant()===grant)
   const send:Send=(event,data)=>deliver.send(event,{
     ...photoSource&&(event==='zp_open'||event==='zp_started'||event==='zp_first_move')&&{
       photo_source:photoSource,photo_visitor:id_storage==='created'?'new':

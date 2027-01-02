@@ -43,11 +43,11 @@ function opening(persist:boolean,now:number){
 const quiet=new Set<EventName>(['zp_open','zp_stage','zp_leave'])
 const alive=new Set<EventName>(['zp_ready','zp_street','zp_started','zp_first_move','zp_first_drive'])
 
-export function delivery(common:Data,persist:boolean){
+export function delivery(common:Data,persist:boolean,allowed:()=>boolean){
   const load=opening(persist,Date.now())
   let held:Item[]|undefined=load.held?[]:undefined,batch:Item[]|undefined
   function transmit(items:Item[]){
-    if(!items.length)return
+    if(!items.length||!allowed())return
     // The Worker has no slot for the referring page, so the address never leaves the browser.
     if(sinks.cloudflare)post(cloudflare,JSON.stringify({common,events:items},(key,value)=>key==='referrer'?undefined:value))
     if(sinks.posthog)for(const {event,run_ms,data} of items)
@@ -57,6 +57,7 @@ export function delivery(common:Data,persist:boolean){
   const emit=(items:Item[])=>{if(batch)batch.push(...items);else transmit(items)}
   return {
     send(event:EventName,data:Data={}){
+      if(!allowed()){held=undefined;return}
       const item:Item={event,run_ms:Math.round(globalThis.performance?.now()??0),data:event==='zp_open'&&load.repeats?{...data,repeats:load.repeats}:data}
       if(held){
         // Ten seconds is longer than any crash loop keeps a page.

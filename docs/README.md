@@ -27,7 +27,7 @@
 - [Приложение для iPhone и iPad](ios.md)
 - [Приложение для Windows и Mac](desktop.md)
 - [Публикация в Google Play и App Store](publishing.md)
-- [Политика конфиденциальности: черновик](privacy-policy.md)
+- [Политика конфиденциальности](privacy-policy.md)
 - [Условия для игроков и где их просят принять](terms.md)
 - [Удаление аккаунта](account-deletion.md)
 - [Управление и режимы игры](controls.md)
