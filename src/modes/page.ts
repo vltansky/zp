@@ -29,6 +29,8 @@ export interface Watch<M extends ModeMirror=ModeMirror>{frame(mirror:M,dt:number
 export interface PageMode<M extends ModeMirror=ModeMirror>{
   id:ModeId
   seats:number
+  /** Seconds of a whole match, when it is known and the relay's `left` counts down to its end. */
+  length?:number
   /** Called when a text is drawn, so that it follows the language. */
   words:{
     title():string

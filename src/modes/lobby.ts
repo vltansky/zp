@@ -34,6 +34,15 @@ const answerTime=2500
 const bring=9000
 /** Beyond this the place is not loaded yet. */
 const far=200
+/** Who has the venue, and for how long when the match has a known length. */
+function taken(holder?:Lobby){
+  const s=holder?.status
+  if(!holder||!s||s.phase==='idle')return tr('Поле зайняте іншою грою')
+  const {length,words}=holder.mode,who=tr('Поле зайняте: ')+words.title()
+  if(!length||s.phase==='over')return who
+  const rest=s.phase==='playing'?s.left??0:length+(s.starts-holder.now())/1000
+  return who+tr(' · звільниться за ~')+Math.max(1,Math.ceil(rest/60))+tr(' хв')
+}
 const clock=(ms:number)=>{const s=Math.ceil(Math.max(0,ms)/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 
 export class Lobby<M extends ModeMirror=ModeMirror>{
@@ -165,9 +174,14 @@ export class Lobby<M extends ModeMirror=ModeMirror>{
     return {deed:{label:s.phase==='playing'&&s.free?words.enter():words.sign(),first:true,use:()=>this.ask('join')}}
   }
   /** The entry in the list of things to do, from anywhere in the city. */
-  get offer(){
+  offer(holder?:Lobby){
     const s=this.status,{words}=this.mode
-    if(!this.able||!s||s.taken)return
+    if(!this.able||!s)return
+    if(s.taken){
+      const note=taken(holder)
+      // The pitch may be free by the time the player presses.
+      return {title:words.title(),note,use:()=>{if(this.status?.taken)this.ui.toast(note);else this.ask('join')}}
+    }
     return {title:words.title(),note:this.joined?tr('Ви записані'):s.phase==='idle'||s.phase==='over'?words.call():tr('Записатися')+'　›',use:()=>{if(!this.joined)this.ask('join')}}
   }
   private cheer(){

@@ -116,6 +116,7 @@ git push -u fork issue-<n>
 Open it against `main` of `vltansky/zp` and fill in the [template](.github/pull_request_template.md). One change per pull request.
 
 - **Always name the issue** in the description: `Fixes #<n>`, or `Refs #<n>` if something remains. Without it the claim ends.
+- **Always show before and after** in the description: photos or a video from the same spot, video for anything that moves. If there is nothing to show, say why.
 - Say what changed, the sources, what you checked and what you did not, and which agent wrote the code.
 
 Then watch for review comments and answer them. If you stop before a pull request, comment `/unclaim`.

@@ -7,9 +7,9 @@ export let pending:InstallPrompt|undefined
 export let installed=false
 let refresh=()=>{}
 
-// Ask only once the player has opted into an app. The browser may decline,
+// Guests keep everything here, so ask the browser not to clear it. It may decline,
 // or not implement persistence at all. Launch never waits on storage.
-async function retainGameData(){
+export async function retainGameData(){
   try{
     const storage=navigator.storage
     if(storage?.persist&&!await storage.persisted?.())await storage.persist()

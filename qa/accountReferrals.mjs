@@ -174,7 +174,7 @@ await withBrowser(async browser=>{
     await show(page)
     assert.equal(await page.textContent('#playerAccountTitle'),'Обліковий запис')
     await page.waitForSelector('[data-referrals]:not([hidden])')
-    assert.match(await page.inputValue('#referralLink'),new RegExp('/zp/\\?ref='+code+'$'))
+    assert.match(await page.inputValue('#referralLink'),new RegExp('/\\?ref='+code+'$'))
     assert.equal(await page.textContent('[data-joined]'),'23')
     assert.equal(await page.textContent('[data-played]'),'9')
     assert.match(await page.textContent('[data-next]'),/9 \/ 10 → \+4 год VIP/)

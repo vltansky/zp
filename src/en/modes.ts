@@ -10,4 +10,8 @@ export default {
   'Ви в черзі: ':'Your place in the queue: ',
   ' · Вільних місць: ':' · Free places: ',
   'Ви записані':'You are signed up',
+  'Матч з іншими гравцями на полі «Славутич-Арени». Запишіться біля поля.':'A match with other players on the pitch of Slavutych Arena. Sign up beside the pitch.',
+  'Поле зайняте іншою грою':'Another game has the pitch',
+  'Поле зайняте: ':'The pitch is taken: ',
+  ' · звільниться за ~':' · free in ~',
 }

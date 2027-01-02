@@ -1,3 +1,4 @@
+import {statisticsOption} from './statisticsOption.ts'
 import {keyCap} from './cardKeys.ts'
 import {graphicsSettingsMarkup,wireGraphicsSettings} from './graphicsSettings.ts'
 import {mapChanges} from './mapChanges.ts'
@@ -444,8 +445,7 @@ export class Controls{
     <label>${tr('Нік у грі')}<input class="nick" id="nickname" maxlength="20" placeholder="${tr('Гість')}" autocomplete="off"></label>
     <label>Мова · Language<select id="language"><option value="uk" lang="uk"${english?'':' selected'}>Українська</option><option value="en" lang="en"${english?' selected':''}>English</option></select></label>
     <label id="serverOption" hidden>${tr('Сервер')}<button id="cityServer" type="button" aria-haspopup="dialog"></button></label>
-    <h4>${tr('Графіка')}</h4>
-    ${graphicsSettingsMarkup()}
+    <h4>${tr('Графіка')}</h4>${graphicsSettingsMarkup()}
     ${this.touch?'':'<label>'+tr('Стабільна камера за авто')+'<input type="checkbox" id="steadyChase"></label>'}
     <label${winter?' hidden':''}>${tr('Тополиний пух')}<input id="poplarFluff" type="checkbox" checked></label>
     <label id="streetOption">${tr('Завжди показувати назву вулиці')}<input id="keepStreet" type="checkbox"></label>
@@ -470,6 +470,7 @@ export class Controls{
     ${ownership}<small>${tr('Мапа ©')} <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">${tr('учасники OpenStreetMap')}</a> · ODbL<br>${tr('Контури гаражів ©')} <a target="_blank" rel="noopener" href="https://github.com/microsoft/GlobalMLBuildingFootprints">Microsoft</a> · ODbL<br>Streets GL · Poly Haven<br>${tr('Персонаж Сем від')} <a href="https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f" target="_blank" rel="noopener">Innerscene</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a><br>${tr('Авто адаптовано для гри ·')} <a href="https://sketchfab.com/3d-models/618faa96c84b41ccab437ae32e78e327" target="_blank" rel="noopener">${tr('Самара від Broniev')}</a> · <a href="https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1" target="_blank" rel="noopener">${tr('Nexia від vsevolod_smoki')}</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>${tr('ВАЗ-2107 за моделлю')} <a href="https://sketchfab.com/3d-models/old-car-vaz-2107-91270dab9d1a47c7ba7ffaaf8c8b0beb" target="_blank" rel="noopener">Arkady Gribachev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>${tr('Розташування дерев за даними Meta та WRI')} <a href="https://registry.opendata.aws/dataforgood-fb-forests/" target="_blank" rel="noopener">CHM</a> and <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noopener">CHMv2</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source imagery © 2016 Maxar / Vantor.<br>Contains modified Copernicus Sentinel data 2016, 2021.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The Copernicus programme authorities accept no liability for use of WorldDEM-30.</small></section>
     </div>
     <button id="closeMenu" class="close touch" aria-label="${tr('Закрити меню')}">${icon('close')}</button></dialog>`
+    statisticsOption(el('serverOption'))
     const fluff=el<HTMLInputElement>('poplarFluff')
     try{this.poplarFluff=fluff.checked=localStorage.getItem('zp-poplar-fluff')!=='0'}catch{}
     fluff.onchange=()=>{
@@ -1187,7 +1188,6 @@ export class Controls{
       waiting=-1
       try{playerStore.setItem(chosenCarKey,models[carIndex(player)]??'')}catch{/* Keep the chosen car for the current trip. */}
     }
-
     // The car and colour picked in the start lobby.
     this.takeCar=(index:number,coat:number)=>{
       if(locked(index))return
@@ -1312,7 +1312,7 @@ export class Controls{
     }
     syncSeat()
     seat.onchange=()=>{
-      syncSeat()
+      syncSeat();telemetry?.used('camera',cabin.on?'inside':'outside')
       try{localStorage.setItem('zp-cabin',cabin.on?'1':'0')}catch{}
     }
     viewSeat.onclick=()=>seat.click()

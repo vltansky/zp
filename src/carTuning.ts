@@ -4,7 +4,8 @@ import type {Player} from './motion.ts'
 import {own} from './roleBadge.ts'
 import {vipOpen} from './vipCars.ts'
 import {factory} from './palette.ts'
-import {readSave,writeSave} from './playerSave.ts'
+import {readSave} from './playerSave.ts'
+import {saveTuning,tuningKey} from './carLook.ts'
 import {activeSeconds} from './playRewards.ts'
 import {validTuning,needsVip,withoutVip} from './tuning.ts'
 
@@ -19,7 +20,7 @@ export function hasVipFinishPass(){
   return deadline>Date.now()
 }
 const choices=new Map<number,number>()
-const key=(index:number)=>'zp-tuning-'+factory[index][0]
+const key=(index:number)=>tuningKey(factory[index][0])
 // Read once per selected car. The garage and relay sample these values every
 // frame, so neither storage nor parsing the player's stats belongs there.
 export function tuningOf(index:number){
@@ -37,7 +38,7 @@ export function applyTuning(index:number,code:number,driver:Pick<Player,'model'|
   if(!parkedAt(driver)||carIndex(driver)!==index)return false
   if(!validTuning(code,activeSeconds(),hasVipFinishPass()))return false
   try{
-    writeSave(key(index),String(code))
+    saveTuning(factory[index][0],code)
     if(readSave(key(index))!==String(code))return false
   }catch{return false}
   choices.set(index,code)

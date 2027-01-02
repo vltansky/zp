@@ -6,7 +6,7 @@ import {sourceOf} from './rules.js'
 // disconnects nobody, and it holds no key to GitHub. A job in the repository collects the changes and opens draft
 // pull requests (.github/workflows/player-changes.yml); it proves itself with GitHub's signed token.
 const day=86400000
-export const quota={codesPerPlayer:10,sentPerPlayer:3,sentPerDay:40,waiting:60,codeLife:14*day,reportsPerCode:30,unfinishedPerCode:6,unfinishedPerDay:60}
+export const quota={codesPerPlayer:10,sentPerPlayer:3,sentPerDay:40,waiting:60,codeLife:14*day,reportsPerCode:30,versionsPerCode:10,unfinishedPerCode:6,unfinishedPerDay:60}
 const maxBody=3200000
 // A pull request nobody merged for two months is no longer asked about.
 const watchFor=60*day
@@ -95,6 +95,8 @@ export default {
       if(error)return reply({ok:false,error},422)
       return ask('keep',{code,...work})
     }
+    // ChatGPT asks here first: an ordinary chat has no internet and learns it before the work.
+    if(url.pathname==='/'&&(method==='GET'||method==='HEAD'))return reply({ok:true,message:'This computer can send a change to the game.'})
     const entry=/^\/queue(?:\/([\da-f]{12})(\/work)?)?$/.exec(url.pathname)
     if(entry){
       if(!await fromJob(request.headers.get('Authorization'),env))return reply({ok:false},401)
@@ -108,7 +110,7 @@ export default {
         const body=await read(request,2000)
         if(body?.live===true)return ask('live',{id:entry[1]})
         const pr=Number.isInteger(body?.pr)&&body.pr>0?body.pr:0,refused=plainLine(body?.refused,300)
-        return pr||refused?ask('settle',{id:entry[1],pr,refused}):reply({ok:false},400)
+        return pr||refused?ask('settle',{id:entry[1],pr,refused,version:Number.isInteger(body?.version)?body.version:0}):reply({ok:false},400)
       }
     }
     return reply({ok:false},404)
@@ -129,6 +131,8 @@ export class Changes{
     this.sql.exec('CREATE TABLE IF NOT EXISTS unfinished(id TEXT,at INTEGER)')
     // What ChatGPT did, for the player's public issue. Only for codes whose player was told that it is public (`share`).
     if(!this.rows('PRAGMA table_info(codes)').some(c=>c.name==='share'))this.sql.exec('ALTER TABLE codes ADD COLUMN share INTEGER')
+    // How often the player sent the change. A correction replaces it until it is in the game.
+    if(!this.rows('PRAGMA table_info(codes)').some(c=>c.name==='version'))this.sql.exec('ALTER TABLE codes ADD COLUMN version INTEGER')
     this.sql.exec('CREATE TABLE IF NOT EXISTS work(id TEXT,at INTEGER,step TEXT,log TEXT)')
     this.sql.exec('CREATE TABLE IF NOT EXISTS patches(id TEXT PRIMARY KEY,at INTEGER,base TEXT,patch TEXT)')
     this.sql.exec('CREATE TABLE IF NOT EXISTS posted(id TEXT PRIMARY KEY,comment INTEGER,upto INTEGER)')
@@ -158,7 +162,11 @@ export class Changes{
   usable(code,now){
     const {row,error}=this.code(code,now)
     if(error)return {error}
-    if(row.sent)return {error:reply({ok:false,error:'This code has already been used. Each code sends one change.'},409)}
+    if(row.sent){
+      if(this.rows('SELECT id FROM live WHERE id=?',row.id).length)return {error:reply({ok:false,error:'This change is already in the game. For another one, the player sends a new request in the game and gets a new code.'},409)}
+      if((row.version??1)>=quota.versionsPerCode)return {error:reply({ok:false,error:`At most ${quota.versionsPerCode} versions of one change. The maintainers have the last one.`},409)}
+      return {row}
+    }
     if(this.rows('SELECT count(*) n FROM codes WHERE sent>?',now-day)[0].n>=quota.sentPerDay||
       this.rows('SELECT count(*) n FROM codes WHERE sent IS NOT NULL AND pr IS NULL AND refused IS NULL')[0].n>=quota.waiting)
       return {error:reply({ok:false,error:'Too many changes came in today. Nothing is lost: send it again tomorrow with the same code.'},429)}
@@ -193,11 +201,12 @@ export class Changes{
       const {row,error}=this.usable(data.code,now)
       if(error)return error
       const {title,about,base,files}=data.change
+      this.sql.exec('DELETE FROM files WHERE id=?',row.id)
       for(const f of files)this.sql.exec('INSERT OR REPLACE INTO files VALUES(?,?,?)',row.id,f.path,f.content)
-      this.sql.exec('UPDATE codes SET sent=?,title=?,about=?,base=? WHERE code=?',now,title,about,base,data.code)
-      this.event(row.id,'sent','',row.request)
+      this.sql.exec('UPDATE codes SET sent=coalesce(sent,?),version=?,title=?,about=?,base=?,refused=NULL WHERE code=?',now,row.sent?(row.version??1)+1:1,title,about,base,data.code)
+      this.event(row.id,row.sent?'resent':'sent','',row.request)
       console.log(JSON.stringify({change:'sent',id:row.id,files:files.length}))
-      return reply({ok:true,state:'waiting',message:'Received. A draft pull request appears within about an hour. A person checks it before anything reaches the game.'},202)
+      return reply({ok:true,state:'waiting',message:(row.sent?'Received. It replaces what was sent before.':'Received. A draft pull request appears within about an hour. A person checks it before anything reaches the game.')+' To correct the change, run the same command again with the same code.'},202)
     }
     if(action==='report'){
       const {row,error}=this.code(data.code,now)
@@ -229,7 +238,7 @@ export class Changes{
     if(action==='status'){
       const {row,error}=this.code(data.code,now)
       if(error)return error
-      return reply({ok:true,state:row.pr?'opened':row.refused?'refused':row.sent?'waiting':'unused',...(row.pr?{url:'https://github.com/vltansky/zp/pull/'+row.pr}:{}),...(row.refused?{reason:row.refused}:{})})
+      return reply({ok:true,...(this.rows('SELECT id FROM files WHERE id=? LIMIT 1',row.id).length?{waiting:true}:{}),state:row.pr?'opened':row.refused?'refused':row.sent?'waiting':'unused',...(row.pr?{url:'https://github.com/vltansky/zp/pull/'+row.pr}:{}),...(row.refused?{reason:row.refused}:{})})
     }
     if(action==='mine')return reply({ok:true,live:data.receipts.flatMap(r=>this.rows('SELECT code r,at FROM codes JOIN live USING(id) WHERE code=?',r))})
     if(action==='work'){
@@ -241,12 +250,12 @@ export class Changes{
       this.sql.exec('INSERT OR REPLACE INTO posted VALUES(?,?,?)',data.id,data.comment,data.upto)
       return reply({ok:true})
     }
-    if(action==='queue')return reply({ok:true,work:this.rows('SELECT id FROM work LEFT JOIN posted USING(id) GROUP BY id HAVING max(at)>coalesce(max(upto),0) ORDER BY max(at) DESC LIMIT 40').map(r=>r.id),opened:this.rows('SELECT id,pr FROM codes WHERE pr IS NOT NULL AND sent>? AND id NOT IN (SELECT id FROM live) ORDER BY sent DESC LIMIT 100',now-watchFor),ids:this.rows('SELECT id FROM codes WHERE sent IS NOT NULL AND pr IS NULL AND refused IS NULL ORDER BY sent LIMIT 20').map(r=>r.id)})
+    if(action==='queue')return reply({ok:true,work:this.rows('SELECT id FROM work LEFT JOIN posted USING(id) GROUP BY id HAVING max(at)>coalesce(max(upto),0) ORDER BY max(at) DESC LIMIT 40').map(r=>r.id),opened:this.rows('SELECT id,pr FROM codes WHERE pr IS NOT NULL AND sent>? AND id NOT IN (SELECT id FROM live) ORDER BY sent DESC LIMIT 100',now-watchFor),ids:this.rows('SELECT id FROM codes WHERE sent IS NOT NULL AND id IN (SELECT id FROM files) ORDER BY sent LIMIT 20').map(r=>r.id)})
     const row=this.rows('SELECT * FROM codes WHERE id=? AND sent IS NOT NULL',data.id)[0]
     if(!row)return reply({ok:false},404)
     if(action==='take'){
-      const {id,title,about,base,request:note,nick}=row
-      return reply({ok:true,id,title,about,base,request:note,nick,files:this.rows('SELECT path,content FROM files WHERE id=? ORDER BY path',id)})
+      const {id,title,about,base,request:note,nick,version}=row
+      return reply({ok:true,id,title,about,base,request:note,nick,version:version??1,files:this.rows('SELECT path,content FROM files WHERE id=? ORDER BY path',id)})
     }
     if(action==='live'){
       if(!row.pr)return reply({ok:false},409)
@@ -257,11 +266,13 @@ export class Changes{
       return reply({ok:true})
     }
     if(action==='settle'){
-      this.sql.exec('UPDATE codes SET pr=?,refused=? WHERE id=?',data.pr||null,data.refused||null,row.id)
-      this.sql.exec('DELETE FROM files WHERE id=?',row.id)
+      // A correction that came while the job was working stays for the next run.
+      const late=data.version&&data.version!==(row.version??1)
+      this.sql.exec('UPDATE codes SET pr=coalesce(?,pr),refused=? WHERE id=?',data.pr||null,late?null:data.refused||null,row.id)
+      if(!late)this.sql.exec('DELETE FROM files WHERE id=?',row.id)
       // The comment in the issue then names the pull request.
       if(data.pr&&this.rows('SELECT id FROM work WHERE id=? LIMIT 1',row.id).length)this.sql.exec('INSERT INTO work VALUES(?,?,?,?)',row.id,now,'opened','')
-      this.event(row.id,data.pr?'opened':'refused',data.pr?String(data.pr):data.refused,row.request)
+      this.event(row.id,data.pr?row.pr?'updated':'opened':'refused',data.pr?String(data.pr):data.refused,row.request)
       console.log(JSON.stringify({change:data.pr?'opened':'refused',id:row.id,pr:data.pr}))
       return reply({ok:true})
     }

@@ -16,6 +16,7 @@ import {cityNumber,configuredCity,endpoint} from './cityWire.ts'
 import {commitName,savedNick} from './playerProfile.ts'
 import {nickTerms,signInTerms} from './playerTerms.ts'
 import {activeSeconds} from './playRewards.ts'
+import {saveColours} from './carLook.ts'
 import {paintCount,colours,coloursKey,factory,readColours} from './palette.ts'
 import {accountsEnabled,chosenCarKey,hostedAccounts,playerStore,saveScope} from './playerSave.ts'
 import {rides,type Ride} from './rides.ts'
@@ -605,7 +606,7 @@ export function openLobby(tips:()=>void):Lobby{
       const all={...paints}
       if(colour)all[factory[car][0]]=colours[colour-1].id
       else delete all[factory[car][0]]
-      read(()=>localStorage.setItem(coloursKey,JSON.stringify(all)))
+      read(()=>saveColours(all))
       read(()=>localStorage.setItem(rideKey,ride??''))
       if(!ride&&colours[colour-1]?.seconds)telemetry?.used('reward-start',colours[colour-1].id)
       const pick={car,colour,ride,nick:commitName(nick).nick,weather:weather[0]}

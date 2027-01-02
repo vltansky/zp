@@ -1,5 +1,6 @@
 import {activeSeconds} from './playRewards.ts'
 import {carIndex} from './carChoice.ts'
+import {saveColours} from './carLook.ts'
 import {colours,coloursKey,factory,readColours} from './palette.ts'
 import type {StreetCar} from './takeCar.ts'
 
@@ -35,5 +36,5 @@ export function setCoat(p:Driver,n:number){
   const all=saved(),key=factory[carIndex(p)][0]
   if(n)all[key]=colours[n-1].id
   else delete all[key]
-  try{localStorage.setItem(coloursKey,JSON.stringify(all))}catch{}// Full or revoked storage.
+  try{saveColours(all)}catch{}// Full or revoked storage.
 }

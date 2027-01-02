@@ -5,14 +5,15 @@ export type HintMode='foot'|'car'|'bus'|'tram'|'swim'|'passenger'|'guest'|'none'
 type Row=[keys:string,what:string]
 const rows:Record<Exclude<HintMode,'none'>,Row[]>={
   foot:[['W A S D',tr('Рух')],[tr('Пробіл'),tr('Стрибок')],['F',tr('Авто')],['G',tr('Помахати')],['V',tr('Транспорт')]],
-  car:[['W S',tr('Газ · гальмо')],['A D',tr('Кермо')],['Z',tr('Салон')],['G',tr('Сигнал')],[tr('Пробіл'),tr('Ручник')],['J',tr('Перегони')],['F',tr('Вийти')],['V',tr('Транспорт')]],
+  car:[['W S',tr('Газ · гальмо')],['A D',tr('Кермо')],['G',tr('Сигнал')],[tr('Пробіл'),tr('Ручник')],['J',tr('Перегони')],['F',tr('Вийти')],['V',tr('Транспорт')]],
   bus:[['W S',tr('Газ · гальмо')],['A D',tr('Кермо')],['G',tr('Сигнал')],['F',tr('Вийти')],['V',tr('Транспорт')]],
-  tram:[['W S',tr('Хід · гальмо')],['E',tr('Двері')],['Z',tr('Салон')],['G',tr('Дзвінок')],[tr('Пробіл'),tr('Екстрене гальмо')],['F',tr('Вийти')]],
+  tram:[['W S',tr('Хід · гальмо')],['E',tr('Двері')],['G',tr('Дзвінок')],[tr('Пробіл'),tr('Екстрене гальмо')],['F',tr('Вийти')]],
   swim:[['W A S D',tr('Плисти')],['E',tr('На берег')]],
   passenger:[['F',tr('Вийти')],[tr('Миша'),tr('Огляд')]],
   guest:[['E',tr('Вийти')],[tr('Миша'),tr('Огляд')]]
 }
 const shift:Partial<Record<HintMode,Row>>={car:['Shift',tr('Нітро')],bus:['Shift',tr('Нітро')],tram:['Shift',tr('Прискорення')],foot:['Shift',tr('Біг')],swim:['Shift',tr('Кроль')]}
+const camera:Partial<Record<HintMode,Row>>={car:['Z',tr('Камера')],tram:['Z',tr('Камера')]}
 const shortcuts:Row[]=[['P',tr('Фото')],['T',tr('Чат')],['Tab',tr('Рахунок (тримати)')],['M',tr('Мапа')],['K',tr('Усі клавіші')]]
 const prompts={rear:['Q',tr('Вид назад')],recover:['X',tr('На дорогу')]} satisfies Record<string,Row>
 type Prompt=keyof typeof prompts
@@ -31,8 +32,8 @@ export function hintRows(mode:HintMode,open:boolean,prompt?:Prompt){
   // A driving prompt takes the lesson's place without moving the shortcuts.
   const active=(mode==='car'||mode==='bus')&&prompt
   const context=active?[prompts[active]]:open&&mode!=='none'?rows[mode]:[]
-  const action=shift[mode]
-  return {context,kind:active?'prompt':'lesson',bar:action?[action,...shortcuts]:shortcuts}
+  const action=shift[mode],view=camera[mode]
+  return {context,kind:active?'prompt':'lesson',bar:[...action?[action]:[],...view?[view]:[],...shortcuts]}
 }
 
 // Mode lessons fade, leaving common shortcuts and any immediate action.

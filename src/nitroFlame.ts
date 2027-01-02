@@ -3,6 +3,8 @@ import {device} from './deviceProfile.ts'
 import {lightBlend} from './lampGlow.ts'
 import type {Player} from './motion.ts'
 import {sentModel} from './sharedRide.ts'
+import {nitro} from './nitro.ts'
+import {telemetry} from './telemetry.ts'
 
 // Tailpipe mouths in the body frame, forward along -Z, in garage order.
 // None of the garage bodies models a pipe, so each sits under the rear
@@ -277,6 +279,7 @@ export function nitroFlame(){
   let time=0
   return {group,frame(p:Player,dt:number,dynamic=false){
     const b=p.drive?p.tank.boost:0
+    if(b&&p.tank.active&&p.speed>nitro.top+1)telemetry?.used('drive','nitro-past-170')
     group.visible=b>.02
     if(!group.visible)return
     time+=dt

@@ -4,7 +4,7 @@ import {clamp} from './planar.ts'
 import {winter} from './season.ts'
 import {EngineDamage} from './engineDamage.ts'
 import type {Bulk} from './bulk.ts'
-import {NitroTank,speedCap,thrust} from './nitro.ts'
+import {NitroTank,burnTop,speedCap,thrust} from './nitro.ts'
 import {tuneOf} from './carTune.ts'
 
 // Pressed snow holds a little over half of what dry asphalt does. Real ice is
@@ -179,13 +179,13 @@ export class Handling{
       // Full torque off the line, then constant power like a real gearbox.
       const torque=f<0?4:road?Math.min(road.launch+(paved?0:3.6*clamp(1-speed/9,0,1)),road.power/Math.max(speed,1))*(this.kickTime>0?1.12:1)*(1-.45*this.load**2)*
         this.engineDamage.power(speed)*(this.shiftTime?.45:1):(7.6-.083*speed+1.85*pull+extra+(this.kickTime>0?1.7:0))*(bulk?.pull??car.power)*this.engineDamage.power(speed)*(this.shiftTime?(race?.55:.28):1)
-      this.speed+=dt*(f*torque*Math.sqrt(powerGrip)+thrust(burn,this.speed,grip,road&&road.launch*.9,road&&road.top*1.17)-clamp(grade,-.3,.3)*8)
+      this.speed+=dt*(f*torque*Math.sqrt(powerGrip)+thrust(burn,this.speed,grip,road&&road.launch*.9,road&&burnTop(road.top))-clamp(grade,-.3,.3)*8)
       // A slope can slow a coasting car to rest, but only the driver can
       // start it again. Weak uphill thumb input must never engage reverse.
       if(this.speed*(prior||f||Number(burn))<=0)this.speed=0
       this.speed-=Math.sign(this.speed)*Math.min(Math.abs(this.speed),dt*drag)
     }
-    this.speed=clamp(this.speed,-9,speedCap(burn,prior,dt,road&&paved?road.top:this.sport&&paved?42:undefined,road&&road.top*1.17))
+    this.speed=clamp(this.speed,-9,speedCap(burn,prior,dt,road&&paved?road.top:this.sport&&paved?42:undefined,road&&burnTop(road.top)))
     // Preserve the different transit limits and bleed off the bonus on release.
     if(bulk)this.speed=Math.min(this.speed,Math.max(bulk.top*(burn?1.3:1),prior-dt*4))
     // Gas at the limit of a long bend: a rear-driven car swings its tail a

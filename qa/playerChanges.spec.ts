@@ -108,7 +108,7 @@ test('the private log is longer and keeps sources, and unfinished code can be pu
   assert.equal((await draft(undefined,other)).status,409,'a sent change needs no copy')
 })
 
-test('a code sends one change; a refusal does not use it up',async()=>{
+test('a code belongs to one change; a refusal does not use it up',async()=>{
   const {db,call,code,send}=setup()
   assert.equal((await call('POST','/code',{},{Origin:'https://evil.example'})).status,403)
   const {status,json:{code:key}}=await code()
@@ -118,7 +118,6 @@ test('a code sends one change; a refusal does not use it up',async()=>{
   assert.equal(refused.status,422)
   assert.match(refused.json.error,/package\.json/)
   assert.equal((await send(key)).status,202)
-  assert.equal((await send(key)).status,409)
   assert.equal((await call('GET','/change',undefined,{Authorization:'Bearer '+key})).json.state,'waiting')
   const stored=JSON.stringify(db.prepare('SELECT * FROM codes').all())
   assert.ok(!stored.includes(key)&&!stored.includes('1.1.1.1'),'neither the code nor the address is kept as is')
@@ -165,7 +164,16 @@ test('only the collecting job on main reads the queue',async t=>{
   assert.equal(waiting.nick,'Козак 1')
   assert.equal(waiting.request,id)
   assert.deepEqual(waiting.files,[files[1],files[0]])
-  assert.equal((await queue(good,'/'+ids[0],{pr:5})).status,200)
+  // The player corrects it while the job works: the correction waits for the next run.
+  assert.match((await send(key,{...change,files:[{...files[0],content:'export const b=2\n'},files[1]]})).json.message,/replaces/)
+  await queue(good,'/'+ids[0],{pr:5,version:waiting.version})
+  assert.deepEqual((await queue(good)).json.ids,ids)
+  const second=(await queue(good,'/'+ids[0])).json
+  assert.deepEqual([second.version,second.files.length,second.files[1].content],[2,2,'export const b=2\n'])
+  assert.equal((await queue(good,'/'+ids[0],{refused:'closed',version:2})).status,200)
+  assert.match((await call('GET','/change',undefined,{Authorization:'Bearer '+key})).json.url,/pull\/5$/,'the pull request is not forgotten')
+  await send(key)
+  assert.equal((await queue(good,'/'+ids[0],{pr:5,version:3})).status,200)
   assert.deepEqual((await queue(good)).json.ids,[])
   assert.deepEqual((await queue(good,'/'+ids[0])).json.files,[],'the files are gone')
   assert.equal((await call('GET','/change',undefined,{Authorization:'Bearer '+key})).json.url,'https://github.com/vltansky/zp/pull/5')
@@ -180,6 +188,7 @@ test('only the collecting job on main reads the queue',async t=>{
   assert.equal(live[0].r,receipt)
   assert.ok(Math.abs(Date.now()-live[0].at)<5000)
   assert.deepEqual((await queue(good)).json.opened,[],'asked about no more')
+  assert.equal((await send(key)).status,409,'a change in the game is finished')
   assert.equal((await mine([receipt],'https://evil.example')).status,403)
   for(const bad of [undefined,'x',[1],['x'],Array(21).fill(receipt)])assert.equal((await mine(bad)).status,400)
   assert.equal((await send(receipt)).status,401,'a receipt sends nothing')
@@ -195,7 +204,11 @@ test('only the collecting job on main reads the queue',async t=>{
   assert.deepEqual([entry.request,entry.base,entry.patch,entry.log.map((r:{log:string})=>r.log)],[id,base,'diff --git a b\n+y',['Found the wall','']])
   assert.equal((await queue(good,'/'+work[0]+'/work',{comment:9,upto:entry.log.at(-1).at})).status,200)
   assert.deepEqual((await queue(good)).json.work,[])
-  await new Promise(r=>setTimeout(r,3));await tell(open,'More')
+  // The queue only returns work strictly newer than the posted timestamp.
+  // A short real timer can wake on the same clock tick on CI.
+  const next=entry.log.at(-1).at+1
+  t.mock.method(Date,'now',()=>next)
+  assert.equal((await tell(open,'More')).status,200)
   assert.deepEqual((await queue(good)).json.work,work)
   assert.equal((await queue(good,'/'+work[0]+'/work')).json.comment,9)
 })
@@ -218,13 +231,14 @@ test('the changelog names the player once and never makes a link of the nickname
 
 test('the job opens one draft from main and repeats the check',async()=>{
   const calls:[string,string,any][]=[]
-  let status='ahead',made:unknown[]=[]
+  let status='ahead',made:unknown[]=[],head={commit:{tree:{sha:'new'}},author:{login:'github-actions[bot]'}}
   const github=async(method:string,path:string,data?:any)=>{
     calls.push([method,path,data])
     if(path.startsWith('/pulls?'))return made
     if(path.startsWith('/issues?'))return [{number:40,body:'no marker '+id},{number:41,body:`<!-- zp-request:${id} -->`}]
     if(path.startsWith('/compare/'))return {status}
     if(path.startsWith('/git/commits/'))return {tree:{sha:'old'}}
+    if(path.startsWith('/commits/'))return head
     return {sha:'new',number:7}
   }
   const waiting={...change,id:'0123456789ab',request:id,nick:'Козак'}
@@ -240,8 +254,20 @@ test('the job opens one draft from main and repeats the check',async()=>{
   calls.length=0;status='diverged'
   assert.ok((await open(waiting,github)).refused)
   assert.ok((await open({...waiting,files:[{path:'package.json',content:'{}'}]},github)).refused)
-  made=[{number:3}]
+  // A correction goes on top of the player's own branch, and never over a maintainer's work or into a closed one.
+  status='ahead';made=[{number:3,state:'open',head:{sha:'first'}}]
+  const moved=()=>calls.some(c=>c[0]==='PATCH'&&c[1].startsWith('/git/refs/'))
   assert.deepEqual(await open(waiting,github),{pr:3})
+  assert.equal(moved(),false,'the same files again change nothing')
+  head.commit.tree.sha='other'
+  assert.deepEqual(await open(waiting,github),{pr:3})
+  assert.deepEqual(calls.find(c=>c[1]==='/git/commits'&&c[0]==='POST')![2].parents,['first',base])
+  assert.ok(moved()&&!calls.some(c=>c[0]==='POST'&&c[1]==='/pulls'))
+  calls.length=0;head.author.login='vltansky'
+  assert.ok((await open(waiting,github)).refused)
+  assert.equal(moved(),false)
+  calls.length=0;made=[{number:3,state:'closed'}]
+  assert.ok((await open(waiting,github)).refused)
   assert.equal(writes(),0)
   // The description cannot leave its fence.
   assert.match(body({about:'x\n```\n@vltansky Fixes #1',request:'',nick:''}),/\n````text\nx\n```\n@vltansky Fixes #1\n````\n/)

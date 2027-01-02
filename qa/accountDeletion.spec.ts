@@ -218,7 +218,10 @@ test('the privacy page shows both languages without notes, and waits for open ch
   deepEqual(policy(who,text.replace('раз','`[30 днів]`')).open,['`[30 днів]`'])
   equal(accountPage({developer:'',email:''}).config().define.__ZP_POLICY__,'false','no link to a page that is not there')
   // The real text has the same shape: two languages and no leftover markup.
+  deepEqual(policy(who).open,[])
   const real=policy(who).page
+  match(real,/2 січня 2027 року[\s\S]*2 January 2027/)
+  match(real,/Share game statistics from next launch/)
   match(real,/Політика конфіденційності гри[\s\S]*id="en"[\s\S]*Privacy policy for the game/)
   doesNotMatch(real,/\*\*|<p>\||Open points/)
 })
@@ -240,6 +243,7 @@ test('the terms page is complete before the contact is known, and names it after
 test('the release pages use a real public support address in both languages',()=>{
   const files=new Map<string,string>()
   accountPage().generateBundle.call({emitFile:({fileName,source}:{fileName:string,source:string})=>files.set(fileName,source)})
+  match(files.get('privacy/index.html')!,/Optional game statistics are off by default/)
   const deletion=files.get('account-deletion/index.html')!
   for(const part of deletion.split('id="en"')){
     match(part,/Vlad Tansky/)

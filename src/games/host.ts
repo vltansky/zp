@@ -4,7 +4,6 @@ import {workshop} from './creator/web.ts'
 import {playerStore} from '../playerSave.ts'
 import {tr} from '../i18n.ts'
 import type {Object3D,PerspectiveCamera,Scene} from 'three'
-import {myruStart,rainbowSquare} from './drive.ts'
 import type {World} from '../geography.ts'
 import type {Player} from '../motion.ts'
 import type {Traffic} from '../traffic.ts'
@@ -18,6 +17,7 @@ import type {createDesk} from './index.ts'
 import {telemetry} from '../telemetry.ts'
 import {giverMark} from './giverMark.ts'
 import {givers as homeGivers,waiting,type Giver} from './givers.ts'
+import {marks,places,spotAt,spots,type Quick,type Spot} from './spots.ts'
 import {town} from '../towns.ts'
 import {parse,storageKey} from './progress.ts'
 import type {Input,Operator,Stage} from './types.ts'
@@ -36,14 +36,13 @@ interface Panel{
   touch:boolean
   operator?:Operator
   rally?:{readonly live:boolean;readonly taking:boolean;readonly checkpoints:ReturnType<NonNullable<Stage['rally']>>}
-  modes?:{readonly offers:ReturnType<NonNullable<Stage['modes']>>}
+  modes?:{readonly titles:readonly string[];readonly offers:ReturnType<NonNullable<Stage['modes']>>}
   openGames?:()=>void
   talk?:{readonly offer:string|undefined;use():void}
   toast(text:string):void
   release():void
   mode():void
 }
-type Quick='lap'|'meet'
 // An arrow a few metres ahead spins at speed. Aim further down the street.
 function guideTo(pos:Point,path:Point[]){
   const guide=walkGuide(pos,path)
@@ -132,39 +131,36 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     try{saved0=parse(playerStore.getItem(storageKey))}catch{saved0=undefined}
     ask()
   })
-  // The night meet waits on the map next to the people with a task. It stays out
+  // Calling the whole city needs the city's server.
+  const startable=(id:Quick)=>id!=='checkpoints'||!!ui.rally?.checkpoints
+  // Every game waits on the map next to the people with a task. They stay out
   // of `callers`: those turn to the player in the street and wear an arrow.
-  const night:Caller={who:tr('Ніч на Райдузі'),p:rainbowSquare,tone:'#ff8f5a',reach:600,
-    note:tr('Дрифт на площі. Кнопка старту з’явиться на місці.'),picked:()=>telemetry?.used('raduga','marker')}
-  ui.atlas.callers=()=>town?[]:[...callers,night]
-  // Two places invite whoever comes by. One button serves both. The square also
-  // calls people on foot and at speed: the boulevard passes 52 m from its middle.
-  const offers=[
-    {p:myruStart,reach:26,slow:true,quick:'lap' as Quick,text:tr('Коло на час · Квартал Миру')},
-    {p:rainbowSquare,reach:60,slow:false,quick:'meet' as Quick,text:tr('Ніч на Райдузі · дрифт')}
-  ]
-  let offer:typeof offers[number]|undefined
+  const all=():Caller[]=>town?[]:[...callers,...marks({open:startable,givers:givers.filter(g=>!callers.includes(g)),
+    done:g=>g.tasks.some(id=>stars(id)>0),shift:g=>g.tasks.includes('shift-1')&&stars('shift-1')>0,
+    modes:ui.modes?.titles??[],picked:id=>{telemetry?.used('spot','marker-'+id)}})]
+  ui.atlas.callers=all
+  let offer:Spot|undefined
   const invitation=document.createElement('button')
   invitation.id='myruStart'
   invitation.hidden=true
-  invitation.onclick=()=>void open(undefined,offer?.quick,'road')
+  invitation.onclick=()=>void open(undefined,offer?.id,'road')
   // The shared column keeps it below the event card instead of underneath it.
   ;(document.getElementById('news')??stage.root).append(invitation)
   const invite=()=>{
     const p=ui.player,idle=!desk?.running&&!p.ride&&!p.trip&&!p.craft?.active&&!p.belowStreet&&!p.seat&&!p.inClub&&!p.swim
-    const slow=p.drive&&Math.abs(p.speed)<=8
-    // The city's own drift on this square goes first.
-    offer=idle?offers.find(o=>(slow||!o.slow)&&!(o.quick==='meet'&&ui.rally?.live)&&Math.hypot(p.x-o.p[0],p.z-o.p[1])<=o.reach):undefined
+    // The city's own drift on the square goes first.
+    offer=idle&&!town?spotAt(ui,id=>startable(id)&&!(id==='meet'&&ui.rally?.live)):undefined
     invitation.hidden=!offer
     const text=offer?offer.text+(ui.touch?'':' · Shift + J'):''
     if(offer&&invitation.textContent!==text)invitation.textContent=text
   }
   const mark=giverMark(scene,world,stage.calm,compile)
   const listen=()=>{
-    const p=ui.player,at=(g:Giver)=>Math.hypot(g.p[0]-p.x,g.p[1]-p.z)
+    const p=ui.player,at=(g:{p:Point})=>Math.hypot(g.p[0]-p.x,g.p[1]-p.z)
     near=undefined
-    let first:Giver|undefined
-    for(const g of callers)if(!first||at(g)<at(first))first=g
+    // The start of a game wears the same star as a person with a task.
+    let first:{p:Point}|undefined
+    for(const g of [...callers,...town?[]:spots.filter(s=>startable(s.id))])if(!first||at(g)<at(first))first=g
     mark.at(first&&at(first)<170?first.p:undefined)
     if(p.trip||p.ride||p.craft?.active||p.belowStreet||p.seat||p.inClub||p.drive&&Math.abs(p.speed)>2.5)return
     for(const g of givers)if(at(g)<earshot(p.drive)&&(!near||at(g)<at(near)))near=g
@@ -174,7 +170,7 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     use(){if(near)void open(near)}
   }
   let editor:ReturnType<typeof import('./creator/index.ts').creator>|undefined
-  if(workshop.load)ui.atlas.games=gameMap(world.city.bounds,id=>void create(id))
+  if(workshop.load)ui.atlas.games=gameMap(world.city.bounds,id=>void create(id),()=>places(all()))
   // Every task starts and ends on the streets of Запоріжжя.
   const elsewhere=()=>{
     if(town)ui.toast(tr('Ігри чекають у Запоріжжі. Поверніться туди потягом.'))
@@ -194,12 +190,14 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
   const open=async(who?:Giver,quick?:Quick,from:'road'|'key'|'link'='key')=>{
     if(elsewhere())return
     if(loading||editor?.running||editor?.editing)return
+    if(quick&&from==='road')telemetry?.used('spot','start-'+quick)
+    if(quick==='checkpoints'){ui.rally?.checkpoints?.use();return}
     loading=true
     try{
       spot?.()
       desk??=(await import('./index.ts')).createDesk(stage,workshop.load?create:undefined)
       telemetry?.used('games',who?'person':quick?from:'menu')
-      if(quick&&!desk.running){invitation.hidden=true;await (quick==='meet'?desk.meetStart(from):desk.trialStart(from))}
+      if(quick&&!desk.running){invitation.hidden=true;await desk.quick[quick](from)}
       else if(who&&!desk.running)desk.meet(who.who,who.host)
       else desk.open()
     }
@@ -226,7 +224,7 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     if(e.code==='Backspace'){
       e.preventDefault()
       if(!e.repeat)desk?.restart()
-    }else if(!e.repeat)void open(undefined,e.shiftKey?offer?.quick??'lap':undefined,offer?'road':'key')
+    }else if(!e.repeat)void open(undefined,e.shiftKey?offer?.id??'lap':undefined,offer?'road':'key')
   })
   return {
     open:()=>open(),

@@ -1,4 +1,5 @@
 import {maharFrontage} from './maharPlan.ts'
+import {withOsinniaYards} from './osinniaYards.ts'
 import {withSobornyi111a} from './sobornyi111a.ts'
 import type {MapDetail} from '../../mapDetail.ts'
 import {streetFridges} from '../../fridgePlan.ts'
@@ -66,6 +67,7 @@ const zelinskoho:Area={type:'pedestrian',use:'forecourt',surface:'paving_stones'
 export function withPanoramaCorners(city:City):City{
   if(city.buildings.some(b=>b.id===domovychokId))return city
   city=withSobornyi111a(city)
+  city=withOsinniaYards(city)
   city=kosmosGrove(libraryCorner(lakhti(station(city))))
   const details:MapDetail[]=[]
   // Sobornyi 70. The gate by No. 72 and the street around the corner
