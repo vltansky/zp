@@ -31,7 +31,7 @@ const displayLook=`
   float daylight=1.-night;
   vec3 graded=mix(vec3(tone),gl_FragColor.rgb,1.-.12*smoothstep(.45,1.,tone));
   graded*=mix(vec3(1.),vec3(.97,1.,1.05),cloudLight*smoothstep(.04,.5,tone));
-  graded=mix(graded,graded*graded*(3.-2.*graded),mix(.10,.20,daylight));
+  graded=mix(graded,graded*graded*(3.-2.*graded),.20*daylight);
   gl_FragColor.rgb=graded*mix(1.01,1.11,daylight);
   #include <colorspace_fragment>
   // Triangular IGN dither (±0.5/255 in display-sRGB) breaks 8-bit sky and fog banding.
@@ -517,7 +517,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         float shaft=shafts();
         color+=sunTint*(shaft*shaft)*sunRays*air*1.45;
       }
-      color=mix(vec3(dot(color,vec3(.2126,.7152,.0722))),color,mix(1.06,.97,night));
+      color=mix(vec3(dot(color,vec3(.2126,.7152,.0722))),color,mix(1.06,1.,night));
       vec2 offset=st-.5;
       color*=1.045-.40*dot(offset,offset);
       if(useHistory) {gl_FragColor=${current?'vec4(color,1.)':'accumulateHDR(color,p,depth,pixel.a,lo,hi)'};return;}

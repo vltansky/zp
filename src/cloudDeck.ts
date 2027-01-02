@@ -5,8 +5,8 @@ import * as T from 'three'
 // streets had a blue sky, blue reflections and blue shade. One texture now
 // stands in for both. It has the size of sky-light.hdr: the PMREM layout, and
 // with it every compiled material, stays the same when the weather changes.
-const DECK_WIDTH=1024
-const DECK_HEIGHT=512
+const DECK_WIDTH=512
+const DECK_HEIGHT=256
 // The panorama is dim and the image lighting dimmer still. The deck is stored
 // near white to spend its eight bits well; this brings it to the level of
 // sky-light.hdr, so the intensities in lightingProfile.ts keep their meaning.

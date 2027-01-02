@@ -1,6 +1,12 @@
+import {device} from './deviceProfile.ts'
 import {shellReflection} from './newYear/skyGlow.ts'
 import {glassMotion} from './trafficGlass.ts'
 import {skyInGlass} from './windowDressing.ts'
+
+// Keep extended interior parallax and probe reflection ranges on desktop only
+// so handheld GPUs do not double fragment work on distant apartment windows.
+const roomNear=device.mobile?27:38,roomFar=device.mobile?47:68
+const reflNear=device.mobile?38:52,reflFar=device.mobile?64:86
 
 // The emission atlas stores a pane mask in alpha, including unlit windows.
 // Frames, doors, number plates and condenser fans share the same draw call.
@@ -91,15 +97,15 @@ export const windowLight=`
     bulb+=glow;
     outgoingLight+=glow*.46;
   }
-  if(dwelling && pane>.01 && rangeToGlass>=68.){
+  if(dwelling && pane>.01 && rangeToGlass>=${roomFar}.){
     outgoingLight+=totalEmissiveRadiance*(bulb-1.);
     totalEmissiveRadiance*=bulb;
   }
-  if(roomCode.x>0. && pane>.01 && rangeToGlass<68.){
+  if(roomCode.x>0. && pane>.01 && rangeToGlass<${roomFar}.){
     vec3 facing=transformDirectionByInverseViewMatrix(normal,viewMatrix);
     vec3 insideRoom=roomInterior(fract(glassUv*4.),viewDelta,facing,rangeToGlass);
     float frontal=clamp(dot(normalize(viewDelta),facing),0.,1.);
-    float weight=pane*(1.-smoothstep(38.,68.,rangeToGlass))*smoothstep(.06,.42,frontal);
+    float weight=pane*(1.-smoothstep(${roomNear}.,${roomFar}.,rangeToGlass))*smoothstep(.06,.42,frontal);
     vec3 unlit=outgoingLight-totalEmissiveRadiance;
     float brightness=clamp(dot(unlit,vec3(.2126,.7152,.0722)),.005,.33);
     float day=1.-smoothstep(.01,1.1,emissive.r);
@@ -115,7 +121,7 @@ export const windowLight=`
     totalEmissiveRadiance*=mix(bulb,lamp,weight);
     outgoingLight=mix(unlit,ambient,weight*clear)+totalEmissiveRadiance;
   }
-  float rangeFade=1.-smoothstep(52.,86.,rangeToGlass);
+  float rangeFade=1.-smoothstep(${reflNear}.,${reflFar}.,rangeToGlass);
   float laneDist=distance(sitePos.xz,vec2(0.,-145.));
   float fixedWeight=ready*(1.-smoothstep(29.,53.,laneDist));
   float coverage=max(fixedWeight,streetReady)*rangeFade*pane;

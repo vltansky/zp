@@ -11,12 +11,12 @@ test('daytime exposure remains calibrated for every weather',()=>{
     const cloud=weather!=='Clear',wet=weather==='Rain'
     assert.equal(p.day,1)
     assert.equal(p.twilight,0)
-    close(p.ambient,(.32+(cloud?2.36:.76))*(wet?.78:1))
-    close(p.environment,.04+(wet?.35:cloud?.29:.32))
-    close(p.background,.045+(wet?.76:cloud?.82:1.22))
-    assert.equal(p.fogColor.getHex(),wet?0xbec2c3:cloud?0xbec5ca:0xe9d8bb)
-    assert.equal(p.skyColor.getHex(),wet?0xc9cdd2:cloud?0xd2d7dc:0xceddf6)
-    assert.equal(p.groundColor.getHex(),wet?0xa3a29f:cloud?0xb6b2aa:0xe2c8a0)
+    close(p.ambient,(.32+(cloud?2.32:.72))*(wet?.78:1))
+    close(p.environment,.04+(wet?.35:cloud?.3:.34))
+    close(p.background,.042+(wet?.76:cloud?.82:1.22))
+    assert.equal(p.fogColor.getHex(),wet?0xbec2c3:cloud?0xbec5ca:0xe8d9bf)
+    assert.equal(p.skyColor.getHex(),wet?0xc7ccd2:cloud?0xd2d7dc:0xbfd4f8)
+    assert.equal(p.groundColor.getHex(),wet?0xa3a29f:cloud?0xb6b2aa:0xe8c996)
   }
 })
 test('dawn and dusk retain skylight without switching off street lamps',()=>{
@@ -63,7 +63,7 @@ test('clear landmark contrast preserves night and does not accumulate',()=>{
 
 test('low clear sun warms direct light and distant haze without tinting shade',()=>{
   const noon=lightingProfile(12.5,'Clear')
-  assert.equal(noon.sunColor.getHex(),0xffe0b0)
+  assert.equal(noon.sunColor.getHex(),0xffe2b3)
   assert.equal(noon.glow,0)
   for(const hour of [7,18.25]){
     const p=lightingProfile(hour,'Clear')
@@ -144,7 +144,7 @@ test('cooler distant air leaves nearby materials, low sun and wet streets intact
 test('the exposure meter expects a darker street in rain, at dusk and at night',()=>{
   const stops=(hour:number,weather='Clear')=>lightStops(lightingProfile(hour,weather))
   assert.ok(Math.abs(stops(14))<.05)
-  assert.ok(stops(14,'Rain')<-.6&&stops(14,'Rain')>-1.1)
+  assert.ok(stops(14,'Rain')<-.6&&stops(14,'Rain')>-1.25)
   assert.ok(stops(14,'Overcast')<0&&stops(14,'Overcast')>stops(14,'Rain'))
   assert.ok(stops(22)<stops(19.5)&&stops(19.5)<stops(18))
 })

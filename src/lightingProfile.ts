@@ -56,7 +56,7 @@ export function lightingProfile(hour:number,weather:string){
   // is blue, so shade reads neutral instead of brown. Dusk leans lilac.
   // A closed cloud layer hides the blue and its image lighting is grey too
   // (cloudDeck.ts), so the fill is almost neutral and a shade cool.
-  const skyColor=new Color(0x93a8cf).lerp(new Color(storm?0xa6afb9:wet?0xc7ccd2:cloud?0xd0d6dc:0xbfd4f8),day)
+  const skyColor=new Color(0x93a8cf).lerp(new Color(storm?0xa6afb9:wet?0xc7ccd2:cloud?0xd2d7dc:0xbfd4f8),day)
   skyColor.lerp(new Color(0xb8b2e4),twilight*(cloud?.25:.72))
   const groundColor=new Color(0x98989c).lerp(new Color(0xc4b092),day)
   // Without sun the street returns grey light, not the warm summer bounce.
@@ -98,7 +98,7 @@ export function lightingProfile(hour:number,weather:string){
     // What is left of the sun under cloud only models form. At .63 it still
     // drew the shadow of every car and post.
     sunIntensity:(storm?.12:wet?.2:cloud?.28:5.1)*day,
-    ambient:(.28+day*(cloud?2.32:.72)+twilight*(cloud?.24:.34))*(storm?.56:wet?.78:1),
+    ambient:(.32+day*(cloud?2.32:.72)+twilight*(cloud?.24:.34))*(storm?.56:wet?.78:1),
     environment:.04+day*(storm?.22:wet?.35:cloud?.3:.34)+twilight*(cloud?.045:.075),
     background:.042+day*(storm?.27:wet?.76:cloud?.82:1.22)+twilight*(cloud?.13:.24)
   }
