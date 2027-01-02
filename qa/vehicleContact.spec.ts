@@ -250,3 +250,29 @@ test('a bystander retains their space when the escape side is occupied',()=>{
   const {peak}=parallelPass({crowd:true})
   assert.ok(peak>.1&&peak<.35)
 })
+test('a hard impact knocks a pedestrian down onto the ground and overrides an unfinished dodge',async()=>{
+  const {fallPose}=await import('../src/stumble.ts')
+  const {flow,actor,car}=scenario()
+  const fast=actor(0),gentle=actor(0)
+  car.speed=.8
+  assert.equal(flow.vehicleContact(car,car.x+1.17,0,.93,0),true)
+  assert.ok(gentle.reaction?.hit&&!gentle.reaction.fall)
+  assert.deepEqual(fallPose(gentle.reaction),{tilt:0,lift:0})
+
+  flow.people=[fast]
+  fast.reaction={x:0,z:0,dx:0,dz:1,strength:.5,age:.2,duration:.95,turn:0,blocked:false,startBlend:0}
+  fast.z=.3
+  car.speed=12
+  assert.equal(flow.vehicleContact(car,car.x+1.17,0,.93,0),true)
+  assert.ok(fast.reaction?.hit&&fast.reaction.fall)
+  assert.equal(fast.reaction.x,0)
+  assert.equal(fast.reaction.z,0)
+  const hit=fast.reaction
+  hit.age=hit.duration*.15
+  assert.ok(fallPose(hit).lift>.15)
+  hit.age=hit.duration*.5
+  assert.ok(fallPose(hit).tilt>1.4)
+  hit.age=hit.duration
+  assert.deepEqual(fallPose(hit),{tilt:0,lift:0})
+})
+

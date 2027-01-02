@@ -2,6 +2,7 @@ import {throngRoom} from './cityDay/mode.ts'
 import {holdFrames,holdRow,holdRows,holdStrips} from './handheldPose.ts'
 import {handheld} from './handheldProps.ts'
 import {stumbleRows,stumbleStrips,stumbleView} from './stumblePose.ts'
+import {fallPose} from './stumble.ts'
 import {walkGrade} from './walkGrade.ts'
 import {doorstep} from './doorsteps.ts'
 import {entryPlacement} from './boarding.ts'
@@ -373,6 +374,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
   const grade=new T.Vector2(),support=new T.Matrix4()
   const pose={frame:1,stoop:0,right:1,bag:0,hair:0,real:false,pack:undefined as T.BufferGeometry|undefined,seated:false as boolean|undefined}
   const mat=new T.Matrix4(),axes=new T.Vector3(),sphere=new T.Sphere(new T.Vector3(),1.3)
+  const fallAxis=new T.Vector3(),fallRot=new T.Matrix4(),fallYaw=new T.Matrix4()
   const frustum=new T.Frustum(),projection=new T.Matrix4()
   function update(flow:FootTraffic,cam:T.PerspectiveCamera){
     cam.updateMatrixWorld()
@@ -427,14 +429,22 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       else if(w.suit!==undefined&&real.ready)body=scanKind(w.suit)
       const tall=body<0?w.scale:w.scale*(f.tile<4?.935:.985)
       const breadth=body<0?w.scale*((f.tile<4?.91:1.015)+.064*f.frame+.038*((w.seed%19)/9-1)):tall*(1+.03*f.frame)
+      const fallen=!!(w.reaction?.fall&&w.reaction.age<w.reaction.duration)
       if(climbing)entryPlacement(mat,w.ride!.mount,w.ride!.t,w.ride!.car.service!.coach,tall,breadth,!!w.ride!.exit)
       else if(inside)mat.copy(w.ride!.mount)
+      else if(fallen){
+        const {tilt,lift}=fallPose(w.reaction!)
+        fallAxis.set(w.reaction!.dz,0,-w.reaction!.dx)
+        fallRot.makeRotationAxis(fallAxis,tilt)
+        fallYaw.makeRotationY(w.heading)
+        mat.multiplyMatrices(fallRot,fallYaw).setPosition(wx,w.y+lift*tall,wz)
+      }
       else mat.makeRotationY(w.heading).setPosition(wx,w.y,wz)
       mat.scale(axes.set(breadth,tall,tall))
       grade.set(0,0)
       // Stairs, seats and vehicles already have authored support heights. A player
       // may stand on a roof or a bridge.
-      if(!guest&&!w.edge.crossing&&!w.ride&&!w.seated){
+      if(!guest&&!fallen&&!w.edge.crossing&&!w.ride&&!w.seated){
         const cached=graded.get(w)
         if(cached&&cached.tall===tall&&cached.breadth===breadth&&(
           cached.x===w.x&&cached.z===w.z&&cached.wy===w.y&&cached.h===w.heading||
