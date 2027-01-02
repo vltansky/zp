@@ -49,6 +49,7 @@ export const events={
   zp_rally:{blobs:['kind','step','detail'],doubles:['people','mine','rank','lead','seconds']},
   // Five-a-side with other people, src/fiveaside/lobby.ts. Every step of one player.
   zp_football:{blobs:['step','detail'],doubles:['people','queue','matches','seconds','goals','assists','passes','tackles','ours','theirs','idle_s','rtt_ms','gap_ms','fix_cm','cheers']},
+  zp_paintball:{blobs:['step','detail'],doubles:['people','queue','matches','seconds','hits','painted','flags','shots','hand','ours','theirs','idle_s','rtt_ms','gap_ms','fix_cm']},
   zp_photo_share:{blobs:['action','format','surface','link']},
   zp_idle:{blobs:['action']},
   zp_voice:{blobs:['entry','failure'],doubles:['checkpoint','seconds','near_s','shown','hint','listening','attempt','granted','ready',

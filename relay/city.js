@@ -20,6 +20,7 @@ import {isMeetup,Meetups} from './meetups.js'
 import {defaultWatch,watched} from './watch.js'
 import {Rally} from './rally.js'
 import {Football} from './football.js'
+import {Paintball} from './paintball.js'
 export {Requests} from './requests.js'
 export {ChatHistory} from './history.js'
 export {CityMemory} from './memory.js'
@@ -122,6 +123,7 @@ export class City {
   show=undefined
   rally=new Rally(this)
   football=new Football(this)
+  paintball=new Paintball(this)
   hostStats=new HostStats()
   damageEvent(event){
     const raw=JSON.stringify(event)
@@ -294,14 +296,14 @@ export class City {
       this.joins.set(source,entry)
       const city=this.city=Number(number)
       const {name,key}=this.identify(back,socket,now,prefixOf(city))
-      const peer={name,key,source,address,cityNumber:city,entryColo:request.headers.get('X-Entry-Colo'),since:now,voiceV2:this.chat&&params.get('voice')==='2',heardV1:params.get('heard')==='1',managed:params.get('host')==='1',leaps:[],fakes:[],reported:new Set(),stream:params.get('stream')==='1',fireworks:params.get('fireworks')==='1',rally:params.get('rally')==='1',football:params.get('football')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
+      const peer={name,key,source,address,cityNumber:city,entryColo:request.headers.get('X-Entry-Colo'),since:now,voiceV2:this.chat&&params.get('voice')==='2',heardV1:params.get('heard')==='1',managed:params.get('host')==='1',leaps:[],fakes:[],reported:new Set(),stream:params.get('stream')==='1',fireworks:params.get('fireworks')==='1',rally:params.get('rally')==='1',football:params.get('football')==='1',paintball:params.get('paintball')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
       for(const [key,until] of this.mutes)if(until<=now)this.mutes.delete(key)
       peer.quiet=this.mutes.get(source)
       peer.nonick=this.nonicks?.get(source)
       peer.finishes=params.get('finishes')==='2'
       const roster=this.roster(now,peer.finishes)
       // Only clients that opt in may send paired frames. Keep older clients at 100 ms.
-      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,voice:this.chat,...peer.voiceV2&&{voiceV2:true},rate:100,resume:key,reports:true,scores:true,meetups:true,styles:true,...this.proven&&{badges:true,moderation:true},cities:true,...city>1&&{city},...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.rally&&{rally:true,rallyNow:now,rallyState:this.rally.hello(now,name)},...peer.football&&{football:this.football.hello(now,name)},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))},...this.releaseScript&&{release:this.releaseScript}}))
+      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,voice:this.chat,...peer.voiceV2&&{voiceV2:true},rate:100,resume:key,reports:true,scores:true,meetups:true,styles:true,...this.proven&&{badges:true,moderation:true},cities:true,...city>1&&{city},...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.rally&&{rally:true,rallyNow:now,rallyState:this.rally.hello(now,name)},...peer.football&&{football:this.football.hello(now,name)},...peer.paintball&&{paintball:this.paintball.hello(now,name)},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))},...this.releaseScript&&{release:this.releaseScript}}))
       this.broadcast({type:'join',name})
       this.peers.set(socket,peer)
       if(this.meetups.list.length)this.send(socket,JSON.stringify({type:'meetups',now:Date.now(),list:this.meetups.view(peer)}))
@@ -353,6 +355,7 @@ export class City {
     if(this.ticks%rallyTicks===0)this.rally.tick(now)
     if(this.ticks%releaseTicks===0)void this.checkRelease()
     this.football.tick(now)
+    this.paintball.tick(now)
     for(const [s,p] of this.peers)if(now-p.last>30000)this.drop(s,dropReason.idle_timeout)
     if(wide&&this.damage.size){
       const players=[...this.peers.values()].map(p=>p.pose).filter(Boolean)
@@ -463,8 +466,8 @@ export class City {
     if(now-room.start>=1000){room.start=now;room.count=0}
     // Streaming supports 20 poses/s, 5 separate traffic snapshots/s, chat and ping.
     // The peer limit is an average over 10 s: a phone that lost signal delivers its backlog at once.
-    // A footballer's stick has a budget of its own, and too much of it is only skipped.
-    const stick=p.football&&typeof raw==='string'&&raw.startsWith('{"type":"football-input"')
+    // A player's stick in football or paintball has a budget of its own, and too much of it is only skipped.
+    const stick=typeof raw==='string'&&(p.football&&raw.startsWith('{"type":"football-input"')||p.paintball&&raw.startsWith('{"type":"paintball-input"'))
     if(stick&&!allow(p.kicks??=[],40))return
     if(!stick&&!allow(p.frames,p.stream?320:240,10000))return this.drop(socket,dropReason.peer_rate)
     if(p.second!==room.start){p.second=room.start;p.sent=0}
@@ -537,7 +540,14 @@ export class City {
       this.football.input(p,event,now)
     }else if(event.type==='football-request'){
       // Cheers must not use up the answers about a place.
-      if(event.act==='cheer'?allow(p.cheers??=[],1,1400):allow(p.asks??=[],6,10000))this.football.request(socket,p,event,now)
+      if(event.act==='cheer'?allow(p.cheers??=[],1,1400):allow(p.asks??=[],6,10000)){
+        if(event.act==='join'&&this.paintball.has(p.name))this.paintball.request(socket,p,{act:'leave'},now)
+        this.football.request(socket,p,event,now)
+      }
+    }else if(event.type==='paintball-input'){
+      this.paintball.input(p,event,now)
+    }else if(event.type==='paintball-request'){
+      if(allow(p.asks??=[],6,10000))this.paintball.request(socket,p,event,now)
     }else if(event.type==='fireworks'){
       // The relay chooses the show time. Clients can only request one.
       return

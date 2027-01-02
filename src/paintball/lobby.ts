@@ -1,0 +1,272 @@
+import type {PerspectiveCamera,Scene} from 'three'
+import {closeMark} from '../cardKeys.ts'
+import type {Controls} from '../control.ts'
+import {icon} from '../controlIcons.ts'
+import type {Job} from '../games/index.ts'
+import type {Game} from '../games/types.ts'
+import type {World} from '../geography.ts'
+import {tr} from '../i18n.ts'
+import {text} from '../rally/box.ts'
+import {Invites} from '../rally/invite.ts'
+import {telemetry} from '../telemetry.ts'
+import type {Act,InputRow} from './ask.ts'
+import {mirror,type Mirror} from './mirror.ts'
+import {field,fieldCentre,fieldLocal,fieldPoint} from './field.ts'
+import {phases,seats,watchReach,type Status,type Tick} from './wire.ts'
+
+// The sign-up for «Прапорець» on this page: the card, the way to the field, the
+// start of the game for a player and the view for everybody else near it. The
+// relay decides who plays and when (relay/paintball.js). docs/paintball.md.
+
+export type Links={
+  send(message:{type:'paintball-request',act:Act}|{type:'paintball-input',i:InputRow}):boolean
+  /** Another game has the player. */
+  busy():boolean
+  play(get:()=>Promise<{job:Job;game:Game}>):Promise<void>
+  scene:Scene
+  world:World
+  camera:PerspectiveCamera
+}
+type Button='join'|'leave'|'hide'
+const words:Record<Button,()=>string>={join:()=>tr('Записатися'),leave:()=>tr('Не гратиму'),hide:()=>tr('Сховати')}
+const answerTime=2500
+/** People far away are brought to the field this long before the start, in ms. */
+const bring=9000
+/** Beyond this the place is not loaded yet. */
+const far=200
+const clock=(ms:number)=>{const s=Math.ceil(Math.max(0,ms)/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+
+export class Lobby{
+  status?:Status
+  /** The match as the relay tells it, for the player or for a spectator. */
+  mirror?:Mirror
+  playing=false
+  /** Matches finished on this page. */
+  matches=0
+  readonly ui:Controls
+  private able=false
+  /** `?paintball=solo` begins a match with bots at once. */
+  private direct=new URLSearchParams(location.search).get('paintball')==='solo'
+  private readonly links:Links
+  private offset=0
+  private asked?:{act:Act,until:number}
+  private drawn=0
+  private brought=0
+  private entered=0
+  private watch?:import('./watch.ts').Watch
+  private loading=false
+  private watched=0
+  private main?:Button
+  private side?:Button
+  /** How my last match ended. */
+  ended?:{round:number,score:[number,number],tally:Mirror['tally'],people:number}
+  private readonly invites=new Invites((step,view)=>{this.tell(step,view)})
+  private readonly box=document.createElement('section')
+  private readonly title=document.createElement('b')
+  private readonly detail=document.createElement('small')
+  private readonly go=document.createElement('button')
+  private readonly cross=document.createElement('button')
+  constructor(ui:Controls,links:Links){
+    this.ui=ui;this.links=links
+    this.box.id='paintCard';this.box.className='newsCard';this.box.hidden=true;this.box.setAttribute('role','timer')
+    this.go.className='go';this.cross.className='x'
+    this.go.type=this.cross.type='button'
+    this.go.onclick=()=>{this.press(this.main)}
+    this.cross.onclick=()=>{this.press(this.side)}
+    const lines=document.createElement('span')
+    lines.append(this.detail,this.title)
+    this.box.innerHTML=icon('flag')
+    this.box.append(lines,this.go,this.cross)
+    document.getElementById('news')!.prepend(this.box)
+    window.addEventListener('pagehide',()=>this.report())
+  }
+  /** The relay's clock. */
+  now(){return Date.now()+this.offset}
+  get joined(){return this.status?.queue!==undefined||this.status?.seat!==undefined}
+  name(name:string){return this.ui.fireworkStarter?.(name)||tr('Гравець')}
+
+  /** Every connection starts here. No state means that this relay has no paintball. */
+  welcome(state?:Status){
+    const before=this.joined
+    this.able=!!state
+    this.asked=undefined
+    this.mirror?.reset()
+    if(state)this.receive(state)
+    else this.status=undefined
+    if(before&&!this.joined){
+      this.tell('lost','relay')
+      if(!this.playing)this.ui.toast(tr('Запис перервався. Запишіться ще раз.'))
+    }
+  }
+  gone(reconnecting:boolean){
+    this.able=false
+    this.asked=undefined
+    if(!reconnecting)this.status=undefined
+  }
+  receive(event:Status|Tick){
+    if(event.type==='paintball-tick'){
+      if(event.round!==this.status?.round)return
+      // A player's messages carry their own part, a spectator's do not.
+      if(!!event.a!==(this.status.seat!==undefined))return
+      if(!this.mirror)this.mirror=mirror(this.status.seat)
+      this.mirror.take(event,performance.now())
+      if(event.a&&phases[event.p]==='full')this.ended={round:event.round,score:event.s,tally:this.mirror.tally,people:this.status.people.length}
+      return
+    }
+    const old=this.status,act=this.asked?.act
+    this.status=event
+    this.offset=event.now-Date.now()
+    if(old?.round!==event.round||old.seat!==event.seat)this.mirror=undefined
+    const was=!!old&&(old.queue!==undefined||old.seat!==undefined)
+    if(act==='join'&&this.joined||act==='leave'&&!this.joined)this.asked=undefined
+    if(this.joined&&!was){
+      this.invites.joined()
+      if(act==='join')this.tell('join',event.phase==='playing'?event.seat===undefined?'queue':'late':event.queue===0&&event.waiting===1?'first':'gathering')
+    }
+    if(event.lost)this.tell('lost',event.lost)
+  }
+  /** One step of a player, with numbers of the match where there is one. No names or places go out. */
+  tell(step:string,detail='',size:Record<string,number>={}){
+    const s=this.status
+    telemetry?.paintball(step,detail,{people:s?.people.length??0,queue:s?.waiting??0,matches:this.matches,...size})
+  }
+  ask(act:'join'|'leave'){
+    if(this.asked||!this.able)return
+    this.asked={act,until:performance.now()+answerTime}
+    if(!this.links.send({type:'paintball-request',act}))this.asked.until=0
+  }
+  steer(i:InputRow){return this.links.send({type:'paintball-input',i})}
+  private press(button?:Button){
+    if(!button)return
+    if(button==='hide')this.invites.close(performance.now())
+    else{
+      if(button==='leave')this.tell('leave',this.status?.phase??'')
+      this.ask(button)
+    }
+    this.drawn=0
+  }
+  /** Keys 9, 0 and Backspace, before the card of a city event gets them. */
+  pressed(e:KeyboardEvent){
+    if(this.box.hidden||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return false
+    const button=/^(?:Digit|Numpad)9$/.test(e.code)?this.main:/^(?:Digit|Numpad)0$/.test(e.code)?this.side:undefined
+    if(!button)return false
+    this.press(button)
+    return true
+  }
+  /** Football goes first: its card, its queue and its match are as if this game did not exist. */
+  private get yields(){const f=this.ui.football;return !!f&&(f.joined||f.playing||f.status?.phase==='gathering')}
+  /** The entry in the list of things to do, from anywhere in the city. Without a relay that knows the game, bots are the company. */
+  get offer(){
+    const s=this.status
+    if(this.yields)return
+    if(!this.able||!s)return {title:tr('Прапорець'),note:tr('Пейнтбол із ботами　›'),use:()=>this.solo()}
+    return {title:tr('Прапорець'),note:this.joined?tr('Ви записані'):s.phase==='idle'||s.phase==='over'?tr('Покликати всіх на пейнтбол　›'):tr('Записатися')+'　›',use:()=>{if(!this.joined)this.ask('join')}}
+  }
+  /** A match with bots on this page alone. */
+  solo(){
+    const start=()=>void this.links.play(()=>import('./run.ts').then(m=>m.paintball()))
+    if(this.links.busy())return
+    if(this.away()>far)this.bring(0,start);else start()
+  }
+  private away(){const p=this.ui.player;return Math.hypot(p.x-fieldCentre[0],p.z-fieldCentre[1])}
+  frame(paused:boolean,dt:number){
+    const at=performance.now(),s=this.status,{ui}=this,p=ui.player
+    if(this.direct&&!paused&&ui.pastimes&&ui.arrive&&!this.links.busy()&&!document.getElementById('loading')){this.direct=false;this.solo()}
+    if(!s)return this.hide()
+    const [u,v]=fieldLocal(p.x,p.z),off=Math.hypot(u,v),live=s.phase==='playing'
+    if(live&&s.seat!==undefined&&!this.playing)this.enter(off)
+    else if(s.phase==='gathering'&&s.queue!==undefined&&s.queue<seats&&s.starts-this.now()<bring&&off>far&&this.brought!==s.round){
+      this.brought=s.round
+      this.bring(Number(s.queue))
+    }
+    const watches=live&&s.seat===undefined&&!this.playing&&off<watchReach
+    if(watches){
+      this.keepOff(u,v)
+      if(this.mirror)this.show(dt)
+    }else if(this.watch){this.report();this.watch.dispose();this.watch=undefined}
+    if(at-this.drawn<100)return
+    this.drawn=at
+    if(this.asked&&at>=this.asked.until){
+      this.tell('refused','silent')
+      this.asked=undefined
+      ui.toast(tr('Місто не відповіло. Спробуйте ще раз.'))
+    }
+    this.draw(s,at,off,paused||this.yields||this.links.busy()||ui.photo.active||ui.overlook.active||document.body.classList.contains('learning')||!!document.getElementById('loading'))
+  }
+  private bring(place:number,then=()=>{}){
+    this.ui.arrive?.(fieldPoint(-field.half+2+place*1.1,field.side+2),tr('Стадіон «Будівельник»'),then,fieldCentre)
+  }
+  /** My place is ready: into the game, from wherever I am. */
+  private enter(off:number){
+    const at=performance.now(),s=this.status!,{links}=this
+    if(at-this.entered<3000)return
+    this.entered=at
+    if(links.busy()){
+      this.tell('refused','busy')
+      this.ui.toast(tr('Матч почався, але ви зайняті іншим завданням'))
+      links.send({type:'paintball-request',act:'leave'})
+      return
+    }
+    if(off>far&&this.brought!==s.round){
+      this.brought=s.round
+      return this.bring(s.seat!)
+    }
+    this.watch?.dispose();this.watch=undefined
+    void links.play(()=>import('./onlineRun.ts').then(m=>m.onlineGame(this)))
+  }
+  private show(dt:number){
+    this.watched+=dt
+    if(this.watch)return this.watch.frame(this.mirror!,dt,this.links.camera)
+    if(this.loading)return
+    this.loading=true
+    void import('./watch.ts').then(m=>{if(!this.playing)this.watch=m.watch(this,this.links.scene,this.links.world)})
+      .catch(error=>{telemetry?.fault('games',error)}).finally(()=>{this.loading=false})
+  }
+  /** One summary of what a spectator saw. */
+  private report(){
+    if(this.watched>=5)this.tell('watch','',{seconds:Math.round(this.watched)})
+    this.watched=0
+  }
+  /** Only the players are on the field. */
+  private keepOff(u:number,v:number){
+    const p=this.ui.player,wide=field.side+1.3,long=field.half+1.3
+    if(Math.abs(v)>=wide||Math.abs(u)>=long||p.craft?.flying)return
+    // The shorter way out, and the ends only when already close to them.
+    const end=long-Math.abs(u)<wide-Math.abs(v)
+    ;[p.x,p.z]=fieldPoint(end?Math.sign(u||1)*long:u,end?v:Math.sign(v||1)*wide)
+    p.speed*=.5
+  }
+
+  private draw(s:Status,at:number,off:number,busy:boolean){
+    const now=this.now(),near=off<watchReach,people=s.phase==='gathering'?Math.min(seats,s.waiting):s.people.length
+    const rest=clock(s.phase==='gathering'?s.starts-now:(s.left??0)*1000),signed=tr('Записалися: ')+people+tr(' з ')+seats
+    let title='',detail='',main:Button|undefined,side:Button|undefined
+    if(busy||this.playing||s.seat!==undefined)return this.hide()
+    if(s.queue!==undefined){
+      side='leave'
+      if(s.phase==='gathering'&&s.queue<seats){title=tr('Ви в грі · ')+rest;detail=signed+(off>far?tr(' · Перенесемо на поле'):'')}
+      else{title=tr('Ви в черзі: ')+(s.queue+1);detail=s.phase==='playing'?tr('До кінця матчу ')+rest:signed}
+    }else if(s.phase==='gathering'||s.phase==='playing'&&near){
+      // The player's own wish about invitations, as for the other events of the city.
+      const wish=(document.getElementById('rallyInvites') as HTMLSelectElement|null)?.value
+      if(wish==='all'||wish==='near'||wish==='off')this.invites.wish=wish
+      const p=this.ui.player,view=this.invites.look(s.round,at,{near,fast:p.drive&&Math.abs(p.speed)>17,busy,full:false})
+      if(!view)return this.hide()
+      main='join';side='hide'
+      if(s.phase==='gathering'){title=tr('Прапорець')+' · '+rest;detail=signed}
+      else{title=tr('Прапорець')+' · '+(s.score??[0,0]).join('–');detail=tr('До кінця матчу ')+rest+(s.free?tr(' · Вільних місць: ')+s.free:'')}
+    }else return this.hide()
+    text(this.title,title);text(this.detail,detail)
+    this.button(this.go,this.main=main,'<kbd>9</kbd>')
+    this.button(this.cross,this.side=side,closeMark(this.ui.touch),true)
+    this.box.hidden=false
+  }
+  private button(node:HTMLButtonElement,button:Button|undefined,mark:string,cross=false){
+    node.hidden=!button
+    if(!button||node.dataset.act===button)return
+    node.dataset.act=button
+    if(cross)node.title=node.ariaLabel=words[button]()
+    node.innerHTML=cross?mark:(this.ui.touch?'':mark)+words[button]()
+  }
+  private hide(){if(!this.box.hidden)this.box.hidden=true;this.main=this.side=undefined}
+}

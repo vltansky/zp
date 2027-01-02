@@ -14,7 +14,7 @@ const is=event=>`index1='${event}'`
 const from=(hours,names)=>`FROM ${dataset}
 WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR AND ${slot('zp_open','traffic')}='player'
   AND index1 IN (${names.map(name=>`'${name}'`).join(',')})`
-const open=field=>slot('zp_open',field),play=field=>slot('zp_play',field),perf=field=>slot('zp_perf',field),fault=field=>slot('zp_fault',field),rally=field=>slot('zp_rally',field),ball=field=>slot('zp_football',field)
+const open=field=>slot('zp_open',field),play=field=>slot('zp_play',field),perf=field=>slot('zp_perf',field),fault=field=>slot('zp_fault',field),rally=field=>slot('zp_rally',field),ball=field=>slot('zp_football',field),paint=field=>slot('zp_paintball',field)
 // Loads held back in a reload loop arrive as a number on the next open.
 const opens=`sumIf(${rows}*(1+${open('repeats')}),${is('zp_open')})`
 const city=count(is('zp_ready'))
@@ -602,6 +602,18 @@ LIMIT 100`},
 ${from(hours,['zp_football'])}
 GROUP BY device
 LIMIT 10`}},
+  paintball:{about:'paintball with other people, on trial behind ?paintball: start to finish, votes, connection, and hits per ball by mouse, touch and gamepad (hand 0, 1, 2)',sql:hours=>{
+    const step=(name,detail)=>`${paint('step')}='${name}'`+(detail?` AND ${paint('detail')}='${detail}'`:'')
+    const mean=(field,test=step('finish'))=>`sumIf(${rows}*${paint(field)},${test})/sumIf(${rows},${test})`
+    return `SELECT ${paint('device')} AS device, ${paint('hand')} AS hand,
+  sumIf(${rows},${step('join')}) AS joins, sumIf(${rows},${step('start')}) AS starts, sumIf(${rows},${step('finish')}) AS finishes, sumIf(${rows},${step('quit','left')}) AS quits, sumIf(${rows},${step('lost')}) AS lost_places,
+  sumIf(${rows},${step('vote','good')}) AS votes_good, sumIf(${rows},${step('vote','bad')}) AS votes_bad,
+  sumIf(${rows}*${paint('hits')},${step('finish')})/sumIf(${rows}*${paint('shots')},${step('finish')}) AS hits_per_ball,
+  ${mean('hits')} AS hits_each, ${mean('painted')} AS painted_each, ${mean('flags')} AS flags_each, ${mean('people')} AS people_per_match, ${mean('seconds')} AS match_s,
+  ${mean('rtt_ms')} AS rtt_ms, ${mean('gap_ms')} AS longest_gap_ms, ${mean('fix_cm')} AS correction_cm
+${from(hours,['zp_paintball'])}
+GROUP BY device, hand
+LIMIT 20`}},
   lobbyexit:{about:'pages hidden or closed before the city was ready, by the lobby step they were on: whether Start was pressed, whether the city was ready, and whether the lobby went in by itself',
   sql:hours=>`SELECT device, build, if(step_at_exit='', '-', step_at_exit) AS lobby_step,
   sum(w) AS left_loading, sum(if(step_at_exit!='',w,0)) AS left_in_lobby,

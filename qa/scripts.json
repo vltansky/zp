@@ -674,6 +674,12 @@
     "src/fiveaside/"
    ]
   },
+  "paintballOnline": {
+   "manual": "Needs a local relay and about ten minutes without a graphics card.",
+   "owners": [
+    "src/paintball/"
+   ]
+  },
   "meetups": {
    "args": [
     "{out}"

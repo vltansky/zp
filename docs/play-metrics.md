@@ -136,6 +136,7 @@ const key = async id => [...new Uint8Array(await crypto.subtle.digest('SHA-256',
 | `zp_mission` | 8 `id`, 9 `outcome` | 4 `stars`, 5 `seconds` |
 | `zp_rally` | 8 `kind`, 9 `step`, 10 `detail` | 4 `people`, 5 `mine`, 6 `rank`, 7 `lead`, 8 `seconds` |
 | `zp_football` | 8 `step`, 9 `detail` | 4 `people`, 5 `queue`, 6 `matches`, 7 `seconds`, 8 `goals`, 9 `assists`, 10 `passes`, 11 `tackles`, 12 `ours`, 13 `theirs`, 14 `idle_s`, 15 `rtt_ms`, 16 `gap_ms`, 17 `fix_cm`, 18 `cheers` |
+| `zp_paintball` | 8 `step`, 9 `detail` | 4 `people`, 5 `queue`, 6 `matches`, 7 `seconds`, 8 `hits`, 9 `painted`, 10 `flags`, 11 `shots`, 12 `hand` (0 мышь, 1 касание, 2 геймпад), 13 `ours`, 14 `theirs`, 15 `idle_s`, 16 `rtt_ms`, 17 `gap_ms`, 18 `fix_cm` |
 | `zp_photo_share` | 8 `action`, 9 `format`, 10 `surface`, 11 `link` | — |
 | `zp_idle` | 8 `action` | — |
 | `zp_chat_confirmed` | — | 4 `sequence` |

@@ -34,6 +34,7 @@ export class Football{
     }
   }
   peers(){return [...this.city.peers].filter(([,p])=>p.football)}
+  has(name){return this.queue.includes(name)||this.seatOf(name)!==undefined}
   online(name){return this.peers().some(([,p])=>p.name===name)}
   seatOf(name){for(const [i,s] of this.on)if(s.name===name)return i}
   get free(){return this.match&&this.phase==='playing'&&this.match.clock<matchLength-lateTime?seats-this.on.size:0}
