@@ -4,7 +4,7 @@ import ipaddr from 'ipaddr.js'
 // public files for every player, without transmitting a player's address.
 const base='https://raw.githubusercontent.com/X4BNet/lists_vpn/main/output/vpn/'
 async function download(version){
-  const reply=await fetch(base+version+'.txt',{redirect:'error',signal:AbortSignal.timeout(6000)})
+  const reply=await fetch(base+version+'.txt',{redirect:'manual',signal:AbortSignal.timeout(6000)})
   if(!reply.ok)throw Error('VPN list unavailable')
   const text=await reply.text()
   if(text.length>1500000||text.trim().split('\n').length<100)throw Error('Invalid VPN list')

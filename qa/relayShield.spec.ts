@@ -102,3 +102,20 @@ test('long copied chat is checked before Luna and only hashes cross the room bou
   assert.equal(sent.length,2)
   assert.equal(denied.length,1)
 })
+
+test('VPN refresh uses a Workers-compatible redirect mode and rejects redirects',async t=>{
+  const {networkCheck}=await import('../relay/vpn.js')
+  let redirected=false,task:Promise<unknown>|undefined
+  const mock=t.mock.method(globalThis,'fetch',async(_:string,options:RequestInit)=>{
+    if(options.redirect!=='manual')throw Error('Unsupported or unsafe redirect mode')
+    return redirected?new Response(null,{status:302}):new Response('192.0.2.0/24\n'.repeat(101))
+  })
+  const state={waitUntil:(p:Promise<unknown>)=>{task=p}}
+  for(redirected of [false,true]){
+    const check=networkCheck(state,{})
+    assert.equal(check('192.0.2.1'),null)
+    await task
+    assert.equal(check('192.0.2.1'),redirected?null:true)
+  }
+  assert.equal(mock.mock.callCount(),4)
+})
