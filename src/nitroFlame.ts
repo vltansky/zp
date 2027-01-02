@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import {lightBlend} from './lampGlow.ts'
 import type {Player} from './motion.ts'
 import {sentModel} from './sharedRide.ts'
@@ -247,7 +248,8 @@ function sparkTrail(count=44){
     ...lightBlend
   })
   const pts=new T.Points(geo,mat)
-  pts.frustumCulled=false
+  // Cover the animated spark cone along +Z so frustum culling stays enabled.
+  geo.boundingSphere=new T.Sphere(new T.Vector3(0,0,1.8),2.4)
   return pts
 }
 
@@ -256,8 +258,9 @@ export function nitroFlame(){
   group.name='Nitro flame'
   group.visible=false
   const nozzle=new T.Group()
-  const outer=plumeMesh(1.55,.175,.24,24,14,0)
-  const core=plumeMesh(.82,.095,.12,18,10,1)
+  const mobile=device.mobile
+  const outer=plumeMesh(1.55,.175,.24,mobile?16:24,mobile?8:14,0)
+  const core=plumeMesh(.82,.095,.12,mobile?12:18,mobile?6:10,1)
   const glow=new T.Sprite(new T.SpriteMaterial({
     map:radialGlow(),
     transparent:true,
@@ -267,7 +270,7 @@ export function nitroFlame(){
   }))
   glow.position.set(0,0,.05)
   glow.scale.setScalar(.65)
-  const sparks=sparkTrail(44)
+  const sparks=sparkTrail(mobile?24:44)
   for(const o of [outer,core,glow,sparks])o.renderOrder=3
   nozzle.add(outer,core,glow,sparks)
   group.add(nozzle)
