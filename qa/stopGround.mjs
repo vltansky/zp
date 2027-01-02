@@ -11,8 +11,8 @@ await withBrowser(async browser=>{
   const page=await browser.newPage()
   await page.addScriptTag({content:script})
   const city=JSON.parse(cityJson())
-  // The City Mall stop (-30758731) is added by the world, outside the OSM inventory.
-  const expectedStops=city.items.filter(item=>item.type==='bus_stop').length+1
+  // The world adds City Mall (-30758731) and the two Pidporozhnianka kerbs of the 34, outside the OSM inventory.
+  const expectedStops=city.items.filter(item=>item.type==='bus_stop').length+3
   delete city.green2016
   const report=await page.evaluate(c=>groundCheck.inspect(c),city)
   await writeFile(process.argv[2]??'dist/stopGround.json',JSON.stringify(report))
