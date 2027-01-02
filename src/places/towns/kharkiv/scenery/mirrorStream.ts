@@ -1,7 +1,8 @@
 import * as T from 'three'
 import type {Site} from '../../../../landmarks.ts'
-import type {Scene} from '../../scene.ts'
+import {solidBox,type Scene} from '../../scene.ts'
 import type {Point} from '../../../../types.ts'
+import {spot} from '../parts/paving.ts'
 import {poolSurface} from '../../../../fountainSpray.ts'
 
 const white=0xf1efe9,shade=0xdedbd3,dark=0x4a4a4e,coping=0x77767a
@@ -77,11 +78,17 @@ function pavilion(s:Site,y:number){
   s.put(0,spring+5.1,0,.2,1.3,.2,white,spire)
 }
 
+// The deck, the two stairs and the three widening basins, in the drawing's own axes.
+const solid=(name:string,x:number,z:number,width:number,depth:number)=>solidBox(`scene/mirror-stream/${name}`,spot(plan,x,z),width,depth,Math.cos(plan.yaw),-Math.sin(plan.yaw))
+const solids=[solid('deck',0,-.4,17,7.2),solid('stair-w',-7.5,4.6,1.9,2.5),solid('stair-e',7.5,4.6,1.9,2.5),
+  ...([[3.4,4.3],[4.9,6.4],[6.2,8.5]] as const).map(([half,z])=>solid(`basin-${z}`,0,z,2*half,2.3))]
+
 export const scene:Scene={
   name:'kharkiv-mirror-stream',
   points:[plan.p,[28322,11821],[28326,11800],[28346,11822],[28349,11805]],
   margin:12,
   fountains:[plan.p],
+  solids,
   draw(w,s){
     const y=w.ground(...plan.p)
     s.at(plan.p[0],y,plan.p[1],plan.yaw)

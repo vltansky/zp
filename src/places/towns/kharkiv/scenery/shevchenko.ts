@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Site} from '../../../../landmarks.ts'
-import type {Scene} from '../../scene.ts'
+import {solidBox,type Scene} from '../../scene.ts'
 import type {Point} from '../../../../types.ts'
 import {pave,spot} from '../parts/paving.ts'
 
@@ -57,9 +57,13 @@ const ledges=[
   {x:-2.1,z:1.1,top:7.5,figures:[[-2.35,1.5,2.4],[-2.2,.4,2.7]]}
 ] as const
 
+// The lowest granite step carries everything above it. The kerb round the lawn is low enough to step over.
+const solids=[solidBox('scene/shevchenko-kharkiv/wings',spot(plan,-.4,-.4),17.6,7.6,Math.cos(plan.yaw),-Math.sin(plan.yaw))]
+
 export const scene:Scene={
   name:'kharkiv-shevchenko-monument',
   points:[plan.p,[28329,11525],[28323,11561],[28280,11538]],
+  solids,
   margin:20,
   draw(w,s){
     pave(w,s,{...plan,x:[-21,21],z:[-21,30],cell:.75,tint:(x,z,i,j)=>{

@@ -74,7 +74,7 @@ export function strips(blocks:readonly Block[]):Strip[]{
 }
 
 /** A flat underside, for bridges and overhangs. */
-export function soffit(b:Batches,ring:Point[],y:number,tint:number){
+function soffit(b:Batches,ring:Point[],y:number,tint:number){
   const buf=b.plain,start=buf.indices.length
   cap(b,ring,y,tint)
   for(let i=start;i<buf.indices.length;i+=3)[buf.indices[i],buf.indices[i+1]]=[buf.indices[i+1],buf.indices[i]]
