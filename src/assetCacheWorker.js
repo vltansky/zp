@@ -26,20 +26,23 @@ self.addEventListener('activate',event=>event.waitUntil(activate()))
 // Retry before returning it to the browser. Images and maps retry in the game.
 async function download(request){
   if(!/\.(js|css)$/.test(request.url))return fetch(request)
-  for(const delay of [600,1800]){
-    let pause=delay
+  let pauses=[600,1800]
+  for(let n=0;;n++){
+    let pause=pauses[n]
     try{
       const response=await fetch(request)
-      if(response.status!==429&&response.status<500)return response
-      pause=Math.max(delay,Math.min(10000,Number(response.headers.get('retry-after'))*1000||0))
+      // The host's firewall accepts a refused file again within half a minute (src/retry.ts).
+      if(response.status===429||response.headers.has('cf-mitigated'))pauses=[600,1800,4500,8000,8000]
+      else if(response.status<500)return response
+      if(n>=pauses.length)return response
+      pause=Math.max(pauses[n],Math.min(10000,Number(response.headers.get('retry-after'))*1000||0))
       void response.body?.cancel().catch(()=>{})
     }catch(error){
-      if(error.name!=='TypeError'||request.signal.aborted)throw error
+      if(error.name!=='TypeError'||request.signal.aborted||n>=pauses.length)throw error
     }
     await new Promise(resolve=>setTimeout(resolve,pause))
     request.signal.throwIfAborted()
   }
-  return fetch(request)
 }
 
 function reusable(response){

@@ -28,9 +28,9 @@ import {poweredBy} from './poweredBy.ts'
 import {loadsAtOnce,robot} from './launchPolicy.ts'
 import {openLobby} from './lobby.ts'
 import {seasonSpot} from './season.ts'
-import {again,readPack} from './retry.ts'
+import {again,readPack,refusals} from './retry.ts'
 // Counts the visit itself, so it must not wait for the city bundle.
-import {telemetry} from './telemetry.ts'
+import {refusalKind,telemetry} from './telemetry.ts'
 // A visitor may leave before the city loads and sign up later.
 import {rememberReferral} from './referral.ts'
 
@@ -38,6 +38,8 @@ import {rememberReferral} from './referral.ts'
 const words=english?again(()=>import('./en.ts')).then(m=>addWords(m.default)).catch(()=>{}):undefined
 
 const downloadTimeout=30000
+
+refusals.report=({asset,reason,status,ok,ms})=>telemetry?.asset(asset,reason,refusalKind(ok,ms),status)
 
 // A full city download can overlap the last frames of the starter street.
 function visibleMap(to:number){

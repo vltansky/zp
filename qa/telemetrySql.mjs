@@ -327,6 +327,22 @@ ${from(hours,['zp_fault'])}
 GROUP BY issue, detail, resource
 ORDER BY faults DESC
 LIMIT 100`},
+  refused:{about:'starts whose files the host refused (429 or a Cloudflare challenge), by build: how many got every file after waiting, how many lost one, and starts that ended in an error',sql:hours=>{
+    // Every other row gives the empty name, which is the one taken off below.
+    const asset=field=>slot('zp_asset_error',field),turned=`${is('zp_asset_error')} AND ${asset('reason')} IN ('challenge','busy')`
+    return `SELECT ${open('build')} AS build, ${opens} AS opens,
+  count(DISTINCT if(${turned},${asset('run')},''))-1 AS refused_starts,
+  count(DISTINCT if(${turned} AND ${asset('kind')}='lost',${asset('run')},''))-1 AS lost_a_file,
+  ${count(`${turned} AND ${asset('kind')} LIKE 'ok-%'`)} AS came_later,
+  ${count(`${is('zp_fault')} AND ${fault('issue')} IN ('startup','launch')`)} AS failed_starts,
+  round(1000*${count(`${is('zp_fault')} AND ${fault('issue')} IN ('startup','launch')`)}/${opens},1) AS failed_per_1000_opens,
+  min(timestamp) AS first_seen
+${from(hours,['zp_open','zp_asset_error','zp_fault'])}
+GROUP BY build
+HAVING opens > 0
+ORDER BY first_seen DESC
+LIMIT 300`
+  }},
   webgl:{about:'pictures taken away by the browser per 100 minutes of play, by device and system',sql:hours=>`SELECT ${play('device')} AS device, ${play('os')} AS os,
   ${lost} AS losses, round(${played}/60) AS minutes, round(6000*${lost}/${played},2) AS losses_per_100_min
 ${from(hours,['zp_play','zp_fault'])}

@@ -8,6 +8,7 @@ class Node extends EventTarget{
     for(const item of items){if(typeof item!=='string')item.parentNode=this;this.children.push(item)}
   }
   remove(){const up=this.parentNode;if(up)up.children=up.children.filter(c=>c!==this);this.parentNode=undefined}
+  replaceChildren(...items:(Node|string)[]){this.children=[];this.append(...items)}
   find(id:string):Node|undefined{
     if(this.id===id)return this
     for(const child of this.children)if(typeof child!=='string'){const hit=child.find(id);if(hit)return hit}
@@ -19,7 +20,7 @@ const page=Object.assign(new EventTarget(),{hidden:false,createElement:()=>new N
   getElementById:(id:string)=>body.find(id)??null,
   querySelector:(css:string)=>css.endsWith('.loadTrack')?track:null})
 Object.assign(globalThis,{document:page,window:globalThis})
-const {progress,startup}=await import('../src/startup.ts')
+const {failed,progress,startup}=await import('../src/startup.ts')
 const warning=()=>body.find('loadingWarning')?.children[0]
 const show=(hidden:boolean)=>{page.hidden=hidden;page.dispatchEvent(new Event('visibilitychange'))}
 
@@ -78,4 +79,21 @@ test('the lobby keeps the warning back until the last button, but reports the st
   await settled()
   assert.ok(warning(),'stuck after the button')
   progress(100)
+})
+
+test('a file that arrives after the error does not put a second message under it',t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  t.mock.method(console,'error',()=>{})
+  Object.assign(globalThis,{location:{protocol:'file:',search:''}})
+  for(const note of ['lost','loadingWarning'])body.find(note)?.remove()
+  delete startup.lobby
+  startup.stage='street'
+  progress(5)
+  startup.stage='city'
+  progress(60)
+  failed(Error('Image HTTP 429'))
+  progress(70)
+  t.mock.timers.tick(200000)
+  assert.match(String(track.children[0]),/Не вдалося завантажити місто/)
+  assert.equal(warning(),undefined)
 })

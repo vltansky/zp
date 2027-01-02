@@ -1,5 +1,6 @@
 import type {Face} from './masonry.ts'
 import {fishingPrint} from './anglerMural.ts'
+import {patientImage} from './retry.ts'
 import {shopPrints} from './shopPrints.ts'
 import type {Building,Item} from './types.ts'
 
@@ -160,18 +161,12 @@ function windowPrints(c:CanvasRenderingContext2D,plates:number){
 // Both sheets have four cells per row, 400 × 100 for streets and 240 × 100 for malls.
 // Only the renderer decodes the sheet. Worker geometry needs just the UVs.
 let sheets:HTMLImageElement[]=[]
-async function decode(url:string){
-  const image=new Image()
-  image.src=url
-  await image.decode()
-  return image
-}
 export function foodCell(index:number){
   const {l,t}=markCell(photoSlots[index])
   return {l:l+384,t}
 }
 export async function loadMarks(street:string,mall:string,food:readonly string[]=[]){
-  sheets=await Promise.all([street,mall,...food].map(decode))
+  sheets=await Promise.all([street,mall,...food].map(url=>patientImage(url)))
 }
 
 // Inset the source by half a texel to keep neighbouring inks out of the filter.

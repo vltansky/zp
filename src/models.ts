@@ -2,6 +2,7 @@ import {cachedFetch,dropCached} from './streamCache.ts'
 import {fitSize,originalModel} from './mobileModelUrl.ts'
 export {fitSize} from './mobileModelUrl.ts'
 import {gunzip} from './gunzip.ts'
+import {again} from './retry.ts'
 import * as T from 'three'
 import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js'
 import type {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js'
@@ -57,13 +58,14 @@ export async function loadModel(url:string):Promise<GLTF>{
 let decoder:Promise<DRACOLoader>|undefined,inFlight=0,idleTimer:ReturnType<typeof setTimeout>|undefined
 function draco(){
   if(idleTimer!==undefined){clearTimeout(idleTimer);idleTimer=undefined}
-  return decoder??=(async()=>{
+  // Every packed model waits for this one file, so a single refused request must not end the start.
+  return decoder??=again(async()=>{
     const {DRACOLoader,DRACO_GLTF_CONFIG}=await import('three/addons/loaders/DRACOLoader.js')
     const loader=new DRACOLoader().setDecoderPath(DRACO_GLTF_CONFIG).setWorkerLimit(device.mobile?1:4).preload()
     // The loader remembers a failed download for good. Learn of it here and start afresh next time.
     await (loader as unknown as {decoderPending:Promise<void>}).decoderPending
     return loader
-  })().catch(error=>{
+  }).catch(error=>{
     decoder=undefined
     throw error
   })

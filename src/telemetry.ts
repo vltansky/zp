@@ -158,12 +158,15 @@ export function movementMeter(send:Send){
   }
 }
 
-type Asset='map'|'texture'|'script'|'image'|'media'|'link'|'other'
+type Asset='map'|'texture'|'script'|'image'|'media'|'link'|'model'|'other'
 const linkKinds=new Set(['modulepreload','preload','stylesheet','manifest','icon','apple-touch-icon'])
+// How long a file refused by the host kept a start waiting, and whether it came.
+export const refusalKind=(ok:boolean,ms:number)=>ok?'ok-'+(ms<5000?5:ms<15000?15:ms<30000?30:60):'lost'
+const refusalKinds=/^(ok-(5|15|30|60)|lost)$/
 function assetMeter(send:Send){
   const seen=new Set<string>()
-  return (asset:Asset,reason:'timeout'|'http'|'network'|'load'='load',rel?:string,status?:number)=>{
-    const kind=asset==='link'&&rel&&linkKinds.has(rel)?rel:undefined
+  return (asset:Asset,reason:'timeout'|'http'|'network'|'load'|'challenge'|'busy'='load',rel?:string,status?:number)=>{
+    const kind=rel&&(asset==='link'?linkKinds.has(rel):refusalKinds.test(rel))?rel:undefined
     const key=asset+reason+(kind??'')+(status??'')
     if(seen.has(key))return
     seen.add(key)

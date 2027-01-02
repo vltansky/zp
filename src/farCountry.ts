@@ -5,6 +5,7 @@ import {aerialSampling} from './aerialSampling.ts'
 import {device} from './deviceProfile.ts'
 import {country,countryGrid} from './farGrid.ts'
 import {highVeil,sampling,directionalHaze} from './horizonShader.ts'
+import {patientImage} from './retry.ts'
 import {riverWater} from './riverWater.ts'
 import {farSnow} from './snowCover.ts'
 
@@ -56,10 +57,7 @@ void main(){
 }`
 
 async function sheet(url:string,color:boolean){
-  const image=new Image()
-  image.src=url
-  await image.decode()
-  const map=new T.Texture(image)
+  const map=new T.Texture(await patientImage(url))
   map.flipY=false
   map.colorSpace=color?T.SRGBColorSpace:T.NoColorSpace
   map.generateMipmaps=color

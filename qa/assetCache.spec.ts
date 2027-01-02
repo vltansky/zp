@@ -21,7 +21,7 @@ function serveWorker(){
   }},{},bundle)
   assert.doesNotMatch(script,/^(.*(?:\.bin|\.html|\.json|unchanged\.webp))\n/)
   const stored=new Map<string,Response>(),calls:string[]=[],events=new Map<string,(event:unknown)=>void>()
-  const state={local:undefined as Response|undefined,now:Date.UTC(2026,0,1),failStorage:false,failNetwork:false,transient:0,retryAfter:'',controls:'public,max-age=0,must-revalidate',contentType:'text/javascript'}
+  const state={local:undefined as Response|undefined,now:Date.UTC(2026,0,1),failStorage:false,failNetwork:false,transient:0,refused:0,retryAfter:'',controls:'public,max-age=0,must-revalidate',contentType:'text/javascript'}
   let claimed=false
   const cache={
     match:async(request:Request)=>stored.get(request.url)?.clone(),
@@ -41,6 +41,7 @@ function serveWorker(){
         return state.local?.clone()??new Response(null,{status:504})
       }
       calls.push(request.url)
+      if(state.refused>0){state.refused--;return new Response('<html>',{status:429,headers:{'cf-mitigated':'challenge'}})}
       if(state.transient===-1){state.transient=0;throw new TypeError('offline')}
       if(state.transient>0){state.transient--;return new Response(null,{status:state.transient===1?429:503,headers:{'retry-after':state.retryAfter}})}
       return new Response('asset '+calls.length,{status:state.failNetwork?404:200,headers:{
@@ -124,6 +125,13 @@ test('recover transient script and stylesheet failures before the module loader 
   worker.state.failNetwork=true
   assert.equal((await worker.request(main))!.status,404)
   assert.equal(worker.calls.length,1)
+  // The firewall in front of the host needs more patience than a server error.
+  for(const refused of [5,9]){
+    const challenged=serveWorker()
+    challenged.state.refused=refused
+    assert.equal((await challenged.request(main))!.status,refused===5?200:429)
+    assert.equal(challenged.calls.length,6)
+  }
 })
 
 test('an offline launch offers retry without caching HTML or intercepting other pages',async()=>{

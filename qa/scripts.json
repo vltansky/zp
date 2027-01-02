@@ -103,6 +103,16 @@
   "repeatStart": {
    "timing": true
   },
+  "refusedStart": {
+   "owners": [
+    "src/retry.ts",
+    "src/models.ts",
+    "src/streamCache.ts",
+    "src/surfaceLayers.ts",
+    "src/patientTextures.ts",
+    "src/launch.ts"
+   ]
+  },
   "airPerspective": {},
   "poplarFluff": {},
   "poplarYard": {},

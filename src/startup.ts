@@ -22,6 +22,8 @@ export const startup:{
 // Asset completion and scene preparation have fixed weights, never a timer.
 let previous=-1,shown=-1,stage:typeof startup.stage
 let returning:AbortController|undefined
+// The error is on screen. Files that still arrive must not put the slow-loading note under it.
+let ended=false
 let hintTimer:number|undefined,slowTimer:number|undefined,stalledTimer:number|undefined
 
 function loadingMeter(){
@@ -130,6 +132,7 @@ function hint(message:string){
 
 function watchWait(){
   clearWait()
+  if(ended)return
   if(previous<100&&document.querySelector('body>#loading .loadTrack')){
     hintTimer=window.setTimeout(()=>hint(tr('Перший запуск може тривати довше.')),10000)
     slowTimer=window.setTimeout(()=>{
@@ -239,6 +242,7 @@ export function failed(error:unknown,message?:string){
   // Never under a player already driving the starter street.
   const playing=document.getElementById('cityProgress')
   if(!message&&!playing&&/^https?:$/.test(location.protocol)&&reloadOnce())return
+  ended=true
   window.zpArrival?.dispose()
   window.zpArrival=undefined
   const loading=loadingMeter()

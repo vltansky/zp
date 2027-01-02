@@ -130,11 +130,31 @@ function open(){
     event.preventDefault()
     window.setFullScreen(!window.isFullScreen())
   })
+  const refused=check?watchRefusals(page.session):[]
   void window.loadURL(start).catch(()=>{/* did-fail-load shows the offline page. */})
-  if(check)void prove(page)
+  if(check)void prove(page,refused)
 }
 
-async function prove(page){
+// Names the files the site refused, so a failed check says what stopped the city.
+// `challenge` is Cloudflare taking the test computer for a robot.
+function watchRefusals({webRequest}){
+  const refused=[],began=Date.now()
+  const note=(url,why)=>{
+    if(!inGame(url))return
+    const line=[Date.now()-began,why,new URL(url).pathname].join(' ')
+    refused.push(line)
+    console.log('refused',line)
+  }
+  webRequest.onCompleted(({url,statusCode,responseHeaders={}})=>{
+    if(statusCode<400)return
+    const header=name=>Object.entries(responseHeaders).find(([key])=>key.toLowerCase()===name)?.[1]
+    note(url,[statusCode,header('cf-mitigated')??'-',header('cf-ray')??'-'].join(' '))
+  })
+  webRequest.onErrorOccurred(({url,error})=>{if(error!=='net::ERR_ABORTED')note(url,error)})
+  return refused
+}
+
+async function prove(page,refused){
   const until=Date.now()+240_000
   let state
   while(Date.now()<until){
@@ -145,7 +165,7 @@ async function prove(page){
   }
   const filled=state?.frames>5?await proveFullScreen(page):[]
   writeFileSync(check+'.png',(await page.capturePage()).toPNG())
-  writeFileSync(check+'.json',JSON.stringify({...state,name:app.name,profile:session.defaultSession.storagePath,filled,graphics:app.getGPUFeatureStatus()},null,1))
+  writeFileSync(check+'.json',JSON.stringify({...state,name:app.name,profile:session.defaultSession.storagePath,filled,refused,graphics:app.getGPUFeatureStatus()},null,1))
   app.exit(state?.frames>5&&!state.lost&&filled.join()==='true false,false false,true false'?0:1)
 }
 
