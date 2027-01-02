@@ -1,10 +1,12 @@
 import {parse,storageKey} from '../games/progress.ts'
+import {readSave,writeSave} from '../playerSave.ts'
 
 // Money earned in the tasks is counted from their stars and never stored, so
 // the purse keeps only what was spent: earned minus spent is what is left.
 export interface Purse{spent:number;things:string[];paint?:string;wheels?:string}
 const place='zp-purse'
 let kept:Purse|undefined
+const fallback=new Map<string,number>()
 export function readPurse(text:string|null|undefined):Purse{
   const empty:Purse={spent:0,things:[]}
   if(!text)return empty
@@ -22,16 +24,23 @@ export function readPurse(text:string|null|undefined):Purse{
 }
 const purse=()=>{
   if(kept)return kept
-  try{kept=readPurse(localStorage.getItem(place))}catch{kept=readPurse(null)}// Blocked storage: lives until the page closes.
+  try{kept=readPurse(readSave(place))}catch{kept=readPurse(null)}// Blocked storage: lives until the page closes.
   return kept
 }
 let version=1
 /** Goes up with every purchase and every change of wheels. */
 export const changes=()=>version
-const save=()=>{version++;try{localStorage.setItem(place,JSON.stringify(kept))}catch{}}// Full or revoked storage.
-function earned(){
-  try{return ['zp-racing',storageKey].reduce((s,k)=>s+Object.values(parse(localStorage.getItem(k)).best).reduce((n,b)=>n+b.pay,0),0)}catch{return 0}// Blocked storage has no record.
+const save=()=>{version++;try{writeSave(place,JSON.stringify(kept))}catch{}}// Full or revoked storage.
+/** Keeps quest earnings reachable in the wallet when browser storage is blocked or full. */
+export function rememberEarned(key:string,amount:number){
+  fallback.set(key,Math.max(0,Math.floor(amount)))
 }
+function earnedKey(key:string){
+  let stored=0
+  try{stored=Object.values(parse(readSave(key)).best).reduce((n,b)=>n+b.pay,0)}catch{/* Blocked storage: fall back to session earnings. */}
+  return Math.max(stored,fallback.get(key)??0)
+}
+function earned(){return earnedKey('zp-racing')+earnedKey(storageKey)}
 export const left=()=>Math.max(0,earned()-purse().spent)
 export const owns=(id:string)=>purse().things.includes(id)
 export const worn=(what:'wheels')=>purse()[what]

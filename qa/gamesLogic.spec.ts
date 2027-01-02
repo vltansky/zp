@@ -212,14 +212,18 @@ test('stars open the next level of the same kind, replays keep the best and mone
   const store=memory(),p=new Progress(missions,()=>store),a=missions.find(m=>m.id==='yard-1')!,b=missions.find(m=>m.id==='yard-3')!
   assert.equal(p.record(a,result(false,true,true)).stars,0)
   assert.ok(!p.unlocked(b.id))
-  p.record(a,result(true,false,false))
+  const first=p.record(a,result(true,false,false))
   const once=p.money
-  assert.equal(once,payOf(a,1));assert.ok(p.unlocked(b.id))
-  p.record(a,result(true,false,false));assert.equal(p.money,once)
-  p.record(a,result(true,true,true));p.record(a,result(false,false,false))
+  assert.equal(once,payOf(a,1));assert.equal(first.added,once);assert.ok(p.unlocked(b.id))
+  assert.equal(p.record(a,result(true,false,false)).added,0);assert.equal(p.money,once)
+  assert.equal(p.record(a,result(true,true,true)).added,a.pay-once);p.record(a,result(false,false,false))
   assert.equal(p.stars(a.id),3);assert.equal(p.money,a.pay)
   const again=new Progress(missions,()=>store)
   assert.equal(again.money,a.pay);assert.equal(again.best(a.id)?.plays,5)
+  // Cloud restore after open merges higher scores without wiping session gains.
+  store.setItem(storageKey,JSON.stringify({v:1,best:{[b.id]:{stars:2,pay:payOf(b,2),plays:1}}}))
+  again.reload()
+  assert.equal(again.stars(a.id),3);assert.equal(again.stars(b.id),2);assert.equal(again.money,a.pay+payOf(b,2))
   // Stars of a task that was taken out count nowhere and lock nothing.
   const old=new Progress(missions,()=>memory('{"v":1,"best":{"port-1":{"stars":1,"pay":180,"plays":1},"port-2":{"stars":3,"pay":350,"plays":1}}}'))
   assert.equal(old.total,1);assert.equal(old.money,180);assert.ok(old.unlocked('port-3')&&!old.unlocked('port-2'))

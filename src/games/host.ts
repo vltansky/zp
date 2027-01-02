@@ -120,6 +120,10 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
   const ask=()=>{callers=givers.filter(g=>waiting(g,stars))}
   try{saved0=parse(playerStore.getItem(storageKey))}catch{saved0=undefined}// Blocked storage: everyone starts afresh.
   ask()
+  if(typeof window!=='undefined')window.addEventListener('zp-progress-restored',()=>{
+    try{saved0=parse(playerStore.getItem(storageKey))}catch{saved0=undefined}
+    ask()
+  })
   // The night meet waits on the map next to the people with a task. It stays out
   // of `callers`: those turn to the player in the street and wear an arrow.
   const night:Caller={who:tr('Ніч на Райдузі'),p:rainbowSquare,tone:'#ff8f5a',reach:600,

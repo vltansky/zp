@@ -4,12 +4,12 @@ import {telemetry} from '../telemetry.ts'
 import {icon} from '../controlIcons.ts'
 import {campaign,missions} from './missions.ts'
 import {courses,races,time} from './race.ts'
-import {Progress,before,starsOf} from './progress.ts'
+import {Progress,before,starsOf,storageKey} from './progress.ts'
 import {gameHud} from './hud.ts'
 import {style} from './style.ts'
 import {shelves,shopping,shopStyle} from './shop.ts'
 import {esc,money} from './text.ts'
-import {left} from '../pastimes/wallet.ts'
+import {left,rememberEarned} from '../pastimes/wallet.ts'
 import {teleported} from './drive.ts'
 import type {Game,Kind,Mission,Result,Run,Stage} from './types.ts'
 
@@ -42,6 +42,7 @@ export function createDesk(stage:Stage,create?:()=>void){
   const progress=new Progress(missions,()=>playerStore)
   const racing=new Progress(races,()=>playerStore,'zp-racing')
   const series=(m:Mission)=>m.kind==='race'?racing:progress
+  if(typeof window!=='undefined')window.addEventListener('zp-progress-restored',()=>{progress.reload();racing.reload()})
   const sheet=document.createElement('style')
   sheet.textContent=style+shopStyle
   document.head.append(sheet)
@@ -50,7 +51,7 @@ export function createDesk(stage:Stage,create?:()=>void){
   stage.root.append(dlg)
   let run:{mission:Job;game:Game;play:Run;hud:ReturnType<typeof gameHud>}|undefined
   let finished=false,priorSport=stage.player.sport,priorNatural=stage.player.natural
-  let back=()=>dlg.close(),starting=false,x=0,z=0
+  let back=()=>dlg.close(),starting=false,x=0,z=0,payoutToast:string|undefined
 
   const page=(o:{eyebrow:string;title:string;lead?:string;body:string;foot:[string,()=>void][];back:()=>void;focus?:string})=>{
     dlg.innerHTML='<header><div><p class="eyebrow">'+esc(o.eyebrow)+'</p><h2 id="gameDeskTitle">'+esc(o.title)+'</h2>'+(o.lead?'<p>'+esc(o.lead)+'</p>':'')+
@@ -86,9 +87,12 @@ export function createDesk(stage:Stage,create?:()=>void){
         (book.saved?'':'<p class="help">'+tr('Браузер не зберігає дані цієї сторінки. Успіхи зникнуть, коли її закриєте.')+'</p>')+
         (!who&&!circuit?'<button class="lapStart shopOpen"><span><b>'+tr('Крамниця')+'</b><small>'+tr('Колеса, вудка · у гаманці ')+money(left())+'</small></span></button>':'')+
         '<ol>'+shown.map(m=>{
-          const open=book.unlocked(m.id),n=book.stars(m.id),record=book.best(m.id)?.seconds
-          return '<li><button type="button" data-id="'+m.id+'"'+(open?'':' aria-disabled="true"')+(m===next?' class="next"':'')+'>'+(circuit?outline(m.level):'<span class="no">'+(tasks.indexOf(m)+1)+'</span>')+'<span><b>'+esc(m.title)+'</b><small>'+
-            esc(open?m.place+(record?tr(' · Рекорд ')+time(record):''):tr('Спершу «')+tasks.find(o=>o.id===before(m.id))!.title.replace('«','„').replace('»','“')+tr('»'))+'</small></span>'+(open?stars(n):'')+'</button></li>'
+          const open=book.unlocked(m.id),best=book.best(m.id),n=best?.stars??0,done=n>0,record=best?.seconds
+          const cls=m===next?' class="next"':done?' class="done"':''
+          const detail=open?m.place+(record?tr(' · Рекорд ')+time(record):'')+(done?tr(' · Виконано · ')+money(best!.pay):tr(' · до ')+money(m.pay)):
+            tr('Спершу «')+tasks.find(o=>o.id===before(m.id))!.title.replace('«','„').replace('»','“')+tr('»')
+          return '<li><button type="button" data-id="'+m.id+'"'+(open?'':' aria-disabled="true"')+cls+'>'+(circuit?outline(m.level):'<span class="no"'+(done?' aria-hidden="true"':'')+'>'+(done?'✓':tasks.indexOf(m)+1)+'</span>')+'<span><b>'+esc(m.title)+'</b><small>'+
+            esc(detail)+'</small></span>'+(open?stars(n):'')+'</button></li>'
         }).join('')+'</ol>'})
     const workshop=dlg.querySelector<HTMLButtonElement>('.workshopOpen')
     if(workshop&&create){
@@ -185,6 +189,7 @@ export function createDesk(stage:Stage,create?:()=>void){
   function start(m:Job,game:Game){
     if(starting)return
     starting=true
+    payoutToast=undefined
     if(run)report(run.mission.id,'restart')
     stop()
     try{
@@ -231,14 +236,24 @@ export function createDesk(stage:Stage,create?:()=>void){
     }
     const book=series(m),best=book.best(m.id)?.seconds
     const wasDone=book.complete,n=starsOf(result),gain=book.record(m,result),next=book.after(m.id)
+    if(!book.saved)rememberEarned(book===racing?'zp-racing':storageKey,book.money)
+    const balance=left()
+    if(gain.added>0){
+      payoutToast='+₴'+gain.added+' · '+tr('У гаманці')+' '+money(balance)
+      stage.toast?.(payoutToast)
+    }
     if(result.seconds)result.rows.push([!best||result.seconds<best?tr('Новий рекорд'):tr('Рекорд'),time(book.best(m.id)!.seconds!)])
     report(m.id,n?'done':'failed',n)
     const again:[string,()=>void]=[tr('Ще раз'),()=>start(m,game)],lists:[string,()=>void]=[tr('До списку'),menuFor(m)]
     const finale=book.complete&&!wasDone
+    const summary:[string,string][]=[...result.rows,...n?[
+      [tr('Заробіток'),gain.added?'+₴'+gain.added:tr('Уже отримано')] as [string,string],
+      [tr('У гаманці'),money(balance)] as [string,string]
+    ]:[]]
     page({eyebrow:m.title,title:finale?(book===racing?tr('Кубок ваш!'):tr('Їдемо на море!')):n===3?tr('Бездоганно!'):n?tr('Готово!'):tr('Не цього разу'),back:menuFor(m),
       body:'<div class="big stars" role="img" aria-label="'+n+' '+tr('з 3 зірок')+'">'+[0,1,2].map(i=>i<n?'<span class="on" style="--i:'+i+'">★</span>':'<i>★</i>').join('')+'</div>'+
         '<div class="talk"><span class="who">'+esc(m.who)+'</span><p>'+esc(n?m.win:m.lose)+'</p>'+(finale?'<p>'+esc(book===racing?cup.done:campaign.done)+'</p>':'')+'</div>'+rules(game.goals(m.level),result.met)+
-        '<dl class="sum">'+[...result.rows,...n?[[tr('Заробіток'),money(gain.pay)] as [string,string]]:[]].map(([a,b])=>'<div><dt>'+esc(a)+'</dt><dd>'+esc(b)+'</dd></div>').join('')+'</dl>',
+        '<dl class="sum">'+summary.map(([a,b])=>'<div><dt>'+esc(a)+'</dt><dd>'+esc(b)+'</dd></div>').join('')+'</dl>',
       foot:n&&next?[[tr('Далі'),()=>void brief(next)],again,lists]:n?[lists,again]:[again,lists]})
   }
   // Escape, pad B and the back gesture step out one page at a time.
@@ -262,6 +277,7 @@ export function createDesk(stage:Stage,create?:()=>void){
     if(finished)stop()
     if(!run)stage.restoreWeather()
     stage.hold(false)
+    if(!run&&payoutToast){const text=payoutToast;payoutToast=undefined;stage.toast?.(text)}
   }
   return {
     get running(){return !!run},
