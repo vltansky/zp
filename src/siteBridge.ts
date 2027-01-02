@@ -1,4 +1,4 @@
-import {insideShell} from './appShell.ts'
+import {insideAndroidApp,insideShell} from './appShell.ts'
 
 export const home='https://mistoua.com'
 const legacy='https://www.vltansky.com'
@@ -8,7 +8,10 @@ const visited='zp-bridge-attempt'
 export const pending='zp-bridge-return'
 export const result='zp-bridge-result'
 export const nonce=/^[a-f0-9-]{36}$/
-export const supported=()=>[home,legacy].includes(location.origin)&&window===window.top&&!insideShell()
+// Android's trusted activity shares Chrome's storage but only verifies the
+// original site. A cross-origin navigation would open the browser toolbar.
+const installedAndroid=()=>insideAndroidApp()||/Android/i.test(navigator.userAgent)&&matchMedia('(display-mode: standalone)').matches
+export const supported=()=>[home,legacy].includes(location.origin)&&window===window.top&&!insideShell()&&!installedAndroid()
 export const challenge=async(value:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),byte=>byte.toString(16).padStart(2,'0')).join('')
 export async function identity(){
   // Only retry reads. Replaying a consumed handoff could hide a successful claim.

@@ -1,5 +1,5 @@
 import type {IdleStep} from './idleSeat.ts'
-import {deviceOs,inAppBrowser,insideDesktopApp,insideIosApp} from './appShell.ts'
+import {deviceOs,insideAndroidApp,inAppBrowser,insideDesktopApp,insideIosApp} from './appShell.ts'
 import {clockPeriod,lagMeter,meter,usageMeter,type Send} from './telemetrySummaries.ts'
 import {delivery} from './telemetryDelivery.ts'
 
@@ -348,17 +348,6 @@ function sessionAttribution(params:URLSearchParams,persist:boolean){
   const first=attribution(document.referrer,name=>params.get(name))
   if(persist)try{sessionStorage.setItem(key,JSON.stringify(first))}catch{/* Keep it in memory. */}
   return first
-}
-
-const appKey='zp-android-app'
-/** The Android app opens this page in Chrome and names itself as the referrer of its first page.
- * The tab remembers it, because sign-in comes back with another referrer. */
-export function insideAndroidApp(){
-  const opened=/^android-app:\/\/com\.vltansky\.zp(\/|$)/.test(document.referrer??'')
-  try{
-    if(opened)sessionStorage.setItem(appKey,'1')
-    return opened||sessionStorage.getItem(appKey)==='1'
-  }catch{return opened}
 }
 
 // Android tells a site nothing about installs, so the first start stands for one.
