@@ -4,6 +4,9 @@ import {takeSurvey} from './streamSurvey.ts'
 import {GroundQueue} from './groundQueue.ts'
 import {resumeLater} from './startupWork.ts'
 import {loadTown} from './places/towns/load.ts'
+import {scenes} from './places/towns/scene.ts'
+import {buildingHooks} from './places/registry.ts'
+import {plantTown} from './townPlanting.ts'
 
 // Both the starter street and the full renderer use this single preparation.
 // takeSurvey snapshots the compressed bytes before the worker takes ownership.
@@ -18,7 +21,14 @@ export async function prepareWorld(map:Promise<Uint8Array<ArrayBuffer>>,gentle:b
     groundQueue.start(bytes)
     if(gentle)await resumeLater()
     const {green2016,...survey}=await input
-    if(survey.town)await loadTown(survey.town)
+    if(survey.town){
+      await loadTown(survey.town)
+      // After the landmarks: an estimated tree must not hide a front or stand in a monument.
+      survey.trees=plantTown(survey,[
+        ...scenes.map(s=>({p:s.points,margin:s.margin+4})),
+        ...survey.buildings.filter(b=>buildingHooks.has(b.id)).map(b=>({p:b.p,margin:20})),
+      ])
+    }
     progress(23)
     const world=gentle?await World.background(survey):new World(survey)
     progress(27)

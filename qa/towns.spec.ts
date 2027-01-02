@@ -5,6 +5,8 @@ import {World} from '../src/geography.ts'
 import {crossingStarts} from '../src/crossingStarts.ts'
 import {geoIn,trainTo} from '../src/towns.ts'
 import type {City} from '../src/types.ts'
+import {decodeCrowns} from '../src/treeSurvey.ts'
+import {fullest,plantTown} from '../src/townPlanting.ts'
 import spec from '../data/towns/towns.json' with {type:'json'}
 
 const ids=Object.keys(spec) as (keyof typeof spec)[]
@@ -59,4 +61,15 @@ test('a ride keeps the language and the server, and drops the old spot',()=>{
   assert.equal(url.search,'?town=kherson&train=1&lang=en&city=3')
   assert.equal(url.hash,'')
   assert.equal(new URL(trainTo(undefined,'https://vltansky.com/zp/?town=dnipro')).search,'?train=1')
+})
+
+test('estimated trees repeat, fill the parks and keep clear of landmarks',()=>{
+  for(const [id,map] of maps){
+    const [x,z]=map.places[0].p,clearing={p:[[x,z]] as [number,number][],margin:40}
+    const {pages=[]}=plantTown(map,[clearing]),trees=pages.flatMap(([i,j,code])=>[...decodeCrowns(i,j,code)])
+    assert.deepEqual(plantTown(map,[clearing]).pages,pages,id)
+    assert.ok(trees.length>5000,`${id} has only ${trees.length} trees`)
+    assert.ok(trees.every(([a,b,h])=>h>=4&&h<=17&&Math.max(Math.abs(a-x),Math.abs(b-z))>=39),id)
+    for(const [i,j,code] of pages)assert.ok(atob(code).length/3<=fullest,`${id} ${i},${j}`)
+  }
 })
