@@ -906,7 +906,7 @@ export class Controls{
       if(document.pointerLockElement&&document.querySelector('dialog[open]')){document.exitPointerLock();return}
       if(document.pointerLockElement&&this.look?.edge!==undefined){this.look=undefined;this.dragging=false}
       document.body.classList.toggle('looking',document.pointerLockElement===canvas)
-      if(document.pointerLockElement||this.paused||this.photo.active||!el('chooser').hidden||document.querySelector('dialog[open],#cityChat.writing'))return
+      if(document.pointerLockElement||this.paused||this.photo.active||!el('chooser').hidden||document.querySelector('dialog[open],#cityChat.writing,#micHelp.asking'))return
       pause()
     })
     // Arrivals leave every menu layer, including the pause menu under the map.

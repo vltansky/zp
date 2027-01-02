@@ -7,7 +7,7 @@
 #news>#voiceArea{order:3}
 #news>#phoneChat{order:4}
 #news>:is(#event,#eventTimer,#events){order:0}
-#news>#voiceHint{order:1}
+#news>:is(#voiceHint,#micHelp){order:1}
 body:not(.touchUi) #ui:has(#goal:not([hidden]),#fireworkStatus:not([hidden])) #news{top:max(calc(var(--pad) + 54px),var(--matchday-below,0px))}
 @media(max-width:1180px){body:not(.touchUi) #news{top:max(calc(var(--pad) + 56px),var(--matchday-below,0px))}}
 body:is(.photograph,.gaming) #news,body:has(dialog[open]) #news,#ui:has(#chooser:not([hidden])) #news{visibility:hidden}
@@ -17,6 +17,8 @@ body:is(.photograph,.gaming) #news,body:has(dialog[open]) #news,#ui:has(#chooser
 :is(.newsCard,#voiceArea,#events) [hidden],:is(.newsCard,.newsChip,#events)[hidden]{display:none!important}
 .newsCard small{display:block;color:var(--muted);font-size:.8rem;font-variant-numeric:tabular-nums}
 .newsCard b{display:block;font-size:1rem;font-weight:660}
+/* The longest step would reach the menu in the corner. */
+body:not(.touchUi) #micHelp{max-width:min(380px,100%)}
 .newsCard>span{flex:1;min-width:0}
 .newsCard svg{flex:none;width:21px;height:21px;color:var(--accent)}
 .newsCard .what{flex:1;min-width:0;min-height:44px;padding:0;gap:12px;justify-content:flex-start;text-align:left;background:none}
