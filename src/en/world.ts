@@ -16,18 +16,6 @@ export default {
   'ЗАПОРІЖЖЯ':'ZAPORIZHZHIA',
   'Г':'H',
   'Ч':'B',
-  // mapMemory.ts
-  'Додати спогад':'Add a memory',
-  '‹ До мапи':'‹ To the map',
-  'Торкніться місця на мапі':'Tap a place on the map',
-  'Після надсилання спогад буде публічним на GitHub':'Once sent, the memory will be public on GitHub',
-  'Перетягніть мапу, щоб уточнити місце':'Drag the map to adjust the place',
-  'ДК':'Palace of Culture',
-  'Фонтан':'Fountain',
-  'Кличко':'Klychko',
-  'Іл-18':'Il-18',
-  'Виберіть точку в межах міста':'Choose a point inside the city',
-  'Позначка на мапі':'Mark on the map',
   // motion.ts
   'Вийти з ігротеки':'Leave the computer club',
   'Увійти в ігротеку':'Enter the computer club',
