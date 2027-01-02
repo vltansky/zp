@@ -1,5 +1,5 @@
 import outlines from '../data/cityDistricts.json' with {type:'json'}
-import {inside} from './geography.ts'
+import {inside} from './planar.ts'
 import {tr} from './i18n.ts'
 import type {DistrictCode} from './telemetryWire.ts'
 import type {Point} from './types.ts'

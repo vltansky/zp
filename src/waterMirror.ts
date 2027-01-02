@@ -63,19 +63,19 @@ vec3 waterMirror(vec3 p,vec3 color){
           (1.-step(1.4,vec2(a.a,b.a)))*mix(.12,.28,rough);
         // At night let a narrow lamp spill into the two adjacent wave
         // samples. Limit the peak as a whole so warm lights keep their hue.
-        vec3 shoulder=vec3(mix(.65,1.45,night));
+        vec3 shoulder=vec3(mix(.75,1.65,night));
         vec3 reflected=sampleColor.rgb*(1.-weights.x-weights.y)+min(a.rgb,shoulder)*weights.x+min(b.rgb,shoulder)*weights.y;
         float peak=max(max(reflected.r,reflected.g),reflected.b);
-        float limit=mix(1.45,2.35,night);
+        float limit=mix(1.65,2.75,night);
         reflected*=limit/max(limit,peak);
         float miss=abs(1.+q.z*mix(-1./p.z,1./clip.w,hi));
         float confidence=1.-smoothstep(.025,.12,miss);
         // Unresolved tilted facets keep the bridge visible from the bank.
         // Fade their contribution on steep views and at grazing incidence.
-        float coverage=mix(fresnel,1.,.16*om);
+        float coverage=mix(fresnel,1.,.18*om);
         float strength=coverage*smoothstep(.0,.035,min(border.x,border.y))
           *(1.-smoothstep(140.,${waterOverlapEnd}.,length(p)))*smoothstep(.004,.02,slope);
-        return mix(base,reflected*.84,strength*confidence);
+        return mix(base,reflected*.92,strength*confidence);
       }
     }
     previous=f;

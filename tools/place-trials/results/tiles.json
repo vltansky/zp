@@ -1,0 +1,591 @@
+{
+  "sha": "c3608f8dd6f33f220bad94c9a305ecadaae8085b",
+  "size": 128,
+  "method": "gzip level 6, raw district building objects only, bbox intersections as in world.walls. Cold mobile quality 1, streetReach(true,1,1), 130 m nearPages. No network, header, index or frame measurements. District edges clipped. Sample 256 roads per district at the first segment midpoint, 4 headings. Reference is the union of district building bboxes intersecting requested 128m pages.",
+  "kosmos": {
+    "districtGzipBytes": 102561,
+    "houses": 2590,
+    "roadLocations": 134,
+    "views": 536,
+    "expected": {
+      "p50": 201,
+      "p95": 524,
+      "mean": 227.19776119402985
+    },
+    "measures": [
+      {
+        "s": 128,
+        "mode": "bbox",
+        "tileCount": 356,
+        "allTilesGzipBytes": 193867,
+        "allTilesOverheadPercent": 89.02604303780188,
+        "extraCopies": 1001,
+        "meanSavingsPercent": 85.91652663351276,
+        "viewsWithMisses": 0,
+        "n": {
+          "p50": 24,
+          "p95": 28,
+          "mean": 23.18097014925373
+        },
+        "bytes": {
+          "p50": 13930,
+          "p95": 23955,
+          "mean": 14444.151119402984
+        },
+        "duplicates": {
+          "p50": 59,
+          "p95": 95,
+          "mean": 59.416044776119406
+        },
+        "misses": {
+          "p50": 0,
+          "p95": 0,
+          "mean": 0
+        },
+        "extra": {
+          "p50": 0,
+          "p95": 0,
+          "mean": 0
+        }
+      },
+      {
+        "s": 128,
+        "mode": "owner_only",
+        "tileCount": 329,
+        "allTilesGzipBytes": 137176,
+        "allTilesOverheadPercent": 33.750645957040206,
+        "extraCopies": 0,
+        "meanSavingsPercent": 89.70469630960068,
+        "viewsWithMisses": 535,
+        "n": {
+          "p50": 24,
+          "p95": 27,
+          "mean": 22.50186567164179
+        },
+        "bytes": {
+          "p50": 10020,
+          "p95": 19412,
+          "mean": 10558.966417910447
+        },
+        "duplicates": {
+          "p50": 0,
+          "p95": 0,
+          "mean": 0
+        },
+        "misses": {
+          "p50": 13,
+          "p95": 27,
+          "mean": 14.26679104477612
+        },
+        "extra": {
+          "p50": 0,
+          "p95": 0,
+          "mean": 0
+        }
+      },
+      {
+        "s": 256,
+        "mode": "bbox",
+        "tileCount": 105,
+        "allTilesGzipBytes": 139805,
+        "allTilesOverheadPercent": 36.31399849845458,
+        "extraCopies": 483,
+        "meanSavingsPercent": 85.02151686357169,
+        "viewsWithMisses": 0,
+        "n": {
+          "p50": 9,
+          "p95": 11,
+          "mean": 9.095149253731343
+        },
+        "bytes": {
+          "p50": 14536,
+          "p95": 27393,
+          "mean": 15362.08208955224
+        },
+        "duplicates": {
+          "p50": 35,
+          "p95": 61,
+          "mean": 36.257462686567166
+        },
+        "misses": {
+          "p50": 0,
+          "p95": 0,
+          "mean": 0
+        },
+        "extra": {
+          "p50": 86,
+          "p95": 213,
+          "mean": 94.1268656716418
+        }
+      },
+      {
+        "s": 256,
+        "mode": "owner_only",
+        "tileCount": 98,
+        "allTilesGzipBytes": 115160,
+        "allTilesOverheadPercent": 12.28439660299725,
+        "extraCopies": 0,
+        "meanSavingsPercent": 87.38471367676782,
+        "viewsWithMisses": 527,
+        "n": {
+          "p50": 9,
+          "p95": 11,
+          "mean": 8.958955223880597
+        },
+        "bytes": {
+          "p50": 11969,
+          "p95": 24192,
+          "mean": 12938.36380597015
+        },
+        "duplicates": {
+          "p50": 0,
+          "p95": 0,
+          "mean": 0
+        },
+        "misses": {
+          "p50": 5,
+          "p95": 12,
+          "mean": 5.643656716417911
+        },
+        "extra": {
+          "p50": 76,
+          "p95": 199,
+          "mean": 84.03917910447761
+        }
+      },
+      {
+        "s": 512,
+        "mode": "bbox",
+        "tileCount": 33,
+        "allTilesGzipBytes": 117787,
+        "allTilesOverheadPercent": 14.845799085422339,
+        "extraCopies": 220,
+        "meanSavingsPercent": 79.37362577232886,
+        "viewsWithMisses": 0,
+        "n": {
+          "p50": 4,
+          "p95": 6,
+          "mean": 4.3059701492537314
+        },
+        "bytes": {
+          "p50": 21721,
+          "p95": 37720,
+          "mean": 21154.61567164179
+        },
+        "duplicates": {
+          "p50": 22,
+          "p95": 47,
+          "mean": 22.41231343283582
+        },
+        "misses": {
+          "p50": 0,
+          "p95": 0,
+          "mean": 0
+        },
+        "extra": {
+          "p50": 248,
+          "p95": 545,
+          "mean": 270.0970149253731
+        }
+      },
+      {
+        "s": 512,
+        "mode": "owner_only",
+        "tileCount": 30,
+        "allTilesGzipBytes": 107349,
+        "allTilesOverheadPercent": 4.668441220346908,
+        "extraCopies": 0,
+        "meanSavingsPercent": 81.0860431513128,
+        "viewsWithMisses": 352,
+        "n": {
+          "p50": 4,
+          "p95": 6,
+          "mean": 4.225746268656716
+        },
+        "bytes": {
+          "p50": 20091,
+          "p95": 35238,
+          "mean": 19398.34328358209
+        },
+        "duplicates": {
+          "p50": 0,
+          "p95": 0,
+          "mean": 0
+        },
+        "misses": {
+          "p50": 1,
+          "p95": 7,
+          "mean": 2.205223880597015
+        },
+        "extra": {
+          "p50": 236,
+          "p95": 519,
+          "mean": 254.3115671641791
+        }
+      },
+      {
+        "s": 1024,
+        "mode": "bbox",
+        "tileCount": 14,
+        "allTilesGzipBytes": 110319,
+        "allTilesOverheadPercent": 7.564278819434289,
+        "extraCopies": 129,
+        "meanSavingsPercent": 63.66080353781447,
+        "viewsWithMisses": 0,
+        "n": {
+          "p50": 3,
+          "p95": 4,
+          "mean": 2.7555970149253732
+        },
+        "bytes": {
+          "p50": 28755,
+          "p95": 67811,
+          "mean": 37269.84328358209
+        },
+        "duplicates": {
+          "p50": 17,
+          "p95": 48,
+          "mean": 20.10820895522388
+        },
+        "misses": {
+          "p50": 0,
+          "p95": 0,
+          "mean": 0
+        },
+        "extra": {
+          "p50": 503,
+          "p95": 1423,
+          "mean": 675.1548507462686
+        }
+      },
+      {
+        "s": 1024,
+        "mode": "owner_only",
+        "tileCount": 13,
+        "allTilesGzipBytes": 104944,
+        "allTilesOverheadPercent": 2.323495285732391,
+        "extraCopies": 0,
+        "meanSavingsPercent": 65.28359278577132,
+        "viewsWithMisses": 192,
+        "n": {
+          "p50": 3,
+          "p95": 4,
+          "mean": 2.708955223880597
+        },
+        "bytes": {
+          "p50": 27451,
+          "p95": 64828,
+          "mean": 35605.494402985074
+        },
+        "duplicates": {
+          "p50": 0,
+          "p95": 0,
+          "mean": 0
+        },
+        "misses": {
+          "p50": 0,
+          "p95": 6,
+          "mean": 1.0485074626865671
+        },
+        "extra": {
+          "p50": 474,
+          "p95": 1395,
+          "mean": 653.7313432835821
+        }
+      }
+    ]
+  },
+  "baburka": {
+    "districtGzipBytes": 85044,
+    "houses": 1657,
+    "roadLocations": 200,
+    "views": 800,
+    "expected": {
+      "p50": 40,
+      "p95": 84,
+      "mean": 37.34
+    },
+    "measures": [
+      {
+        "s": 128,
+        "mode": "bbox",
+        "tileCount": 782,
+        "allTilesGzipBytes": 243938,
+        "allTilesOverheadPercent": 186.83740181553077,
+        "extraCopies": 1203,
+        "meanSavingsPercent": 94.30911792719063,
+        "viewsWithMisses": 0,
+        "n": {
+          "p50": 16,
+          "p95": 26,
+          "mean": 14.63125
+        },
+        "bytes": {
+          "p50": 4150,
+          "p95": 10182,
+          "mean": 4839.75375
+        },
+        "duplicates": {
+          "p50": 16,
+          "p95": 46,
+          "mean": 18.2575
+        },
+        "misses": {
+          "p50": 0,
+          "p95": 0,
+          "mean": 0
+        },
+        "extra": {
+          "p50": 0,
+          "p95": 0,
+          "mean": 0
+        }
+      },
+      {
+        "s": 128,
+        "mode": "owner_only",
+        "tileCount": 628,
+        "allTilesGzipBytes": 140933,
+        "allTilesOverheadPercent": 65.71774610789709,
+        "extraCopies": 0,
+        "meanSavingsPercent": 96.62329793988994,
+        "viewsWithMisses": 667,
+        "n": {
+          "p50": 13,
+          "p95": 23,
+          "mean": 12.05125
+        },
+        "bytes": {
+          "p50": 2730,
+          "p95": 6219,
+          "mean": 2871.6825
+        },
+        "duplicates": {
+          "p50": 0,
+          "p95": 0,
+          "mean": 0
+        },
+        "misses": {
+          "p50": 4,
+          "p95": 11,
+          "mean": 4.70625
+        },
+        "extra": {
+          "p50": 0,
+          "p95": 0,
+          "mean": 0
+        }
+      },
+      {
+        "s": 256,
+        "mode": "bbox",
+        "tileCount": 265,
+        "allTilesGzipBytes": 145074,
+        "allTilesOverheadPercent": 70.58699026386341,
+        "extraCopies": 504,
+        "meanSavingsPercent": 95.04351423968768,
+        "viewsWithMisses": 0,
+        "n": {
+          "p50": 7,
+          "p95": 11,
+          "mean": 6.65375
+        },
+        "bytes": {
+          "p50": 3874,
+          "p95": 8966,
+          "mean": 4215.19375
+        },
+        "duplicates": {
+          "p50": 8,
+          "p95": 25,
+          "mean": 9.60875
+        },
+        "misses": {
+          "p50": 0,
+          "p95": 0,
+          "mean": 0
+        },
+        "extra": {
+          "p50": 12,
+          "p95": 38,
+          "mean": 14.235
+        }
+      },
+      {
+        "s": 256,
+        "mode": "owner_only",
+        "tileCount": 250,
+        "allTilesGzipBytes": 108330,
+        "allTilesOverheadPercent": 27.381120361224774,
+        "extraCopies": 0,
+        "meanSavingsPercent": 96.22228787451202,
+        "viewsWithMisses": 549,
+        "n": {
+          "p50": 7,
+          "p95": 10,
+          "mean": 6.4475
+        },
+        "bytes": {
+          "p50": 3127,
+          "p95": 6881,
+          "mean": 3212.7175
+        },
+        "duplicates": {
+          "p50": 0,
+          "p95": 0,
+          "mean": 0
+        },
+        "misses": {
+          "p50": 1,
+          "p95": 6,
+          "mean": 2.1175
+        },
+        "extra": {
+          "p50": 10,
+          "p95": 33,
+          "mean": 11.73125
+        }
+      },
+      {
+        "s": 512,
+        "mode": "bbox",
+        "tileCount": 92,
+        "allTilesGzipBytes": 110062,
+        "allTilesOverheadPercent": 29.417713183763695,
+        "extraCopies": 229,
+        "meanSavingsPercent": 93.61805800526786,
+        "viewsWithMisses": 0,
+        "n": {
+          "p50": 4,
+          "p95": 6,
+          "mean": 3.445
+        },
+        "bytes": {
+          "p50": 5006,
+          "p95": 11976,
+          "mean": 5427.45875
+        },
+        "duplicates": {
+          "p50": 5,
+          "p95": 15,
+          "mean": 5.635
+        },
+        "misses": {
+          "p50": 0,
+          "p95": 0,
+          "mean": 0
+        },
+        "extra": {
+          "p50": 42,
+          "p95": 119,
+          "mean": 47.11625
+        }
+      },
+      {
+        "s": 512,
+        "mode": "owner_only",
+        "tileCount": 91,
+        "allTilesGzipBytes": 93230,
+        "allTilesOverheadPercent": 9.62560556888199,
+        "extraCopies": 0,
+        "meanSavingsPercent": 94.50966558487372,
+        "viewsWithMisses": 327,
+        "n": {
+          "p50": 4,
+          "p95": 5,
+          "mean": 3.425
+        },
+        "bytes": {
+          "p50": 4394,
+          "p95": 10449,
+          "mean": 4669.2
+        },
+        "duplicates": {
+          "p50": 0,
+          "p95": 0,
+          "mean": 0
+        },
+        "misses": {
+          "p50": 0,
+          "p95": 4,
+          "mean": 0.8825
+        },
+        "extra": {
+          "p50": 37,
+          "p95": 115,
+          "mean": 42.9175
+        }
+      },
+      {
+        "s": 1024,
+        "mode": "bbox",
+        "tileCount": 32,
+        "allTilesGzipBytes": 96118,
+        "allTilesOverheadPercent": 13.021494755655905,
+        "extraCopies": 127,
+        "meanSavingsPercent": 90.06258378016085,
+        "viewsWithMisses": 0,
+        "n": {
+          "p50": 2,
+          "p95": 4,
+          "mean": 2.08375
+        },
+        "bytes": {
+          "p50": 6411,
+          "p95": 19028,
+          "mean": 8451.17625
+        },
+        "duplicates": {
+          "p50": 1,
+          "p95": 15,
+          "mean": 4.26125
+        },
+        "misses": {
+          "p50": 0,
+          "p95": 0,
+          "mean": 0
+        },
+        "extra": {
+          "p50": 82,
+          "p95": 287,
+          "mean": 109.3975
+        }
+      },
+      {
+        "s": 1024,
+        "mode": "owner_only",
+        "tileCount": 32,
+        "allTilesGzipBytes": 87031,
+        "allTilesOverheadPercent": 2.336437608767228,
+        "extraCopies": 0,
+        "meanSavingsPercent": 90.86027820892714,
+        "viewsWithMisses": 227,
+        "n": {
+          "p50": 2,
+          "p95": 4,
+          "mean": 2.08375
+        },
+        "bytes": {
+          "p50": 5769,
+          "p95": 17549,
+          "mean": 7772.785
+        },
+        "duplicates": {
+          "p50": 0,
+          "p95": 0,
+          "mean": 0
+        },
+        "misses": {
+          "p50": 0,
+          "p95": 2,
+          "mean": 0.46625
+        },
+        "extra": {
+          "p50": 78,
+          "p95": 282,
+          "mean": 103.6325
+        }
+      }
+    ]
+  }
+}

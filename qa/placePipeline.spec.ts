@@ -4,7 +4,8 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import test from 'node:test'
 import type {TestContext} from 'node:test'
-import {footprint,recordFacts,runPipeline} from './placePipeline.mjs'
+import {compactCard,footprint,recordFacts,runPipeline} from './placePipeline.mjs'
+import {floorIndex,floorReview} from './placeFloorReview.mjs'
 
 function fixture(t:TestContext){
   const dir=realpathSync(mkdtempSync(join(tmpdir(),'place-pipeline-')))
@@ -27,8 +28,9 @@ test('footprint projects onto a rotated building, keeping original edge numbers'
 test('reconstruction preserves source material and reopens a resumed task without recapturing',async t=>{
   const {dir,write,read}=fixture(t)
   mkdirSync(join(dir,'survey'))
+  const observations=Array.from({length:10},(_,i)=>({fact:'levels',value:null,note:'hidden',batch:String(i)}))
   write('survey/inspect.json',{way:12,outline:[[0,0],[2,0],[2,4],[0,4]],tests:['qa/place.spec.ts:3'],
-    local:[{local:'a.jpg',captured:'2016',side:'street',findings:'brick',occluded:'trees'}],references:[],photos:[],observations:[],
+    local:[{local:'a.jpg',captured:'2016',side:'street',findings:'brick',occluded:'trees'}],references:[],photos:[],observations,
     unknown:[],conflicts:[],unreadable:[],discrepancies:[]})
   const calls:string[][]=[]
   const run=(args:string[])=>{calls.push(args);return dir}
@@ -41,6 +43,7 @@ test('reconstruction preserves source material and reopens a resumed task withou
   assert.equal(data.route,'generate levels')
   assert.deepEqual(data.sources[0],{local:'a.jpg',captured:'2016',side:'street',findings:'brick',occluded:'trees'})
   assert.equal(data.cameras[0].id,'a')
+  assert.deepEqual(data.facts,observations)
   assert.equal(read('observations.json').existing,true)
   write('survey/inspect.json',{...read('survey/inspect.json'),code:['src/places/scenery/example.ts:8']})
   await runPipeline('reconstruct',['-12','--audit'],run)
@@ -92,4 +95,33 @@ test('evidence retries accept identical batches only for the correct target',t=>
   write('new.json',{...facts,source:'another photograph'})
   assert.throws(()=>recordFacts(join(dir,'new.json'),way),/already exists/)
   assert.notEqual(read('new.json').source,JSON.parse(readFileSync(path,'utf8')).source)
+})
+
+test('compact cards preserve every observation and provenance while omitting heavy geometry',()=>{
+  const observations=Array.from({length:12},(_,i)=>({fact:'levels',value:i===11?null:i+1,sure:false,
+    source:'source '+i,captured:'2016',rights:'local only',note:'partly hidden'}))
+  const record={way:12,addresses:['sample'],name:'school',levels:2,floorsFrom:'mapped',wall:'panel',wallFrom:'share',
+    observations,code:['source:1'],tests:['test:2'],notes:['note:3']}
+  const card=compactCard({...record,outline:[[0,0]],views:[{id:'a',panorama:'full link'},{id:'b'}]})
+  assert.deepEqual(JSON.parse(JSON.stringify(card)),{...record,views:['a','b']})
+})
+
+test('floor hints require three independent unanimous mapped plans and never replace evidence',()=>{
+  const block=(id:number,x:number,levels?:number,width=30)=>({id,type:'apartments',levels,
+    p:[[x,0],[x+width,0],[x+width,10],[x,10]]})
+  const a=block(1,0),b=block(2,300,9),c=block(3,600,9),d=block(4,900,9)
+  const index=floorIndex([a,b,c,{...d,type:'residential'},block(5,50,2),{...block(6,275,3),type:'house'}])
+  const card={way:1,type:'apartments',floorsFrom:'default',levels:5,observations:[{fact:'levels',value:null}]}
+  const hint=floorReview(card,index)
+  assert.equal(hint.suggestedLevels,9)
+  assert.deepEqual(hint.examples,[2,3,4])
+  assert.match(hint.uncertainty,/Unverified/)
+  assert.equal(card.levels,5)
+  assert.equal('wall' in hint,false)
+  assert.equal(floorReview({...card,observations:[{fact:'levels',value:14}]},index),undefined)
+  for(const floorsFrom of ['counted','mapped','modelled','height','registry'])
+    assert.equal(floorReview({...card,floorsFrom},index),undefined)
+  for(const buildings of [[a,b,c],[a,b,c,d,d],[a,b,c,block(4,900,9,60)],[a,b,c,{...d,levels:2}],
+    [{...a,height:30},b,c,d],[{...a,levels:14},b,c,d],[a,a,b,c,d]])
+    assert.equal(floorReview(card,floorIndex(buildings)),undefined)
 })

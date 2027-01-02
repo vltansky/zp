@@ -9,7 +9,7 @@ import {test} from 'node:test'
 const root=resolve(import.meta.dirname,'..')
 const read=(file:string)=>readFileSync(resolve(root,file),'utf8')
 const skills=readdirSync(resolve(root,'skills'))
-const guides=['README.md','AGENTS.md','CLAUDE.md','docs/README.md','docs/source-map.md','docs/checks.md','docs/deploy.md','docs/changelog.md','docs/realism.md','docs/guard.md',
+const guides=['README.md','CONTRIBUTING.md','AGENTS.md','CLAUDE.md','docs/README.md','docs/source-map.md','docs/checks.md','docs/deploy.md','docs/changelog.md','docs/realism.md','docs/guard.md',
   ...globSync('skills/**/*.md',{cwd:root}),...globSync('.vs/verify-map/**/*.md',{cwd:root})]
 const prose=(text:string)=>text.replace(/^```[\s\S]*?^```/gm,'').replace(/`[^`\n]*`/g,'')
 // Angle brackets hold a URL that itself contains parentheses.

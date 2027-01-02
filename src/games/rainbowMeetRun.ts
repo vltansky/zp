@@ -153,7 +153,7 @@ function create(stage:Stage):Run{
   restart()
   return {
     captures:false,restart,
-    card:result=>({eyebrow:tr('Каскад «Райдуга»'),title:!result?tr('Ніч на Райдузі'):improved?tr('Новий рекорд!'):g.over==='left'?tr('Ви поїхали'):tr('Усі роз’їжджаються'),goals:rules()}),
+    card:result=>({eyebrow:tr('Каскад «Райдуга»'),title:!result?tr('Ніч на Райдузі'):improved?tr('Новий рекорд!'):g.over==='left'||g.over==='out'?tr('Ви поїхали'):tr('Усі роз’їжджаються'),goals:rules()}),
     frame(dt){
       place()
       const wet=winter
@@ -163,7 +163,11 @@ function create(stage:Stage):Run{
       const event=g.frame(dt,p,people.frame(dt,g.sliding||driver.car.speed>3))
       if(event==='lap')applaud(Math.min(3,Math.floor(g.laps)))
       else if(event==='turned')applaud(3)
-      else if(event==='stuck'){lineUp();stage.toast(tr('Авто знову на старті'))}
+      else if(event==='stuck'||event==='astray'||event==='out'){
+        telemetry?.used('raduga','back-'+event)
+        lineUp();stage.seated()
+        stage.toast(event==='stuck'?tr('Авто знову на старті'):stage.touch?tr('Ви знову на старті. Завершити можна кнопкою ★'):tr('Ви знову на старті. Завершити — J'))
+      }
       else if(event==='full'){applaud(7);stage.toast(tr('Уся Райдуга дивиться на вас'))}
       const coach=g.best<1&&g.cue==='brake'
       if(coach!==pressing)document.body.classList.toggle('tapBrake',pressing=coach)

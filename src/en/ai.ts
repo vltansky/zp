@@ -2,9 +2,10 @@ export default {
   // aiContribute.ts
   'Зробіть це з ChatGPT':'Build it with ChatGPT',
   'Знати код не треба: ChatGPT сам змінить гру за вашим описом.':'No coding needed: ChatGPT changes the game from your description.',
-  'Відкрийте ChatGPT. Текст для нього вже готовий.':'Open ChatGPT. The message for it is ready.',
+  'Відкрийте ChatGPT у режимі Work. Текст для нього вже готовий.':'Open ChatGPT in Work mode. The text for it is ready.',
+  'Режим Work є в платних планах ChatGPT, від Plus. Без нього нічого робити не треба: ваш запит ми вже маємо.':'Work mode comes with paid ChatGPT plans, from Plus. Without it you need to do nothing: we already have your note.',
   'Надішліть його й відповідайте на запитання.':'Send it and answer the questions.',
-  'Ми перевіримо зміну й додамо її в гру.':'We check the change and add it to the game.',
+  'Ми перевіримо зміну, додамо її в гру й назвемо ваш нікнейм у «Що нового».':'We check the change, add it to the game and name your nickname in “What’s new”.',
   'Відкрити ChatGPT':'Open ChatGPT',
   'Скопіювати текст':'Copy the message',
   'Що побачить ChatGPT?':'What will ChatGPT see?',
@@ -18,6 +19,8 @@ export default {
   'Якщо в ChatGPT порожньо, вставте текст: ми його скопіювали.':'If ChatGPT is empty, paste the message: we copied it for you.',
   'Скопійовано. Вставте текст у ChatGPT.':'Copied. Paste the message into ChatGPT.',
   'Зробити самому з ChatGPT':'Build it yourself with ChatGPT',
-  // pauseMenu.ts
-  'Зробити зміну з ChatGPT':'Make a change with ChatGPT'
+  // changeAccepted.ts
+  'Дякуємо':'Thank you',
+  'Ваша зміна вже в грі.':'Your change is in the game.',
+  'Вашу зміну прийнято. Побачите її, коли відкриєте гру знову.':'Your change was accepted. You will see it when you open the game again.'
 }

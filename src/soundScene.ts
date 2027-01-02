@@ -133,32 +133,49 @@ const busiest=4500
 const binKey=(i:number,j:number)=>(i+32768)*65536+j+32768
 
 // Openness (1 = no buildings within ~80 m) and distant road load (0..1),
-// from whole-city bins, so neither depends on which pages are streamed in.
+// lazily indexed per 128 m cell so audio startup never stalls on 48k buildings.
 export function surroundings(world:World){
   const built=new Map<number,number>(),roads=new Map<number,number>()
-  for(const b of world.city.buildings){
-    const saved=acousticFootprints.get(b)
-    if(saved){
-      const key=binKey(saved[0],saved[1])
-      built.set(key,(built.get(key)??0)+saved[2])
-      continue
-    }
-    let area=0,cx=0,cz=0
-    for(let k=0;k<b.p.length;k++){
-      const [x0,z0]=b.p[k],[x1,z1]=b.p[(k+1)%b.p.length]
-      area+=x0*z1-x1*z0;cx+=x0;cz+=z0
-    }
-    const at=binKey(Math.floor(cx/b.p.length/BIN),Math.floor(cz/b.p.length/BIN))
-    built.set(at,(built.get(at)??0)+Math.abs(area)/2)
-  }
-  for(const r of world.city.roads){
-    const weight=carriage.get(r.type)
-    if(!weight)continue
-    for(let k=1;k<r.p.length;k++){
-      const [x0,z0]=r.p[k-1],[x1,z1]=r.p[k],length=Math.hypot(x1-x0,z1-z0),n=Math.ceil(length/16)
-      for(let s=0;s<n;s++){
-        const t=(s+.5)/n,at=binKey(Math.floor((x0+(x1-x0)*t)/(BIN*2)),Math.floor((z0+(z1-z0)*t)/(BIN*2)))
-        roads.set(at,(roads.get(at)??0)+weight*length/n)
+  const indexed=new Set<number>()
+  const seenBuildings=new WeakSet<Building>(),seenRoads=new WeakSet<object>()
+  const indexAround=(x:number,z:number)=>{
+    const ci=Math.floor(x/size),cj=Math.floor(z/size)
+    // Built bins cover ±64 m (1 cell); road bins cover ±320 m (3 cells).
+    for(let a=ci-3;a<=ci+3;a++)for(let b=cj-3;b<=cj+3;b++){
+      const ck=key(a,b)
+      if(indexed.has(ck))continue
+      indexed.add(ck)
+      const cell=world.cells.get(ck)
+      if(!cell)continue
+      for(const house of cell.buildings){
+        if(seenBuildings.has(house))continue
+        seenBuildings.add(house)
+        const saved=acousticFootprints.get(house)
+        if(saved){
+          const bk=binKey(saved[0],saved[1])
+          built.set(bk,(built.get(bk)??0)+saved[2])
+          continue
+        }
+        let area=0,cx=0,cz=0
+        for(let k=0;k<house.p.length;k++){
+          const [x0,z0]=house.p[k],[x1,z1]=house.p[(k+1)%house.p.length]
+          area+=x0*z1-x1*z0;cx+=x0;cz+=z0
+        }
+        const at=binKey(Math.floor(cx/house.p.length/BIN),Math.floor(cz/house.p.length/BIN))
+        built.set(at,(built.get(at)??0)+Math.abs(area)/2)
+      }
+      for(const r of cell.roads){
+        if(seenRoads.has(r))continue
+        seenRoads.add(r)
+        const weight=carriage.get(r.type)
+        if(!weight)continue
+        for(let k=1;k<r.p.length;k++){
+          const [x0,z0]=r.p[k-1],[x1,z1]=r.p[k],length=Math.hypot(x1-x0,z1-z0),n=Math.ceil(length/16)
+          for(let s=0;s<n;s++){
+            const t=(s+.5)/n,at=binKey(Math.floor((x0+(x1-x0)*t)/(BIN*2)),Math.floor((z0+(z1-z0)*t)/(BIN*2)))
+            roads.set(at,(roads.get(at)??0)+weight*length/n)
+          }
+        }
       }
     }
   }
@@ -167,6 +184,7 @@ export function surroundings(world:World){
     const i=Math.floor(x/BIN),j=Math.floor(z/BIN),k=binKey(i,j)
     const hit=cache.get(k)
     if(hit)return hit
+    indexAround(x,z)
     let area=0
     for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)area+=built.get(binKey(i+a,j+b))??0
     let load=0

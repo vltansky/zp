@@ -18,6 +18,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     <button id="speak">${tr('Чат')} <kbd>T</kbd></button><button id="silence" aria-label="${tr('Сховати чат')}">${tr('Сховати')}</button>${ui.touch?'':'<kbd>[</kbd>'}
     <button id="moderate" hidden>${tr('Гравці')}</button><button id="connection"></button></div>
     <div id="cityLog" role="log"></div>
+    <div id="chatRestores"></div>
     <div id="quickChat" hidden>${['Привіт!','Дякую','Їдь за мною','Підвези'].map(p=>'<button type="button">'+tr(p)+'</button>').join('')}</div>
     <form hidden><button type="button" id="tagPlayer"></button><input id="message" aria-label="${tr('Усім')}" placeholder="${tr('Усім')}" autocomplete="off" dir="auto">
     <button>${tr('Надіслати')}</button><button type="button" id="cancelChat">Esc</button></form>
@@ -46,6 +47,27 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   const log=panel.querySelector<HTMLElement>('#cityLog')!
   let onMute:(name:string)=>void=()=>{}
   const muted=new Set<string>(),lines=new Map<string,string>(),expires=new Map<string,number>()
+  const restores=panel.querySelector<HTMLElement>('#chatRestores')!
+  // Keep the draft focused so a tap does not dismiss the phone keyboard.
+  restores.onmousedown=e=>e.preventDefault()
+  function muteSender(name:string,label:string){
+    if(muted.has(name))return
+    muted.add(name)
+    onMute(name)
+    telemetry?.used('chat','mute')
+    const restore=document.createElement('button')
+    restore.textContent=tr('Увімкнути повідомлення')+' · '+label
+    restore.onclick=()=>{
+      // Voice also checks its own mute list when the shared chat block changes.
+      muted.delete(name)
+      onMute(name)
+      restore.remove()
+      telemetry?.used('chat','unmute')
+      ui.toast(label+tr(' · повідомлення ввімкнено'))
+      input.focus()
+    }
+    restores.append(restore)
+  }
   let pending=false,uncertain=false,available=false,silent=false,relock=false,online=false
   if(ui.touch)button('cancelChat').textContent=tr('Закрити')
   const lineIds=new Map<string,string>()
@@ -216,7 +238,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
       open()
     }else{
       e.stopImmediatePropagation()
-      if(e.isComposing)return
+      if(e.isComposing||restores.contains(e.target as Node)&&e.key==='Enter')return
       if(tags.key(e.key)){e.preventDefault();return}
       if(e.key==='Escape'){e.preventDefault();close()}
       if(e.key==='Enter'){e.preventDefault();if(!e.repeat)form.requestSubmit()}
@@ -246,8 +268,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     sender.disabled=self
     sender.title=self?tr('Ви'):tr('Вимкнути повідомлення')
     const mute=(note:string)=>{
-      muted.add(name)
-      onMute(name)
+      muteSender(name,label)
       clearLine(name)
       for(const item of log.querySelectorAll('div'))if(item.dataset.sender===name)item.remove()
       for(const item of [...feed.children])if((item as HTMLElement).dataset.sender===name)item.remove()
@@ -426,6 +447,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
       log.replaceChildren()
       feed.replaceChildren()
       muted.clear()
+      restores.replaceChildren()
       systemRestore=true
     },
     status(view:Hud,onlineNow=false){

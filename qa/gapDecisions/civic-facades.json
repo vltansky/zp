@@ -1,0 +1,8 @@
+{
+ "places": [
+  {"id": 49037905, "name": "Незалежної України, 56", "p": [645, -311], "status": "open", "why": "Арка та балюстрада над входом. docs/places/civic-facades.md"},
+  {"id": 167623488, "name": "Дмитра Апухтіна, 29", "p": [2801, 1345], "status": "open", "why": "Великий навіс і стрічки вікон. docs/places/civic-facades.md"},
+  {"id": 273089594, "name": "Парамонова, 17", "p": [7171, 7353], "status": "open", "why": "Бокси, вежа та адміністративне крило різної висоти. docs/places/civic-facades.md"},
+  {"id": 428167450, "name": "Перемоги, 96", "p": [2963, 355], "status": "open", "why": "Потрібен обмір висоти окремих крил. docs/places/civic-facades.md"}
+ ]
+}

@@ -200,7 +200,7 @@ function exit(lane:Lane,seed:number,service?:Service,way?:readonly string[]){
     const i=way.indexOf(lane.road.name??'')
     return i>=0&&lane.next.find(l=>l.road.name===way[i+1])||lane.next[0]
   }
-  const preferred=lane.next[0],other=lane.next[1]
+  const preferred=lane.next[0],second=lane.next[1],other=second?.routeOnly?undefined:second
   // Branch occasionally at a genuine junction. A fixed choice per car
   // and approach keeps previewing a turn independent of render cadence.
   return other&&random(seed^lane.road.id^Math.round(lane.b[0]*31))()<.114?other:preferred
@@ -621,7 +621,7 @@ export class Traffic {
     const lanes=this.lanes=world.signals?.lanes??lanesFor(cityDay?openRoads(world.city.roads):world.city.roads)
     this.buses=new BusNetwork(world,lanes)
     this.trolleys=new BusNetwork(world,lanes,true)
-    const trials=startTrials(lanes)
+    const trials=startTrials(lanes.filter(l=>!l.routeOnly))
     for(const trial of trials){
       const spacing=trial.limit>=12?41:trial.limit>=11?58:trial.limit>9?93:164
       for(let s=rnd()*spacing;s<trial.len;s+=spacing){

@@ -80,6 +80,10 @@ pnpm dev
 
 ## Как внести изменение
 
+**Хотите помочь проекту? Начните с [CONTRIBUTING.md](CONTRIBUTING.md)**: дайте готовый текст своему ИИ-агенту, он найдёт задачу, займёт её и подготовит pull request. Без кода и GitHub можно [сделать изменение с ChatGPT](docs/contribute-with-ai.md).
+
+Коротко для тех, кто уже работает с кодом:
+
 1. Прочитайте [правила проекта](AGENTS.md). Они одинаковы для людей и агентов.
 2. Найдите код по [карте кода](docs/source-map.md), а историю места — в [заметках по местам](docs/places/README.md) или [указателе](docs/README.md).
 3. Запустите `pnpm typecheck && pnpm lint && pnpm test:affected && pnpm build`, затем `pnpm qa --affected`. Остальные команды — в [списке проверок](docs/checks.md).

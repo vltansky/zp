@@ -19,6 +19,8 @@ import {StreetProbe} from './streetProbe.ts'
 import {boxProjection,measureBox,probeBox} from './boxProjection.ts'
 import {projection,windowLight} from './windowLight.ts'
 import {withFrustumCull} from './sceneCull.ts'
+import {probePass} from './probePass.ts'
+import {syncMaterialVariants} from './materialVariant.ts'
 
 const depthAttachment=[0x8d00] // gl.DEPTH_ATTACHMENT
 function discardDepth(renderer:T.WebGLRenderer){
@@ -78,6 +80,7 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
     porchShader(s)
     bounceShader(s)
   }
+  syncMaterialVariants(material)
   // Vehicles borrow the street probe after the capture, while the fleet
   // is excluded from all six faces. No additional cube renders are needed.
   vehicleGlass.customProgramCacheKey=()=>'vehicle-glass'
@@ -111,11 +114,13 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
       #include <opaque_fragment>
     `)
   }
+  syncMaterialVariants(vehicleGlass)
   const actorVisible:boolean[]=[]
   let lastWeather='',lastQuarter=-1,lastKey=''
   let currentSky:Atmosphere|null=null,currentEyeY=0,currentFace=0,currentProbe:CourtyardProbe|null=null
-  let lastEyeX=0,lastEyeZ=0,lastTime=0,moveSpeed=0
+  let lastEyeX=0,lastEyeZ=0,lastTime=0,moveSpeed=0,probeMs=0
   function capture(sky:Atmosphere,render:()=>void){
+    const t0=performance.now()
     // Auxiliary views borrow the last shadow map and must not consume a
     // pending main camera refresh or capture the player across six frames.
     const old=renderer.shadowMap.autoUpdate,pendingShadow=sky.sun.shadow.needsUpdate
@@ -127,6 +132,7 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
     const halo=glow.visible
     glow.visible=false
     material.visible=false
+    probePass.value=1
     actorVisible.length=actors.length
     for(let i=0;i<actors.length;i++){
       actorVisible[i]=actors[i].visible
@@ -134,12 +140,14 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
     }
     try{render()}
     finally{
+      probePass.value=0
       renderer.setRenderTarget(target,side,level)
       glow.visible=halo
       material.visible=true
       for(let i=0;i<actors.length;i++)actors[i].visible=actorVisible[i]
       renderer.shadowMap.autoUpdate=old
       sky.sun.shadow.needsUpdate=pendingShadow
+      probeMs+=performance.now()-t0
     }
   }
   const renderCourtyardFace=(face:number,view:T.PerspectiveCamera)=>{
@@ -223,5 +231,5 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
     streetMix.value=roaming.mix
     streetReady.value=Number(roaming.available)
   }
-  return {refresh,ready,streetReady,streetCenter,road:{streetSky,streetReady,streetCenter,lastSky,lastCenter,streetMix,streetBox,lastBox},get busy(){return courtyardBusy||roaming.busy}}
+  return {refresh,ready,streetReady,streetCenter,takeProbeMs(){const ms=probeMs;probeMs=0;return ms},road:{streetSky,streetReady,streetCenter,lastSky,lastCenter,streetMix,streetBox,lastBox},get busy(){return courtyardBusy||roaming.busy}}
 }

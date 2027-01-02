@@ -36,8 +36,20 @@ test('a pool whose shader is still linking is tried again',()=>{
   assert.equal(calls.length,1)
 })
 
-test('ordinary meshes and shadow passes are always drawn',()=>{
+test('ordinary meshes and populated pools draw in both passes',()=>{
   const {calls,pool,draw}=setup(),mesh=new T.Mesh()
-  for(let i=0;i<3;i++){draw(mesh);draw(pool,null)}
+  pool.count=1
+  for(let i=0;i<3;i++){draw(mesh);draw(mesh,null);draw(pool);draw(pool,null)}
+  assert.equal(calls.length,12)
+})
+
+test('empty pools warm up and refresh the shadow and scene shaders separately',()=>{
+  const {calls,pool,draw}=setup()
+  draw()
+  draw(pool,null)
+  assert.equal(calls.length,2)
+  for(let i=0;i<128;i++)draw(pool,null)
+  assert.equal(calls.length,4)
+  for(let i=0;i<128;i++)draw()
   assert.equal(calls.length,6)
 })

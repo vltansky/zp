@@ -61,6 +61,8 @@ export interface FootwayPlan {
   walls:readonly [entry:number,exit:number]
   half:number
   rise:number
+  /** The mapped sidewalk continues beyond both outer walls. */
+  clip?:boolean
   bend?:boolean
 }
 export interface EntrancePlace {

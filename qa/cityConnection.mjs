@@ -7,7 +7,7 @@ const script=await bundle(`
   import {multiplayer} from './src/multiplayer.ts'
   import {telemetry} from './src/telemetry.ts'
   window.reportLag=()=>telemetry.lag.flush()
-  window.ui={player:{drive:false},release(){},toast(){},pictureLost:()=>!!window.pictureLost}
+  window.ui={atlas:{},player:{drive:false},release(){},toast(){},pictureLost:()=>!!window.pictureLost}
   multiplayer(window.ui,{follow(){},guests(){},forget(){}},{add(){}})
 `)
 
@@ -194,9 +194,17 @@ async function outages(browser){
   await page.clock.runFor(31000)
   assert.equal(await page.evaluate(()=>sockets.length),6)
   assert.equal(await page.evaluate(()=>events.filter(e=>e.event==='zp_reconnect').length),2)
-  // A failed initial join can span multiple visibility and network changes.
-  await page.evaluate(()=>{
+  // An outdated client requests a reload instead of reconnecting to the same relay.
+  assert.deepEqual(await page.evaluate(()=>{
+    let reload=false
+    window.addEventListener('zp-reload-requested',()=>{reload=true},{once:true})
     document.querySelector('#connection').click()
+    return [reload,sockets.length]
+  }),[true,6])
+  // A fresh join after a page restore can span multiple visibility and network changes.
+  await page.evaluate(()=>{
+    window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+    window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
     Math.random=()=>0
     sockets[6].onclose({code:1006,reason:'private'})
     Object.defineProperty(document,'hidden',{configurable:true,value:true})
@@ -363,3 +371,54 @@ async function soloVisit(browser){
 }
 
 await withBrowser(browser=>Promise.all([hiddenPing(browser),outages(browser),lostPicture(browser),soloVisit(browser)]))
+
+// Simulate the provider at the network boundary. Normal joins never load it,
+// and a verified retry must not forward the provider's token to the socket.
+await withBrowser(async browser=>{
+  for(const width of [1280,390]){
+    const page=await browser.newPage({viewport:{width,height:800}})
+    const errors=[]
+    page.on('pageerror',e=>errors.push(e.message))
+    await page.addInitScript(acceptTerms)
+    const host='zp-multiplayer.vl-tansky.workers.dev'
+    const ticket='12345678-2222-3333-4444-555555555555'
+    let loads=0
+    await page.route('**/*',route=>{
+      const request=route.request()
+      const url=new URL(request.url())
+      if(url.hostname==='challenges.cloudflare.com'){
+        loads++
+        return route.fulfill({contentType:'application/javascript',body:`
+          window.turnstile={render(el,options){window.verify=()=>options.callback('proof');return 'id'},remove(){}}
+        `})
+      }
+      if(url.pathname==='/verify'){
+        assert.equal(request.postData(),'proof')
+        return route.fulfill({body:ticket,headers:{'access-control-allow-origin':'https://www.vltansky.com'}})
+      }
+      return route.fulfill({contentType:'text/html',body:'<meta name="zp-relay" content="wss://'+host+'/">'+chatShell})
+    })
+    await page.goto('https://www.vltansky.com/zp/')
+    await page.evaluate(()=>{
+      window.sockets=[]
+      window.WebSocket=class {
+        constructor(url){this.url=url;sockets.push(this)}
+        close(){}
+      }
+    })
+    await page.addScriptTag({content:script})
+    await page.evaluate(()=>document.querySelector('#cityMenu')?.close())
+    await page.waitForFunction(()=>sockets.length===1)
+    assert.equal(loads,0)
+    await page.evaluate(()=>sockets[0].onclose({code:4006}))
+    await page.waitForFunction(()=>!!window.verify)
+    await page.evaluate(()=>verify())
+    await page.waitForFunction(()=>sockets.length===2)
+    assert.equal(await page.evaluate(()=>sockets[1].url.searchParams.get('ticket')),ticket)
+    assert.equal(await page.locator('dialog[aria-label]').count(),0)
+    await page.evaluate(()=>sockets[1].onclose({code:4006}))
+    assert.equal(loads,1)
+    assert.deepEqual(errors,[])
+    await page.close()
+  }
+})

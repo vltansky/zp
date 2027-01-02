@@ -406,14 +406,14 @@ export const leaves=diffuseSrcs.map((src,i)=>{
       if(rimFade!=0.){
         float rise=smoothstep(.04,.88,canopyLevel);
         float inner=clamp(shape.z,0.,1.)*(1.-smoothstep(.2,.55,leafClump.z));
-        float crownAO=(.42+.58*rise)*(1.-.32*inner);
+        float crownAO=(.36+.64*rise)*(1.-.38*inner);
         // The lower skirt sees cooler sky through the gaps. Keep warm
         // light on the tips and reduce transmission through the core.
-        reflectedLight.indirectDiffuse*=crownAO*mix(vec3(.80,.96,1.08),vec3(1.),rise);
+        reflectedLight.indirectDiffuse*=crownAO*mix(vec3(.78,.95,1.09),vec3(1.),rise);
         reflectedLight.indirectSpecular*=crownAO;
-        reflectedLight.directSpecular*=.22;
-        reflectedLight.directDiffuse*=mix(1.,crownAO,.66);
-        leafAccess=mix(.43,1.,crownAO);
+        reflectedLight.directSpecular*=.26;
+        reflectedLight.directDiffuse*=mix(1.,crownAO,.72);
+        leafAccess=mix(.40,1.,crownAO);
       }
       #if NUM_DIR_LIGHTS > 0
         vec3 sunDir=directionalLights[0].direction;
@@ -429,7 +429,7 @@ export const leaves=diffuseSrcs.map((src,i)=>{
           float thin=smoothstep(.025,.19,diffuseColor.g);
           // Backlit crown edges glow most: thin outer leaves pass the most sun.
           ${leafTransmission}
-          vec3 light=diffuseColor.rgb*transmission*thin*leafAccess;
+          vec3 light=diffuseColor.rgb*transmission*thin*leafAccess*1.35;
           // The underside of a nearby canopy receives transmitted daylight
           // even where its own upper cards occlude the directional shadow map.
           float nearCrown=1.-smoothstep(7.,18.,viewDist);
@@ -437,7 +437,7 @@ export const leaves=diffuseSrcs.map((src,i)=>{
             float under=smoothstep(.09,.52,dot(viewRay,up));
             float foliage=smoothstep(.001,.022,diffuseColor.g-max(.76*diffuseColor.r,diffuseColor.b));
             float scatter=nearCrown*under*foliage*(1.-smoothstep(.10,.34,diffuseColor.g));
-            light+=diffuseColor.rgb*vec3(.55,.73,.32)*scatter*(.65+.35*branch.z);
+            light+=diffuseColor.rgb*vec3(.58,.78,.34)*scatter*(.65+.35*branch.z);
           }
           reflectedLight.indirectDiffuse+=light*directionalLights[0].color*sunHeight;
         }

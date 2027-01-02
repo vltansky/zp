@@ -30,6 +30,8 @@ const recoverySeconds=2,failedSeconds=20
 // frames get less than 7% shorter, the processor holds them up, not the pixels.
 const helped=.93
 const judgedStep=3
+// Slower than 30 frames a second before the first move.
+const heavyFrame=.033,heavyStep=4
 // Wait between attempts whose answer is unlikely to change.
 const firstWait=8,longestWait=160
 // The full picture goes away again at once when the small one was this much
@@ -44,6 +46,11 @@ const settling=2,trialEnds=8
 const fastFrame=1/120
 // Less than this is not worth a new size of every buffer.
 const smallestGain=1.12
+
+// Once a GPU-bound device stays stuck at the absolute floor (step=max, level=max)
+// below ~31 FPS for this many seconds, signal a preset downshift to low.
+// Sustained >51 FPS at full quality signals headroom to recover back to medium.
+const floorLimit=.032,floorHoldSeconds=8,headroomSeconds=15
 
 // Only an offscreen city can change resolution without replacing the visible canvas.
 // Keep the preset floor for presentation and let earned extra sharpness through.
@@ -79,6 +86,10 @@ export class FrameBudget{
   private normal=0
   private sharpWait=sharpSeconds
   private slow=0
+  private floorHold=0
+  private _exhausted=false
+  private headroomHold=0
+  private _headroom=false
   private locked=false
   // Frame time to return to when a try at 120 Hz ends in the lock again.
   private paced=0
@@ -102,10 +113,24 @@ export class FrameBudget{
     this.reset()
     this.level=1
   }
+  // `seconds` is one street frame timed behind the loading screen. A card that
+  // needs this long ends up near this step anyway, seconds into the drive.
+  // Higher relief also thins out players and traffic, so leave that to play.
+  startFor(seconds:number){
+    if(!(seconds>heavyFrame))return false
+    this.step=Math.max(this.step,heavyStep)
+    this.level=Math.max(this.level,1)
+    this.rest=reliefRest
+    return true
+  }
   get scale(){return this.sharp?this.ceiling:this.scales[this.step]}
   get reduced(){return this.step>0}
   get relief():Relief{return reliefs[this.level]}
   get reliefLevel(){return this.level}
+  // True once a GPU-bound device stayed stuck at max scale cut + max relief.
+  get exhausted(){return this._exhausted}
+  // True once a downgraded preset held steady >51 FPS with zero relief/scale cuts.
+  get headroom(){return this._headroom}
   // For the anonymous frame statistics: resolution step and relief level.
   get steps(){return [this.step,this.level] as const}
 
@@ -126,6 +151,10 @@ export class FrameBudget{
     this.ceiling=this.first
     this.sharpWait=sharpSeconds
     this.slow=this.paced=0
+    this.floorHold=0
+    this._exhausted=false
+    this.headroomHold=0
+    this._headroom=false
     this.locked=false
     this.pause()
   }
@@ -269,6 +298,14 @@ export class FrameBudget{
     // queue can look the same, so pixels still get their turn afterwards.
     if(script&&this.step&&mean>limit&&this.level<most)return this.rest?false:this.relieve()
     const floor=this.step===this.scales.length-1
+    if(floor&&this.level===most&&!script&&!capped&&mean>floorLimit){
+      this.floorHold+=span
+      if(this.floorHold>=floorHoldSeconds)this._exhausted=true
+    }else if(!this.back)this.floorHold=0
+    if(this.step===0&&this.level===0&&ready&&!script&&!capped){
+      this.headroomHold+=span
+      if(this.headroomHold>=headroomSeconds)this._headroom=true
+    }else this.headroomHold=0
     if(floor&&mean>limit&&this.level<most&&!this.rest)return this.relieve()
     const cut=mean>limit&&!floor&&!(this.step&&(this.hold||this.rest))
     if(this.step>1&&this.full){

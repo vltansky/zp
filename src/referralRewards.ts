@@ -1,5 +1,5 @@
 // Both the account service and the progress card use the same milestones.
-export const qualifyingSeconds=600
+export const qualifyingSeconds=600,guestSeconds=900
 export const rewards=[
   {goal:10,hours:4},{goal:25,hours:3},{goal:50,hours:10},{goal:100,hours:30},
   {goal:250,title:'permanent'},{goal:500,title:'diamond'},{goal:1000,title:'legend'}

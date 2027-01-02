@@ -237,9 +237,8 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
   const beach=cell.areas.some(a=>a.type==='sand')
   const river=cell.water.length>0,bank=lod===0&&river
   const aprilFinish=aprilBlockTile(cell.i,cell.j)
-  // Keep the full substrate where water or an interior can expose it.
+  // Keep the full substrate where water can expose it. Rooms lay their own floor.
   const powder=winter&&!rock&&!river&&!beach&&!cell.areas.some(a=>a.type==='water')
-    &&!cell.walls?.some(b=>w.rooms.has(b))
   const key=powder?'ground-snow':'ground'
   m.customProgramCacheKey=()=>padCap===18&&cutCap===4?key:`${key}-${padCap}-${cutCap}`
   m.onBeforeCompile=(shader,renderer)=>{
@@ -306,6 +305,7 @@ ${riverWater}
  ${cuts}
  float camDist=length(cameraPosition.xz-st);
  float microFade=1.-smoothstep(65.,95.,camDist);
+ if(inProbe>.5)microFade=0.;
  ${powder?snowBase:`
  // A painted line is little more than one mask texel wide. Magnified, its
  // filtered slope looked like a soft glow, so cut it at half coverage and keep
@@ -729,8 +729,8 @@ ${pavingYears}
  // as much sky as the asphalt beside it. With less, a bright mirrored sky
  // matched the bare paint and the lane marks vanished.
  float film=damp*(1.-water)*max(asphaltMask*polish,.4*m.b*pavedCover);
- // Tyre tracks glint towards a low sun; the rest of dry bitumen hardly shines.
- float dryTar=clamp(.95-.19*polish-.19*trackSheen+.08*spall,.5,.97);
+  // Tyre tracks glint towards a low sun; the rest of dry bitumen hardly shines.
+  float dryTar=clamp(.94-.23*polish-.24*trackSheen+.09*spall,.41,.96);
  float wetTar=clamp(.58-.44*polish-.10*trackSheen+.12*spall,.09,.62);
  float tarFinish=mix(dryTar,wetTar,damp);
  float pavingFinish=mix(baseFinish,tarFinish,asphaltMask);

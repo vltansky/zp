@@ -18,7 +18,7 @@ export function voiceLevel(){
       gain+=step
       data[i]=samples[i]*gain/32768
     }
-    return {limited:ceiling<1,level:rms*gain}
+    return {limited:ceiling<1,level:rms*gain,peak}
   }
 }
 

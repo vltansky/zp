@@ -1,6 +1,8 @@
+import {withSamsonaForecourt} from './samsonaForecourt.ts'
 import {withChumachenkaAtb} from './chumachenkaAtb.ts'
 import {withCentralVarus} from './varusCentral.ts'
 import {withLadozkaAtb} from './ladozkaAtb.ts'
+import {withOleksandrivskyiMarket} from './oleksandrivskyiMarket.ts'
 import {withZvenyhorodskaMarket} from './zvenyhorodskaMarket.ts'
 import {withAmstorApron} from './baburkaAmstor.ts'
 import {kosmosAprons} from './kosmosPlan.ts'
@@ -64,8 +66,10 @@ export function withMarketYard(city:City):City{
   city=withCentralVarus(city)
   city=withChumachenkaAtb(city)
   city=withNovhorodskyiMarket(city)
+  city=withOleksandrivskyiMarket(city)
   city=withZvenyhorodskaMarket(city)
   city=withSerhiienkaMarket(city)
+  city=withSamsonaForecourt(city)
   const buildings:Building[]=[],areas:Area[]=kosmosAprons(city),details:MapDetail[]=[]
   if(city.buildings.some(b=>b.id===marketHall))areas.push(cinemaPaving())
   if(city.buildings.some(b=>b.id===marketHall)&&!city.buildings.some(b=>b.id===shedId)){

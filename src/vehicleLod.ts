@@ -111,10 +111,11 @@ let pending=lodReady
 // Snapshot after buildFleet has registered every tier and its cleanup.
 export const fleetReady=()=>pending
 export async function buildFleet<T>(WorkerType:new()=>Worker,build:()=>Promise<T>){
-  try{worker=new WorkerType()}catch{return build()}
+  let active:Worker
+  try{active=worker=new WorkerType()}catch{return build()}
   try{return await build()}finally{
-    const active=worker
-    worker=undefined
+    // Two late cars can arrive at once, each with a worker of its own.
+    if(worker===active)worker=undefined
     pending=pending.catch(e=>console.warn('Keeping full vehicle meshes',e)).finally(()=>active.terminate())
   }
 }

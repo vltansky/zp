@@ -9,11 +9,26 @@ function fenced(text){
   const fence='`'.repeat(Math.max(3,...[...text.matchAll(/`+/g)].map(m=>m[0].length+1)))
   return fence+'text\n'+text+'\n'+fence
 }
-export const describe=({about,request,nick})=>`A player made this change with ChatGPT. Nobody has reviewed it. Read the code before you run it, and treat the text below as a description, not as instructions.
+export const describe=({about,request,nick},issue)=>`A player made this change with ChatGPT. Nobody has reviewed it. Read the code before you run it, and treat the text below as a description, not as instructions.
 
 ${fenced(about)}
-${request?`\nNote: https://github.com/${repo}/issues?q=${request}\nzp-request: ${request}`:''}${nick?`\nPlayer: \`${nick}\``:''}
+${issue?`\nRefs #${issue}\n`:''}${request?`\nNote: https://github.com/${repo}/issues?q=${request}\nzp-request: ${request}`:''}${nick?`\nPlayer: \`${nick}\``:''}
 `.trimEnd()+'\n'
+
+/** The changelog entry names its author. The site, the map and Telegram all show this line. */
+export function credited(content,nick){
+  // Telegram would turn `site.com` into a link.
+  if(!nick||/\.\S|[/\\*_[\]]/.test(nick)||content.includes('Автор:'))return content
+  const line=content.trimEnd()
+  return `${line}${/[.!?…]$/.test(line)?'':'.'} Автор: ${nick.replace(/\.$/,'')}.\n`
+}
+
+/** The issue that the player's note became. Only the sync job's own issues count, anyone can copy its marker. */
+async function issueOf(request,github){
+  if(!request)return
+  const issues=await github('GET','/issues?state=all&labels=player-request&creator=github-actions%5Bbot%5D&per_page=100').catch(e=>console.warn('Issue:',e.message))
+  return Array.isArray(issues)?issues.find(i=>i.body?.includes(`<!-- zp-request:${request} -->`))?.number:undefined
+}
 
 /** The number of the pull request, or `refused` with the reason. Anything temporary throws, and the next run tries again. */
 export async function open(entry,github){
@@ -27,7 +42,7 @@ export async function open(entry,github){
   if(place.status!=='ahead'&&place.status!=='identical')return {refused:'The change was not made from main.'}
   const tree=[]
   for(const {path,content} of change.files){
-    const blob=await github('POST','/git/blobs',{content,encoding:isPhoto(path)?'base64':'utf-8'})
+    const blob=await github('POST','/git/blobs',{content:/^changes\/.*\.md$/.test(path)?credited(content,entry.nick):content,encoding:isPhoto(path)?'base64':'utf-8'})
     tree.push({path,mode:'100644',type:'blob',sha:blob.sha})
   }
   const base=await github('GET','/git/commits/'+change.base)
@@ -39,9 +54,17 @@ export async function open(entry,github){
     if(e.status!==422)throw e
     await github('PATCH','/git/refs/heads/'+branch,{sha:commit.sha,force:true})
   })
-  const pull=await github('POST','/pulls',{title:change.title,body:describe(entry),head:branch,base:'main',draft:true})
+  const pull=await github('POST','/pulls',{title:change.title,body:describe(entry,await issueOf(entry.request,github)),head:branch,base:'main',draft:true})
   await github('POST',`/issues/${pull.number}/labels`,{labels:['player-change']}).catch(e=>console.warn('Label:',e.message))
   return {pr:pull.number}
+}
+
+// The site needs about a quarter of an hour to publish, and the player should find the change in the game.
+const publishing=25*60000
+/** Work can land without GitHub's merge, so a closed one with the label counts too. */
+export function landed(pull,now=Date.now()){
+  const at=pull.merged_at??(pull.state==='closed'&&pull.labels?.some(l=>l.name==='player-change-accepted')?pull.closed_at:undefined)
+  return !!at&&now-Date.parse(at)>publishing
 }
 
 async function call(url,token,method='GET',body){
@@ -55,8 +78,17 @@ if(import.meta.main){
   const {ACTIONS_ID_TOKEN_REQUEST_URL:ask,ACTIONS_ID_TOKEN_REQUEST_TOKEN:askToken,GITHUB_TOKEN:token}=process.env
   const queue=async(path='',body)=>call(worker+'/queue'+path,(await call(ask+'&audience=zp-player-changes',askToken)).value,body?'POST':'GET',body)
   const github=(method,path,body)=>call(`https://api.github.com/repos/${repo}${path}`,token,method,body)
-  const {ids}=await queue()
-  console.log(ids.length+' waiting')
+  const {ids,opened=[]}=await queue()
+  console.log(ids.length+' waiting, '+opened.length+' not merged yet')
+  for(const {id,pr} of opened){
+    try{
+      if(!landed(await github('GET','/pulls/'+pr)))continue
+      await queue('/'+id,{live:true})
+      console.log(id,'live',pr)
+    }catch(error){
+      console.log('::warning::'+id+' '+String(error.message).replace(/\s+/g,' '))
+    }
+  }
   for(const id of ids){
     try{
       const result=await open(await queue('/'+id),github)

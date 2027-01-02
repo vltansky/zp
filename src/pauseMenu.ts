@@ -1,5 +1,4 @@
 import {english,tr} from './i18n.ts'
-import {guideUrl} from './aiAssistants.ts'
 import {outbound} from './gameUrl.ts'
 import {termsUrl} from './playerTerms.ts'
 // The pause menu groups controls by purpose. Settings keeps only technical
@@ -50,8 +49,6 @@ const policy=typeof __ZP_POLICY__!=='undefined'&&__ZP_POLICY__
   ?[{icon:'history',label:tr('Політика конфіденційності'),href:'https://www.vltansky.com/zp/privacy/',about:true}] as const:[]
 export const links=[
   {icon:'heart',label:tr('Донат фонду «Повернись живим»'),href:outbound('https://savelife.in.ua/donate/')},
-  // aiContribute.ts opens its sheet instead; the address is the same story in words.
-  {icon:'code',label:tr('Зробити зміну з ChatGPT'),href:guideUrl,id:'aiMenu'},
   {icon:'news',label:tr('Що нового'),href:'https://www.vltansky.com/zp/changelog/',about:true},
   {icon:'send',label:tr('Спільнота в Telegram'),href:'https://t.me/gta_zp',highlighted:true},
   {icon:'news',label:tr('Новини в Telegram'),href:'https://t.me/zp_game_updates'},
@@ -60,6 +57,9 @@ export const links=[
   {icon:'history',label:tr('Умови користування'),href:termsUrl,about:true},
   ...policy
 ] as const
+
+// Whose game this is and on what terms. ownership.mjs says the same in the built files.
+export const ownership=`<small id="ownership">© 2026 Vlad Tansky ${tr('та учасники ZP')} · <a target="_blank" rel="noopener" href="https://github.com/vltansky/zp/blob/main/LICENSE">AGPL-3.0</a> · <a target="_blank" rel="noopener" href="https://github.com/vltansky/zp">${tr('Початковий код')}</a><br>${tr('Публікуєте змінену версію гри — відкрийте її код за тією самою ліцензією.')}</small>`
 
 // Mouse look turns 0.0034 rad per pixel at the default sensitivity.
 export const sensitivity={min:.4,max:2.5,initial:1}

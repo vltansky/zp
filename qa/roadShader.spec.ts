@@ -39,7 +39,7 @@ test('road and puddle shaders gate high-frequency sampling smoothly over 65-95 m
   assert.match(roadShader,/sampleScanGrad\(scans,stoneUV,1\.,stoneDx,stoneDy\)/)
   assert.doesNotMatch(roadShader,/\btexture2D\(/)
   assert.match(roadNormals,/float roadWeight=fade\*/)
-  assert.match(roadNormals,/chips\*=1\.-.35\*clamp\(bandWear,0\.,1\.\);/)
+  assert.match(roadNormals,/chips\*=1\.-.42\*clamp\(bandWear,0\.,1\.\);/)
 
   const puddleCode=puddleSurface(true)
   assert.match(puddleFunctions,/float fine=1\.-smoothstep\(45\.,65\.,reach\);/)

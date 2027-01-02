@@ -389,6 +389,7 @@ export async function shot(page,dir,name){
   if(!dir)return
   await mkdir(dir,{recursive:true})
   const path=join(dir,name.endsWith('.png')?name:name+'.png')
-  await page.screenshot({path,timeout:30_000})
+  // Software WebGL frames at 1280x720 can exceed Playwright's 30 s screenshot cap on Linux CI.
+  await page.screenshot({path,timeout:process.platform==='linux'?180_000:30_000})
   return path
 }

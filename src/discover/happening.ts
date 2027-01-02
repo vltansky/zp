@@ -3,7 +3,7 @@ import type {Point} from '../types.ts'
 // What is going on in the city for several people at once. Times come from the
 // clock and places from the map, so nothing here asks the server.
 export interface Happening{
-  id:'match'|'start'|'crowd'
+  id:'match'|'start'|'crowd'|'rally'
   icon:string
   /** One word for the small timer. */
   short:string

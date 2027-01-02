@@ -47,7 +47,7 @@ export function farBudget(device:Pick<DeviceBudget,'mobile'>,quality:number,reco
 // Follow each major road as far as it goes straight on. A line may leave the
 // class for a junction piece only through a mapped link.
 export function* farRoads(world:World,lanes:Lane[]):Generator<void,FarRoads>{
-  const open=new Set(lanes.filter(l=>major.test(l.road.type)))
+  const open=new Set(lanes.filter(l=>major.test(l.road.type)&&!l.routeOnly))
   const entered=new Set<Lane>()
   for(const l of open)for(const k of l.next)if(open.has(k)&&l.u*k.u+l.v*k.v>.5)entered.add(k)
   const points:number[]=[],lines:FarLine[]=[]

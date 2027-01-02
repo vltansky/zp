@@ -4,7 +4,7 @@ import type {Ride} from './rides.ts'
 import {winter} from './season.ts'
 
 export type Ask={type:'start';canvas:OffscreenCanvas;phone:boolean;winter:boolean}|{type:'size';width:number;height:number;ratio:number}|
-  {type:'show';model:number|Ride;hex?:number}|{type:'turn';x:number;y:number}|{type:'rest'}
+  {type:'show';model:number|Ride;hex?:number;tuning?:number}|{type:'turn';x:number;y:number}|{type:'rest'}
 export type Tell={type:'shown';model:number|Ride}|{type:'failed';model:number|Ride;reason:string}
 
 /** A car that turns under the pointer. Undefined where the browser cannot draw off the page. */
@@ -44,7 +44,7 @@ export function carStage(canvas:HTMLCanvasElement,tell:(m:Tell)=>void){
     rest=setTimeout(()=>ask({type:'rest'}),4000)
   }
   return {
-    show:(model:number|Ride,hex?:number)=>ask({type:'show',model,hex}),
+    show:(model:number|Ride,hex?:number,tuning=0)=>ask({type:'show',model,hex,tuning}),
     // The game needs the graphics memory next.
     stop(){clearTimeout(rest);watch.disconnect();worker.terminate()}
   }

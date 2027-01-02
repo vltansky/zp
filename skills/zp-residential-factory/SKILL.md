@@ -9,7 +9,7 @@ Keep ZP read-only. No changes, commits, pushes, deployments or external messages
 
 For an image-only assignment, skip model and baseline files. Inspect only the provided blind keys and photos using the rules below.
 
-For a batch, give the coordinator one [research record](../../docs/place-workflow.md#очередь) per confirmed way in the external output folder after freezing blind labels. Include the source, date, rights, visible side and findings or obstruction. The coordinator handles queue updates and reconstruction in a separate tree.
+For a batch, give the coordinator one [research record](../../docs/place-workflow.md#очередь) per confirmed way in the external output folder after freezing blind labels. Include the source, date, rights, visible side and findings or obstruction. After the blind pass, reuse the coordinator’s `compact.json` from [place survey](../../docs/place-workflow.md#несколько-домов) when available. Keep `floorReview` out of the labels. Its three examples cannot establish a floor count or wall material. The coordinator handles queue updates and reconstruction in a separate tree.
 
 ## Run from repository root
 

@@ -7,6 +7,7 @@ import type {windowProbes} from './reflections.ts'
 import {boxProjection} from './boxProjection.ts'
 import {fittingShader} from './fittingFinish.ts'
 import {bounceShader} from './bounceLight.ts'
+import {syncMaterialVariants} from './materialVariant.ts'
 
 type Probe=ReturnType<typeof windowProbes>['road']
 type Coat='paint'|'glass'|'aged'|'glazing'|'fitting'
@@ -33,7 +34,7 @@ const metals={value:[0xa9adb0,0x4a4d52,0x5d84a3,0x1f2f4a].map(n=>new T.Vector3(.
 export function coat(m:T.MeshStandardMaterial,kind:Coat,enamel?:readonly [number,number,number]){
   finishes.set(m,kind)
   if(enamel)m.userData.enamel=[...enamel]
-  if(kind==='glass'||kind==='glazing')panes.add(m)
+  if(kind==='glass'||kind==='glazing'){panes.add(m);m.userData.carPane=true}
   // Standard materials skip three's clearcoat lobe unless asked. It adds a
   // sharp, shadowed sun glint over the broad base highlight.
   m.defines={...m.defines,USE_CLEARCOAT:''}
@@ -52,7 +53,7 @@ export function coat(m:T.MeshStandardMaterial,kind:Coat,enamel?:readonly [number
   }else if(kind==='glazing'){
     m.roughness=.16;m.metalness=.26
   }else{
-    m.metalness=.08;m.roughness=.38
+    m.metalness=.18;m.roughness=.27
   }
   // Materials cloned after the probe exists, such as traffic paint built
   // later than the garage, still receive the finish before their first draw.
@@ -154,6 +155,7 @@ export function shadeCar(m:T.Material){
   const custom=m.customProgramCacheKey.bind(m)
   m.onBeforeCompile=(s,r)=>{old.call(m,s,r);carShading(s)}
   m.customProgramCacheKey=()=>(own?custom():key)+'|car'
+  syncMaterialVariants(m)
 }
 
 // Parallax interior behind opaque glass, in the bodyPos frame: forward is -Z,
@@ -335,7 +337,12 @@ export function reflectCars(probe:Probe){
             #ifdef USE_COLOR
               chosen=vec4(vColor.rgb,1.);
             #endif
-            if(enamel.x>0.&&chosen.a>.5){
+            // A body finish needs the enamel mask even on a factory-colour atlas.
+            bool paintMask=chosen.a>.5;
+            #ifdef BODY_FINISH
+              paintMask=true;
+            #endif
+            if(enamel.x>0.&&paintMask){
               const vec3 luma=vec3(.2126,.7152,.0722);
               float own=1.-smoothstep(.16,.36,distance(atlas/max(length(atlas),1e-4),normalize(enamel)));
               // The scans fade a blue door into brown rust through purple.
@@ -350,7 +357,7 @@ export function reflectCars(probe:Probe){
               float even=min(1.15,bright/dot(enamel,luma));
               even=mix(even,1.,.7*smoothstep(.35,.7,even));
               enamelled=own;
-              diffuseColor.rgb=mix(atlas,chosen.rgb*even,own);
+              if(chosen.a>.5)diffuseColor.rgb=mix(atlas,chosen.rgb*even,own);
             }
           #endif`}
         float windowMask=${kind==='glass'?'1.':kind==='glazing'?'step(.84,bodyPos.y)':'0.'};
@@ -491,10 +498,17 @@ export function reflectCars(probe:Probe){
           reflected*=mix(vec3(1.),vec3(.81,.94,1.),windowMask);
           outgoingLight=mix(outgoingLight,reflected,gloss)+reflected*coatShare*.5*(1.-windowMask);
         }else{
-          // No street capture on phones. Keep the daylight gradient and
-          // let the scene lighting dim the reflection at night.
-          float daylight=clamp(length(irradiance+iblIrradiance)*.23,0.,1.);
-          outgoingLight+=skyTint*(.35*coatShare+gloss*daylight*skyBand)*carHorizon(ray)*specOpen;
+          // Analytic sky-horizon-ground reflection when roaming street cubes
+          // are disabled (low preset and phones) so glass stays glossy instead of flat grey.
+          float daylight=clamp(length(irradiance+iblIrradiance)*.28,0.,1.25);
+          float cloudBand=.88+.12*sin(ray.x*5.3+ray.z*3.7)*cos(ray.z*4.1-ray.x*2.9);
+          vec3 groundRef=vec3(.13,.13,.14);
+          vec3 horizonRef=mix(vec3(.78,.74,.68),vec3(.88,.93,1.),skyBand);
+          vec3 zenithRef=vec3(.36,.54,.84)*cloudBand;
+          vec3 synth=mix(groundRef,mix(horizonRef,zenithRef,smoothstep(.04,.55,ray.y)),smoothstep(-.12,.08,ray.y));
+          vec3 reflected=synth*daylight*carHorizon(ray)*specOpen;
+          reflected*=mix(vec3(1.),vec3(.82,.94,1.),windowMask);
+          outgoingLight=mix(outgoingLight,reflected,gloss*mix(.52,.82,windowMask))+reflected*coatShare*.45*(1.-windowMask);
         }
         if(windowMask>.5){
           // Faded violet film on the back half only. Clear it from
@@ -532,6 +546,7 @@ export function reflectCars(probe:Probe){
     // Only these two smooth shells lack baked door reveals. Projecting
     // Samara mouldings onto textured doors doubles their seams.
     if(m.name==='material_12'||m.name==='.019')doorFinish(m)
+    syncMaterialVariants(m)
   }
   finishes.clear()
 }
@@ -549,6 +564,7 @@ export function fitFinish(car:T.Group){
     for(let node:T.Object3D|null=mesh;node&&node!==car;node=node.parent)if(node.name.startsWith('Wheel'))pivot=node
     const materials=([] as T.Material[]).concat(mesh.material)
     if(!pivot){for(const m of materials)body.add(m);continue}
+    mesh.userData.rimSurface=true
     if(!hubs.has(pivot)){
       hubs.set(pivot,pivot.getWorldPosition(new T.Vector3()))
       const box=new T.Box3().setFromObject(pivot)

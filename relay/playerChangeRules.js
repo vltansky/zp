@@ -13,7 +13,10 @@ const photo=/^changes\/\d{4}-\d\d-\d\d-[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\
 // This keeps mistakes out. It is no proof of good intent: a person still reads every change before it runs.
 const source=/^src\/(?:[\w-]+\/){0,3}[\w-]+\.ts$/
 const core=/(?:^|\/)(?:main|index|control\w*|standalone\w*|stream\w*|start\w*|launch\w*|rendering|account\w*|player\w*|chat\w*|multiplayer|moderation|telemetry\w*|cityServers|\w*(?:Worker|Cache|Renderer|Shaders?|Stream))\.ts$/
-const reach=/\b(?:fetch|XMLHttpRequest|WebSocket|WebTransport|EventSource|RTCPeerConnection|sendBeacon|eval|Function|importScripts|Worker|SharedWorker|localStorage|sessionStorage|indexedDB|cookieStore|innerHTML|outerHTML|insertAdjacentHTML|globalThis)\b|\bimport\s*\(\s*(?!'\.)|\b(?:window|navigator|location)\s*(?:\.|\[|\?\.)|\.\s*(?:cookie|defaultView|ownerDocument)\b|https?:\/\/(?!www\.openstreetmap\.org\/)[^\s]*['"`]/
+const reach=/\b(?:fetch|XMLHttpRequest|WebSocket|WebTransport|EventSource|RTCPeerConnection|sendBeacon|eval|Function|importScripts|Worker|SharedWorker|localStorage|sessionStorage|indexedDB|cookieStore|innerHTML|outerHTML|insertAdjacentHTML|globalThis)\b|\bimport\s*\(\s*(?!'\.)|\b(?:window|navigator|location)\s*(?:\.(?!['"])|\[|\?\.)|\.\s*(?:cookie|defaultView|ownerDocument)\b|https?:\/\/(?!www\.openstreetmap\.org\/)[^\s]*['"`]/
+// Words in a comment on its own line do nothing. With a quote, `${` or the end of a block comment, such a line
+// may hold running code, so it counts.
+const code=content=>content.replace(/^[ \t]*\/\/[^\n\r\u2028\u2029`'"]*$/gm,line=>/\$\{|\*\//.test(line)?line:'')
 const named=path=>photo.test(path)||transport.test(path)||text.some(rule=>rule.test(path))
 const allowed=path=>typeof path==='string'&&(named(path)||source.test(path)&&!core.test(path))
 export const isPhoto=path=>photo.test(path)
@@ -53,8 +56,8 @@ export function checkChange(body){
     }else{
       if(hidden.test(file.content))return fail(`${path} has invisible characters. Remove them.`)
       if(transport.test(path))try{JSON.parse(file.content)}catch{return fail(`${path} is not valid JSON.`)}
-      const far=!named(path)&&reach.exec(file.content)?.[0]
-      if(far)return fail(`${path} uses "${plainLine(far,40)}", so only the maintainers change it. Put your part into a file in src/places, or tell the player that the maintainers have to make this change.`)
+      const far=path.endsWith('.ts')&&reach.exec(code(file.content))?.[0]
+      if(far)return fail(`${path} uses "${plainLine(far,40)}", so only the maintainers change it. Make your part without it in a file in src/places, or tell the player that the maintainers have to make this change.`)
       size=new TextEncoder().encode(file.content).length
       if(size>limits.text)return fail(`${path} is larger than ${limits.text/1000} KB.`)
     }

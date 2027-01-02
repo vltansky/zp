@@ -1,6 +1,6 @@
 import {telemetry} from './telemetry.ts'
 
-type Step='share'|'landing'|'open'|'session'|'guest'|'start'|'return'|'fail'|'profile'|'initialize'|'credit'|'play'
+type Step='progress'|'risk'|'share'|'landing'|'open'|'session'|'guest'|'start'|'return'|'fail'|'profile'|'initialize'|'credit'|'play'
 export function referralStep(step:Step,reason:string,way=''){
   telemetry?.account(`ref_${step}`,way,reason)
 }

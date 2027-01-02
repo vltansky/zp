@@ -1,6 +1,7 @@
 import {dkYard} from './dkCourt.ts'
 import {kiosk,boothDepth,boothWidth} from './blockLayout.ts'
 import * as T from 'three'
+import {materialVariant} from './materialVariant.ts'
 import {device} from './deviceProfile.ts'
 import {bins,frontages} from './enclosure-data.ts'
 import {random,size,type Cell,type World} from './geography.ts'
@@ -264,7 +265,8 @@ export function enclosures(world:World,cell:Cell,lod:number,blocks:Blocker[]):T.
     }
   }
   for(const [geometry,stamps] of batch){
-    const mesh=new T.InstancedMesh(geometry,geometry===upright||geometry===wire?enamel:steel,stamps.length)
+    const base=geometry===upright||geometry===wire?enamel:steel
+    const mesh=new T.InstancedMesh(geometry,fine?base:materialVariant(base,'noShadow'),stamps.length)
     stamps.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)})
     mesh.castShadow=fine;mesh.receiveShadow=fine
     group.add(mesh)

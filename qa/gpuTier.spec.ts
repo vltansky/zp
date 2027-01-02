@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import * as T from 'three'
 import {applyGpuTier,classifyGpu} from '../src/gpuTier.ts'
-import {adaptiveLoad,applyAdaptiveLoad} from '../src/adaptiveLoad.ts'
+import {adaptiveLoad,applyAdaptiveLoad,createQualityFallback} from '../src/adaptiveLoad.ts'
 import {FrameBudget} from '../src/frameBudget.ts'
 import {closest} from '../src/peerCrowd.ts'
 import {drivingBudget,lodAt} from '../src/streamPolicy.ts'
@@ -18,6 +18,14 @@ test('classifyGpu identifies software, integrated Intel, Mali, PowerVR and low A
   assert.equal(classifyGpu('ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Direct3D11)',false),'standard')
   assert.equal(classifyGpu('Apple M3 Pro',false),'standard')
   assert.equal(classifyGpu('ANGLE (AMD, AMD Radeon RX 6700 XT Direct3D11)',false),'standard')
+  assert.equal(classifyGpu('ANGLE (AMD, AMD Radeon(TM) Graphics Direct3D11 vs_5_0 ps_5_0)',false),'light')
+  assert.equal(classifyGpu('ANGLE (AMD, AMD Radeon(TM) Vega 8 Graphics Direct3D11)',false),'light')
+  assert.equal(classifyGpu('ANGLE (AMD, AMD Radeon R5 Graphics Direct3D11)',false),'light')
+  assert.equal(classifyGpu('ANGLE (AMD, AMD Radeon(TM) 610M Direct3D11)',false),'light')
+  assert.equal(classifyGpu('ANGLE (AMD, AMD Radeon(TM) 680M Direct3D11)',false),'standard')
+  assert.equal(classifyGpu('ANGLE (AMD, AMD Radeon(TM) 780M Direct3D11)',false),'standard')
+  assert.equal(classifyGpu('ANGLE (AMD, Radeon RX Vega 56 Direct3D11)',false),'standard')
+  assert.equal(classifyGpu('ANGLE (AMD, AMD Radeon Pro 5500M OpenGL Engine)',false),'standard')
 
   assert.equal(classifyGpu('Mali-G57 MC2',true),'light')
   assert.equal(classifyGpu('Mali-T830',true),'light')
@@ -73,16 +81,55 @@ test('applyGpuTier boots light GPUs on low quality with recoverable level-1 reli
 test('adaptiveLoad progressively scales peers, density, substeps, driveCap and vehicle LOD across relief levels',()=>{
   assert.deepEqual(adaptiveLoad(0,6),{relief:0,peers:6,density:1,substeps:3,driveCap:16,parkedShare:1,parkedRange:1,vehicleLod:1})
   assert.deepEqual(adaptiveLoad(1,6),{relief:1,peers:3,density:.82,substeps:2,driveCap:10,parkedShare:.75,parkedRange:.86,vehicleLod:1.25})
-  assert.deepEqual(adaptiveLoad(2,6),{relief:2,peers:2,density:.65,substeps:1,driveCap:6,parkedShare:.5,parkedRange:.72,vehicleLod:1.6})
-  assert.deepEqual(adaptiveLoad(3,6),{relief:3,peers:0,density:.5,substeps:1,driveCap:5,parkedShare:.28,parkedRange:.58,vehicleLod:2.1})
-  assert.deepEqual(adaptiveLoad(2,4),{relief:2,peers:1,density:.65,substeps:1,driveCap:6,parkedShare:.5,parkedRange:.72,vehicleLod:1.6})
+  assert.deepEqual(adaptiveLoad(2,6),{relief:2,peers:2,density:.52,substeps:1,driveCap:5,parkedShare:.5,parkedRange:.72,vehicleLod:1.6})
+  assert.deepEqual(adaptiveLoad(3,6),{relief:3,peers:0,density:.32,substeps:1,driveCap:3,parkedShare:.28,parkedRange:.58,vehicleLod:2.1})
+  assert.deepEqual(adaptiveLoad(2,4),{relief:2,peers:1,density:.52,substeps:1,driveCap:5,parkedShare:.5,parkedRange:.72,vehicleLod:1.6})
 
   const traffic={density:1},foot={density:1}
   let peerLimit=-1
   applyAdaptiveLoad(3,traffic,foot,{setPeerLimit(n){peerLimit=n}},6)
-  assert.equal(traffic.density,.5)
-  assert.equal(foot.density,.5)
+  assert.equal(traffic.density,.32)
+  assert.equal(foot.density,.32)
   assert.equal(peerLimit,0)
+})
+
+test('FrameBudget marks exhausted only on sustained GPU-bound floor saturation and qualityFallback downshifts and recovers once',()=>{
+  const gpuStuck=new FrameBudget(1,true)
+  // Realistic GPU-bound device: resolution scaling trims frame time (60 -> 36 ms)
+  // so FrameBudget reaches the true floor (step=5, level=3) and still misses 31 FPS for 10 s.
+  for(let i=0;i<1200;i++)gpuStuck.sample(.024+.044*gpuStuck.scale*gpuStuck.scale,true,.004)
+  assert.equal(gpuStuck.steps[0],5)
+  assert.equal(gpuStuck.steps[1],3)
+  assert.equal(gpuStuck.exhausted,true)
+
+  // Non-floor slow frames (pixel cut did not help -> restored to step=1) must NOT trigger floor exhaustion.
+  const nonFloor=new FrameBudget(1,true)
+  for(let i=0;i<600;i++)nonFloor.sample(.036,true,.004)
+  assert.equal(nonFloor.exhausted,false)
+
+  // Pure CPU-bound throttle (script > 60% of frame) must NOT mark GPU floor exhausted.
+  const cpuStuck=new FrameBudget(1,false)
+  for(let i=0;i<1200;i++)cpuStuck.sample(.08,true,.07)
+  assert.equal(cpuStuck.exhausted,false)
+
+  // Fallback drops quality 1 -> 0 once, resets FrameBudget, and recovers 0 -> 1 once sustained headroom returns.
+  let setCalls=0,resizeCalls=0
+  const sky={quality:1,set(){setCalls++}}
+  const fallback=createQualityFallback(true)
+  assert.equal(fallback(gpuStuck.exhausted,sky,gpuStuck,()=>{resizeCalls++}),true)
+  assert.equal(sky.quality,0)
+  assert.equal(setCalls,1)
+  assert.equal(resizeCalls,1)
+  assert.equal(gpuStuck.exhausted,false)
+  // Sustained >51 FPS on low earns recovery back to medium once.
+  for(let i=0;i<1000;i++)gpuStuck.sample(1/60,true,.004)
+  assert.equal(gpuStuck.headroom,true)
+  assert.equal(fallback(false,sky,gpuStuck,()=>{resizeCalls++}),true)
+  assert.equal(sky.quality,1)
+  assert.equal(setCalls,2)
+  // No second downshift after recovery (prevents oscillation / fighting user).
+  assert.equal(fallback(true,sky,gpuStuck,()=>{resizeCalls++}),false)
+  assert.equal(sky.quality,1)
 })
 
 test('closest.setLimit dynamically demotes full peers down to zero and restores cleanly',()=>{

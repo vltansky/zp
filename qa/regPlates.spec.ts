@@ -84,6 +84,7 @@ test('baked plates in third-party car textures are the repainted Zaporizhzhia on
   const imported=new Set(sources.flatMap(([,t])=>[...t.matchAll(/from '\.\.\/(assets\/[\w-]+\.glb)'/g)].map(m=>m[1])))
   imported.delete('assets/sam-pedestrian.glb')
   imported.delete('assets/people.glb')
+  imported.delete('assets/footballer.glb')
   imported.delete('assets/people-winter.glb')
   imported.delete('assets/fair-goods.glb')
   assert.ok(imported.size>=8)

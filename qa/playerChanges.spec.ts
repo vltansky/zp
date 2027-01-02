@@ -1,10 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {readdirSync,readFileSync} from 'node:fs'
 import {DatabaseSync} from 'node:sqlite'
 import worker,{Changes,quota} from '../relay/playerChanges.js'
 import {checkChange,checkReport,limits} from '../relay/playerChangeRules.js'
-import {describe as body,open} from '../relay/openPlayerChanges.mjs'
+import {receiptOf} from '../src/myChanges.ts'
+import {credited,describe as body,landed,open} from '../relay/openPlayerChanges.mjs'
 
 const base='a'.repeat(40),id='2af74f10-241b-4e78-ba5b-96e99eb6d6c2',entry='changes/2027-01-01-'+id
 const files=[{path:'src/places/bench.ts',content:'export const place={}\n'},{path:entry+'.md',content:'- Нова лавка.\n'}]
@@ -52,6 +53,13 @@ test('a house file may change, but not the files that start the game or reach th
 test('routes and stops may change as valid JSON, but no other data',()=>{
   const one=(path:string,content:string)=>checkChange({...change,files:[...files,{path,content}]})
   for(const name of ['tramLines','tramShelters','trolleyLines','trolleybusLines','busLines'])assert.ok(one(`data/${name}.json`,readFileSync(`data/${name}.json`,'utf8')).change,name)
+  // Places and translations get the same check, and a comment cannot hide code from it.
+  for(const path of ['src/places/bench.ts','src/places/scenery/bench.ts','src/en/bench.ts'])assert.match(one(path.replace('bench','bench2'),"fetch('/x')").error!,/only the maintainers/,path)
+  for(const code of ["/*\n// */ fetch('/x')","const a='\\\n// ';fetch('/x')",'const a=`\n// ${fetch(b)}\n`','window.\nopen(a)','// a\u2028fetch(b)'])assert.match(one('src/places/bench2.ts',code).error!,/only the maintainers/,code)
+  assert.ok(one('src/en/bench2.ts',"// A worker has its own location. Here\nexport const en={'а':'The starting location.'}\n").change)
+  const closed=['src/places','src/en'].flatMap(dir=>readdirSync(dir,{recursive:true}).map(f=>dir+'/'+f).filter(f=>f.endsWith('.ts')))
+    .filter(path=>/only the maintainers/.test(one(path,readFileSync(path,'utf8')).error??''))
+  assert.deepEqual(closed,['src/places/scenery/facadeVersion.ts'],'ordinary places and translations stay open to players')
   assert.ok(one('src/places/traffic/unwired.ts',readFileSync('src/places/traffic/unwired.ts','utf8')).change)
   assert.match(one('data/tramLines.json','{"lines":[').error!,/not valid JSON/)
   for(const path of ['data/city.json','data/trees.json','data/tram_lines.py','data/makeTram.mjs','data/x/tramLines.json'])assert.match(one(path,'{}').error!,/cannot be changed this way/,path)
@@ -133,6 +141,36 @@ test('only the collecting job on main reads the queue',async t=>{
   assert.deepEqual((await queue(good)).json.ids,[])
   assert.deepEqual((await queue(good,'/'+ids[0])).json.files,[],'the files are gone')
   assert.equal((await call('GET','/change',undefined,{Authorization:'Bearer '+key})).json.url,'https://github.com/vltansky/zp/pull/5')
+  // The player's game learns that the change is live, and only with the receipt.
+  const mine=(receipts:unknown,origin='https://www.vltansky.com')=>call('POST','/mine',{receipts},{Origin:origin}),receipt=await receiptOf(key)
+  assert.deepEqual((await queue(good)).json.opened,[{id:ids[0],pr:5}])
+  assert.deepEqual((await mine([receipt])).json.live,[])
+  assert.equal((await queue('','/'+ids[0],{live:true})).status,401)
+  assert.equal((await queue(good,'/'+ids[0],{live:true})).status,200)
+  const {live}=(await mine([receipt,'0'.repeat(64)])).json
+  assert.equal(live.length,1)
+  assert.equal(live[0].r,receipt)
+  assert.ok(Math.abs(Date.now()-live[0].at)<5000)
+  assert.deepEqual((await queue(good)).json.opened,[],'asked about no more')
+  assert.equal((await mine([receipt],'https://evil.example')).status,403)
+  for(const bad of [undefined,'x',[1],['x'],Array(21).fill(receipt)])assert.equal((await mine(bad)).status,400)
+  assert.equal((await send(receipt)).status,401,'a receipt sends nothing')
+})
+
+test('a change counts as live once merged or accepted by label, and after the site had time to publish',()=>{
+  const now=Date.parse('2027-01-02T12:00:00Z'),old='2027-01-02T11:00:00Z',label=[{name:'player-change-accepted'}]
+  assert.equal(landed({state:'closed',merged_at:old},now),true)
+  assert.equal(landed({state:'closed',merged_at:'2027-01-02T11:50:00Z'},now),false)
+  assert.equal(landed({state:'closed',merged_at:null,closed_at:old,labels:label},now),true)
+  assert.equal(landed({state:'closed',merged_at:null,closed_at:old,labels:[]},now),false)
+  assert.equal(landed({state:'open',merged_at:null,closed_at:null,labels:label},now),false)
+})
+
+test('the changelog names the player once and never makes a link of the nickname',()=>{
+  assert.equal(credited('- Нова лавка\n','Козак'),'- Нова лавка. Автор: Козак.\n')
+  for(const nick of ['','site.com','t.me/x'])assert.equal(credited('- Нова лавка.\n',nick),'- Нова лавка.\n',nick)
+  const once=credited('- Нова лавка.\n','Козак')
+  assert.equal(credited(once,'Козак'),once)
 })
 
 test('the job opens one draft from main and repeats the check',async()=>{
@@ -141,6 +179,7 @@ test('the job opens one draft from main and repeats the check',async()=>{
   const github=async(method:string,path:string,data?:any)=>{
     calls.push([method,path,data])
     if(path.startsWith('/pulls?'))return made
+    if(path.startsWith('/issues?'))return [{number:40,body:'no marker '+id},{number:41,body:`<!-- zp-request:${id} -->`}]
     if(path.startsWith('/compare/'))return {status}
     if(path.startsWith('/git/commits/'))return {tree:{sha:'old'}}
     return {sha:'new',number:7}
@@ -150,7 +189,9 @@ test('the job opens one draft from main and repeats the check',async()=>{
   const sent=calls.find(c=>c[0]==='POST'&&c[1]==='/pulls')![2]
   assert.equal(sent.draft,true)
   assert.equal(sent.head,'player/0123456789ab')
+  assert.deepEqual(calls.filter(c=>c[1]==='/git/blobs').map(c=>c[2].content),[files[0].content,'- Нова лавка. Автор: Козак.\n'])
   assert.match(sent.body,new RegExp('zp-request: '+id+'\nPlayer: `Козак`'))
+  assert.match(sent.body,/^Refs #41$/m)
   assert.deepEqual(calls.find(c=>c[1]==='/git/commits'&&c[0]==='POST')![2].parents,[base])
   const writes=()=>calls.filter(c=>c[0]!=='GET').length
   calls.length=0;status='diverged'

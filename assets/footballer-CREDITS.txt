@@ -1,0 +1,12 @@
+The footballer of Slavutych Arena is put together by data/footballer.mjs.
+
+Body, skin, hair, eyebrows, eyes, T-shirt, jeans and shoes: MakeHuman and its
+system assets, (C) 2020 Data Collection AB, Joel Palmius, Jonas Hauquier,
+released as CC0 1.0. http://www.makehumancommunity.org
+Changes: an athletic shape, curled fingers, a jersey and shorts cut from the
+T-shirt and the jeans, plain boots, kit colours, three levels of detail.
+
+Moves: Gameplay Football by Bastiaan Konings Schuiling, in the public domain
+(Unlicense), from third_party/gfootball_engine of
+https://github.com/google-research/football
+Changes: fitted to another skeleton, gaits softened, raised and clapping arms.

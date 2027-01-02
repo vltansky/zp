@@ -98,6 +98,10 @@ export function engineSound(audio:AudioContext,world?:World){
   const pads=loop(2650,86),rubber=loop(920,32)
   const squeal=loop(1400,9),brake=loop(720,1.8)
   const rolling=loop(360,.75),spray=loop(3150,.9),wind=loop(830,.52)
+  // Reuse the tyre hiss and its noise buffer. Allocate the pan and blade
+  // filter only on first contact, never per splash or per stroke.
+  let pan:StereoPannerNode|undefined,blade:ReturnType<typeof loop>|undefined
+  let direction=0
   // Reuse a filtered noise stream per impact type. Audio-clock envelopes
   // keep the attack sharp even at low frame rates.
   const strikes={suspension:loop(145,1.15),dash:loop(460,2.2),stone:loop(1800,1.6),
@@ -200,7 +204,34 @@ export function engineSound(audio:AudioContext,world?:World){
       lastJoints=input.joints
       rolling.g.gain.setTargetAtTime(m.roll,t,.055)
       rolling.f.frequency.setTargetAtTime(m.rollBand,t,.06)
-      spray.g.gain.setTargetAtTime(m.spray,t,.07)
+      const rain=active&&input.drive?input.pose?.roadContact?.rain:undefined
+      const speed=Math.min(1,Math.abs(input.speed)/17)
+      const left=(rain?.left??0)*speed,right=(rain?.right??0)*speed
+      const splash=Math.max(left,right)
+      if(splash&&!pan){
+        pan=audio.createStereoPanner()
+        spray.g.disconnect(out)
+        spray.g.connect(pan).connect(out)
+      }
+      pan?.pan.setTargetAtTime(.83*(right-left),t,.025)
+      spray.g.gain.setTargetAtTime(m.spray+.078*splash,t,splash?.012:.07)
+      if(pan)spray.f.frequency.setTargetAtTime(3150-1850*splash,t,.025)
+      const sweep=input.outside?0:rain?.sweep??0
+      if(sweep||direction){
+        blade??=loop(570,1.6)
+        const sign=Math.sign(sweep),rate=Math.abs(sweep)
+        const level=blade.g.gain
+        level.cancelScheduledValues(t)
+        const reversal=direction&&sign!==direction&&rain&&!input.outside
+        if(reversal){
+          level.setTargetAtTime(.063,t,.002)
+        }
+        blade.f.frequency.setTargetAtTime((sweep<0?410:570)+rate*220+230*(1-damp.value),t,.03)
+        level.setTargetAtTime(.036*rate,reversal?t+.009:t,.014)
+        // Silence even if the tab stops producing frames mid-stroke.
+        level.setTargetAtTime(0,t+.12,.035)
+        direction=sign
+      }
       wind.g.gain.setTargetAtTime(m.wind,t,.12)
       wind.f.frequency.setTargetAtTime(m.windBand,t,.16)
       dash.frequency.setTargetAtTime(280+m.air*.28,t,.12)

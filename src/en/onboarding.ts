@@ -40,7 +40,6 @@ export default {
   'Дім':'Home',
   'Без зупинки':'No stop',
   'Від дому':'From home',
-  'Скинути':'Reset',
   'WASD або стрілки':'WASD or arrows',
   'Лелекою':'As a stork',
 } as Readonly<Record<string,string>>

@@ -17,7 +17,7 @@ const script=await bundle(`
   const car=new T.Group(),wheel=new T.Group()
   wheel.name='WheelFrontLeft'
   car.add(wheel)
-  window.session=multiplayer({player,pebble,release(){},toast(){}},crowd,new T.Scene(),cam,[car],null,[],()=>false)
+  window.session=multiplayer({player,pebble,atlas:{},release(){},toast(){}},crowd,new T.Scene(),cam,[car],null,[],()=>false)
   let now=0;window.tick=()=>session?.frame(.5,now+=300,true)
   window.throwStone=()=>{
     player.drive=false

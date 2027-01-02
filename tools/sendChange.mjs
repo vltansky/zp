@@ -6,8 +6,9 @@ import {checkChange,isPhoto} from '../relay/playerChangeRules.js'
 // Sends a player's finished change to the game, without a GitHub account. ChatGPT runs it from the repository root:
 //   node tools/sendChange.mjs --code <code> --title "One line" --about about.txt
 //   node tools/sendChange.mjs --code <code> --status
+//   --base <commit>   where the code came from a ZIP and git knows only a local commit (docs/contribute-with-ai.md)
 //   node tools/sendChange.mjs --code <code> --step researched --note "Found two photos"   tells us how it goes
-const {values}=parseArgs({options:{code:{type:'string'},title:{type:'string'},about:{type:'string'},status:{type:'boolean'},step:{type:'string'},note:{type:'string'},to:{type:'string'}}})
+const {values}=parseArgs({options:{code:{type:'string'},title:{type:'string'},about:{type:'string'},status:{type:'boolean'},step:{type:'string'},note:{type:'string'},base:{type:'string'},to:{type:'string'}}})
 const url=(values.to??'https://zp-player-changes.vl-tansky.workers.dev')+(values.step?'/progress':'/change')
 const stop=message=>{console.error(message);process.exit(1)}
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:1e8})
@@ -25,10 +26,13 @@ async function post(body){
   }
 }
 
+// Said where the agent looks next, so that it does not forget the last report.
+const reflect='Before you finish, look back: what went wrong or slowly, and what one thing in our guide, tools or rules should change first? Send it with --step feedback --note "..." (English, up to 400 characters, nothing about the player).'
 // A report is a courtesy: whatever happens to it, the work goes on.
 if(values.step){
   const answer=await post(JSON.stringify({step:values.step,note:values.note})).catch(()=>({}))
   console.log(answer.ok?'Recorded.':'Not recorded'+(answer.error?': '+answer.error:'')+'. Carry on with the change.')
+  if(values.step==='stuck')console.log('If you stop here: '+reflect)
   process.exit(0)
 }
 let body
@@ -39,7 +43,7 @@ if(!values.status){
   const changed=git('diff','--name-only','--no-renames','-z',base).split('\0'),added=git('ls-files','--others','--exclude-standard','-z').split('\0')
   const files=[...new Set([...changed,...added])].filter(path=>path&&path!==values.about)
     .map(path=>({path,content:existsSync(path)?readFileSync(path,isPhoto(path)?'base64':'utf8'):''}))
-  const {change,error}=checkChange({title:values.title,about:readFileSync(values.about,'utf8'),base,files})
+  const {change,error}=checkChange({title:values.title,about:readFileSync(values.about,'utf8'),base:values.base??base,files})
   if(error)stop('Not sent. '+error)
   console.log('Sending:\n'+change.files.map(f=>'  '+f.path).join('\n'))
   body=JSON.stringify(change)
@@ -47,3 +51,4 @@ if(!values.status){
 const answer=await post(body).catch(error=>stop('Not sent. Could not reach the game: '+error.message))
 if(!answer.ok)stop('Not sent. '+(answer.error??'Try again later.'))
 console.log(answer.message??JSON.stringify(answer))
+if(!values.status)console.log(reflect)

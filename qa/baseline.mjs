@@ -98,24 +98,30 @@ if(ci){
     const outDir=join(root,'dist/qa/baseline',`ci-${run.databaseId}`)
     await rm(outDir,{recursive:true,force:true})
     await mkdir(outDir,{recursive:true})
-    for(const side of ['base','head']){
-      const sideDir=join(outDir,side)
-      await mkdir(sideDir,{recursive:true})
-      execFileSync('gh',['run','download',String(run.databaseId),'-n',`baseline-${side}`,'-D',sideDir],{cwd:root,stdio:'inherit'})
-    }
-    const readSummary=async side=>{
-      const p=join(outDir,side,'summary.json')
-      return existsSync(p)?JSON.parse(await readFile(p,'utf8')):{results:[]}
-    }
-    const findResult=(sum,n)=>Array.isArray(sum.results)?sum.results.find(r=>r.name===n):undefined
-    const [baseSum,headSum]=await Promise.all([readSummary('base'),readSummary('head')])
     let exitCode=0
     for(const n of names){
+      const sideDirs={}
+      for(const side of ['base','head']){
+        const sideDir=join(outDir,side,n)
+        await mkdir(sideDir,{recursive:true})
+        sideDirs[side]=sideDir
+        const dl=spawnSync('gh',['run','download',String(run.databaseId),'-n',`baseline-${side}-${n}`,'-D',sideDir],{cwd:root,stdio:'pipe',encoding:'utf8'})
+        if(dl.status!==0){
+          // Backward compatibility with older runs that uploaded one artifact per side.
+          spawnSync('gh',['run','download',String(run.databaseId),'-n',`baseline-${side}`,'-D',sideDir],{cwd:root,stdio:'pipe',encoding:'utf8'})
+        }
+      }
+      const readSummary=async dir=>{
+        const p=join(dir,'summary.json')
+        return existsSync(p)?JSON.parse(await readFile(p,'utf8')):{results:[]}
+      }
+      const findResult=(sum,name)=>Array.isArray(sum.results)?sum.results.find(r=>r.name===name):undefined
+      const [baseSum,headSum]=await Promise.all([readSummary(sideDirs.base),readSummary(sideDirs.head)])
       const baseRes=findResult(baseSum,n)
       const headRes=findResult(headSum,n)
       const baseOk=baseRes?.status==='pass'
       const headOk=headRes?.status==='pass'
-      const baseLogPath=join(outDir,'base',`${n}.log`),headLogPath=join(outDir,'head',`${n}.log`)
+      const baseLogPath=join(sideDirs.base,`${n}.log`),headLogPath=join(sideDirs.head,`${n}.log`)
       const baseLog=existsSync(baseLogPath)?await readFile(baseLogPath,'utf8'):''
       const headLog=existsSync(headLogPath)?await readFile(headLogPath,'utf8'):''
       console.log(`\n=== ${n} ===`)
@@ -125,7 +131,7 @@ if(ci){
         const a=signature(baseLog,'/home/runner/work/zp/zp'),b=signature(headLog,'/home/runner/work/zp/zp')
         if(a&&a===b)console.log(`Same failure on ${baseSha.slice(0,9)} and HEAD (pre-existing on ${ref}).`)
         else{
-          console.error('Inconclusive: both failed with different errors; inspect the downloaded logs.')
+          console.error('Inconclusive: both failed with different errors (or timed out); inspect the downloaded logs.')
           exitCode=Math.max(exitCode,2)
         }
       }else if(baseOk&&!headOk){

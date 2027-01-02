@@ -45,6 +45,7 @@
 | Флаги, направление ветра | `src/flagCloth.ts`, `src/breeze.ts` |
 | Зима, снег, новогодние украшения | `src/season.ts`, `src/snowCover.ts`, `src/newYear/plan.ts` |
 | Ярмарка на День города, `?fair` | `src/cityDay/plan.ts`, `src/cityDay/index.ts`, `src/cityDay/play.ts`, `src/cityDay/hint.ts`, `src/cityDay/people.ts` |
+| События на весь город: чекпойнты, состязание в дрифте у «Радуги», приглашения | `src/cityEvents.ts`, `src/rally/rally.ts`, `src/rally/plan.ts`, `src/rally/invite.ts`, `relay/rally.js`, `relay/rallyKinds.js` |
 | Подсказка о новой версии во время игры | `src/newRelease.ts`, `src/districtPacks.ts` |
 | Предел самостоятельных перезагрузок вкладки и защита от цикла загрузок | `src/autoReload.ts`, `index.html`, `qa/entryRetry.spec.ts` |
 | Английский текст и выбор языка | `src/i18n.ts`, `src/en.ts`, `src/en/`, `src/enStart.ts`, `speak()` в `src/previewClient.js` |
@@ -87,11 +88,13 @@
 | `cityPayload.mjs` | Упаковка карты |
 | `districtPayload.mjs`, `districtBuildings.mjs`, `districtGeometry.mjs` | Карта по районам: что грузить сразу, а что рядом с игроком |
 | `indexedPayload.mjs` | Повторы в JSON хранятся один раз |
+| `ownership.mjs` | Автор, лицензия и адрес кода в начале каждого собранного скрипта |
 | `payloadCache.mjs` | Готовая упакованная карта между сборками, пока не изменились данные и код мира |
 | `homeSurvey.mjs` | Контуры крыш, которых нет в OSM, и оценочные заборы |
 | `openingCity.mjs` | Срез карты для стартовой улицы |
 | `aerialPreview.mjs` | Вид сверху на время загрузки |
-| `mobileModels.mjs` | Облегчённые модели для телефона |
+| `mobileModels.mjs` | Сжатие моделей при сборке и облегчённые варианты для телефона |
+| `dracoModels.mjs` | Упаковка геометрии моделей в Draco при сборке |
 | `inlineWorker.mjs` | Workers внутри автономного файла |
 | `assetCache.mjs` | Список файлов для кеша браузера |
 | `retainRelease.mjs` | Файлы прошлых выпусков остаются на сайте, чтобы открытая игра догружалась |
@@ -99,6 +102,7 @@
 | `browserTarget.mjs` | Самые старые поддерживаемые браузеры |
 | `changelog.mjs` | `pnpm change` и страница журнала |
 | `accountPage.mjs` | Публичная страница удаления аккаунта, имя разработчика и контакт |
+| `appLoginPage.mjs` | Страница входа из приложения для Windows и Mac, вторая половина — `desktop/login.mjs` |
 
 ## Данные
 
@@ -136,8 +140,8 @@
 | `relay/` | Сервер сетевой игры на Cloudflare |
 | `skills/` | Навыки агентов |
 | `store/` | Тексты и картинки для Google Play и App Store, [publishing.md](publishing.md) |
-| `tools/` | Индекс архивных фотографий, `tools/sendChange.mjs` — отправка изменения игрока из ChatGPT |
-| `.github/` | Журнал изменений, запрос сборки сайта, запросы игроков |
+| `tools/` | [Замеры восстановления Космоса и Бабурки](../tools/place-trials/README.md), индекс архивных фотографий, `tools/sendChange.mjs` — отправка изменения игрока из ChatGPT |
+| `.github/` | Журнал изменений, запрос сборки сайта, запросы игроков, [занятые issue](../skills/zp-github-issues/SKILL.md#2-claim) |
 | `.vs/` | Как запустить игру и проверить её руками |
 
 `dist/`, `references/` и `.wix/` в репозиторий не входят.

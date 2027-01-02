@@ -69,7 +69,7 @@ test('failed decisions stay private and local profanity never reaches Luna',asyn
   {type:'predicate',name:'sexual_solicitation',probability:sexual},
   {type:'predicate',name:'ethnic_harassment',probability:ethnic},]}))
   chat(1,'fuck Russia')
-  chat(2,'hello')
+  chat(2,'hello from the bridge')
   await tick()
   assert.equal(fetch.mock.callCount(),1)
   assert.deepEqual(received,[{type:'reject',id:1,reason:'moderation'},{type:'reject',id:2}])
@@ -77,7 +77,7 @@ test('failed decisions stay private and local profanity never reaches Luna',asyn
 test('disconnect while deciding cancels delivery',async t=>{
   const {chat,room,socket,received}=setup()
   t.mock.method(globalThis,'fetch',async()=>answer())
-  chat(1,'hello')
+  chat(1,'hello from the bridge')
   room.peers.delete(socket)
   await tick()
   assert.deepEqual(received,[])
@@ -104,7 +104,7 @@ test('nickname churn is bounded and failed requests cannot publish',async t=>{
   const {pose,peer,chat,received}=setup()
   const fetch=t.mock.method(globalThis,'fetch',async()=>{throw new Error('offline')})
   for(let seq=1;seq<=6;seq++)pose(seq,'Sun'+seq)
-  chat(1,'hello')
+  chat(1,'hello from the bridge')
   await tick()
   assert.equal(fetch.mock.callCount(),4)
   assert.equal(peer.pose.nick,undefined)
@@ -150,7 +150,7 @@ test('ethnic intimidation gets a separate question and a moderation rejection',a
 test('403 diagnostics are bounded, anonymous and never a moderation verdict',async t=>{
   const {chat,received,points}=setup()
   const fetch=t.mock.method(globalThis,'fetch',async()=>Response.json({error:{code:'unsupported_country_region_territory',message:'private'}},{status:403}))
-  await chat(1,'hello')
+  await chat(1,'hello from the bridge')
   fetch.mock.mockImplementation(async()=>Response.json({error:{code:'private'}},{status:403}))
   await chat(2,'world')
   assert.deepEqual(received,[{type:'reject',id:1},{type:'reject',id:2}])
@@ -186,14 +186,14 @@ test('disguised nicknames stay private and an approved rename recovers',async t=
   assert.equal(peer.pose.nick,'Хортиця')
 })
 
-test('casual exclamations reach Luna, direct insults and sex requests stay private',async t=>{
+test('contextual exclamations reach Luna, direct insults and sex requests stay private',async t=>{
   const fetch=t.mock.method(globalThis,'fetch',async()=>answer())
   for(const text of casual){
     const {chat,received}=setup()
     await chat(1,text)
     assert.equal((received[0] as {type:string}).type,'chat',text)
   }
-  assert.equal(fetch.mock.callCount(),casual.length-1)
+  assert.equal(fetch.mock.callCount(),casual.length-3)
   fetch.mock.mockImplementation(async()=>answer(.54,0,0,.98))
   const {chat,received,points}=setup()
   await chat(1,solicitation[0])
@@ -217,4 +217,61 @@ test('a regional denial stops nickname retries, keeps quick chat safe and counts
   assert.deepEqual(received[1],{type:'reject',id:2})
   assert.deepEqual((points[0] as {blobs:string[]}).blobs.slice(0,5),['nick','http_403','region','WAW','FRA'])
   assert.doesNotMatch(JSON.stringify(points),/abcdef|Sun|Привіт/)
+})
+
+test('a refused nickname stays private without resubmitting the same name every ten seconds',async t=>{
+  const {pose,peer,points}=setup()
+  const fetch=t.mock.method(globalThis,'fetch',async()=>{
+    const body=await answer().json()
+    body.answers[0]={type:'refusal',name:'sexual_solicitation'}
+    return Response.json(body)
+  })
+  pose(1,'Sun')
+  await tick()
+  assert.equal(peer.reviewed.until,Infinity)
+  assert.equal(peer.pose.nick,undefined)
+  assert.deepEqual((points[0] as {blobs:string[]}).blobs.slice(0,3),['nick','refusal','sexual_solicitation'])
+  fetch.mock.mockImplementation(async()=>answer())
+  pose(2,'Moon')
+  await tick()
+  pose(3,'Moon')
+  assert.equal(peer.pose.nick,'Moon')
+})
+
+test('an incomplete answer never hides a confirmed policy violation',async t=>{
+  const {chat,received}=setup()
+  t.mock.method(globalThis,'fetch',async()=>{
+    const body=await answer(0,1).json()
+    body.answers[0]={type:'refusal',name:'sexual_solicitation'}
+    return Response.json(body)
+  })
+  await chat(1,'I hate Ukraine')
+  assert.deepEqual(received,[{type:'reject',id:1,reason:'moderation'}])
+})
+
+if(process.env.ZP_LUNA_LIVE==='1')test('live nickname review distinguishes names and solicitation',async()=>{
+  const {approvedNick}=await import('../relay/luna.js')
+  for(const nick of ['Вася','ТСК','123','A','Глеб','Запоріжжя','send me nudes','ищу секс','скинь нюдсы']){
+    const point=Promise.withResolvers<string>()
+    const env={ZP_LUNA_API_KEY:process.env.OPENAI_API_KEY,ZP_EVENTS:{writeDataPoint:({blobs}:{blobs:string[]})=>point.resolve(blobs[1])}}
+    approvedNick(env,{},nick,Date.now(),()=>true)
+    assert.equal(await point.promise,nick.includes(' ')?'sexual_solicitation':'allow',nick)
+  }
+})
+
+test('only unambiguous whole insults and solicitations are blocked locally',async t=>{
+  const fetch=t.mock.method(globalThis,'fetch',async()=>answer())
+  for(const text of ['ты сука','ТИ СУКА!','send me nudes','скинь нюдсы','надішли нюдси']){
+    const {chat,received}=setup()
+    await chat(1,text)
+    assert.deepEqual(received,[{type:'reject',id:1,reason:'moderation'}],text)
+  }
+  assert.equal(fetch.mock.callCount(),0)
+  const examples=['не присылай мне нюдсы','do not send me nudes','ты сука?','сука, как красиво','привет как дела','не пиши «ти сука»','Thanks for the ride']
+  for(const text of examples){
+    const {chat,received}=setup()
+    await chat(1,text)
+    assert.equal((received[0] as {type:string}).type,'chat',text)
+  }
+  assert.equal(fetch.mock.callCount(),examples.length)
 })

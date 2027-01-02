@@ -4,6 +4,8 @@ import {readScore,type Score} from './playerScore.ts'
 import {nickname} from './playerProfile.ts'
 import {readFireworks,type Fireworks} from './newYear/showPlan.ts'
 import {readRequest,type RallyRequest} from './rally/plan.ts'
+import {readAsk,type Ask} from './fiveaside/ask.ts'
+import {meetupTypes,readMeetup,type MeetupRequest} from './meetupWire.ts'
 
 // Bump when coordinates, seat indices or garage ordering change between builds.
 // Also bump when the NPC row layout in npcSync.ts or the relay batch format changes.
@@ -76,7 +78,7 @@ export const carColumns=13,personColumns=16,npcBytes=16384
 const rows=(list:unknown,max:number,width:number)=>Array.isArray(list)&&list.length<=max&&
   list.every(r=>Array.isArray(r)&&r.length===width&&r.every(v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=2**32))
 const size=(raw:string)=>new TextEncoder().encode(raw).length
-export function decode(raw:string):Pose|Chat|Npc|Strike|Fireworks|Report|Badge|Moderate|Tally|RallyRequest|{type:'fireworks-request'}|null{
+export function decode(raw:string):Pose|Chat|Npc|Strike|Fireworks|Report|Badge|Moderate|Tally|RallyRequest|MeetupRequest|Ask|{type:'fireworks-request'}|null{
   if(typeof raw!=='string'||raw.length>npcBytes)return null
   let data
   try{data=JSON.parse(raw)}catch{return null}
@@ -92,6 +94,8 @@ export function decode(raw:string):Pose|Chat|Npc|Strike|Fireworks|Report|Badge|M
   if(raw.length>2048||size(raw)>2048)return null
   if(type==='fireworks-request')return {type}
   if(type==='rally-request')return readRequest(data)??null
+  if(type==='football-request'||type==='football-input')return readAsk(data)??null
+  if(meetupTypes.includes(type))return readMeetup(data)
   if(type==='fireworks')return readFireworks(data)??null
   if(type==='report'){
     if(!guest(data.name))return null

@@ -103,7 +103,7 @@ test('the full-width bus path clears mapped buildings on every bus relation',()=
   // Rounded bends split one way into several lanes. Check coverage separately so
   // extra segments cannot mask a road disappearing from the live network.
   assert.equal(covered.size,339)
-  assert.equal(lanes,2876)
+  assert.equal(lanes,2891)
   assert.deepEqual([...conflicts],[])
 })
 
@@ -232,7 +232,7 @@ test('every trolleybus departure carries a passenger to its next mapped stop',()
   const operator=fleet.trolleys
   const routes=read('trolleyLines') as {id:number;ref:string;stops:number[]}[]
   const expected=new Set(routes.flatMap(r=>r.stops.slice(0,-1).map(id=>r.id+'/'+id)))
-  assert.deepEqual(routes.map(r=>r.ref),['2','2','3','3','8','8','9','9','14','14','25','25'])
+  assert.deepEqual(routes.map(r=>r.ref),['2','2','3','3','8','8','9','9','13','13','14','14','25','25'])
   for(const stop of operator.starts)for(const seed of stop.lines.keys()){
     const {p,car,service}=parked(stop,seed,operator)
     const {line}=service,label=line.id+'/'+stop.id

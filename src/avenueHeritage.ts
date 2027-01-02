@@ -52,8 +52,14 @@ export const avenueHeritage=new Map<number,Elevation>([
 // Rekordna 26-А and 26-Г are works and offices on the 2016 panoramas, no balconies.
 // Match both the 2016 use and the current tag. An explicit housing tag
 // supersedes the survey. See docs/places/industrial-balconies.md.
-export const factoryWings=new Map([
-  ['yes',new Set([354831757,379448271,379448272,91234924,91234927,155135030,409585731])],
+// Civic uses confirmed for whole outlines in August 2016, docs/places/civic-facades.md.
+const civicWings=[
+  49037905,119031369,167623488,300567275,300571827,428167450,429945644, // police
+  154736090,273089594, // fire stations
+  154998941,172933636,195056850 // tax office, registry and court
+]
+export const nonResidentialWings=new Map([
+  ['yes',new Set([354831757,379448271,379448272,91234924,91234927,155135030,409585731,...civicWings])],
   ['hangar',new Set([154736088,163211836,375386793,385094733,385094746,385094767,385094862,385094929])],
   ['manufacture',new Set([440123018])]
 ])

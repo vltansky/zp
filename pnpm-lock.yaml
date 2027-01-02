@@ -14,6 +14,9 @@ importers:
       fflate:
         specifier: 0.8.4
         version: 0.8.4
+      ipaddr.js:
+        specifier: 2.5.0
+        version: 2.5.0
       three:
         specifier: 0.187.0
         version: 0.187.0
@@ -27,6 +30,9 @@ importers:
       '@types/three':
         specifier: 0.187.0
         version: 0.187.0
+      draco3dgltf:
+        specifier: 1.5.7
+        version: 1.5.7
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
@@ -884,6 +890,9 @@ packages:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
     engines: {node: '>=8'}
 
+  draco3dgltf@1.5.7:
+    resolution: {integrity: sha512-LeqcpmoHIyYUi0z70/H3tMkGj8QhqVxq6FJGPjlzR24BNkQ6jyMheMvFKJBI0dzGZrEOUyQEmZ8axM1xRrbRiw==}
+
   esbuild@0.28.2:
     resolution: {integrity: sha512-HKVLS8dvII+xoKW9kmqxbRKrnWEXfJJr/FZhhJmiqIB0e053QNYFqOBouTMO/k5sID4MvCiUCvv8b9M4h32wIA==}
     engines: {node: '>=18'}
@@ -924,6 +933,10 @@ packages:
   graphql@17.1.0:
     resolution: {integrity: sha512-JKCOa7rSQNrket/JFhuua86hljUO+IIpyUHfKxlKD6FEfbrLX8jc1FDrA0KPKI+s8OspBCF/5npYccAICHXPpQ==}
     engines: {node: ^22.0.0 || ^24.0.0 || >=26.0.0}
+
+  ipaddr.js@2.5.0:
+    resolution: {integrity: sha512-aq+t5NAc+cS6rZQQVWC2x98CPqGtKKTMDd4Gaodv0wShnItdKg/51djkGJ1hqH+Oy0ivDftCbSLCQob8zso01w==}
+    engines: {node: '>= 10'}
 
   jiti@2.7.0:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
@@ -1745,6 +1758,8 @@ snapshots:
 
   detect-libc@2.1.2: {}
 
+  draco3dgltf@1.5.7: {}
+
   esbuild@0.28.2:
     optionalDependencies:
       '@esbuild/aix-ppc64': 0.28.2
@@ -1807,6 +1822,8 @@ snapshots:
 
   graphql@17.1.0:
     optional: true
+
+  ipaddr.js@2.5.0: {}
 
   jiti@2.7.0: {}
 

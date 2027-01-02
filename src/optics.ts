@@ -20,22 +20,19 @@ import {neighborhoodResolve,temporalMode,pixelResolve,accumulate,fullscreenVerte
 import {eyeAdaptation,eyeOpen,eyeSampler as eyeCode,exposeEye} from './eyeAdaptation.ts'
 import {ATMOSPHERE_LUT_MAX} from './atmosphereLut.ts'
 import {cloudLight} from './skyLighting.ts'
+import {installSkyDome,skyDomeUniforms} from './skyDome.ts'
 import * as T from 'three'
 import {bodyPrimer} from './primeBody.ts'
 const displayLook=`
   #include <tonemapping_fragment>
-  // AgX handles the film shoulder. Keep the final summer grade in
-  // display-linear light, after temporal accumulation and the shutter.
+  // AgX and the shadow/highlight split run in CustomToneMapping (filmCurve.ts).
+  // Keep only subtle daylight contrast and cloud-neutral balance here.
   float tone=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));
   float daylight=1.-night;
-  vec3 graded=mix(vec3(tone),gl_FragColor.rgb,1.-.18*smoothstep(.4,1.,tone));
-  // By day only lit surfaces lean warm; shade and blacks stay neutral.
-  graded*=mix(mix(vec3(.965,1.,1.05),vec3(.995,1.,1.02),daylight),
-    mix(vec3(1.03,1.,.955),vec3(1.02,1.,.955),daylight),smoothstep(.04,.5,tone))*
-    // A cloud layer lights walls with grey, not with a warm sun.
-    mix(vec3(1.),vec3(.97,1.,1.05),cloudLight*smoothstep(.04,.5,tone));
-  graded=mix(graded,graded*graded*(3.-2.*graded),.12*daylight);
-  gl_FragColor.rgb=graded*mix(.996,1.1,daylight)+mix(vec3(.0021,.0025,.0032),vec3(.0015),daylight);
+  vec3 graded=mix(vec3(tone),gl_FragColor.rgb,1.-.12*smoothstep(.45,1.,tone));
+  graded*=mix(vec3(1.),vec3(.97,1.,1.05),cloudLight*smoothstep(.04,.5,tone));
+  graded=mix(graded,graded*graded*(3.-2.*graded),.20*daylight);
+  gl_FragColor.rgb=graded*mix(1.01,1.11,daylight);
   #include <colorspace_fragment>
   // Triangular IGN dither (±0.5/255 in display-sRGB) breaks 8-bit sky and fog banding.
   float ditherU=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*2.-1.;
@@ -133,6 +130,7 @@ const contactShade=`
 // stair treads grounded without darkening the far side of a street.
 export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.Scene,road:ReturnType<typeof windowProbes>['road'],trial=false,qa=false){
   screenDither()
+  installSkyDome(renderer)
   const supported=renderer.extensions.has('EXT_color_buffer_float')
   // Keep subpixel wires visible on desktop while staying under Apple Silicon's
   // 32 B/px TBDR tile cap (2x RGBA16F + 2x depth = 24 B/px). Phones skip MSAA.
@@ -316,11 +314,11 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))continue;
         vec3 ray=linearPoint(uv)-p;
         float l=length(ray);
-        float block=max(0.,dot(ray,nor)/max(.001,l)-.135)*(1.-smoothstep(.04,.88,l));
+        float block=max(0.,dot(ray,nor)/max(.001,l)-.12)*(1.-smoothstep(.04,1.35,l));
         ao+=block;
         if(block>most){most=block;nearest=uv;}
       }
-      float closed=min(.48,ao*(.115*14./steps))*fall;
+      float closed=min(.62,ao*(.148*14./steps))*fall;
       float open=1.-closed;
       if(cloudShade>0.)open*=1.-cloudCover(p,nor)*fall;
       if(closed<=0.)return vec4(0.,0.,0.,open);
@@ -397,8 +395,8 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     ${mirroredWater}
     ${reprojection}
     ${accumulate}
-    ${device.mobile?handheldResolve:pixelResolve+contactShade}
-    ${device.mobile?squareTaps:''}
+    ${handheldResolve}
+    ${device.mobile?squareTaps:pixelResolve+contactShade}
     // Beams march with four offsets in a 2x2 square; average exactly those.
     float shafts(){
       vec2 grid=vec2(textureSize(shaftMap,0)),at=st*grid,f=at-floor(at);
@@ -410,7 +408,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     vec3 bloom(){
       // The halo adds light, so the day factor is lower than the glow alone
       // would need. An evenly bright wall keeps the calibrated April level.
-      return texture2D(bloomMap,st).rgb*mix(.0256,.076,night);
+      return texture2D(bloomMap,st).rgb*mix(.034,.098,night);
     }
     // Sample the precomputed 256x64 directional atmosphere LUT (azimuth relative
     // to sun x elevation). Replaces per-pixel Rayleigh/Mie/horizon math with 1 tap.
@@ -433,27 +431,6 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       float scatter=1.-exp(-opticalDepth*opticalDepth);
       vec3 tint=sampleAtmosphere(ray).rgb*${ATMOSPHERE_LUT_MAX.toFixed(1)};
       return max(vec3(0.),color+(tint-horizon)*(.55*scatter));
-    }
-    // Summer haze: the open sky pales into the LUT's directional horizon band,
-    // with richer amber/rose sunset gradients toward the sun and cool slate away.
-    vec3 skyHaze(vec3 color,vec3 p){
-      vec3 ray=normalize(mat3(eyeWorld)*normalize(p));
-      vec4 atm=sampleAtmosphere(ray);
-      // The panorama is bleached on the sun's side. Deepen the air and leave the
-      // clouds, so they stand out white against blue as in the 2016 pictures.
-      float air=smoothstep(.38,.6,(color.b-color.r)/max(color.b,.001));
-      float bleached=smoothstep(.1,.42,dot(color,vec3(.2126,.7152,.0722)));
-      color*=mix(vec3(1.),vec3(.52,.63,.78),air*bleached*disc*(1.-night)*(1.-glow));
-      vec3 hazed=mix(color,atm.rgb*${ATMOSPHERE_LUT_MAX.toFixed(1)},atm.a);
-      // The sun itself: a hot disc with a wide warm corona. Blue sky shows
-      // it fully; the white cloud texture only lets the corona through.
-      float c=dot(ray,normalize(sunDir));
-      float blue=smoothstep(.1,.32,(color.b-color.r)/max(color.b,.001));
-      float rise=smoothstep(-.02,.015,sunDir.y)*disc;
-      float core=smoothstep(.99955,.99972,c)*mix(.2,1.,blue);
-      float corona=pow(max(c,0.),500.)*2.4+pow(max(c,0.),60.)*.45+pow(max(c,0.),10.)*mix(.05,.1,glow);
-      vec3 light=sunTint*mix(vec3(1.),vec3(1.,.9,.75),glow);
-      return hazed+light*rise*(core*22.+corona*mix(.55,1.,blue));
     }
     ${device.mobile?'':puddleMotion}
     ${finite}
@@ -478,6 +455,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       vec3 lo=pixel.rgb,hi=pixel.rgb;
       ${device.mobile?'vec3 color=useSmooth?smoothCorners(pixel.rgb):pixel.rgb;':`
       pixel.rgb=resolvePixel(pixel.rgb,lo,hi);
+      if(useSmooth)pixel.rgb=smoothCorners(pixel.rgb);
       vec3 color=contactLight(pixel,filteredShade(p,normal));`}
       if(pixel.a>1.94)color=waterMirror(p,color);
       if(rain&&streetReady>.5&&pixel.a<.99&&-p.z<75.){
@@ -511,9 +489,9 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         // The probe still sees the clear panorama. Clouds have no blue to mirror.
         street=mix(street,vec3(dot(street,vec3(.2126,.7152,.0722))),cloudLight*clamp(2.*(street.b-street.r)/max(street.b,.001),0.,1.));
         float edge=1.-clamp(dot(-normalize(p),normal),0.,1.);
-        float fresnel=mix(.035+.052*smoothFilm,1.,pow(edge,5.));
-        float coverage=gloss*(1.-smoothstep(35.,75.,-p.z));
-        color=mix(color,street,fresnel*coverage);
+        float fresnel=mix(.055+.088*smoothFilm,1.,pow(edge,4.3));
+        float coverage=gloss*mix(1.,1.42,night)*(1.-smoothstep(45.,92.,-p.z));
+        color=mix(color,street,min(1.,fresnel*coverage));
       }
       // A town at night has no black ground: haze returns a little of its light.
       // Only the deepest tones rise, so pools, lamps and windows keep contrast.
@@ -522,8 +500,9 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         deep=1.+deep*deep;
         color*=1.+vec3(1.25,.95,.65)*(night*night*(1.-smoothstep(120.,300.,-p.z))/(deep*deep));
       }
-      if(depth>.9999998&&dot(horizon,horizon)>0.)color=skyHaze(color,p);
-      else if(airDensity>0.&&-p.z>18.&&pixel.a<1.94)color=aerialLight(color,p);
+      // Sky haze and sun disc are rendered directly in BackgroundCubeMaterial (skyDome.ts)
+      // so low matches medium/high and thin trolley wires blend over the hazed sky.
+      if(depth<=.9999998&&airDensity>0.&&-p.z>18.&&pixel.a<1.94)color=aerialLight(color,p);
       if(scatterFog>0.){
         float veil=texture2D(shaftMap,st).g;
         color+=vec3(1.,.88,.68)*veil*veil;
@@ -536,11 +515,11 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         float extinction=.026+min(.024,airDensity*6.);
         float air=depth>.9999998?.3:.08+.92*(1.-exp(-extinction*distanceInAir));
         float shaft=shafts();
-        color+=sunTint*(shaft*shaft)*sunRays*air;
+        color+=sunTint*(shaft*shaft)*sunRays*air*1.45;
       }
-      color=mix(vec3(dot(color,vec3(.2126,.7152,.0722))),color,.92);
+      color=mix(vec3(dot(color,vec3(.2126,.7152,.0722))),color,mix(1.06,1.,night));
       vec2 offset=st-.5;
-      color*=1.039-.35*dot(offset,offset);
+      color*=1.045-.40*dot(offset,offset);
       if(useHistory) {gl_FragColor=${current?'vec4(color,1.)':'accumulateHDR(color,p,depth,pixel.a,lo,hi)'};return;}
       gl_FragColor=vec4(color,1.);
       ${adapt}
@@ -558,7 +537,18 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     ${reprojection}
     ${shutter}
     void main(){
-      gl_FragColor=vec4(${current?'texture2D(resolved,st).rgb':'expose(point(st),texture2D(depthMap,st).r)'},1.);
+      ${current?`
+      vec3 casC=texture2D(resolved,st).rgb;
+      vec2 casDx=vec2(max(abs(dFdx(st.x)),1e-5),0.);
+      vec2 casDy=vec2(0.,max(abs(dFdy(st.y)),1e-5));
+      vec3 casN=texture2D(resolved,st+casDy).rgb;
+      vec3 casS=texture2D(resolved,st-casDy).rgb;
+      vec3 casE=texture2D(resolved,st+casDx).rgb;
+      vec3 casW=texture2D(resolved,st-casDx).rgb;
+      vec3 casMin=min(casC,min(min(casN,casS),min(casE,casW)));
+      vec3 casMax=max(casC,max(max(casN,casS),max(casE,casW)));
+      vec3 casAvg=(casN+casS+casE+casW)*.25;
+      gl_FragColor=vec4(clamp(casC+(casC-casAvg)*.52,casMin,casMax),1.);`:`gl_FragColor=vec4(expose(point(st),texture2D(depthMap,st).r),1.);`}
       ${adapt}
       ${displayLook}
     }`
@@ -585,6 +575,14 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     target.dispose()
     target.samples=count
     lastTargetW=0;lastTargetH=0
+  }
+  function releaseTargets(){
+    if(lastTargetW>1||lastTargetH>1)resizeTarget(1,1)
+    if(lastCurrentW>1||lastCurrentH>1)resizeCurrent(1,1)
+    if(lastDepthW>1||lastDepthH>1){linearDepth?.setSize(1,1);lastDepthW=lastDepthH=1}
+    if(lastAoW>1||lastAoH>1){ao.setSize(1,1);lastAoW=lastAoH=1}
+    if(lastShaftW>1||lastShaftH>1){shaftTarget?.setSize(1,1);lastShaftW=lastShaftH=1}
+    if(lastBloomW>1||lastBloomH>1){bloomTarget.setSize(1,1);halo.resize();lastBloomW=lastBloomH=1}
   }
   // Half-rate eye adaptation scheduler (quarter-rate in reduced mode):
   // accumulates dt across skipped frames so exposure decay stays identical.
@@ -661,6 +659,13 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     // Glare near the sun reads warm white, not orange: pure sunset
     // orange over blue sky turns pink.
     if(sun){sunDir.value.copy(sun.dir);sunTint.value.copy(sun.color).lerp(glare,.5)}
+    skyDomeUniforms.skyAtmosphereLut.value=atmosphereLut.value
+    skyDomeUniforms.skySunDir.value.copy(sunDir.value)
+    skyDomeUniforms.skySunTint.value.copy(sunTint.value)
+    skyDomeUniforms.skyGlow.value=glow.value
+    skyDomeUniforms.skyDisc.value=disc.value
+    skyDomeUniforms.skyNight.value=night.value
+    skyDomeUniforms.skyHazeOn.value=sun&&(horizon.value.r>0||horizon.value.g>0||horizon.value.b>0)?1:0
     if(!device.mobile&&sun&&sun.rays>0){
       // Keep beams while the sun is just outside the frame; they still
       // enter from the edge. Fade them out as the camera turns away.
@@ -677,7 +682,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       }
     }
     renderer.info.reset()
-    if(!quality||!supported){temporal.reset();eye?.reset();eyeCut=undefined;eyeHigh=undefined;eyeDt=0;eyeWait=0;city(frame,drawScreen);prepare?.();return}
+    if(!quality||!supported){releaseTargets();temporal.reset();eye?.reset();eyeCut=undefined;eyeHigh=undefined;eyeDt=0;eyeWait=0;city(frame,drawScreen);prepare?.();return}
     screen.release()
     if(render.internal)dims.copy(render.internal)
     else renderer.getDrawingBufferSize(dims)
@@ -690,9 +695,12 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     resizeCurrent(active?dims.x:1,active?dims.y:1)
     useHistory.value=active
     doBloom.value=!device.mobile&&!frame?.reduced
-    useSmooth.value=!frame?.reduced
     aoSteps.value=quality>1?14:10
-    setSamples(sampleCount(active&&!only,!!frame?.reduced))
+    const samples=sampleCount(active&&!only,!!frame?.reduced)
+    setSamples(samples)
+    // Keep edge smoothing on whenever neither MSAA nor TAA is active (all
+    // phones and desktop reduced mode) so railings and cornices never break into dots.
+    useSmooth.value=device.mobile||(samples===0&&!active)
     const needAo=!device.mobile&&!frame?.high&&!frame?.reduced
     const needShafts=!device.mobile&&(sunRays.value>.001||scatterFog.value>0)
     resizeTarget(dims.x,dims.y)

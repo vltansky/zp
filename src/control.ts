@@ -36,8 +36,9 @@ import {soundSwitches} from './soundSwitches.ts'
 import {startRide,transportChooser} from './transportChooser.ts'
 import {shortcut,carLabel,speedReadout} from './transport.ts'
 import {honk} from './roadside.ts'
-import {bestTime,finishLine} from './bestTime.ts'
-import {atFinish,descent,descentFrom,duration} from './itinerary.ts'
+import {RouteClock} from './routeClock.ts'
+import {bestTime} from './bestTime.ts'
+import {descent,descentFrom,duration} from './itinerary.ts'
 import type {citySound} from './citySound.ts'
 import type {Vehicle} from './soundScene.ts'
 import {gameClock} from './gameClock.ts'
@@ -77,7 +78,7 @@ import {impacts} from './impact.ts'
 import {telemetry} from './telemetry.ts'
 import {drivingPrompt,hintMode,keyHints} from './keyHints.ts'
 import {controlsGuide} from './controlsGuide.ts'
-import {bindings,escapeAction,forecasts,gestures,links,lookScale,presets,savedLook,saveLook,seasons,sensitivity,tabs,winterNames,winterPresets,type Tab} from './pauseMenu.ts'
+import {bindings,escapeAction,forecasts,gestures,links,lookScale,ownership,presets,savedLook,saveLook,seasons,sensitivity,tabs,winterNames,winterPresets,type Tab} from './pauseMenu.ts'
 import {cityDay} from './cityDay/mode.ts'
 import {keepSpot,leaveFair,openFair,season,switchSeason,winter,type Season} from './season.ts'
 import {cityDistrict,districtCode} from './cityDistrict.ts'
@@ -156,7 +157,7 @@ export class Controls{
   onFireworksClock?:(now:number)=>void
   onFireworks?:(event:unknown,mine:boolean,tabs?:boolean)=>void
   onFireworksWait?:(until:number)=>void
-  onFireworksDismiss?:()=>boolean
+  rally?:import('./rally/rally.ts').RallyPlay;football?:import('./fiveaside/lobby.ts').Lobby;onFootball?:(run:(lobby:import('./fiveaside/lobby.ts').Lobby)=>void)=>void
   private deed?:Deed
   private readonly shown=hudText(el)
   nick=savedNick()
@@ -219,6 +220,7 @@ export class Controls{
   // must only affect its own press, including after a focus change.
   private held=new Map<string|number,string>()
   private stickRadius=0
+  private vehicles:Vehicle[]=[];private lastRev=false;private lastDial=''
   private readStickRadius(){return this.stickRadius=el('base').offsetWidth/2}
   private press(source:string|number,code:string){
     if(typeof source==='number')el(code).classList.add('pressed')
@@ -284,7 +286,7 @@ export class Controls{
   story?:(id:string)=>void
   // With `wait` the player only takes the start line, and `begin` runs the clock.
   race?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string;wait?:boolean})=>void
-  begin?:(route:{id:string;to:Point;drive:boolean;title:string})=>void
+  begin?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string})=>void
   // Someone nearby with a task.
   talk?:{readonly offer:string|undefined;readonly card?:{note:string;title:string;go:string};use():void}
   // The door in front of a walker, or something to touch behind it.
@@ -460,7 +462,7 @@ export class Controls{
     <h4>${tr('Про гру')}</h4>
     <div class="aboutLinks">${links.filter(l=>'about' in l).map(l=>`<a href="${l.href}" target="_blank" rel="noopener">${icon(l.icon)}${l.label}</a>`).join('')}</div>
     <small>${tr('Чат зберігається на сервері, його можуть читати автор гри й адміністратори.')} ${tr('Гравці в місті бачать час у грі, шлях, зірки й місця одне одного.')}</small>
-    <small>${tr('Мапа ©')} <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">${tr('учасники OpenStreetMap')}</a> · ODbL<br>${tr('Контури гаражів ©')} <a target="_blank" rel="noopener" href="https://github.com/microsoft/GlobalMLBuildingFootprints">Microsoft</a> · ODbL<br>Streets GL · Poly Haven<br>${tr('Персонаж Сем від')} <a href="https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f" target="_blank" rel="noopener">Innerscene</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a><br>${tr('Авто адаптовано для гри ·')} <a href="https://sketchfab.com/3d-models/618faa96c84b41ccab437ae32e78e327" target="_blank" rel="noopener">${tr('Самара від Broniev')}</a> · <a href="https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1" target="_blank" rel="noopener">${tr('Nexia від vsevolod_smoki')}</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>${tr('ВАЗ-2107 за моделлю')} <a href="https://sketchfab.com/3d-models/old-car-vaz-2107-91270dab9d1a47c7ba7ffaaf8c8b0beb" target="_blank" rel="noopener">Arkady Gribachev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>${tr('Розташування дерев за даними Meta та WRI')} <a href="https://registry.opendata.aws/dataforgood-fb-forests/" target="_blank" rel="noopener">CHM</a> and <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noopener">CHMv2</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source imagery © 2016 Maxar / Vantor.<br>Contains modified Copernicus Sentinel data 2016, 2021.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The Copernicus programme authorities accept no liability for use of WorldDEM-30.</small></section>
+    ${ownership}<small>${tr('Мапа ©')} <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">${tr('учасники OpenStreetMap')}</a> · ODbL<br>${tr('Контури гаражів ©')} <a target="_blank" rel="noopener" href="https://github.com/microsoft/GlobalMLBuildingFootprints">Microsoft</a> · ODbL<br>Streets GL · Poly Haven<br>${tr('Персонаж Сем від')} <a href="https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f" target="_blank" rel="noopener">Innerscene</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a><br>${tr('Авто адаптовано для гри ·')} <a href="https://sketchfab.com/3d-models/618faa96c84b41ccab437ae32e78e327" target="_blank" rel="noopener">${tr('Самара від Broniev')}</a> · <a href="https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1" target="_blank" rel="noopener">${tr('Nexia від vsevolod_smoki')}</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>${tr('ВАЗ-2107 за моделлю')} <a href="https://sketchfab.com/3d-models/old-car-vaz-2107-91270dab9d1a47c7ba7ffaaf8c8b0beb" target="_blank" rel="noopener">Arkady Gribachev</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br>${tr('Розташування дерев за даними Meta та WRI')} <a href="https://registry.opendata.aws/dataforgood-fb-forests/" target="_blank" rel="noopener">CHM</a> and <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank" rel="noopener">CHMv2</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Source imagery © 2016 Maxar / Vantor.<br>Contains modified Copernicus Sentinel data 2016, 2021.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The Copernicus programme authorities accept no liability for use of WorldDEM-30.</small></section>
     </div>
     <button id="closeMenu" class="close touch" aria-label="${tr('Закрити меню')}">${icon('close')}</button></dialog>`
     const fluff=el<HTMLInputElement>('poplarFluff')
@@ -926,7 +928,8 @@ export class Controls{
     let leader:string|undefined
     const select=(p:Place,peer?:string)=>{
       leader=peer
-      el('homeMap').hidden=!!peer||p.id==='water'
+      el('go').textContent=p.id.startsWith('game/')?tr('Грати'):tr('Перейти')
+      el('homeMap').hidden=!!peer||p.id==='water'||p.id.startsWith('game/')
       el('followPeer').hidden=!leader
       el('go').hidden=p.id==='water'||!!leader&&!!(player.world.wall(...p.p,.4)||player.world.wet(...p.p))
       cancelArrival()
@@ -959,13 +962,11 @@ export class Controls{
     }
     el('fireworkMap').onclick=()=>{
       atlas.cx=fireworkPlace.p[0];atlas.cz=fireworkPlace.p[1];atlas.zoom=1.25
-      select(fireworkPlace)
-      el('go').focus()
+      select(fireworkPlace);el('go').focus()
     }
     function fillList(){
       atlas.group(group.value)
-      const list=el('list')
-      list.replaceChildren()
+      const list=el('list');list.replaceChildren()
       atlas.destinations.forEach((p,i)=>{
         const b=document.createElement('button')
         const n=document.createElement('b'),pic=(p as Partial<Sight>).icon
@@ -1001,6 +1002,7 @@ export class Controls{
     }
     el('go').onclick=()=>{
       const p=atlas.selection,view=p.id==='april'?square:p.id==='damba'?damArrival:undefined
+      if(p.id.startsWith('game/')&&atlas.games){places.close();settings.close();menu.close();atlas.games.play(p.id);return}
       const target:Point=view===damArrival?[damArrival.x,damArrival.z]:p.p
       afterDestination(target,places.open?places:settings,()=>{
         if(p.id.startsWith('poi/')){
@@ -1021,32 +1023,32 @@ export class Controls{
         this.mode();atlas.goal=undefined;places.close();menu.close()
       })
     }
-    const startWalk=(timed:boolean)=>{
-      const p=atlas.selection,path=p.id==='home'?polyakWalk:polyakWalk.slice().reverse()
+    const startWalk=(timed:boolean,p=atlas.selection)=>{
+      const path=p.id==='home'?polyakWalk:polyakWalk.slice().reverse()
       afterDestination(path[0],places,()=>{
         jump({...p,p:path[0],target:path[1]})
         atlas.guideWalk(path)
         telemetry?.used('route',(timed?'timed-':'walk-')+p.id)
-        if(timed&&atlas.walk)atlas.timed={route:p.id,drive:false,elapsed:0}
+        if(timed&&atlas.walk)atlas.timed=new RouteClock(p.id,false,player,atlas.goal!,()=>startWalk(true,p))
         this.mode();places.close();menu.close()
       })
     }
     el('walkRoute').onclick=()=>startWalk(false)
-    el('timedRoute').onclick=()=>{
-      const p=atlas.selection
-      if(p.id!=='damba'){startWalk(true);return}
+    el('timedRoute').onclick=()=>startTimed(atlas.selection)
+    const startTimed=(p:Place)=>{
+      if(p.id!=='damba'){startWalk(true,p);return}
       afterDestination(descent[0],places,()=>{
         jump({...p,id:'descent',p:descent[0],target:descent[1]})
         if(player.toggle('opening'))atlas.guideWalk(descent)
         else{atlas.goal=undefined;this.toast(tr('Немає місця для старту'))}
-        if(atlas.walk){atlas.timed={route:p.id,drive:true,elapsed:0};telemetry?.used('route','timed-'+p.id)}
+        if(atlas.walk){atlas.timed=new RouteClock(p.id,true,player,atlas.goal!,()=>startTimed(p));telemetry?.used('route','timed-'+p.id)}
         this.mode();places.close();menu.close()
       })
     }
     // A route between two places, against the player's own best time.
-    const runTo=({id,drive,title}:{id:string;drive:boolean;title:string},end:{x:number;z:number})=>{
+    const runTo=({id,drive,title,from,to}:{id:string;drive:boolean;title:string;from:Point;to:Point},end:{x:number;z:number})=>{
       atlas.goal=[end.x,end.z]
-      atlas.timed={route:id,drive,elapsed:0,reach:drive?14:6}
+      atlas.timed=new RouteClock(id,drive,player,atlas.goal,()=>this.race?.({id:id.replace(/^joint-/,''),drive,title,from,to}),drive?14:6)
       telemetry?.used('route','timed-'+id)
       this.toast(title+tr(' · час пішов'))
     }
@@ -1062,7 +1064,7 @@ export class Controls{
       else player.yaw=Math.atan2(end.x-player.x,player.z-end.z)
       this.mode();places.close();menu.close()
       if(wait)atlas.goal=undefined
-      else runTo({id,drive,title},end)
+      else runTo({id,drive,title,from,to},end)
     })
     const destination=():Point=>{
       const p=atlas.selection
@@ -1130,7 +1132,7 @@ export class Controls{
       const tap=atlas.point(e)
       // A memory can sit inside a building or on water. Navigation would snap it to a POI.
       if(this.memoryTap){this.memoryTap(tap);return}
-      if(news.tap(tap))return
+      if(news.tap(tap)||this.rally?.tap(tap))return
       const place=atlas.hit(tap)??atlas.sight(tap),caller=atlas.caller(tap),who=atlas.person(tap)
       const p:Point=who?[who.x,who.z]:tap
       if(who?.peer){
@@ -1139,8 +1141,8 @@ export class Controls{
       }
       if(place){select(place);return}
       if(caller){
-        const [x,z]=caller.p
-        select({id:'pin',name:caller.who,current:caller.who,p:caller.p,target:[x,z-12],note:tr('Має для вас завдання. Позначте місце, щоб доїхати, або перейдіть одразу.')})
+        const [x,z]=caller.p;caller.picked?.()
+        select({id:'pin',name:caller.who,current:caller.who,p:caller.p,target:[x,z-12],note:caller.note??tr('Має для вас завдання. Позначте місце, щоб доїхати, або перейдіть одразу.')})
         return
       }
       const [l,t,r,b]=atlas.city.bounds
@@ -1179,7 +1181,7 @@ export class Controls{
           this.paused=!!document.querySelector('dialog[open]')
           this.last=0
         },{once:true})
-      },()=>!this.paused&&!document.getElementById('loading')&&!document.querySelector('dialog[open]'))
+      },()=>!this.paused&&!document.getElementById('loading')&&!document.querySelector('dialog[open]'),()=>[player.x,player.z])
       el('accountMenu').onclick=()=>openPlayerAccount('menu')
     }
     const rememberCar=()=>{
@@ -1623,7 +1625,7 @@ export class Controls{
       if(e.code==='KeyK'&&!e.repeat&&(!menu.open||settings.open)){pause('controls');return}
       if(e.code==='KeyU'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){void fullscreen();return}
       if(this.paused)return
-      if((e.code==='Digit0'||e.code==='Numpad0')&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&this.onFireworksDismiss?.())return
+      if(this.football?.pressed(e)||this.rally?.pressed(e))return
       if(e.code==='Tab'){
         // Keep native focus traversal in dialogs, forms and the vehicle picker.
         if(e.shiftKey||e.isComposing||e.defaultPrevented||document.querySelector('dialog[open],#cityChat.writing')||
@@ -1987,6 +1989,7 @@ export class Controls{
     if(take.hidden===!!pin)take.hidden=!pin
     if(pin)this.shown.text('takePin',tr('Прийняти точку · ')+pin.name+' · '+metres(distance([this.player.x,this.player.z],pin.point)))
   }
+  private routeToast=(s:string,ms:number)=>this.toast(s,ms)
   toast(s:string,ms=2400){
     clearTimeout(this.clearToast);el('toast').textContent=s;el('toast').hidden=false
     this.clearToast=window.setTimeout(()=>{el('toast').hidden=true},ms)
@@ -2048,14 +2051,8 @@ export class Controls{
         }
         // Settle on the first active movement tick inside the finish. The
         // slower HUD refresh can run during pause or after a second rolls over.
-        if(atlas.timed&&atlas.goal){
-          atlas.timed.elapsed+=step
-          const {reach}=atlas.timed
-          if(reach?distance([p.x,p.z],atlas.goal)<reach:atFinish(p.x,p.z,atlas.goal,atlas.timed.drive)){
-            this.toast(finishLine(atlas.timed.route,atlas.timed.elapsed))
-            telemetry?.used('route','finished-'+atlas.timed.route)
-            atlas.goal=undefined;this.last=0
-          }
+        if(atlas.timed&&atlas.goal&&atlas.timed.tick(step,p,atlas.goal,this.routeToast)){
+          atlas.goal=undefined;this.last=0
         }
       }
       if(keyboard)this.timing.frame(p,this.keys,now,dt,move)
@@ -2124,8 +2121,8 @@ export class Controls{
     if(now-this.last<110&&this.last)return
     if(this.clubAction!==p.clubAction||this.swimming!==!!p.swim)this.mode()
     this.last=now
-    this.ambience?.frame(p,this.traffic?[...cars,...trams]:[],this.sky.hour,raining(this.sky.weather),
-      audible,!this.touch&&p.drive)
+    this.vehicles.length=0;if(this.traffic){this.vehicles.push(...cars,...trams)}
+    this.ambience?.frame(p,this.vehicles,this.sky.hour,raining(this.sky.weather),audible,!this.touch&&p.drive)
     this.radio.frame(p,{hour:this.sky.hour,weather:this.sky.weather,paused:this.paused,talking:this.atlas.talking.size>0})
     const ride=el('ride'),car=p.trip?.car??boardable(p,cars),free=p.nearbyCar?.(),tram=p.trip?.tram
     const rail=!car&&!p.byCar&&!free?p.nearbyTram?.():undefined
@@ -2266,11 +2263,8 @@ export class Controls{
     this.touchExit()
     const locationKey=street&&title===street?street+'|'+detail:title
     if(title&&locationKey!==this.lastLocation){
-      this.lastLocation=locationKey
-      const place=el('place')
-      place.classList.remove('arrived')
-      void place.offsetWidth
-      place.classList.add('arrived')
+      this.lastLocation=locationKey;const place=el('place');place.classList.remove('arrived')
+      requestAnimationFrame(()=>{if(this.lastLocation===locationKey)place.classList.add('arrived')})
     }
     const gaming=document.body.classList.contains('gaming')
     // A pin set at the wheel gets a road route. On foot it stays a straight
@@ -2283,10 +2277,10 @@ export class Controls{
       if(!p.drive||!atlas.goal)this.gps.reset()
     }
     if(p.drive||tram?.driver){
-      const {kmh,gear,dial}=speedReadout(p.speed,p.gear)
+      const {kmh,gear,dial}=speedReadout(p.speed,p.gear),rev=gear==='R',dash=(dial*100).toFixed(1)+' 200'
       this.shown.text('kmh',String(kmh));this.shown.text('gear',tram?'':gear)
-      el('gear').classList.toggle('reverse',gear==='R')
-      el('dial').style.strokeDasharray=dial*100+' 200'
+      if(rev!==this.lastRev){this.lastRev=rev;el('gear').classList.toggle('reverse',rev)}
+      if(dash!==this.lastDial){this.lastDial=dash;el('dial').style.strokeDasharray=dash}
       this.nitroGauge()
     }
     if(!this.paused&&!gaming&&this.trip.current()){

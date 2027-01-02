@@ -39,16 +39,26 @@ test('each gameplay commit needs its own surviving entry or a reason', t => {
   writeFileSync(join(cwd,'src','play.ts'),'b')
   const internal = commit('refactor: rename\n\nChangelog-exempt: internal rename only')
   checkRange(removed,internal,cwd)
+  writeFileSync(join(cwd,'src','play.ts'),'b2')
+  const coauthored = commit('fix: helper\n\nChangelog-exempt: internal helper\n\nCo-Authored-By: Claude <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_test')
+  checkRange(internal,coauthored,cwd)
   writeFileSync(join(cwd,'README.md'),'docs')
   const docs = commit('docs: explain')
-  checkRange(internal,docs,cwd)
+  checkRange(coauthored,docs,cwd)
   git('switch','-qc','feature')
   writeFileSync(join(cwd,'src','play.ts'),'c')
   entry()
   commit('feat: play again')
   git('switch','-q','main')
-  git('merge','--no-ff','-qm','merge feature','feature')
-  checkRange(docs,'HEAD',cwd)
+  writeFileSync(join(cwd,'src','play.ts'),'main-conflict')
+  const mainEdit = commit('fix: main edit\n\nChangelog-exempt: conflict fixture')
+  // Conflict-resolving merge commits must not trigger a bogus changelog error when
+  // both branches already satisfied the policy on their own commits.
+  try{git('merge','--no-ff','feature')}catch{/* expected conflict */}
+  writeFileSync(join(cwd,'src','play.ts'),'resolved')
+  git('add','src/play.ts')
+  git('commit','-qm','Merge branch feature into main')
+  checkRange(mainEdit,'HEAD',cwd)
 })
 
 test('runtime inputs include the map, relay, assets and build entry points', () => {

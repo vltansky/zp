@@ -4,12 +4,14 @@ import {previewServer} from './servers.mjs'
 
 // iPhones before iOS 16.4 have neither DecompressionStream nor a 2D
 // OffscreenCanvas, and iOS 15 also lacks AbortSignal.timeout and roundRect.
+// Element.checkVisibility came only with iOS 17.4.
 // Chrome without them is not Safari: this proves the fallbacks, not WebKit.
 function strip(){
   delete globalThis.DecompressionStream
   delete globalThis.OffscreenCanvas
   delete AbortSignal.timeout
   delete CanvasRenderingContext2D.prototype.roundRect
+  delete Element.prototype.checkVisibility
 }
 const out=process.argv[2]
 const server=await previewServer()

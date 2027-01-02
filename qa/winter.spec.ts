@@ -44,8 +44,9 @@ test('in winter it snows where it would rain, and nothing gets wet',()=>{
   assert.equal(snowfall.value,0)
 })
 
-test('winter opens at dusk in falling snow and the December day is short',()=>{
-  assert.ok(falls(initialAtmosphere.weather))
+test('winter opens in clear low afternoon sun for performance and visual depth, and the December day is short',()=>{
+  assert.equal(initialAtmosphere.weather,'Clear')
+  assert.ok(!falls(initialAtmosphere.weather))
   const day=(h:number)=>lightingProfile(h,'Clear').day
   assert.ok(day(12)>.8)
   // In June both hours are broad daylight.

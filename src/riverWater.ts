@@ -108,10 +108,10 @@ vec3 sunGlitter(vec3 reflected,float fresnel,float bankMask){
   float s128=s64*s64;
   float low=riverSunColor.w;
   // Tight sparkling specular core on wave facets + broader warm sheen at low sun.
-  float sparkle=s128*(1.45+.95*low);
-  float sheen=s16*(.08+.50*low)+s8*(.02+.24*low);
-  vec3 tint=mix(riverSunColor.rgb,riverSunColor.rgb*vec3(1.18,.84,.52),low);
-  float gain=clarity*(.28+.72*fresnel)*(1.-bankMask*.88);
+  float sparkle=s128*(1.75+1.1*low);
+  float sheen=s16*(.10+.58*low)+s8*(.025+.28*low);
+  vec3 tint=mix(riverSunColor.rgb,riverSunColor.rgb*vec3(1.22,.85,.50),low);
+  float gain=clarity*(.32+.68*fresnel)*(1.-bankMask*.86);
   return tint*(sparkle+sheen)*gain;
 }
 float bankReflection(vec2 direction,float rise){
@@ -143,7 +143,7 @@ vec3 riverWater(vec2 p,float d,float seconds,float altitude){
   vec2 curl=sin(drift*.023+sin(drift.yx*.013)*2.7);
   vec2 gust=sin(drift*vec2(.038,.061)+curl.yx*3.1);
   float patchWind=riverGust(drift*.016+curl*.26);
-  float rough=.28+.51*patchWind+.18*curl.x*gust.y+.13*gust.x;
+  float rough=.28+.54*patchWind+.20*curl.x*gust.y+.14*gust.x;
   vec2 q=p+gust*4.+curl*9.;
   vec2 shear=sin(vec2(dot(q,vec2(.26,.17)),dot(q,vec2(-.19,.34)))+seconds*vec2(.42,-.37));
   vec2 phase=vec2(dot(q,vec2(.38,1.72))+seconds,dot(q,vec2(1.19,-.64))-.79*seconds);
@@ -154,20 +154,21 @@ vec3 riverWater(vec2 p,float d,float seconds,float altitude){
   vec2 toCam=cameraPosition.xz-p;
   vec3 viewVec=vec3(toCam.x,cameraPosition.y-altitude,toCam.y);
   vec3 viewDir=viewVec/max(length(viewVec),.001);
-  vec3 n=normalize(vec3(shear.x*wide*rough*.059+wave*3.2,1.,shear.y*wide*rough*.059-wave*2.6));
+  vec3 n=normalize(vec3(shear.x*wide*rough*.066+wave*3.8,1.,shear.y*wide*rough*.066-wave*3.1));
   float fresnel=schlickFresnel(dot(n,viewDir));
   vec3 reflected=reflect(-viewDir,n);
   // Deep Dnipro body at steep angles blending via Schlick Fresnel into sky reflection at grazing views.
-  vec3 deepBody=vec3(.012,.054,.067);
-  vec3 skyRefl=mix(vec3(.066,.142,.216),vec3(.19,.285,.39),smoothstep(320.,1850.,d));
+  vec3 deepBody=vec3(.009,.048,.069);
+  vec3 skyRefl=mix(vec3(.074,.162,.248),vec3(.22,.32,.43),smoothstep(320.,1850.,d));
   // Sunset follows the solar azimuth. Facing away leaves a cool sky.
   float warmth=riverSunColor.w*smoothstep(-.55,.95,dot(reflected,riverSun.xyz));
-  skyRefl=mix(skyRefl,vec3(.34,.255,.195),warmth*.72);
-  vec3 surface=mix(deepBody,skyRefl,.18+.82*fresnel);
-  surface*=.77+.41*patchWind+.065*wide*shear.x*gust.y;
+  skyRefl=mix(skyRefl,vec3(.38,.275,.20),warmth*.78);
+  vec3 surface=mix(deepBody,skyRefl,.20+.80*fresnel);
+  surface*=.76+.44*patchWind+.075*wide*shear.x*gust.y;
   float bank=bankReflection(p-cameraPosition.xz,rise+wave*5.);
-  vec3 glitter=sunGlitter(reflected,fresnel,bank)*(1.+.9*riverSunColor.w);
-  return mix(surface,vec3(.022,.048,.054),bank*.89)+wave*1.55+glitter+festivalReflection(reflected,.95)*(1.-bank)*3.;
+  float crest=smoothstep(.0055,.0105,wave)*band*smoothstep(.45,.95,rough);
+  vec3 glitter=sunGlitter(reflected,fresnel,bank)*(1.+1.05*riverSunColor.w);
+  return mix(surface,vec3(.020,.046,.052),bank*.89)+wave*1.75+vec3(.22,.26,.30)*crest*.22+glitter+festivalReflection(reflected,.95)*(1.-bank)*3.;
 }
 vec3 aerialVeil(vec3 color,vec3 haze,float daylight,float rain,float d){
   color*=mix(.065,1.,daylight)*(1.-.37*rain);

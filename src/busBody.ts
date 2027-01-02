@@ -6,6 +6,7 @@ import {smoothBody} from './smoothBody.ts'
 import {lining} from './busLining.ts'
 import type {Pool,Stage} from './busFleet.ts'
 import {plate} from './carFinish.ts'
+import {materialSource} from './materialVariant.ts'
 import {fleetPlates} from './regPlates.ts'
 import {carErrors,scheduleLods} from './vehicleLod.ts'
 import {shadowHull,shadowProxy,type HullPart} from './shadowProxy.ts'
@@ -75,7 +76,7 @@ export function busBody(source:T.Group,name:BodyName,glass:T.MeshStandardMateria
     if(vehicle)livery.setHex(vehicle.paint)
     for(const part of fixed){
       const batch=part.tiers[tier]
-      if(batch.material!==glass)setFinish(batch,vehicle)
+      if(Array.isArray(batch.material)||materialSource(batch.material)!==glass)setFinish(batch,vehicle)
       stage(batch,part.moving?shift:pose,part.color===paint?(enamel??(vehicle?livery:paint)):part.color)
     }
     stage(interior,pose,white)

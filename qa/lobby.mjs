@@ -126,6 +126,14 @@ try{
         }
         assert.match(await page.locator('#lobby>.go small').innerText(),/%|готове/)
         if(flat){
+          await page.locator('#lobby .tuneTab').click()
+          await page.locator('#lobby .tuning .bodyFinish').nth(3).click()
+          assert.equal(await page.locator('#lobby .tuneActions button').last().isDisabled(),true)
+          assert.ok(await page.locator('#lobby .tuneSketch').isVisible())
+          assert.equal(await page.evaluate(()=>localStorage.getItem('zp-tuning-tavria')),null)
+          assert.ok(await page.evaluate(()=>document.querySelector('#lobby .stage').getBoundingClientRect().bottom<=document.querySelector('#lobby .card').getBoundingClientRect().top+1))
+          await shot(page,out,name+'-tuning')
+          await page.locator('#lobby .tuneTab').click()
           await page.waitForTimeout(6000)
           assert.equal(await page.locator('#lobby .stage.live').count(),0,'an iPhone draws no second 3D view')
           assert.ok(await page.locator('#lobby .stage img').evaluate(i=>i.naturalWidth>0),'it shows the picture of the car')

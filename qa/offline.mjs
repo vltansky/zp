@@ -57,7 +57,11 @@ try{
   assert.equal(new Set(choices).size,choices.length)
   assert.deepEqual(choices.filter(id=>!id.startsWith('live-')),stations.map(s=>s.id))
   assert.equal(stations.length,4)
-  assert.equal(choices.filter(id=>id.startsWith('live-')).length,11)
+  // Match the live menu by id and order, including the six stations added after launch.
+  const radio=await readFile(new URL('../src/radio.ts',import.meta.url),'utf8')
+  const live=[...radio.matchAll(/^ {2}\['(live-\d+)'/gm)].map(m=>m[1])
+  assert.ok(live.length>0)
+  assert.deepEqual(choices.filter(id=>id.startsWith('live-')),live)
   assert.equal(await text('#radioStatus'),'Вимкнути радіо')
   await tap('#music')
   assert.equal(await text('#radioStatus'),'Увімкнути радіо')

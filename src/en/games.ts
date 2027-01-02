@@ -105,6 +105,7 @@ export default {
   // games/host.ts
   'Коло на час · Квартал Миру':'Time trial · Myru block',
   'Ніч на Райдузі · дрифт':'Night at Raiduha · drift',
+  'Дрифт на площі. Кнопка старту з’явиться на місці.':'Drifting on the square. The start button appears once you get there.',
   'Поговорити':'Talk',
   'Завдання не завантажилися. Перевірте з’єднання':'Jobs failed to load. Check your connection',
   // games/hud.ts
@@ -163,6 +164,10 @@ export default {
   'Бездоганно!':'Flawless!',
   'Не цього разу':'Not this time',
   'Заробіток':'Earned',
+  'Уже отримано':'Already claimed',
+  'У гаманці':'In wallet',
+  'Виконано':'Done',
+  'до':'up to',
   'Завдання перервано':'Job interrupted',
   // games/rainbowMeetRun.ts
   'Ви поїхали':'You drove off',
@@ -173,6 +178,8 @@ export default {
   'кола поспіль':'laps in a row',
   'Крутіться боком':'Spin sideways',
   'Авто знову на старті':'Back at the start',
+  'Ви знову на старті. Завершити можна кнопкою ★':'Back at the start. To finish, tap ★',
+  'Ви знову на старті. Завершити — J':'Back at the start. To finish, press J',
   'Поверніться на площу':'Get back to the square',
   'Торкніться «Гальмо»!':'Tap the brake!',
   'Натисніть пробіл!':'Tap Space!',

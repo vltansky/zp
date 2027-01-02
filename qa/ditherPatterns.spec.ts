@@ -30,9 +30,9 @@ test('material dither stays out of the linear HDR target',()=>{
   assert.ok(optics.includes("replace('#ifdef DITHERING'"))
 })
 
-test('mobile post skips smoothCorners HDR taps via useSmooth uniform in reduced mode',()=>{
+test('post keeps smoothCorners active on mobile and whenever desktop MSAA/TAA are off',()=>{
   assert.match(optics,/useSmooth=\{value:true\}/)
-  assert.match(optics,/useSmooth\.value=!frame\?\.reduced/)
+  assert.match(optics,/useSmooth\.value=device\.mobile\|\|\(samples===0&&!active\)/)
   assert.match(optics,/useSmooth\?smoothCorners\(pixel\.rgb\):pixel\.rgb/)
   const resolve=readFileSync(new URL('../src/handheldResolve.ts',import.meta.url),'utf8')
   assert.equal(resolve.includes('useSmooth'),false,'smoothCorners stays pure for standalone tests')

@@ -1,3 +1,8 @@
+import {verifyJoin} from './verifyJoin.ts'
+import {tuningOf} from './carTuning.ts'
+import {carIndex} from './carChoice.ts'
+import {meetups} from './meetups.ts'
+import type {MeetupList,MeetupNo,MeetupRequest} from './meetupWire.ts'
 import {voiceChat} from './voiceChat.ts'
 import {countdown,launchStand,type Fireworks} from './newYear/showPlan.ts'
 import {tr} from './i18n.ts'
@@ -41,13 +46,16 @@ import {sharedSpawn,spawnSlot,spawnSlots} from './spawnSlots.ts'
 import {playsSolo} from './spawnStreets.ts'
 import {cafeSeats,wireSeats,seatAtPose} from './cafeSeats.ts'
 import {clink} from './clink.ts'
+import type {Status,Tick} from './fiveaside/wire.ts'
+import {footballOpen} from './matchday/schedule.ts'
+import {isRally,type Act as RallyAct,type Kind as RallyKind,type Rally,type RallyEvent} from './rally/plan.ts'
 import {sound} from './radio.ts'
 
 type Peer={name:string,pose?:Pose,role?:Role,score?:Score}
 type Event=
-  |Strike|Repair|Fireworks
+  |Strike|Repair|Fireworks|RallyEvent|Status|Tick
   |{type:'fireworks-wait',until:number}
-  |{type:'welcome',voiceV2?:boolean,voice?:boolean,city?:number,cities?:true,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,badges?:true,scores?:true,styles?:true,moderation?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks,release?:string}
+  |{type:'welcome',voiceV2?:boolean,voice?:boolean,city?:number,cities?:true,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,meetups?:true,badges?:true,scores?:true,styles?:true,moderation?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks,rally?:true,rallyNow?:number,rallyState?:Rally,football?:Status,release?:string}
   |{type:'release',script:string}
   |{type:'chat',name:string,text:string,id:number,reportId?:string}
   |{type:'chat-erase',reportId?:string,items:{name:string,text:string}[],names?:string[]}
@@ -57,6 +65,7 @@ type Event=
   |{type:'moderated',name:string,act:Act,ok:boolean}
   |{type:'muted'}
   |{type:'host',name?:string}
+  |MeetupList|MeetupNo
   |{type:'reject',id:number,reason?:'moderation'|'muted'}
   |Pose&{name:string}
   // The public relay batches nearby poses once per tick.
@@ -102,8 +111,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   // Whether this relay checks badges, the pass it has from us, and whether it lets admins act.
   let badges=false,passed='',moderated=false
   // Whether this relay shares scores, the last one sent and when to look again.
-  let styled=false,scored=false,told='',tellAt=0
-  let roomId:string|undefined,fireworks=false
+  let lastTuning=0,styled=false,scored=false,told='',tellAt=0
+  let roomId:string|undefined,fireworks=false,rally=false,football=false
   let fastRetryAt=0
   let socket:WebSocket|undefined,self='',retry=0,attempt=0,ack=0,request=0,waiting=0
   let budget=sendBudget()
@@ -325,6 +334,17 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     return true
   })
   const servers=address?cityServers(address,()=>ui.city,move):undefined
+  // Player meetups («Збори»): only a relay that announced them gets meetup messages.
+  let meetupRelay=false
+  const board=meetups(ui,{
+    send(event:MeetupRequest){
+      if(!meetupRelay||!socket||socket.readyState!==WebSocket.OPEN)return false
+      post(socket,JSON.stringify(event))
+      return true
+    },
+    admin:()=>moderated&&roles.get(self)==='admin',
+    display
+  })
   // Everyone else changes, the player stays where they are.
   function move(city:number){
     // The list can still be open while a lost connection waits for its next try.
@@ -458,7 +478,10 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }else for(const game of games())game?.clear()
     actors.welcome(performance.now(),same,stay,driver)
   }
+  let verification:AbortController|undefined
   function stop(next:Link,reconnecting=false){
+    verification?.abort()
+    verification=undefined
     voice.connect()
     if(!reconnecting||!gap)clearCity()
     clearTimeout(retry)
@@ -474,7 +497,10 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     old?.close()
     tabs?.close()
     tabs=undefined
-    fireworks=false
+    fireworks=rally=false
+    ui.rally?.gone(reconnecting)
+    football=false
+    ui.onFootball?.(lobby=>lobby.gone(reconnecting))
     stream=false
     lag.reset()
     self=previous=''
@@ -519,6 +545,10 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   const left:Parameters<NonNullable<Controls['player']['craft']>['park']>[0][]=[]
   function receive(event:Event){
     if(event.type==='release'&&typeof event.script==='string')return void globalThis.dispatchEvent?.(new CustomEvent('zp-release',{detail:{script:event.script,relay:true}}))
+    if(event.type==='meetups')return board.receive(event)
+    if(event.type==='meetup-no')return board.refused(event)
+    if(isRally(event))return ui.rally?.receive(event)
+    if(event.type==='football'||event.type==='football-tick')return ui.onFootball?.(lobby=>lobby.receive(event))
     if(event.type==='fireworks')return ui.onFireworks?.(event,event.name===self,!!tabs)
     if(event.type==='fireworks-wait')return ui.onFireworksWait?.(event.until)
     if(event.type==='strike')return void damage?.apply(event,event.work==='up')
@@ -547,6 +577,10 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(typeof event.fireworksNow==='number')ui.onFireworksClock?.(event.fireworksNow)
       if(event.show)receive(event.show)
       if(typeof event.release==='string')globalThis.dispatchEvent?.(new CustomEvent('zp-release',{detail:{script:event.release,relay:true}}))
+      rally=event.rally===true
+      ui.rally?.welcome(rally,event.rallyNow,event.rallyState)
+      football=!!event.football
+      ui.onFootball?.(lobby=>lobby.welcome(event.football))
       attempt=0
       roster(peers,event,self)
       badges=event.badges===true
@@ -555,6 +589,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       roles.clear()
       styled=event.styles===true
       scored=event.scores===true
+      board.support(meetupRelay=event.meetups===true)
       told='';tellAt=0
       scores.clear()
       for(const peer of event.roster)if(peer.score)scores.set(peer.name,peer.score)
@@ -689,7 +724,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       }
     }
   }
-  function connect(){
+  function connect(ticket?:string){
     // Every way in ends here. The recovery note closes the title, and that must
     // not seat a page that can no longer draw or drive.
     if(ui.pictureLost?.())return stop('solo')
@@ -714,14 +749,19 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }
     const url=new URL(address)
     url.searchParams.set('v',revision)
+    url.searchParams.set('finishes','2')
     url.searchParams.set('damage','2')
     url.searchParams.set('fireworks','1')
+    url.searchParams.set('rally','1')
+    if(footballOpen)url.searchParams.set('football','1')
     url.searchParams.set('stream','1')
     url.searchParams.set('host','1')
     url.searchParams.set('voice','2')
+    url.searchParams.set('heard','1')
     if(wanted)url.searchParams.set('city',String(wanted))
     const key=seat.key
     if(key)url.searchParams.set('resume',key)
+    if(ticket)url.searchParams.set('ticket',ticket)
     const ws=socket=new WebSocket(url)
     ws.binaryType='arraybuffer'
     budget=sendBudget()
@@ -736,13 +776,25 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         return
       }
       const event:Event=JSON.parse(e.data)
-      if(voice.signal(event.type))return
+      if(voice.signal(event.type,'count' in event?Number(event.count):0))return
       // Compare before receive replaces the room. Only the change flag leaves this tab.
       if(event.type==='welcome')telemetry?.connection.welcome(performance.now(),
         roomId&&event.roomId?roomId!==event.roomId:undefined)
       receive(event)
     }
-    ws.onclose=e=>lost(ws,e.code,closeReason(e.code,e.reason))
+    ws.onclose=e=>{
+      if(e.code!==4006)return lost(ws,e.code,closeReason(e.code,e.reason))
+      if(socket!==ws)return
+      stop('connecting',true)
+      // Retry once with a fresh, short-lived ticket. Never loop on a failed challenge.
+      if(ticket)return stop('solo')
+      const check=verification=new AbortController()
+      void verifyJoin(address,check.signal).then(pass=>{
+        if(check.signal.aborted)return
+        if(pass)connect(pass)
+        else stop('solo')
+      })
+    }
   }
   function lost(ws:WebSocket,code:number,reason:string){
     if(socket!==ws)return
@@ -839,6 +891,18 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       }
       return false
     },
+    // An older relay drops a client for a message it does not know, so ask only after its welcome allowed it.
+    rally(kind:RallyKind,act:RallyAct){
+      if(!socket||!rally||!ready(performance.now()))return false
+      post(socket,JSON.stringify({type:'rally-request',kind,act}))
+      return true
+    },
+    football(message:object){
+      if(!socket||!football||socket.readyState!==WebSocket.OPEN||socket.bufferedAmount>4096)return false
+      // Not counted among the poses: the relay gives the stick a budget of its own.
+      socket.send(JSON.stringify(message))
+      return true
+    },
     group:actors.group,
     swimmers:actors.swimmers,
     arrived:actors.arrived,
@@ -862,10 +926,14 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         passed=own.badge
         post(socket,JSON.stringify({type:'badge',badge:own.badge}))
       }
+      const car=ui.player
+      const tuning=car.borrowed&&!car.borrowed.selected?0:tuningOf(carIndex(car))
+      // Changing car must clear the previous finish on the next score batch.
+      if(tuning!==lastTuning){lastTuning=tuning;tellAt=0}
       // Others see minutes, so once a minute is enough.
       if(scored&&now>=tellAt&&socket&&ready(performance.now())){
         tellAt=now+60000
-        const raw=JSON.stringify({type:'score',score:ownScore(styled)})
+        const raw=JSON.stringify({type:'score',score:ownScore(styled,tuning)})
         if(raw!==told)post(socket,raw)
         told=raw
       }

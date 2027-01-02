@@ -1,20 +1,24 @@
 import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
 import {launch} from './harness.mjs'
 import {mount as mountSource} from './mount.mjs'
 
-// «Do it with ChatGPT»: from the request form and from the pause menu, on a computer and a phone. Nothing leaves the page.
+// «Do it with ChatGPT»: from the request form, and the card when the change is accepted, on a computer and a phone. Nothing leaves the page.
 // Usage: node qa/aiContribute.mjs [screenshot folder]
 const source=`
   import {PerspectiveCamera} from 'three'
   import {Controls} from './src/control.ts'
   import {menuReady} from './src/menu.ts'
   import {changeRequestPanel} from './src/changeRequestPanel.ts'
+  import {changeAccepted} from './src/changeAccepted.ts'
   const place={id:'test',name:'Запоріжжя',p:[0,0]}
   const world={cells:new Map(),city:{bounds:[0,0,100,100],places:[place],buildings:[]},street:()=>({edge:{r:{name:'вулиця Правди'}}})}
   const player={drive:true,model:0,x:74.8,z:-111.18,yaw:Math.PI/2,world}
   window.controls=new Controls(player,{set(){},weather:'Clear'},()=>{},()=>{},place,['Таврія'],new PerspectiveCamera(),{})
   changeRequestPanel(controls,['Таврія'])
   menuReady()
+  window.jumps=[]
+  window.watchChanges=()=>changeAccepted(controls,p=>{jumps.push(p.target);throw Error('The test city has no streets')})
 `
 const code='0123456789abcdef0123456789abcdef',id='2af74f10-241b-4e78-ba5b-96e99eb6d6c2',note='Тут бракує лавки біля входу'
 const browser=await launch(),shots=process.argv[2]
@@ -26,7 +30,8 @@ function stub(){
   localStorage.setItem('zp-nick','Козак_1')
 }
 async function check(label,viewport,touch){
-  const posts=[],codes=[]
+  const posts=[],codes=[],asked=[]
+  let liveAt=1
   let accepting=true
   let reply={status:201,body:JSON.stringify({ok:true,id})}
   const {page,errors}=await mountSource(browser,source,{viewport,hasTouch:touch,deviceScaleFactor:shots?2:1,init:[stub],
@@ -35,6 +40,10 @@ async function check(label,viewport,touch){
       if(request.url()==='https://changes.example/code'){
         if(request.method()==='POST')codes.push(JSON.parse(request.postData()))
         return {status:accepting?201:503,contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'content-type'},body:JSON.stringify(accepting?{ok:true,code}:{ok:false})}
+      }
+      if(request.url()==='https://changes.example/mine'){
+        if(request.method()==='POST')asked.push(JSON.parse(request.postData()).receipts)
+        return {contentType:'application/json',headers:{'access-control-allow-origin':'*','access-control-allow-headers':'content-type'},body:JSON.stringify({ok:true,live:(asked.at(-1)??[]).map(r=>({r,at:liveAt}))})}
       }
       if(!request.url().startsWith('https://requests.example/'))return
       posts.push(JSON.parse(request.postData()))
@@ -113,25 +122,38 @@ async function check(label,viewport,touch){
   assert.equal(await open(),false)
   await page.waitForFunction(()=>!controls.paused,null,{timeout:3000})
   assert.equal(await page.evaluate(()=>document.getElementById('settings').open),false,'Escape opened no menu')
-  // The pause menu: no note yet.
-  await page.keyboard.press('Escape')
-  await page.locator('#aiMenu').scrollIntoViewIfNeeded()
-  await shot('menu')
-  await page.locator('#aiMenu').click()
-  await sheet.locator('.aiGo[href]').waitFor()
-  await fits()
-  await shot('from-menu')
-  assert.equal(await sheet.locator('.aiNote').isVisible(),false)
-  await sheet.locator('.aiCopy').click()
-  assert.match(await page.evaluate(()=>copied.at(-1)),/Ask me for one small thing/)
-  await page.keyboard.press('Escape')
-  assert.equal(await page.evaluate(()=>document.getElementById('settings').open),true,'closing returns to the menu')
-  assert.equal(await page.evaluate(()=>controls.paused),true)
+  assert.equal(await page.locator('#aiMenu').count(),0,'the pause menu has no second way in')
+  // The change from above was accepted: a card says so once, and a page older than the change does not offer to show it.
+  const card=page.locator('#changeLive')
+  liveAt=Date.now()+600000
+  await page.evaluate(()=>watchChanges())
+  await card.waitFor({timeout:12000})
+  assert.deepEqual(asked.at(-1),[createHash('sha256').update(code).digest('hex')],'asks with the receipt, never with the code')
+  assert.match(await card.textContent(),/Дякуємо, Козак_1!.*прийнято.*Тут бракує лавки/)
+  assert.equal(await card.locator('.go').isVisible(),false)
+  await shot('accepted')
+  if(touch)await card.locator('.x').tap()
+  else await page.keyboard.press('Backspace')
+  await card.waitFor({state:'hidden'})
+  await page.evaluate(()=>document.getElementById('changeLive').remove())
+  liveAt=1
+  await page.evaluate(()=>watchChanges())
+  await card.waitFor({timeout:12000})
+  assert.match(await card.textContent(),/вже в грі/)
+  const box=await card.boundingBox()
+  assert.ok(box.x>=0&&box.x+box.width<=viewport.width,label+': the card fits')
+  await shot('live')
+  errors.length=0
+  if(touch)await card.locator('.go').tap()
+  else await page.keyboard.press('y')
+  await card.waitFor({state:'hidden'})
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage['zp-my-changes'])[0].seen),true,'told once')
+  console.log(label,'show:',await page.evaluate(()=>JSON.stringify(jumps)),errors.splice(0).join(' ').slice(0,200))
   assert.deepEqual(errors,[])
   await page.close()
 }
 try{
   await check('desktop',{width:1280,height:800},false)
   await check('phone',{width:390,height:844},true)
-  console.log('PASS the AI sheet: after a note and from the menu, prompt, link, copy, Escape')
+  console.log('PASS the AI sheet: after a note, prompt, link, copy, Escape, and the card of an accepted change')
 }finally{await browser.close()}
