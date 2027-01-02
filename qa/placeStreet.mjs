@@ -76,7 +76,14 @@ export async function loadStreet(dir,custom,mode){
   assert.deepEqual(cards,JSON.parse(JSON.stringify(items.map(compactCard))),'Street cards changed')
   checkEvidenceFile(evidence,hash)
   const raw=read(custom??join(dir,'poses.json'))
-  const views=mode?await (await import('./placeAngles.mjs')).planAngles(ways,raw,mode):raw
+  const edges={}
+  if(mode==='wall'){
+    const data=read(evidence)
+    for(const {way,edge} of Array.isArray(data)?data:data.items){
+      if(ways.includes(way)&&/^\d+$/.test(String(edge)))edges[way]??=Number(edge)
+    }
+  }
+  const views=mode?await (await import('./placeAngles.mjs')).planAngles(ways,raw,mode,edges):raw
   const poses=streetViews(ways,views,!!custom||!!mode)
   // Planned views were already checked by the planner. Catch bad overrides
   // before they can queue a 40-frame baseline.

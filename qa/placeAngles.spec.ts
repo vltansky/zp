@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {planAngles} from './placeAngles.mjs'
+import {planAngles,wallCandidates} from './placeAngles.mjs'
 import {streetViews} from './placeStreet.mjs'
 
 test('missing street views get a pair of distinct wall angles and four-metre walks',async()=>{
@@ -25,4 +25,24 @@ test('roof inspection keeps a clear survey point, skips blocked and duplicate po
   assert(Math.hypot(views[1].x-free.x,views[1].z-free.z)>=6)
   assert(views.every(v=>v.eyeM===56&&v.pitch<0))
   assert(Math.abs(views[0].yaw-.23)<.02)
+})
+
+test('wall camera starts outside the original edge for both footprint windings',()=>{
+  const p=[[0,0],[10,0],[10,20],[0,20]]
+  for(const [ring,edge] of [[p,0],[p.slice().reverse(),2]] as const){
+    const [a,b]=wallCandidates(ring,edge,30)
+    assert.deepEqual(a.focus,[5,0])
+    assert.equal(a.x,5)
+    assert.ok(a.z<0&&b.z<0&&b.x!==a.x)
+  }
+  assert.deepEqual(wallCandidates(p,4,30),[])
+})
+
+test('upper end walls remain visible above low annexes from two free positions',async()=>{
+  const views=await planAngles([51014136],[],'wall',{51014136:0})
+  for(const v of views){
+    assert.ok(v.x<-7182&&v.z<1810)
+    assert.ok(v.pitch>0)
+    assert.equal(v.clearance.mode,'walk')
+  }
 })

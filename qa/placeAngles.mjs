@@ -39,7 +39,26 @@ function walk({world,district,player},sampleClearance,x,z,yaw){
   }
 }
 
-async function plan({ways,poses,mode}){
+// A surveyed edge is indexed in the original footprint. Keep the first
+// choice perpendicular to that wall, then try either side of the same view.
+export function wallCandidates(p,edge,height){
+  if(!Number.isInteger(edge)||edge<0||edge>=p.length)return []
+  const [x,z]=p[edge],[a,b]=p[(edge+1)%p.length],width=Math.hypot(a-x,b-z)
+  if(width<1)return []
+  const turn=Math.sign(p.reduce((sum,[x,z],i)=>{
+    const [a,b]=p[(i+1)%p.length]
+    return sum+x*b-z*a
+  },0))
+  const dx=(a-x)/width,dz=(b-z)/width,focus=[(a+x)/2,(b+z)/2]
+  const out=[]
+  for(const k of [1.35,1.9,1,.8])for(const offset of [0,.55,-.55,.95,-.95]){
+    const d=Math.max(18,height*k)
+    out.push({x:focus[0]+d*(turn*dz+offset*dx),z:focus[1]+d*(-turn*dx+offset*dz),focus})
+  }
+  return out
+}
+
+async function plan({ways,poses,mode,edges}){
   const {sampleClearance,validateViews}=await import('./placeCapture.mjs')
   const scene=await createHeadlessScene(await indexedCityJson())
   const {buildingStyle}=await import('../src/buildingStyle.ts')
@@ -50,18 +69,31 @@ async function plan({ways,poses,mode}){
     const b=world.city.buildings.find(b=>b.id===way)
     assert(b,'Unknown way '+way)
     const {rise,levels}=buildingStyle(b),height=rise*levels
-    const center=centre(b.p),[cx,cz]=center
+    const center=centre(b.p)
     const target=b.p.reduce((s,p)=>s+world.height(...p),0)/b.p.length+height*(roof?1:.5)
-    const neighbors=new Sight({buildings:sight.near(sight.walls,center,200).filter(n=>n!==b),roads:[]})
+    const nearby=sight.near(sight.walls,center,200).filter(n=>n!==b)
+    const neighbors=new Sight({buildings:nearby,roads:[]})
     const survey=poses.filter(p=>p.id.startsWith('h'+way+'-'))
     const pair=[]
-    for(const {x,z} of candidates(survey,b.p,center,height)){
+    const aimed=roof?[]:wallCandidates(b.p,edges[way],height)
+    // A low shop annex can hide the base but leave the upper wall visible.
+    // Only try this after clear views of the measured edge are exhausted.
+    const upper=aimed.length?new Sight({buildings:nearby.filter(n=>{
+      const style=buildingStyle(n)
+      return style.levels*style.rise+2>height*.35
+    }),roads:[]}):null
+    const options=[...aimed,...aimed.map(c=>({...c,high:true})),...survey]
+    for(const {x,z,focus=center,high} of candidates(options,b.p,center,height)){
+      const [cx,cz]=focus
       const d=Math.hypot(cx-x,cz-z),yaw=Math.atan2(cx-x,z-cz)
-      if(!Number.isFinite(d)||d<3||inside(x,z,b.p)||neighbors.blocked([x,z],center))continue
+      if(!Number.isFinite(d)||d<3||inside(x,z,b.p))continue
+      if(high){
+        if(neighbors.blocked([x,z],[(cx+x)/2,(cz+z)/2])||upper.blocked([x,z],focus))continue
+      }else if(neighbors.blocked([x,z],focus))continue
       if(pair.some(v=>Math.hypot(v.x-x,v.z-z)<6||Math.cos(yaw-v.yaw)>Math.cos(Math.PI/12)))continue
       const clearance=walk(scene,sampleClearance,x,z,yaw)
       if(!clearance)continue
-      const pitch=Math.atan2(target-scene.player.y-(roof?56:1.64),d)
+      const pitch=Math.atan2(target+(high?.22*height:0)-scene.player.y-(roof?56:1.64),d)
       pair.push({id:'h'+way+'-'+(pair.length+1),x,z,yaw,pitch,fov:60,hour:13,
         viewportWidth:1211,viewportHeight:636,...roof?{eyeM:56}:{},clearance})
       if(pair.length===2)break
@@ -73,10 +105,10 @@ async function plan({ways,poses,mode}){
   return views
 }
 
-export async function planAngles(ways,poses,mode){
+export async function planAngles(ways,poses,mode,edges={}){
   assert(['wall','roof'].includes(mode),'Expected wall or roof')
   assert(Array.isArray(ways)&&ways.length&&ways.every(Number.isSafeInteger)&&Array.isArray(poses),'Expected way IDs and poses')
-  const [views]=await runWorkers(import.meta.url,[{placeAngles:true,ways,poses,mode}])
+  const [views]=await runWorkers(import.meta.url,[{placeAngles:true,ways,poses,mode,edges}])
   return views
 }
 if(workerData?.placeAngles)parentPort.postMessage(await plan(workerData))
