@@ -335,7 +335,12 @@ export function reflectCars(probe:Probe){
             #ifdef USE_COLOR
               chosen=vec4(vColor.rgb,1.);
             #endif
-            if(enamel.x>0.&&chosen.a>.5){
+            // A body finish needs the enamel mask even on a factory-colour atlas.
+            bool paintMask=chosen.a>.5;
+            #ifdef BODY_FINISH
+              paintMask=true;
+            #endif
+            if(enamel.x>0.&&paintMask){
               const vec3 luma=vec3(.2126,.7152,.0722);
               float own=1.-smoothstep(.16,.36,distance(atlas/max(length(atlas),1e-4),normalize(enamel)));
               // The scans fade a blue door into brown rust through purple.
@@ -350,7 +355,7 @@ export function reflectCars(probe:Probe){
               float even=min(1.15,bright/dot(enamel,luma));
               even=mix(even,1.,.7*smoothstep(.35,.7,even));
               enamelled=own;
-              diffuseColor.rgb=mix(atlas,chosen.rgb*even,own);
+              if(chosen.a>.5)diffuseColor.rgb=mix(atlas,chosen.rgb*even,own);
             }
           #endif`}
         float windowMask=${kind==='glass'?'1.':kind==='glazing'?'step(.84,bodyPos.y)':'0.'};

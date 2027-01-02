@@ -3,6 +3,7 @@ import {test} from 'node:test'
 import {mkdtempSync, readdirSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {checkPhotoLanguage} from './photoLanguage.mjs'
 import {addChange, readChanges, recentChanges, releaseChangeIds, changelog} from '../changelog.mjs'
 
 test('agents can independently add entries without updating an index', () => {
@@ -38,6 +39,30 @@ test('a photo belongs to its entry and an orphan photo is rejected', () => {
   assert.ok(!('photo' in entries.find(item => item.text === 'Без фото')))
   writeFileSync(join(dir,'2026-02-01-00000000-0000-4000-8000-000000000000.jpg'),'jpeg')
   assert.throws(() => readChanges(dir), /without a changelog entry/)
+})
+
+test('a change on the map without a picture is pointed out', t => {
+  const dir = mkdtempSync(join(tmpdir(),'zp-changes-'))
+  const warn = t.mock.method(console,'warn',() => {})
+  addChange('Без місця',dir)
+  addChange('З фото',dir,Buffer.from('jpeg'),{at:['0,0']})
+  assert.equal(warn.mock.callCount(),0)
+  addChange('Без фото',dir,undefined,{at:['0,0']})
+  assert.match(warn.mock.calls[0].arguments[0],/--before and --after/)
+})
+
+test('a picture of the English interface is refused', async () => {
+  // Stands in for tesseract: prints the file it was given.
+  const dir = mkdtempSync(join(tmpdir(),'zp-ocr-')), ocr = join(dir,'ocr')
+  writeFileSync(ocr,'#!/bin/sh\ncat "$1"\n',{mode:0o755})
+  const shot = (name:string,text:string) => {writeFileSync(join(dir,name),text); return join(dir,name)}
+  const signs = shot('uk','Грати Налаштування Powered by Gameix Audi sport')
+  const menu = shot('en','Settings Graphics Sound Controls Language Close Places Friends Weather Night Camera Driving')
+  await checkPhotoLanguage([signs],{ocr})
+  await assert.rejects(checkPhotoLanguage([signs,menu],{ocr}),/English interface.*lang=uk/)
+  const warnings:string[] = []
+  await checkPhotoLanguage([menu],{ocr:join(dir,'absent'),warn:(text:string) => warnings.push(text)})
+  assert.match(warnings[0],/NOT checked/)
 })
 
 test('every checked-in fragment appears in both web outputs', () => {

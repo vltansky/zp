@@ -3,12 +3,12 @@ import {vipOpen} from './vipCars.ts'
 import {factory} from './palette.ts'
 import {readSave,writeSave} from './playerSave.ts'
 import {activeSeconds} from './playRewards.ts'
-import {validTuning,vipRim,tintOf} from './tuning.ts'
+import {validTuning,needsVip,withoutVip} from './tuning.ts'
 
 // A renewed pass is a different signed string. Cache its deadline so the
 // car and network frames never parse the badge on every draw.
 let checked='',deadline=0
-export function canUseChrome(){
+export function hasVipFinishPass(){
   if(checked!==own.badge){
     checked=own.badge
     deadline=vipOpen()?Number(checked.split('.')[1]):0
@@ -21,7 +21,7 @@ const key=(index:number)=>'zp-tuning-'+factory[index][0]
 // frame, so neither storage nor parsing the player's stats belongs there.
 export function tuningOf(index:number){
   const code=choices.get(index)??0
-  return vipRim(code)&&!canUseChrome()?tintOf(code):code
+  return needsVip(code)&&!hasVipFinishPass()?withoutVip(code):code
 }
 export function loadTuning(index:number,seconds=activeSeconds()){
   let raw:string|null
@@ -31,7 +31,7 @@ export function loadTuning(index:number,seconds=activeSeconds()){
   return tuningOf(index)
 }
 export function applyTuning(index:number,code:number){
-  if(!validTuning(code,activeSeconds(),canUseChrome()))return false
+  if(!validTuning(code,activeSeconds(),hasVipFinishPass()))return false
   try{
     writeSave(key(index),String(code))
     if(readSave(key(index))!==String(code))return false

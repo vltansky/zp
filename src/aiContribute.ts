@@ -18,14 +18,14 @@ export function aiContribute(ui:Controls){
   dlg.innerHTML=`<header><div><h2 id="aiTitle">${tr('Зробіть це з ChatGPT')}</h2><p class="lead">${tr('Знати код не треба: ChatGPT сам змінить гру за вашим описом.')}</p></div>
     <button type="button" class="close" aria-label="${tr('Закрити')}">${icon('close')}</button></header>
     <div class="aiNote"><blockquote></blockquote><small></small></div>
-    <ol><li>${tr('Відкрийте ChatGPT. Текст для нього вже готовий.')}</li>
+    <ol><li>${tr('Відкрийте ChatGPT у режимі Work. Текст для нього вже готовий.')}</li>
     <li>${tr('Надішліть його й відповідайте на запитання.')}</li>
     <li>${tr('Ми перевіримо зміну, додамо її в гру й назвемо ваш нікнейм у «Що нового».')}</li></ol>
     <a class="aiGo" ${away}>${tr('Відкрити ChatGPT')}</a>
     <button type="button" class="aiCopy">${tr('Скопіювати текст')}</button>
     <output role="status"></output>
     <details><summary>${tr('Що побачить ChatGPT?')}</summary><textarea readonly rows="9" aria-label="${tr('Текст для ChatGPT')}"></textarea></details>
-    <p class="aiNeeds">${tr('Обліковий запис GitHub не потрібен: ChatGPT надішле зміну сам.')} ${tr('Він також коротко повідомить нам, як іде робота.')} <a href="${guideUrl}" ${away}>${tr('Докладніше')}</a></p>`
+    <p class="aiNeeds">${tr('Режим Work є в платних планах ChatGPT, від Plus. Без нього нічого робити не треба: ваш запит ми вже маємо.')} ${tr('Обліковий запис GitHub не потрібен: ChatGPT надішле зміну сам.')} ${tr('Він також коротко повідомить нам, як іде робота.')} <a href="${guideUrl}" ${away}>${tr('Докладніше')}</a></p>`
   document.getElementById('ui')!.append(dlg)
   const $=<E extends HTMLElement>(q:string)=>dlg.querySelector<E>(q)!
   const preview=$<HTMLTextAreaElement>('textarea'),notice=$('output'),go=$<HTMLAnchorElement>('.aiGo')

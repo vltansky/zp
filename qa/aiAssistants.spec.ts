@@ -56,6 +56,14 @@ test('the prompt sends ChatGPT to the repository skills and to real sources befo
   assert.ok(prompt.indexOf('OpenStreetMap')<prompt.indexOf('pnpm check'))
 })
 
+test('a chat that cannot run commands explains why and offers ways on',()=>{
+  const prompt=promptFor({text:'Лавка'},code)
+  assert.ok(prompt.indexOf('Work mode')<prompt.indexOf('1. Get the code'))
+  assert.match(prompt,/Tell me why: [^]*offer me these ways[^]*to Work[^]*I key/)
+  assert.match(prompt,/never just refuse[^\n]*Say why[^\n]*smaller version/)
+  assert.match(prompt,/maintainers already have my first note/)
+})
+
 test('the prompt checks without pictures first and reports its steps',()=>{
   const prompt=promptFor({text:'Лавка'},code)
   for(const step of steps)assert.ok(prompt.includes(step),step)

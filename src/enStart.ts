@@ -1,6 +1,7 @@
 // English for the texts used before the city loads: everything launch.ts imports
 // at once. Each player downloads it, so keep the rest in en.ts.
 export default {
+  'Вийти з гри':'Exit game',
   'Кобальтовий хром · VIP':'Cobalt Chrome · VIP',
   'Без тонування':'No tint',
   'Легке тонування':'Light tint',
@@ -11,6 +12,12 @@ export default {
   'Білі диски':'White rims',
   'Бронзові диски':'Bronze rims',
   'Золоті диски':'Gold rims',
+  'Хромовані диски':'Chrome rims',
+  'Заводський кузов':'Stock body',
+  'Чорний капот':'Black hood',
+  'Подвійні смуги':'Racing stripes',
+  'Карбон · VIP':'Carbon fiber · VIP',
+  'Кузов':'Body finish',
   'Чорні та білі диски':'Black and white rims',
   'До наступної модифікації':'Next modification',
   'Диски':'Rims',

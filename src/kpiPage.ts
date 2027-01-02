@@ -8,7 +8,7 @@ type Kpi={hours:number,at:number,start:number,now:Totals&{signups:number},before
   series:{at:number,players:number,hours:number}[],devices:(Totals&{device:string})[],sources:{name:string,players:number}[],
   days:{day:number,players:number,fresh:number,nextDay:number|null,week:number|null}[],faults:{issue:string,players:number}[],
   frameRate:{groups:{device:string,os:string,fps:number|null,slow:number|null,players:number,before:number|null}[],series:unknown[]},
-  over:Record<string,Values>}
+  over:Record<string,Values>,ai:Record<'looked'|'went'|'started'|'opened'|'live',number>}
 type Values=(number|null)[]
 type Moment={label:string,open:boolean}
 // What a graph button opens. One count is drawn as columns, everything else as lines.
@@ -80,7 +80,7 @@ function bars(rows:{name:string,value:number,note?:string,graph:Graph}[]){
   const top=Math.max(1,...rows.map(r=>r.value))
   return el('ul','bars',...rows.map(r=>{
     const fill=el('i')
-    fill.style.width=Math.max(.5,100*r.value/top)+'%'
+    fill.style.width=(r.value&&Math.max(.5,100*r.value/top))+'%'
     return el('li','',el('span','name',named(r.name,r.graph)),el('span','value',count(r.value),...(r.note?[' ',el('small','',r.note)]:[])),el('span','track',fill))
   }))
 }
@@ -237,6 +237,14 @@ function draw(kpi:Kpi){
       ...(compared?[g.fps===null||g.before===null?'—':signed(g.fps-g.before)]:[]),percent(g.slow),count(g.players)]
   }))
   rates.querySelectorAll('tbody tr').forEach((row,i)=>row.classList.toggle('part',!!kpi.frameRate.groups[i].os))
+  // People at first, then changes: one person can send several.
+  const way:[string,keyof Kpi['ai'],string][]=[[tr('Відкрили вікно ChatGPT'),'looked',tr('гравців')],[tr('Перейшли до ChatGPT'),'went',tr('гравців')],
+    [tr('ChatGPT почав роботу'),'started',tr('змін')],[tr('Створено PR'),'opened','PR'],[tr('Влито в гру'),'live','PR']]
+  const chatgpt=card(tr('Зміни від гравців через ChatGPT'),tr('Перші два кроки — гравці, далі — зміни. Відсоток від попереднього кроку. Рахуємо з 1 січня, 22:54.'),
+    bars(way.map(([name,key,unit],i)=>{
+      const value=kpi.ai[key],last=i?kpi.ai[way[i-1][1]]:0
+      return {name,value,note:i?percent(last?value/last:null):'',graph:one(name,'ai.'+key,'count',unit)}
+    })))
   const back=daily(tr('Повернулися наступного дня'),'nextDay')
   const body=el('div','grid',
     tile(tr('Гравці'),count(now.reached),tr('різних людей дійшли до міста'),one(tr('Гравці'),'players'),change(now.reached,before?.reached)),
@@ -261,9 +269,11 @@ function draw(kpi:Kpi){
     }))),
     card(tr('Кадри за секунду за пристроями'),tr('Середнє за весь час гри. Повільний час — частка, коли було менш ніж 20 кадрів.'),rates),
     card(tr('Як змінюються кадри за секунду'),thin,...lines(each(perSecond,'fps','tenth'))),
+    chatgpt,
     card(tr('Повернення за днями'),tr('Останні 14 днів, незалежно від вибраного періоду'),table([tr('День'),named(tr('Гравці'),daily(tr('Гравці'),'players')),named(tr('Нові'),daily(tr('Нові гравці'),'fresh')),
       named(tr('Наступного дня'),back),named(tr('Через тиждень'),daily(tr('Повернулися через тиждень'),'week'))],
       kpi.days.map(d=>[dayName(d.day),count(d.players),count(d.fresh),percent(d.nextDay),percent(d.week)]))))
+  chatgpt.classList.add('wide')
   body.lastElementChild!.classList.add('wide')
   const late=kpi.start*1000>kpi.at-kpi.hours*3600000
   const crowd=one(tr('Грали одночасно'),'online','count',tr('гравців'),tr('Середня кількість, порахована з часу гри'))

@@ -281,7 +281,7 @@ GROUP BY build ORDER BY summaries DESC LIMIT 100`},
       const condition=`${use('used')} LIKE '% ${marker} %'`
       return `count(DISTINCT if(${condition},${use('distinct_id')},''))-max(if(${condition},0,1))`
     }
-    const finishes=['tint-light','rim-black','rim-white','tint-medium','rim-bronze','tint-dark','rim-gold','rim-cobalt']
+    const finishes=['tint-light','rim-black','rim-white','tint-medium','rim-bronze','tint-dark','rim-gold','rim-cobalt','rim-chrome','body-hood','body-stripes','body-carbon']
     const metrics=['eligible','preview','equip','drive']
     return `SELECT ${use('build')} AS build, SUM(${rows}) AS summaries, max(${rows}) AS max_sampling, ${visitor('reward-eligible:tuning')} AS evaluated, ${visitor('reward-open:tuning')} AS opened, ${visitor('reward-open:tuning-vip')} AS vip_clicks,
   ${finishes.flatMap(finish=>metrics.map(metric=>`${visitor('reward-'+metric+':'+finish)} AS ${finish.replaceAll('-','_')}_${metric}`)).join(',\n  ')}

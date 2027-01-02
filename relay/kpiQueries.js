@@ -18,6 +18,13 @@ const signedUp=`${only('zp_account')} AND ${slot('zp_account','step')}='ok' AND 
 const looked=`(index1!='zp_open' OR ${slot('zp_open','shown')}='visible')`
 
 export const periods=[24,168,720]
+// Changes of our own trials of the ChatGPT way, not of players.
+const ownTrials=['91d3de222123','c8434c66711f']
+// ChatGPT reports its steps since 1 January 2027, 20:54 UTC. Players who went there
+// earlier left no trace after that, and would look like people who gave up.
+const aiStart=1798836840
+const aiUsed=(...names)=>`max(if(${names.map(n=>`position(' ai:${n}' IN ${slot('zp_use','used')})>0`).join(' OR ')},1,0))`
+const aiSteps=['started','opened','live']
 // A day is known to have "come back" only when the later day is over.
 const cohortDays=14
 
@@ -61,6 +68,18 @@ GROUP BY issue ORDER BY visitors DESC LIMIT 6`,
     faultSeries:`SELECT ${bucket} AS bucket, ${slot('zp_fault','issue')} AS issue, count(DISTINCT ${who}) AS visitors
 ${from(hours)} AND ${only('zp_fault')}
 GROUP BY bucket, issue LIMIT 2000`,
+    // From the ChatGPT window in the game to a merged change (relay/playerChanges.js writes the later steps).
+    aiPlayers:`SELECT sum(looked) AS looked, sum(went) AS went
+FROM (SELECT ${who} AS who, ${aiUsed('note','menu')} AS looked, ${aiUsed('chatgpt','copy')} AS went
+${from(hours)} AND ${only('zp_use')} AND toUInt32(timestamp) >= ${aiStart} GROUP BY who) LIMIT 1`,
+    aiPlayerSeries:`SELECT bucket, sum(looked) AS looked, sum(went) AS went
+FROM (SELECT ${bucket} AS bucket, ${who} AS who, ${aiUsed('note','menu')} AS looked, ${aiUsed('chatgpt','copy')} AS went
+${from(hours)} AND ${only('zp_use')} AND toUInt32(timestamp) >= ${aiStart} GROUP BY bucket, who)
+GROUP BY bucket LIMIT 100`,
+    aiChanges:`SELECT index1 AS change, blob1 AS step, min(${bucket}) AS bucket
+FROM zp_player_changes WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR AND toUInt32(timestamp) >= ${aiStart}
+  AND blob1 IN (${aiSteps.map(s=>`'${s}'`).join(',')}) AND index1 NOT IN (${ownTrials.map(c=>`'${c}'`).join(',')})
+GROUP BY change, step LIMIT 10000`,
     // One row per first day, with how many of its players were seen on each later day.
     // The browser ID lives 30 days, so a longer look back would add nothing.
     cohorts:`SELECT first, count() AS players, ${days.map(d=>`sum(d${d}) AS d${d}`).join(', ')}
@@ -135,6 +154,9 @@ function history(data,ats,ranked,running){
     over['slow.'+name]=mean('slow')
     over['measured.'+name]=lists.map(l=>total(l,'visitors'))
   }
+  const ai=by(data.aiPlayerSeries),changes=by(data.aiChanges)
+  for(const step of ['looked','went'])over['ai.'+step]=ai.map(list=>total(list,step))
+  for(const step of aiSteps)over['ai.'+step]=changes.map(list=>list.filter(r=>r.step===step).length)
   return over
 }
 export function kpiSummary(hours,now,data){
@@ -178,7 +200,9 @@ export function kpiSummary(hours,now,data){
   })
   // The whole shown history in one number, weighed by how many people each day brought.
   const known=days.filter(d=>d.nextDay!==null),cameBack=known.reduce((s,d)=>s+d.nextDay*d.fresh,0),could=known.reduce((s,d)=>s+d.fresh,0)
-  return {hours,at:now,start,now:{...period(1),signups:signups(1)},before:comparable?{...period(0),signups:signups(0)}:null,
+  const ai={looked:total(data.aiPlayers,'looked'),went:total(data.aiPlayers,'went'),
+    ...Object.fromEntries(aiSteps.map(step=>[step,data.aiChanges.filter(r=>r.step===step).length]))}
+  return {hours,at:now,start,ai,now:{...period(1),signups:signups(1)},before:comparable?{...period(0),signups:signups(0)}:null,
     nextDay:share(cameBack,could),series,over,frameRate:frameRate(data,ats,over,comparable),
     devices:['phone','desktop'].map(device=>({device,...period(1,device)})),
     sources:other?[...ranked.slice(0,8),{name:'other',players:other}]:ranked,days,

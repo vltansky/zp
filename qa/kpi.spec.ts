@@ -5,7 +5,7 @@ import {kpiQueries,kpiSummary} from '../relay/kpiQueries.js'
 import {badgeClaim} from '../src/roleBadge.ts'
 
 const noon=Date.UTC(2027,0,10,10),today=Math.floor((noon/1000+7200)/86400)
-const empty={start:[{at:String(noon/1000-9*86400)}],steps:[],series:[],sources:[],fps:[],fpsSeries:[],sourceSeries:[],signupSeries:[],faultSeries:[],signups:[],faults:[],cohorts:[]}
+const empty={start:[{at:String(noon/1000-9*86400)}],steps:[],series:[],sources:[],fps:[],fpsSeries:[],sourceSeries:[],signupSeries:[],faultSeries:[],signups:[],faults:[],cohorts:[],aiPlayers:[],aiPlayerSeries:[],aiChanges:[]}
 
 test('shares stand on people and add up over devices',()=>{
   const step=(current:number,event:string,device:string,visitors:number,seconds=0)=>({current,event,device,visitors:String(visitors),seconds})
@@ -49,6 +49,15 @@ test('frame rate is weighed by playing time, and thin points are left out',()=>{
   assert.equal(groups[1].slow,.1)
   assert.deepEqual(series.at(-1),{at:hour,ios:30,android:null,win:null,mac:null})
   assert.equal(series.length,24)
+})
+
+test('the ChatGPT way counts players, then changes',()=>{
+  const hour=Math.floor(noon/3600000),row=(change:string,step:string)=>({change,step,bucket:String(hour)})
+  const s=kpiSummary(24,noon,{...empty,aiPlayers:[{looked:'9',went:'5'}],aiPlayerSeries:[{bucket:hour-1,looked:'6',went:'5'}],
+    aiChanges:[row('a','started'),row('b','started'),row('a','opened'),row('a','live')]})
+  assert.deepEqual(s.ai,{looked:9,went:5,started:2,opened:1,live:1})
+  const over=s.over as Record<string,(number|null)[]>
+  assert.deepEqual([over['ai.looked'].at(-2),over['ai.started'].at(-1),over['ai.opened'].at(-1)],[6,2,1])
 })
 
 test('every number of the page has a history of the same length',()=>{

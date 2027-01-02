@@ -1,6 +1,6 @@
 import {tuningAward} from './tuningPanel.ts'
 import {recordEligibility} from './tuningEligibility.ts'
-import {canUseChrome} from './carTuning.ts'
+import {hasVipFinishPass} from './carTuning.ts'
 import type {tuningMenu} from './tuningMenu.ts'
 import {tr} from './i18n.ts'
 import type {Player} from './motion.ts'
@@ -158,7 +158,7 @@ export function rewardActions(p:Player,refresh:()=>void,available:()=>boolean,tu
   })
   window.addEventListener('zp-tuning-unlock',e=>{
     const {target,after,shared}=(e as CustomEvent<{target:number;after:number;shared:boolean}>).detail
-    recordEligibility(after,canUseChrome())
+    recordEligibility(after,hasVipFinishPass())
     if(document.hidden||document.querySelector('dialog[open]')||!tuning.available())return
     if(!shared){
       hide()

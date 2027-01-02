@@ -26,6 +26,7 @@ import {doorPlay} from './doorPlay.ts'
 import {drawnDoors} from './doorsteps.ts'
 import {basinReflections} from './poolMirror.ts'
 import {advanceWind,leafArraysReady,startLeafNormals} from './foliage.ts'
+import {exitButton} from './exitApp.ts'
 import {telemetry} from './telemetry.ts'
 import {trackPlayRewards} from './playerBadges.ts'
 import {tourOf} from './routeChoice.ts'
@@ -699,6 +700,7 @@ async function start(){
   }
   const garageNames=carNames(garageFleet.choices.map(c=>c.name))
   const ui:Controls=new Controls(player,sky,spawn,resize,arrival,garageNames,cam,traffic,{landing,teleport},district.prefetch)
+  exitButton(document.querySelector('#settings .extras'),'menu')
   ui.fluff=fluff
   ui.onHorn=()=>{foot.horn(player);birds.horn(player)}
   if(drive){

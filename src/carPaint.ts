@@ -1,4 +1,4 @@
-import {exterior,tunedMaterial,untuned} from './tuningFinish.ts'
+import {bodyMaterial,exterior,tunedMaterial,untuned} from './tuningFinish.ts'
 import type {District} from './publicStyle.ts'
 import * as T from 'three'
 import {coat} from './carFinish.ts'
@@ -19,7 +19,12 @@ export function refreshPanes(car:T.Object3D){
 }
 const last=new WeakMap<T.Object3D,number|undefined>()
 /** The material a body left the factory with. */
-export const factoryPaint=<M extends T.Material>(m:M)=>(origin.get(m) as M|undefined)??untuned(m)
+export function factoryPaint<M extends T.Material>(material:M){
+  // A finish can wrap a custom paint. Undo both layers before recolouring
+  // or handing a cloned car to another player.
+  const base=untuned(material)
+  return (origin.get(base) as M|undefined)??base
+}
 function painted(base:T.MeshStandardMaterial,hex:number){
   let list=copies.get(base)
   if(!list)copies.set(base,list=new Map())
@@ -62,6 +67,7 @@ export function paintCar(car:T.Object3D,hex?:number,personal='',area?:District,t
       return
     }
     if(o.userData.enamel===undefined&&!base.userData.enamel&&!enamelNames.has(base.name))return
-    o.material=hex===undefined?base:painted(base,hex)
+    const colour=hex===undefined?base:painted(base,hex)
+    o.material=bodyMaterial(colour,tuning)
   })
 }

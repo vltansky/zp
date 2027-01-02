@@ -20,6 +20,9 @@ function summary(text) {
 export async function makePhoto(files) {
   // CI runs the changelog checks before dependencies are installed.
   const {default:sharp} = await import('sharp')
+  // A computed address keeps the check and the English dictionary out of the bundled Vite config.
+  const {checkPhotoLanguage} = await import(new URL('./qa/photoLanguage.mjs',import.meta.url).href)
+  await checkPhotoLanguage(files)
   const jpeg = image => image.flatten({background:'#fff'}).jpeg({quality:82,mozjpeg:true}).toBuffer()
   if (files.length === 1)
     return jpeg(sharp(files[0]).rotate().resize({width:1600,height:1600,fit:'inside',withoutEnlargement:true}))
@@ -74,6 +77,8 @@ export function addChange(text, dir = 'changes', photo, locations = {}) {
   writeFileSync(path, '- ' + message + '\n', {flag:'wx'})
   if (points.length) writeFileSync(path.replace(/md$/,'json'),JSON.stringify(points)+'\n',{flag:'wx'})
   if (photo) writeFileSync(path.replace(/md$/,'jpg'), photo, {flag:'wx'})
+  else if (points.length) console.warn('This change has a place on the map but no picture. If it is visible in the game, delete ' + path +
+    ' with its .json and run the command again with --before and --after.')
   return path
 }
 
