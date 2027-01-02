@@ -98,6 +98,7 @@ export default {
   'Копіювати фото':'Copy photo',
   'Фото скопійовано':'Photo copied',
   'Не вдалося скопіювати. Завантажте фото.':'Could not copy. Download the photo instead.',
+  'Гра оновилася або зник зв’язок. Перезавантажте сторінку, щоб відкрити альбом. Ваші фото збережено.':'The game was updated or the connection dropped. Reload the page to open the album. Your photos are saved.',
   'Не вдалося відкрити фотоальбом':'Could not open the photo album',
   'Тут з’являться ваші знімки міста.':'Your photos of the city will appear here.',
   'Попереднє фото':'Previous photo',
