@@ -11,8 +11,8 @@
 #cityChat #connection{margin:3px 3px 3px 2px;min-height:28px;padding:0 9px;border:1px solid var(--line);border-radius:7px;color:var(--accent);white-space:nowrap}
 #cityChat form{width:100%;padding:4px;margin-top:6px}
 #message{width:0;flex:1;min-width:0;outline:none;background:none;border:0;padding:6px;font-size:16px;user-select:text}
-#cityLog{margin-top:5px;text-shadow:0 1px 3px black;overflow-wrap:anywhere;max-height:22dvh;overflow:hidden}
-#cityLog>div{background:#09191caa;border-radius:6px;padding:3px 7px;margin:2px 0;width:fit-content}
+#cityLog{margin-top:5px;text-shadow:0 1px 3px #000,0 0 6px #0009;overflow-wrap:anywhere;max-height:22dvh;overflow:hidden}
+#cityLog>div{background:#09191cd1;border-radius:6px;padding:3px 7px;margin:2px 0;width:fit-content;box-shadow:0 1px 4px #0005}
 #cityLog button{display:inline;min-height:0;padding:2px;color:var(--accent);font-weight:700}
 #cityLog .report{padding:2px 6px;color:var(--muted);line-height:0}
 #cityChat:not(.writing) .report{display:none}
