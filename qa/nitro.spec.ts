@@ -46,7 +46,7 @@ test('the speed cap rises only during a burn and bleeds back to cruise',()=>{
   assert.equal(speedCap(true,20,dt),nitro.top)
   assert.equal(speedCap(false,20,dt),nitro.cruise)
   assert.ok(Math.abs(speedCap(false,45,.1)-(45-nitro.bleed*.1))<1e-9)
-  assert.equal(speedCap(false,60,dt),nitro.top,'never above the nitro top')
+  assert.ok(Math.abs(speedCap(false,60,.1)-(60-nitro.bleed*.1))<1e-9,'a faster car slows down without a jolt')
   assert.equal(thrust(false,10,1),0)
   assert.equal(thrust(true,10,1),nitro.thrust)
   assert.equal(thrust(true,nitro.top,1),0,'no push at the top speed')

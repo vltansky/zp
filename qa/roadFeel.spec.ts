@@ -163,6 +163,21 @@ test('nitro is strong but each car keeps its own weight and ceiling',()=>{
   assert.ok(light<150&&quick>light+15,light+' '+quick)
 })
 
+test('nitro makes every car faster than it is without, the VIP cars too',()=>{
+  for(const model of [...cars,14,15]){
+    const settle=(boost:boolean)=>{
+      const {p}=rig(model>6?0:model,0)
+      if(model>6)p.borrowed={model} as typeof p.borrowed
+      for(let i=0;i<2400;i++)p.tick(1/60,1,0,boost,false,false)
+      return p
+    }
+    const plain=settle(false).speed,p=settle(true),fast=p.speed
+    assert.ok(fast>plain*1.1,model+': '+plain*3.6+' plain, '+fast*3.6+' with nitro')
+    p.tick(1/60,1,0,false,false,false)
+    assert.ok(fast-p.speed<.2,model+' eases off when the burn ends: '+(fast-p.speed))
+  }
+})
+
 test('a timed route keeps the car its record was set with',()=>{
   const {p,hold}=rig(2,0)
   p.timed=true
