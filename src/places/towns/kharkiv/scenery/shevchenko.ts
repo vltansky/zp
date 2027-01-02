@@ -3,6 +3,7 @@ import type {Site} from '../../../../landmarks.ts'
 import {solidBox,type Scene} from '../../scene.ts'
 import type {Point} from '../../../../types.ts'
 import {pave,spot} from '../parts/paving.ts'
+import {taperedPrism} from '../parts/taperedPrism.ts'
 
 const bronze=0x34332f,granite=0x4b494b,worn=0x5b5756,kerb=0x77787b
 // Faces east to вул. Сумська; local x runs north and z towards the street.
@@ -12,17 +13,9 @@ const coat=new T.CylinderGeometry(.36,.5,1,12),chest=new T.CylinderGeometry(.5,.
 const ball=new T.SphereGeometry(.5,12,8)
 const limb=new T.CylinderGeometry(.4,.5,1,8)
 
-const prism=(ring:Point[],taper:number)=>{
-  const shape=new T.Shape(ring.map(([x,z])=>new T.Vector2(x,-z)))
-  const body=new T.ExtrudeGeometry(shape,{depth:1,bevelEnabled:false}).rotateX(-Math.PI/2)
-  const at=body.attributes.position
-  for(let i=0;i<at.count;i++)if(at.getY(i)>.5)at.setXYZ(i,at.getX(i)*taper,1,at.getZ(i)*taper)
-  body.computeVertexNormals()
-  return body
-}
 // Three-sided shaft with cut corners: broad to the street, a ridge at the back.
-const shaft=prism([[-1.5,1.7],[1.1,1.7],[1.6,1.2],[1.6,.2],[.5,-2.5],[-.5,-2.5],[-1.9,.2],[-1.9,1.2]],.9)
-const plinth=prism([[-3.7,2.5],[1.9,2.5],[2.6,1.8],[2.6,-.6],[1.2,-3.6],[-1.2,-3.6],[-3.7,-.6]],.95)
+const shaft=taperedPrism([[-1.5,1.7],[1.1,1.7],[1.6,1.2],[1.6,.2],[.5,-2.5],[-.5,-2.5],[-1.9,.2],[-1.9,1.2]],.9)
+const plinth=taperedPrism([[-3.7,2.5],[1.9,2.5],[2.6,1.8],[2.6,-.6],[1.2,-3.6],[-1.2,-3.6],[-3.7,-.6]],.95)
 
 interface Pose{x:number;y:number;z:number;h:number;yaw:number;lean?:number;reach?:number;girth?:number}
 
