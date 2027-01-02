@@ -6,7 +6,7 @@ export interface Game{
   id:string;design:Layout;author:string;mine:boolean;players:number;likes:number;runs:number
   vote:number|null;official:boolean;eligible:boolean
 }
-interface Reply{games:Game[];game:Game;key:string;admin:boolean;tested:string[]}
+interface Reply{games:Game[];game:Game;key:string;admin:boolean;existing?:boolean}
 const local=['127.0.0.1','localhost'].includes(location.hostname)
 const url=local?'http://127.0.0.1:8796/games':'https://zp-creator.vl-tansky.workers.dev/games'
 const storage='zp-gold-identity'

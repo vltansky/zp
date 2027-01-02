@@ -106,11 +106,10 @@ export class GoldGames{
     }
     if(op==='publish'||op==='tests'){
       const data=JSON.stringify(layout(design))
-      const tested=q('SELECT side FROM tests WHERE player=? AND design=? AND created>?',player,data,now-7*86400000).map(r=>r.side)
-      if(op==='tests')return {tested}
-      check(tested.length===2,'test')
+      // Older clients still display their completed practice runs. Publishing is independent.
+      if(op==='tests')return {tested:q('SELECT side FROM tests WHERE player=? AND design=? AND created>?',player,data,now-7*86400000).map(r=>r.side)}
       const existing=q('SELECT id,hidden FROM games WHERE design=?',data)[0]
-      if(existing){check(!existing.hidden,'hidden');return {game:card(read(existing.id)),admin}}
+      if(existing){check(!existing.hidden,'hidden');return {game:card(read(existing.id)),admin,existing:true}}
       check(q('SELECT count(*) n FROM games WHERE author=? AND created>?',player,now-86400000)[0].n<5,'limit')
       const game=crypto.randomUUID()
       q('INSERT INTO games(id,author,design,created) VALUES(?,?,?,?)',game,player,data,now)
