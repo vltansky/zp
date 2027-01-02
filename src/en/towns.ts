@@ -1,5 +1,4 @@
 export default {
-  'Запоріжжя':'Zaporizhzhia',
   'Херсон':'Kherson',
   'Харків':'Kharkiv',
   'Дніпропетровськ':'Dnipropetrovsk',
