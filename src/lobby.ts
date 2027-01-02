@@ -74,6 +74,7 @@ const places:readonly Panel[]=[
   {id:'own',title:tr('Додому'),note:tr('Дім, адреса або точка на мапі')}
 ]
 // Roughly where each picture was taken, to show a familiar one for the last visit.
+// It has its own view of the place, or the same picture would stand twice in the row.
 const around:readonly (readonly [id:string,at:Point])[]=[['april',[63,-489]],['dam',[-1453,-1918]],['island',[-2620,-796]],['bridge',[-1610,340]]]
 const vaz=english?'VAZ-':'ВАЗ-'
 // The cars of the transport menu in its order: what is kept, what is shown.
@@ -134,7 +135,7 @@ export function openLobby(tips:()=>void):Lobby{
     if(id!=='last')return picture(id+'-'+when)
     const far=([,[x,z]]:typeof around[number])=>Math.hypot(x-last!.p[0],z-last!.p[1])
     const near=around.reduce((a,b)=>far(b)<far(a)?b:a)
-    return picture((far(near)<900?near[0]:'own')+'-'+when)
+    return picture((far(near)<900?near[0]:'own')+'-last-'+when)
   }
   let own=panels.length-1
   let open=last?0:panels.findIndex(p=>p.id===read(()=>localStorage.getItem(placeKey)))

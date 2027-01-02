@@ -7,7 +7,7 @@ import {sample} from './plan.mjs'
 
 // This function runs in Chrome. Keep the player close to the shot so the game
 // streams the right district even when the nearest menu stop is kilometres away.
-async function start({shot,fps,quality}){
+export async function start({shot,fps,quality}){
   const {sky,world,cam,player:p,replay,city,ui}=sim
   if(!replay)throw Error('Rebuild the standalone with pnpm standalone for QA replay support')
   const [x,z]=shot.anchor
