@@ -2,7 +2,7 @@ import {cinema} from './scenery/kosmosCinema.ts'
 import {school80} from './scenery/kosmosSchool.ts'
 import {kosmosTowers} from './scenery/kosmosTowers.ts'
 import {retail96} from './scenery/kosmosRetail.ts'
-import {ridgedRoof} from '../roofline.ts'
+import {arcade98} from './scenery/kosmosArcade.ts'
 import {Face} from '../masonry.ts'
 import type {BuildingHooks,Place} from './place.ts'
 
@@ -80,18 +80,12 @@ export const place:Place={name:'kosmos',buildings:[
   [195056875,school80],
   [195056680,retail96],
   ...kosmosTowers,
-  [195056869,{facade({b,building,top,lod}){
-    // The cafe-side gable is split into two collinear edges on the map.
-    const f=new Face(building.p[1],building.p[2],b)
-    ridgedRoof(f,top+.03,15.25,top+2.6,7.4,0xd4d3c8,0xc0c1b8)
-    if(lod<2)for(const x of [12,25,37])f.box(x,top,.84,2.94,-6,.75,0x8b8479,true)
-    return false
-  }}],
+  [195056869,arcade98],
   [195056695,{facade({b,building,top,lod}){
-    const f=new Face(building.p[1],building.p[2],b),span=f.length/3
+    const f=new Face(building.p[2],building.p[1],b),span=f.length/3
     for(let i=0;i<3;i++){
       const x=span*(i+.5)
-      f.box(x,top,span-.08,.26,0,14.5,i===2?0x958a82:0xa7a7a2,true)
+      f.box(x,top,span-.08,.26,0,14.5,i===0?0x958a82:0xa7a7a2,true)
       if(lod<2)for(const s of [-1,1])f.box(x+s,top+.25,.48,.82,-9,3,0x686562,true)
     }
     return false

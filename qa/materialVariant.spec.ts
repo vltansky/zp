@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {materialSource,materialVariant,syncMaterialVariants} from '../src/materialVariant.ts'
+import {materialSource,materialVariant,setMaterialVisible,syncMaterialVariants} from '../src/materialVariant.ts'
 
 test('materialVariant caches distinct clones per usage key and preserves shader state',()=>{
   const base=new T.MeshStandardMaterial({color:0x445566,roughness:.4})
@@ -53,4 +53,18 @@ test('syncMaterialVariants propagates late shader hooks to existing clones',()=>
   syncMaterialVariants(base)
   assert.equal(inst.emissiveIntensity,1.25)
   assert.equal(inst.version,vBefore)
+})
+
+test('setMaterialVisible hides and restores all cached variants alongside base',()=>{
+  const base=new T.MeshStandardMaterial({color:0x334455})
+  const batched=materialVariant(base,'batched')
+  const inst=materialVariant(base,'inst')
+  setMaterialVisible(base,false)
+  assert.equal(base.visible,false)
+  assert.equal(batched.visible,false)
+  assert.equal(inst.visible,false)
+  setMaterialVisible(base,true)
+  assert.equal(base.visible,true)
+  assert.equal(batched.visible,true)
+  assert.equal(inst.visible,true)
 })

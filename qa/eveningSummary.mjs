@@ -79,6 +79,6 @@ if (import.meta.main) {
     return {picks:[]}
   })
   console.log(JSON.stringify(choice,null,1))
-  const summary = {...choice,districts:byDistrict(entries)}
+  const summary = {...choice,ids:entries.map(({id}) => id.slice(0,8)),districts:byDistrict(entries)}
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT,'summary='+JSON.stringify(summary)+'\n')
 }

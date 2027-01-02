@@ -5,6 +5,15 @@ export const insideIosApp=()=>named('ZaporizhzhiaApp')
 /** Windows and Mac. */
 export const insideDesktopApp=()=>named('ZaporizhzhiaDesktop')
 export const insideShell=()=>insideIosApp()||insideDesktopApp()
+/** iPads report a Mac with a touch screen. */
+export const deviceOs=(agent:string,touch=0)=>/iPhone|iPad|iPod/.test(agent)||/Mac/.test(agent)&&touch>1?'ios':
+  /Android/.test(agent)?'android':
+  /Mac/.test(agent)?'mac':
+  /Windows|Win32|Win64|WOW64/.test(agent)?'win':
+  /Linux|X11/.test(agent)?'linux':'other'
+/** A page opened inside Telegram, Instagram and the like, without the browser's own settings. */
+export const inAppBrowser=(agent:string)=>/Instagram|Telegram|FBAN|FBAV|FB_IAB|TikTok|BytedanceWebview|musical_ly|Viber|\bLine\/|; wv\)|\bwv\b/i.test(agent)
+  ||/iPhone|iPad|iPod/.test(agent)&&/AppleWebKit/.test(agent)&&!/Safari\/|CriOS|FxiOS|EdgiOS|OPiOS/.test(agent)
 /** Google refuses embedded pages. The Windows and Mac app signs in through the browser since
  * 1.1 (desktop/login.mjs). The iPhone app does not: Apple wants its own sign-in beside it.
  * Without one, progress stays on the device, as for any guest. */

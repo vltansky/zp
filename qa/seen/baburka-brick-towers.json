@@ -1,0 +1,14 @@
+{
+ "batch": "baburka-brick-towers",
+ "date": "2027-01-02",
+ "pick": "survey",
+ "captured": "2027-01",
+ "source": "PhotoBuildings, https://photobuildings.com/list.php?cid=146&mid=116",
+ "rights": "CC BY-SA. Адресні дані, без фотографій.",
+ "note": "Місяць звірки каталогу. Цегляна серія 87, проєкт 124-87-107. Зіставлено адресу, координати і 14 поверхів. Оздоблення 2016 року не встановлено.",
+ "items": [
+  {"way":102808891,"fact":"wall","value":"brick","note":"Преображенського, 27. https://photobuildings.com/object/110730/"},
+  {"way":200241834,"fact":"wall","value":"brick","note":"Сергієнка, 70. https://photobuildings.com/object/110731/"},
+  {"way":200241861,"fact":"wall","value":"brick","note":"Героїв 93-ї Бригади, 40-А. https://photobuildings.com/object/110732/"}
+ ]
+}

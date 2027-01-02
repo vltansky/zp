@@ -1,6 +1,7 @@
 import {voiceCurve,voiceLevel} from './voiceLevel.ts'
 import {saveVoiceMutes,voiceMutes} from './voiceMutes.ts'
 import {plainKey} from './cardKeys.ts'
+import {micAccess} from './micAccess.ts'
 import {micKey,voiceControls} from './voiceControls.ts'
 import {voiceGaps,voiceGate,voiceQueue} from './voiceQueue.ts'
 import {voiceStats} from './voiceStats.ts'
@@ -63,6 +64,9 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
   const gaps=stats?.quality??voiceGaps()
   const muted=new Set<string>()
   let held=0
+  // The key went up while the browser was still asking: nobody is holding it to talk.
+  let letGo=false
+  const access=micAccess(ui.touch,()=>ui.toast(ui.touch?tr('Мікрофон дозволено. Торкніться його, щоб говорити.'):tr('Мікрофон дозволено. Натисніть ~, щоб говорити.'),6000))
   let pendingMutes:string[]=[]
   const controls=voiceControls(ui.touch,display,muted,(name,flag)=>{
     if(flag&&!report(name))return ui.toast(tr('Немає зв’язку'))
@@ -179,7 +183,7 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
   }
   // The microphone went off without the player's hand: another window, a lost
   // connection, a phone call. Say so once the player is back and can switch it on.
-  let off=false
+  let off=false,asking=false
   function interrupted(why:string){
     if(!stream||held)return
     off=true
@@ -194,6 +198,9 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
     if(node&&v2)send('voice:quiet')
     request++
     waiting=false
+    // A card about a refusal stays: the player may have left for the settings it names.
+    if(asking)access.close()
+    asking=false
     stream?.getTracks().forEach(track=>track.stop())
     stream=undefined
     input?.disconnect()
@@ -275,24 +282,47 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
     if(!micKey(e)||!held)return
     const long=performance.now()-held>450
     held=0
-    if(long&&(waiting||stream))mute()
+    if(!long)return
+    // A question of the browser outlives the press. Dropping it here would lose the answer.
+    if(asking)letGo=true
+    else if(waiting||stream)mute()
   })
   controls.mic.onclick=()=>{
     off=false
     if(waiting||stream)return mute()
-    withTerms('voice',()=>{void speak()},ui)
+    withTerms('voice',locked=>{void speak(locked)},ui)
   }
-  async function speak(){
+  async function speak(locked:boolean){
     const context=start('talk')
     if(!context)return
     if(stats)stats.data.attempt=1
     const id=++request
     waiting=true
+    letGo=false
+    access.close()
+    asking=access.asks()
+    if(asking){
+      // The captured mouse cannot reach the browser's question, and Esc would open the menu.
+      access.asking()
+      if(document.pointerLockElement)document.exitPointerLock()
+    }
     render()
+    const answered=()=>{
+      if(id!==request)return
+      asking=false
+      access.close()
+      if(locked&&!ui.paused&&!document.pointerLockElement&&document.hasFocus())document.getElementById('game')?.requestPointerLock?.()?.catch(()=>{})
+    }
     try{
       const media=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
       if(request!==id)return media.getTracks().forEach(track=>track.stop())
       if(stats)stats.data.granted=1
+      answered()
+      if(letGo){
+        media.getTracks().forEach(track=>track.stop())
+        mute()
+        return ui.toast(tr('Мікрофон дозволено. Натисніть ~, щоб говорити.'),6000)
+      }
       stream=media
       media.getAudioTracks()[0].onended=()=>{if(id===request){interrupted('device');mute();tellOff()}}
       if(!loaded){
@@ -337,11 +367,11 @@ export function voiceChat(ui:Controls,camera:Camera,bodies:Map<string,Rider>,blo
       render()
       ui.toast(tr('Мікрофон увімкнено · до 100 м'))
     }catch(error){
-      if(stats&&id===request){
-        const reason=error instanceof DOMException?error.name:''
-        stats.data.failure=reason==='NotAllowedError'?'denied':reason==='NotFoundError'?'missing':reason==='NotReadableError'?'busy':'capture'
-      }
-      if(id===request){mute();ui.toast(tr('Не вдалося ввімкнути мікрофон. Перевірте дозвіл браузера.'))}
+      if(id!==request)return
+      answered()
+      mute()
+      const why=access.refused(error)
+      if(stats)stats.data.failure=why
     }
   }
   const visible=()=>!document.hidden&&!ui.paused&&!document.body.dataset.lesson&&

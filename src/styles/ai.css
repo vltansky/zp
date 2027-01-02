@@ -35,4 +35,4 @@
 .touchUi #aiOffer kbd{display:none}
 /* A change of this player was accepted. The cards that answer Y themselves go first. */
 #changeLive small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
-#news:has(>:is(#event,#events,#voiceHint,#fairHint,#rally):not([hidden])) #changeLive{display:none!important}
+#news:has(>:is(#event,#events,#voiceHint,#micHelp,#fairHint,#rally):not([hidden])) #changeLive{display:none!important}

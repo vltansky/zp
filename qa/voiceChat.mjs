@@ -15,6 +15,8 @@ async function player(activated,desktop=false){
   // Playwright evaluation can itself grant activation. Exercise both possible
   // orders of the Play gesture and server welcome deterministically.
   await page.addInitScript(active=>{
+    const ask=navigator.permissions.query.bind(navigator.permissions)
+    navigator.permissions.query=what=>what.name==='microphone'?Promise.resolve(Object.assign(new EventTarget(),{state:'prompt'})):ask(what)
     window.played=0
     window.loudest=0
     const start=AudioBufferSourceNode.prototype.start
@@ -165,8 +167,38 @@ try{
   await desktop.waitForFunction(()=>window.track.readyState==='ended')
   assert.equal(await button.getAttribute('aria-pressed'),'false')
   assert.equal(await desktop.locator('#voiceListen').isChecked(),true)
+  // The browser asks, the player closes the question, then allows the site in the settings.
+  await desktop.evaluate(()=>{
+    window.capture=navigator.mediaDevices.getUserMedia
+    navigator.mediaDevices.getUserMedia=()=>new Promise((yes,no)=>{window.answer={yes:()=>window.capture().then(yes),no:why=>no(new DOMException(why,'NotAllowedError'))}})
+  })
+  const help=desktop.locator('#micHelp')
+  await desktop.keyboard.press(key)
+  await desktop.waitForFunction(()=>window.answer)
+  assert.match(await help.textContent(),/Allow the microphone/)
+  await desktop.evaluate(()=>window.answer.no('Permission dismissed'))
+  await desktop.waitForFunction(()=>document.querySelector('#micHelp').textContent.includes('Press ~ again'))
+  // The settings take the player to another window. The card waits for the return.
+  await desktop.evaluate(()=>window.dispatchEvent(new Event('blur')))
+  assert.equal(await help.isVisible(),true)
+  // A cap answers only once its card has faded in. One press closes one card, and an event can stand first.
+  await help.evaluate(card=>Promise.all(card.getAnimations().map(a=>a.finished)))
+  for(let i=0;i<3&&await help.isVisible();i++)await desktop.keyboard.press('Backspace')
+  assert.equal(await help.isVisible(),false)
+  // A key let go while the browser asks keeps the answer and leaves the microphone off.
+  await desktop.evaluate(()=>{window.answer=undefined})
+  await desktop.keyboard.down(key)
+  await desktop.waitForFunction(()=>window.answer)
+  await desktop.waitForTimeout(550)
+  await desktop.keyboard.up(key)
+  assert.equal(await help.isVisible(),true)
+  await desktop.evaluate(()=>window.answer.yes())
+  await desktop.waitForFunction(()=>document.body.textContent.includes('Microphone allowed. Press ~ to talk.'))
+  assert.equal(await desktop.evaluate(()=>window.track.readyState),'ended')
+  assert.equal(await button.getAttribute('aria-pressed'),'false')
+  assert.equal(await help.isVisible(),false)
   assert.deepEqual(errors,[])
-  console.log('Nearby playback, saved listening, mobile mic, heard-by count, lost mic notice, desktop toggle and push-to-talk passed')
+  console.log('Nearby playback, saved listening, mobile mic, heard-by count, lost mic notice, refused access, desktop toggle and push-to-talk passed')
 }finally{
   await browser.close()
   await relay?.stop()

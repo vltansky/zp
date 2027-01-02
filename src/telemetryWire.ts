@@ -85,7 +85,7 @@ export const slots=(event:EventName)=>[...blobs(event),...doubles(event)].map(fi
 // else is stored as "other": no sentence, address or foreign markup reaches the dataset.
 const word=/^[\w .:-]{0,80}$/,id=/^[a-f\d-]{36}$/
 const shapes:Record<string,RegExp>={
-  entry:/^(listen|talk|hint|saved)?$/,failure:/^(denied|missing|busy|audio|capture)?$/,
+  entry:/^(listen|talk|hint|saved)?$/,failure:/^(denied|dismissed|blocked|system|missing|busy|audio|capture)?$/,
   run:id,distinct_id:id,build:/^[\w-]{1,40}$/,device:/^(phone|desktop)$/,os:/^(ios|android|mac|win|linux|other)$/,webview:/^(yes|no)$/,app:/^(android|ios|desktop|standalone|none)$/,
   preset:/^(low|medium|high)?$/,tier:/^(standard|light|software)?$/,
   referring_domain:/^[\w.$:-]{0,100}$/,account:/^[a-f\d]{16}$/,used:/^[\w :-]{0,4500}$/,shown:/^[\w :-]{0,4500}$/,

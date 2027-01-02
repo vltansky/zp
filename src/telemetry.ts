@@ -1,5 +1,5 @@
 import type {IdleStep} from './idleSeat.ts'
-import {insideDesktopApp,insideIosApp} from './appShell.ts'
+import {deviceOs,inAppBrowser,insideDesktopApp,insideIosApp} from './appShell.ts'
 import {clockPeriod,lagMeter,meter,usageMeter,type Send} from './telemetrySummaries.ts'
 import {delivery} from './telemetryDelivery.ts'
 
@@ -442,13 +442,7 @@ function connect(){
   const agent=navigator.userAgent??'',touch=navigator.maxTouchPoints??0
   const device=/Android|iPhone|iPad|iPod|Mobile/.test(agent)||/Mac/.test(agent)&&touch>1?'phone':'desktop'
   // Coarse, bounded runtime traits only — never send raw userAgent, screen size, or GPU strings.
-  const os=/iPhone|iPad|iPod/.test(agent)||/Mac/.test(agent)&&touch>1?'ios':
-    /Android/.test(agent)?'android':
-    /Mac/.test(agent)?'mac':
-    /Windows|Win32|Win64|WOW64/.test(agent)?'win':
-    /Linux|X11/.test(agent)?'linux':'other'
-  const webview=/Instagram|Telegram|FBAN|FBAV|FB_IAB|TikTok|BytedanceWebview|musical_ly|Viber|\bLine\/|; wv\)|\bwv\b/i.test(agent)
-    ||/iPhone|iPad|iPod/.test(agent)&&/AppleWebKit/.test(agent)&&!/Safari\/|CriOS|FxiOS|EdgiOS|OPiOS/.test(agent)?'yes':'no'
+  const os=deviceOs(agent,touch),webview=inAppBrowser(agent)?'yes':'no'
   // Any copy opened from its own icon, the app too if a phone hides the referrer.
   const app=insideIosApp()?'ios':insideDesktopApp()?'desktop':insideAndroidApp()?'android':globalThis.matchMedia?.('(display-mode: standalone)').matches?'standalone':'none'
   const rawDpr=window.devicePixelRatio

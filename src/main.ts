@@ -1330,7 +1330,7 @@ async function start(){
     // Behind a loading screen, a photo or a pause a wait is invisible and a gap is not.
     // Past buildingEnds a phone draws every finished shader and keeps leaving out
     // the rest. Forcing those all at once froze Safari for 14 seconds.
-    shaders.active=rehearsal||mobileFast&&frames<opens||!whole&&frames>=opens&&!menu.open&&!ui.paused&&!photo.active&&!reference&&!document.hidden
+    shaders.active=rehearsal||mobileFast&&frames<opens||!whole&&frames>=opens&&!menu.open&&!ui.paused&&!photo.active&&!referenceCapture&&!document.hidden
     whole=false
     const hourBin=Math.floor(sky.hour*6),aerialOn=aerial>0
     if(cameraCut!==keyCut||sky.weather!==keyWeather||hourBin!==keyHour||photo.active!==keyPhoto||seated!==keySeated||ui.paused!==keyPaused||aerialOn!==keyAerial){
