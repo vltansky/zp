@@ -129,7 +129,7 @@ export function readChanges(dir = 'changes') {
 const photoFile = ({date,id}, dir = 'changes') => readFileSync(join(dir, date + '-' + id + '.jpg'))
 
 export function render(entries) {
-  const icon = 'data:image/svg+xml;base64,' + readFileSync(new URL('assets/zaporizhzhia-arms.svg', import.meta.url), 'base64')
+  const icon = 'data:image/svg+xml;base64,' + readFileSync(new URL('assets/misto-ua-icon.svg', import.meta.url), 'base64')
   const dates = new Intl.DateTimeFormat('uk-UA', {dateStyle:'long',timeZone:'UTC'})
   const sections = Array.from(Map.groupBy(entries, item => item.date), ([date, items]) => {
     const bullets = items.map(({id,text,photo}) => {
