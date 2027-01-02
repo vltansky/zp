@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {damageKey,mode,readStrike,repairs, type Strike} from '../src/streetDamage.ts'
+import {damageKey,mode,reach,readStrike,repairs, type Strike} from '../src/streetDamage.ts'
 
 const hit:Strike={type:'strike',kind:'sign',x:12,z:6,angle:0,power:10}
 test('normal momentum separates wobble, bend, fall and launch',()=>{
@@ -238,6 +238,13 @@ test('hard impacts release only loose objects and reset all instance transforms'
     assert.ok(matrix.equals(original))
     assert.equal(p.down,false)
   }
+})
+
+test('a falling signal reaches nearby props up to 6 m',()=>{
+  assert.equal(mode('signal',15),'fall')
+  assert.equal(reach({...hit,kind:'signal',power:15}),6)
+  assert.equal(mode('tree',15),'fall')
+  assert.equal(reach({...hit,kind:'tree',power:15}),4)
 })
 
 test('a low lawn fence gives way, tall ones and iron bars hold',()=>{

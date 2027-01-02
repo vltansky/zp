@@ -124,5 +124,8 @@ export function stampGrove(batch:Batch,w:World,c:Cell,blocks:Blocker[],lod:numbe
 
 // The rendered trunk may have been displaced from the surveyed crown.
 export function nearTrunk(blocks:Blocker[],x:number,z:number){
-  return blocks.some(b=>Math.hypot(x-b[0],z-b[1])<b[2]+1.2&&owners.get(b)?.kind==='branch')
+  return blocks.some(b=>{
+    const kind=owners.get(b)?.kind
+    return Math.hypot(x-b[0],z-b[1])<b[2]+1.2&&(kind==='tree'||kind==='branch')
+  })
 }

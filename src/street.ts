@@ -507,8 +507,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     batch.endProp?.(blocks,blocks.length-1,near?lamps.at(-1):undefined)
     return true
   }
-  // A contact-line support may look identical to a freestanding lamp.
-  // Wire ownership, even off the avenue, keeps that mast fixed.
+  // A contact-line support uses the same lamp builder as a freestanding post.
   const wiredLamp:Parameters<typeof drawOverhead>[5]=(...args)=>lamp(...args,true)
   if(courtyard||c.i===1&&c.j===-3){
     for(const [x,z] of vergeTrees)if(inside(x,z))tree(x,z,7.8,1,2.4,5.3)
