@@ -252,7 +252,10 @@ test('the query runner posts the SQL with the token in a header and shows what t
   await assert.rejects(query('SELECT 1',{account:'',token:''} as any),/Account Analytics > Read/)
 })
 
-test('the ChatGPT funnel counts players once and leaves our own trial out',async()=>{
+test('the ChatGPT funnel counts players once and leaves our own trial out',async t=>{
+  // Keep the 24-hour reporting window aligned with the dated fixture,
+  // independent of the clock on each CI runner.
+  t.mock.timers.enable({apis:['Date'],now:Date.UTC(2027,0,2,12)})
   const row=(who:string,device:string,used:string)=>({who,device,used:` ${used} `,sampling:1})
   const rows=[row('a','phone','request:sent ai:offer'),row('a','phone','request:sent ai:offer ai:note ai:chatgpt'),row('b','desktop','request:queued ai:offer ai:note'),
     row('c','desktop','request:sent'),row('d','desktop','ai:menu ai:copy')]
