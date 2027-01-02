@@ -1,5 +1,5 @@
 {
- "reason": "PR #1251 richer daylight lighting contrast, atmosphere warmth, and material relief",
+ "reason": "Мапи п’яти міст, до яких ходить потяг: кожна завантажується лише після поїздки",
  "views": {
   "phone courtyard": {
    "numbers": {
@@ -49,9 +49,9 @@
   },
   "files": {
    "numbers": {
-    "code": 18.5,
-    "map": 22.9,
-    "media": 16.1,
+    "code": 18.9,
+    "map": 26.2,
+    "media": 16.2,
     "model": 20.9
    }
   },

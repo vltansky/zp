@@ -1,3 +1,6 @@
+// Workers here cannot load code on demand, and a second worker for the towns would
+// repeat the whole engine (3 MB). So this one carries the landmarks of every town.
+import './places/towns/all.ts'
 import {activeStudy,setFacadeStudy} from './places/scenery/facadeVersion.ts'
 import {WallCache} from './wallCache.ts'
 import {quietGrid} from './yardFluff.ts'

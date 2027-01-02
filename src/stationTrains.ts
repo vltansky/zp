@@ -61,7 +61,7 @@ export function stationTrains(ui:Panel,city:City,calm:boolean,busy:()=>boolean){
   }
   // Back to this town with the browser's own button.
   addEventListener('pageshow',e=>{if(e.persisted){leaving=0;veil?.remove();veil=undefined}})
-  // The same key talks to people and opens the portal, and both go first.
+  // The same key talks to people, and they go first.
   ui.talk={
     get offer(){return talk?.offer??(near()&&!board?tr('Потяги до інших міст'):undefined)},
     get card(){return talk?.offer?talk.card:undefined},

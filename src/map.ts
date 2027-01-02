@@ -549,7 +549,7 @@ export class Atlas{
   hit(p:Point){
     const [x,z]=fireworkPlace.target
     if(this.company)return
-    if(!this.gameLayer&&!this.exploring&&Math.hypot((p[0]-x)*this.zoom,(p[1]-z)*this.zoom+34)<16)return fireworkPlace
+    if(!town&&!this.gameLayer&&!this.exploring&&Math.hypot((p[0]-x)*this.zoom,(p[1]-z)*this.zoom+34)<16)return fireworkPlace
     return this.destinations.filter(a=>distance(p,a.p)*this.zoom<18).sort((a,b)=>distance(p,a.p)-distance(p,b.p))[0]
   }
   zoomBy(n:number,anchor:Point=[this.cx,this.cz]){

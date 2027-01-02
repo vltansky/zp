@@ -2,8 +2,6 @@ import {activeStudy as facadeStudy} from './places/scenery/facadeVersion.ts'
 import type {DistrictRows} from './districtPacks.ts'
 import {device} from './deviceProfile.ts'
 import GroundWorker from './groundWorker.ts?worker'
-import TownGroundWorker from './townGroundWorker.ts?worker'
-import {town} from './towns.ts'
 import type {GroundData,GroundJob} from './groundWorker.ts'
 import type {BounceData,BounceJob} from './bounceField.ts'
 import type {MapBlockData,MapBlockJob} from './mapBlockBuild.ts'
@@ -57,7 +55,7 @@ export class GroundQueue{
   }
   private spawn(){
     try{
-      const worker=this.worker=town?new TownGroundWorker():new GroundWorker()
+      const worker=this.worker=new GroundWorker()
       worker.onerror=event=>{event.preventDefault();this.stop(event.message)}
       worker.onmessageerror=()=>this.stop('Invalid terrain response')
       worker.onmessage=({data})=>{
