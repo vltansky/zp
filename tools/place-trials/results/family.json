@@ -1,0 +1,730 @@
+{
+  "commit": "c3608f8dd6f33f220bad94c9a305ecadaae8085b",
+  "total": 41656,
+  "baburka": {
+    "all": 1657,
+    "unique": 1657,
+    "mapped": {
+      "all": {
+        "type": {
+          "n": 454,
+          "predicted": 454,
+          "correct": 49,
+          "pct": 10.8,
+          "coverage": 100
+        },
+        "existing": {
+          "n": 454,
+          "predicted": 336,
+          "correct": 262,
+          "pct": 78,
+          "coverage": 74
+        },
+        "strict": {
+          "n": 454,
+          "predicted": 275,
+          "correct": 239,
+          "pct": 86.9,
+          "coverage": 60.6
+        },
+        "baselineOnStrict": {
+          "n": 275,
+          "predicted": 275,
+          "correct": 197,
+          "pct": 71.6,
+          "coverage": 100
+        },
+        "priority": {
+          "n": 454,
+          "predicted": 454,
+          "correct": 317,
+          "pct": 69.8,
+          "coverage": 100
+        },
+        "before": {
+          "n": 454,
+          "predicted": 454,
+          "correct": 275,
+          "pct": 60.6,
+          "coverage": 100
+        },
+        "after": {
+          "n": 454,
+          "predicted": 454,
+          "correct": 303,
+          "pct": 66.7,
+          "coverage": 100
+        },
+        "added": {
+          "n": 118,
+          "predicted": 48,
+          "correct": 35,
+          "pct": 72.9,
+          "coverage": 40.7
+        }
+      },
+      "flats": {
+        "type": {
+          "n": 223,
+          "predicted": 223,
+          "correct": 35,
+          "pct": 15.7,
+          "coverage": 100
+        },
+        "existing": {
+          "n": 223,
+          "predicted": 150,
+          "correct": 108,
+          "pct": 72,
+          "coverage": 67.3
+        },
+        "strict": {
+          "n": 223,
+          "predicted": 129,
+          "correct": 109,
+          "pct": 84.5,
+          "coverage": 57.8
+        },
+        "baselineOnStrict": {
+          "n": 129,
+          "predicted": 129,
+          "correct": 73,
+          "pct": 56.6,
+          "coverage": 100
+        },
+        "priority": {
+          "n": 223,
+          "predicted": 223,
+          "correct": 150,
+          "pct": 67.3,
+          "coverage": 100
+        },
+        "before": {
+          "n": 223,
+          "predicted": 223,
+          "correct": 114,
+          "pct": 51.1,
+          "coverage": 100
+        },
+        "after": {
+          "n": 223,
+          "predicted": 223,
+          "correct": 136,
+          "pct": 61,
+          "coverage": 100
+        },
+        "added": {
+          "n": 73,
+          "predicted": 34,
+          "correct": 26,
+          "pct": 76.5,
+          "coverage": 46.6
+        }
+      }
+    },
+    "seen": {
+      "all": {
+        "type": {
+          "n": 15,
+          "predicted": 15,
+          "correct": 4,
+          "pct": 26.7,
+          "coverage": 100
+        },
+        "existing": {
+          "n": 15,
+          "predicted": 5,
+          "correct": 2,
+          "pct": 40,
+          "coverage": 33.3
+        },
+        "strict": {
+          "n": 15,
+          "predicted": 5,
+          "correct": 3,
+          "pct": 60,
+          "coverage": 33.3
+        },
+        "baselineOnStrict": {
+          "n": 5,
+          "predicted": 5,
+          "correct": 3,
+          "pct": 60,
+          "coverage": 100
+        },
+        "priority": {
+          "n": 15,
+          "predicted": 15,
+          "correct": 4,
+          "pct": 26.7,
+          "coverage": 100
+        },
+        "before": {
+          "n": 15,
+          "predicted": 15,
+          "correct": 4,
+          "pct": 26.7,
+          "coverage": 100
+        },
+        "after": {
+          "n": 15,
+          "predicted": 15,
+          "correct": 4,
+          "pct": 26.7,
+          "coverage": 100
+        },
+        "added": {
+          "n": 10,
+          "predicted": 2,
+          "correct": 1,
+          "pct": 50,
+          "coverage": 20
+        }
+      },
+      "flats": {
+        "type": {
+          "n": 4,
+          "predicted": 4,
+          "correct": 2,
+          "pct": 50,
+          "coverage": 100
+        },
+        "existing": {
+          "n": 4,
+          "predicted": 3,
+          "correct": 2,
+          "pct": 66.7,
+          "coverage": 75
+        },
+        "strict": {
+          "n": 4,
+          "predicted": 4,
+          "correct": 3,
+          "pct": 75,
+          "coverage": 100
+        },
+        "baselineOnStrict": {
+          "n": 4,
+          "predicted": 4,
+          "correct": 3,
+          "pct": 75,
+          "coverage": 100
+        },
+        "priority": {
+          "n": 4,
+          "predicted": 4,
+          "correct": 3,
+          "pct": 75,
+          "coverage": 100
+        },
+        "before": {
+          "n": 4,
+          "predicted": 4,
+          "correct": 3,
+          "pct": 75,
+          "coverage": 100
+        },
+        "after": {
+          "n": 4,
+          "predicted": 4,
+          "correct": 3,
+          "pct": 75,
+          "coverage": 100
+        },
+        "added": {
+          "n": 1,
+          "predicted": 1,
+          "correct": 1,
+          "pct": 100,
+          "coverage": 100
+        }
+      }
+    },
+    "wall": {
+      "all": {
+        "type": {
+          "n": 5,
+          "predicted": 0,
+          "correct": 0,
+          "pct": null,
+          "coverage": 0
+        },
+        "existing": {
+          "n": 5,
+          "predicted": 0,
+          "correct": 0,
+          "pct": null,
+          "coverage": 0
+        },
+        "strict": {
+          "n": 5,
+          "predicted": 1,
+          "correct": 0,
+          "pct": 0,
+          "coverage": 20
+        },
+        "baselineOnStrict": {
+          "n": 1,
+          "predicted": 0,
+          "correct": 0,
+          "pct": null,
+          "coverage": 0
+        },
+        "priority": {
+          "n": 5,
+          "predicted": 1,
+          "correct": 0,
+          "pct": 0,
+          "coverage": 20
+        },
+        "before": {
+          "n": 5,
+          "predicted": 0,
+          "correct": 0,
+          "pct": null,
+          "coverage": 0
+        },
+        "after": {
+          "n": 5,
+          "predicted": 1,
+          "correct": 0,
+          "pct": 0,
+          "coverage": 20
+        },
+        "added": {
+          "n": 5,
+          "predicted": 1,
+          "correct": 0,
+          "pct": 0,
+          "coverage": 20
+        }
+      },
+      "flats": {
+        "type": {
+          "n": 0,
+          "predicted": 0,
+          "correct": 0,
+          "pct": null,
+          "coverage": null
+        },
+        "existing": {
+          "n": 0,
+          "predicted": 0,
+          "correct": 0,
+          "pct": null,
+          "coverage": null
+        },
+        "strict": {
+          "n": 0,
+          "predicted": 0,
+          "correct": 0,
+          "pct": null,
+          "coverage": null
+        },
+        "baselineOnStrict": {
+          "n": 0,
+          "predicted": 0,
+          "correct": 0,
+          "pct": null,
+          "coverage": null
+        },
+        "priority": {
+          "n": 0,
+          "predicted": 0,
+          "correct": 0,
+          "pct": null,
+          "coverage": null
+        },
+        "before": {
+          "n": 0,
+          "predicted": 0,
+          "correct": 0,
+          "pct": null,
+          "coverage": null
+        },
+        "after": {
+          "n": 0,
+          "predicted": 0,
+          "correct": 0,
+          "pct": null,
+          "coverage": null
+        },
+        "added": {
+          "n": 0,
+          "predicted": 0,
+          "correct": 0,
+          "pct": null,
+          "coverage": null
+        }
+      }
+    },
+    "unmapped": {
+      "targets": 758,
+      "missing": 739,
+      "conservativeAdditional": 549
+    }
+  },
+  "kosmos": {
+    "all": 2590,
+    "unique": 2590,
+    "mapped": {
+      "all": {
+        "type": {
+          "n": 557,
+          "predicted": 557,
+          "correct": 144,
+          "pct": 25.9,
+          "coverage": 100
+        },
+        "existing": {
+          "n": 557,
+          "predicted": 509,
+          "correct": 461,
+          "pct": 90.6,
+          "coverage": 91.4
+        },
+        "strict": {
+          "n": 557,
+          "predicted": 437,
+          "correct": 418,
+          "pct": 95.7,
+          "coverage": 78.5
+        },
+        "baselineOnStrict": {
+          "n": 437,
+          "predicted": 437,
+          "correct": 404,
+          "pct": 92.4,
+          "coverage": 100
+        },
+        "priority": {
+          "n": 557,
+          "predicted": 557,
+          "correct": 488,
+          "pct": 87.6,
+          "coverage": 100
+        },
+        "before": {
+          "n": 557,
+          "predicted": 557,
+          "correct": 474,
+          "pct": 85.1,
+          "coverage": 100
+        },
+        "after": {
+          "n": 557,
+          "predicted": 557,
+          "correct": 478,
+          "pct": 85.8,
+          "coverage": 100
+        },
+        "added": {
+          "n": 48,
+          "predicted": 14,
+          "correct": 7,
+          "pct": 50,
+          "coverage": 29.2
+        }
+      },
+      "flats": {
+        "type": {
+          "n": 222,
+          "predicted": 222,
+          "correct": 141,
+          "pct": 63.5,
+          "coverage": 100
+        },
+        "existing": {
+          "n": 222,
+          "predicted": 189,
+          "correct": 147,
+          "pct": 77.8,
+          "coverage": 85.1
+        },
+        "strict": {
+          "n": 222,
+          "predicted": 131,
+          "correct": 116,
+          "pct": 88.5,
+          "coverage": 59
+        },
+        "baselineOnStrict": {
+          "n": 131,
+          "predicted": 131,
+          "correct": 101,
+          "pct": 77.1,
+          "coverage": 100
+        },
+        "priority": {
+          "n": 222,
+          "predicted": 222,
+          "correct": 173,
+          "pct": 77.9,
+          "coverage": 100
+        },
+        "before": {
+          "n": 222,
+          "predicted": 222,
+          "correct": 158,
+          "pct": 71.2,
+          "coverage": 100
+        },
+        "after": {
+          "n": 222,
+          "predicted": 222,
+          "correct": 163,
+          "pct": 73.4,
+          "coverage": 100
+        },
+        "added": {
+          "n": 33,
+          "predicted": 10,
+          "correct": 6,
+          "pct": 60,
+          "coverage": 30.3
+        }
+      }
+    },
+    "seen": {
+      "all": {
+        "type": {
+          "n": 3,
+          "predicted": 3,
+          "correct": 2,
+          "pct": 66.7,
+          "coverage": 100
+        },
+        "existing": {
+          "n": 3,
+          "predicted": 3,
+          "correct": 2,
+          "pct": 66.7,
+          "coverage": 100
+        },
+        "strict": {
+          "n": 3,
+          "predicted": 0,
+          "correct": 0,
+          "pct": null,
+          "coverage": 0
+        },
+        "baselineOnStrict": {
+          "n": 0,
+          "predicted": 0,
+          "correct": 0,
+          "pct": null,
+          "coverage": null
+        },
+        "priority": {
+          "n": 3,
+          "predicted": 3,
+          "correct": 2,
+          "pct": 66.7,
+          "coverage": 100
+        },
+        "before": {
+          "n": 3,
+          "predicted": 3,
+          "correct": 2,
+          "pct": 66.7,
+          "coverage": 100
+        },
+        "after": {
+          "n": 3,
+          "predicted": 3,
+          "correct": 2,
+          "pct": 66.7,
+          "coverage": 100
+        },
+        "added": {
+          "n": 0,
+          "predicted": 0,
+          "correct": 0,
+          "pct": null,
+          "coverage": null
+        }
+      },
+      "flats": {
+        "type": {
+          "n": 3,
+          "predicted": 3,
+          "correct": 2,
+          "pct": 66.7,
+          "coverage": 100
+        },
+        "existing": {
+          "n": 3,
+          "predicted": 3,
+          "correct": 2,
+          "pct": 66.7,
+          "coverage": 100
+        },
+        "strict": {
+          "n": 3,
+          "predicted": 0,
+          "correct": 0,
+          "pct": null,
+          "coverage": 0
+        },
+        "baselineOnStrict": {
+          "n": 0,
+          "predicted": 0,
+          "correct": 0,
+          "pct": null,
+          "coverage": null
+        },
+        "priority": {
+          "n": 3,
+          "predicted": 3,
+          "correct": 2,
+          "pct": 66.7,
+          "coverage": 100
+        },
+        "before": {
+          "n": 3,
+          "predicted": 3,
+          "correct": 2,
+          "pct": 66.7,
+          "coverage": 100
+        },
+        "after": {
+          "n": 3,
+          "predicted": 3,
+          "correct": 2,
+          "pct": 66.7,
+          "coverage": 100
+        },
+        "added": {
+          "n": 0,
+          "predicted": 0,
+          "correct": 0,
+          "pct": null,
+          "coverage": null
+        }
+      }
+    },
+    "wall": {
+      "all": {
+        "type": {
+          "n": 20,
+          "predicted": 0,
+          "correct": 0,
+          "pct": null,
+          "coverage": 0
+        },
+        "existing": {
+          "n": 20,
+          "predicted": 0,
+          "correct": 0,
+          "pct": null,
+          "coverage": 0
+        },
+        "strict": {
+          "n": 20,
+          "predicted": 1,
+          "correct": 0,
+          "pct": 0,
+          "coverage": 5
+        },
+        "baselineOnStrict": {
+          "n": 1,
+          "predicted": 0,
+          "correct": 0,
+          "pct": null,
+          "coverage": 0
+        },
+        "priority": {
+          "n": 20,
+          "predicted": 1,
+          "correct": 0,
+          "pct": 0,
+          "coverage": 5
+        },
+        "before": {
+          "n": 20,
+          "predicted": 0,
+          "correct": 0,
+          "pct": null,
+          "coverage": 0
+        },
+        "after": {
+          "n": 20,
+          "predicted": 1,
+          "correct": 0,
+          "pct": 0,
+          "coverage": 5
+        },
+        "added": {
+          "n": 20,
+          "predicted": 1,
+          "correct": 0,
+          "pct": 0,
+          "coverage": 5
+        }
+      },
+      "flats": {
+        "type": {
+          "n": 20,
+          "predicted": 0,
+          "correct": 0,
+          "pct": null,
+          "coverage": 0
+        },
+        "existing": {
+          "n": 20,
+          "predicted": 0,
+          "correct": 0,
+          "pct": null,
+          "coverage": 0
+        },
+        "strict": {
+          "n": 20,
+          "predicted": 1,
+          "correct": 0,
+          "pct": 0,
+          "coverage": 5
+        },
+        "baselineOnStrict": {
+          "n": 1,
+          "predicted": 0,
+          "correct": 0,
+          "pct": null,
+          "coverage": 0
+        },
+        "priority": {
+          "n": 20,
+          "predicted": 1,
+          "correct": 0,
+          "pct": 0,
+          "coverage": 5
+        },
+        "before": {
+          "n": 20,
+          "predicted": 0,
+          "correct": 0,
+          "pct": null,
+          "coverage": 0
+        },
+        "after": {
+          "n": 20,
+          "predicted": 1,
+          "correct": 0,
+          "pct": 0,
+          "coverage": 5
+        },
+        "added": {
+          "n": 20,
+          "predicted": 1,
+          "correct": 0,
+          "pct": 0,
+          "coverage": 5
+        }
+      }
+    },
+    "unmapped": {
+      "targets": 1706,
+      "missing": 1251,
+      "conservativeAdditional": 737
+    }
+  }
+}

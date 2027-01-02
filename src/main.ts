@@ -109,6 +109,7 @@ import {stoneArm} from './stoneArm.ts'
 import {Pastimes} from './pastimes/index.ts'
 import {goalBeacon} from './goalBeacon.ts'
 import {arrivalPlace,townPortals} from './portal/index.ts'
+import {followPlaceLink,placeLink} from './placeLink.ts'
 import {cabinView,inCabin} from './cabinView.ts'
 import {rushAt} from './speedView.ts'
 import {walker,preloadWalker} from './walker.ts'
@@ -436,8 +437,8 @@ async function start(){
   // Gallery links refer to reviewed, walkable poses. Only use a known id
   // and keep a human eye height even for the low TV camera comparison.
   const key=location.hash.slice(1)
-  const shared=parseView(key,city.bounds)
-  const {prospect,layer,view:reviewed}=location.hash&&!shared?(await import('./qaViews.ts')).findQaView(key,city.details):{prospect:undefined,layer:undefined,view:undefined}
+  const shared=parseView(key,city.bounds),spotLink=placeLink(key,world)
+  const {prospect,layer,view:reviewed}=location.hash&&!shared&&!spotLink?(await import('./qaViews.ts')).findQaView(key,city.details):{prospect:undefined,layer:undefined,view:undefined}
   const view=shared?{...shared,id:'photo'}:reviewed
   const walk=key==='walk'?polyakWalk:key==='walk-back'?polyakWalk.slice().reverse():undefined
   const nearby=key==='walk-back'||view&&(view.z< -350||view.id.startsWith('route-'))?'april':'home'
@@ -448,7 +449,7 @@ async function start(){
   const arrival=layer?city.places.reduce((a,b)=>range(a)<range(b)?a:b):
     city.places.find(p=>p.id===key)??city.places.find(p=>p.id===(opening?openingId:arrivalPlace?'station':nearby))??city.places[0]
   const boot:Place=walk?{...arrival,p:walk[0],target:walk[1]}:
-    arrivalPlace??preferred??(seasonSpot&&!shared?{...arrival,...facing(seasonSpot)}:assigned&&opening?{...arrival,...assigned}:view?{...arrival,p:[view.x,view.z],target:[view.x+Math.sin(view.yaw),view.z-Math.cos(view.yaw)]}:arrival)
+    spotLink??arrivalPlace??preferred??(seasonSpot&&!shared?{...arrival,...facing(seasonSpot)}:assigned&&opening?{...arrival,...assigned}:view?{...arrival,p:[view.x,view.z],target:[view.x+Math.sin(view.yaw),view.z-Math.cos(view.yaw)]}:arrival)
   // Build only the landmarks within sight of the current arrival while the
   // worker and main thread prepare its district pages.
   const [first]=arrive(boot,view)
@@ -645,7 +646,7 @@ async function start(){
     }
   }else if(!await settle())await stand(boot)
   async function stand(place:Place){
-    jump(place,view)
+    spotLink?followPlaceLink(player,spawn,spotLink):jump(place,view)
     if(walk||view||!opening)return
     if(personal?.drive===false||seasonSpot?.foot||player.toggle('opening'))player.protection.spawn()
     if(directStart){
