@@ -256,7 +256,7 @@ test('the ChatGPT funnel counts players once and leaves our own trial out',async
   const rows=[row('a','phone','request:sent ai:offer'),row('a','phone','request:sent ai:offer ai:note ai:chatgpt'),row('b','desktop','request:queued ai:offer ai:note'),
     row('c','desktop','request:sent'),row('d','desktop','ai:menu ai:copy')]
   const pull=(number:number,merged_at:string|null,created_at=new Date().toISOString())=>({number,created_at,pull_request:{merged_at}})
-  const pulls=await playerPulls(24,(async()=>Response.json([pull(935,null),pull(1062,null),pull(940,null),pull(941,'2027-01-02'),pull(900,null,'2026-12-01'),{number:942,created_at:new Date().toISOString()}])) as any)
+  const pulls=await playerPulls(24,(async()=>Response.json([pull(935,null),pull(1062,null),pull(1148,null),pull(940,null),pull(941,'2027-01-02'),pull(900,null,'2026-12-01'),{number:942,created_at:new Date().toISOString()}])) as any)
   assert.deepEqual(pulls.map(p=>p.number),[940,941])
   const [desktop,phone,all]=aiSummary(rows,pulls) as any[]
   assert.deepEqual([phone.sent_note,phone.to_chatgpt,desktop.sent_note,desktop.opened,desktop.to_chatgpt,desktop.from_menu],[1,1,2,1,0,1])
