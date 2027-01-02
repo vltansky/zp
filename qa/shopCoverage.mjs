@@ -4,9 +4,14 @@ import {isMainThread,parentPort,workerData} from 'node:worker_threads'
 import {defaultWorkers,indexedCityJson,runWorkers} from './headlessDom.mjs'
 import {createHeadlessWorld} from './headlessWorld.mjs'
 
-if(!isMainThread){
-  const {city:rawCity,targets,bandRows,retro,shard,shards}=workerData
-  const {district,world}=await createHeadlessWorld(rawCity)
+import {retroId,street,length,posts} from '../src/retroPlan.ts'
+import {bandRows} from '../src/plateAtlas.ts'
+
+export function coverage({district,world},targets,shard=0,shards=1){
+  // Five lit letters span the entrance arch, away from the building pin.
+  const [a,b]=street,u=(b[0]-a[0])/length,v=(b[1]-a[1])/length
+  const arch=posts.reduce((x,y)=>x+y)/2
+  const retro={id:retroId,x:a[0]+arch*u-.98*v,z:a[1]+arch*v+.98*u}
   const blocked=[],missing=[],overlaps=[],wrongMarks=[],expected=Map.groupBy(targets,r=>r.id)
   let pages=0
   const entries=[...world.cells.entries()].filter(([,{buildings}])=>buildings.some(b=>expected.has(b.id)))
@@ -91,10 +96,13 @@ if(!isMainThread){
       }
     }
   }
-  parentPort.postMessage({blocked,wrongMarks,pages,missing,overlaps})
-}else{
-  const {retroId,street,length,posts}=await import('../src/retroPlan.ts')
-  const {bandRows}=await import('../src/plateAtlas.ts')
+  return {blocked,wrongMarks,pages,missing,overlaps}
+}
+
+if(import.meta.main&&!isMainThread){
+  const {city,targets,shard,shards}=workerData
+  parentPort.postMessage(coverage(await createHeadlessWorld(city),targets,shard,shards))
+}else if(import.meta.main){
   const {interiors}=await import('../src/retail.ts')
   const {chainFor,markCell}=await import('../src/chains.ts')
   const {cafeFor}=await import('../src/cafes.ts')
@@ -102,14 +110,10 @@ if(!isMainThread){
   const {surveyWorld}=await import('./surveyWorld.ts')
   const {targets,mappedTargets,custom,periodTowers}=await import('./shopTargets.mjs')
 
-  // Five lit letters span the entrance arch, away from the building pin.
-  const [a,b]=street,u=(b[0]-a[0])/length,v=(b[1]-a[1])/length
-  const arch=posts.reduce((x,y)=>x+y)/2
-  const retro={id:retroId,x:a[0]+arch*u-.98*v,z:a[1]+arch*v+.98*u}
   const rawCity=await indexedCityJson()
   const shards=defaultWorkers()
   const parts=await runWorkers(import.meta.url,Array.from({length:shards},(_,shard)=>({
-    city:rawCity,targets,bandRows,retro,shard,shards,
+    city:rawCity,targets,shard,shards,
   })))
   const report={
     blocked:parts.flatMap(p=>p.blocked),
