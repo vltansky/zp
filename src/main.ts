@@ -11,7 +11,7 @@ import {drivingHud} from './drivingSkills.ts'
 import {poplarFluff} from './poplarFluff.ts'
 import {retailReady} from './retailMarks.ts'
 import {prepareWorld} from './startupWorld.ts'
-import {preparePalette} from './masonry.ts'
+import {preparePalette,glassMaterial} from './masonry.ts'
 import VehicleWorker from './vehicleWorker.ts?worker&inline'
 import {buildFleet,fleetReady} from './vehicleLod.ts'
 import {peerWarmup} from './peerWarmup.ts'
@@ -26,7 +26,7 @@ import {doorPlay} from './doorPlay.ts'
 import {drawnDoors} from './doorsteps.ts'
 import {basinReflections} from './poolMirror.ts'
 import {advanceWind,leafArraysReady,startLeafNormals} from './foliage.ts'
-import {exitButton} from './exitApp.ts'
+import {appMenu} from './desktopDownload.ts'
 import {telemetry} from './telemetry.ts'
 import {trackPlayRewards} from './playerBadges.ts'
 import {tourOf} from './routeChoice.ts'
@@ -87,7 +87,6 @@ import {Trams} from './trams.ts'
 import {ChildTrain} from './childRail/train.ts'
 import {moveScenery,stage} from './movers.ts'
 import {damArrival} from './damba.ts'
-import {glassMaterial} from './masonry.ts'
 import {shopDisplays} from './shopAtlas.ts'
 import {windowProbes} from './reflections.ts'
 import {localColor,localNormal} from './surfaceLayers.ts'
@@ -701,7 +700,7 @@ async function start(){
   }
   const garageNames=carNames(garageFleet.choices.map(c=>c.name))
   const ui:Controls=new Controls(player,sky,spawn,resize,arrival,garageNames,cam,traffic,{landing,teleport},district.prefetch)
-  exitButton(document.querySelector('#settings .extras'),'menu')
+  appMenu(document.querySelector('#settings .extras'))
   ui.fluff=fluff
   ui.onHorn=()=>{foot.horn(player);birds.horn(player)}
   if(drive){
@@ -734,7 +733,7 @@ async function start(){
   const visitors=cityDay?(await import('./cityDay/people.ts')).visitors(world,foot):undefined
   ui.onCityJoin=()=>fireworks?.welcome()
   ui.pictureLost=lost
-  const rally=cityEvents(ui,scene,world,group=>optic.compileAsync(group,sky.quality),{fireworks,session:()=>session,busy:()=>!!games?.running})
+  const rally=cityEvents(ui,scene,world,group=>optic.compileAsync(group,sky.quality),{fireworks,session:()=>session,busy:()=>!!games?.running,play:get=>games.play(get)})
   if(pedestrian)session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery,surface,tracks.trace,peerShaders)
   // A change request draws one extra frame on I and copies it before the buffer is discarded.
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})
@@ -1220,7 +1219,7 @@ async function start(){
     if(!matchday&&!matchdayLoading&&pedestrian&&(footballOpen||matchActive())&&(matchdayForced||Math.hypot(p.x-arenaCentre[0],p.z-arenaCentre[1])<480)){
       matchdayLoading=true
       const walker=pedestrian
-      void import('./matchday/index.ts').then(m=>{matchday=m.matchday({scene,renderer,world,walker,parent:armsGroup,pastimes,calm,stats,play:games.play})})
+      void import('./matchday/index.ts').then(m=>{matchday=m.matchday({scene,renderer,world,walker,parent:armsGroup,pastimes,calm,stats,play:games.play,football:()=>ui.football})})
         .catch(error=>{matchdayLoading=false;console.warn('Matchday did not load',error)})
     }
     matchday?.frame(ui.paused?0:dt,cam,p)
@@ -1247,6 +1246,7 @@ async function start(){
     newYear?.frame(now*.001,cam.position,district.heads)
     fireworks?.frame(ui.paused,cam.position,dt)
     rally.frame(ui.paused)
+    ui.football?.frame(ui.paused,dt)
     if(fireworks)celebrate?.(cam.position,ui.paused?0:dt,fireworks.gathering,fireworks.looking,winter||holiday)
     visitors?.(cam,p,ui.paused?0:dt)
     drifts?.frame(cam.position)
@@ -1330,7 +1330,7 @@ async function start(){
     // Behind a loading screen, a photo or a pause a wait is invisible and a gap is not.
     // Past buildingEnds a phone draws every finished shader and keeps leaving out
     // the rest. Forcing those all at once froze Safari for 14 seconds.
-    shaders.active=rehearsal||mobileFast&&frames<opens||!whole&&frames>=opens&&!menu.open&&!ui.paused&&!photo.active&&!reference&&!document.hidden
+    shaders.active=rehearsal||mobileFast&&frames<opens||!whole&&frames>=opens&&!menu.open&&!ui.paused&&!photo.active&&!referenceCapture&&!document.hidden
     whole=false
     const hourBin=Math.floor(sky.hour*6),aerialOn=aerial>0
     if(cameraCut!==keyCut||sky.weather!==keyWeather||hourBin!==keyHour||photo.active!==keyPhoto||seated!==keySeated||ui.paused!==keyPaused||aerialOn!==keyAerial){

@@ -4,7 +4,7 @@ import {device} from '../deviceProfile.ts'
 import type {World} from '../geography.ts'
 import {tr} from '../i18n.ts'
 import type {Player} from '../motion.ts'
-import type {Pastimes} from '../pastimes/index.ts'
+import type {Deed,Pastimes} from '../pastimes/index.ts'
 import {clock,fanMeshes,findScans,type FanWrite,type Scan} from './fans.ts'
 import {handFlag} from './handFlag.ts'
 import {matchHud} from './hud.ts'
@@ -26,7 +26,8 @@ import {layout,type Group,type Look} from './stadium.ts'
 type Walker={body:T.Group;arms:T.Group;animations:T.AnimationClip[];passers:{group:T.Group};heading:number}
 type Options={scene:T.Scene;renderer:T.WebGLRenderer;world:World;walker:Walker;parent:T.Group;pastimes:Pastimes;calm:boolean;stats:{draws:number;triangles:number}
   /** Starts a game of src/games at its own place. */
-  play(get:()=>Promise<{job:import('../games/index.ts').Job;game:import('../games/types.ts').Game}>):Promise<void>}
+  play(get:()=>Promise<{job:import('../games/index.ts').Job;game:import('../games/types.ts').Game}>):Promise<void>
+  football?():{deed(beside:boolean):{deed?:Deed}|undefined}|undefined}
 
 const budget=device.mobile?{fans:84,near:2.4,home:20,away:12,cell:24,flags:6}:{fans:260,near:3.6,home:32,away:16,cell:40,flags:11}
 let fanLimit=budget.fans
@@ -232,8 +233,17 @@ export function matchday(o:Options){
     const a=p.x-arenaCentre[0],b=p.z-arenaCentre[1]
     return !p.drive&&!p.trip&&!p.seat&&Math.abs(a*cos-b*sin)<40&&Math.abs(a*sin+b*cos)<60&&!inStand(p)
   }
-  o.pastimes.extra=p=>footballOpen&&stage==='ready'&&wasActive&&!live.state&&onPitch(p)?{label:tr('Зіграти 5 на 5'),first:true,
-    use(){void o.play(()=>import('../fiveaside/run.ts').then(m=>m.fiveaside(o.pastimes)))}}:stage==='ready'&&wasActive&&inStand(p)?{label:flagOn?tr('Опустити прапор'):tr('Підняти прапор'),first:true,use(){flagOn=!flagOn}}:undefined
+  /** Beside the pitch: the city's sign-up, or bots when there is no shared city. */
+  function kickabout(beside:boolean):Deed|undefined{
+    const shared=o.football?.()?.deed(beside)
+    return shared?shared.deed:live.state?undefined:{label:tr('Зіграти 5 на 5'),first:true,
+      use(){void o.play(()=>import('../fiveaside/run.ts').then(m=>m.fiveaside(o.pastimes)))}}
+  }
+  o.pastimes.extra=p=>{
+    if(stage!=='ready'||!wasActive)return
+    if(footballOpen&&(onPitch(p)||live.state&&inStand(p)))return kickabout(onPitch(p))
+    return inStand(p)?{label:flagOn?tr('Опустити прапор'):tr('Підняти прапор'),first:true,use(){flagOn=!flagOn}}:undefined
+  }
 
   const hook={
     get stage(){return stage},

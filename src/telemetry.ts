@@ -589,7 +589,7 @@ function connect(){
     perf:(data:Record<string,string|number>)=>send('zp_perf',{gpu:gpu(),...data}),
     onFlush:(fn:()=>void)=>{flushes.push(fn)},
     lag,ping:check,pong,connection,
-    loading:stage,street:loading.street,boot:loading.boot,holding:loading.holding,navigating:loading.navigating,used:usage.used,mission:missionMeter(send),rally:rallyMeter(send),
+    loading:stage,street:loading.street,boot:loading.boot,holding:loading.holding,navigating:loading.navigating,used:usage.used,mission:missionMeter(send),rally:rallyMeter(send),football:(step:string,detail:string,size:Record<string,number>)=>send('zp_football',{step,detail,...size}),
     killed:(stage:string,seconds:number,sure:boolean,low:boolean)=>send('zp_killed',{stage,seconds,sure:Number(sure),graphics:low?'low':'normal'}),
     ready(began=0){
       const now=performance.now(),times=loading.steps(now)

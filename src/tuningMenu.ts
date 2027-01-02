@@ -1,3 +1,5 @@
+import {parkedAt} from './tuningGarages.ts'
+import type {Point} from './types.ts'
 import {sample,tuningPreview} from './tuningPreview.ts'
 import {tuningPanel,recordTuning,tuningAward} from './tuningPanel.ts'
 import {nextTuning} from './tuning.ts'
@@ -11,7 +13,7 @@ import {telemetry} from './telemetry.ts'
 import type {Player} from './motion.ts'
 import type {carStage} from './carStage.ts'
 
-export function tuningMenu(host:HTMLElement,p:Player){
+export function tuningMenu(host:HTMLElement,p:Player,mark:(point:Point)=>void){
   const details=document.createElement('details'),summary=document.createElement('summary')
   const title=document.createElement('b'),next=document.createElement('span')
   title.textContent=tr('Тюнінг')
@@ -40,7 +42,7 @@ export function tuningMenu(host:HTMLElement,p:Player){
     const index=carIndex(p),hex=hexOf(coatOf(p))
     sample(fallback,hex??factory[index][1],code)
     live?.show(index,hex,code)
-  })
+  },{player:p,route:g=>{telemetry?.used('garage-route',g.id);mark(g.p)}})
   details.append(summary,view,panel.root)
   host.after(details)
   function refresh(){
@@ -109,5 +111,23 @@ export function tuningMenu(host:HTMLElement,p:Player){
       if(live)live.show(carIndex(p),hexOf(coatOf(p)),draft)
     }catch{telemetry?.used('reward-failed','tuning-preview')}
   }
-  return {refresh,available,open}
+  const enter=document.createElement('button')
+  enter.id='garageService';enter.type='button';enter.hidden=true
+  enter.textContent=tr('СТО · Тюнінг')
+  enter.onclick=()=>{
+    const here=parkedAt(p)
+    if(!here)return
+    telemetry?.used('garage-open',here.id)
+    open()
+  }
+  document.getElementById('ui')!.append(enter)
+  let visible=false
+  function garage(){
+    const here=parkedAt(p)
+    const show=!!here&&!settings.open&&!document.body.classList.contains('gaming')
+    if(visible===show)return
+    visible=show;enter.hidden=!show
+    if(show)telemetry?.used('garage-arrive',here!.id)
+  }
+  return {refresh,available,open,garage}
 }

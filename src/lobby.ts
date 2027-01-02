@@ -1,3 +1,4 @@
+import {offerDesktop} from './desktopDownload.ts'
 import {exitButton} from './exitApp.ts'
 import {sample,tuningPreview} from './tuningPreview.ts'
 import {tuningPanel} from './tuningPanel.ts'
@@ -95,7 +96,7 @@ const kindGroups:readonly {title:string;kinds:readonly (number|Ride)[]}[]=[
 const quick:readonly (readonly [id:string,name:string])[]=[['festival',tr('Площа Фестивальна')],['damba',tr('Дамба')],['station',tr('Запоріжжя I')]]
 // The weather of the pause menu, under the same names. The first is how the season opens.
 const skies=(when:Season):readonly (readonly [id:string,pic:string,name:string])[]=>when==='winter'
-  ?[['Rain','snow',tr('Снігопад')],['Clear','sun',tr('Ясно')],['Overcast','cloud',tr('Хмарно')],['Mist','mist',tr('Туман')],['Storm','snow',tr('Хуртовина')]]
+  ?[['Clear','sun',tr('Ясно')],['Rain','snow',tr('Снігопад')],['Overcast','cloud',tr('Хмарно')],['Mist','mist',tr('Туман')],['Storm','snow',tr('Хуртовина')]]
   :[['Clear','sun',tr('Ясно')],['Overcast','cloud',tr('Хмарно')],['Rain','rain',tr('Дощ')],['Mist','mist',tr('Туман')],['Storm','storm',tr('Гроза')]]
 const weathers=skies(season)
 const startKey='zp-lobby-start',placeKey='zp-lobby-place',rideKey='zp-lobby-ride'
@@ -341,6 +342,7 @@ export function openLobby(tips:()=>void):Lobby{
     updates.innerHTML=icon('send')+tr('Новини в Telegram')
     const tools=element(head,'div','tools')
     account(tools)
+    offerDesktop(tools,'lobby')
     const languages=element(tools,'div','languages')
     for(const [id,name,short] of [['uk',`Українська`,'UA'],['en','English','EN']] as const){
       const b=button(languages,'',name,()=>switchLanguage(id,()=>sessionStorage.setItem('zp-lobby','1')))

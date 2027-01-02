@@ -13,7 +13,7 @@ import {left,rememberEarned} from '../pastimes/wallet.ts'
 import {teleported} from './drive.ts'
 import type {Game,Kind,Mission,Result,Run,Stage} from './types.ts'
 
-export type Job=Mission|{id:'taxi'|'turbo';kind:'taxi';level:0;title:string}|{id:'five-a-side';kind:'match';level:0;title:string}
+export type Job=Mission|{id:'taxi'|'turbo';kind:'taxi';level:0;title:string}|{id:'five-a-side'|'five-online';kind:'match';level:0;title:string}
 const turbo:Job={id:'turbo',kind:'taxi',level:0,title:tr('Турбо Таксі')}
 const taxi:Job={id:'taxi',kind:'taxi',level:0,title:tr('Таксі')}
 
@@ -74,7 +74,7 @@ export function createDesk(stage:Stage,create?:()=>void){
   function list(who?:string,circuit=false){
     const tasks=circuit?races:missions,book=circuit?racing:progress,story=circuit?cup:campaign
     const sum=tasks.reduce((s,m)=>s+m.pay,0)
-    const city=!who&&!circuit?stage.rally?.():undefined
+    const city=!who&&!circuit?stage.rally?.():undefined,match=!who&&!circuit?stage.football?.():undefined
     const shown=who?tasks.filter(m=>m.who===who):tasks
     const next=who?shown.find(m=>!book.stars(m.id)&&book.unlocked(m.id)):book.next
     page({eyebrow:story.season,title:who??story.title,lead:who?undefined:book.complete?story.done:story.lead,back:circuit?()=>list():()=>dlg.close(),focus:!who&&!circuit?'.lapStart':next?'.next':'li button',
@@ -82,7 +82,7 @@ export function createDesk(stage:Stage,create?:()=>void){
       body:(create&&!who&&!circuit?'<button class="cup workshopOpen"><b>'+tr('Поліція та грабіжники')+'</b><span>'+tr('Грати або створити заїзд')+'　›</span></button>':'')+
         (!who?'<button class="lapStart">'+outline(1)+'<span><b>'+tr('Коло на час')+'</b><small>'+tr('Квартал Миру · 790 м · особистий рекорд')+'</small></span>'+(stage.touch?'›':'<kbd>Shift + J</kbd>')+'</button>':'')+
         (!who&&!circuit?'<button class="lapStart meetStart">'+rings+'<span><b>'+tr('Ніч на Райдузі')+'</b><small>'+tr('Каскад «Райдуга» · дрифт')+'</small></span>›</button>':'')+
-        (!who&&!circuit?'<div class="cabList"><button class="taxiStart"><b>'+tr('Таксі')+'</b><span>'+tr('3 поїздки · чайові　›')+'</span></button><button class="turboStart"><b>'+tr('Турбо Таксі')+'</b><span>'+tr('90 с · серії ×5　›')+'</span></button></div>'+(city?'<button class="cup rallyStart"><b>'+city.title+'</b><span>'+city.note+'</span></button>':'')+'<button class="cup circuit"><b>'+tr('Кубок Запоріжжя')+'</b><span>'+tr('Перегони ·')+' '+racing.total+' / 9 ★　›</span></button>':'')+
+        (!who&&!circuit?'<div class="cabList"><button class="taxiStart"><b>'+tr('Таксі')+'</b><span>'+tr('3 поїздки · чайові　›')+'</span></button><button class="turboStart"><b>'+tr('Турбо Таксі')+'</b><span>'+tr('90 с · серії ×5　›')+'</span></button></div>'+(match?'<button class="cup matchStart"><b>'+match.title+'</b><span>'+match.note+'</span></button>':'')+(city?'<button class="cup rallyStart"><b>'+city.title+'</b><span>'+city.note+'</span></button>':'')+'<button class="cup circuit"><b>'+tr('Кубок Запоріжжя')+'</b><span>'+tr('Перегони ·')+' '+racing.total+' / 9 ★　›</span></button>':'')+
         '<div class="jar"><b>'+money(book.money)+'</b><i style="--fill:'+Math.round(book.money/sum*100)+'%"></i><small>'+tr('з')+' '+money(sum)+' · '+book.total+tr(' з ')+tasks.length*3+' ★</small></div>'+
         (book.saved?'':'<p class="help">'+tr('Браузер не зберігає дані цієї сторінки. Успіхи зникнуть, коли її закриєте.')+'</p>')+
         (!who&&!circuit?'<button class="lapStart shopOpen"><span><b>'+tr('Крамниця')+'</b><small>'+tr('Колеса, вудка · у гаманці ')+money(left())+'</small></span></button>':'')+
@@ -114,6 +114,8 @@ export function createDesk(stage:Stage,create?:()=>void){
     if(banner)banner.onclick=()=>list(undefined,true)
     const call=dlg.querySelector<HTMLButtonElement>('.rallyStart')
     if(call)call.onclick=()=>{dlg.close();city!.use()}
+    const kick=dlg.querySelector<HTMLButtonElement>('.matchStart')
+    if(kick)kick.onclick=()=>{dlg.close();match!.use()}
     for(const b of dlg.querySelectorAll<HTMLButtonElement>('li button[data-id]'))b.onclick=()=>{
       if(b.getAttribute('aria-disabled')!=='true')void brief(tasks.find(m=>m.id===b.dataset.id)!)
     }
@@ -180,12 +182,17 @@ export function createDesk(stage:Stage,create?:()=>void){
     if(!run)return
     finished=!!result
     const info=result?'<dl class="sum">'+result.rows.map(([a,b])=>'<div><dt>'+esc(a)+'</dt><dd>'+esc(b)+'</dd></div>').join('')+'</dl>':''
-    const card=run.play.card?.(result)??{eyebrow:campaign.title,title:run.mission.title}
+    const card=run.play.card?.(result)??{eyebrow:campaign.title,title:run.mission.title},{again}=run.play
     page({...card,
-      body:(card.goals?rules(card.goals,result?.met):'')+info+'<p class="help">'+esc(run.game.help(stage.touch,1))+'</p>',
+      body:(card.goals?rules(card.goals,result?.met):'')+info+(card.vote?'<p class="vote"><span>'+tr('Сподобався матч?')+'</span><button type="button" data-good="1">👍<span hidden>'+tr('Так')+'</span></button><button type="button">👎<span hidden>'+tr('Ні')+'</span></button></p>':'')+'<p class="help">'+esc(run.game.help(stage.touch,1))+'</p>',
       back:finished?leaveTrial:()=>dlg.close(),
-      foot:[...(!finished?[[tr('Продовжити'),()=>dlg.close()] as [string,()=>void]]:[]),[tr('З початку'),restart],[card.leave??tr('Вільна їзда'),leaveTrial]]})
+      foot:[...(!finished?[[tr('Продовжити'),()=>dlg.close()] as [string,()=>void]]:[]),...(!again?[[tr('З початку'),restart] as [string,()=>void]]:finished?[[tr('Ще раз'),()=>{leaveTrial();again()}] as [string,()=>void]]:[]),[card.leave??tr('Вільна їзда'),leaveTrial]]})
     if(result?.sectors)dlg.querySelector('.sum')!.after(result.sectors)
+    if(card.vote)voting(card.vote)
+  }
+  function voting(vote:(good:boolean)=>void){
+    const line=dlg.querySelector<HTMLElement>('.vote')!
+    for(const b of line.querySelectorAll('button'))b.onclick=()=>{vote(!!b.dataset.good);line.textContent=tr('Дякуємо!')}
   }
   const report=(id:string,outcome:Parameters<NonNullable<typeof telemetry>['mission']>[1],n=0)=>telemetry?.mission(id,outcome,performance.now(),n)
   function start(m:Job,game:Game){
@@ -224,7 +231,7 @@ export function createDesk(stage:Stage,create?:()=>void){
     if(!run)return
     const {mission:m,game}=run
     run.hud.release()
-    if(run.play.restart)return trialPage()
+    if(run.play.restart||run.play.again)return trialPage()
     page({eyebrow:m.kind==='taxi'?tr('Зміна на паузі'):m.kind==='race'?cup.title:campaign.title,title:m.title,back:()=>dlg.close(),body:rules(game.goals(m.level))+'<p class="help">'+esc(game.help(stage.touch,m.level))+'</p>',
       foot:[[tr('Продовжити'),()=>dlg.close()],[tr('Почати знову'),()=>start(m,game)],[tr('Завершити'),()=>{report(m.id,'quit');stop();menuFor(m)()}]]})
   }
@@ -312,11 +319,11 @@ export function createDesk(stage:Stage,create?:()=>void){
       x=p.x;z=p.z
       input.lift=Math.max(-1,Math.min(1,input.lift+hud.lift()))
       if(hud.act())input.act=true
-      const result=play.frame(play.restart?elapsed:dt,input)
+      const result=play.frame(play.restart||play.again?elapsed:dt,input)
       // The game may put the car back at the start itself. That is no jump.
       ;({x,z}=p)
       hud.frame(dt)
-      if(result&&play.restart){
+      if(result&&(play.restart||play.again)){
         const n=starsOf(result)
         report(mission.id,n?'done':'failed',n)
         trialPage(result)

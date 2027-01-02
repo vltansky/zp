@@ -6,11 +6,12 @@ import {existsSync,globSync,readFileSync,realpathSync,renameSync,writeFileSync} 
 import {join,resolve} from 'node:path'
 import {parseArgs} from 'node:util'
 import {problems} from './cityFacts.mjs'
+import {floorReview} from './placeFloorReview.mjs'
 
 const read=file=>JSON.parse(readFileSync(file,'utf8'))
-function save(file,data){
+function save(file,data,indent=2){
   const tmp=file+'.'+process.pid
-  writeFileSync(tmp,JSON.stringify(data,null,2)+'\n',{flag:'wx'})
+  writeFileSync(tmp,JSON.stringify(data,null,indent)+'\n',{flag:'wx'})
   renameSync(tmp,file)
 }
 
@@ -52,6 +53,14 @@ function defaults(paths){
   return paths.length?paths:['qa/placeRegistry.spec.ts']
 }
 
+// Keep each observation intact, including uncertain counts, unreadable details,
+// rights and capture dates. The full survey retains outlines and camera metadata.
+export function compactCard(card){
+  const {way,addresses,name,levels,floorsFrom,wall,wallFrom,observations,views,code,tests,notes,missing,ambiguous}=card
+  return {way,addresses,name,levels,floorsFrom,wall,wallFrom,observations,views:views?.map(v=>v.id),
+    code,tests,notes,missing,ambiguous,floorReview:floorReview(card)}
+}
+
 export function brief(dir,s){
   const poses=read(join(dir,'poses.json'))
   const base={target:s.target,way:s.way,kind:s.kind,base:s.base,baseline:s.startCapture?.sheet,
@@ -67,12 +76,12 @@ export function brief(dir,s){
   const sources=[...a.local,...a.photos,...a.references]
   const tests=(a.tests??[]).map(p=>p.split(':')[0]).filter(p=>testPath.test(p))
   return {...base,way,addresses,addressHints:a.addressPins?.slice(0,3).map(p=>p.labels?.[0]),
-    name,type,at,area,levels,wall,entrances,...footprint(a.outline),
+    name,type,at,area,levels,floorsFrom:a.floorsFrom,wall,wallFrom:a.wallFrom,entrances,...footprint(a.outline),
     route,owner,code:code.slice(0,4),notes:a.notes?.slice(0,3),similar,template:'docs/place-generate.md',
     tests:defaults(tests),aerial,views,sourceCount:sources.length,
     sources:sources.slice(0,5).map(({captured,source,rights,local,manifest,side,findings,occluded,at,heading})=>
       ({captured,source,rights,local,manifest,side,findings,occluded,at,heading})),
-    facts:a.observations.slice(0,8).map(({batch,fact,value,captured,note})=>({batch,fact,value,captured,note})),
+    facts:a.observations,floorReview:floorReview(a),
     flags:{conflicts:a.conflicts.length,unknown:a.unknown.length,unreadable:a.unreadable.length,
       discrepancies:a.discrepancies.map(({fact,value,drawn})=>({fact,value,drawn}))},survey:'survey/inspect.json'}
 }
@@ -106,8 +115,9 @@ export async function runPipeline(phase,args,run){
     const path=resume?parseArgs({args,options:{dir:{type:'string'}}}).values.dir:await run(['start',...args])
     assert(path,'Missing task directory')
     const {dir,s}=task(path),data=brief(dir,s),file=join(dir,'brief.json')
-    save(file,data)
-    console.log({brief:file,route:data.route,spansM:data.spansM,tests:data.tests,baseline:data.baseline})
+    save(file,data,0)
+    if(s.survey)console.log(JSON.stringify({way:s.way,brief:file,views:data.cameras.length}))
+    else console.log({brief:file,route:data.route,spansM:data.spansM,tests:data.tests,baseline:data.baseline})
     return dir
   }
   assert.equal(phase,'complete')

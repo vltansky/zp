@@ -8,6 +8,7 @@ import {paintCar,factoryPaint} from '../src/carPaint.ts'
 import {coat} from '../src/carFinish.ts'
 import {writeSave} from '../src/playerSave.ts'
 
+const parked={x:-162,z:1293,drive:true,speed:0,side:0,model:0}
 test('every finish unlocks exactly at the cumulative time boundary, including on the relay',()=>{
   for(const [code,at] of [[1,1800],[32,2700],[64,4500],[24,6300],[88,6300],[4,3600],[8,3600],[2,5400],[12,7200],[3,10800],[16,18000],[19,18000]]){
     assert.equal(nextTuning(at-1),at)
@@ -33,19 +34,23 @@ test('restored trips add up, switching cars preserves each choice, locked edits 
   const storage=new Map<string,string>()
   Object.assign(globalThis,{window:new EventTarget(),localStorage:{getItem:(k:string)=>storage.get(k)??null,setItem:(k:string,v:string)=>storage.set(k,v)}})
   writeSave('zp-stats',JSON.stringify([['a',3000,0,[],1],['b',600,0,[],1]]))
-  assert.ok(applyTuning(0,37))
+  for(const change of [{x:0,z:0},{drive:false},{side:3},{speed:1},{model:1}]){
+    assert.equal(applyTuning(0,37,{...parked,...change}),false)
+    assert.equal(storage.has('zp-tuning-2107'),false)
+  }
+  assert.ok(applyTuning(0,37,parked))
   assert.equal(loadTuning(0),37)
-  assert.ok(!applyTuning(0,69))
-  assert.ok(applyTuning(0,5))
-  assert.ok(!applyTuning(0,6))
+  assert.ok(!applyTuning(0,69,parked))
+  assert.ok(applyTuning(0,5,parked))
+  assert.ok(!applyTuning(0,6,parked))
   assert.equal(loadTuning(0),5)
   assert.equal(loadTuning(1),0)
-  assert.ok(applyTuning(1,8))
+  assert.ok(applyTuning(1,8,{...parked,model:1}))
   assert.equal(tuningOf(0),5)
   assert.equal(loadTuning(1),8)
   assert.equal(loadTuning(0,300),0)
   assert.equal(loadTuning(0),5)
-  assert.ok(applyTuning(0,0))
+  assert.ok(applyTuning(0,0,parked))
   assert.equal(loadTuning(0),0)
 })
 
@@ -95,16 +100,16 @@ test('a VIP finish never bypasses tint time, expiry keeps the earned glass',asyn
   assert.equal(validTuning(20,0,true),true)
   assert.equal(validTuning(23,10799,true),false)
   own.badge='vip.'+(Date.now()+60000)+'.'+'a'.repeat(86)
-  assert.ok(applyTuning(0,101))
+  assert.ok(applyTuning(0,101,parked))
   assert.equal(tuningOf(0),101)
   const badge=own.badge
   own.badge=''
   assert.equal(tuningOf(0),5)
-  assert.ok(!applyTuning(0,101))
+  assert.ok(!applyTuning(0,101,parked))
   own.badge=badge
-  assert.ok(applyTuning(0,21))
+  assert.ok(applyTuning(0,21,parked))
   assert.equal(tuningOf(0),21)
   own.badge=''
   assert.equal(tuningOf(0),1)
-  assert.equal(applyTuning(0,20),false)
+  assert.equal(applyTuning(0,20,parked),false)
 })

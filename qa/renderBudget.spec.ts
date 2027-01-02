@@ -346,6 +346,33 @@ test('a street that is heavy behind the loading screen opens light, and a fast o
   assert.deepEqual(slow.steps,[0,0],'a wrong guess does not last')
 })
 
+test('startFor restores sharp pixels when cutting resolution did not shorten frames',()=>{
+  const cpuBound=new FrameBudget()
+  assert.equal(cpuBound.startFor(.04),true)
+  assert.equal(cpuBound.scale,.70)
+  // Cutting resolution cannot shorten a 40 ms CPU-bound frame; restore scale=1
+  // instead of climbing to step 5 (0.60) and staying permanently blurred.
+  play(cpuBound,6,.040,.001)
+  assert.equal(cpuBound.scale,1)
+})
+
+test('30 Hz battery pacing with small jitter stays sharp and never exhausts to low',()=>{
+  const b=new FrameBudget()
+  let blurred=0
+  for(let i=0;i<30*30;i++){
+    const dt=i%11===0?.0365:1/30
+    b.sample(dt,true,.008)
+    if(b.scale<1)blurred++
+  }
+  assert.equal(blurred,0,'30 Hz pacing with light script must not cut resolution')
+  assert.equal(b.exhausted,false,'30 Hz pacing must not trigger low preset fallback')
+  // Even if startup gauge jumped to step 4, steady 30 Hz pacing restores sharp pixels.
+  const started=new FrameBudget()
+  assert.equal(started.startFor(.04),true)
+  for(let i=0;i<30*3;i++)started.sample(1/30,true,.008)
+  assert.equal(started.scale,1)
+})
+
 test('a busy processor drops small parts and distant streets, and gets them back',()=>{
   const b=new FrameBudget()
   assert.deepEqual(b.relief,{reach:1,ring:1,parts:0})

@@ -68,7 +68,6 @@ export default {
   'Відкрийте гру в Chrome і натисніть «⋮».':'Open the game in Chrome and tap “⋮”.',
   'Виберіть «Додати на головний екран» або «Встановити й створити ярлик».':'Choose Add to Home screen or Install and create shortcut.',
   'Натисніть «Встановити» й підтвердьте вибір.':'Tap Install and confirm.',
-  'Встановити гру':'Install game',
   'Завантажити APK':'Download APK',
   // contextLoss.ts
   'Браузер зупинив 3D-графіку.':'The browser stopped 3D graphics.',

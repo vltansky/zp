@@ -184,8 +184,32 @@ await withBrowser(async browser=>{
   assert.equal(await a.evaluate(()=>localStorage.getItem('zp-installed')),'1')
   assert.deepEqual(android.errors,[])
   await a.close()
-  // Desktop installation is available only once the browser offers it.
-  const desktop=await mount(browser,hud,{viewport:{width:1280,height:800},
+  // Windows and Mac get the app itself, in place of the browser's own installation.
+  for(const [system,own,other] of [['Windows NT 10.0; Win64; x64','win.exe','mac.dmg'],['Macintosh; Intel Mac OS X 10_15_7','mac.dmg','win.exe']]){
+    const {page,errors}=await mount(browser,hud+`
+      import {appMenu} from './src/desktopDownload.ts'
+      appMenu(document.querySelector('#settings .extras'))
+    `,{viewport:{width:1280,height:800},userAgent:`Mozilla/5.0 (${system}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36`,
+      route:req=>req.url().endsWith('/zp/zp-192.png')?{contentType:'image/png',body:icon}:undefined})
+    await page.keyboard.press('Escape')
+    await page.locator('#settings').waitFor()
+    await page.evaluate(()=>{const event=new Event('beforeinstallprompt',{cancelable:true});event.prompt=async()=>{};event.userChoice=new Promise(()=>{});dispatchEvent(event)})
+    assert.ok(await page.locator('#installMenu').isHidden(),'one way to install')
+    await page.locator('.getDesktop').click()
+    const card=page.locator('#desktopSheet')
+    assert.match(await card.locator('.main').getAttribute('href'),new RegExp(own+'$'))
+    assert.match(await card.locator('.other').getAttribute('href'),new RegExp(other+'$'))
+    assert.equal(/Докладніше/.test(await card.innerText()),own==='win.exe')
+    assert.ok(await card.locator('.main').evaluate(e=>e===document.activeElement))
+    await shot(page,dir,'install-'+own)
+    await page.keyboard.press('Escape')
+    await card.waitFor({state:'detached'})
+    assert.ok(await page.locator('#settings').isVisible(),'the menu stays under the card')
+    assert.deepEqual(errors,[])
+    await page.close()
+  }
+  // Elsewhere, as on Linux, installation is available only once the browser offers it.
+  const desktop=await mount(browser,hud,{viewport:{width:1280,height:800},userAgent:'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36',
     route:req=>req.url().endsWith('/zp/zp-192.png')?{contentType:'image/png',body:icon}:undefined,
     init:()=>{
       window.requests=0

@@ -1,0 +1,23 @@
+/* The offer of the Windows and Mac app, see desktopDownload.ts. */
+#lobby .getDesktop{display:inline-flex;align-items:center;gap:8px;max-width:none}
+#lobby .getDesktop svg{width:18px;height:18px;flex:none;color:var(--accent)}
+.rail .extras .getDesktop svg{color:var(--accent)}
+#desktopSheet{width:min(460px,94vw);padding:24px;border:0;border-radius:24px;background:linear-gradient(150deg,#1c2027,#101215 70%);box-shadow:0 12px 55px #0008;color:#fff;font:500 16px/1.4 system-ui}
+#desktopSheet::backdrop{background:#0c0e12b3}
+#desktopSheet header{display:flex;align-items:center;gap:14px;padding:0}
+#desktopSheet img{border-radius:13px}
+#desktopSheet h2{margin:0;font-size:23px;line-height:1.15;letter-spacing:-.02em}
+#desktopSheet header button{width:44px;height:44px;margin:0 -10px 0 auto;border:0;border-radius:50%;background:none;color:#ccc;cursor:pointer}
+#desktopSheet header button:hover{background:#ffffff14}
+#desktopSheet svg{width:22px;height:22px;flex:none}
+#desktopSheet ul{display:grid;gap:14px;margin:22px 0;padding:0;list-style:none;color:#e3e5e8}
+#desktopSheet li{display:flex;gap:14px}
+#desktopSheet li svg{color:var(--accent)}
+#desktopSheet a{text-decoration:none}
+#desktopSheet .main{display:flex;justify-content:center;align-items:center;gap:10px;min-height:55px;border-radius:15px;background:var(--accent);color:#131516;font-size:18px;font-weight:700}
+#desktopSheet .main:hover{background:#ffd06e}
+#desktopSheet .main small{color:inherit;font-size:14px;font-weight:600;opacity:.75}
+#desktopSheet p{margin:12px 0 0;color:#b9bec5;font-size:14px;text-align:center}
+#desktopSheet .other{display:grid;place-items:center;min-height:44px;margin:8px 0 -8px;color:#c6c9ce;font-size:15px;font-weight:600}
+#desktopSheet .other:hover{color:#fff}
+#desktopSheet :focus-visible{outline:3px solid #fff;outline-offset:2px}

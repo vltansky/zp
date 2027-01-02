@@ -1,3 +1,4 @@
+import {GaragePins} from './garagePins.ts'
 import {MapLabels,type LabelStyle} from './mapLabels.ts'
 import {fireworkPlace} from './newYear/fireworkPlace.ts'
 import {tr} from './i18n.ts'
@@ -52,6 +53,7 @@ const names=(size:number)=>{
 }
 const miniNames=names(10),mapNames=names(12)
 export class Atlas{
+  readonly garages=new GaragePins()
   private readonly streets:MiniLayer
   private cone?:CanvasGradient
   private pois?:ReturnType<typeof atlasPois>
@@ -325,6 +327,7 @@ export class Atlas{
       this.drawCallers(g,x,z,k,mini,width,ratio)
       this.drawRally(g,x,z,k,mini,width,ratio)
     }
+    this.garages.draw(g,k,cx,cz,width,height,mini,!own&&(mini||!this.category)&&!document.body.classList.contains('gaming'))
     // Show the physical obstruction across the lane at street scale.
     // Keep the player arrow above it and leave citywide navigation uncluttered.
     for(const b of blocks){

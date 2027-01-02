@@ -20,6 +20,10 @@ WORKFLOW = "vltansky/zp/.github/workflows/player-changes.yml@refs/heads/main"
 [[analytics_engine_datasets]]
 binding = "EVENTS"
 dataset = "zp_player_changes"
+# Unfinished code, read with relay/playerWork.mjs.
+[[analytics_engine_datasets]]
+binding = "UNFINISHED"
+dataset = "zp_player_unfinished"
 [[durable_objects.bindings]]
 name = "CHANGES"
 class_name = "Changes"

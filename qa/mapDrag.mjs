@@ -208,6 +208,20 @@ await withBrowser(async browser=>{
     const far=((await read())[0]-before)*zoom
     assert.ok(far>100,`followed ${far.toFixed(0)} of 120 px`)
   })
+  await check('touch: both workshop labels start GPS without teleporting',async()=>{
+    for(const [x,z] of [[-162,1293],[1444,-520]]){
+      const point=await touch.evaluate(([x,z])=>{
+        if(!document.querySelector('#places[open]'))document.getElementById('radar').click()
+        const a=controls.atlas,b=a.map.getBoundingClientRect()
+        a.cx=x;a.cz=z;a.zoom=.2;a.render()
+        return [b.x+b.width/2,b.y+b.height/2-24]
+      },[x,z])
+      await touch.touchscreen.tap(...point)
+      assert.deepEqual(await touch.evaluate(()=>controls.atlas.goal),[x,z])
+      assert.equal(await touch.locator('#places').isVisible(),false)
+      assert.deepEqual(await touch.evaluate(()=>trips),[])
+    }
+  })
   assert.deepEqual(phone.errors,[])
 })
 assert.deepEqual(failures,[])

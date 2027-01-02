@@ -50,3 +50,13 @@ export function syncMaterialVariants(source:T.Material){
     if(shaderChanged)clone.needsUpdate=true
   }
 }
+
+// Keep cloned variants (e.g. SkylineBatches BatchedMesh clones) hidden alongside
+// their source material during auxiliary probe captures so they cannot sample the
+// cubemap currently bound as the framebuffer.
+export function setMaterialVisible(source:T.Material,visible:boolean){
+  source.visible=visible
+  const table=variants.get(source)
+  if(!table)return
+  for(const clone of table.values())clone.visible=visible
+}
