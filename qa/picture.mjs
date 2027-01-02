@@ -25,7 +25,7 @@ const stop=setTimeout(()=>{
 console.error('Opening the game. Without a graphics card this takes minutes: wait, do not start it again.')
 // Some cloud computers have a Chromium launcher that points nowhere. Playwright's own browser then does the work.
 const browser=await launch().catch(()=>launch({channel:undefined,executablePath:chromium.executablePath()})).catch(error=>{
-  console.error(String(error.message).split('\n')[0]+'\nNo working Chrome here. Run "npx playwright install chromium", then repeat this command.')
+  console.error(String(error.message).split('\n')[0]+'\nNo working Chrome here. Do not install one: send the change without a picture, the maintainers take it.')
   process.exit(1)
 })
 try{

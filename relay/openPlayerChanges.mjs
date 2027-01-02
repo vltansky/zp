@@ -40,7 +40,8 @@ export async function open(entry,github){
   if(error)return {refused:error}
   const branch='player/'+entry.id
   const made=await github('GET',`/pulls?state=all&head=vltansky:${branch}`)
-  if(made.length)return {pr:made[0].number}
+  const pull=made[0]
+  if(pull&&pull.state!=='open')return {refused:'The pull request is already closed.'}
   // Files are whole, so they go on the commit they were made from. Git then shows conflicts with newer work.
   const place=await github('GET',`/compare/${change.base}...main`).catch(e=>{if(e.status===404||e.status===422)return {};throw e})
   if(place.status!=='ahead'&&place.status!=='identical')return {refused:'The change was not made from main.'}
@@ -52,15 +53,26 @@ export async function open(entry,github){
   const base=await github('GET','/git/commits/'+change.base)
   const {sha:treeSha}=await github('POST','/git/trees',{base_tree:base.tree.sha,tree})
   if(treeSha===base.tree.sha)return {refused:'Nothing differs from main.'}
+  const body=async()=>describe(entry,(await issueOf(entry.request,github))?.number)
+  if(pull){
+    // A correction by the player goes on top. Work that a maintainer put on the branch is never replaced.
+    const head=await github('GET','/commits/'+pull.head.sha)
+    if(head.commit.tree.sha===treeSha)return {pr:pull.number}
+    if(head.author?.login!=='github-actions[bot]')return {refused:'A maintainer is already finishing this change.'}
+    const next=await github('POST','/git/commits',{message:change.title,tree:treeSha,parents:[pull.head.sha,change.base]})
+    await github('PATCH','/git/refs/heads/'+branch,{sha:next.sha})
+    await github('PATCH','/pulls/'+pull.number,{title:change.title,body:await body()})
+    return {pr:pull.number}
+  }
   const commit=await github('POST','/git/commits',{message:change.title,tree:treeSha,parents:[change.base]})
   await github('POST','/git/refs',{ref:'refs/heads/'+branch,sha:commit.sha}).catch(async e=>{
     // A run that stopped halfway left the branch.
     if(e.status!==422)throw e
     await github('PATCH','/git/refs/heads/'+branch,{sha:commit.sha,force:true})
   })
-  const pull=await github('POST','/pulls',{title:change.title,body:describe(entry,(await issueOf(entry.request,github))?.number),head:branch,base:'main',draft:true})
-  await github('POST',`/issues/${pull.number}/labels`,{labels:['player-change']}).catch(e=>console.warn('Label:',e.message))
-  return {pr:pull.number}
+  const opened=await github('POST','/pulls',{title:change.title,body:await body(),head:branch,base:'main',draft:true})
+  await github('POST',`/issues/${opened.number}/labels`,{labels:['player-change']}).catch(e=>console.warn('Label:',e.message))
+  return {pr:opened.number}
 }
 
 // The site needs about a quarter of an hour to publish, and the player should find the change in the game.
@@ -95,8 +107,8 @@ if(import.meta.main){
   }
   for(const id of ids){
     try{
-      const result=await open(await queue('/'+id),github)
-      await queue('/'+id,result)
+      const entry=await queue('/'+id),result=await open(entry,github)
+      await queue('/'+id,{...result,version:entry.version})
       console.log(id,JSON.stringify(result))
     }catch(error){
       // One bad change must not hold the others.
