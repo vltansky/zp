@@ -28,8 +28,8 @@ async function identify(){
 // A WebKit return can lose tab storage. Keep one bounded fallback per origin,
 // matched to the returning challenge. The verifier never goes into a URL.
 const fallback='zp-bridge-resume'
-function remember(verifier:string,manual=false){
-  const value=JSON.stringify({verifier,back:location.href,at:Date.now(),manual})
+export function remember(verifier:string,manual=false,back=location.href,retried=false){
+  const value=JSON.stringify({verifier,back,at:Date.now(),manual,retried})
   sessionStorage.setItem(pending,value)
   try{localStorage.setItem(fallback,value)}catch{/* Tab storage still works. */}
 }
@@ -38,8 +38,9 @@ export async function resume(hash?:string){
   const saved=localStorage.getItem(fallback)
   const value=tab??(hash?saved:null)
   const entry=JSON.parse(value??'null')
-  if(!entry||!nonce.test(entry.verifier)||Date.now()-entry.at>180000||
-    hash&&await challenge(entry.verifier)!==hash)throw Error('Expired')
+  if(!entry)throw Error('missing')
+  if(!nonce.test(entry.verifier)||Date.now()-entry.at>180000)throw Error('expired')
+  if(hash&&await challenge(entry.verifier)!==hash)throw Error('mismatch')
   if(hash&&value===saved)localStorage.removeItem(fallback)
   return entry
 }

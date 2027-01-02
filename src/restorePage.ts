@@ -1,4 +1,4 @@
-import {finishMove,resume,bridge,challenge,home,identity,nonce,peer,pending,result,supported} from './siteBridge.ts'
+import {remember,finishMove,resume,bridge,challenge,home,identity,nonce,peer,pending,result,supported} from './siteBridge.ts'
 import {restore,snapshot} from './siteTransfer.ts'
 import {countPhotos,photos,savePhoto,type Photograph} from './photoStore.ts'
 import {nextSaveScope} from './playerSave.ts'
@@ -112,12 +112,22 @@ async function run(){
   if(!supported())throw Error('Unsupported')
   if(op==='album')return sendAlbum()
   if(op==='give'){
+    stage='sender'
     if(window.opener||!id||document.referrer&&new URL(document.referrer).origin!==peer)throw Error('Wrong sender')
     const ticket=await offer().catch(()=>'failed_'+scope+'_'+stage)
     location.replace(peer+bridge+'#take.'+ticket+'.'+id+'.'+scope)
     return
   }
+  if(!op)stage='fragment'
   const record=await readReturn()
+  // A browser reload after the history scrub can drop the return fragment.
+  // Re-offer once from a validated pending tab. Never guess or replay a ticket.
+  if(!record.retried&&location.origin===home&&!window.opener&&
+    (!op||op==='take'&&/^failed_(unknown_identity|guest_offer|member_offer)$/.test(id))){
+    remember(record.verifier,record.manual,record.back,true)
+    location.replace(peer+bridge+'#give.'+await challenge(record.verifier))
+    return
+  }
   if(op==='begin'){
     location.replace(peer+bridge+'#give.'+await challenge(record.verifier))
     return
@@ -160,6 +170,7 @@ run().catch(error=>{
   note.textContent=label('Не вдалося перенести прогрес. Оригінал залишився на іншому сайті.','Could not restore progress. Your original save is still on the other site.')
   try{
     if(op==='album')return
+    if(stage==='return'&&['missing','expired','mismatch'].includes(error?.message))stage=error.message
     const status=/^http_\d{3}$/.test(error?.message)?'_'+error.message:''
     sessionStorage.setItem(result,'failed_'+stage+status)
     sessionStorage.removeItem(pending)

@@ -7,7 +7,9 @@ import {winter} from '../season.ts'
 import type {Thrown} from '../stoneArm.ts'
 import type {Deed} from './index.ts'
 import {banks,waterAhead} from './banks.ts'
-import {Cast,boot,kinds,weight} from './fishing.ts'
+import {telemetry} from '../telemetry.ts'
+import {catchSteps} from './catchSteps.ts'
+import {Cast,boot,kinds,nightWater,weight} from './fishing.ts'
 import {best,record} from './records.ts'
 import {afoot} from './solid.ts'
 import {knock} from './thud.ts'
@@ -22,6 +24,7 @@ export class Angler{
   private scene?:Scene
   private stands?:T.Group
   private asked=false
+  private readonly steps=catchSteps(step=>telemetry?.used('catch',step))
   private near?:typeof banks[number]
   private readonly holding:Thrown={holding:'rod',gesture:1,power:0,charge:()=>this.cast?.stage==='fight'?.4+.6*this.cast.tension:.35}
   private readonly ui:Controls
@@ -59,7 +62,12 @@ export class Angler{
     // a longer look at the water, so both stay in reach.
     if(!this.near&&!(owns('rod')&&p.pitch>-.05))return
     if(!waterAhead(p,8))return
-    return {label:tr('Закинути вудку'),hold:true,first:true,use:power=>this.throwLine(p,power)}
+    this.steps.shown()
+    return {label:tr('Закинути вудку'),hold:true,first:true,use:power=>this.throwLine(p,power),
+      alternate:{label:tr('Книга улову'),use:()=>{
+        if(this.ui.openFinds)this.ui.openFinds('catch')
+        else this.ui.toast(tr('Ще мить: місто завантажується'))
+      }}}
   }
   private throwLine(p:Player,power:number){
     const far=waterAhead(p,6+16*power)
@@ -67,6 +75,7 @@ export class Angler{
     this.from={x:p.x,y:p.y,z:p.z,yaw:p.yaw}
     this.surface=p.world.height(p.x+Math.sin(p.yaw)*far,p.z-Math.cos(p.yaw)*far)
     this.cast=new Cast(owns('rod'));this.cast.cast(far)
+    this.steps.cast()
     knock('throw',this.ui.audio)
     if(!best('fish'))this.ui.toast(tr('Поплавець пірнув — підсікайте. Далі тягніть і відпускайте, щоб не обірвати'),5200)
   }
@@ -74,6 +83,7 @@ export class Angler{
     if(!news)return
     const {ui}=this
     ui.last=0
+    if(news==='snapped'||news==='off')this.steps.lost()
     if(news==='splash'||news==='bite'){knock('snow',ui.audio,this.cast!.far*.5,.5);this.scene?.splash()}
     else if(news==='hooked')knock('throw',ui.audio)
     else if(news==='early')ui.toast(tr('Зарано, риба ще не клювала'),1800)
@@ -88,6 +98,7 @@ export class Angler{
     knock('snow',this.ui.audio,0,.7)
     if(kind===boot){this.ui.toast(tr('Гумовий чобіт. Хтось шукає пару'),3200);return}
     record('fish',best('fish')+1)
+    this.steps.landed(!best('fish-'+kind.id))
     const fresh=record('fish-'+kind.id,grams),seen=kinds.filter(k=>best('fish-'+k.id)).length
     this.ui.toast(kind.name+' · '+weight(grams,decimal)+(fresh?tr(' · Новий рекорд!'):tr(' · Рекорд ')+weight(best('fish-'+kind.id),decimal))+tr(' · Видів ')+seen+tr(' з ')+kinds.length,4200)
   }
@@ -96,7 +107,7 @@ export class Angler{
     if(!c?.active){this.scene?.hold(cam,afoot(p)?dt:99);return}
     if(!afoot(p)||Math.hypot(p.x-this.from.x,p.z-this.from.z)>2.4){c.reel();this.ui.last=0;return}
     c.pulling=this.ui.pastimes?.holding!==undefined
-    this.tell(c.step(dt,{winter,night:hour<6||hour>=20}))
+    this.tell(c.step(dt,{winter,night:nightWater(hour)}))
     this.scene?.frame(c,this.from,this.from.yaw,this.surface,dt)
   }
 }
