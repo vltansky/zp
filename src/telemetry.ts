@@ -1,5 +1,5 @@
 import type {IdleStep} from './idleSeat.ts'
-import {deviceOs,inAppBrowser,insideDesktopApp,insideIosApp} from './appShell.ts'
+import {deviceOs,insideAndroidApp,inAppBrowser,insideDesktopApp,insideIosApp} from './appShell.ts'
 import {clockPeriod,lagMeter,meter,usageMeter,type Send} from './telemetrySummaries.ts'
 import {delivery} from './telemetryDelivery.ts'
 
@@ -350,17 +350,6 @@ function sessionAttribution(params:URLSearchParams,persist:boolean){
   return first
 }
 
-const appKey='zp-android-app'
-/** The Android app opens this page in Chrome and names itself as the referrer of its first page.
- * The tab remembers it, because sign-in comes back with another referrer. */
-export function insideAndroidApp(){
-  const opened=/^android-app:\/\/com\.vltansky\.zp(\/|$)/.test(document.referrer??'')
-  try{
-    if(opened)sessionStorage.setItem(appKey,'1')
-    return opened||sessionStorage.getItem(appKey)==='1'
-  }catch{return opened}
-}
-
 // Android tells a site nothing about installs, so the first start stands for one.
 // The app shares storage with Chrome: installing it again is not counted twice.
 function firstAppStart(){
@@ -588,7 +577,7 @@ function connect(){
     perf:(data:Record<string,string|number>)=>send('zp_perf',{gpu:gpu(),...data}),
     onFlush:(fn:()=>void)=>{flushes.push(fn)},
     lag,ping:check,pong,connection,
-    loading:stage,street:loading.street,boot:loading.boot,holding:loading.holding,lobbyExit:loading.lobbyExit,navigating:loading.navigating,used:usage.used,mission:missionMeter(send),rally:rallyMeter(send),football:(step:string,detail:string,size:Record<string,number>)=>send('zp_football',{step,detail,...size}),
+    loading:stage,street:loading.street,boot:loading.boot,holding:loading.holding,lobbyExit:loading.lobbyExit,navigating:loading.navigating,used:usage.used,mission:missionMeter(send),rally:rallyMeter(send),mode:(id:string,step:string,detail:string,size:Record<string,number>)=>id==='football'?send('zp_football',{step,detail,...size}):send('zp_mode',{mode:id,step,detail,...size}),
     killed:(stage:string,seconds:number,sure:boolean,low:boolean)=>send('zp_killed',{stage,seconds,sure:Number(sure),graphics:low?'low':'normal'}),
     ready(began=0){
       const now=performance.now(),times=loading.steps(now)

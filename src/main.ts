@@ -5,7 +5,7 @@ import {tr} from './i18n.ts'
 import {carIndex,carNames,selectCar} from './carChoice.ts'
 import {nearbyCar} from './takeCar.ts'
 import {takenBus} from './takenBus.ts'
-import {Riders,busStand,tramStand} from './riders.ts'
+import {Riders,collectStands,type Stand as RiderStand} from './riders.ts'
 import {followTram,nearbyTram} from './tramDrive.ts'
 import {drivingWatch} from './drivingWatch.ts'
 import {poplarFluff} from './poplarFluff.ts'
@@ -253,7 +253,7 @@ async function start(){
   // The scene stays at the origin. An automatic matrix here would make Three
   // multiply the world matrix of every object again on every frame.
   scene.matrixAutoUpdate=false
-  skipEmptyPools(renderer)
+  skipEmptyPools(renderer,mobileFast?256:64)
   if(device.mobile)splitFacades(renderer)
   const shaders=programReady(renderer,scene,undefined,mobileFast?200:0)
   if(gentle)await resumeLater()
@@ -968,7 +968,8 @@ async function start(){
   // Cap initial landmark wait before frame 0 so a slow landmark cannot hang #loading on mobile.
   const landmarkEnds=bootStart+(device.mobile&&!params.has('qa')?3000:60_000)
   // Script time of the last drawn frame, in seconds.
-  let script=0,renderSec=0,birdDt=0,birdSkip=false,footDt=0
+  let script=0,renderSec=0,birdDt=0,birdSkip=false,footDt=0,fxDt=0,fxMoved=0
+  const standList:RiderStand[]=[]
   let settling=0,last=performance.now(),frames=0,streetObscured=false,landmarkCut=-1,wasHigh=false
   // Skip redundant GPU renders after 45 static paused frames (idle pacing).
   const idleMatrix=new T.Matrix4(),idleNow=new T.Matrix4()
@@ -1012,7 +1013,7 @@ async function start(){
     if(whole)settling=10
     // Loading starts them in time-limited batches, smaller while the lobby takes presses.
     if(rehearsal)shaders.rehearse(choosing,mobileFast)
-    else if(settling-->0)shaders.frame(Infinity)
+    else if(settling-->0)shaders.frame(mobileFast?4:Infinity,mobileFast?2:Infinity)
     else shaders.frame(1.5,1)
     const p=player,dt=clamp(elapsed,0,.10),x=p.x,z=p.z
     ui.frame(dt,now,traffic.cars,trams.heard)
@@ -1154,10 +1155,7 @@ async function start(){
       ui.paused||document.hidden)
     const street={people:foot.people,riders:foot.riders,following:crowd.following,hide:crowd.hide}
     if(!ui.traffic)riders.clear(street)
-    else if(fleet&&pedestrian&&!referenceCapture&&!ui.paused){
-      const mine=p.drive&&p.borrowed?.bus
-      riders.frame(seen,[mine?busStand(mine,true):undefined,...traffic.cars.map(c=>busStand(c)),...trams.trams.map(tramStand)],street,dt)
-    }
+    else if(fleet&&pedestrian&&!referenceCapture&&!ui.paused)riders.frame(seen,collectStands(standList,p.drive?p.borrowed?.bus:undefined,traffic.cars,trams.trams),street,dt)
     if(p.trip&&!ui.paused){
       if(!p.trip.tram){followService(p);ui.checkExit()}
       else if(!followTram(p,trams.trams))ui.mode()
@@ -1214,7 +1212,7 @@ async function start(){
     if(!matchday&&!matchdayLoading&&pedestrian&&(matchdayForced||Math.hypot(p.x-arenaCentre[0],p.z-arenaCentre[1])<crowdReach())){
       matchdayLoading=true
       const walker=pedestrian
-      void import('./matchday/index.ts').then(m=>{matchday=m.matchday({scene,renderer,world,walker,parent:armsGroup,pastimes,calm,stats,play:games.play,football:()=>ui.football})})
+      void import('./matchday/index.ts').then(m=>{matchday=m.matchday({scene,renderer,world,walker,parent:armsGroup,pastimes,calm,stats,play:games.play,modes:()=>ui.modes})})
         .catch(error=>{matchdayLoading=false;console.warn('Matchday did not load',error)})
     }
     matchday?.frame(ui.paused?0:dt,cam,p)
@@ -1241,20 +1239,24 @@ async function start(){
     newYear?.frame(now*.001,cam.position,district.heads)
     fireworks?.frame(ui.paused,cam.position,dt)
     rally.frame(ui.paused)
-    ui.football?.frame(ui.paused,dt)
+    ui.modes?.frame(ui.paused,dt)
     if(fireworks)celebrate?.(cam.position,ui.paused?0:dt,fireworks.gathering,fireworks.looking,winter||holiday)
     visitors?.(cam,p,ui.paused?0:dt)
-    drifts?.frame(cam.position)
-    fluff?.frame(cam.position,p,traffic.cars,breeze&&!calm?dt:0,ui.poplarFluff,sky.light,sky.dir,canvas.height,breeze?dt:0)
-    frost?.frame(p,ui.paused||photo.active?0:dt,Math.hypot(p.x-x,p.z-z),pedestrian?.heading??p.yaw,sky.light,!!pedestrian?.body.visible,foot.people,traffic.cars)
-    if(winter)snowTrail.flush(renderer)
+    const mobPace=device.mobile&&budget.reliefLevel>=1&&!photo.active&&!referenceCapture&&(frames&1)===1,stepMoved=Math.hypot(p.x-x,p.z-z)
+    if(mobPace){fxDt+=dt;fxMoved+=stepMoved}
+    else{
+      const adt=dt+fxDt,amoved=stepMoved+fxMoved;fxDt=fxMoved=0
+      drifts?.frame(cam.position);fluff?.frame(cam.position,p,traffic.cars,breeze&&!calm?adt:0,ui.poplarFluff,sky.light,sky.dir,canvas.height,breeze?adt:0)
+      frost?.frame(p,ui.paused||photo.active?0:adt,amoved,pedestrian?.heading??p.yaw,sky.light,!!pedestrian?.body.visible,foot.people,traffic.cars)
+      if(winter)snowTrail.flush(renderer)
+    }
     const seated=inCabin(p,!!overlook&&!overlook.nearStreet||photo.active||referenceCapture||reference||showingCar)
     // First person hides the walker, but the parked car stays in the world.
     const streetBody=fleet&&p.borrowed&&!traffic.worn&&!seated&&(!p.drive||!obscured)?p:undefined
     garageFleet.frame(p,!streetBody&&!traffic.worn&&(!p.drive||seated||!obscured),ui.paused?0:dt,road,dynamicChase)
     frameCabin(p,cam,sky,ui.paused?0:dt,now*.001,seated,!!overlook,ui.rides?.seat?.place)
     // The cloth spans only a few pixels past 2 km. Skip buffer uploads there.
-    if(Math.hypot(cam.position.x-unityFlagpole[0],cam.position.z-unityFlagpole[1])<2000)
+    if(!mobPace&&Math.hypot(cam.position.x-unityFlagpole[0],cam.position.z-unityFlagpole[1])<(device.mobile?600:2000))
       updateUnityFlag(now*.001)
     vessels.frame(cam,sky,ui.paused?0:dt,now)
     const aerial=overlook?.aerial??0,mapFocus=aerial>0?overlook?.focus:undefined
@@ -1325,7 +1327,7 @@ async function start(){
     // Behind a loading screen, a photo or a pause a wait is invisible and a gap is not.
     // Past buildingEnds a phone draws every finished shader and keeps leaving out
     // the rest. Forcing those all at once froze Safari for 14 seconds.
-    shaders.active=rehearsal||mobileFast&&frames<opens||!whole&&frames>=opens&&!menu.open&&!ui.paused&&!photo.active&&!referenceCapture&&!document.hidden
+    shaders.active=rehearsal||mobileFast&&frames<opens||(mobileFast||!whole)&&frames>=opens&&!menu.open&&!ui.paused&&!photo.active&&!referenceCapture&&!document.hidden
     whole=false
     const hourBin=Math.floor(sky.hour*6),aerialOn=aerial>0
     if(cameraCut!==keyCut||sky.weather!==keyWeather||hourBin!==keyHour||photo.active!==keyPhoto||seated!==keySeated||ui.paused!==keyPaused||aerialOn!==keyAerial){

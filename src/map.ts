@@ -5,6 +5,7 @@ import {tr} from './i18n.ts'
 import {shape} from './controlIcons.ts'
 import {activities,activityList,nearbyActivities,yardActivities,type Activity} from './activities.ts'
 import {MiniLayer} from './miniLayer.ts'
+import {CityLayer} from './cityLayer.ts'
 import {device} from './deviceProfile.ts'
 import {roadBlocks} from './streetFittings.ts'
 import {kioskPlans} from './kioskPlans.ts'
@@ -56,6 +57,7 @@ const miniNames=names(10),mapNames=names(12)
 export class Atlas{
   readonly garages=new GaragePins()
   private readonly streets:MiniLayer
+  readonly cityGround:CityLayer
   private cone?:CanvasGradient
   private pois?:ReturnType<typeof atlasPois>
   private zoomTools:HTMLElement|null
@@ -138,6 +140,15 @@ export class Atlas{
       g.fillStyle='#222d2b';g.fillRect(x-across,z-down,across*2,down*2)
       this.ground(g,x,z,k,Math.hypot(across,down),nearbyStreets(world,x,z,across,down),true)
     })
+    this.cityGround=new CityLayer((g,{x,z,k},area)=>{
+      const {roads,areas,buildings,bounds:[l,t,r,b]}=this.city,layer=this.cityGround
+      if(this.satellite&&this.image.naturalWidth>0){
+        g.drawImage(this.image,l,t,r-l,b-t);g.globalAlpha=.23
+      }
+      this.ground(g,x,z,k,Math.hypot(area.right-x,area.bottom-z),{roads:layer.within(roads,area),areas:layer.within(areas,area),
+        buildings:k>.085?layer.within(buildings,area):[],walks:k>.4?[...player.world.walkPlans.values()].flat():[]},false)
+      g.globalAlpha=1
+    },()=>{if(this.map.clientWidth)this.render()})
     // Cache CSS canvas dimensions via ResizeObserver + resize so render() never forces layout reflows.
     this.refreshSize()
     if(typeof ResizeObserver==='function'){
@@ -208,12 +219,16 @@ export class Atlas{
       g.fillStyle=a.type==='water'?'#284d5b':a.type==='parking'?'#36403f':'#2e4839';g.fill('evenodd')
     }
     if(k>.085){
+      g.fillStyle=mini?'#626c67':'#47524f'
+      // One outline of the whole city takes seconds to fill, small groups take milliseconds.
+      let group=0
       g.beginPath()
       for(const b of streets.buildings){
         if(Math.abs(b.p[0][0]-cx)>radius+160||Math.abs(b.p[0][1]-cz)>radius+160)continue
         draw(g,b.p,true)
+        if(++group%20===0){g.fill();g.beginPath()}
       }
-      g.fillStyle=mini?'#626c67':'#47524f';g.fill()
+      g.fill()
     }
     if(k>.4){
       g.beginPath()
@@ -265,19 +280,14 @@ export class Atlas{
     const blocks=mini||k>.4?roadBlocks(world):[]
     g.setTransform(1,0,0,1,0,0)
     if(mini)this.streets.draw(g,{world,x,z,width,height,k,ratio})
+    else{
+      // Where a stretched picture ends, the plain ground goes on.
+      g.fillStyle='#222d2b';g.fillRect(0,0,wide,high)
+      this.cityGround.draw(g,{x:cx,z:cz,k,width,height,ratio,look:String(this.satellite&&this.image.naturalWidth>0)})
+    }
     g.scale(ratio,ratio)
-    if(!mini){g.fillStyle='#222d2b';g.fillRect(0,0,width,height)}
     g.translate(width/2,height/2);g.scale(k,k);g.translate(-cx,-cz)
     g.lineCap='round';g.lineJoin='round'
-    if(!mini){
-      if(this.satellite&&this.image.naturalWidth>0){
-        const [l,t,r,b]=this.city.bounds
-        g.drawImage(this.image,l,t,r-l,b-t);g.globalAlpha=.23
-      }
-      const {roads,areas,buildings}=this.city
-      this.ground(g,cx,cz,k,radius,{roads,areas,buildings,walks:k>.4?[...world.walkPlans.values()].flat():[]},false)
-      g.globalAlpha=1
-    }
     if(this.goal){
       g.beginPath()
       if(this.guide)draw(g,[[x,z],...this.guide.path])
@@ -376,7 +386,18 @@ export class Atlas{
     }
     g.beginPath();g.moveTo(0,-10);g.lineTo(7.4,7);g.lineTo(0,4);g.lineTo(-7.4,7);g.closePath()
     g.lineWidth=2;g.strokeStyle='#162b23';g.stroke();g.fillStyle='#6dffc1';g.fill();g.restore()
-    if(!mini){this.news?.(g,k);this.showPeople()}
+    if(!mini){this.news?.(g,k);this.drawChosen(g,k);this.showPeople()}
+  }
+  // A point picked by hand has no mark of its own in any category.
+  private drawChosen(g:CanvasRenderingContext2D,k:number){
+    const {id,p}=this.selection
+    if(this.news||id!=='pin'&&id!=='water')return
+    g.save();g.translate(...p);g.scale(1/k,1/k)
+    g.beginPath();g.ellipse(0,0,7,3.5,0,0,TAU);g.fillStyle='#15232199';g.fill()
+    g.beginPath();g.moveTo(0,0);g.bezierCurveTo(-4,-9,-12,-14,-12,-23);g.arc(0,-23,12,Math.PI,0);g.bezierCurveTo(12,-14,4,-9,0,0);g.closePath()
+    g.fillStyle='#9df5cc';g.fill();g.lineWidth=2.5;g.strokeStyle='#152321';g.stroke()
+    g.beginPath();g.arc(0,-23,4.5,0,TAU);g.fillStyle='#152321';g.fill()
+    g.restore()
   }
   private drawPeople(g:CanvasRenderingContext2D,cx:number,cz:number,radius:number,k:number){
     for(const {x,z,yaw,drive,peer} of this.people?.()??[]){
@@ -418,7 +439,8 @@ export class Atlas{
       toward:p=>[p.x-cx,p.z-cz]
     },now,spots)
   }
-  hidePeople(){this.marks?.hide()}
+  /** The map was closed. */
+  hidePeople(){this.marks?.hide();this.cityGround.drop()}
   person(p:Point){
     return this.people?.().map(who=>({who,d:distance(p,[who.x,who.z])*this.zoom})).filter(a=>a.d<16).sort((a,b)=>a.d-b.d)[0]?.who
   }

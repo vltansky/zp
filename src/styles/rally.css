@@ -31,7 +31,7 @@ body:not(.touchUi) #news:has(>#rally:not([hidden])){max-width:min(510px,50vw)}
 }
 /* The open list of players has its own row of the event and lies over the card. */
 body:not(.touchUi) #ui:has(#roomList:not([hidden])) #rally{visibility:hidden}
-/* The sign-up for five-a-side, src/fiveaside/lobby.ts. */
-#fiveCard{order:-1;font-variant-numeric:tabular-nums}
-#fiveCard .x{gap:5px;padding:0 6px}
-.photograph #fiveCard{display:none}
+/* The sign-up for a game with other people, src/modes/lobby.ts. */
+.modeCard{order:-1;font-variant-numeric:tabular-nums}
+.modeCard .x{gap:5px;padding:0 6px}
+.photograph .modeCard{display:none}

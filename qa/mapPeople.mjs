@@ -70,6 +70,26 @@ async function people(page,name,press){
   assert.ok(Math.hypot(x-458,z-1600)<40,`the trip leads to ${x},${z}`)
   assert.equal(await page.evaluate(()=>document.getElementById('places').open),false,'the map closes on arrival')
   await page.evaluate(()=>{others=[{name:'Гість 2',x:2000,y:0,z:-2000,yaw:0,drive:true}];document.getElementById('radar').click()})
+  // A click on a roof marks the open ground beside it, and the map keeps its picture of the city.
+  const mark=await page.evaluate(()=>{
+    const {atlas}=controls,{world}=atlas.player,free=world.wall
+    world.wall=(x,z)=>Math.hypot(x-1000,z+1000)<12
+    atlas.cx=1000;atlas.cz=-1000;atlas.zoom=.2;atlas.render()
+    const {left,top,width,height}=atlas.map.getBoundingClientRect(),[x,y]=[left+width/2,top+height/2],before=atlas.cityGround.painted
+    const send=(type,x)=>atlas.map.dispatchEvent(new PointerEvent(type,{clientX:x,clientY:y,pointerId:1,isPrimary:true}))
+    atlas.map.setPointerCapture=()=>{}
+    send('pointerdown',x);send('pointerup',x)
+    const picked=atlas.selection.p
+    send('pointerdown',x);for(let i=1;i<=30;i++)send('pointermove',x+i*3)
+    send('pointerup',x+90)
+    const ratio=atlas.map.width/width,at=[width/2+(picked[0]-atlas.cx)*.2,height/2+(picked[1]-atlas.cz)*.2-14]
+    world.wall=free
+    return {id:atlas.selection.id,d:Math.hypot(picked[0]-1000,picked[1]+1000),painted:atlas.cityGround.painted-before,colour:[...atlas.map.getContext('2d').getImageData(at[0]*ratio,at[1]*ratio,1,1).data].slice(0,3)}
+  })
+  assert.equal(mark.id,'pin');assert.ok(mark.d>=12&&mark.d<15,`marked ${mark.d} m away`)
+  assert.deepEqual(mark.colour,[157,245,204],name+': the chosen point has no mark')
+  assert.equal(mark.painted,0,name+': a short drag draws the whole city again')
+  if(out)await page.screenshot({path:`${out}/marked-${name}.png`})
   await press('#mapPlaces')
   assert.ok(await page.locator('#mapGroup').isVisible()&&!await page.locator('#peopleList').isVisible())
 }

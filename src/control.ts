@@ -63,6 +63,7 @@ import {coastSwings} from './swing.ts'
 import {Overlook,type MapTravel} from './overlook.ts'
 import type {MapPerson} from './mapPeople.ts'
 import {peopleTab} from './peopleTab.ts'
+import {openGround} from './mapPoint.ts'
 import {addressPanel,travel as arriveAt,travelToMatch as matchTravel} from './addressPanel.ts'
 import {driftBrake,Thumb,keyDrive,sprint,touchMode} from './joystick.ts'
 import {touchGuard} from './touchGuard.ts'
@@ -160,7 +161,7 @@ export class Controls{
   onFireworksClock?:(now:number)=>void
   onFireworks?:(event:unknown,mine:boolean,tabs?:boolean)=>void
   onFireworksWait?:(until:number)=>void
-  rally?:import('./rally/rally.ts').RallyPlay;football?:import('./fiveaside/lobby.ts').Lobby;onFootball?:(run:(lobby:import('./fiveaside/lobby.ts').Lobby)=>void)=>void
+  rally?:import('./rally/rally.ts').RallyPlay;modes?:import('./modes/hub.ts').ModeHub;onModes?:(run:(hub:import('./modes/hub.ts').ModeHub)=>void)=>void
   private deed?:Deed
   private readonly shown=hudText(el)
   nick=savedNick()
@@ -279,8 +280,8 @@ export class Controls{
   operator?:Operator
   openGames?:()=>void
   // The diary of places found in the city.
-  openFinds?:()=>void
-  /** The big map with the discoveries, at one of them if named. */
+  openFinds?:(page?:'catch')=>void
+  /** The big map with the discoveries, at one of them or at a fishing spot if named. */
   mapFinds?:(id?:string)=>void
   invite?:(p:Point)=>void
   arrive?:(p:Point,label:string,then:()=>void,face?:Point)=>void
@@ -513,7 +514,7 @@ export class Controls{
     }
     // Keep the current view until its destination is ready. Closing that
     // view or changing destination invalidates the deferred action.
-    const went=(by:string,id:string)=>{telemetry?.used('travel',by);telemetry?.used('place',id)}
+    const went=(by:string,id:string)=>{telemetry?.used('travel',by);telemetry?.used('place',id);if(id.startsWith('fish/'))telemetry?.used('catch','map')}
     const afterDestination=(p:Point,dialog:HTMLDialogElement,action:()=>void,extra?:Promise<void>)=>{
       cancelArrival()
       const failure=()=>{
@@ -993,8 +994,8 @@ export class Controls{
     }
     group.onchange=()=>regroup()
     this.mapFinds=id=>{
-      group.value='finds';if(!places.open)open(places)
-      regroup(id)
+      if(!places.open)open(places)
+      group.value=id?.startsWith('fish/')?'activities':'finds';regroup(id)
     }
     fillList()
     select(arrival)
@@ -1133,7 +1134,7 @@ export class Controls{
       const who=atlas.person(tap),garage=!who&&atlas.garages.hit(tap,atlas.zoom)
       if(garage&&!places.classList.contains('pickSpawn')){mark(garage.p);telemetry?.used('garage-map',garage.id);return}
       const place=atlas.hit(tap)??atlas.sight(tap),caller=atlas.caller(tap)
-      const p:Point=who?[who.x,who.z]:tap
+      let p:Point=who?[who.x,who.z]:tap
       if(who?.peer){
         select({id:'pin',name:who.name,current:who.name,p,target:[p[0],p[1]-12],note:tr('Стрілка вестиме за гравцем. Натисніть її, щоб зупинити супровід.')},who.peer)
         return
@@ -1149,11 +1150,10 @@ export class Controls{
         select({id:'water',name:tr('На воді'),current:tr('На воді'),p,target:[p[0],p[1]-12],note:tr('Точка для навігації на воді.')})
         return
       }
-      if(!inside||player.world.wall(...p,.4)||player.world.wet(...p)){
-        el('homeMap').hidden=true
-        el('note').textContent=tr('Виберіть вільне місце на суші. Попередня точка залишається вибраною.');return
+      const spot=openGround(player.world,p);if(!spot){
+        el('homeMap').hidden=true;company.picked();el('note').textContent=tr('Виберіть вільне місце на суші. Попередня точка залишається вибраною.');return
       }
-      const road=player.world.street(...p,true,true).edge?.r.name||'Точка на мапі'
+      const road=player.world.street(...p=spot,true,true).edge?.r.name||'Точка на мапі'
       if(who){
         select({id:'pin',name:who.name,current:road,p,target:[p[0],p[1]-12],note:tr('Гравець онлайн. Точка залишається там, де ви його вибрали.')})
         return
@@ -1622,7 +1622,7 @@ export class Controls{
       if(e.code==='KeyK'&&!e.repeat&&(!menu.open||settings.open)){pause('controls');return}
       if(e.code==='KeyU'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){void fullscreen();return}
       if(this.paused)return
-      if(this.football?.pressed(e)||this.rally?.pressed(e))return
+      if(this.modes?.pressed(e)||this.rally?.pressed(e))return
       if(e.code==='Tab'){
         // Keep native focus traversal in dialogs, forms and the vehicle picker.
         if(e.shiftKey||e.isComposing||e.defaultPrevented||document.querySelector('dialog[open],#cityChat.writing')||
@@ -2010,7 +2010,7 @@ export class Controls{
         document.body.classList.contains('gaming')||document.body.classList.contains('clean'),
       pad:this.padUsed,keys:this.keys,split:this.thumb.splitPedals})
     const boost=p.drive&&!this.paused&&!!(has('ShiftLeft')||has('ShiftRight')||has('Nitro')||pad.drive.fast)
-    p.updateGhost(now,driving&&!this.paused&&!!(f||s||boost||has('Space')||pad.brake))
+    p.updateGhost(now,(driving||!p.drive)&&!this.paused&&!!(f||s||boost||has('Space')||pad.brake))
     if(this.mapHint&&driving&&!this.paused&&!this.overlook.active&&!this.touch&&
       !document.getElementById('loading')&&el('toast').hidden){
       this.mapHint=false

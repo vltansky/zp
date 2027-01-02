@@ -77,7 +77,7 @@ const slabs:BuildingHooks={
 // Esri Wayback 11351, see docs/places/kosmos.md. The source edge
 // refers to building.p before clockwise() reverses these rings.
 // A setback or a turn starts a new run with its own spacing.
-function roofRows(...rows:[number,number][]):BuildingHooks{
+export function roofRows(...rows:[number,number][]):BuildingHooks{
   return {facade({building,b,top,lod}){
     const p=building.p
     for(const [edge,count] of rows){

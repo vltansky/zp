@@ -47,8 +47,10 @@ export const events={
   zp_disconnect:{blobs:['reason'],doubles:['code','connected_ms']},
   zp_mission:{blobs:['id','outcome'],doubles:['stars','seconds']},
   zp_rally:{blobs:['kind','step','detail'],doubles:['people','mine','rank','lead','seconds']},
-  // Five-a-side with other people, src/fiveaside/lobby.ts. Every step of one player.
+  // Five-a-side with other people, src/modes/lobby.ts. Every step of one player.
   zp_football:{blobs:['step','detail'],doubles:['people','queue','matches','seconds','goals','assists','passes','tackles','ours','theirs','idle_s','rtt_ms','gap_ms','fix_cm','cheers']},
+  // The same steps for every later mode of src/modes. A mode adds its own numbers at the end.
+  zp_mode:{blobs:['mode','step','detail'],doubles:['people','queue','matches','seconds','ours','theirs','idle_s','rtt_ms','gap_ms','fix_cm','cheers','hits','froze','thawed']},
   zp_photo_share:{blobs:['action','format','surface','link']},
   zp_idle:{blobs:['action']},
   zp_voice:{blobs:['entry','failure'],doubles:['checkpoint','seconds','near_s','shown','hint','listening','attempt','granted','ready',

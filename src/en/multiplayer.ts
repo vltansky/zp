@@ -84,7 +84,6 @@ export default {
   'Увімкнути повідомлення':'Unmute messages',
   'повідомлення ввімкнено':'messages unmuted',
   'Вимкнути повідомлення':'Mute messages',
-  'повідомлення вимкнено':'messages muted',
   'Поскаржитися':'Report',
   'Надіслати повідомлення на перевірку':'Report message for review',
   'скаргу надіслано, повідомлення вимкнено':'report sent, messages muted',

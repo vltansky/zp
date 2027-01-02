@@ -153,10 +153,10 @@ function scroll(){
   if(near)feed.scrollTop=feed.scrollHeight
 }
 
-function mute(name:string,why:string){
+function mute(name:string){
   muted.add(name)
   for(const row of [...feed.children])if((row as HTMLElement).dataset.sender===name)row.remove()
-  toast(display(name)+why)
+  toast(display(name)+tr(' · скаргу надіслано, повідомлення вимкнено'))
   renderPeople()
 }
 function toast(text:string){
@@ -166,21 +166,28 @@ function toast(text:string){
 }
 let toastTimer=0
 
+// A name that tags its player. Guest numbers repeat in other rooms, so there the written name stays.
+function senderButton(name:string,label:string){
+  const sender=document.createElement('button'),from=room,mine=name===self
+  sender.type='button'
+  sender.className='who'
+  sender.textContent=label
+  sender.disabled=mine
+  sender.title=mine?tr('Ви'):tr('Згадати гравця')
+  // Keep the focus in the field, or a phone hides its keyboard.
+  sender.onmousedown=e=>e.preventDefault()
+  sender.onclick=()=>tags.mention(from===room&&peers.has(name)?display(name):label)
+  return sender
+}
 function append(name:string,text:string,reportId?:string){
   if(muted.has(name))return
   const mine=name===self
-  const row=document.createElement('div'),sender=document.createElement('button'),body=document.createElement('bdi')
+  const row=document.createElement('div'),sender=senderButton(name,display(name)),body=document.createElement('bdi')
   row.dataset.sender=name
   if(reportId)row.dataset.reportId=reportId
   live.push({room,name,text,row})
   if(mine)row.classList.add('mine')
-  sender.type='button'
-  sender.className='who'
-  sender.textContent=display(name)
   markRole(sender,peers.get(name)?.role)
-  sender.disabled=mine
-  sender.title=mine?tr('Ви'):tr('Вимкнути повідомлення')
-  sender.onclick=()=>mute(name,tr(' · повідомлення вимкнено'))
   if(writeTags(body,text,everyone())&&!mine)row.classList.add('tagged')
   row.append(stamp(Date.now()),sender,' ',body)
   if(reports&&!mine){
@@ -192,7 +199,7 @@ function append(name:string,text:string,reportId?:string){
     flag.onclick=()=>{
       if(socket?.readyState===WebSocket.OPEN){
         try{socket.send(JSON.stringify({type:'report',name,reportId}))}catch{return toast(tr('Немає зв’язку'))}
-        mute(name,tr(' · скаргу надіслано, повідомлення вимкнено'))
+        mute(name)
       }else toast(tr('Немає зв’язку'))
     }
     row.append(' ',flag)
@@ -218,11 +225,12 @@ function stamp(at:number){
   return time
 }
 function storedRow(m:Stored){
-  const row=document.createElement('div'),who=document.createElement('b'),body=document.createElement('bdi')
-  // Guest numbers repeat after a restart, so only this room's names can be muted.
+  const row=document.createElement('div'),body=document.createElement('bdi'),label=shownName(m.name,m.nick??'')
+  // Guest numbers repeat after a restart, so only this room's names can be muted or tagged.
+  const who=m.room===room?senderButton(m.name,label):document.createElement('b')
   if(m.room===room)row.dataset.sender=m.name
   who.className='who'
-  who.textContent=shownName(m.name,m.nick??'')
+  who.textContent=label
   body.textContent=m.text
   row.append(stamp(m.at))
   if(m.city!==1){

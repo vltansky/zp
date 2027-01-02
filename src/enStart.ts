@@ -202,7 +202,6 @@ export default {
   'Темно-зелена':'Dark green',
   'Оливкова':'Olive',
   'Поїхали':'Let’s go',
-  'Заходимо через':'Entering in','Залишитися':'Stay here',
   'Завантаження':'Loading',
   'Місто готове':'The city is ready',
   'ДніпроГЕС':'DniproHES',

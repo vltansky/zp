@@ -7,7 +7,7 @@ import {Mesh,PerspectiveCamera,Vector3} from 'three'
 import {Player} from '../src/motion.ts'
 import {Waterway} from '../src/waterway.ts'
 import {Airspace,ceiling,Helicopter,type Stick} from '../src/flight.ts'
-import {createCraft} from '../src/craft.ts'
+import {createCraft,type PeerCraft} from '../src/craft.ts'
 import {Boats} from '../src/boats.ts'
 import {AerialCity} from '../src/aerialCity.ts'
 import {helicopterModel} from '../src/helicopterModel.ts'
@@ -171,6 +171,15 @@ test('drawing and the chase camera work for both craft without a browser',()=>{
   }
   assert.equal(craft.view(camera,p,.05),false)
   craft.dispose();fleet.dispose()
+})
+test('craft of other players draw in a town without a single berth or pad',()=>{
+  const craft=createCraft(w,{spots:{boats:[],helis:[],water,air}}),p=new Player(w),at=markers[0]
+  p.x=at.x;p.z=at.z
+  for(const kind of ['boat','heli','stork'] as const){
+    craft.peers=[{kind,x:at.x,y:40,z:at.z,yaw:0,pitch:0,roll:0,speed:5,turn:0,index:0,power:1,places:[0]} as PeerCraft]
+    for(let i=0;i<3;i++)craft.frame(p,.05,i*.05,noon)
+  }
+  craft.dispose()
 })
 test('the helicopter mesh is finite, stands on its wheels and stays light',()=>{
   const m=helicopterModel()

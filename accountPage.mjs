@@ -5,7 +5,7 @@ import {cleanAddress} from './changelog.mjs'
 // both stores need the privacy policy at a public address. The two values are shown to
 // everyone. Until they are filled in, the first page points to the private form and the policy
 // is not built.
-export const contact = {developer: '', email: ''}
+export const contact = {developer: 'Vlad Tansky', email: 'vl.tansky@gmail.com'}
 
 const file = 'account-deletion/index.html'
 const safe = text => text.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c])

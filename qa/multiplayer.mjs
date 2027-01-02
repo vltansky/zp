@@ -131,7 +131,7 @@ try{
   await b.bringToFront()
   await b.keyboard.press('t')
   await b.screenshot({path:output+'/after-history.png'})
-  await b.locator('#cityLog button:not(.report)').first().click({timeout:5000})
+  await b.locator('#cityLog .report').first().click({timeout:5000})
   assert.equal(await b.locator('#cityLog div:not(.chatSystem)').count(),0)
   await b.keyboard.press('Escape')
   await reconnect(b)

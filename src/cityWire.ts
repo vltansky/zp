@@ -4,7 +4,7 @@ import {readScore,type Score} from './playerScore.ts'
 import {nickname} from './playerProfile.ts'
 import {readFireworks,type Fireworks} from './newYear/showPlan.ts'
 import {readRequest,type RallyRequest} from './rally/plan.ts'
-import {readAsk,type Ask} from './fiveaside/ask.ts'
+import {modeOf,readAsk,type Ask} from './modes/list.ts'
 import {meetupTypes,readMeetup,type MeetupRequest} from './meetupWire.ts'
 
 // Bump when coordinates, seat indices or garage ordering change between builds.
@@ -94,7 +94,7 @@ export function decode(raw:string):Pose|Chat|Npc|Strike|Fireworks|Report|Badge|M
   if(raw.length>2048||size(raw)>2048)return null
   if(type==='fireworks-request')return {type}
   if(type==='rally-request')return readRequest(data)??null
-  if(type==='football-request'||type==='football-input')return readAsk(data)??null
+  if(modeOf(type))return readAsk(data)??null
   if(meetupTypes.includes(type))return readMeetup(data)
   if(type==='fireworks')return readFireworks(data)??null
   if(type==='report'){

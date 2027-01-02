@@ -54,6 +54,8 @@ function guest(body:T.Object3D,clips:T.AnimationClip[]){
 const sight=160*160
 // A correction this long is visible as a leap or a dash, m.
 const noticed=5
+// A standing car reports every five seconds.
+const stillLong=12000
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t
 type Person=ReturnType<typeof guest>
 // SkeletonUtils shares the garage materials. Only a ghost owns its faded copies.
@@ -599,6 +601,17 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     place(name:string){
       const a=actors.get(name)
       return a?.drive&&a.position
+    },
+    // The same car with its velocity, while it is certain enough to be solid. A
+    // car making up for a silence is a guess, and nobody may be hit by a guess.
+    solid(name:string,now:number){
+      const a=actors.get(name),m=a?.motion
+      if(!a?.drive||!m||a.catching||now-m.at>(Math.hypot(m.vx,m.vz)>.5?500:stillLong))return
+      const {x,y,z}=a.position,{yaw,drive}=a,[ox,oz]=drive.owed
+      if(!drive.knocked&&Math.hypot(ox,oz)>2)return
+      return {x,y,z,yaw,ox,oz,...drive.velocity(yaw,now),
+        bump(vx:number,vz:number,spin:number){drive.bump(vx,vz,spin,yaw)},
+        shift(dx:number,dz:number){drive.shift(dx,dz);a.position.x+=dx;a.position.z+=dz}}
     },
     speaking:(name:string,on:boolean)=>labels.get(name)?.classList.toggle('speaking',on),
     setLimit:(n:number)=>nearest.setLimit(n),

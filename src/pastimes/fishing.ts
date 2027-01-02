@@ -20,10 +20,16 @@ export const kinds:readonly Fish[]=[
 ]
 export const boot:Fish=fish('boot',tr('Гумовий чобіт'),900,900,1.5,1,1,.1)
 export interface Water{winter:boolean;night:boolean}
+/** Night for the fish, from one hour to the other. */
+export const dusk=20,dawn=6
+export const nightWater=(hour:number)=>hour<dawn||hour>=dusk
+const all=[...kinds,boot],share=(f:Fish,w:Water)=>f.often*(w.winter?f.winter:1)*(w.night?f.night:1)
+const total=(w:Water)=>all.reduce((s,f)=>s+share(f,w),0)
+/** What part of all bites in this water is this fish, 0 to 1. */
+export const chance=(f:Fish,w:Water)=>share(f,w)/total(w)
 export function bites(w:Water,random=Math.random){
-  const share=(f:Fish)=>f.often*(w.winter?f.winter:1)*(w.night?f.night:1),all=[...kinds,boot]
-  let left=random()*all.reduce((s,f)=>s+share(f),0),kind=all[0]
-  for(const f of all){kind=f;if((left-=share(f))<0)break}
+  let left=random()*total(w),kind=all[0]
+  for(const f of all){kind=f;if((left-=share(f,w))<0)break}
   // Big ones are rare: the weight leans towards the small end.
   const grams=Math.round((kind.least+(kind.most-kind.least)*random()**2.6)/10)*10||kind.least
   return {kind,grams}

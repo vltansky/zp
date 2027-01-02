@@ -1,14 +1,15 @@
 import type {Scene} from 'three'
 import {arenaLocal} from '../matchday/guide.ts'
 import type {Pastimes} from '../pastimes/index.ts'
-import {crowdSound} from './crowdSound.ts'
-import type {Lobby} from './lobby.ts'
+import {crowdSound} from '../modes/crowdSound.ts'
+import type {Lobby} from '../modes/lobby.ts'
+import type {Watch} from '../modes/page.ts'
 import type {Mirror} from './mirror.ts'
 import {fiveScene} from './scene.ts'
 import {matchShow} from './show.ts'
 
 /** Somebody else's match from the stands or the touchline. */
-export function watch(lobby:Lobby,scene:Scene,pastimes:Pastimes){
+export function watch(lobby:Lobby<Mirror>,scene:Scene,pastimes:Pastimes):Watch<Mirror>{
   const view=fiveScene(),audio=()=>lobby.ui.audio,show=matchShow(view,crowdSound(audio))
   scene.add(view.group)
   pastimes.close('arena')
@@ -24,4 +25,3 @@ export function watch(lobby:Lobby,scene:Scene,pastimes:Pastimes){
     dispose(){show.dispose();pastimes.close()}
   }
 }
-export type Watch=ReturnType<typeof watch>

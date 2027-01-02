@@ -4,7 +4,7 @@ import {bot} from '../src/fiveaside/bots.ts'
 import {mirror} from '../src/fiveaside/mirror.ts'
 import {Match,pitch,step,type Input} from '../src/fiveaside/rules.ts'
 import {happened,ownOf,readInput,tickOf,type Tick} from '../src/fiveaside/wire.ts'
-import type {InputRow} from '../src/fiveaside/ask.ts'
+import type {InputRow} from '../src/modes/list.ts'
 
 const none:Input={u:0,v:0,sprint:false,pass:false,tackle:false,shoot:0}
 /** A page at 60 frames a second and a relay, `line` ms apart each way with up to `shake` more. */

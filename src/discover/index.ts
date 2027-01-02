@@ -47,7 +47,7 @@ interface Panel{
   begin?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string})=>void
   mapFinds?:(id?:string)=>void
   talk?:{readonly offer:string|undefined;readonly card?:{note:string;title:string;go:string};readonly wide?:boolean;use():void}
-  openFinds?:()=>void
+  openFinds?:(page?:'catch')=>void
   toast(s:string,ms?:number):void
   invite?:(p:Point)=>void
   arrive?:MatchHost['arrive']
@@ -158,7 +158,7 @@ export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:bool
     page(tr('Цікаві місця'),tr('Ви були тут')+': '+n+tr(' з ')+total,
       '<p>'+(n===total?tr('Ви були всюди. Гарно знаєте місто!'):tr('Історію кожного місця можна прочитати тут, на мапі або просто на вулиці, клавішею E.'))+'</p>'+
       (book.saved?'':'<p>'+tr('Браузер не зберігає дані цієї сторінки. Позначки зникнуть, коли її закриєте.')+'</p>')+
-      '<div class="acts"><button type="button" class="see">'+icon('map')+tr('Показати на мапі')+'</button></div>'+
+      '<div class="acts"><button type="button" class="see">'+icon('map')+tr('Показати на мапі')+'</button><button type="button" class="fish">'+icon('fish')+tr('Книга улову')+'</button></div>'+
       '<h3>'+tr('Поруч')+'</h3><ul>'+close.map((c,i)=>'<li><button type="button" data-near="'+i+'">'+icon(c.icon)+'<span><b>'+esc(c.title)+'</b><small>'+esc(c.note)+'</small></span></button></li>').join('')+'</ul><h3>'+tr('Усі місця')+'</h3>'+
       '<ol>'+pages.map(d=>'<li><button type="button" data-id="'+d.id+'"'+(known(d.id)?' class="seen"':'')+'>'+icon(mark(d))+'<span><b>'+esc(d.title)+'</b><small>'+
         (known(d.id)?tr('Ви тут були')+(taken.has(d.id)?' · ★':''):esc(d.hint))+'</small></span></button></li>').join('')+'</ol>'+
@@ -168,6 +168,7 @@ export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:bool
       story(d,()=>list(d.id))
     }
     dlg.querySelector<HTMLButtonElement>('.see')!.onclick=()=>{dlg.close();ui.mapFinds?.()}
+    dlg.querySelector<HTMLButtonElement>('.fish')!.onclick=()=>fishBook(()=>list())
     for(const b of dlg.querySelectorAll<HTMLButtonElement>('[data-near]'))b.onclick=close[Number(b.dataset.near)].go
     const box=dlg.querySelector('input')!
     box.onchange=()=>{
@@ -198,7 +199,14 @@ export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:bool
     const box=game!.getBoundingClientRect(),d=signs.tap(e.clientX-box.left,e.clientY-box.top,box.width,box.height)
     if(d)story(d)
   })
-  ui.openFinds=()=>{telemetry?.used('open','finds');list()}
+  function fishBook(back?:()=>void){
+    telemetry?.used('open','catch')
+    void import('../pastimes/catchBook.ts').then(m=>m.openCatch({ui,dlg,page},back),()=>ui.toast(tr('Ще мить: місто завантажується')))
+  }
+  ui.openFinds=page=>{
+    if(page==='catch'){fishBook();return}
+    telemetry?.used('open','finds');list()
+  }
 
   // A place never takes the key from a person, a bus, the player's own
   // car, a tram to drive, or a rod, ball and other small thing already at hand.
