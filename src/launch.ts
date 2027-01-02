@@ -31,7 +31,6 @@ import {again,readPack} from './retry.ts'
 import {telemetry} from './telemetry.ts'
 // A visitor may leave before the city loads and sign up later.
 import {rememberReferral} from './referral.ts'
-import {visiting} from './portal/gates.ts'
 
 // Only English players download the dictionary. Without it the game still starts, in Ukrainian.
 const words=english?again(()=>import('./en.ts')).then(m=>addWords(m.default)).catch(()=>{}):undefined
@@ -133,7 +132,7 @@ async function launch(){
         },downloadTimeout)).then(async bytes=>new Uint8Array(await (await gunzip(bytes)).arrayBuffer()))
         void startup.cover.catch(()=>{})
       }
-      if(window.zpArrival||device.mobile&&(location.hash||visiting))void startup.map.then(bytes=>{
+      if(window.zpArrival||device.mobile&&location.hash)void startup.map.then(bytes=>{
         prepareSurvey(bytes)
         if(startup.stage!=='street')progress(20)
       }).catch(()=>{})
@@ -273,7 +272,7 @@ async function open(){
   const query=new URLSearchParams(location.search)
   const asked=stored(()=>sessionStorage,'zp-lobby')
   if(asked)sessionStorage.removeItem('zp-lobby')
-  const lobby=directStart&&(!retry||asked)&&!seasonSpot&&!['trial','meet','portal','inspect'].some(k=>query.has(k))&&
+  const lobby=directStart&&(!retry||asked)&&!seasonSpot&&!['trial','meet','inspect'].some(k=>query.has(k))&&
     !navigator.webdriver&&!robot(navigator.userAgent)
   if(lobby){
     stillArrival()

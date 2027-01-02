@@ -1,7 +1,6 @@
 import {tr} from './i18n.ts'
 import {savedStart} from './playerProfile.ts'
 import {titleMusic} from './radio.ts'
-import {visiting} from './portal/gates.ts'
 import {focusMenuStep} from './padMenu.ts'
 
 // Keep the original title available explicitly. Default launches go straight to the street.
@@ -36,13 +35,13 @@ menu.innerHTML=`
 document.body.append(menu)
 menu.oncancel=e=>e.preventDefault()
 const params=new URLSearchParams(location.search)
-export const directStart=!location.hash&&!visiting&&!params.has('qa')&&!params.has('menu')
+export const directStart=!location.hash&&!params.has('qa')&&!params.has('menu')
 // Read before launch.ts records the first successful launch.
 export const firstVisit=directStart&&(()=>{
   try{return !localStorage.getItem('zp-played')}catch{return true}
 })()
 export const openingId=directStart&&!firstVisit?savedStart():'april'
-if(!location.hash&&!visiting&&!params.has('qa')&&params.has('menu'))menu.showModal()
+if(!location.hash&&!params.has('qa')&&params.has('menu'))menu.showModal()
 const choices=menu.querySelector<HTMLElement>('.choices')!
 if(menu.open)choices.before(document.getElementById('loading')!)
 titleMusic(menu)

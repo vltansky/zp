@@ -52,7 +52,6 @@ import {cityDay} from './cityDay/mode.ts'
 import {regions as fairRegions} from './cityDay/plan.ts'
 import {railRegions} from './childRail/plan.ts'
 import {oakPlace,oakRegions} from './oakGlade/plan.ts'
-import {portalPoints} from './portal/plan.ts'
 import {islandRegions} from './khortytsia/plans.ts'
 import {trailBoards} from './khortytsiaTrailPlan.ts'
 import {finish} from './startupWork.ts'
@@ -670,11 +669,6 @@ export function landmarks(w:World){
       return [stampWork('dubovyi-wheel',[wheel],18,(s,out)=>drawWheel(w,s,out))]
     })
   }
-  const portals=portalPoints(w.city)
-  if(portals.length)lazy(portals,3,async()=>{
-    const {drawPortals}=await import('./portal/model.ts')
-    return [stampWork('town-portals',portals,3,(_,out)=>drawPortals(w,out))]
-  })
   let parkDetailsChunk:Promise<typeof import('./parkDetails.ts')>|undefined
   const loadParkDetails=()=>parkDetailsChunk??=import('./parkDetails.ts')
   const rainbowPoints:Point[]=[terrace(0,-bay),terrace(0,6*bay)]

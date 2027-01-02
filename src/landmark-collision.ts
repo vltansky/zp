@@ -8,7 +8,6 @@ import {chimneyIds,workBarriers} from './works/plan.ts'
 import {centreBarriers} from './centre/plan.ts'
 import {cityDay} from './cityDay/mode.ts'
 import {fairBarriers} from './cityDay/plan.ts'
-import {portalBarriers} from './portal/plan.ts'
 import {islandBarriers} from './khortytsia/plans.ts'
 import {boardFeet,trailBoards} from './khortytsiaTrailPlan.ts'
 import {sichStockade} from './sichStockade.ts'
@@ -189,7 +188,6 @@ export function buildLandmarkObstacles(city:City){
   if(hasGrove(city))groveBarriers(line)
   if(hasTitan(city))titanBarriers(line)
   oakBarriers(city,(a,b,radius)=>line(a,b,radius))
-  portalBarriers(city,(a,b,radius)=>line(a,b,radius))
   genericBarriers(line)
   for(const mast of riverMastSites.flat())for(const p of mast.feet)line(p,p,footingWidth/2)
   sportsBarriers(line)

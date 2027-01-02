@@ -269,10 +269,6 @@ export default {
   'Грати':'Play',
   'Код гри на GitHub':'Game code on GitHub',
   'Політика конфіденційності':'Privacy policy',
-  // portal/gates.ts
-  'Львів':'Lviv',
-  'Одеса':'Odesa',
-  'Бровари':'Brovary',
   // radio.ts
   'Хіт FM · Найбільші хіти':'Hit FM · Greatest hits',
   'Хіт FM · Українські хіти':'Hit FM · Ukrainian hits',

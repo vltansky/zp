@@ -106,7 +106,6 @@ import {swimScene} from './swimScene.ts'
 import {stoneArm} from './stoneArm.ts'
 import {Pastimes} from './pastimes/index.ts'
 import {goalBeacon} from './goalBeacon.ts'
-import {arrivalPlace,townPortals} from './portal/index.ts'
 import {followPlaceLink,placeLink} from './placeLink.ts'
 import {cabinView,inCabin} from './cabinView.ts'
 import {rushAt} from './speedView.ts'
@@ -160,9 +159,9 @@ async function start(){
   // The street or the title must keep answering while the city is built.
   const flying=!!window.zpArrival
   // Resolve the private start alongside city loading. Explicit trips and links
-  // must keep their own destinations, including returning from another city.
-  const startTask=directStart&&!seasonSpot&&!drive&&!arrivalPlace&&!params.has('trial')&&!params.has('meet')&&
-    !params.has('portal')&&params.get('account')!=='connected'?initialSpawn():undefined
+  // must keep their own destinations.
+  const startTask=directStart&&!seasonSpot&&!drive&&!params.has('trial')&&!params.has('meet')&&
+    params.get('account')!=='connected'?initialSpawn():undefined
   // A place picked in the lobby wins over the kept start.
   const lobby=startup.lobby
   const spawnTask=directStart&&openingId==='april'&&!seasonSpot&&!drive&&!playsSolo()
@@ -171,7 +170,7 @@ async function start(){
   // Start with the Tavria. Once the map arrives, overlap the remaining
   // downloads with city construction, including on a phone.
   const mobileFast=device.mobile&&!params.has('qa')
-  const deferTraffic=!params.has('qa')&&!menu.open&&!location.hash&&!arrivalPlace&&!drive
+  const deferTraffic=!params.has('qa')&&!menu.open&&!location.hash&&!drive
   const mapped=startup.map
   const indexed=startup.prepared??prepareWorld(startup.map??Promise.resolve(decodeMap(data.textContent!)),gentle,mobileFast)
   startup.prepared=undefined
@@ -438,12 +437,12 @@ async function start(){
   const nearby=key==='walk-back'||view&&(view.z< -350||view.id.startsWith('route-'))?'april':'home'
   // Keep the public arrival as the map selection. The private pose belongs
   // only to the player and must never become a selected or shared map pin.
-  const opening=!key&&!arrivalPlace&&!referenceCapture
+  const opening=!key&&!referenceCapture
   const range=(p:Place)=>layer?Math.hypot(p.p[0]-layer.x,p.p[1]-layer.z):Infinity
   const arrival=layer?city.places.reduce((a,b)=>range(a)<range(b)?a:b):
-    city.places.find(p=>p.id===key)??city.places.find(p=>p.id===(opening?openingId:arrivalPlace?'station':nearby))??city.places[0]
+    city.places.find(p=>p.id===key)??city.places.find(p=>p.id===(opening?openingId:nearby))??city.places[0]
   const boot:Place=walk?{...arrival,p:walk[0],target:walk[1]}:
-    spotLink??arrivalPlace??preferred??(seasonSpot&&!shared?{...arrival,...facing(seasonSpot)}:assigned&&opening?{...arrival,...assigned}:view?{...arrival,p:[view.x,view.z],target:[view.x+Math.sin(view.yaw),view.z-Math.cos(view.yaw)]}:arrival)
+    spotLink??preferred??(seasonSpot&&!shared?{...arrival,...facing(seasonSpot)}:assigned&&opening?{...arrival,...assigned}:view?{...arrival,p:[view.x,view.z],target:[view.x+Math.sin(view.yaw),view.z-Math.cos(view.yaw)]}:arrival)
   // Build only the landmarks within sight of the current arrival while the
   // worker and main thread prepare its district pages.
   const [first]=arrive(boot,view)
@@ -741,7 +740,6 @@ async function start(){
   ui.routeFleet=()=>fleet&&!games.running?trams:undefined
   ui.orderTram=(x,z)=>trams.order(x,z)
   const doors=ui.door=doorPlay(ui,scene,world,district,()=>sky.light)
-  const portals=townPortals(ui,calm,()=>games.running)
   let finds:ReturnType<typeof import('./discover/index.ts').discover>|undefined
   const pin=goalBeacon(scene,world,calm,group=>optic.compileAsync(group,sky.quality))
   const fairThings=new T.Group(),fairPlay=cityDay?new (await import('./cityDay/play.ts')).FairPlay(ui,fairThings,foot,g=>optic.compileAsync(g,sky.quality)):undefined
@@ -897,7 +895,6 @@ async function start(){
   function startRevealWork(){
     revealed=true
     turn.opened()
-    portals.reveal()
     const startDiscover=()=>void import('./discover/index.ts').then(m=>{finds=m.discover(ui,scene,cam,calm,()=>games.running)}).catch(error=>{telemetry?.fault('discover',error)})
     if(mobileFast)setTimeout(startDiscover,1500)
     else startDiscover()
@@ -1025,7 +1022,6 @@ async function start(){
     games.frame(dt,Math.max(0,elapsed))
     frameBus(player,traffic,ui.paused?0:dt)
     finds?.frame(dt)
-    portals.frame(dt,referenceCapture?0:now*.001,1-sky.light)
     // A game and a set walk mark their own way.
     pin(games.running||ui.atlas.walk?undefined:ui.atlas.goal,ui.paused?0:dt)
     // Driving can keep the queue busy for the whole trip. Count those

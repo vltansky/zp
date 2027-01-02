@@ -200,7 +200,7 @@ export function discover(ui:Panel,scene:Scene,camera:PerspectiveCamera,calm:bool
   })
   ui.openFinds=()=>{telemetry?.used('open','finds');list()}
 
-  // A place never takes the key from a person, a portal, a bus, the player's own
+  // A place never takes the key from a person, a bus, the player's own
   // car, a tram to drive, or a rod, ball and other small thing already at hand.
   const handy=()=>ui.pastimes?.holding!==undefined||!!ui.pastimes?.look(p)?.first
   const signs=storyMarks(scene,p.world,camera,discoveries,known,calm,ui.touch,ui.touch?tr('Торкніться, щоб прочитати'):tr('Підійдіть і натисніть E'))

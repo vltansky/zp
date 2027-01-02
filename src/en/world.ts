@@ -121,10 +121,6 @@ export default {
   'Що нового':'What’s new',
   'Вайбкодите? Долучайтеся до проєкту!':'Vibecoder? Join the project!',
   'Спільнота в Telegram':'Community Telegram',
-  // portal/index.ts
-  'Портал міст':'City portal',
-  'Крок у портал':'Step into the portal',
-  'Вітаємо у Запоріжжі! Портал за спиною веде назад':'Welcome to Zaporizhzhia! The portal behind you leads back',
   // radioStations.ts
   'Залишайтеся на хвилі. Далі ще музика.':'Stay tuned. More music is coming.',
   'Вікна відчинені, радіо грає. Сусіди не проти.':'Windows open, radio on. The neighbours don’t mind.',
