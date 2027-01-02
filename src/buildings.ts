@@ -112,7 +112,7 @@ export function buildBuildings(buildings:Building[], elevation:Elevation, lod:0|
     let openings=building.entrances?.length?building.entrances:schoolBlock&&schoolStairs.has(id)?undefined:plans?.get(building)?.map(d=>d.p)
     if(id===118587608&&!openings?.length)openings=krutRecess(building)
     const courtRoof=damYards17Roofs.get(id)??damYards27Roofs.get(id)
-    const roofTint=courtRoof??damYards12RoofTints.get(id)??damYards05Roofs.get(id)
+    const roofTint=hooks?.roofTint??courtRoof??damYards12RoofTints.get(id)??damYards05Roofs.get(id)
     const roof=roofTint??(id===5674899?0x605f5b:pick(roofs,id+61))
     const heights=p.map(([x,z])=>elevation(x,z))
     const y=heights.reduce((a,b)=>a+b,0)/heights.length

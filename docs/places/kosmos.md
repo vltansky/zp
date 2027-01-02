@@ -260,3 +260,40 @@
 | [вулиця Чумаченка, 40/8](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91362/156708) | 195056825 | 1 × 2, 3 × 4 | 7283.8, 7723.9, -0.459, -0.965, 120, 80 / 7209.1, 7690.5, 1.126, -1.045, 120, 68 |
 | [вулиця Парамонова, 19](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91359/156706) | 195056920 | 3 × 4, 0 × 1 | 7084, 7293.6, -2.308, -1.015, 120, 65 / 6967.4, 7316.4, 1.765, -0.316, 56, 60 |
 | [вулиця Чумаченка, 14-А](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91362/156722) | 300550670 | 3 × 1, 5 × 1 | 8602.084, 7636.606, 1.448, -0.701, 56, 60 / 8608.947, 7611.819, 2.234, -0.698, 56, 60 |
+
+## Двадцять покрівель на півночі Космосу
+
+Esri World Imagery Wayback, випуск 11351 за 2017 рік. Дата зйомки невідома.
+Права належать Esri та постачальникам, знімки лише для звірки.
+Колір усереднено на око, межі латок не відтворено. Там, де гребеня не видно,
+залишено плоску поверхню. Тіні та дрібні пари не дають певних розмірів і положення коробів.
+Виняток — 378537716, де через паралакс близько 10 пікселів відлік ведемо від видимої
+кромки покрівлі. Два короби вздовж ребра 3 початкового контуру оцінено як у попередній групі.
+
+П’ять світлих гребенів піднято на 1,85 м. На 378625041 основний гребінь піднято
+на 2,5 м, повторювані скати з обох боків наближено чотирма поперечними гребенями
+на 2,25 м. Висоти та крок оцінені. Шість скатних дахів і дах із коробами виключено з посадки.
+Ракурси подано як x, z, yaw, pitch, eyeM, fov о 13:00, 1211 × 636.
+
+| way і тайл | Ознаки на знімку | Ракурси |
+| --- | --- | --- |
+| [378537716](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91352/156709) | Сіро-бурий, два короби біля ребра 3 | 7367.5, 6482.6, 2.37, -0.303, 56, 60 / 7452.361, 6510.478, -2.499, -0.569, 56, 60 |
+| [195056798](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91355/156710) | Сіро-оливковий, два виступи поблизу осі | 7395.5, 6901.8, 2.474, -0.936, 56, 60 / 7322.5, 6966.8, 1.144, -0.369, 56, 60 |
+| [195056778](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91358/156707) | Сірий, два осьові виступи й дрібні пари | 7120.4, 7129.1, 2.465, -0.624, 56, 60 / 7179.3, 7088.3, -2.85, -0.428, 56, 60 |
+| [195056771](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91358/156707) | Сизий, дві тіні біля середини | 7066.3, 7166.5, 2.352, -0.613, 56, 60 / 7130.2, 7122.3, -2.856, -0.435, 56, 60 |
+| [195056785](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91357/156708) | Сіро-бурий, світла латка ліворуч | 7169.5, 7095.1, 2.448, -0.588, 56, 60 / 7229.9, 7049.4, -2.888, -0.396, 56, 60 |
+| [195056790](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91357/156709) | Сіро-бежеві скати, вісім пар дрібних виступів | 7216.9, 7060.3, 2.288, -0.605, 56, 60 / 7285, 7000.3, -2.883, -0.37, 56, 60 |
+| [378625041](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91357/156709) | Червоний поздовжній гребінь із поперечними скатами | 7383.117, 7106.606, -0.681, -0.679, 56, 60 / 7320.003, 7028.774, 2.46, -0.669, 56, 60 |
+| [195056806](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91355/156710) | Майже білий, два скати, шість пар, частина пересвічена | 7473.3, 6830.5, 2.354, -0.961, 56, 60 / 7542.1, 6812.5, -2.227, -0.577, 56, 60 |
+| [195056799](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91356/156709) | Темно-сірий з поперечними швами | 7389.03, 7013.178, 0.88, -0.486, 56, 60 / 7504.625, 6917.632, -2.262, -0.504, 56, 60 |
+| [195056829](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91356/156711) | Сірий з рудими ділянками | 7536.454, 6956.243, -2.261, -0.508, 56, 60 / 7420.831, 7051.792, 0.88, -0.482, 56, 60 |
+| [195056810](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91354/156711) | Сірий, один виступ, примикання зліва | 7561.5, 6750.4, 2.411, -1.066, 56, 60 / 7535, 6804, 0.842, -0.643, 56, 60 |
+| [195056820](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91355/156712) | Сіро-бежеві скати, вісім пар | 7598, 6880.6, -2.275, -1.045, 56, 60 / 7665.6, 6963.1, -0.903, -0.367, 56, 60 |
+| [195056690](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91354/156712) | Сірий, чотири пари, примикання зліва | 7564.2, 6839.4, 0.835, -1.032, 56, 60 / 7539.6, 6769.5, 2.464, -0.524, 56, 60 |
+| [195056694](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91359/156709) | Сіро-бежеві скати, вісім груп | 7330.7, 7347.1, 0.254, -0.685, 56, 60 / 7433.7, 7376.6, -0.859, -0.332, 56, 60 |
+| [195056830](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91356/156711) | Сірий, дві темні деталі, край у тіні дерев | 7654.4, 6949.4, -1.98, -0.394, 56, 60 / 7529.474, 6943.632, 2.451, -0.611, 56, 60 |
+| [195056846](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91356/156712) | Світло-сірий, дві тіні, край за деревами | 7631.859, 7066.574, -0.691, -0.628, 56, 60 / 7590.425, 7079.296, 0.095, -0.631, 56, 60 |
+| [195056803](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91355/156712) | Сіро-бурий плямистий, два виступи | 7658.1, 6954, 0.272, -0.519, 56, 60 / 7613, 6899, 1.319, -0.552, 56, 60 |
+| [195056831](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91357/156712) | Сіро-бурий з латками, дерева закривають частину даху | 7495.526, 7111.775, 1.705, -0.482, 56, 60 / 7643.014, 7131.65, -1.437, -0.512, 56, 60 |
+| [195056835](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91355/156713) | Сіро-бежеві скати, чотири групи | 7695.7, 6999.8, 0.26, -0.508, 56, 60 / 7650.6, 6944.8, 1.294, -0.552, 56, 60 |
+| [195056828](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91358/156711) | Сизий, дві темні деталі, край за деревами | 7512.819, 7164.545, 1.703, -0.483, 56, 60 / 7527.511, 7219.686, 0.918, -0.493, 56, 60 |
