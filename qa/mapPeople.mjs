@@ -108,6 +108,16 @@ await withBrowser(async browser=>{
     await page.evaluate(()=>document.getElementById('radar').click())
     await press('#mapPlayers')
     assert.equal(await miniHasDot(),false,name+': hidden guest still on the minimap')
+    // In landscape the guest covers the Zavodska garage label. Hiding players
+    // must expose the GPS shortcut at the very same screen position.
+    if(name==='phone-wide'){
+      await page.evaluate(()=>{
+        Object.assign(others[0],{x:2000,z:-2000,drive:true})
+        document.getElementById('radar').click()
+      })
+      await page.touchscreen.tap(...at)
+      assert.deepEqual(await page.evaluate(()=>controls.atlas.goal),[1444,-520])
+    }
     assert.deepEqual(errors,[])
     console.log('ok   '+name)
     await page.close()

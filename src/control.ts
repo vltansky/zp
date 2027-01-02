@@ -1131,9 +1131,9 @@ export class Controls{
       // A memory can sit inside a building or on water. Navigation would snap it to a POI.
       if(this.memoryTap){this.memoryTap(tap);return}
       if(news.tap(tap)||this.rally?.tap(tap))return
-      const garage=atlas.garages.hit(tap,atlas.zoom)
+      const who=atlas.person(tap),garage=!who&&atlas.garages.hit(tap,atlas.zoom)
       if(garage&&!places.classList.contains('pickSpawn')){mark(garage.p);telemetry?.used('garage-map',garage.id);return}
-      const place=atlas.hit(tap)??atlas.sight(tap),caller=atlas.caller(tap),who=atlas.person(tap)
+      const place=atlas.hit(tap)??atlas.sight(tap),caller=atlas.caller(tap)
       const p:Point=who?[who.x,who.z]:tap
       if(who?.peer){
         select({id:'pin',name:who.name,current:who.name,p,target:[p[0],p[1]-12],note:tr('Стрілка вестиме за гравцем. Натисніть її, щоб зупинити супровід.')},who.peer)
