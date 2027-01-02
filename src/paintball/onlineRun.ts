@@ -85,7 +85,10 @@ function create(stage:Stage,lobby:Lobby<Mirror>,pastimes:Pastimes):Run{
     look(camera,dt){
       const s=seen
       if(!s)return
-      const m=s.men[watched],own=watched===mine,at=show.look(camera,m,yaw,pitch,dt,s),h=m.crouch?lowMuzzle:muzzle
+      const m=s.men[watched],own=watched===mine
+      // A team mate is watched along their own aim, not along where I looked when I was hit.
+      if(!own){const k=1-Math.exp(-dt*5);yaw=turned(yaw+turned(m.yaw-yaw)*k);pitch+=(-.03-pitch)*k}
+      const at=show.look(camera,m,yaw,pitch,dt,s),h=m.crouch?lowMuzzle:muzzle
       const du=at.u-m.u,dv=at.v-m.v,flat=Math.hypot(du,dv)
       // From the barrel to where the cross points, with the fall of the ball. Too near there is nothing to meet.
       aim=flat>1.6?{yaw:Math.atan2(du,dv),pitch:Math.max(-mostPitch,Math.min(mostPitch,pitchTo(flat,at.h-h)))}:{yaw,pitch}
