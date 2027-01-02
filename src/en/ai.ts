@@ -2,7 +2,8 @@ export default {
   // aiContribute.ts
   'Зробіть це з ChatGPT':'Build it with ChatGPT',
   'Знати код не треба: ChatGPT сам змінить гру за вашим описом.':'No coding needed: ChatGPT changes the game from your description.',
-  'Відкрийте ChatGPT. Текст для нього вже готовий.':'Open ChatGPT. The message for it is ready.',
+  'Відкрийте ChatGPT у режимі Work. Текст для нього вже готовий.':'Open ChatGPT in Work mode. The text for it is ready.',
+  'Режим Work є в платних планах ChatGPT, від Plus. Без нього нічого робити не треба: ваш запит ми вже маємо.':'Work mode comes with paid ChatGPT plans, from Plus. Without it you need to do nothing: we already have your note.',
   'Надішліть його й відповідайте на запитання.':'Send it and answer the questions.',
   'Ми перевіримо зміну, додамо її в гру й назвемо ваш нікнейм у «Що нового».':'We check the change, add it to the game and name your nickname in “What’s new”.',
   'Відкрити ChatGPT':'Open ChatGPT',
