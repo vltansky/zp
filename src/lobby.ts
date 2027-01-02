@@ -113,7 +113,7 @@ export function openLobby(tips:()=>void):Lobby{
   let wake=()=>{}
   const settlePlace=(p:Start)=>{lobby.picked=p;telemetry?.lobby('place');if(!placeSettled){placeSettled=true;settle(p)}}
   let placeSettled=false
-  const lobby:Lobby={place:new Promise(r=>settle=r),likely:highlighted,wish:{},changed:()=>new Promise(r=>wake=r),ready:new Promise(r=>settleReady=r),leave,loaded:()=>{loading.dataset.ready='';telemetry?.lobby('ready');cityReady=true;consider()}}
+  const lobby:Lobby={place:new Promise(r=>settle=r),likely:highlighted,wish:{},changed:()=>new Promise(r=>wake=r),ready:new Promise(r=>settleReady=r),leave,loaded:()=>{loading.dataset.ready='';telemetry?.lobby('ready');cityReady=true;if(!returning())touched=performance.now();consider()}}
   // An account may bring its home and last start a moment later.
   let choice:SpawnChoice|{kind:'home'}|{kind:'map'}|undefined,label='',asHome=false,home=savedHome()
   const kept=()=>{
