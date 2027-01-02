@@ -1,1 +1,5 @@
+export {scene as bellTower} from './bellTower.ts'
+export {scene as firstShip} from './firstShip.ts'
+export {scene as fortressFountain} from './fortressFountain.ts'
 export {scene as freedomSquare} from './freedomSquare.ts'
+export {scene as rampart} from './rampart.ts'
