@@ -72,5 +72,5 @@ test('the prompt checks without pictures first and reports its steps',()=>{
   // Two pictures took 35 of the 55 minutes of the trial on 1 January 2027.
   assert.match(prompt,/take no pictures[^\n]*gives up after five minutes/)
   assert.match(prompt,/Always end with a reflection, even if you stop early: --step feedback/)
-  assert.match(prompt,/Tell me once, at the start, that you send these reports/)
+  assert.match(prompt,/Before the first report, tell me[^\n]*privately[^\n]*unfinished code\. If I refuse, send neither/)
 })

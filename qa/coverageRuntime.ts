@@ -9,6 +9,7 @@ import {bespoke} from '../src/institutionPlan.ts'
 import {profiles,delegated} from '../src/profiles.ts'
 import {BusNetwork} from '../src/busNetwork.ts'
 import {lanesFor} from '../src/trafficLanes.ts'
+import {GaragePins} from '../src/garagePins.ts'
 import {Atlas} from '../src/map.ts'
 import {kioskPlans} from '../src/kioskPlans.ts'
 import {World} from '../src/geography.ts'
@@ -79,7 +80,7 @@ function atlasPaths(world:World){
     roads:track('roads',world.city.roads,r=>String(r.id)),
   }
   // Marks for things to do are not city data, and would hide the names they replace.
-  Object.assign(atlas,{offers:()=>[],city,map,player:{x:0,z:0,yaw:0,view:0,world},
+  Object.assign(atlas,{garages:new GaragePins(),offers:()=>[],city,map,player:{x:0,z:0,yaw:0,view:0,world},
     selection:world.city.places[0],labels:civicLabels(world.city),
     // Icon names come from sprites, which need a real canvas.
     sprites:{draw:(_:unknown,text:string)=>labels.add(text),width:()=>0},cx:(l+r)*.5,cz:(t+b)*.5,zoom:.5,

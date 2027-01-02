@@ -1,3 +1,4 @@
+import {garagePath} from './tuningGarages.ts'
 import {decimal,tr} from './i18n.ts'
 import {distance,nearest,type World} from './geography.ts'
 import {route} from './games/route.ts'
@@ -73,7 +74,7 @@ export function navigation(world:World,find:typeof route=route){
   let goal:Point|undefined,line:ReturnType<typeof plot>|undefined
   let asked:Point=[0,0],last=0,done=0,closest=Infinity
   function search(pos:Point,now:number){
-    const path=find(world,pos,goal!)
+    const path=garagePath(pos,goal!,find(world,pos,goal!))
     line=path&&plot(pos,goal!,path)
     asked=pos;last=now;done=0;closest=Infinity
   }

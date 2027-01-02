@@ -11,7 +11,7 @@ import {drivingHud} from './drivingSkills.ts'
 import {poplarFluff} from './poplarFluff.ts'
 import {retailReady} from './retailMarks.ts'
 import {prepareWorld} from './startupWorld.ts'
-import {preparePalette} from './masonry.ts'
+import {preparePalette,glassMaterial} from './masonry.ts'
 import VehicleWorker from './vehicleWorker.ts?worker&inline'
 import {buildFleet,fleetReady} from './vehicleLod.ts'
 import {peerWarmup} from './peerWarmup.ts'
@@ -26,7 +26,7 @@ import {doorPlay} from './doorPlay.ts'
 import {drawnDoors} from './doorsteps.ts'
 import {basinReflections} from './poolMirror.ts'
 import {advanceWind,leafArraysReady,startLeafNormals} from './foliage.ts'
-import {exitButton} from './exitApp.ts'
+import {appMenu} from './desktopDownload.ts'
 import {telemetry} from './telemetry.ts'
 import {trackPlayRewards} from './playerBadges.ts'
 import {tourOf} from './routeChoice.ts'
@@ -87,7 +87,6 @@ import {Trams} from './trams.ts'
 import {ChildTrain} from './childRail/train.ts'
 import {moveScenery,stage} from './movers.ts'
 import {damArrival} from './damba.ts'
-import {glassMaterial} from './masonry.ts'
 import {shopDisplays} from './shopAtlas.ts'
 import {windowProbes} from './reflections.ts'
 import {localColor,localNormal} from './surfaceLayers.ts'
@@ -701,7 +700,7 @@ async function start(){
   }
   const garageNames=carNames(garageFleet.choices.map(c=>c.name))
   const ui:Controls=new Controls(player,sky,spawn,resize,arrival,garageNames,cam,traffic,{landing,teleport},district.prefetch)
-  exitButton(document.querySelector('#settings .extras'),'menu')
+  appMenu(document.querySelector('#settings .extras'))
   ui.fluff=fluff
   ui.onHorn=()=>{foot.horn(player);birds.horn(player)}
   if(drive){

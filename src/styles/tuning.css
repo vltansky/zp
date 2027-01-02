@@ -67,3 +67,13 @@
 @media(max-width:430px){
   #settings .finishes .rim{width:clamp(30px,9vw,36px)}
 }
+#garageService{position:absolute;bottom:calc(var(--pad) + 58px);left:50%;transform:translateX(-50%);padding:12px 20px;min-height:48px;background:#ffca60;color:#162421;border:2px solid #19231e;border-radius:25px;font:700 16px system-ui;white-space:nowrap;box-shadow:0 3px 12px #0005}
+:is(.photograph,.clean,.gaming) #garageService,#garageService[hidden]{display:none}
+
+/* The arrival message must clear the workshop action and the phone pedals. */
+body:not(.touchUi) #ui:has(#garageService:not([hidden])) #toast{bottom:calc(var(--pad) + 116px)}
+.touchUi #garageService{bottom:calc(var(--edge) + 100px)}
+@media(orientation:portrait){
+  .touchUi #garageService{bottom:calc(var(--edge) + var(--stick) + 64px)}
+  .touchUi #ui:has(#garageService:not([hidden])) #toast{bottom:calc(var(--edge) + var(--stick) + 120px)}
+}
