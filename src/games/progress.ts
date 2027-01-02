@@ -102,8 +102,18 @@ export class Progress{
     const added=Math.max(0,pay-(old?.pay??0))
     this.data.best[m.id]={stars:Math.max(stars,old?.stars??0),pay:Math.max(pay,old?.pay??0),plays:(old?.plays??0)+1}
     if(r.seconds||old?.seconds)this.data.best[m.id].seconds=Math.min(r.seconds??Infinity,old?.seconds??Infinity)
-    try{this.store?.setItem(this.key,JSON.stringify(this.data))}catch{this.store=undefined}// Full or revoked storage: keep playing in memory.
+    this.save()
     return {stars,pay,added,improved,first:!!stars&&!old?.stars}
+  }
+  /** Keeps the best takings of a job without stars. Like a replay, it adds only the improvement. */
+  bank(id:string,takings:number){
+    const old=this.best(id),pay=Math.max(takings,old?.pay??0)
+    this.data.best[id]={stars:0,pay,plays:(old?.plays??0)+1}
+    this.save()
+    return {added:pay-(old?.pay??0),best:pay}
+  }
+  private save(){
+    try{this.store?.setItem(this.key,JSON.stringify(this.data))}catch{this.store=undefined}// Full or revoked storage: keep playing in memory.
   }
   get saved(){return !!this.store}
 }
