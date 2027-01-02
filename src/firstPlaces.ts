@@ -107,7 +107,7 @@ export function firstPlaces(ui:Pick<Controls,'touch'|'quest'|'player'>){
   const seen=(e:Element)=>e.checkVisibility({visibilityProperty:true})
   const blocked=()=>document.hidden||!!document.querySelector('#loading,#driveStart,dialog[open],body:is(.learning,.gaming,.photograph,.clean)')
   // A race or a match the player has joined keeps its card.
-  const joined=()=>[...document.querySelectorAll('#rally,#fiveCard')].some(seen)
+  const joined=()=>[...document.querySelectorAll('#rally,.modeCard')].some(seen)
   setInterval(()=>{
     if(blocked())return
     if(!state){

@@ -1,3 +1,4 @@
+import type {ModeId} from '../modes/list.ts'
 import {playerStore} from '../playerSave.ts'
 import {tr} from '../i18n.ts'
 import {firstPlacesEntry} from '../firstPlaces.ts'
@@ -14,7 +15,7 @@ import {left,rememberEarned} from '../pastimes/wallet.ts'
 import {teleported} from './drive.ts'
 import type {Game,Kind,Mission,Result,Run,Stage} from './types.ts'
 
-export type Job=Mission|{id:'taxi'|'turbo';kind:'taxi';level:0;title:string}|{id:'five-a-side'|'five-online';kind:'match';level:0;title:string}
+export type Job=Mission|{id:'taxi'|'turbo';kind:'taxi';level:0;title:string}|{id:'five-a-side'|'five-online'|`${ModeId}-online`;kind:'match';level:0;title:string}
 const turbo:Job={id:'turbo',kind:'taxi',level:0,title:tr('Турбо Таксі')}
 const taxi:Job={id:'taxi',kind:'taxi',level:0,title:tr('Таксі')}
 
@@ -75,7 +76,7 @@ export function createDesk(stage:Stage,create?:()=>void){
   function list(who?:string,circuit=false){
     const tasks=circuit?races:missions,book=circuit?racing:progress,story=circuit?cup:campaign
     const sum=tasks.reduce((s,m)=>s+m.pay,0)
-    const city=!who&&!circuit?stage.rally?.():undefined,match=!who&&!circuit?stage.football?.():undefined
+    const city=!who&&!circuit?stage.rally?.():undefined,matches=!who&&!circuit?stage.modes?.()??[]:[]
     const places=!who&&!circuit?firstPlacesEntry():undefined
     const shown=who?tasks.filter(m=>m.who===who):tasks
     const next=who?shown.find(m=>!book.stars(m.id)&&book.unlocked(m.id)):book.next
@@ -84,7 +85,7 @@ export function createDesk(stage:Stage,create?:()=>void){
       body:(places?'<button class="lapStart firstPlaces">'+icon('homeScreen')+'<span><b>'+places.title+'</b><small>'+places.note+'</small></span>›</button>':'')+(create&&!who&&!circuit?'<button class="cup workshopOpen"><b>'+tr('Ігри спільноти')+'</b><span>'+tr('Перегони й погоні · Грати або створити')+'　›</span></button>':'')+
         (!who?'<button class="lapStart">'+outline(1)+'<span><b>'+tr('Коло на час')+'</b><small>'+tr('Квартал Миру · 790 м · особистий рекорд')+'</small></span>'+(stage.touch?'›':'<kbd>Shift + J</kbd>')+'</button>':'')+
         (!who&&!circuit?'<button class="lapStart meetStart">'+rings+'<span><b>'+tr('Ніч на Райдузі')+'</b><small>'+tr('Каскад «Райдуга» · дрифт')+'</small></span>›</button>':'')+
-        (!who&&!circuit?'<div class="cabList"><button class="taxiStart"><b>'+tr('Таксі')+'</b><span>'+tr('3 поїздки · чайові　›')+'</span></button><button class="turboStart"><b>'+tr('Турбо Таксі')+'</b><span>'+tr('90 с · серії ×5　›')+'</span></button></div>'+(match?'<button class="cup matchStart"><b>'+match.title+'</b><span>'+match.note+'</span></button>':'')+(city?'<button class="cup rallyStart"><b>'+city.title+'</b><span>'+city.note+'</span></button>':'')+'<button class="cup circuit"><b>'+tr('Кубок Запоріжжя')+'</b><span>'+tr('Перегони ·')+' '+racing.total+' / 9 ★　›</span></button>':'')+
+        (!who&&!circuit?'<div class="cabList"><button class="taxiStart"><b>'+tr('Таксі')+'</b><span>'+tr('3 поїздки · чайові　›')+'</span></button><button class="turboStart"><b>'+tr('Турбо Таксі')+'</b><span>'+tr('90 с · серії ×5　›')+'</span></button></div>'+matches.map(m=>'<button class="cup matchStart"><b>'+m.title+'</b><span>'+m.note+'</span></button>').join('')+(city?'<button class="cup rallyStart"><b>'+city.title+'</b><span>'+city.note+'</span></button>':'')+'<button class="cup circuit"><b>'+tr('Кубок Запоріжжя')+'</b><span>'+tr('Перегони ·')+' '+racing.total+' / 9 ★　›</span></button>':'')+
         '<div class="jar"><b>'+money(book.money)+'</b><i style="--fill:'+Math.round(book.money/sum*100)+'%"></i><small>'+tr('з')+' '+money(sum)+' · '+book.total+tr(' з ')+tasks.length*3+' ★</small></div>'+
         (book.saved?'':'<p class="help">'+tr('Браузер не зберігає дані цієї сторінки. Успіхи зникнуть, коли її закриєте.')+'</p>')+
         (!who&&!circuit?'<button class="lapStart shopOpen"><span><b>'+tr('Крамниця')+'</b><small>'+tr('Колеса, вудка · у гаманці ')+money(left())+'</small></span></button>':'')+
@@ -118,8 +119,7 @@ export function createDesk(stage:Stage,create?:()=>void){
     if(banner)banner.onclick=()=>list(undefined,true)
     const call=dlg.querySelector<HTMLButtonElement>('.rallyStart')
     if(call)call.onclick=()=>{dlg.close();city!.use()}
-    const kick=dlg.querySelector<HTMLButtonElement>('.matchStart')
-    if(kick)kick.onclick=()=>{dlg.close();match!.use()}
+    dlg.querySelectorAll<HTMLButtonElement>('.matchStart').forEach((b,i)=>{b.onclick=()=>{dlg.close();matches[i].use()}})
     for(const b of dlg.querySelectorAll<HTMLButtonElement>('li button[data-id]'))b.onclick=()=>{
       if(b.getAttribute('aria-disabled')!=='true')void brief(tasks.find(m=>m.id===b.dataset.id)!)
     }

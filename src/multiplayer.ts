@@ -46,16 +46,16 @@ import {sharedSpawn,spawnSlot,spawnSlots} from './spawnSlots.ts'
 import {playsSolo} from './spawnStreets.ts'
 import {cafeSeats,wireSeats,seatAtPose} from './cafeSeats.ts'
 import {clink} from './clink.ts'
-import type {Status,Tick} from './fiveaside/wire.ts'
-import {footballOpen} from './matchday/schedule.ts'
+import {modeOf,openModes,type Ask,type ModeId} from './modes/list.ts'
+import {isMode,type BaseTick,type Status} from './modes/wire.ts'
 import {isRally,type Act as RallyAct,type Kind as RallyKind,type Rally,type RallyEvent} from './rally/plan.ts'
 import {sound} from './radio.ts'
 
 type Peer={name:string,pose?:Pose,role?:Role,score?:Score}
 type Event=
-  |Strike|Repair|Fireworks|RallyEvent|Status|Tick
+  |Strike|Repair|Fireworks|RallyEvent|Status|BaseTick
   |{type:'fireworks-wait',until:number}
-  |{type:'welcome',voiceV2?:boolean,voice?:boolean,city?:number,cities?:true,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,meetups?:true,badges?:true,scores?:true,styles?:true,moderation?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks,rally?:true,rallyNow?:number,rallyState?:Rally,football?:Status,release?:string}
+  |{type:'welcome',voiceV2?:boolean,voice?:boolean,city?:number,cities?:true,damage?:Strike[],name:string,roomId?:string,roster:Peer[],chat:boolean,rate?:number,resume?:string,reports?:true,meetups?:true,badges?:true,scores?:true,styles?:true,moderation?:true,host?:true,stream?:true,fireworks?:true,fireworksNow?:number,show?:Fireworks,rally?:true,rallyNow?:number,rallyState?:Rally,release?:string}&Partial<Record<ModeId,Status>>
   |{type:'release',script:string}
   |{type:'chat',name:string,text:string,id:number,reportId?:string}
   |{type:'chat-erase',reportId?:string,items:{name:string,text:string}[],names?:string[]}
@@ -114,7 +114,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   let badges=false,passed='',moderated=false
   // Whether this relay shares scores, the last one sent and when to look again.
   let lastTuning=0,styled=false,scored=false,told='',tellAt=0
-  let roomId:string|undefined,fireworks=false,rally=false,football=false
+  let roomId:string|undefined,fireworks=false,rally=false,modes=new Set<ModeId>()
   let fastRetryAt=0
   let socket:WebSocket|undefined,self='',retry=0,attempt=0,ack=0,request=0,waiting=0
   let budget=sendBudget()
@@ -501,8 +501,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     tabs=undefined
     fireworks=rally=false
     ui.rally?.gone(reconnecting)
-    football=false
-    ui.onFootball?.(lobby=>lobby.gone(reconnecting))
+    modes=new Set()
+    ui.onModes?.(hub=>hub.gone(reconnecting))
     stream=false
     lag.reset()
     self=previous=''
@@ -550,7 +550,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     if(event.type==='meetups')return board.receive(event)
     if(event.type==='meetup-no')return board.refused(event)
     if(isRally(event))return ui.rally?.receive(event)
-    if(event.type==='football'||event.type==='football-tick')return ui.onFootball?.(lobby=>lobby.receive(event))
+    if(isMode(event))return ui.onModes?.(hub=>hub.receive(event))
     if(event.type==='fireworks')return ui.onFireworks?.(event,event.name===self,!!tabs)
     if(event.type==='fireworks-wait')return ui.onFireworksWait?.(event.until)
     if(event.type==='strike')return void damage?.apply(event,event.work==='up')
@@ -581,8 +581,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(typeof event.release==='string')globalThis.dispatchEvent?.(new CustomEvent('zp-release',{detail:{script:event.release,relay:true}}))
       rally=event.rally===true
       ui.rally?.welcome(rally,event.rallyNow,event.rallyState)
-      football=!!event.football
-      ui.onFootball?.(lobby=>lobby.welcome(event.football))
+      modes=new Set(openModes.filter(id=>event[id]))
+      ui.onModes?.(hub=>hub.welcome(event))
       attempt=0
       roster(peers,event,self)
       badges=event.badges===true
@@ -759,7 +759,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     url.searchParams.set('damage','2')
     url.searchParams.set('fireworks','1')
     url.searchParams.set('rally','1')
-    if(footballOpen)url.searchParams.set('football','1')
+    for(const id of openModes)url.searchParams.set(id,'1')
     url.searchParams.set('stream','1')
     url.searchParams.set('host','1')
     url.searchParams.set('voice','2')
@@ -912,8 +912,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       post(socket,JSON.stringify({type:'rally-request',kind,act}))
       return true
     },
-    football(message:object){
-      if(!socket||!football||socket.readyState!==WebSocket.OPEN||socket.bufferedAmount>4096)return false
+    mode(message:Ask){
+      if(!socket||!modes.has(modeOf(message.type)!.id)||socket.readyState!==WebSocket.OPEN||socket.bufferedAmount>4096)return false
       // Not counted among the poses: the relay gives the stick a budget of its own.
       socket.send(JSON.stringify(message))
       return true

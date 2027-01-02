@@ -1,6 +1,7 @@
 import {test,type TestContext} from 'node:test'
 import assert from 'node:assert/strict'
-import {inputRow,placeFor,type Status,type Tick} from '../src/fiveaside/wire.ts'
+import {inputRow,placeFor,type Tick} from '../src/fiveaside/wire.ts'
+import type {Status} from '../src/modes/wire.ts'
 import type {Input} from '../src/fiveaside/rules.ts'
 import {arenaCentre} from '../src/arenaPlan.ts'
 import {decode} from '../src/cityWire.ts'
@@ -95,7 +96,7 @@ test('an idle person loses the place, and a match without people ends',t=>{
   city.run(56_000,push)
   assert.equal(status(a).seat,undefined);assert.ok(a.got.some(e=>(e as unknown as Status).lost==='idle'));assert.notEqual(status(b).seat,undefined)
   ask(b,'leave');city.run(600)
-  assert.equal(status(b).phase,'idle');assert.equal(city.city.football.match,undefined)
+  assert.equal(status(b).phase,'idle');assert.equal(city.city.modes.get('football').match,undefined)
 })
 test('a whole match ends with a score, and a waiting queue gets the next one',t=>{
   const {city,all:[a,b]}=match(t,2),play=[held(a,{v:.4}),held(b,{v:-.4})]
@@ -117,7 +118,7 @@ test('foreign shapes are refused',()=>{
 test('a mistake in the match ends the match and leaves the city alone',t=>{
   const {city,all:[a,b]}=match(t,2)
   t.mock.method(console,'error',()=>{})
-  city.city.football.match!.advance=()=>{throw Error('broken')}
+  city.city.modes.get('football').match!.advance=()=>{throw Error('broken')}
   city.run(1000)
   assert.equal(status(a).phase,'idle');assert.equal(a.closed,undefined)
   ask(b,'join');assert.equal(status(b).phase,'gathering')

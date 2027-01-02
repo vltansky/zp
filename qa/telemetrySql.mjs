@@ -14,7 +14,7 @@ const is=event=>`index1='${event}'`
 const from=(hours,names)=>`FROM ${dataset}
 WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR AND ${slot('zp_open','traffic')}='player'
   AND index1 IN (${names.map(name=>`'${name}'`).join(',')})`
-const open=field=>slot('zp_open',field),play=field=>slot('zp_play',field),perf=field=>slot('zp_perf',field),fault=field=>slot('zp_fault',field),rally=field=>slot('zp_rally',field),ball=field=>slot('zp_football',field)
+const open=field=>slot('zp_open',field),play=field=>slot('zp_play',field),perf=field=>slot('zp_perf',field),fault=field=>slot('zp_fault',field),rally=field=>slot('zp_rally',field),ball=field=>slot('zp_football',field),party=field=>slot('zp_mode',field)
 // Loads held back in a reload loop arrive as a number on the next open.
 const opens=`sumIf(${rows}*(1+${open('repeats')}),${is('zp_open')})`
 const city=count(is('zp_ready'))
@@ -602,6 +602,14 @@ LIMIT 100`},
 ${from(hours,['zp_football'])}
 GROUP BY device
 LIMIT 10`}},
+  modes:{about:'every mode with other people but five-a-side (see football), step by step: offer, sign-up, start, finish, votes and the quality of the connection',sql:hours=>`SELECT ${party('mode')} AS mode, ${party('step')} AS step, ${party('detail')} AS detail,
+  SUM(${rows}) AS events, count(DISTINCT ${party('distinct_id')}) AS visitors,
+  ${weighed(party('people'))} AS people_median, ${weighed(party('seconds'))} AS seconds_median, ${weighed(party('hits'))} AS hits_median,
+  ${weighed(party('rtt_ms'))} AS rtt_ms_median, ${weighed(party('fix_cm'))} AS correction_cm_median
+${from(hours,['zp_mode'])}
+GROUP BY mode, step, detail
+ORDER BY mode, events DESC
+LIMIT 100`},
   lobbyexit:{about:'pages hidden or closed before the city was ready, by the lobby step they were on: whether Start was pressed, whether the city was ready, and whether the lobby went in by itself',
   sql:hours=>`SELECT device, build, if(step_at_exit='', '-', step_at_exit) AS lobby_step,
   sum(w) AS left_loading, sum(if(step_at_exit!='',w,0)) AS left_in_lobby,

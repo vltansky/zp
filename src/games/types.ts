@@ -41,8 +41,8 @@ export interface Stage{
   finds:()=>void
   // The checkpoints the whole shared city can race for, src/rally. Undefined without such a city.
   rally?:()=>{title:string,note:string,use:()=>void}|undefined
-  // The sign-up for five-a-side, src/fiveaside/lobby.ts.
-  football?:()=>{title:string,note:string,use:()=>void}|undefined
+  // The sign-ups for games with other people, src/modes.
+  modes?:()=>{title:string,note:string,use:()=>void}[]
   // The player is in the city's drift contest on the square of the drift mission.
   drifting?:()=>boolean
   // The dashed line on the minimap and the arrow chip. Nothing clears it.

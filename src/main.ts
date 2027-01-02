@@ -36,7 +36,8 @@ import {followService} from './passenger.ts'
 import {multiplayer} from './multiplayer.ts'
 import {FireworkPlay} from './newYear/fireworkPlay.ts'
 import {arenaCentre} from './arenaPlan.ts'
-import {footballOpen,matchActive,matchdayForced} from './matchday/schedule.ts'
+import {openModes} from './modes/list.ts'
+import {matchActive,matchdayForced} from './matchday/schedule.ts'
 import {cityEvents} from './cityEvents.ts'
 import {galaPreview} from './newYear/showPlan.ts'
 import {playerChanges} from './playerChanges.ts'
@@ -1207,10 +1208,10 @@ async function start(){
     matchday?.restore()
     pedestrian?.frame(p,!obscured&&!p.trip,photo.active?0:dt,p.x-x,p.z-z,drink)
     smokes.frame(pedestrian??gestureModel,ui.paused||photo.active?0:dt,!!overlook,p.x-x,p.z-z)
-    if(!matchday&&!matchdayLoading&&pedestrian&&(footballOpen||matchActive())&&(matchdayForced||Math.hypot(p.x-arenaCentre[0],p.z-arenaCentre[1])<480)){
+    if(!matchday&&!matchdayLoading&&pedestrian&&(openModes.length||matchActive())&&(matchdayForced||Math.hypot(p.x-arenaCentre[0],p.z-arenaCentre[1])<480)){
       matchdayLoading=true
       const walker=pedestrian
-      void import('./matchday/index.ts').then(m=>{matchday=m.matchday({scene,renderer,world,walker,parent:armsGroup,pastimes,calm,stats,play:games.play,football:()=>ui.football})})
+      void import('./matchday/index.ts').then(m=>{matchday=m.matchday({scene,renderer,world,walker,parent:armsGroup,pastimes,calm,stats,play:games.play,modes:()=>ui.modes})})
         .catch(error=>{matchdayLoading=false;console.warn('Matchday did not load',error)})
     }
     matchday?.frame(ui.paused?0:dt,cam,p)
@@ -1237,7 +1238,7 @@ async function start(){
     newYear?.frame(now*.001,cam.position,district.heads)
     fireworks?.frame(ui.paused,cam.position,dt)
     rally.frame(ui.paused)
-    ui.football?.frame(ui.paused,dt)
+    ui.modes?.frame(ui.paused,dt)
     if(fireworks)celebrate?.(cam.position,ui.paused?0:dt,fireworks.gathering,fireworks.looking,winter||holiday)
     visitors?.(cam,p,ui.paused?0:dt)
     drifts?.frame(cam.position)

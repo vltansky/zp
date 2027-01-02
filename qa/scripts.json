@@ -671,7 +671,15 @@
   "footballOnline": {
    "manual": "Needs a local relay and about seven minutes without a graphics card.",
    "owners": [
-    "src/fiveaside/"
+    "src/fiveaside/",
+    "src/modes/"
+   ]
+  },
+  "snowfightOnline": {
+   "manual": "Needs a local relay and about five minutes without a graphics card.",
+   "owners": [
+    "src/snowfight/",
+    "src/modes/"
    ]
   },
   "meetups": {

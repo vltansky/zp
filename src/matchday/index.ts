@@ -14,9 +14,10 @@ import {backLetters,scarfMap} from './paint.ts'
 import {footballer,players} from './players.ts'
 import {bakePoses} from './poses.ts'
 import {banners,crowdFlags,smoke} from './props.ts'
-import {footballOpen,matchdayForced,matchWindow} from './schedule.ts'
+import {matchdayForced,matchWindow} from './schedule.ts'
 import {attendance} from './attendance.ts'
-import {live} from '../fiveaside/live.ts'
+import {openModes} from '../modes/list.ts'
+import {live} from './live.ts'
 import {layout,type Group,type Look} from './stadium.ts'
 
 // Live hourly Ukrainian Super Cup 2010 (Shakhtar 7–1 Tavriya) at Slavutych Arena.
@@ -27,7 +28,10 @@ type Walker={body:T.Group;arms:T.Group;animations:T.AnimationClip[];passers:{gro
 type Options={scene:T.Scene;renderer:T.WebGLRenderer;world:World;walker:Walker;parent:T.Group;pastimes:Pastimes;calm:boolean;stats:{draws:number;triangles:number}
   /** Starts a game of src/games at its own place. */
   play(get:()=>Promise<{job:import('../games/index.ts').Job;game:import('../games/types.ts').Game}>):Promise<void>
-  football?():{deed(beside:boolean):{deed?:Deed}|undefined}|undefined}
+  /** Games with other people that are played here, src/modes. */
+  modes?():{deed(beside:boolean):{deed?:Deed}|undefined}|undefined}
+/** Visitors play here themselves, so the stadium is there without the hourly match too. */
+const open=openModes.length>0
 
 const budget=device.mobile?{fans:84,near:2.4,home:20,away:12,cell:24,flags:6}:{fans:260,near:3.6,home:32,away:16,cell:40,flags:11}
 let fanLimit=budget.fans
@@ -159,7 +163,7 @@ export function matchday(o:Options){
     }
     const w=matchWindow(Date.now(),false)
     // Nobody plays yet: the supporters wait round an empty pitch.
-    if(w.state==='idle')return {active:footballOpen,T:0,soon:false}
+    if(w.state==='idle')return {active:open,T:0,soon:false}
     return {active:true,T:w.state==='live'?Math.min(w.seconds,loopLength-.01):0,soon:w.state==='soon'}
   }
 
@@ -187,11 +191,11 @@ export function matchday(o:Options){
     c.fanTime.value=time
     const away=Math.hypot(cam.position.x-arenaCentre[0],cam.position.z-arenaCentre[1])>420
     root.visible=!away
-    const own=live.state?.(),waiting=!own&&footballOpen&&!manualClock&&matchWindow(Date.now(),false).state==='idle'
+    const own=live.state?.(),waiting=!own&&open&&!manualClock&&matchWindow(Date.now(),false).state==='idle'
     const s=own??sim.state(matchT)
     if(own!==playing){playing=own;pitch?.reset()}
     lastState=s
-    // A played match has its own strip, src/fiveaside/run.ts.
+    // A played match has its own strip.
     hud.update(s,!away&&!overview&&!own&&!waiting,time)
     if(away)return
     updateBoard(waiting?undefined:s,own?live.board:undefined)
@@ -235,13 +239,13 @@ export function matchday(o:Options){
   }
   /** Beside the pitch: the city's sign-up, or bots when there is no shared city. */
   function kickabout(beside:boolean):Deed|undefined{
-    const shared=o.football?.()?.deed(beside)
-    return shared?shared.deed:live.state?undefined:{label:tr('Зіграти 5 на 5'),first:true,
+    const shared=o.modes?.()?.deed(beside)
+    return shared?shared.deed:live.state||!openModes.includes('football')?undefined:{label:tr('Зіграти 5 на 5'),first:true,
       use(){void o.play(()=>import('../fiveaside/run.ts').then(m=>m.fiveaside(o.pastimes)))}}
   }
   o.pastimes.extra=p=>{
     if(stage!=='ready'||!wasActive)return
-    if(footballOpen&&(onPitch(p)||live.state&&inStand(p)))return kickabout(onPitch(p))
+    if(open&&(onPitch(p)||live.state&&inStand(p)))return kickabout(onPitch(p))
     return inStand(p)?{label:flagOn?tr('Опустити прапор'):tr('Підняти прапор'),first:true,use(){flagOn=!flagOn}}:undefined
   }
 

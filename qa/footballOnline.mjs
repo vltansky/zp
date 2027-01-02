@@ -19,8 +19,8 @@ const open=async more=>{
   return game.page
 }
 const state=page=>page.evaluate(()=>{
-  const l=sim.ui.football,t=l?.mirror?.last
-  return {status:l?.status,playing:l?.playing,tick:t&&{t:t.t,p:t.p,s:t.s,c:t.c},meter:l?.mirror?.meter,card:document.querySelector('#fiveCard:not([hidden])')?.innerText,action:sim.pastimes.look(sim.player)?.label,
+  const l=sim.ui.modes?.of('football'),t=l?.mirror?.last
+  return {status:l?.status,playing:l?.playing,tick:t&&{t:t.t,p:t.p,s:t.s,c:t.c},meter:l?.mirror?.meter,card:document.querySelector('.modeCard:not([hidden])')?.innerText,action:sim.pastimes.look(sim.player)?.label,
     hud:document.querySelector('#gameHud')?.innerText,scene:!!sim.scene?.getObjectByName?.('Five-a-side'),drawn:window.matchday?.counts?.().playerTriangles,p:[sim.player.x,sim.player.z]}
 })
 // Waits on this side, so that a failure says what the page looked like.
@@ -39,17 +39,17 @@ async function other(){
 }
 async function end(){
   const a=await open()
-  await until(a,()=>window.matchday?.stage==='ready'&&sim.ui.football?.status,'the stadium and the relay',90000)
+  await until(a,()=>window.matchday?.stage==='ready'&&sim.ui.modes?.of('football')?.status,'the stadium and the relay',90000)
   const hangUp=await other()
-  await until(a,()=>sim.ui.football.status.phase==='playing'&&sim.ui.football.mirror?.ready,'the match of the other',80000)
+  await until(a,()=>sim.ui.modes?.of('football').status.phase==='playing'&&sim.ui.modes?.of('football').mirror?.ready,'the match of the other',80000)
   const spot=()=>a.evaluate(()=>[sim.player.x,sim.player.z])
   await a.evaluate(()=>{Object.assign(sim.player,{x:-981,z:-1068})})
   await a.waitForTimeout(3000)
   const [x,z]=await spot();say('put off the pitch',[x+981,z+1068]);assert.ok(Math.hypot(x+981,z+1068)>14)
-  await a.evaluate(()=>{const l=sim.ui.football,tell=l.tell.bind(l);window.told=[];l.tell=(...a)=>{told.push(a);tell(...a)};l.ask('join')})
-  await until(a,()=>sim.ui.football.playing&&sim.ui.football.mirror?.ready,'a free place',30000)
+  await a.evaluate(()=>{const l=sim.ui.modes?.of('football'),tell=l.tell.bind(l);window.told=[];l.tell=(...a)=>{told.push(a);tell(...a)};l.ask('join')})
+  await until(a,()=>sim.ui.modes?.of('football').playing&&sim.ui.modes?.of('football').mirror?.ready,'a free place',30000)
   await a.evaluate(()=>citySocket.close())
-  await until(a,()=>citySocket.readyState===1&&sim.ui.football.playing&&sim.ui.football.status?.seat!==undefined&&sim.ui.football.mirror?.ready,'the same place after a lost connection',40000)
+  await until(a,()=>citySocket.readyState===1&&sim.ui.modes?.of('football').playing&&sim.ui.modes?.of('football').status?.seat!==undefined&&sim.ui.modes?.of('football').mirror?.ready,'the same place after a lost connection',40000)
   say('back',await state(a))
   for(let i=0;i<80&&!await a.evaluate(()=>document.querySelector('#gameDesk').open);i++){await a.keyboard.down(i%2?'KeyA':'KeyD');await a.waitForTimeout(4000);await a.keyboard.up(i%2?'KeyA':'KeyD')}
   await a.waitForTimeout(1000)
@@ -58,21 +58,21 @@ async function end(){
   assert.match(await a.evaluate(()=>document.querySelector('#gameDesk').innerText),/\d–\d/)
   say('buttons',await a.evaluate(()=>[...document.querySelectorAll('#gameDesk footer button')].map(b=>b.innerText)))
   await a.evaluate(()=>[...document.querySelectorAll('#gameDesk footer button')].find(b=>/Ще раз/.test(b.innerText)).click())
-  await until(a,()=>sim.ui.football.status.phase==='gathering'&&sim.ui.football.joined,'the next sign-up',30000)
+  await until(a,()=>sim.ui.modes?.of('football').status.phase==='gathering'&&sim.ui.modes?.of('football').joined,'the next sign-up',30000)
   const told=await a.evaluate(()=>told);say('told',told)
   for(const step of ['start','finish','vote'])assert.equal(told.filter(t=>t[0]===step).length,1,step+' is counted once')
   hangUp()
 }
 async function two(){
   const a=await open(),b=await open({viewport:{width:390,height:700},isMobile:true,hasTouch:true})
-  for(const p of [a,b])await until(p,()=>window.matchday?.stage==='ready'&&sim.ui.football?.status,'the stadium and the relay',60000)
+  for(const p of [a,b])await until(p,()=>window.matchday?.stage==='ready'&&sim.ui.modes?.of('football')?.status,'the stadium and the relay',60000)
   say('before',await state(a))
   await a.evaluate(()=>sim.pastimes.look(sim.player).use(.3,performance.now()))
-  await until(b,()=>sim.ui.football.status.phase==='gathering'&&document.querySelector('#fiveCard:not([hidden])'),'the invitation',10000)
+  await until(b,()=>sim.ui.modes?.of('football').status.phase==='gathering'&&document.querySelector('.modeCard:not([hidden])'),'the invitation',10000)
   say('sign-up, player',await state(a));say('sign-up, other',await state(b))
   await b.screenshot({path:dir+'/card.png'})
   // Nobody has to wait a minute here.
-  await until(a,()=>sim.ui.football.playing&&sim.ui.football.mirror?.last?.p===1,'the match',90000)
+  await until(a,()=>sim.ui.modes?.of('football').playing&&sim.ui.modes?.of('football').mirror?.last?.p===1,'the match',90000)
   await a.keyboard.down('KeyW');await a.keyboard.down('ShiftLeft')
   await a.waitForTimeout(4000)
   await a.screenshot({path:dir+'/player.png'})
@@ -84,8 +84,10 @@ async function two(){
   assert.equal(watching.playing,false);assert.ok(watching.tick,'a spectator gets the match')
   assert.equal(watching.action,'Вийти на поле')
   await b.screenshot({path:dir+'/watch.png'})
+  // A stick that is held keeps the place while the other page is busy.
+  await a.keyboard.down('KeyD')
   await b.evaluate(()=>{sim.pastimes.look(sim.player).use(.3,performance.now())})
-  await until(b,()=>sim.ui.football.playing&&sim.ui.football.mirror?.ready,'the free place',30000)
+  await until(b,()=>sim.ui.modes?.of('football').playing&&sim.ui.modes?.of('football').mirror?.ready,'the free place',30000)
   await b.waitForTimeout(3000)
   await b.screenshot({path:dir+'/joined.png'});await a.screenshot({path:dir+'/two.png'})
   const [x,y]=await Promise.all([state(a),state(b)])
@@ -94,7 +96,7 @@ async function two(){
   // Leaving gives the place back to a bot.
   await b.evaluate(()=>sim.games.open());await b.waitForSelector('#gameDesk[open]');await b.screenshot({path:dir+'/pause.png'})
   await b.evaluate(()=>[...document.querySelectorAll('#gameDesk footer button')].at(-1).click())
-  await until(a,()=>sim.ui.football.status.people.length===1,'the place given back',8000)
+  await until(a,()=>sim.ui.modes?.of('football').status.people.length===1,'the place given back',8000)
   say('left',await state(b))
 }
 try{
