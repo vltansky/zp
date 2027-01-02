@@ -104,3 +104,26 @@ test('files named by their content reach Wix once, refusals are never kept',asyn
   }
   assert.equal(store.size,1)
 })
+
+test('a member stays signed in after the browser closes, guests and transfers do not',async()=>{
+  const now=Math.floor(Date.now()/1000)
+  const session=(role:string,value='r',expiresAt=now+3600)=>'wixSession='+encodeURIComponent(JSON.stringify({clientId:'x',tokens:{accessToken:{value:'a',expiresAt},refreshToken:{role,value}}}))
+  const ask=async(path:string,sent:string,given:string[]=[],status=200)=>(await serve(new Request(home+path,{headers:{cookie:sent}}),async()=>{
+    const headers=new Headers()
+    for(const line of given)headers.append('Set-Cookie',line)
+    return new Response('{}',{status,headers})
+  })).headers.getSetCookie()
+  const check='/api/zp/account/session',member=session('member'),end='; Max-Age=15552000'
+  assert.deepEqual(await ask('/api/auth/callback','',[member+'; Path=/; Secure']),[member+'; Path=/; Secure'+end])
+  // A login from before this is kept too, and each visit starts the term anew.
+  assert.deepEqual(await ask(check,member),[member+'; Path=/; Secure'+end])
+  // A renewed or removed login from Wix always wins over the one the browser sent.
+  const next=session('member','s')
+  assert.deepEqual(await ask(check,member,[next+'; Path=/; Secure']),[next+'; Path=/; Secure'+end])
+  assert.deepEqual(await ask(check,member,['wixSession=deleted; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT']),['wixSession=deleted; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT'])
+  assert.deepEqual(await ask('/api/auth/callback','',[session('visitor')+'; Path=/']),[session('visitor')+'; Path=/'])
+  assert.deepEqual(await ask('/api/zp/account/handoff','',[session('member','')+'; HttpOnly; Max-Age=9000']),[session('member','')+'; HttpOnly; Max-Age=9000'])
+  for(const sent of [session('visitor'),session('member',''),session('member','r',now+60),'wixSession=%','other=1'])assert.deepEqual(await ask(check,sent),[])
+  assert.deepEqual(await ask(check,member,[],503),[])
+  assert.deepEqual(await ask('/api/zp/account/photos',member),[])
+})
