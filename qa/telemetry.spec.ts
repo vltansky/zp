@@ -527,7 +527,7 @@ test('chat exposure observes the corner button players see, and the phone menu e
       return elements.get(id)
     }
     const create=runInNewContext(source+'\ncityChat',{document:Object.assign(new EventTarget(),{createElement:blank,getElementById:item}),
-      window:new EventTarget(),tr:(text:string)=>text,icon:()=>"",tagPicker:()=>({}),telemetry:{expose:(target:Element)=>observed.push(target.id)}})
+      window:new EventTarget(),contributing:'',tr:(text:string)=>text,icon:()=>"",tagPicker:()=>({}),telemetry:{expose:(target:Element)=>observed.push(target.id)}})
     create({touch},()=>{},()=>{})
     assert.deepEqual(observed,touch?['chatMenu','barChat']:['barChat'])
   }

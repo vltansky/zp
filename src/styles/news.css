@@ -13,6 +13,14 @@ body:not(.touchUi) #ui:has(#goal:not([hidden]),#fireworkStatus:not([hidden])) #n
 body:is(.photograph,.gaming) #news,body:has(dialog[open]) #news,#ui:has(#chooser:not([hidden])) #news{visibility:hidden}
 .learning #news>:not(#phoneChat,#voiceArea){visibility:hidden}
 
+/* The first tasks speak alone. What the player has joined stays. */
+.firstPlace #news>:is(#event,#events,#changeLive,#fairHint,#gameSpotlight,#found){visibility:hidden}
+#news>#firstPlaces{order:0;max-width:min(440px,100%)}
+#firstPlaces:has(.answers){flex-wrap:wrap}
+#firstPlaces .answers{order:1;display:flex;gap:8px;width:100%}
+#firstPlaces .answers button{flex:1;justify-content:center;min-height:44px;gap:8px;border-radius:12px;font-weight:700;white-space:nowrap}
+#firstPlaces .tell{background:oklch(1 0 0/.12)}
+
 .newsCard{display:flex;align-items:center;gap:12px;max-width:100%;padding:8px 8px 8px 14px;border:1px solid var(--line);border-radius:16px;background:var(--panel);box-shadow:0 2px 12px #0005;line-height:1.25;pointer-events:auto}
 :is(.newsCard,#voiceArea,#events) [hidden],:is(.newsCard,.newsChip,#events)[hidden]{display:none!important}
 .newsCard small{display:block;color:var(--muted);font-size:.8rem;font-variant-numeric:tabular-nums}

@@ -1,3 +1,4 @@
+import {contributing} from './gameUrl.ts'
 import {tr} from './i18n.ts'
 import {plainKey} from './cardKeys.ts'
 import {icon} from './controlIcons.ts'
@@ -306,10 +307,11 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     if(!self)peek(name,label,text,known,reportId)
   }
   // Local notices only: never sent to the relay or shown as a player's speech bubble.
-  // Every notice appears on connection, then once in `every` rounds of five minutes.
+  // A notice appears on connection, then once in `every` rounds of five minutes. `at` starts it that many rounds later.
   // The alpha notice comes last: a phone on its side shows only the last line.
-  const systemNotices:{every:number,hold:number,prefix:string,href?:string,text?:string}[]=[
+  const systemNotices:{every:number,at?:number,hold:number,prefix:string,href?:string,text?:string}[]=[
     {every:4,hold:12000,prefix:tr('Спільнота:'),href:'https://t.me/gta_zp',text:'t.me/gta_zp'},
+    {every:4,at:2,hold:12000,prefix:tr('Вайбкодите? Код гри відкритий, долучайтеся:'),href:contributing,text:'github.com/vltansky/zp'},
     {every:1,hold:16000,prefix:tr('Це альфа-версія! Всі ідеї та претензії щодо локацій бажано висловлювати через внутрішню ігрову кнопку "I" прив\'язкою по місцевості')}
   ]
   const systemEvery=5*60*1000
@@ -343,7 +345,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     // One copy of the long notice is enough: repeats must not push players' messages out.
     for(const row of [...log.querySelectorAll('.chatNotice')])row.remove()
     for(const item of systemNotices){
-      if(systemRound%item.every)continue
+      if(systemRound%item.every!==(item.at??0))continue
       const row=document.createElement('div')
       row.className='chatSystem'
       row.append(item.prefix)

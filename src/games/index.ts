@@ -1,5 +1,6 @@
 import {playerStore} from '../playerSave.ts'
 import {tr} from '../i18n.ts'
+import {firstPlacesEntry} from '../firstPlaces.ts'
 import {telemetry} from '../telemetry.ts'
 import {icon} from '../controlIcons.ts'
 import {campaign,missions} from './missions.ts'
@@ -75,11 +76,12 @@ export function createDesk(stage:Stage,create?:()=>void){
     const tasks=circuit?races:missions,book=circuit?racing:progress,story=circuit?cup:campaign
     const sum=tasks.reduce((s,m)=>s+m.pay,0)
     const city=!who&&!circuit?stage.rally?.():undefined,match=!who&&!circuit?stage.football?.():undefined
+    const places=!who&&!circuit?firstPlacesEntry():undefined
     const shown=who?tasks.filter(m=>m.who===who):tasks
     const next=who?shown.find(m=>!book.stars(m.id)&&book.unlocked(m.id)):book.next
-    page({eyebrow:story.season,title:who??story.title,lead:who?undefined:book.complete?story.done:story.lead,back:circuit?()=>list():()=>dlg.close(),focus:!who&&!circuit?'.lapStart':next?'.next':'li button',
+    page({eyebrow:story.season,title:who??story.title,lead:who?undefined:book.complete?story.done:story.lead,back:circuit?()=>list():()=>dlg.close(),focus:!who&&!circuit?'.lapStart:not(.firstPlaces)':next?'.next':'li button',
       foot:circuit?[[tr('До завдань'),()=>list()]]:who?[[tr('Усі завдання'),()=>list()]]:[[tr('Цікаві місця'),()=>{dlg.close();stage.finds()}]],
-      body:(create&&!who&&!circuit?'<button class="cup workshopOpen"><b>'+tr('Ігри спільноти')+'</b><span>'+tr('Перегони й погоні · Грати або створити')+'　›</span></button>':'')+
+      body:(places?'<button class="lapStart firstPlaces">'+icon('homeScreen')+'<span><b>'+places.title+'</b><small>'+places.note+'</small></span>›</button>':'')+(create&&!who&&!circuit?'<button class="cup workshopOpen"><b>'+tr('Ігри спільноти')+'</b><span>'+tr('Перегони й погоні · Грати або створити')+'　›</span></button>':'')+
         (!who?'<button class="lapStart">'+outline(1)+'<span><b>'+tr('Коло на час')+'</b><small>'+tr('Квартал Миру · 790 м · особистий рекорд')+'</small></span>'+(stage.touch?'›':'<kbd>Shift + J</kbd>')+'</button>':'')+
         (!who&&!circuit?'<button class="lapStart meetStart">'+rings+'<span><b>'+tr('Ніч на Райдузі')+'</b><small>'+tr('Каскад «Райдуга» · дрифт')+'</small></span>›</button>':'')+
         (!who&&!circuit?'<div class="cabList"><button class="taxiStart"><b>'+tr('Таксі')+'</b><span>'+tr('3 поїздки · чайові　›')+'</span></button><button class="turboStart"><b>'+tr('Турбо Таксі')+'</b><span>'+tr('90 с · серії ×5　›')+'</span></button></div>'+(match?'<button class="cup matchStart"><b>'+match.title+'</b><span>'+match.note+'</span></button>':'')+(city?'<button class="cup rallyStart"><b>'+city.title+'</b><span>'+city.note+'</span></button>':'')+'<button class="cup circuit"><b>'+tr('Кубок Запоріжжя')+'</b><span>'+tr('Перегони ·')+' '+racing.total+' / 9 ★　›</span></button>':'')+
@@ -94,6 +96,8 @@ export function createDesk(stage:Stage,create?:()=>void){
           return '<li><button type="button" data-id="'+m.id+'"'+(open?'':' aria-disabled="true"')+cls+'>'+(circuit?outline(m.level):'<span class="no"'+(done?' aria-hidden="true"':'')+'>'+(done?'✓':tasks.indexOf(m)+1)+'</span>')+'<span><b>'+esc(m.title)+'</b><small>'+
             esc(detail)+'</small></span>'+(open?stars(n):'')+'</button></li>'
         }).join('')+'</ol>'})
+    const find=dlg.querySelector<HTMLButtonElement>('.firstPlaces')
+    if(find)find.onclick=()=>{dlg.close();places!.use()}
     const workshop=dlg.querySelector<HTMLButtonElement>('.workshopOpen')
     if(workshop&&create){
       telemetry?.used('gold','shown')
@@ -102,7 +106,7 @@ export function createDesk(stage:Stage,create?:()=>void){
     }
     const stall=dlg.querySelector<HTMLButtonElement>('.shopOpen')
     if(stall)stall.onclick=()=>shop()
-    const lap=dlg.querySelector<HTMLButtonElement>('.lapStart')
+    const lap=dlg.querySelector<HTMLButtonElement>('.lapStart:not(.firstPlaces)')
     if(lap)lap.onclick=()=>void trialStart()
     const night=dlg.querySelector<HTMLButtonElement>('.meetStart')
     if(night)night.onclick=()=>void meetStart()

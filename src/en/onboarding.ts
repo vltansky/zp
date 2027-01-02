@@ -36,6 +36,23 @@ export default {
   // arrivalSetup.ts
   'Оберіть авто':'Choose your car',
   'Ви увійшли · прогрес зберігається':'Signed in · progress is saved',
+  // firstPlaces.ts
+  'Знайдіть свій дім':'Find your home',
+  'Схоже на ваш дім?':'Does it look like your home?',
+  'Щось не так — розкажіть. Запит публічний, тож не пишіть, що це ваш дім.':'Something wrong? Tell us. Requests are public, so don’t write that this is your home.',
+  'Знайдіть свою школу чи університет':'Find your school or university',
+  'Схоже на вашу школу чи університет?':'Does it look like your school or university?',
+  'Щось не так — розкажіть, що виправити.':'Something wrong? Tell us what to fix.',
+  'Готово! Так гравці й будують це місто':'Done! This is how players build the city',
+  'Побачите помилку деінде — торкніться «Запросити зміни».':'See a mistake elsewhere? Tap “Request a change”.',
+  'Побачите помилку деінде — натисніть I.':'See a mistake elsewhere? Press I.',
+  'Перші завдання':'First tasks',
+  'Шукати':'Search',
+  'Так, схоже':'Yes, it does',
+  'Ні, розкажу':'No, I’ll tell you',
+  'Назва або номер, наприклад школа 49':'Name or number, for example shkola 49',
+  'Ваша вулиця й номер будинку':'Your street and house number',
+  'Перевірте, чи схоже':'Check whether it looks right',
   // welcome.ts
   'Дім':'Home',
   'Без зупинки':'No stop',

@@ -232,6 +232,7 @@
   "facadeReview": {
    "manual": "needs a facade sweep in dist/facades first"
   },
+  "firstPlaces": {},
   "firstSteps": {
    "timing": true
   },

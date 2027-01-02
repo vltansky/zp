@@ -182,6 +182,7 @@ export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCa
     failed(message){telemetry?.fault('request');say(message,'error');retry.hidden=false},
     sent(result){
       telemetry?.used('request',result.state==='sent'?'sent':'queued')
+      window.dispatchEvent(new Event('zp-request-sent'))
       text.value='';method=undefined;keep();counter()
       close()
       const thanks=result.state==='sent'?tr('Запит надіслано. Дякуємо!'):tr('Запит збережено на пристрої. Надішлемо, коли буде зв’язок')

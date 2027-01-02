@@ -334,6 +334,7 @@ export class Controls{
   setWeather!:(id:string,hour?:number)=>void
   /** The start picked in the lobby. False when it is not possible here or not yet. */
   startRide!:(ride:Ride)=>Promise<boolean>
+  quest?:{foot:boolean;arrived(target?:Point):void} // Trips from the address search.
   arrivalOpen=()=>false
   arriving=()=>false
   // The first drive starts at once and teaches on the way.
@@ -548,11 +549,10 @@ export class Controls{
       if(privateHome.select(hit))return
       if(intro.select(hit)){search.dialog.close();return}
       afterDestination(hit.target,search.dialog,()=>{
-        const spot=arriveAt(player,jump,hit)
-        telemetry?.used('travel',spot?'search':'search-blocked')
+        const spot=arriveAt(player,jump,hit,this.quest?.foot?false:undefined);telemetry?.used('travel',spot?'search':'search-blocked')
         search.dialog.close();menu.close()
         this.mode();atlas.goal=undefined
-        this.toast(spot?hit.label:tr('Немає вільного місця поруч'))
+        this.toast(spot?hit.label:tr('Немає вільного місця поруч'));this.quest?.arrived(spot&&hit.target)
       })
     })
     search.dialog.addEventListener('input',()=>cancelArrival(search.dialog))

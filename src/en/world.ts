@@ -119,6 +119,7 @@ export default {
   'Вибір у меню':'Choose in the menu',
   'Донат фонду «Повернись живим»':'Donate to the Come Back Alive foundation',
   'Що нового':'What’s new',
+  'Вайбкодите? Долучайтеся до проєкту!':'Vibecoder? Join the project!',
   'Спільнота в Telegram':'Community Telegram',
   // portal/index.ts
   'Портал міст':'City portal',

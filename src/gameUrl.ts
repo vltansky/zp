@@ -7,3 +7,5 @@ export const outbound=(href:string)=>{
   url.searchParams.set('utm_source','zp')
   return url.href
 }
+/** How to join with a coding agent: the guide opens with a text to paste into it. */
+export const contributing='https://github.com/vltansky/zp/blob/main/CONTRIBUTING.md'

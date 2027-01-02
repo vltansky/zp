@@ -1,5 +1,6 @@
 import {verifyJoin} from './verifyJoin.ts'
 import {admitAdmin} from '../src/adminGate.ts'
+import {contributing} from '../src/gameUrl.ts'
 import {addWords,english,locale,tr} from '../src/i18n.ts'
 import {blockedChat,blockedMessage,sharesContact} from '../src/chatFilter.ts'
 import {markRole,players,shownName} from '../src/cityHud.ts'
@@ -111,16 +112,17 @@ function setPeople(open:boolean){
 online.onclick=()=>setPeople(!people.classList.contains('open'))
 
 // Local notices, as in the game: on connection, then the alpha notice every five
-// minutes and the community link every twenty.
-const notices:{every:number,prefix:string,href?:string,text?:string}[]=[
+// minutes, the community link every twenty and the invitation to the code between them.
+const notices:{every:number,at?:number,prefix:string,href?:string,text?:string}[]=[
   {every:4,prefix:tr('Спільнота:'),href:'https://t.me/gta_zp',text:'t.me/gta_zp'},
+  {every:4,at:2,prefix:tr('Вайбкодите? Код гри відкритий, долучайтеся:'),href:contributing,text:'github.com/vltansky/zp'},
   {every:1,prefix:tr('Це альфа-версія! Всі ідеї та претензії щодо локацій бажано висловлювати через внутрішню ігрову кнопку "I" прив\'язкою по місцевості')}
 ]
 let round=0,noticeTimer=0,greeted=false
 function showNotices(){
   for(const row of [...feed.querySelectorAll('.chatNotice')])row.remove()
   for(const item of notices){
-    if(round%item.every)continue
+    if(round%item.every!==(item.at??0))continue
     const row=document.createElement('div')
     row.className='chatSystem'
     row.append(item.prefix)
