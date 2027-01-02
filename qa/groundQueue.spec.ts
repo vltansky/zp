@@ -47,6 +47,18 @@ test('terrain can download before the map and fall back if the worker fails earl
   assert.equal(queue.posted(tile),true)
   assert.equal(messages.length,2)
 
+  // A town's trees reach the worker at once, or with the map after a deferred start.
+  queue.plant({nodes:[],pages:[]})
+  assert.deepEqual(messages.pop(),{trees:{nodes:[],pages:[]}})
+  const phone=new GroundQueue('deferred')
+  phone.start(new Uint8Array([5]));phone.plant({nodes:[],pages:[]})
+  assert.equal(messages.length,2)
+  const kept=Worker.current
+  phone.activate()
+  assert.deepEqual(messages.splice(2),[new Uint8Array([5]),{trees:{nodes:[],pages:[]}}])
+  phone.dispose()
+  Worker.current=kept
+
   const active=Worker.current
   const failed=new GroundQueue()
   t.mock.method(console,'warn',()=>{})

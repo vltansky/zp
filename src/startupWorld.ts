@@ -28,6 +28,7 @@ export async function prepareWorld(map:Promise<Uint8Array<ArrayBuffer>>,gentle:b
         ...scenes.map(s=>({p:s.points,margin:s.margin+4})),
         ...survey.buildings.filter(b=>buildingHooks.has(b.id)).map(b=>({p:b.p,margin:20})),
       ])
+      groundQueue.plant(survey.trees)
     }
     progress(23)
     const world=gentle?await World.background(survey):new World(survey)

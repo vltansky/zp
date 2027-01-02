@@ -40,9 +40,13 @@ const walls=new WallCache(32*1024*1024)
 let world:World
 let cache:Awaited<ReturnType<typeof groundCache>>
 let spawn:number[]|undefined
-self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob|MapBlockJob|BounceJob|{district:DistrictRows}|{facadeStudy:typeof activeStudy}})=>{
+// Only for a town. May arrive before or after the map itself.
+let plant:(trees:City['trees'])=>void
+const trees=new Promise<City['trees']>(resolve=>{plant=resolve})
+self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob|MapBlockJob|BounceJob|{district:DistrictRows}|{trees:City['trees']}|{facadeStudy:typeof activeStudy}})=>{
   try{
     if('facadeStudy' in data){setFacadeStudy(data.facadeStudy);return}
+    if('trees' in data){plant(data.trees);return}
     if(data instanceof Uint8Array){
       // Optional comparison views must neither read nor overwrite the historical tiles.
       if(!activeStudy)void groundCache(data).then(value=>{cache=value}).catch(()=>{})
@@ -53,6 +57,7 @@ self.onmessage=async({data}:{data:Uint8Array<ArrayBuffer>|GroundJob|MapBlockJob|
       // The main thread owns the vegetation texture. Avoid retaining its base64 copy here.
       delete city.green2016
       spawn=city.places.find(p=>p.id==='april')?.p
+      if(city.town)city.trees=await trees
       world=new World(city)
       self.postMessage('ready')
       return

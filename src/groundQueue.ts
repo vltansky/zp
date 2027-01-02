@@ -5,6 +5,7 @@ import GroundWorker from './groundWorker.ts?worker'
 import type {GroundData,GroundJob} from './groundWorker.ts'
 import type {BounceData,BounceJob} from './bounceField.ts'
 import type {MapBlockData,MapBlockJob} from './mapBlockBuild.ts'
+import type {City} from './types.ts'
 
 type Tile=Omit<GroundJob,'id'> & {priority:number}
 type Job={id:number;tile:Tile;result?:GroundData;start?:number;expired?:boolean}
@@ -118,6 +119,13 @@ export class GroundQueue{
       this.worker?.postMessage(bytes,[bytes.buffer])
     }catch(error){this.stop(error)}
   }
+  /** Estimated trees of a town. The worker waits for them: pits, walks and
+   * street furniture must be laid out around the stems the page draws. */
+  plant(trees:City['trees']){
+    this.trees=trees
+    if(!this.deferred)this.worker?.postMessage({trees})
+  }
+  private trees?:City['trees']
   activate(){
     if(!this.deferred)return
     this.deferred=false
@@ -125,6 +133,7 @@ export class GroundQueue{
     const bytes=this.pendingBytes
     this.pendingBytes=undefined
     if(bytes&&this.worker)this.start(bytes)
+    if(this.trees)this.plant(this.trees)
   }
   private stop(error:unknown){
     this.stats.failed=true
