@@ -8,6 +8,7 @@ import {MiniLayer} from './miniLayer.ts'
 import {device} from './deviceProfile.ts'
 import {roadBlocks} from './streetFittings.ts'
 import {kioskPlans} from './kioskPlans.ts'
+import {town} from './towns.ts'
 import type {walkGuide} from './polyakWalk.ts'
 import {MapPeople,type MapPerson,type MapSpot} from './mapPeople.ts'
 import {atlasPois,destinations,drawPois} from './atlasPois.ts'
@@ -289,7 +290,7 @@ export class Atlas{
     }
     if(!mini&&!this.news){
       g.fillStyle='#9cbab3';g.font='600 '+11/k+'px system-ui';g.textAlign='center'
-      for(const [name,px,pz] of [[tr('ХОРТИЦЯ'),-2380,2010],[tr('ДНІПРО'),-580,2450],[tr('ЗАПОРІЖЖЯ'),2740,-810]] as const)g.fillText(name,px,pz)
+      if(!town)for(const [name,px,pz] of [[tr('ХОРТИЦЯ'),-2380,2010],[tr('ДНІПРО'),-580,2450],[tr('ЗАПОРІЖЖЯ'),2740,-810]] as const)g.fillText(name,px,pz)
       // The expanded atlas owns these labels. Build them only on a zoomed-in
       // map so minimap frames and opening the overview do no extra indexing.
       this.offered=this.offers(width,height)
@@ -343,7 +344,7 @@ export class Atlas{
       this.drawCallers(g,x,z,k,mini,width,ratio)
       this.drawRally(g,x,z,k,mini,width,ratio)
     }
-    this.garages.draw(g,k,cx,cz,width,height,mini,!own&&(mini||!this.category)&&!document.body.classList.contains('gaming'))
+    if(!town)this.garages.draw(g,k,cx,cz,width,height,mini,!own&&(mini||!this.category)&&!document.body.classList.contains('gaming'))
     // Show the physical obstruction across the lane at street scale.
     // Keep the player arrow above it and leave citywide navigation uncluttered.
     for(const b of blocks){
@@ -355,7 +356,7 @@ export class Atlas{
       for(const side of [-1,1])g.fillRect(side*4-1,-2,2,4)
       g.restore()
     }
-    if(!own){
+    if(!own&&!town){
       const [sx,sz]=fireworkPlace.target
       g.save();g.translate(sx,sz);g.scale(1/k,1/k)
       const offset=mini?0:34

@@ -3,15 +3,25 @@ import {device} from './deviceProfile.ts'
 import satellite from '../assets/satellite.jpg'
 import {applyCover} from './groundCover.ts'
 import {patientImage} from './retry.ts'
+import {town} from './towns.ts'
 
 export const aerial=new T.DataTexture()
 
-export const preloadAerial=()=>patientImage(satellite)
+export const preloadAerial=()=>town?undefined:patientImage(satellite)
 
 // The embedded grid and the existing Sentinel color composite cover the same
 // rectangle. Upload them together to stay within the WebGL2 sampler limit.
 export async function prepareAerial(cover:string|Uint8Array,ready?:Promise<HTMLImageElement>){
-  const image=await (ready??preloadAerial())
+  const loading=ready??preloadAerial()
+  if(!loading){
+    // The image covers Запоріжжя only, and aerialWeight is zero beyond its edge.
+    // Shaders still bind the sampler. Alpha 128 means "vegetation unknown".
+    aerial.image={data:new Uint8Array([112,112,92,128]),width:1,height:1}
+    aerial.colorSpace=T.SRGBColorSpace
+    aerial.needsUpdate=true
+    return
+  }
+  const image=await loading
   const {width,height}=image
   const canvas=document.createElement('canvas')
   canvas.width=width;canvas.height=height

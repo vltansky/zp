@@ -1,0 +1,62 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {World} from '../src/geography.ts'
+import {crossingStarts} from '../src/crossingStarts.ts'
+import {geoIn,trainTo} from '../src/towns.ts'
+import type {City} from '../src/types.ts'
+import spec from '../data/towns/towns.json' with {type:'json'}
+
+const ids=Object.keys(spec) as (keyof typeof spec)[]
+const read=(path:string):City=>JSON.parse(readFileSync(new URL(path,import.meta.url),'utf8'))
+const maps=new Map(ids.map(id=>[id,read(`../data/towns/${id}.json`)]))
+
+test('every town has its own slot east of Запоріжжя',()=>{
+  const home=read('../data/city.json')
+  const rows=[...maps.values()].map(m=>m.bounds).sort((a,b)=>a[1]-b[1])
+  for(const [i,b] of rows.entries()){
+    assert.ok(b[0]>home.bounds[2]+5000)
+    if(i)assert.ok(b[1]-rows[i-1][3]>5000,'towns must stay out of sight of each other')
+  }
+})
+
+test('a town builds alone and its centre can be walked',()=>{
+  for(const [id,map] of maps){
+    const world=World.precompute(map).world
+    const [x,z]=world.city.places[0].p
+    assert.ok(Number.isFinite(world.ground(x,z)),id)
+    assert.ok(world.city.buildings.some(b=>Math.hypot(b.p[0][0]-x,b.p[0][1]-z)<300),id)
+    assert.ok(!world.wall(x,z,.4),id+' centre is inside a wall')
+  }
+})
+
+test('the platform exit is open ground beside the station building',()=>{
+  for(const [id,map] of maps){
+    const world=World.precompute(map).world,stop=world.city.places.find(p=>p.id==='station')
+    assert.ok(stop,id+' has no station')
+    assert.ok(!world.wall(stop.p[0],stop.p[1],.4),id+' arrivals step out inside a wall')
+    const away=Math.hypot(stop.p[0]-stop.target[0],stop.p[1]-stop.target[1])
+    assert.ok(away<120,`${id} arrivals are ${away} m from the station`)
+  }
+})
+
+test('map metres turn back into the coordinates they came from',()=>{
+  for(const [id,map] of maps){
+    const stop=map.places.find(p=>p.id==='station')
+    assert.ok(stop)
+    const geo=geoIn(id,...stop.p),[lat,lng]=spec[id].forecourt
+    assert.ok(Math.abs(geo.lat-lat)<1e-5&&Math.abs(geo.lng-lng)<2e-5,`${id} ${geo.lat},${geo.lng}`)
+  }
+})
+
+// Дніпро has stairs outside the surveyed exits. They once threw on load.
+test('the underground walkways of every town lead somewhere',()=>{
+  for(const [id,map] of maps)assert.doesNotThrow(()=>crossingStarts(World.precompute(map).world),id)
+})
+
+test('a ride keeps the language and the server, and drops the old spot',()=>{
+  const url=new URL(trainTo('kherson','https://vltansky.com/zp/?city=3&lang=en&at=1,2&town=dnipro#1/2'))
+  assert.equal(url.search,'?town=kherson&train=1&lang=en&city=3')
+  assert.equal(url.hash,'')
+  assert.equal(new URL(trainTo(undefined,'https://vltansky.com/zp/?town=dnipro')).search,'?train=1')
+})

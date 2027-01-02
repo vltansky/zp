@@ -106,6 +106,8 @@ import {swimScene} from './swimScene.ts'
 import {stoneArm} from './stoneArm.ts'
 import {Pastimes} from './pastimes/index.ts'
 import {goalBeacon} from './goalBeacon.ts'
+import {stationTrains} from './stationTrains.ts'
+import {away,offMap,town} from './towns.ts'
 import {followPlaceLink,placeLink} from './placeLink.ts'
 import {cabinView,inCabin} from './cabinView.ts'
 import {rushAt} from './speedView.ts'
@@ -159,12 +161,12 @@ async function start(){
   // The street or the title must keep answering while the city is built.
   const flying=!!window.zpArrival
   // Resolve the private start alongside city loading. Explicit trips and links
-  // must keep their own destinations.
-  const startTask=directStart&&!seasonSpot&&!drive&&!params.has('trial')&&!params.has('meet')&&
+  // must keep their own destinations, including returning from another city.
+  const startTask=directStart&&!away&&!seasonSpot&&!drive&&!params.has('trial')&&!params.has('meet')&&
     params.get('account')!=='connected'?initialSpawn():undefined
   // A place picked in the lobby wins over the kept start.
   const lobby=startup.lobby
-  const spawnTask=directStart&&openingId==='april'&&!seasonSpot&&!drive&&!playsSolo()
+  const spawnTask=directStart&&!away&&openingId==='april'&&!seasonSpot&&!drive&&!playsSolo()
     ?askSpawn(new URL(location.href),document.querySelector<HTMLMetaElement>('meta[name="zp-relay"]')?.content??''):undefined
   const gentle=flying||!!drive||menu.open
   // Start with the Tavria. Once the map arrives, overlap the remaining
@@ -398,6 +400,7 @@ async function start(){
   }
   let cameraCut=0
   function jump(place:Place,pose?:View,prepared=false){
+    if(offMap(place.p,city.bounds)){ui.toast(tr('Це місце в іншому місті. Туди їде потяг.'));return}
     cameraCut++;whole=true
     crowd.takeReleased()
     const [p,arrival]=arrive(place,pose)
@@ -437,10 +440,10 @@ async function start(){
   const nearby=key==='walk-back'||view&&(view.z< -350||view.id.startsWith('route-'))?'april':'home'
   // Keep the public arrival as the map selection. The private pose belongs
   // only to the player and must never become a selected or shared map pin.
-  const opening=!key&&!referenceCapture
+  const opening=!key&&!away&&!referenceCapture
   const range=(p:Place)=>layer?Math.hypot(p.p[0]-layer.x,p.p[1]-layer.z):Infinity
   const arrival=layer?city.places.reduce((a,b)=>range(a)<range(b)?a:b):
-    city.places.find(p=>p.id===key)??city.places.find(p=>p.id===(opening?openingId:nearby))??city.places[0]
+    city.places.find(p=>p.id===key)??city.places.find(p=>p.id===(opening?openingId:away?'station':nearby))??city.places[0]
   const boot:Place=walk?{...arrival,p:walk[0],target:walk[1]}:
     spotLink??preferred??(seasonSpot&&!shared?{...arrival,...facing(seasonSpot)}:assigned&&opening?{...arrival,...assigned}:view?{...arrival,p:[view.x,view.z],target:[view.x+Math.sin(view.yaw),view.z-Math.cos(view.yaw)]}:arrival)
   // Build only the landmarks within sight of the current arrival while the
@@ -740,6 +743,7 @@ async function start(){
   ui.routeFleet=()=>fleet&&!games.running?trams:undefined
   ui.orderTram=(x,z)=>trams.order(x,z)
   const doors=ui.door=doorPlay(ui,scene,world,district,()=>sky.light)
+  const trains=stationTrains(ui,city,calm,()=>games.running)
   let finds:ReturnType<typeof import('./discover/index.ts').discover>|undefined
   const pin=goalBeacon(scene,world,calm,group=>optic.compileAsync(group,sky.quality))
   const fairThings=new T.Group(),fairPlay=cityDay?new (await import('./cityDay/play.ts')).FairPlay(ui,fairThings,foot,g=>optic.compileAsync(g,sky.quality)):undefined
@@ -895,9 +899,9 @@ async function start(){
   function startRevealWork(){
     revealed=true
     turn.opened()
+    trains.reveal()
     const startDiscover=()=>void import('./discover/index.ts').then(m=>{finds=m.discover(ui,scene,cam,calm,()=>games.running)}).catch(error=>{telemetry?.fault('discover',error)})
-    if(mobileFast)setTimeout(startDiscover,1500)
-    else startDiscover()
+    if(!town)setTimeout(startDiscover,mobileFast?1500:0)
     if(lobbyRide.picked)void lobbyRide.introduce()
     if(dueLesson){
       // Standalone skips launch.ts, including its returning-player flag.
@@ -943,7 +947,7 @@ async function start(){
   // Races, clubs, halls and the fair are not places to come back to.
   // Someone who leaves over the river comes back to the bank they left.
   let bank:{p:[number,number];yaw:number}|undefined
-  if(!params.has('qa')&&!reference&&!cityDay)keepVisit(()=>{
+  if(!town&&!params.has('qa')&&!reference&&!cityDay)keepVisit(()=>{
     if(frames<opens||!revealed||games.trial||ui.photo.active||ui.overlook.active||lost())return
     if(player.inClub||player.belowStreet||player.passage||player.swim||player.ride)return
     const craft=player.craft?.active,service=player.borrowed?.bus?.service,index=carIndex(player)

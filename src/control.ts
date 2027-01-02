@@ -5,6 +5,7 @@ import {Gesture,type Move} from './gesture.ts'
 import {afoot} from './pastimes/solid.ts'
 import {homePicker} from './homePicker.ts'
 import {homeDestination} from './homePosition.ts'
+import {town} from './towns.ts'
 import {savedHome} from './homeSave.ts'
 import {trolleyDoors} from './takenBus.ts'
 import {ridersIn} from './riders.ts'
@@ -289,7 +290,7 @@ export class Controls{
   race?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string;wait?:boolean})=>void
   begin?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string})=>void
   // Someone nearby with a task.
-  talk?:{readonly offer:string|undefined;readonly card?:{note:string;title:string;go:string};use():void}
+  talk?:{readonly offer:string|undefined;readonly card?:{note:string;title:string;go:string};readonly wide?:boolean;use():void}
   // The door in front of a walker, or something to touch behind it.
   door?:{readonly offer:string|undefined;use():void}
   poplarFluff=true
@@ -1113,7 +1114,7 @@ export class Controls{
     el('takePin').onclick=()=>{const pin=this.crew?.offered(true);if(pin)mark(pin.point)}
     el('goal').onclick=()=>{atlas.goal=undefined}
     el('layer').onclick=()=>{atlas.satellite=!atlas.satellite;el('layer').textContent=atlas.satellite?tr('Вулиці'):tr('Супутник');atlas.render()}
-    el('fit').onclick=()=>{atlas.fit();atlas.render()}
+    el('layer').hidden=!!town;el('fit').onclick=()=>{atlas.fit();atlas.render()}
     el('minus').onclick=()=>atlas.zoomBy(.65);el('plus').onclick=()=>atlas.zoomBy(1.6)
     atlas.map.onwheel=e=>{e.preventDefault();atlas.zoomBy(e.deltaY>0?.8:1.25,atlas.point(e))}
     let pan:Point|undefined,travel=0
@@ -1527,7 +1528,7 @@ export class Controls{
     el('mode').onclick=()=>changeMode()
     el('myCar').onclick=()=>{if(!this.paused){telemetry?.used('shortcut','my-car');changeMode(true)}}
     this.mode()
-    for(const [name,view] of homeViews){
+    for(const [name,view] of town?[]:homeViews){
       const b=document.createElement('button')
       b.textContent=name
       b.onclick=()=>{
@@ -1543,7 +1544,7 @@ export class Controls{
       el('views').append(b)
     }
     el('goHome').onclick=()=>{
-      const pin=savedHome()
+      const pin=town?undefined:savedHome()
       if(!pin){
         afterDestination(origin.p,settings,()=>{select(origin);jump(origin);went('go-home',origin.id);this.mode();atlas.goal=undefined})
         return

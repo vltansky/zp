@@ -49,7 +49,7 @@ async function citySurveyCacheKey() {
     bundle: true, write: false, outdir: 'dist/city-key', metafile: true, treeShaking: false,
     platform: 'node', format: 'esm', packages: 'external', logLevel: 'silent',
   })
-  const hash = createHash('sha256').update(process.version + ' v1')
+  const hash = createHash('sha256').update(process.version + ' v2')
   for (const file of [...new Set([...Object.keys(metafile.inputs), ...globSync('data/**/*.{json,bin}', { cwd: root }), 'pnpm-lock.yaml'])].sort()) {
     hash.update('\0' + file + '\0').update(readFileSync(join(root, file)))
   }
@@ -195,6 +195,10 @@ const gameCode={
   }}
 }
 
+// Other towns are whole maps of their own. The page loads one in place of the city.
+const townSources = () => globSync('data/towns/*.json', { cwd: root }).sort()
+  .map(file => [basename(file, '.json'), file]).filter(([id]) => id !== 'towns')
+const townBytes = file => gzipSync(readFileSync(join(root, file)), { level: 9 })
 let maps
 export default {
   base: '/zp/',
@@ -232,7 +236,8 @@ export default {
       }
       const links=Array.from(sharedDistricts(city),([id,bytes])=>[id,emit('walk-'+id,bytes)])
       const cover=emit('cover',gzipSync(readFileSync(new URL('./data/green-2016.bin',import.meta.url)),{level:9}))
-      maps={cover,links:JSON.stringify(links),full:emit('city',districtPayload(city,emit,world)),opening:emit('opening',openingCity(city,emit))}
+      maps={cover,links:JSON.stringify(links),full:emit('city',districtPayload(city,emit,world)),opening:emit('opening',openingCity(city,emit)),
+        towns:JSON.stringify(Object.fromEntries(townSources().map(([id,file])=>[id,emit('town-'+id,townBytes(file))])))}
       // Persist emitted city chunks under the content-addressed cache key.
       const tmpDir = cacheEntry + '.' + process.pid + '.tmp'
       mkdirSync(tmpDir, { recursive: true })
@@ -246,12 +251,26 @@ export default {
     transformIndexHtml(html) {
       const data=maps?'':indexedPayload()
       html=html.replace('<!--ARRIVAL-->',()=>'<script>'+previewScript().replaceAll('</script','<\\/script')+'</script>')
-      if(!maps)return html.replace('CITYDATA',()=>data)
-      return html.replace('id="data">CITYDATA','id="data" data-links=\''+maps.links+'\' data-cover="'+maps.cover+'" data-full="'+maps.full+'" data-opening="'+maps.opening+'">')
+      if(!maps){
+        const towns=JSON.stringify(Object.fromEntries(townSources().map(([id])=>[id,'/zp/towns/'+id+'.bin'])))
+        return html.replace('id="data">CITYDATA',()=>'id="data" data-towns=\''+towns+'\'>'+data)
+      }
+      return html.replace('id="data">CITYDATA','id="data" data-links=\''+maps.links+'\' data-towns=\''+maps.towns+'\' data-cover="'+maps.cover+'" data-full="'+maps.full+'" data-opening="'+maps.opening+'">')
     },
     generateBundle() {
       const source = ['NOTICE','LICENSE','assets/streets-gl-LICENSE.txt','assets/canopy-CREDITS.txt','assets/audio-CREDITS.txt', 'node_modules/three/LICENSE', 'node_modules/fflate/LICENSE', 'assets/lada2107-CREDITS.txt', 'assets/sam-pedestrian-CREDITS.txt', 'assets/people-CREDITS.txt', 'assets/footballer-CREDITS.txt', 'assets/zaporizhzhia-arms-CREDITS.txt', 'src/meshopt/LICENSE.md'].map(read).join('\n')
       this.emitFile({ type: 'asset', fileName: 'credits.txt', source })
+    }
+  }, {
+    name: 'town-maps',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const id = /^\/zp\/towns\/(\w+)\.bin$/.exec(req.url.split('?')[0])?.[1]
+        const file = townSources().find(([name]) => name === id)?.[1]
+        if (!file) return next()
+        res.setHeader('content-type', 'application/octet-stream')
+        res.end(townBytes(file))
+      })
     }
   }, {
     name: 'security-page',

@@ -313,6 +313,7 @@ export class World {
     return {world,wired,rail:world.railApproaches,...capture}
   }
   static *prepare(city:City,changes?:SurveyIndex['tracks'],surveyOnly=false){
+    if(city.town)return yield* World.prepareTown(city,surveyOnly)
     yield* expandEnvelopes(city)
     city=withoutWires(withLine8(city))
     const index=city.surveyIndex
@@ -426,6 +427,21 @@ export class World {
     yield
     const campus=yield* planCampuses(city,id=>bespoke.has(id)||profiles.has(id)||ways.has(id),surveyOnly)
     return {city,buildings,forecourts,campus}
+  }
+  // Another town takes the general rules only. Every correction in prepare()
+  // belongs to one address in Запоріжжя, and some add objects unconditionally.
+  private static *prepareTown(city:City,surveyOnly:boolean){
+    yield* expandEnvelopes(city)
+    city=withIslandBanks(withLanes(withFuelRoofs(withoutWires(city))))
+    const buildings=resolvedOutlines(city.buildings)
+    yield
+    const roads=yield* spreadTracks(city.roads,shelterOutlines(city.details))
+    roundArterials(roads,city)
+    city={...city,buildings,roads}
+    const ways=new Set(city.places.map(p=>p.way))
+    yield
+    const campus=yield* planCampuses(city,id=>bespoke.has(id)||profiles.has(id)||ways.has(id),surveyOnly)
+    return {city,buildings,forecourts:[] as ReturnType<typeof avenueForecourts>,campus}
   }
   // The audit needs the same campus decisions and tenant matches as play.
   // Keep the partial spatial index private: it has no terrain or collision plan.

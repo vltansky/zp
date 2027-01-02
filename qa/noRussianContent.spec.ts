@@ -68,7 +68,7 @@ test('no text in the game is tied to Russia',()=>{
 test('no mapped name or search result is tied to Russia',()=>{
   const found:string[]=[]
   const check=(file:string,s:string)=>{if(offence(s)&&!allowed(s))found.push(`${file}: ${s}`)}
-  for(const file of ['data/city.json','data/edgeScenery.json','data/eraRenames.json','data/sobornyiEraTenants.json'])
+  for(const file of ['data/city.json','data/edgeScenery.json','data/eraRenames.json','data/sobornyiEraTenants.json',...readdirSync(new URL('data/towns/',root)).filter(f=>f.endsWith('.json')).map(f=>'data/towns/'+f)])
     for(const s of names(JSON.parse(read(file))))check(file,s)
   for(const s of Object.values(JSON.parse(read('data/eraTenants.json')).renamed as Record<string,string>))check('data/eraTenants.json',s)
   const index:{streets:[string][];landmarks:[string][]}=JSON.parse(read('data/addresses.json'))

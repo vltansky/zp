@@ -20,8 +20,9 @@ export async function prepareWorld(map:Promise<Uint8Array<ArrayBuffer>>,gentle:b
     progress(23)
     const world=gentle?await World.background(survey):new World(survey)
     progress(27)
-    const mask=green2016??await startup.cover
-    if(!mask)throw Error('Missing vegetation mask')
+    // The 2016 survey covers Запоріжжя only. Another town draws plain ground.
+    const mask=survey.town?'':green2016??await startup.cover
+    if(mask===undefined)throw Error('Missing vegetation mask')
     startup.cover=undefined
     progress(29)
     return {world,green2016:mask,groundQueue}

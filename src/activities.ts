@@ -5,6 +5,7 @@ import {playSites} from './labourParkMemory.ts'
 import {banks} from './pastimes/banks.ts'
 import {rememberedGames} from './places/scenery/pravdyYards.ts'
 import {driveAt} from './restaurantCourt.ts'
+import {town} from './towns.ts'
 import type {Place,Point} from './types.ts'
 import {yardGames} from './yardGames.ts'
 
@@ -24,6 +25,8 @@ const swingNote=()=>tr('Гойдайтеся в такт, щоб зробити 
 let known:readonly Activity[]|undefined
 export function activities():readonly Activity[]{
   if(known)return known
+  // Every mark below is a place in Запоріжжя.
+  if(town)return known=[]
   const menu=driveAt(6.5,0)
   const at=(id:string,icon:string,p:Point,name:string,current:string,note:string):Activity=>({id:'poi/do/'+id,icon,p,target:p,name,current,note})
   return known=[
@@ -77,7 +80,7 @@ const closest=(list:readonly Activity[],p:Point)=>[...list].sort((a,b)=>distance
 /** One row for each thing to do. Where there are many, the row leads to the nearest. */
 export function activityList(world:World,from:Point):Activity[]{
   const rows=activities().filter(a=>a.icon!=='fish')
-  rows.push(closest(activities().filter(a=>a.icon==='fish'),from)[0])
+  rows.push(...closest(activities().filter(a=>a.icon==='fish'),from).slice(0,1))
   for(const kind of ['domino','bars'] as const)for(const reach of [250,600,1500]){
     const near=closest(yardActivities(world,around(from,reach)).filter(a=>a.icon===kind),from)[0]
     // The corner of the box is farther than its side. Something closer may lie just outside.
