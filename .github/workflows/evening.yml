@@ -3,6 +3,9 @@
 name: Evening post in Telegram
 
 on:
+  schedule:
+    # 18:50 in Kyiv in winter, 19:50 in summer. Choosing takes about 5 minutes.
+    - cron: '50 16 * * *'
   workflow_dispatch:
     inputs:
       mode:
