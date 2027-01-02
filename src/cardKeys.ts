@@ -7,7 +7,7 @@ export const plainKey=(e:KeyboardEvent)=>!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.a
 // On a computer the mouse turns the view and has no pointer, so every button
 // over the running game needs a key. A cap drawn here is both the label and the
 // shortcut: the key works exactly while its cap can be seen.
-const names={Backspace:'⌫',KeyB:'B',KeyY:'Y',Digit1:'1',Digit2:'2',Digit3:'3',Digit4:'4',Digit5:'5',Digit6:'6'} as const
+const names={Backspace:'⌫',KeyB:'B',KeyY:'Y',Digit1:'1',Digit2:'2',Digit3:'3',Digit4:'4',Digit5:'5',Digit6:'6',Digit7:'7'} as const
 export type CardKey=keyof typeof names
 export const keyCap=(key:CardKey,touch:boolean)=>touch?'':'<kbd data-press="'+key+'">'+names[key]+'</kbd>'
 /** The cross of a card. Phones get the cross alone. */

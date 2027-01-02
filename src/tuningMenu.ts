@@ -1,4 +1,6 @@
-import {parkedAt} from './tuningGarages.ts'
+import {keyCap} from './cardKeys.ts'
+import {metres} from './navigation.ts'
+import {garageAt,nearestGarage,parkedAt} from './tuningGarages.ts'
 import type {Point} from './types.ts'
 import {sample,tuningPreview} from './tuningPreview.ts'
 import {tuningPanel,recordTuning,tuningAward} from './tuningPanel.ts'
@@ -31,6 +33,21 @@ export function tuningMenu(host:HTMLElement,p:Player,mark:(point:Point)=>void){
   const label=document.createElement('b'),goal=document.createElement('span')
   label.textContent=title.textContent
   shortcut.append(label,goal)
+  const gps=document.createElement('button')
+  gps.id='quickGarage';gps.type='button'
+  const distance=document.createElement('span')
+  gps.append(tr('GPS до СТО'),distance)
+  gps.onclick=()=>{
+    const g=nearestGarage(p)
+    telemetry?.used('garage-quick',g.id)
+    mark(g.p)
+  }
+  function directions(){
+    gps.hidden=shortcut.hidden||!!garageAt(p)
+    if(gps.hidden)return
+    const {name,p:[x,z]}=nearestGarage(p)
+    distance.textContent=name+' · '+metres(Math.hypot(x-p.x,z-p.z))
+  }
   const panel=tuningPanel(code=>{
     draft=code
     next.textContent=panel.heading.textContent
@@ -48,6 +65,7 @@ export function tuningMenu(host:HTMLElement,p:Player,mark:(point:Point)=>void){
   function refresh(){
     details.hidden=!available()
     shortcut.hidden=details.open||details.hidden
+    directions()
     if(details.hidden)details.open=false
     else panel.refresh(carIndex(p))
   }
@@ -63,7 +81,7 @@ export function tuningMenu(host:HTMLElement,p:Player,mark:(point:Point)=>void){
     details.open=true
     summary.focus({preventScroll:true})
   }
-  settings.querySelector('.quickActions')!.after(shortcut)
+  settings.querySelector('.quickActions')!.after(shortcut,gps)
   shortcut.onclick=()=>open()
   const restore=()=>{
     const seconds=activeSeconds()
@@ -91,6 +109,7 @@ export function tuningMenu(host:HTMLElement,p:Player,mark:(point:Point)=>void){
   details.ontoggle=async()=>{
     stop()
     shortcut.hidden=details.open||!available()
+    directions()
     if(!details.open){pending=0;return}
     const ticket=generation,canvas=document.createElement('canvas')
     telemetry?.used('reward-open','tuning')
@@ -113,7 +132,7 @@ export function tuningMenu(host:HTMLElement,p:Player,mark:(point:Point)=>void){
   }
   const enter=document.createElement('button')
   enter.id='garageService';enter.type='button';enter.hidden=true
-  enter.textContent=tr('СТО · Тюнінг')
+  enter.innerHTML=tr('СТО · Тюнінг')+keyCap('Digit7',document.body.classList.contains('touchUi'))
   enter.onclick=()=>{
     const here=parkedAt(p)
     if(!here)return

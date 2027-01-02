@@ -23,7 +23,7 @@ const source=`
   window.setupGames=()=>{
     const design={...sample,points:{...sample.points,gold:[-202,0]}}
     window.fetch=async()=>({ok:true,json:async()=>({games:[{id:'123abc',design,players:2,likes:1}]})})
-    controls.atlas.games=gameMap(world.city.bounds,id=>window.played=id)
+    controls.atlas.games=gameMap(world.city.bounds,id=>window.played=id,()=>[])
   }
   const map=window.map=controls.overlook
   // The stub city has no shops or stops to list.

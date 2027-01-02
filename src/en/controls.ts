@@ -1,4 +1,6 @@
 export default {
+  'До СТО':'To garage',
+  'СТО · Зупиніться тут':'Garage · Stop here',
   'Backspace — закрити':'Backspace closes',
   'Чат сховано. Клавіша [ поверне його':'Chat hidden. Press [ to bring it back',
   'Чат знову на екрані':'Chat is back on screen',

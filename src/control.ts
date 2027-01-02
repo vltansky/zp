@@ -75,6 +75,7 @@ import type {ridePlay} from './ridePlay.ts'
 import {cabin,inCabin} from './cabinView.ts'
 import {GamepadInput,connectedPad,padMode,topLayer,withPad,type PadFrame} from './gamepad.ts'
 import {dismiss,focusMenuStep,padMenu} from './padMenu.ts'
+import {garageGuide} from './garageGuide.ts'
 import {navigation as roadGuide,metres,type Turn} from './navigation.ts'
 import {deckTremor} from './deckTremor.ts'
 import {swimSound} from './swimSound.ts'
@@ -353,7 +354,7 @@ export class Controls{
     const p=this.player,stop=this.trip.current()
     return stop?.action==='eat'&&!p.drive&&!p.trip&&!p.craft?.active&&!p.seat&&Math.hypot(p.x-stop.p[0],p.z-stop.p[1])<8
   }
-  private garage:()=>void
+  private garage:ReturnType<typeof garageGuide>
   private gps:ReturnType<typeof roadGuide>
   private hits=impacts()
   private recoverHintUntil=0
@@ -1163,7 +1164,7 @@ export class Controls{
     }
     const model=el<HTMLSelectElement>('model')
     const colour=colourRow(document.querySelectorAll<HTMLElement>('#ui .colours'),player,name=>carLabel(models[carIndex(player)]??'')+' · '+name,mark)
-    this.garage=colour.garage
+    this.garage=garageGuide(player,camera,colour.garage)
     for(const name of models)model.add(new Option(carLabel(name)))
     // A saved VIP car waits for the pass. The profile keeps its name meanwhile.
     let waiting=-1
@@ -2265,11 +2266,10 @@ export class Controls{
       requestAnimationFrame(()=>{if(this.lastLocation===locationKey)place.classList.add('arrived')})
     }
     const gaming=document.body.classList.contains('gaming')
-    this.garage()
-    // A pin set at the wheel gets a road route. On foot it stays a straight
-    // line, and a game brings its own.
+    // Only free driving needs road directions. Games supply their own guide.
     const following=this.convoy.update(atlas,now,this.findPeer)
     let way=p.drive&&atlas.goal&&!atlas.walk&&!gaming?this.gps.frame(pos,p.yaw,atlas.goal,now):undefined
+    const service=this.garage(atlas.goal,gaming||this.paused||!!atlas.timed,way)
     if(atlas.walk)atlas.guide=walkGuide(pos,atlas.timed?.drive?descentFrom(pos,p.y):atlas.walk)
     else if(!gaming){
       atlas.guide=way?.guide
@@ -2288,7 +2288,7 @@ export class Controls{
       if(previous!==atlas.goal)way=undefined
     }else if(!following&&!this.paused&&!atlas.timed&&!gaming&&atlas.goal&&(way?.arrived||distance(pos,atlas.goal)<(atlas.walk?1.55:5))){
       telemetry?.used('goal','reached')
-      this.toast(tr('Ви на місці')+(way&&way.walk>25?tr(' · далі пішки ')+metres(distance(pos,atlas.goal)):''))
+      if(!service)this.toast(tr('Ви на місці')+(way&&way.walk>25?tr(' · далі пішки ')+metres(distance(pos,atlas.goal)):''))
       atlas.goal=undefined
     }
     const disconnected=(electric?.unwired??0)>=1
@@ -2306,7 +2306,7 @@ export class Controls{
         const target=atlas.guide?.next??atlas.goal
         pose='rotate('+(Math.atan2(target[0]-p.x,p.z-target[1])-p.yaw-p.view)+'rad)'
       }
-      this.shown.html('goal',(mission?'<strong>'+mission+'</strong>':'')+icon(sign)+(way?.ahead===undefined?left:'<b>'+metres(way.ahead)+'</b><small>'+tr('ще')+' '+left+'</small>')+
+      this.shown.html('goal',(service?'<small>'+tr('СТО')+'</small>':mission?'<strong>'+mission+'</strong>':'')+icon(sign)+(way?.ahead===undefined?left:'<b>'+metres(way.ahead)+'</b><small>'+tr('ще')+' '+left+'</small>')+
         (following&&p.craft?.flying?this.convoy.altitude(p.y):'')+
         (atlas.timed?' · '+duration(atlas.timed.elapsed):'')+(gaming?'':' '+keyCap('Backspace',this.touch)))
       el('goal').querySelector('svg')!.style.transform=pose

@@ -77,3 +77,13 @@ body:not(.touchUi) #ui:has(#garageService:not([hidden])) #toast{bottom:calc(var(
   .touchUi #garageService{bottom:calc(var(--edge) + var(--stick) + 64px)}
   .touchUi #ui:has(#garageService:not([hidden])) #toast{bottom:calc(var(--edge) + var(--stick) + 120px)}
 }
+
+#settings #quickGarage:not([hidden]){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:3px 8px;align-self:stretch;margin-top:5px;padding:8px 12px;min-height:44px;border:0;border-radius:12px;background:#ffca60;color:#152321;font:800 14px system-ui;cursor:pointer}
+#quickGarage span{font:600 12px system-ui}
+#garageGuide{position:absolute;pointer-events:none;transform:translate(-50%,-100%);background:#ffca60;color:#152321;font:800 15px system-ui;border:2px solid #152321;border-radius:12px;padding:6px 12px;white-space:nowrap;filter:drop-shadow(0 2px 3px #0008)}
+#garageGuide::after{content:"";position:absolute;left:50%;top:100%;transform:translateX(-50%);border:10px solid transparent;border-top:14px solid #ffca60}
+#garageGuide[data-edge=left]{transform:translate(18px,-50%)}
+#garageGuide[data-edge=right]{transform:translate(calc(-100% - 18px),-50%)}
+#garageGuide[data-edge=left]::after{left:0;top:50%;transform:translate(-100%,-50%) rotate(90deg)}
+#garageGuide[data-edge=right]::after{left:100%;top:50%;transform:translate(0,-50%) rotate(-90deg)}
+:is(.photograph,.clean,.gaming) #garageGuide{display:none}

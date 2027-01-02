@@ -45,7 +45,7 @@ await withBrowser(async browser=>{
     import {cityChat} from './src/cityChat.ts'
     import {menuReady} from './src/menu.ts'
     const place={id:'test',name:'Запоріжжя',p:[0,0]}
-    const player={drive:true,speed:12,model:0,world:{cells:new Map(),city:{bounds:[0,0,100,100],places:[place],buildings:[]}}}
+    const player={drive:true,x:0,z:0,speed:12,model:0,world:{ground:()=>0,cells:new Map(),city:{bounds:[0,0,100,100],places:[place],buildings:[]}}}
     window.controls=new Controls(player,{set(){},hour:12,weather:'Clear'},()=>{},()=>{},place,['car'],new PerspectiveCamera(),{})
     cityChat(controls,()=>{},()=>{}).status({status:'Онлайн · 3 гравці',tone:'online',action:'У соло',name:'Гість'},true)
     window.setPlayers=names=>{controls.room={...hud('online',names.length,names[0]),names}}
@@ -94,12 +94,13 @@ await withBrowser(async browser=>{
     controls.garage()
   })
   assert.equal(await earned.locator('#garageService').isVisible(),false)
+  assert.match(await earned.locator('#garageGuide').innerText(),/Зупиніться тут/)
   await earned.evaluate(()=>{controls.player.speed=0;controls.garage()})
   assert.ok(await earned.evaluate(()=>{
     controls.toast('Ви на місці')
     return document.querySelector('#toast').getBoundingClientRect().bottom<=document.querySelector('#garageService').getBoundingClientRect().top
   }),'arrival hint clears the garage button')
-  await earned.locator('#garageService').click({timeout:4000})
+  await earned.keyboard.press('7')
   await earned.waitForFunction(()=>document.querySelector('.tuningMenu .film:nth-of-type(2)')?.getAttribute('aria-pressed')==='true',null,{timeout:4000})
   assert.equal(await apply.innerText(),'Встановити')
   await apply.click()
@@ -144,7 +145,9 @@ await withBrowser(async browser=>{
   assert.equal(await workshop.locator('.film').nth(2).getAttribute('aria-pressed'),'true')
   assert.equal(await earned.evaluate(()=>localStorage.getItem('zp-tuning-2107')),'5')
   await apply.click()
-  assert.equal(await earned.evaluate(()=>localStorage.getItem('zp-tuning-2107')),'6')
+  // The saved plan keeps the previous stripe preview when the glass changes.
+  assert.equal(await workshop.locator('[data-finish=body-stripes]').getAttribute('aria-pressed'),'true')
+  assert.equal(await earned.evaluate(()=>localStorage.getItem('zp-tuning-2107')),'70')
   await earned.evaluate(()=>{
     localStorage.setItem('zp-stats',JSON.stringify([['a',6300,100,[],1]]))
     window.dispatchEvent(new Event('zp-progress-restored'))
@@ -196,6 +199,7 @@ await withBrowser(async browser=>{
   await keyFocus(pc,'ArrowDown','quickPhoto')
   await keyFocus(pc,'ArrowDown','quickTransport')
   await keyFocus(pc,'ArrowDown','quickTuning')
+  await keyFocus(pc,'ArrowDown','quickGarage')
   await keyFocus(pc,'ArrowDown','tab-world')
   await keyFocus(pc,'End','tab-settings')
   await keyFocus(pc,'Home','tab-world')
@@ -434,6 +438,7 @@ await withBrowser(async browser=>{
   await keyFocus(page,'ArrowDown','quickPhoto')
   await keyFocus(page,'ArrowDown','quickTransport')
   await keyFocus(page,'ArrowDown','quickTuning')
+  await keyFocus(page,'ArrowDown','quickGarage')
   await keyFocus(page,'ArrowDown','tab-world')
   await keyFocus(page,'ArrowDown','tab-places')
   assert.ok(await page.locator('#pane-places').isHidden())

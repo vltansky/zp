@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {packedWorld} from './packedWorld.ts'
-import {garages,nearestGarage,parkedAt} from '../src/tuningGarages.ts'
+import {garageApproach,garages,nearestGarage,parkedAt} from '../src/tuningGarages.ts'
 import {navigation} from '../src/navigation.ts'
 import {nearStem} from '../src/stemClearance.ts'
 
@@ -25,5 +25,16 @@ test('both garage pins reach open ground and GPS stays in driving mode through t
     }
     if(garage===garages[1])assert.equal(gps.frame(path[0],0,garage.p,3000)?.arrived,false)
     assert.ok(gps.frame(garage.p,0,garage.p,6000)?.arrived)
+  }
+})
+
+test('each garage guides passing cars nearby and routed drivers farther out, without overriding other destinations',()=>{
+  for(const g of garages){
+    const [x,z]=g.p
+    assert.equal(garageApproach({x:x+65,z}),g)
+    assert.equal(garageApproach({x:x+150,z}),undefined)
+    assert.equal(garageApproach({x:x+150,z},[x,z]),g)
+    assert.equal(garageApproach({x:x+65,z},[0,0]),undefined)
+    assert.equal(garageApproach({x:x+350,z},g.p),undefined)
   }
 })

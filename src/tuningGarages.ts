@@ -35,3 +35,12 @@ export function garagePath(from:Point,to:Point,path:Point[]|undefined){
     return [...path.slice(0,-1),turn,end]
   return path
 }
+
+export function garageDestination(goal?:Point){
+  if(goal)for(const g of garages)if(g.p[0]===goal[0]&&g.p[1]===goal[1])return g
+}
+
+export function garageApproach(p:Pick<Driver,'x'|'z'>,goal?:Point){
+  const g=goal?garageDestination(goal):nearestGarage(p)
+  if(g&&gap(p,g)<=(goal?250:80)**2)return g
+}
