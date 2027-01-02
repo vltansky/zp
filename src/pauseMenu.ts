@@ -50,8 +50,8 @@ const policy=typeof __ZP_POLICY__!=='undefined'&&__ZP_POLICY__
 export const links=[
   {icon:'heart',label:tr('Донат фонду «Повернись живим»'),href:outbound('https://savelife.in.ua/donate/')},
   {icon:'news',label:tr('Що нового'),href:'https://www.vltansky.com/zp/changelog/',about:true},
-  {icon:'send',label:tr('Спільнота в Telegram'),href:'https://t.me/gta_zp',highlighted:true},
-  {icon:'news',label:tr('Новини в Telegram'),href:'https://t.me/zp_game_updates'},
+  {icon:'send',label:tr('Спільнота в Telegram'),href:'https://t.me/misto_ua_official',highlighted:true},
+  {icon:'news',label:tr('Новини в Telegram'),href:'https://t.me/misto_ua_updates'},
   {icon:'code',label:tr('Вайбкодите? Долучайтеся до проєкту!'),href:contributing},
   {icon:'news',label:tr('Безпека та прозорість'),href:'https://www.vltansky.com/zp/security/'+(english?'?lang=en':'?lang=uk'),about:true},
   {icon:'code',label:tr('Код гри на GitHub'),href:'https://github.com/vltansky/zp',about:true},

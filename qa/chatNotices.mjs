@@ -33,9 +33,9 @@ window.game={multiplayer}`,{query:'qa&multiplayer=local'+(touch?'&touch=1':''),v
     assert.equal(await links.count(),1,'record the notice on connection')
     await page.evaluate(()=>document.getElementById('loading').remove())
     await page.clock.fastForward(500)
-    assert.deepEqual(await history(),['Спільнота: t.me/gta_zp',alpha])
+    assert.deepEqual(await history(),['Спільнота: t.me/misto_ua_official',alpha])
     assert.deepEqual(await links.evaluateAll(list=>list.map(a=>[a.href,a.target,a.rel.split(' ').includes('noopener')])),[
-      ['https://t.me/gta_zp','_blank',true]
+      ['https://t.me/misto_ua_official','_blank',true]
     ])
     assert.equal(await page.locator('#cityLog .chatSystem[data-sender],#cityLog .chatSystem button').count(),0)
     if(touch){
@@ -62,9 +62,9 @@ window.game={multiplayer}`,{query:'qa&multiplayer=local'+(touch?'&touch=1':''),v
     assert.equal(await fresh(),0)
     await page.clock.fastForward(1000)
     assert.equal(await fresh(),1)
-    assert.deepEqual(await history(),['Спільнота: t.me/gta_zp',alpha])
+    assert.deepEqual(await history(),['Спільнота: t.me/misto_ua_official',alpha])
     for(let i=0;i<3;i++)await page.clock.fastForward(5*minute)
-    assert.deepEqual(await history(),['Спільнота: t.me/gta_zp',join,'Спільнота: t.me/gta_zp',alpha])
+    assert.deepEqual(await history(),['Спільнота: t.me/misto_ua_official',join,'Спільнота: t.me/misto_ua_official',alpha])
     assert.deepEqual(await page.evaluate(()=>sent.filter(m=>m.type==='chat')),[],'system notices must stay local')
     await page.evaluate(()=>document.getElementById('connection').click())
     assert.equal((await history()).length,0)

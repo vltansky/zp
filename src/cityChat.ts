@@ -315,7 +315,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
   // A notice appears on connection, then once in `every` rounds of five minutes. `at` starts it that many rounds later.
   // The alpha notice comes last: a phone on its side shows only the last line.
   const systemNotices:{every:number,at?:number,hold:number,prefix:string,href?:string,text?:string}[]=[
-    {every:4,hold:12000,prefix:tr('Спільнота:'),href:'https://t.me/gta_zp',text:'t.me/gta_zp'},
+    {every:4,hold:12000,prefix:tr('Спільнота:'),href:'https://t.me/misto_ua_official',text:'t.me/misto_ua_official'},
     {every:4,at:2,hold:12000,prefix:tr('Вайбкодите? Долучайтеся:'),href:contributing,text:'github.com/vltansky/zp'},
     {every:1,hold:16000,prefix:tr('Це альфа-версія! Всі ідеї та претензії щодо локацій бажано висловлювати через внутрішню ігрову кнопку "I" прив\'язкою по місцевості')}
   ]

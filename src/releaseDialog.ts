@@ -21,7 +21,7 @@ export interface ReleaseUi{
   release():void
 }
 
-const telegramUrl='https://t.me/zp_game_updates'
+const telegramUrl='https://t.me/misto_ua_updates'
 const changelogUrl='https://www.vltansky.com/zp/changelog/'
 // Routine chat notices stay highlighted long enough to read or press Y, then fade into chat history.
 const noticeHoldMs=16_000
