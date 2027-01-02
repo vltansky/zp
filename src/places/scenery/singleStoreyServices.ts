@@ -1,3 +1,4 @@
+import {withShirvani} from './shirvaniPlan.ts'
 import {withBudivelnykivHall} from './budivelnykivHall.ts'
 import {withSchool49} from './school49.ts'
 import {withBaburkaSports} from './baburkaSports.ts'
@@ -83,6 +84,7 @@ const tower:Building={
 }
 
 export function withSingleStoreyServices(city:City):City{
+  city=withShirvani(city)
   city=withSchool49(withBaburkaSports(city))
   city=withIstorychna22(city)
   city=withFontan(city)
