@@ -179,6 +179,7 @@ test('the job opens one draft from main and repeats the check',async()=>{
   const github=async(method:string,path:string,data?:any)=>{
     calls.push([method,path,data])
     if(path.startsWith('/pulls?'))return made
+    if(path.startsWith('/issues?'))return [{number:40,body:'no marker '+id},{number:41,body:`<!-- zp-request:${id} -->`}]
     if(path.startsWith('/compare/'))return {status}
     if(path.startsWith('/git/commits/'))return {tree:{sha:'old'}}
     return {sha:'new',number:7}
@@ -190,6 +191,7 @@ test('the job opens one draft from main and repeats the check',async()=>{
   assert.equal(sent.head,'player/0123456789ab')
   assert.deepEqual(calls.filter(c=>c[1]==='/git/blobs').map(c=>c[2].content),[files[0].content,'- Нова лавка. Автор: Козак.\n'])
   assert.match(sent.body,new RegExp('zp-request: '+id+'\nPlayer: `Козак`'))
+  assert.match(sent.body,/^Refs #41$/m)
   assert.deepEqual(calls.find(c=>c[1]==='/git/commits'&&c[0]==='POST')![2].parents,[base])
   const writes=()=>calls.filter(c=>c[0]!=='GET').length
   calls.length=0;status='diverged'

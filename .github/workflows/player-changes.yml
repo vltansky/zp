@@ -19,6 +19,8 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      # Finds the issue of the player's note, to name it in the pull request.
+      issues: read
       # Proves to the Worker that this job asks.
       id-token: write
     runs-on: ubuntu-latest

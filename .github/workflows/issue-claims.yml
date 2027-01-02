@@ -1,0 +1,59 @@
+name: Issue claims
+
+# "/claim" in an issue comment assigns the writer. Without an open pull request the claim ends after four hours.
+# Rules and limits: skills/zp-github-issues/claims.mjs. The job runs only code from main and never the comment.
+on:
+  issue_comment:
+    types: [created]
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Print the claims that would be released without changing them
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  comment:
+    if: >-
+      github.event_name == 'issue_comment' && !github.event.issue.pull_request &&
+      (startsWith(github.event.comment.body, '/claim') || startsWith(github.event.comment.body, '/unclaim'))
+    # Two people can claim at the same moment: one after the other.
+    concurrency:
+      group: issue-claim-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps: &steps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: skills/zp-github-issues
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MODE: ${{ github.event_name == 'issue_comment' && 'comment' || 'sweep' }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        # DRY_RUN is unquoted so that an empty value adds no argument.
+        run: node skills/zp-github-issues/claims.mjs "$MODE" $DRY_RUN
+
+  sweep:
+    if: github.event_name != 'issue_comment' && github.repository == 'vltansky/zp'
+    concurrency:
+      group: issue-claim-sweep
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps: *steps

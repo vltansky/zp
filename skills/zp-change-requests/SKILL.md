@@ -21,12 +21,7 @@ First pass the review in [zp-github-issues](../zp-github-issues/SKILL.md). Work 
    gh issue view <n> --comments   # only the comments when piped
    ```
 
-2. Before starting a fix, check that the issue is still open and unassigned. Claim it, then re-check. If another worker also claimed it, release only your new assignment and pick another.
-
-   ```bash
-   gh issue edit <n> --add-assignee @me && gh issue view <n> --json assignees
-   ```
-
+2. [Claim it](../zp-github-issues/SKILL.md#2-claim) before starting a fix. A claim ends after four hours without a pull request that names the issue.
 3. A voice note is an mp3 link until someone transcribes it: follow [zp-transcribe-voice](../zp-transcribe-voice/SKILL.md).
 4. For a building or place correction, follow the [place workflow](../../docs/place-workflow.md) after claiming the request. Preserve the player's camera as a custom pose. Open the player's spot with the player's heading, in degrees as the issue gives it, and confirm you see what they describe. Look at the screenshot for which side of which object they mean. The game may have changed since: check the history of that place too. How to run it: [verify map](../../.vs/verify-map/README.md).
 
@@ -44,7 +39,7 @@ First pass the review in [zp-github-issues](../zp-github-issues/SKILL.md). Work 
    gh issue close <n> --reason "not planned" -c "duplicate of #<m>"
    ```
 
-If you leave it open, release a claim you acquired in this run with `gh issue edit <n> --remove-assignee @me`.
+If you leave it open, release a claim you acquired in this run.
 
 ## Sync
 

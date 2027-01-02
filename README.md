@@ -80,7 +80,7 @@ pnpm dev
 
 ## Как внести изменение
 
-**Хотите помочь проекту? Начните с [CONTRIBUTING.md](CONTRIBUTING.md)** ([in English](CONTRIBUTING.md#in-english)): как сообщить об ошибке, выбрать задачу и прислать pull request. Без кода и GitHub можно [сделать изменение с ChatGPT](docs/contribute-with-ai.md).
+**Хотите помочь проекту? Начните с [CONTRIBUTING.md](CONTRIBUTING.md)**: дайте готовый текст своему ИИ-агенту, он найдёт задачу, займёт её и подготовит pull request. Без кода и GitHub можно [сделать изменение с ChatGPT](docs/contribute-with-ai.md).
 
 Коротко для тех, кто уже работает с кодом:
 
