@@ -1,3 +1,4 @@
+export {place as academy} from './academy.ts'
 export {place as administration} from './administration.ts'
 export {place as cathedral} from './cathedral.ts'
 export {place as cinema} from './cinema.ts'
