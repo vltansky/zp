@@ -18,11 +18,12 @@ const {values}=parseArgs({options:{code:{type:'string'},title:{type:'string'},ab
 const inbox=values.to??'https://zp-player-changes.vl-tansky.workers.dev',url=inbox+(values.step?'/progress':'/change')
 const stop=message=>{console.error(message);process.exit(1)}
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:1e8})
-// The commit in the code's own folder that the change started from, unless a player's agent made it (docs/contribute-with-ai.md).
+// The commit in the code's own folder that the change started from, unless that commit is a local one made in an unpacked ZIP: only a clone has a remote.
 function known(){
   try{
     const quiet=(...args)=>execFileSync('git',args,{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim(),base=quiet('merge-base','HEAD','origin/main')
-    return values.base||quiet('show','-s','--format=%ae',base)!=='zp@localhost'?base:undefined
+    if(!values.base)quiet('remote','get-url','origin')
+    return base
   }catch{/* No git here, or no history. */}
 }
 let first
