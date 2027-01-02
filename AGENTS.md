@@ -32,6 +32,7 @@
 | Проверить подъезды и балконы серии домов по историческим снимкам | [zp-residential-factory](skills/zp-residential-factory/SKILL.md) |
 | Восстановить место и сверить ракурсы | [zp-place](skills/zp-place/SKILL.md) |
 | Выбрать проверки, разобрать сбой и проверить отправку | [zp-verify](skills/zp-verify/SKILL.md) |
+| Ускорить и починить цикл проверок, очереди QA, шарды CI и выпуск журнала | [zp-feedback-loop](skills/zp-feedback-loop/SKILL.md) |
 | Снять ролик, пролёт или раскадровку | [zp-reel](skills/zp-reel/SKILL.md) |
 | Профилирование и оптимизация производительности | [zp-perf](skills/zp-perf/SKILL.md) |
 
