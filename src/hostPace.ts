@@ -23,5 +23,7 @@ export function hostPace(){
 // Whether this player can lead the street. Somebody who follows has no traffic of
 // their own, but picks the mirrored cars up within a frame or two, so they stay
 // in line: with nobody in line a lost host leaves everyone alone in their own city first.
-export const canLead=(s:{fit:boolean,hidden:boolean,traffic:boolean,ready:boolean,following:boolean,paused:boolean,flying:boolean,riding:boolean})=>
-  s.fit&&!s.hidden&&s.traffic&&(s.ready||s.following)&&!s.paused&&!s.flying&&!s.riding
+// The one just appointed keeps the street while the traffic fills. Should it never
+// come, the relay hears the silence and passes the street on.
+export const canLead=(s:{fit:boolean,hidden:boolean,traffic:boolean,ready:boolean,following:boolean,leading:boolean,paused:boolean,flying:boolean,riding:boolean})=>
+  s.fit&&!s.hidden&&s.traffic&&(s.ready||s.following||s.leading)&&!s.paused&&!s.flying&&!s.riding

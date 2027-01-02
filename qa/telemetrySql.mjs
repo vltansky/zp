@@ -469,7 +469,7 @@ LIMIT 100`},
   SUM(${rows}*double5) AS spared,
   round(60*SUM(${rows}*(double1+double2+double3+double4))/SUM(${rows}*double6),3) AS changes_min,
   round(60*SUM(${rows}*double5)/SUM(${rows}*double6),3) AS spared_min,
-  round(SUM(${rows}*double9)/if(SUM(${rows}*double8)>0,SUM(${rows}*double8),1)) AS gap_avg_ms, MAX(double10) AS gap_max_ms
+  round(SUM(${rows}*double9)/if(SUM(${rows}*double8)>0,SUM(${rows}*double8),1.0)) AS gap_avg_ms, MAX(double10) AS gap_max_ms
 FROM ${dataset}
 WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR AND index1='zp_hosts' AND double6>0
 GROUP BY hour

@@ -37,6 +37,9 @@ class Player{
   hidden=false;frozen=false;paused=false;farewell=true;speed=0
   // Own traffic is dropped while following and comes back a moment after.
   seeded=true
+  // A quiet street has no car to pick up, so its traffic fills over several frames.
+  filling=0
+  private filled=0
   // Older games did not offer to lead while they followed.
   current=true
   sent={frames:0,bytes:0}
@@ -77,7 +80,7 @@ class Player{
     if(now-this.pinged>=pings&&!this.socket.closed){this.pinged=now;this.socket.listeners.get('message')!({data:'ping'})}
     if(this.hidden||this.frozen)return
     const following=this.street!==this.name
-    const able=canLead({fit:true,hidden:false,traffic:true,ready:this.seeded,following:following&&this.current,paused:this.paused,flying:false,riding:false})
+    const able=canLead({fit:true,hidden:false,traffic:true,ready:this.seeded,following:following&&this.current,leading:this.current&&this.assigned===this.name,paused:this.paused,flying:false,riding:false})
     const events:object[]=[],cadence=posePeriod(50,this.town.players.length,!!this.speed,1)
     if(now>=this.next){
       this.next=now+cadence
@@ -90,7 +93,8 @@ class Player{
       events.push({type:'npc',seq:++this.npc,time:now/1000,cars:[],people:[]})
     }
     if(events.length)this.post(...events)
-    this.seeded=!following
+    if(following)this.filled=now+this.filling
+    this.seeded=!following&&now>=this.filled
   }
   // The street this player sees: their own, or somebody else's that is arriving.
   get street(){
@@ -177,6 +181,16 @@ test('a lost host is replaced quickly even among people who stand still',()=>{
     const {ms}=failover(town(...Array.from({length:count},(_,i)=>i*10)),lose)
     assert.ok(ms<=most,`${name}, ${count} players: ${ms} ms`)
   }
+})
+
+test('the street changes hands once, even when the new host needs a second to fill it',()=>{
+  const t=town(0,10,20,30)
+  for(const p of t.players)p.filling=1000
+  t.run(33)
+  const from=t.now
+  t.players.find(p=>p.assigned===p.name)!.leave()
+  t.run(30)
+  assert.equal(t.handovers(from),1)
 })
 
 test('the last one in sight takes the street over from a lost host',()=>{
