@@ -231,6 +231,9 @@ export class Atmosphere {
     const profile=this.profile=lightingProfile(hour,weather)
     this.lut.update(hour,weather)
     const {altitude,day}=profile
+    // The low preset draws straight to the screen, without the step in optics.ts
+    // that keeps the ground of a town above black at night.
+    if(quality===0)profile.ambient*=1+.4*(1-day)**2
     sunDirection(this.dir,profile)
     this.light=day
     // eye.key describes a clear day with thin haze. Night and cloudy streets

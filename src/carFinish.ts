@@ -5,6 +5,8 @@ import {markLift,tracks,type WheelSupport,type Surface} from './vehiclePose.ts'
 import {drawPlate,type PlateKind} from './regPlates.ts'
 import type {windowProbes} from './reflections.ts'
 import {boxProjection} from './boxProjection.ts'
+import {coatLamps,streakHead,streakUniforms} from './lampStreaks.ts'
+import {nightPower} from './lampGlow.ts'
 import {fittingShader} from './fittingFinish.ts'
 import {bounceShader} from './bounceLight.ts'
 import {syncMaterialVariants} from './materialVariant.ts'
@@ -278,7 +280,7 @@ export function reflectCars(probe:Probe){
     shaded.add(m)
     unbaked(m)
     m.onBeforeCompile=s=>{
-      Object.assign(s.uniforms,probe)
+      Object.assign(s.uniforms,probe,streakUniforms,{nightPower})
       if(kind==='fitting'){livery?.paint(s);fittingShader(s,noise);carShading(s);return}
       s.uniforms.carMetals=metals
       s.uniforms.bodyDust=s.instancing?{value:1}:bodyDust
@@ -316,6 +318,7 @@ export function reflectCars(probe:Probe){
         #endif
       `)
       s.fragmentShader=varyings+`
+        ${streakHead}uniform float nightPower;
         uniform samplerCube streetSky,lastSky;
         uniform float streetReady,streetMix;
         uniform vec3 streetCenter,lastCenter;
@@ -510,6 +513,7 @@ export function reflectCars(probe:Probe){
           reflected*=mix(vec3(1.),vec3(.82,.94,1.),windowMask);
           outgoingLight=mix(outgoingLight,reflected,gloss*mix(.52,.82,windowMask))+reflected*coatShare*.45*(1.-windowMask);
         }
+        ${coatLamps}
         if(windowMask>.5){
           // Faded violet film on the back half only. Clear it from
           // the driving view along with the rest of the glass.

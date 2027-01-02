@@ -15,6 +15,7 @@ export {paved} from './groundGrid.ts'
 
 import {porchShader} from './porchShader.ts'
 import {nightPower} from './lampGlow.ts'
+import {roadStreaks,streakHead,streakUniforms} from './lampStreaks.ts'
 import {mallPaving} from './frontageSurvey.ts'
 import {festivalPaving} from './festivalPaving.ts'
 import {blankWear,roadWear,workerWear} from './wear.ts'
@@ -272,6 +273,7 @@ export function terrain(w:World,cell:Cell,lod:number,data?:GroundData){
     shader.uniforms.damp=damp;shader.uniforms.cloudLight=cloudLight;shader.uniforms.clockSec=time
     Object.assign(shader.uniforms,puddleUniforms)
     shader.uniforms.nightPower=nightPower
+    Object.assign(shader.uniforms,streakUniforms)
     if(!winter)Object.assign(shader.uniforms,{groundFluff,ashOrigin,ashes,holidaySnow})
     shader.uniforms.riverLight=riverLight
     shader.uniforms.riverSun=riverSun
@@ -293,7 +295,7 @@ float bankMask(vec3 tint){return min(tint.r,tint.b)-tint.g;}
 uniform float clockSec;
 ${windCoordinates}
 uniform float nightPower;
-${groundNoise}
+${streakHead}${groundNoise}
 ${winter?trailShader:''}
 ${paverTone}
 ${puddleFunctions}
@@ -715,7 +717,8 @@ ${pavingYears}
  reflectedLight.directSpecular*=1.-.88*min(1.,rainfall)*(1.-nightPower);
  // The image lighting is a clear sky. Under rain a wet street mirrors cloud.
  if(damp>0.)reflectedLight.indirectSpecular=mix(reflectedLight.indirectSpecular,vec3(dot(reflectedLight.indirectSpecular,vec3(.2126,.7152,.0722))),.9*damp);
- `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+ ${powder?roadStreaks('smoothstep(.3,.75,m.g+paint)*(1.-.5*snowLay)','mix(.34,.17,max(snowWet,_wear.g))')
+   :roadStreaks('max(asphaltMask,.35*m.b*pavedCover)*(1.-water)*(1.-.8*spall)','mix(mix(.33,.19,clamp(.5*polish+.6*trackSheen,0.,1.)),.11,film)')}`).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
  ${powder?'float film=0.;roughnessFactor=mix(.95,.82,m.b);':`
  // The cyan sand mask contains both paving channels. Keep it porous,
  // along with soil and grass, even in rain. Paint overrides the road.

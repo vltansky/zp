@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {InstancedMesh,Matrix4} from 'three'
 import {flashing,indicator,lampFits,lampSlots,reversing,trafficLamps} from '../src/trafficLamps.ts'
@@ -126,4 +127,14 @@ test('precipitation lights the daytime headlights without adding brake or indica
     draw(pose,0,0,false,0,false)
     assert.deepEqual(halos,[])
   }
+})
+
+test('a halo adds nothing at its rim, also where the screen is tone mapped per material',()=>{
+  const source=readFileSync(new URL('../src/trafficLamps.ts',import.meta.url),'utf8')
+  const glow=(r:number)=>(.08*Math.exp(-5*r)+.6*Math.exp(-30*r))*(1-r)**2
+  assert.match(source,/\(\.08\*exp\(-5\.\*r\)\+\.6\*exp\(-30\.\*r\)\)\*\(1\.-r\)\*\(1\.-r\)/)
+  assert.equal(glow(1),0)
+  assert.ok(glow(.9)<2e-5&&glow(.02)>.3)
+  // The low preset lifts black a little. Without this the lift drew a disc.
+  assert.match(source,/#ifdef TONE_MAPPING[\s\S]{0,200}-toneMapping\(vec3\(0\.\)\)/)
 })

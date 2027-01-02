@@ -39,7 +39,7 @@
 | Интерфейс на экране | `src/cityHud.ts` |
 | Мини-игры | `src/games/index.ts` |
 | Места с историей на карте и на улице | `src/discover/places.ts`, [discoveries.md](discoveries.md) |
-| Свет, тени, отражения | `src/light.ts`, `src/optics.ts`, `src/sunCascade.ts`, `src/shadowCache.ts`, `src/reflections.ts` |
+| Свет, тени, отражения | `src/light.ts`, `src/optics.ts`, `src/sunCascade.ts`, `src/shadowCache.ts`, `src/reflections.ts`, `src/lampStreaks.ts` (ночные дорожки фонарей на асфальте и лаке) |
 | Дождь, лужи, гроза | `src/rain.ts`, `src/wetness.ts`, `src/storm.ts` |
 | Флаги, направление ветра | `src/flagCloth.ts`, `src/breeze.ts` |
 | Зима, снег, новогодние украшения | `src/season.ts`, `src/snowCover.ts`, `src/newYear/plan.ts` |

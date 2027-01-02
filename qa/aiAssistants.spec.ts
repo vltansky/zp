@@ -59,7 +59,7 @@ test('the prompt sends ChatGPT to the repository skills and to real sources befo
 test('a chat that cannot run commands explains why and offers ways on',()=>{
   const prompt=promptFor({text:'Лавка'},code)
   assert.ok(prompt.indexOf('Work mode')<prompt.indexOf('1. Get the code'))
-  assert.match(prompt,/Tell me why: [^]*offer me these ways[^]*to Work[^]*I key/)
+  assert.match(prompt,/Tell me why: [^]*which way I want[^]*to Work[^]*I key/)
   // On 2 January 2027 a free chat asked a player on a phone to download the ZIP and attach it.
   assert.match(prompt,/sandbox without internet cannot[^\n]*Never ask me to download, attach or paste code or a ZIP/)
   assert.match(prompt,/never just refuse[^\n]*Say why[^\n]*smaller version/)
@@ -72,7 +72,10 @@ test('the prompt checks without pictures first and reports its steps',()=>{
   assert.ok(prompt.indexOf('qa/drawn.mjs')<prompt.indexOf('pnpm check'))
   assert.ok(existsSync(new URL('./drawn.mjs',import.meta.url)))
   // Two pictures took 35 of the 55 minutes of the trial on 1 January 2027.
-  assert.match(prompt,/take no pictures[^\n]*gives up after five minutes/)
+  assert.match(prompt,/take no pictures[^\n]*no Chrome, do not repair it/)
+  // By 2 January 2027 five finished changes waited for an approval and never came.
+  assert.match(prompt,/As soon as the check passes, send it\. Do not wait for my approval[^]*run the same command again: it replaces/)
+  assert.match(prompt,/hand the code over with --step stuck/)
   assert.match(prompt,/Always end with a reflection, even if you stop early: --step feedback/)
-  assert.match(prompt,/Before the first report, tell me[^\n]*unfinished code are public[^\n]*If I refuse, send neither/)
+  assert.match(prompt,/Before the first report, tell me[^\n]*the change, this log and unfinished code are public[^\n]*If I refuse, send nothing/)
 })
