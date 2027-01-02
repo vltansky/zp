@@ -47,6 +47,8 @@ export default {
   'Ви':'You',
   'Шлях':'Distance',
   'Зірки':'Stars',
+  'Увімкнути повідомлення':'Unmute messages',
+  'повідомлення ввімкнено':'messages unmuted',
   'Вимкнути повідомлення':'Mute messages',
   'повідомлення вимкнено':'messages muted',
   'Поскаржитися':'Report',

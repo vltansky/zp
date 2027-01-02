@@ -20,7 +20,7 @@ export function aiContribute(ui:Controls){
     <div class="aiNote"><blockquote></blockquote><small></small></div>
     <ol><li>${tr('Відкрийте ChatGPT. Текст для нього вже готовий.')}</li>
     <li>${tr('Надішліть його й відповідайте на запитання.')}</li>
-    <li>${tr('Ми перевіримо зміну й додамо її в гру.')}</li></ol>
+    <li>${tr('Ми перевіримо зміну, додамо її в гру й назвемо ваш нікнейм у «Що нового».')}</li></ol>
     <a class="aiGo" ${away}>${tr('Відкрити ChatGPT')}</a>
     <button type="button" class="aiCopy">${tr('Скопіювати текст')}</button>
     <output role="status"></output>

@@ -926,7 +926,8 @@ export class Controls{
     let leader:string|undefined
     const select=(p:Place,peer?:string)=>{
       leader=peer
-      el('homeMap').hidden=!!peer||p.id==='water'
+      el('go').textContent=p.id.startsWith('game/')?tr('Грати'):tr('Перейти')
+      el('homeMap').hidden=!!peer||p.id==='water'||p.id.startsWith('game/')
       el('followPeer').hidden=!leader
       el('go').hidden=p.id==='water'||!!leader&&!!(player.world.wall(...p.p,.4)||player.world.wet(...p.p))
       cancelArrival()
@@ -959,13 +960,11 @@ export class Controls{
     }
     el('fireworkMap').onclick=()=>{
       atlas.cx=fireworkPlace.p[0];atlas.cz=fireworkPlace.p[1];atlas.zoom=1.25
-      select(fireworkPlace)
-      el('go').focus()
+      select(fireworkPlace);el('go').focus()
     }
     function fillList(){
       atlas.group(group.value)
-      const list=el('list')
-      list.replaceChildren()
+      const list=el('list');list.replaceChildren()
       atlas.destinations.forEach((p,i)=>{
         const b=document.createElement('button')
         const n=document.createElement('b'),pic=(p as Partial<Sight>).icon
@@ -1001,6 +1000,7 @@ export class Controls{
     }
     el('go').onclick=()=>{
       const p=atlas.selection,view=p.id==='april'?square:p.id==='damba'?damArrival:undefined
+      if(p.id.startsWith('game/')&&atlas.games){places.close();settings.close();menu.close();atlas.games.play(p.id);return}
       const target:Point=view===damArrival?[damArrival.x,damArrival.z]:p.p
       afterDestination(target,places.open?places:settings,()=>{
         if(p.id.startsWith('poi/')){

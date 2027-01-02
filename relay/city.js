@@ -9,7 +9,7 @@ import {blockedChat,blockedMessage,sharesContact} from '../src/chatFilter.ts'
 import {approvedNick,reportMessage,reviewChat} from './luna.js'
 import {assignHosts} from './hosts.js'
 import {banTime,focus,greedy,nearHost,perSource,plausible,repeated,reportAge,reports,sourceOf,spawnPicker} from './rules.js'
-import {tintOf,vipRim} from '../src/tuning.ts'
+import {classicFinish,withoutVip,needsVip} from '../src/finishCodes.ts'
 import {badgeCheck} from './badge.js'
 import {changeRequests,path} from './requests.js'
 import {chatHistory,chatLocation,historyPath,record} from './history.js'
@@ -209,21 +209,30 @@ export class City {
     this.names.delete(key)
     void this.memory?.save({op:'forget',key})
   }
-  // Scores may arrive before pass verification. Publish a normal rim until
-  // the signature checks out, then update the same score in the next batch.
-  publicScore(p,now){
-    const score=p.score,style=score?.[4]
-    if(!style?.tuning||!vipRim(style.tuning)||p.role&&p.proven>now)return score
-    const copy=score.slice(0,4),safe={...style}
-    safe.tuning=tintOf(style.tuning)
-    if(!safe.tuning)delete safe.tuning
+  // Strip only the incompatible parts, preserving titles, plates and earned glass.
+  withFinish(score,code){
+    const copy=score.slice(0,4),safe={...score[4]}
+    if(code)safe.tuning=code
+    else delete safe.tuning
     if(Object.keys(safe).length)copy.push(safe)
     return copy
   }
-  roster(now){
+  classicScore(score){
+    const code=score?.[4]?.tuning
+    return code>=24?this.withFinish(score,classicFinish(code)):score
+  }
+  // Scores may arrive before pass verification. Hide pass-only finishes until
+  // the signature checks out, then update the same score in the next batch.
+  publicScore(p,now){
+    const score=p.score,style=score?.[4]
+    if(!style?.tuning||!needsVip(style.tuning)||p.role&&p.proven>now)return score
+    return this.withFinish(score,withoutVip(style.tuning))
+  }
+  roster(now,finishes){
     // A new observer has no local pose history to detect a suspended tab.
     return Array.from(this.peers.values(),p=>{
-      const {name,pose,sample,role}=p,score=this.publicScore(p,now)
+      const {name,pose,sample,role}=p,current=this.publicScore(p,now)
+      const score=finishes?current:this.classicScore(current)
       return {
         name,...role&&{role},...score&&{score},pose:pose?.model>=0&&staleCar(now,sample)?{...pose,ghost:true}:pose
       }
@@ -285,7 +294,8 @@ export class City {
       for(const [key,until] of this.mutes)if(until<=now)this.mutes.delete(key)
       peer.quiet=this.mutes.get(source)
       peer.nonick=this.nonicks?.get(source)
-      const roster=this.roster(now)
+      peer.finishes=params.get('finishes')==='2'
+      const roster=this.roster(now,peer.finishes)
       // Only clients that opt in may send paired frames. Keep older clients at 100 ms.
       socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,voice:this.chat,...peer.voiceV2&&{voiceV2:true},rate:100,resume:key,reports:true,scores:true,meetups:true,styles:true,...this.proven&&{badges:true,moderation:true},cities:true,...city>1&&{city},...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.rally&&{rally:true,rallyNow:now,rallyState:this.rally.hello(now,name)},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))},...this.releaseScript&&{release:this.releaseScript}}))
       this.broadcast({type:'join',name})
@@ -401,11 +411,19 @@ export class City {
     const now=Date.now()
     for(const p of this.peers.values()){
       const vip=!!(p.role&&p.proven>now)
-      if(!p.scored&&!(p.score?.[4]?.tuning&&vipRim(p.score[4].tuning)&&p.lastVip!==vip))continue
+      if(!p.scored&&!(p.score?.[4]?.tuning&&needsVip(p.score[4].tuning)&&p.lastVip!==vip))continue
       p.scored=false;p.lastVip=vip
       list.push([p.name,this.publicScore(p,now)])
     }
-    if(list.length)this.broadcast({type:'scores',list})
+    if(!list.length)return
+    if(!list.some(([,score])=>score?.[4]?.tuning>=24))return this.broadcast({type:'scores',list})
+    // Encode at most twice per batch while previous releases are connected.
+    const current=JSON.stringify({type:'scores',list})
+    let classic
+    for(const [socket,peer] of [...this.peers]){
+      if(!peer.finishes)classic??=JSON.stringify({type:'scores',list:list.map(([name,score])=>[name,this.classicScore(score)])})
+      this.send(socket,peer.finishes?current:classic)
+    }
   }
   // Whom each player watches closely. Unset while everyone near fits.
   focus(){

@@ -226,3 +226,8 @@ a{color:var(--accent)}
 .newsList .newsGo{background:var(--accent);color:var(--bg);font-weight:600;width:calc(100% - 32px);margin:10px 16px;border-radius:9px}
 .newsList img{display:block;width:calc(100% - 32px);margin:4px auto 16px;border-radius:8px}
 @media(max-width:390px){#places #mapNews,#places #mapMemory{padding:0 6px;font-size:.8rem}#mapNews{right:5px}#places #mapMemory{left:5px}}
+#mapGames{padding:0 12px;border-radius:10px;background:#243d41;color:#87efdb;font-weight:650}
+#mapGames:is(:hover,[aria-pressed=true]){background:#87efdb;color:#11272c}
+#mapGroup{min-width:0}
+#places:has(#mapGames[aria-pressed=true]) #fireworkMap{display:none}
+body.gaming #mapGames,#places.pickSpawn #mapGames{display:none}

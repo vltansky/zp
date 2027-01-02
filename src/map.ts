@@ -64,11 +64,14 @@ export class Atlas{
   map:HTMLCanvasElement
   mini:HTMLCanvasElement
   player:Player
+  games?:{readonly list:readonly Place[];play:(id:string)=>void}
+  private gameLayer=false
   private category?:readonly Place[]
   get destinations():readonly Place[]{return this.category??this.city.places}
   group(name:string){
     const {x,z,world}=this.player
-    this.category=name==='main'?undefined:name==='finds'?this.sights?.()??[]:name==='activities'?activityList(world,[x,z]):
+    this.gameLayer=name==='games'
+    this.category=this.gameLayer?this.games?.list:name==='main'?undefined:name==='finds'?this.sights?.()??[]:name==='activities'?activityList(world,[x,z]):
       destinations(this.pois??=atlasPois(world),name)
     this.exploring=name==='finds'
     this.doing=name==='activities'
@@ -164,7 +167,7 @@ export class Atlas{
     this.refreshSize(false)
     const {width,height}=this.size(false)
     let [l,t,r,b]=this.city.bounds
-    if(!this.news&&(this.exploring||this.doing)){
+    if(!this.news&&(this.exploring||this.doing||this.gameLayer)){
       // All of them at once rather than the whole countryside.
       const all=(this.doing?activities():this.destinations).map(d=>d.p),edge=300
       if(all.length){
@@ -273,7 +276,7 @@ export class Atlas{
       // The expanded atlas owns these labels. Build them only on a zoomed-in
       // map so minimap frames and opening the overview do no extra indexing.
       this.offered=this.offers(width,height)
-      if(k>.29){
+      if(!this.gameLayer&&k>.29){
         this.pois??=atlasPois(world)
         g.save();g.setTransform(ratio,0,0,ratio,0,0)
         const occupied=[...this.destinations.map(p=>p.p),...(this.sights?.()??[]).map(p=>p.p),...this.offered.map(p=>p.p),[x,z] as Point]
@@ -299,7 +302,7 @@ export class Atlas{
         g.fillStyle=selected?'#9df5cc':'#f7f7f3';g.fill();g.strokeStyle='#152321';g.lineWidth=2/k;g.stroke()
         g.fillStyle='#112521';g.font='bold '+11/k+'px Arial';g.fillText(String(i+1),p.p[0],p.p[1]+4/k)
       }
-      this.drawSights(g,cx,cz,k,width,height,false,ratio)
+      if(!this.gameLayer)this.drawSights(g,cx,cz,k,width,height,false,ratio)
       if(!this.exploring&&!this.doing){
         const active=this.destinations.findIndex(p=>this.selection.id===p.id)
         this.destinations.forEach((p,i)=>{if(i!==active)drawPin(p,i,false)})
@@ -307,7 +310,7 @@ export class Atlas{
       }
     }
     // The map of discoveries leaves out what other categories are for.
-    const own=!mini&&(this.exploring||this.doing||!!this.news)
+    const own=!mini&&(this.exploring||this.doing||this.gameLayer||!!this.news)
     if(!own)for(const m of this.craft?.()??[]){
       if(Math.abs(m.x-cx)>radius||Math.abs(m.z-cz)>radius)continue
       g.save();g.translate(m.x,m.z);g.scale(1/k,1/k)
@@ -447,7 +450,7 @@ export class Atlas{
   // Known places show from the middle zoom on, and what stands in every yard only close up.
   private offers(width:number,height:number):readonly Activity[]{
     const {zoom:k,cx,cz,doing}=this
-    if(this.exploring||!doing&&k<.2)return []
+    if(this.exploring||this.gameLayer||!doing&&k<.2)return []
     const list=[...activities()]
     if(k>=(doing?.5:1.2)){
       const w=width/2/k,h=height/2/k
@@ -517,13 +520,14 @@ export class Atlas{
     const {left,top,width,height}=this.map.getBoundingClientRect()
     return [this.cx+(e.clientX-left-width/2)/this.zoom,this.cz+(e.clientY-top-height/2)/this.zoom]
   }
-  caller(p:Point){return this.exploring?undefined:this.callers?.().find(c=>distance(p,c.p)*this.zoom<16)}
+  caller(p:Point){return this.exploring||this.gameLayer?undefined:this.callers?.().find(c=>distance(p,c.p)*this.zoom<16)}
   sight(p:Point):Place|undefined{
+    if(this.gameLayer)return
     return [...this.doing?[]:this.sights?.()??[],...this.offered].filter(a=>distance(p,a.p)*this.zoom<16).sort((a,b)=>distance(p,a.p)-distance(p,b.p))[0]
   }
   hit(p:Point){
     const [x,z]=fireworkPlace.target
-    if(!this.exploring&&Math.hypot((p[0]-x)*this.zoom,(p[1]-z)*this.zoom+34)<16)return fireworkPlace
+    if(!this.gameLayer&&!this.exploring&&Math.hypot((p[0]-x)*this.zoom,(p[1]-z)*this.zoom+34)<16)return fireworkPlace
     return this.destinations.filter(a=>distance(p,a.p)*this.zoom<18).sort((a,b)=>distance(p,a.p)-distance(p,b.p))[0]
   }
   zoomBy(n:number,anchor:Point=[this.cx,this.cz]){

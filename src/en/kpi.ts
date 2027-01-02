@@ -59,5 +59,17 @@ export default {
   'Наступного дня':'Next day',
   'Через тиждень':'A week later',
   'Дані є лише з':'Data starts on',
-  'Людину рахуємо за браузером: інший пристрій чи очищений браузер — це нова людина. Дні — за часом Ізраїлю.':'A person is counted by browser, so another device or a cleared browser is a new person. Days follow Israel time.'
+  'Людину рахуємо за браузером: інший пристрій чи очищений браузер — це нова людина. Дні — за часом Ізраїлю.':'A person is counted by browser, so another device or a cleared browser is a new person. Days follow Israel time.',
+  'Показати в часі':'Show over time',
+  'За годинами, останні 24 години':'By hour, last 24 hours',
+  'За днями, останні 7 днів':'By day, last 7 days',
+  'За днями, останні 30 днів':'By day, last 30 days',
+  'За днями, останні 14 днів':'By day, last 14 days',
+  'Хвилини на кожного, хто грав у цей час':'Minutes for each person playing at that time',
+  'Кадри за секунду':'Frames per second',
+  'реєстрацій':'sign-ups',
+  'Нові гравці':'New players',
+  'Повернулися через тиждень':'Came back a week later',
+  'Грали одночасно':'Playing at the same time',
+  'Середня кількість, порахована з часу гри':'An average worked out from time played'
 }

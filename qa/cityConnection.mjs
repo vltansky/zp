@@ -7,7 +7,7 @@ const script=await bundle(`
   import {multiplayer} from './src/multiplayer.ts'
   import {telemetry} from './src/telemetry.ts'
   window.reportLag=()=>telemetry.lag.flush()
-  window.ui={player:{drive:false},release(){},toast(){},pictureLost:()=>!!window.pictureLost}
+  window.ui={atlas:{},player:{drive:false},release(){},toast(){},pictureLost:()=>!!window.pictureLost}
   multiplayer(window.ui,{follow(){},guests(){},forget(){}},{add(){}})
 `)
 
@@ -194,9 +194,17 @@ async function outages(browser){
   await page.clock.runFor(31000)
   assert.equal(await page.evaluate(()=>sockets.length),6)
   assert.equal(await page.evaluate(()=>events.filter(e=>e.event==='zp_reconnect').length),2)
-  // A failed initial join can span multiple visibility and network changes.
-  await page.evaluate(()=>{
+  // An outdated client requests a reload instead of reconnecting to the same relay.
+  assert.deepEqual(await page.evaluate(()=>{
+    let reload=false
+    window.addEventListener('zp-reload-requested',()=>{reload=true},{once:true})
     document.querySelector('#connection').click()
+    return [reload,sockets.length]
+  }),[true,6])
+  // A fresh join after a page restore can span multiple visibility and network changes.
+  await page.evaluate(()=>{
+    window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+    window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
     Math.random=()=>0
     sockets[6].onclose({code:1006,reason:'private'})
     Object.defineProperty(document,'hidden',{configurable:true,value:true})

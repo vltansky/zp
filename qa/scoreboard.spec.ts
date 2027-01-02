@@ -16,10 +16,10 @@ class Socket{
   say(event:object){this.listeners.get('message')!({data:JSON.stringify(event)})}
   of(type:string){return this.got.filter(e=>e.type===type)}
 }
-function join(room:City){
+function join(room:City,extended=false){
   const real=globalThis.Response,socket=new Socket()
   Object.assign(globalThis,{WebSocketPair:class{0=new Socket();1=socket},Response:class{}})
-  try{room.fetch({url:`https://relay/?v=${revision}`,headers:{get:()=>'1.1.1.1'}} as unknown as Request)}
+  try{room.fetch({url:`https://relay/?v=${revision}${extended?'&finishes=2':''}`,headers:{get:()=>'1.1.1.1'}} as unknown as Request)}
   finally{globalThis.Response=real;Reflect.deleteProperty(globalThis,'WebSocketPair')}
   return socket
 }
@@ -88,13 +88,48 @@ test('VIP chrome is filtered for the roster and batches until verified and on ex
   assert.deepEqual(a.of('scores').at(-1)?.list?.[0][1],plain)
 })
 
-test('finish catalogue keeps the six time gates separate from the VIP pass',async()=>{
-  const {rimOf,nextTuning,validTuning,rimPaint,rimTimes,glassTimes,tuningTime}=await import('../src/tuning.ts')
+test('mixed tabs keep compatible finishes and only verified carbon is visible',t=>{
+  const room=new City(null,{CHAT:'on'})
+  const a=join(room,true),old=join(room)
+  t.after(()=>{for(const s of [...room.peers.keys()])room.drop(s,'left')})
+  const score=(tuning:number)=>[6300,0,0,0,{district:'kosmos',tuning}]
+  a.say({type:'score',score:score(121)})
+  room.tally()
+  const last=(s:Socket)=>s.of('scores').at(-1)?.list?.[0][1]
+  assert.deepEqual(last(a),score(25))
+  assert.deepEqual(last(old),score(1))
+  const peer=[...room.peers.values()][0]
+  Object.assign(peer,{role:'vip',proven:Date.now()+60000})
+  room.tally()
+  assert.deepEqual(last(a),score(121))
+  assert.deepEqual(join(room,true).of('welcome')[0].roster[0].score,score(121))
+  assert.deepEqual(join(room).of('welcome')[0].roster[0].score,score(1))
+  peer.proven=Date.now()-1
+  room.tally()
+  assert.deepEqual(last(a),score(25))
+})
+
+test('finish catalogue keeps the nine time gates separate from the VIP pass',async()=>{
+  const {rimOf,validTuning,rimPaint,rimTimes,glassTimes,tuningTime}=await import('../src/finishCodes.ts')
   assert.equal(rimPaint.length,rimTimes.length)
   assert.equal(glassTimes.length,4)
-  assert.deepEqual([0,1800,3600,5400,7200,10800,18000].map(nextTuning),[1800,3600,5400,7200,10800,18000,undefined])
+  assert.equal(tuningTime(88),6300)
   assert.equal(rimPaint[rimOf(23)],0x3486ff)
   assert.equal(tuningTime(23),10800)
   assert.equal(validTuning(23,18000),false)
   assert.equal(validTuning(23,10800,true),true)
+})
+
+test('each component survives mixed-version score conversion independently',async()=>{
+  const {bodyTimes,tuningCode,tintOf,bodyOf,vipRim,vipBody,classicFinish,withoutVip,validTuning}=await import('../src/finishCodes.ts')
+  assert.deepEqual(bodyTimes,[0,2700,4500,0])
+  const stripes=tuningCode(1,5,2),carbon=tuningCode(2,6,3)
+  assert.equal(vipRim(stripes),true)
+  assert.equal(vipBody(carbon),true)
+  assert.equal(bodyOf(withoutVip(stripes)),2)
+  assert.equal(tintOf(withoutVip(carbon)),2)
+  assert.equal(classicFinish(stripes),21)
+  assert.equal(classicFinish(carbon),2)
+  assert.equal(validTuning(carbon,6299,true),false)
+  assert.equal(validTuning(carbon,6300,true),true)
 })

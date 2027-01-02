@@ -1,4 +1,10 @@
 export default {
+  'Ігри':'Games',
+  'Заберіть золото й поверніться на свою базу.':'Grab the gold and drive it home.',
+  'Створити власну гру':'Create your own game',
+  'Перемістіть бази або золото, виграйте за обидві команди й опублікуйте гру.':'Move the bases or gold, win as both teams and publish your game.',
+  'Продовжити чернетку':'Continue draft',
+  'Перемістіть базу або золото на іншу дорогу':'Move a base or the gold to another road',
   'Усі ігри':'All games',
   'Вийти із заїзду':'Leave round',
   'Заїзд перервано':'Run interrupted',

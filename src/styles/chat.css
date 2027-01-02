@@ -467,3 +467,11 @@ body:not(.touchUi) .cityBar{width:max-content;max-width:calc(100vw - 2 * var(--p
 .nickTerms{display:block;color:var(--muted);font-size:.8rem;line-height:1.4}
 #lobby .signIn .terms{margin:12px 0 4px;font-size:13px}
 @media(max-height:430px){#playerTerms{padding:14px 20px}#playerTerms ul{margin:8px 0}#playerTerms li+li{margin-top:3px}#playerTerms p{margin-bottom:8px}#playerTerms button{width:calc(50% - 4px)}#playerTerms .no{margin:0 0 0 8px}}
+
+#chatRestores{display:none}
+#cityChat.writing #chatRestores:not(:empty){display:flex;flex:none;gap:6px;overflow-x:auto;pointer-events:auto;touch-action:pan-x;margin:4px 0}
+#chatRestores button{flex:none;border-radius:9px;background:var(--panel);color:var(--accent);white-space:nowrap}
+.touchUi #chatRestores button{min-height:40px}
+/* In a shallow keyboard viewport use the status row's space to keep the last message reachable. */
+.touchUi #cityChat.writing:has(#quickChat[hidden]):has(#chatRestores:not(:empty)) .cityBar{display:none}
+.touchUi #cityChat.writing:has(#tagList:not([hidden])) #chatRestores{display:none}

@@ -1,4 +1,4 @@
-import {validTuning} from './tuning.ts'
+import {validTuning} from './finishCodes.ts'
 // Shared with the relay. Send only catalogue IDs, never labels or arbitrary text.
 export const playSeconds={guest:300,mint:900,purple:1800,plate:3600,gold:7200,frame:18000,pearl:36000} as const
 export const districts=['baburka','kosmos','shevchyk','sotsmisto','center','pisky','osypenko','pavlo','borodyn','velykyi','zavod','voznesenka'] as const

@@ -324,6 +324,7 @@
 - [Лавки в подземных переходах](underpass-stalls.md)
 - [Вахтенная улица](vakhtenna.md)
 - [VARUS на Центральному бульварі, 7](varus-central.md)
+- [Павільйони на Самсона, 10-А](varus-samsona-row.md)
 - [VARUS на Космосі, Самсона, 10-А](varus-samsona.md)
 - [Контроль растительности и оград](vegetation-fences.md)
 - [Величара, выезд с моста Преображенского](velychara.md)

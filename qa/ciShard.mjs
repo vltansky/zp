@@ -17,7 +17,7 @@ const root=resolve(dirname(fileURLToPath(import.meta.url)),'..')
 // Approximate seconds on 4-core Linux SwiftShader (updated from CI run 53205985562
 // with noRaster:'runner'). Only affects shard balancing, never which checks run.
 export const scriptWeights=new Map([
-  ['retailSurvey',2700],['roam',1350],['people',700],
+  ['retailSurvey',2010],['roam',1350],['people',700],
   ['games',580],['browser',580],['realism',580],['peerArrival',565],['radioRender',500],
   ['peerCrowd',405],['roads',385],['traffic',360],['changeRequestGame',250],
   ['islandCourt',230],['publicDrive',220],['bond',200],['plinthSurvey',200],
