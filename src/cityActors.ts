@@ -18,7 +18,7 @@ import {scanSample,seedOf,undress,wearScan} from './playerScan.ts'
 import {fillSeats} from './driverSeat.ts'
 import type {Surface} from './vehiclePose.ts'
 import {peerContact,peerLamps,peerWheels} from './peerCars.ts'
-import {catchUp,coast,heir,heldUntil,returnRange} from './heldPeers.ts'
+import {catchUp,coast,comeRange,heir,heldUntil,partTime,returnRange} from './heldPeers.ts'
 import {carBlend,predict,sideCorrection,track,type Motion} from './sampleMotion.ts'
 import {peerDrive} from './peerDrive.ts'
 import {closest,enamelOf,fullPeers,guestWalker,poseCar,standInCar,standIns,walkGuest,type StandInCar} from './peerCrowd.ts'
@@ -51,6 +51,8 @@ function guest(body:T.Object3D,clips:T.AnimationClip[]){
 }
 // Other players past 160 m are not drawn.
 const sight=160*160
+// A correction this long is visible as a leap or a dash, m.
+const noticed=5
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t
 type Person=ReturnType<typeof guest>
 // SkeletonUtils shares the garage materials. Only a ghost owns its faded copies.
@@ -93,9 +95,9 @@ type Actor={
   // A remote player's glass at a terrace table and the counts replayed.
   drink?:ReturnType<typeof cafeDrink>,sip?:number,cheer?:number
   // The connection is gone: a picture easing to a stop, under a key of its own.
-  held?:{name:string;text:string;role?:Role;old:boolean;until:number;since:number;speed:number
+  held?:{name:string;text:string;role?:Role;old:boolean;until:number;brief:boolean;since:number;speed:number
     at:ReturnType<typeof coast>;dive:number;lean:number}
-  // Back again, and still some way from where the held picture stood.
+  // Still some way from where the last report or the held picture says.
   catching?:boolean
 }
 export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D[],source:T.Object3D,clips:T.AnimationClip[],
@@ -194,17 +196,26 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
   function hold(self:string,now:number){
     removeLabel(self)
     mine=code(self)
-    for(const [name,a] of [...actors]){
-      if(a.held)continue
-      const {x,y,z}=a.position,m=a.motion
-      a.held={name,text:display(name),role:badges.get(name),old:false,until:Infinity,since:now,speed:Math.hypot(m.vx,m.vz),
-        at:coast({x,y,z,yaw:a.yaw},m,now,a.pose.hull?undefined:wall),dive:a.drive?.dive??0,lean:a.drive?.lean??0}
-      a.drive=a.catching=undefined
-      a.motion={at:now,gap:0,vx:0,vy:0,vz:0,spin:0}
-      rekey(name,'~'+ ++serial,a)
-    }
+    for(const [name,a] of [...actors])if(!a.held)freeze(name,a,now,Infinity)
     for(const name of [...labels.keys()])if(!actors.has(name))removeLabel(name)
     most=actors.size
+  }
+  function freeze(name:string,a:Actor,now:number,until:number){
+    const {x,y,z}=a.position,m=a.motion
+    a.held={name,text:display(name),role:badges.get(name),old:false,until,brief:until!==Infinity,since:now,speed:Math.hypot(m.vx,m.vz),
+      at:coast({x,y,z,yaw:a.yaw},m,now,a.pose.hull?undefined:wall),dive:a.drive?.dive??0,lean:a.drive?.lean??0}
+    a.drive=a.catching=undefined
+    a.motion={at:now,gap:0,vx:0,vy:0,vz:0,spin:0}
+    rekey(name,'~'+ ++serial,a)
+  }
+  // Somebody's connection ended while this one goes on. They are mostly back in
+  // a moment, and the next pose under that name takes the picture over.
+  function part(name:string){
+    const a=actors.get(name)
+    // A boat or a helicopter stays moored as an object of its own.
+    if(!a?.near||a.pose.ride||a.pose.hull)return leave(name)
+    const now=performance.now()
+    freeze(name,a,now,now+partTime)
   }
   // This page is back. `same` room: names still mean the same people. `stay`:
   // so does this player's, and a shared ride goes on.
@@ -233,7 +244,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       // Never keep more bodies than the crowd had before the outage.
       if(actors.size<most)return
       let last:string|undefined,range=-1
-      for(const [key,a] of actors)if(a.held){
+      for(const [key,a] of actors)if(a.held&&!a.held.brief){
         const d=cam.position.distanceToSquared(a.position)
         if(d>range){range=d;last=key}
       }
@@ -252,17 +263,27 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     if(!a.catching){a.position.copy(point);a.yaw=p.yaw}
     return a
   }
+  // Tells that a player nearby turned out far from where they were shown:
+  // `placed` there at once, or on the way there in view.
+  let leapt:((placed:boolean)=>void)|undefined
   function receive(name:string,p:Rider){
     const back=actors.has(name)?undefined:returned(name,p,performance.now())
     let actor=back??actors.get(name)
     if(!back&&actor&&p.seq<=actor.pose.seq)return
     const target=new T.Vector3(p.x,p.y,p.z)
-    const limit=p.hull?400:actor?.catching?returnRange:24
-    if(!back&&actor&&(actor.pose.model!==p.model||actor.pose.hull?.kind!==p.hull?.kind||p.jump||target.distanceTo(actor.position)>limit)){
-      leave(name)
-      actor=undefined
-    }
     const now=performance.now()
+    if(!back&&actor){
+      const {pose,motion,near,catching}=actor,away=target.distanceTo(actor.position)
+      // The sender may have been silent, or their poses stuck on the way here.
+      const silence=Math.max(now-motion.at,pose.sent!==undefined&&p.sent!==undefined?p.sent-pose.sent:0)/1000
+      const limit=p.hull?400:catching?returnRange:comeRange(silence,p.model>=0)
+      const other=pose.model!==p.model||pose.hull?.kind!==p.hull?.kind
+      if(near&&!other&&!p.jump&&away>noticed&&!catching)leapt?.(away>limit)
+      if(other||p.jump||away>limit){
+        leave(name)
+        actor=undefined
+      }else if(away>3&&!p.hull)actor.catching=true
+    }
     // Whoever is back is already placed.
     if(actor&&!back){
       // The relay repeats far players only every two seconds, and aircraft are seen from there.
@@ -373,7 +394,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
         a.drink?.stand()
         continue
       }
-      const p=a.pose,h=a.held,ahead=h?.at(now)??a.drive?.frame(dt,frameAt)??predict(a.motion,p,p.model>=0?frameAt:now,p.model>=0)
+      const p=a.pose,h=a.held,ahead=h?.at(now)??a.drive?.frame(dt,frameAt)??predict(a.motion,p,p.model>=0?frameAt:now,p.model>=0,p.hull?.1:.25)
       const gap=Math.hypot(ahead.x-a.position.x,ahead.z-a.position.z)
       let blend=h||a.drive?1:p.model>=0?carBlend(a.motion,dt,gap):1-Math.exp(-dt*(p.hull&&a.motion.gap>1?2:16))
       if(a.catching){
@@ -557,7 +578,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     const m=actors.get(name)?.motion
     return m&&performance.now()-m.at<1000?Math.hypot(m.vx,m.vz):0
   }
-  return {group,receive,frame,leave,hold,welcome,drop,pace,swimmers,
+  return {group,onLeap(run:(placed:boolean)=>void){leapt=run},receive,frame,leave,part,hold,welcome,drop,pace,swimmers,
     /** While the player is still choosing, nobody sees the work. */
     warmAhead(open:()=>boolean){
       const scan=scanSample(source)

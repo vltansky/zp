@@ -480,7 +480,10 @@ export class City {
     const traffic=split<0?null:decode(raw.slice(split+1))
     if(!event||split>=0&&(event.type!=='pose'||traffic?.type!=='npc'))return this.drop(socket,dropReason.invalid_frame)
     if(event.type==='pose'){
-      if(event.seq<=p.seq||!allow(p.moves,p.stream?23:12))return
+      // An average over 10 s, like the frames above. Counted by the second, the
+      // backlog of a one second stall used up the next one: the newest poses
+      // were thrown away and everybody saw the player stand, then leap.
+      if(event.seq<=p.seq||!allow(p.moves,p.stream?230:120,10000))return
       // Others snap to a place nobody could have reached, and it lends no force to a hit.
       if(!plausible(p,event,now)){
         event.jump=true

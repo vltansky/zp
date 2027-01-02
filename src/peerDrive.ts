@@ -48,6 +48,8 @@ type Report=Place&{go?:Go,lag?:number}
 export type Shown=Place
 // The relay hands poses out every 25 ms, so one waits half of that on average.
 const relayWait=12
+// Fastest correction on top of the car's own speed, m/s.
+const hurry=30
 export function peerDrive(blocked:(x:number,z:number)=>boolean=()=>false){
   let pose:Report|undefined,sampled=0,link=0
   // Rates of change between the two last reports, m/s² and rad/s².
@@ -58,9 +60,11 @@ export function peerDrive(blocked:(x:number,z:number)=>boolean=()=>false){
   const at=(now:number):Shown=>{
     const p=pose!,go=p.go!
     const age=Math.max(-.1,(now-sampled)/1000)
-    // Two missing reports are coasted through; then the car eases to a stop.
-    const tail=Math.min(.2,Math.max(0,age-.15))
-    const lead=Math.max(0,link+Math.min(age,.15)+tail*(1-tail/.4))
+    // Two missing reports are coasted through; then the car eases to a stop
+    // within a second. Most stalls are shorter, and a car that stopped sooner
+    // had to make up everything its driver covered meanwhile (qa/peerJumps.spec.ts).
+    const tail=Math.min(1,Math.max(0,age-.15))
+    const lead=Math.max(0,link+Math.min(age,.15)+tail*(1-tail/2))
     return ahead(p,go,lead,push,twist,drift)
   }
   // Prediction may not drive a car into a wall its driver has turned from.
@@ -102,8 +106,9 @@ export function peerDrive(blocked:(x:number,z:number)=>boolean=()=>false){
       part+=(free(at(now))-part)*(1-Math.exp(-dt/.05))
       if(part>.999)part=1
       const next=clear(now),far=Math.hypot(ox,oz)
-      // After a stall metres may be owed. Pay them back over several frames.
-      const keep=Math.max(Math.exp(-dt/.1),1-(4+2*far)*dt/Math.max(far,.001))
+      // After a stall metres may be owed. Pay them back over several frames,
+      // never faster than a car in a hurry: a quicker one reads as a leap.
+      const keep=Math.max(Math.exp(-dt/.1),1-Math.min(hurry,4+2*far)*dt/Math.max(far,.001))
       ox*=keep;oz*=keep
       oy*=keep;oyaw*=Math.exp(-dt/.08)
       // The body leans and dives as on the driver's screen, see handling.ts.

@@ -15,6 +15,9 @@ export function lagMeter(send:Send){
   let host:string|undefined,last=0,start:number|undefined
   let pongs=0,rtt=0,maxRtt=0,gaps=0,total=0,maxGap=0,late=0,expired=0
   let previous:number|undefined,stallEnd=-Infinity,stalls=0,maxDelay=0
+  // Players nearby who were far from where they were shown, and those of them
+  // who were placed there at once instead of being driven there.
+  let leaps=0,placed=0
   let stalled=0,maxStalled=0,network=0,maxNetwork=0
   // A socket event may run before an overdue timer. Observe both, and count
   // one blocked interval even when several replies were waiting behind it.
@@ -31,15 +34,17 @@ export function lagMeter(send:Send){
   }
   function flush(){
     const clean=pongs-stalled
-    if(pongs||gaps||stalls)send('zp_lag',{pongs,gaps,late,expired,
+    if(pongs||gaps||stalls||leaps)send('zp_lag',{pongs,gaps,late,expired,
       browser_stalls:stalls,stalled_pongs:stalled,network_pongs:clean,
       ...(stalls?{browser_stall_max_ms:Math.round(maxDelay)}:{}),
       ...(stalled?{stalled_rtt_max_ms:Math.round(maxStalled)}:{}),
       ...(clean?{network_rtt_avg_ms:Math.round(network/clean),network_rtt_max_ms:Math.round(maxNetwork)}:{}),
       ...(pongs?{rtt_avg_ms:Math.round(rtt/pongs),rtt_max_ms:Math.round(maxRtt)}:{}),
-      ...(gaps?{gap_avg_ms:Math.round(total/gaps),gap_max_ms:Math.round(maxGap)}:{})})
+      ...(gaps?{gap_avg_ms:Math.round(total/gaps),gap_max_ms:Math.round(maxGap)}:{}),
+      ...(leaps?{peer_leaps:leaps,peer_placed:placed}:{})})
     // A pending ping can span report windows, so its overlap history outlives them.
     stalls=maxDelay=stalled=maxStalled=network=maxNetwork=0
+    leaps=placed=0
     pongs=rtt=maxRtt=gaps=total=maxGap=late=expired=0
     start=undefined
   }
@@ -71,6 +76,7 @@ export function lagMeter(send:Send){
     expire(now:number){
       if(host!==undefined){gap(now);expired++;host=undefined;tick(now)}
     },
+    leap(now:boolean){leaps++;if(now)placed++},
     leave(){host=undefined},
     // The page hides or the connection changes: no gap or stall may span that.
     reset(){host=previous=undefined;stallEnd=-Infinity},

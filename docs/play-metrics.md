@@ -124,7 +124,7 @@ const key = async id => [...new Uint8Array(await crypto.subtle.digest('SHA-256',
 | `zp_first_move` | 8 `stage`, 9 `mode`, 10 `photo_source`, 11 `photo_visitor` | — |
 | `zp_first_drive` | 8 `stage`, 9 `mode` | — |
 | `zp_play` | 8 `referring_domain`, 9 `utm_source`, 10 `utm_medium`, 11 `utm_campaign`, 12 `utm_content`, 13 `utm_term`, 14 `vehicle`, 15 `view`, 16 `city`, 17 `app`, 18 `gpu`, 19 `account`, 20 `preset` | 4 `seconds`, 5 `walk_m`, 6 `drive_m`, 7 `ride_m`, 8 `fps`, 9 `slow_s`, 10 `worst_ms`, 11 `script_ms`, 12 `pixel_step`, 13 `relief`, 14 `near`, 15 `near_full`, 16 `online`, 17 `render_ms`, 18 `draws`, 19 `tris_k`, 20 `stutter_n` |
-| `zp_lag` | — | 4 `pongs`, 5 `gaps`, 6 `late`, 7 `expired`, 8 `browser_stalls`, 9 `stalled_pongs`, 10 `network_pongs`, 11 `browser_stall_max_ms`, 12 `stalled_rtt_max_ms`, 13 `network_rtt_avg_ms`, 14 `network_rtt_max_ms`, 15 `rtt_avg_ms`, 16 `rtt_max_ms`, 17 `gap_avg_ms`, 18 `gap_max_ms` |
+| `zp_lag` | — | 4 `pongs`, 5 `gaps`, 6 `late`, 7 `expired`, 8 `browser_stalls`, 9 `stalled_pongs`, 10 `network_pongs`, 11 `browser_stall_max_ms`, 12 `stalled_rtt_max_ms`, 13 `network_rtt_avg_ms`, 14 `network_rtt_max_ms`, 15 `rtt_avg_ms`, 16 `rtt_max_ms`, 17 `gap_avg_ms`, 18 `gap_max_ms`, 19 `peer_leaps`, 20 `peer_placed` |
 | `zp_use` | 8 `used`, 9 `shown`, 10 `districts` | — |
 | `zp_fault` | 8 `issue`, 9 `detail`, 10 `resource`, 11 `stage`, 12 `graphics`, 13 `place`, 14 `city`, 15 `app`, 16 `gpu`, 17 `shown` | 4 `percent`, 5 `starter`, 6 `retry`, 7 `shader_needed_ms`, 8 `shader_other_ms`, 9 `shader_draw_ms`, 10 `shader_left`, 11 `shader_redraws`, 12 `near`, 13 `near_full`, 14 `online`, 15 `peers_10s`, 16 `programs_10s`, 17 `peer_age_s` |
 | `zp_killed` | 8 `stage`, 9 `graphics` | 4 `seconds`, 5 `sure` |

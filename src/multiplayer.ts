@@ -81,6 +81,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   const actors=cityActors(...args),cars=args[2]??[],me=new Vector3()
   const seats=ui.player.world?wireSeats(cafeSeats(ui.player.world)):[]
   actors.seating(seats)
+  // A hidden page draws nobody, so nothing leaps there.
+  actors.onLeap(placed=>{if(!document.hidden)telemetry?.lag.leap(placed)})
   if(ui.player.world)actors.setRoad((x,z,y)=>ui.player.world.ground(x,z,y,true))
   const carousels=new Carousels()
   ui.spinCarousel=name=>carousels.push(name)
@@ -642,6 +644,8 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(socket)show()
     }else if(event.type==='leave'){
       roster(peers,event,self)
+      // The car this player rides in stays with them.
+      const riding=rides.driver===event.name
       moor(event.name)
       if(offered?.from===event.name)offered=undefined
       carousels.leave(event.name)
@@ -655,7 +659,9 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(crowd.host===event.name)telemetry?.lag.leave()
       crowd.forget(event.name)
       chat.clearLine(event.name)
-      actors.leave(event.name)
+      // Most are back in a moment. Nobody collides with the picture meanwhile.
+      if(riding)actors.leave(event.name)
+      else actors.part(event.name)
       if(socket)show()
     }else if(event.type==='poses'){
       for(const pose of event.list)receive(pose)

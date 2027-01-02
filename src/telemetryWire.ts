@@ -33,7 +33,7 @@ export const events={
   zp_play:{blobs:[...referral,'vehicle','view','city','app','gpu','account','preset'],doubles:['seconds','walk_m','drive_m','ride_m','fps','slow_s','worst_ms',
     'script_ms','pixel_step','relief',...company,'render_ms','draws','tris_k','stutter_n']},
   zp_lag:{doubles:['pongs','gaps','late','expired','browser_stalls','stalled_pongs','network_pongs','browser_stall_max_ms','stalled_rtt_max_ms',
-    'network_rtt_avg_ms','network_rtt_max_ms','rtt_avg_ms','rtt_max_ms','gap_avg_ms','gap_max_ms']},
+    'network_rtt_avg_ms','network_rtt_max_ms','rtt_avg_ms','rtt_max_ms','gap_avg_ms','gap_max_ms','peer_leaps','peer_placed']},
   // `districts`: " voz:0120:0030:0000 " is seconds on foot, driving and riding. SQL reads
   // them by position, so the widths are fixed. zp_play has no free column left.
   zp_use:{blobs:['used','shown','districts']},
