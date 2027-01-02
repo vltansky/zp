@@ -14,6 +14,7 @@ const source=`
   import {menuReady} from './src/menu.ts'
   import {createDesk} from './src/games/index.ts'
   import {dailyCard} from './src/daily/card.ts'
+  import {eveningCard} from './src/daily/eveningCard.ts'
   import {kyivDay} from './src/daily/calendar.ts'
   import {errandGame} from './src/daily/errandRun.ts'
   import {taskOf} from './src/daily/tasks.ts'
@@ -25,14 +26,17 @@ const source=`
   controls.mode()
   const root=document.getElementById('ui')
   window.toasts=[]
-  window.desk=createDesk({root,touch:controls.touch,hold(){},restoreWeather(){},finds(){},toast:t=>toasts.push(t),player,world})
+  window.desk=createDesk({root,touch:controls.touch,hold(){},restoreWeather(){},finds(){},modes:()=>[{title:'5 на 5',note:'Покликати всіх на матч　›',use(){}}],toast:t=>toasts.push(t),player,world})
   window.start=()=>dailyCard(controls.touch,()=>!controls.paused,()=>desk.daily.open('road'))
   window.finish=()=>{const errand=taskOf(kyivDay()),game=errandGame(errand);desk.daily.finished({id:'daily-'+errand.id,kind:'daily',level:0,title:errand.title,errand},desk.daily.complete(kyivDay()))}
+  window.joins=0
+  window.pitch={joined:false,playing:false,offer:()=>({use(){joins++;pitch.joined=true}})}
+  window.startEvening=()=>eveningCard(controls.touch,()=>pitch)
   window.today=()=>taskOf(kyivDay()).title
 `
 const day=n=>'day-2027-01-'+String(n).padStart(2,'0')
 await withBrowser(browser=>Promise.all([false,true].map(async phone=>{
-  const {page,errors}=await mount(browser,source,{html,query:'qa'+(phone?'&touch=1':''),
+  const {page,errors}=await mount(browser,source,{html,timezoneId:'Europe/Kyiv',query:'qa'+(phone?'&touch=1':''),
     viewport:phone?{width:360,height:780}:{width:1280,height:800},...(phone?{isMobile:true,hasTouch:true}:{})})
   const name=phone?'phone':'desktop'
   const picture=async what=>{if(dir)await shot(page,dir,name+'-'+what)}
@@ -76,6 +80,36 @@ await withBrowser(browser=>Promise.all([false,true].map(async phone=>{
   await page.evaluate(ids=>{localStorage.setItem('zp-games',JSON.stringify({v:1,best:Object.fromEntries(ids.map(id=>[id,{stars:0,pay:100,plays:1}]))}));dispatchEvent(new Event('zp-progress-restored'));desk.daily.open()},[1,2,3,4].map(day).concat('day-2026-12-31','day-2026-12-30'))
   assert.match(await desk.innerText(),/Днів поспіль: 7[\s\S]*Коралова фарба ваша/)
   await fits('#gameDesk','5-prize')
+  // Ten minutes before the evening match the city calls, and whoever says yes is signed up at the start.
+  await page.evaluate(()=>{document.querySelector('#gameDesk').close();controls.paused=false})
+  await page.clock.setSystemTime(new Date('2027-01-06T17:49:55Z'))
+  await page.evaluate(()=>startEvening())
+  const call=page.locator('#eveningCard')
+  await page.clock.runFor(2000)
+  assert.equal(await call.isVisible(),false)
+  await page.clock.runFor(5000)
+  assert.match(await call.innerText(),/Великий матч о 20:00 · 9:5/)
+  if(!phone)assert.equal(await call.locator('button:not(:has(kbd)):visible').count(),0)
+  await fits('#eveningCard','6-evening')
+  if(phone)await call.locator('.go').click();else await page.keyboard.press('b')
+  assert.match(await call.innerText(),/Ви йдете на матч/)
+  await fits('#eveningCard','7-going')
+  await page.evaluate(()=>desk.open())
+  assert.match(await page.locator('#gameDesk .eve').innerText(),/Ви йдете/)
+  await fits('#gameDesk','8-list-evening')
+  await page.evaluate(()=>{document.querySelector('#gameDesk').close();controls.paused=false})
+  await page.clock.runFor(60000)
+  assert.equal(await call.isVisible(),false,'the card lets the player drive')
+  assert.equal(await page.evaluate(()=>joins),0)
+  await page.clock.runFor(430000)
+  assert.equal(await call.isVisible(),true,'the last minutes are counted on the screen')
+  await page.clock.runFor(90000)
+  assert.equal(await page.evaluate(()=>joins),1)
+  assert.equal(await call.isVisible(),false)
+  // The evening pays, and a win after a lost match adds the difference.
+  await page.clock.setSystemTime(new Date('2027-01-06T18:10:00Z'))
+  const paid=await page.evaluate(()=>[[true,false,true],[true,true,true],[true,true,false]].map(met=>{const r={met,rows:[]};desk.daily.settle('five-online',r);return r.rows[0]?.[1]}))
+  assert.deepEqual(paid,['+₴150','+₴150',undefined])
   assert.deepEqual(errors,[])
   console.log(name,'ok')
 })))

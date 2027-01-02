@@ -55,6 +55,12 @@ export default {
   'Золотиста':'Gold',
   'Перлинна':'Pearl',
   'Коралова':'Coral',
+  // The evening match on the start page, src/daily/evening.ts
+  'Великий матч 5 на 5 о ':'Big five-a-side match at ',
+  'уже триває':'on now',
+  'через ':'in ',
+  ' год':' hr',
+  ' хв':' min',
   'Завдання дня 7 днів поспіль':'Daily task 7 days in a row',
 
   // playerProfile.ts

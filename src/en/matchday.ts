@@ -17,7 +17,6 @@ export default {
   'Луїс Адріану':'Luiz Adriano',
   'Резван Рац':'Răzvan Raț',
   'матч за ':'match in ',
-  ' хв':' min',
   'матч триває':'match live',
   'Славутич-Арена є й на мапі — торкніться мінімапи':'Slavutych Arena is also on the map — tap the minimap',
   'Славутич-Арена є й на мапі місць: Shift+M':'Slavutych Arena is also on the places map: Shift+M',

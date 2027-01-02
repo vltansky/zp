@@ -35,7 +35,7 @@ function create(stage:Stage,lobby:Lobby<Mirror>,pastimes:Pastimes):Run{
       ...result&&{vote:good=>{lobby.tell('vote',good?'good':'bad')}}}),
     frame(raw,input){
       const dt=Math.min(.1,raw),now=performance.now(),m=lobby.mirror
-      if(seat.frame(dt,now))return {met:[seat.ours>=seat.theirs,false,false],rows:tallyRows(tally())}
+      if(seat.frame(dt,now))return {met:[seat.ours>=seat.theirs,seat.ours>seat.theirs,!seat.taken],rows:tallyRows(tally())}
       if(!m)return
       const owner=m.last?.o??-1
       const c=controls.read(dt,input.x,input.y,input.keys,team,owner===mine?'me':owner>=0&&(owner<side?0:1)===team?'mate':'other')

@@ -2,11 +2,11 @@ import {hostedAccounts,saveScope} from '../playerSave.ts'
 import {openPlayerAccount} from '../accountEntry.ts'
 import type {Progress} from '../games/progress.ts'
 import {esc,money} from '../games/text.ts'
-import type {Game} from '../games/types.ts'
+import type {Game,Result} from '../games/types.ts'
 import {locale,tr} from '../i18n.ts'
-import {matchWindow} from '../matchday/schedule.ts'
 import {telemetry} from '../telemetry.ts'
 import {daysOf,idOf,kyivDay,payOf,prizeDay,streak} from './calendar.ts'
+import {coming,eveningLine,eveOf,evePay,evening,sayComing,startTime} from './evening.ts'
 import {errandGame} from './errandRun.ts'
 import {borrowed,taskOf,type Errand} from './tasks.ts'
 
@@ -28,6 +28,8 @@ interface Host{
 export const dailyStyle=`
 #gameDesk .daily{flex-wrap:nowrap;align-items:center;background:linear-gradient(110deg,#ffd166,#ff9f68);padding-left:18px;text-align:left}
 #gameDesk .daily::before{content:none}
+#gameDesk .eve{background:linear-gradient(110deg,#7eead8,#8fb8ff)}
+#gameDesk .eve small{color:#12323a}
 #gameDesk .daily b{display:block;font-style:normal}
 #gameDesk .daily small{display:block;color:#3b2a16;font-weight:600}
 #gameDesk .daily>span{white-space:nowrap}
@@ -45,11 +47,6 @@ export const dailyStyle=`
 #gameDesk .tomorrow b{font-weight:650}
 @media(max-width:460px){#gameDesk :is(.streak,.tomorrow){margin-inline:16px}}
 `
-/** The next kickoff at Slavutych Arena by the player's own clock. */
-function nextKickoff(now=Date.now()){
-  const w=matchWindow(now,false)
-  return new Date(w.state==='live'?w.kickoffAt+36e5:w.kickoffAt).toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit'})
-}
 
 // The task of the day in the window of the tasks: the line on top of the list, the
 // card, the streak, and the last page that tells what comes tomorrow.
@@ -66,7 +63,7 @@ export function dailyDesk(host:Host){
     const day=kyivDay(),{done,count}=now(),next=taskOf(day+1)
     return '<section class="tomorrow"><div><small>'+tr('Завтра')+' · '+money(payOf(count+1))+'</small><b>'+esc(next.title)+'</b><small>'+esc(next.place)+'</small></div>'+
       (done?'':'<div><small>'+tr('Ще сьогодні')+' · '+money(payOf(count+1))+'</small><b>'+esc(taskOf(day).title)+'</b></div>')+
-      '<div><small>'+tr('Наступний матч на Славутич-Арені')+'</small><b>'+nextKickoff()+'</b></div></section>'
+      (e=>'<div><small>'+(e.today?tr('Сьогодні ввечері'):tr('Завтра ввечері'))+' · '+money(evePay.won)+'</small><b>'+tr('Великий матч 5 на 5 о ')+startTime(e.start)+'</b></div>')(evening())+'</section>'
   }
   // A guest's streak lives in this browser only. The second day is the first one worth keeping.
   const unsaved=()=>hostedAccounts&&!saveScope&&now().count>=2
@@ -114,6 +111,26 @@ export function dailyDesk(host:Host){
     /** The page after an errand. */
     finished(job:DailyJob,added:number){
       farewell(tr('Готово!'),job.title,'<div class="talk"><span class="who">'+esc(job.errand.who)+'</span><p>'+tr('Дякую, виручили!')+' +₴'+added+'</p></div>')
+    },
+    /** The evening match in the list of things to do. */
+    evening(){
+      const {day}=evening()
+      return '<button type="button" class="cup daily eve" aria-pressed="'+coming(day)+'"><span><small>'+tr('Славутич-Арена · щовечора')+'</small><b>'+eveningLine()+'</b></span><span>'+(coming(day)?'✓ '+tr('Ви йдете'):tr('Прийду'))+'</span></button>'
+    },
+    toggleEvening(){
+      const {day}=evening(),yes=!coming(day)
+      sayComing(yes?day:undefined)
+      telemetry?.used('evening',yes?'going-menu':'not-going')
+      host.list()
+    },
+    /** The evening pays once, and a win after a lost match adds the difference. */
+    settle(id:string,result:Result){
+      const e=evening()
+      if(id!=='five-online'||!result.met[2]||!e.live)return
+      const won=result.met[1],{added}=host.progress.bank(eveOf(e.day),won?evePay.won:evePay.played)
+      telemetry?.used('evening',won?'paid-won':'paid-played')
+      result.rows.push([tr('Вечірній матч'),added?'+₴'+added:tr('Уже отримано')])
+      if(added)host.paid(added)
     },
     strip,tomorrow
   }

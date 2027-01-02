@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {cardDue,parseShown} from '../src/daily/card.ts'
 import {dayMoney,daysOf,idOf,kyivDay,payOf,prizeDay,streak} from '../src/daily/calendar.ts'
+import {eveOf,evening,evePay,startOn,wait} from '../src/daily/evening.ts'
 import {Round} from '../src/daily/errandRun.ts'
 import {borrowed,taskOf,tasks,type Errand} from '../src/daily/tasks.ts'
 import {missions} from '../src/games/missions.ts'
@@ -112,4 +113,27 @@ test('the real car does every errand in a few minutes',()=>{
     console.log(e.id,event,round.elapsed.toFixed(0)+' s')
     assert.equal(event,'done',e.id+' stuck at '+p.x.toFixed(0)+','+p.z.toFixed(0))
   }
+})
+
+test('the evening match starts at 20:00 in Kyiv all year, and its evening ends after an hour',()=>{
+  const time=(t:string)=>Date.parse(t)
+  assert.equal(startOn(at('2027-01-02T12:00Z')),time('2027-01-02T18:00Z'))
+  assert.equal(startOn(at('2027-07-02T12:00Z')),time('2027-07-02T17:00Z'))
+  // The nights when the clock changes.
+  assert.equal(startOn(at('2027-03-28T12:00Z')),time('2027-03-28T17:00Z'))
+  assert.equal(startOn(at('2027-10-31T12:00Z')),time('2027-10-31T18:00Z'))
+  assert.deepEqual(evening(time('2027-01-02T17:50Z')),{day:at('2027-01-02T12:00Z'),start:time('2027-01-02T18:00Z'),left:600_000,live:false,today:true})
+  assert.ok(evening(time('2027-01-02T19:00Z')).live)
+  const later=evening(time('2027-01-02T19:06Z'))
+  assert.ok(!later.live&&!later.today);assert.equal(later.start,time('2027-01-03T18:00Z'))
+  assert.equal(wait(600_000),'через 10 хв');assert.equal(wait(7_500_000),'через 2 год 5 хв');assert.equal(wait(3_600_000),'через 1 год')
+})
+
+test('the evening pays once, and a win after a lost match adds the difference',()=>{
+  const progress=new Progress(missions),id=eveOf(10)
+  assert.equal(progress.bank(id,evePay.played).added,150)
+  assert.equal(progress.bank(id,evePay.won).added,150)
+  assert.equal(progress.bank(id,evePay.played).added,0)
+  assert.deepEqual(daysOf(progress.results),[],'an evening is no day of the streak')
+  assert.equal(dayMoney(progress.results),300)
 })

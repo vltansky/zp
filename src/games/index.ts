@@ -95,7 +95,7 @@ export function createDesk(stage:Stage,create?:(route?:string)=>void){
     const next=who?shown.find(m=>!book.stars(m.id)&&book.unlocked(m.id)):book.next
     page({eyebrow:story.season,title:who??story.title,lead:who?undefined:book.complete?story.done:story.lead,back:circuit?()=>list():()=>dlg.close(),focus:!who&&!circuit?'.daily':next?'.next':'li button',
       foot:circuit?[[tr('До завдань'),()=>list()]]:who?[[tr('Усі завдання'),()=>list()]]:[[tr('Цікаві місця'),()=>{dlg.close();stage.finds()}]],
-      body:(!who&&!circuit?daily.entry():'')+(places?'<button class="lapStart firstPlaces">'+icon('homeScreen')+'<span><b>'+places.title+'</b><small>'+places.note+'</small></span>›</button>':'')+(create&&!who&&!circuit?'<div class="cup workshop"><b>'+tr('Ігри спільноти')+'</b><button class="workshopOpen">'+tr('Грати')+'</button><button class="workshopMake">+ '+tr('Створити гру')+'</button></div>':'')+
+      body:(!who&&!circuit?daily.entry()+(matches.length?daily.evening():''):'')+(places?'<button class="lapStart firstPlaces">'+icon('homeScreen')+'<span><b>'+places.title+'</b><small>'+places.note+'</small></span>›</button>':'')+(create&&!who&&!circuit?'<div class="cup workshop"><b>'+tr('Ігри спільноти')+'</b><button class="workshopOpen">'+tr('Грати')+'</button><button class="workshopMake">+ '+tr('Створити гру')+'</button></div>':'')+
         (!who?'<button class="lapStart">'+outline(1)+'<span><b>'+tr('Коло на час')+'</b><small>'+tr('Квартал Миру · 790 м · особистий рекорд')+'</small></span>'+(stage.touch?'›':'<kbd>Shift + J</kbd>')+'</button>':'')+
         (!who&&!circuit?'<button class="lapStart meetStart">'+rings+'<span><b>'+tr('Ніч на Райдузі')+'</b><small>'+tr('Каскад «Райдуга» · дрифт')+'</small></span>›</button>':'')+
         (!who&&!circuit?cabList+matches.map(m=>'<button class="cup matchStart"><b>'+m.title+'</b><span>'+m.note+'</span></button>').join('')+(city?'<button class="cup rallyStart"><b>'+city.title+'</b><span>'+city.note+'</span></button>':'')+'<button class="cup circuit"><b>'+tr('Кубок Запоріжжя')+'</b><span>'+tr('Перегони ·')+' '+racing.total+' / 9 ★　›</span></button>':'')+
@@ -113,6 +113,8 @@ export function createDesk(stage:Stage,create?:(route?:string)=>void){
         }).join('')+'</ol>'})
     const today=dlg.querySelector<HTMLButtonElement>('.daily')
     if(today)today.onclick=()=>daily.open()
+    const eve=dlg.querySelector<HTMLButtonElement>('.eve')
+    if(eve)eve.onclick=()=>daily.toggleEvening()
     const find=dlg.querySelector<HTMLButtonElement>('.firstPlaces')
     if(find)find.onclick=()=>{dlg.close();places!.use()}
     const workshop=dlg.querySelector<HTMLButtonElement>('.workshopOpen')
@@ -400,6 +402,7 @@ export function createDesk(stage:Stage,create?:(route?:string)=>void){
       if(result&&(play.restart||play.again)){
         const n=starsOf(result)
         report(mission.id,n?'done':'failed',n)
+        daily.settle(run.mission.id,result)
         trialPage(result)
         return
       }

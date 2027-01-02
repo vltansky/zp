@@ -1,3 +1,4 @@
+import type {Pitch} from '../daily/eveningCard.ts'
 import {spotlight} from './spotlight.ts'
 import {gameMap} from './creator/routes.ts'
 import {workshop} from './creator/web.ts'
@@ -36,7 +37,7 @@ interface Panel{
   touch:boolean
   operator?:Operator
   rally?:{readonly live:boolean;readonly taking:boolean;readonly checkpoints:ReturnType<NonNullable<Stage['rally']>>}
-  modes?:{readonly titles:readonly string[];readonly offers:ReturnType<NonNullable<Stage['modes']>>}
+  modes?:{of(id:'football'):Pitch|undefined;readonly titles:readonly string[];readonly offers:ReturnType<NonNullable<Stage['modes']>>}
   openGames?:()=>void
   talk?:{readonly offer:string|undefined;use():void}
   toast(text:string):void
@@ -219,8 +220,10 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
   ui.openGames=()=>void open()
   // Checks that drive the game with ?qa must not meet a card they did not ask for.
   const asked=new URLSearchParams(location.search)
-  if(!town&&(!asked.has('qa')||asked.has('daily')))void import('../daily/card.ts').then(({dailyCard})=>dailyCard(ui.touch,()=>!loading&&!ui.paused&&!desk?.running&&!editor?.running&&!editor?.editing&&!ui.player.trip&&!ui.player.ride,()=>void open(undefined,'daily','road')))
-    .catch(()=>{})// The task list still has it.
+  if(!town&&(!asked.has('qa')||asked.has('daily')))void Promise.all([import('../daily/card.ts'),import('../daily/eveningCard.ts')]).then(([{dailyCard},{eveningCard}])=>{
+    eveningCard(ui.touch,()=>ui.modes?.of('football'))
+    dailyCard(ui.touch,()=>!loading&&!ui.paused&&!desk?.running&&!editor?.running&&!editor?.editing&&!ui.player.trip&&!ui.player.ride,()=>void open(undefined,'daily','road'))
+  }).catch(()=>{})// The task list still has it.
   addEventListener('keydown',e=>{
     if((e.code!=='KeyJ'&&!(e.code==='Backspace'&&desk?.trial))||e.ctrlKey||e.metaKey||e.altKey||ui.paused||document.querySelector('dialog[open]'))return
     const target=e.target as HTMLElement|null

@@ -19,6 +19,8 @@
 #lobby .servers small{color:#ffffffb3;font:500 14px/1 system-ui;font-variant-numeric:tabular-nums}
 #lobby .servers button:disabled{color:#ffffff73;cursor:default}
 [data-lobby=garage] #lobby header{justify-content:flex-end}
+#lobby .evening{flex-basis:100%;text-shadow:0 1px 4px #000c;font-size:15px;font-weight:600;color:var(--accent);white-space:nowrap}
+#lobby .evening[hidden]{display:none}
 #lobby .friend{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:#10131899;color:#fff;font:600 14px/1 system-ui;text-shadow:none;white-space:nowrap}
 #lobby .friend:hover{background:#101318d9}
 #lobby .friend svg{width:18px;height:18px;color:var(--accent)}
@@ -133,6 +135,8 @@ body>#loading #lobby .poweredBy{z-index:0;top:100%;right:0;bottom:auto;left:auto
 #lobby .title{flex-direction:column;gap:2px;min-width:0}
 #lobby .tools{flex:none}
 #lobby .languages [aria-pressed=true]{display:none}
+/* Right of the buttons: the column under the title is full. */
+#lobby .evening{position:absolute;right:24px;top:106px;width:132px;font-size:13px;line-height:17px;text-align:right;white-space:normal}
 #lobby .online{flex-wrap:wrap;font-size:14px;line-height:18px}
 #lobby .server{margin:4px 0 0;padding:0 12px}
 #lobby .online>span{flex-basis:100%}
@@ -259,3 +263,5 @@ body>#loading #lobby .poweredBy{left:var(--edge);right:auto;padding:10px 12px 20
 #lobby .vip{grid-row:2;grid-column:1/-1;padding:0 6px}
 #lobby .account{display:block;min-width:0;padding:0 6px}
 }
+/* On a low phone the link would lie on the name of the place. The pause menu has it too. */
+@media(max-width:600px) and (max-height:700px){#lobby .lobbyUpdates{display:none}}

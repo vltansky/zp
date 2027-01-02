@@ -5,7 +5,7 @@ import type {Record1} from '../games/progress.ts'
 // wallet pays for them, two devices merge, and a guest brings a streak to an account.
 type Best=Record1['best']
 const calendar=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'})
-const dayMs=864e5
+export const dayMs=864e5
 /** Days since 1970 by the calendar of Kyiv. */
 export const kyivDay=(now=Date.now())=>Date.parse(calendar.format(now)+'T00:00Z')/dayMs
 const prefix='day-'
@@ -15,8 +15,8 @@ export const daysOf=(best:Best)=>Object.keys(best).flatMap(id=>{
   const day=id.startsWith(prefix)?Date.parse(id.slice(prefix.length)+'T00:00Z')/dayMs:NaN
   return Number.isInteger(day)?[day]:[]
 }).sort((a,b)=>a-b)
-/** Hryvnias kept under the done days. */
-export const dayMoney=(best:Best)=>daysOf(best).reduce((sum,day)=>sum+best[idOf(day)].pay,0)
+/** Hryvnias kept under the done days and the evening matches, evening.ts. */
+export const dayMoney=(best:Best)=>Object.entries(best).reduce((sum,[id,b])=>/^(day|eve)-/.test(id)?sum+b.pay:sum,0)
 
 /** The day of the streak that gives the paint. */
 export const prizeDay=7

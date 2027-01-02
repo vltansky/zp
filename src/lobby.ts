@@ -19,6 +19,7 @@ import {commitName,savedNick} from './playerProfile.ts'
 import {nickTerms,signInTerms} from './playerTerms.ts'
 import {activeSeconds} from './playRewards.ts'
 import {saveColours} from './carLook.ts'
+import {eveningNote} from './daily/eveningNote.ts'
 import {earnedPaint,paintOpen} from './paintLock.ts'
 import {colours,coloursKey,factory,readColours} from './palette.ts'
 import {accountsEnabled,chosenCarKey,hostedAccounts,playerStore,saveScope} from './playerSave.ts'
@@ -354,6 +355,7 @@ export function openLobby(tips:()=>void):Lobby{
     updates.target='_blank'
     updates.rel='noopener'
     updates.innerHTML=icon('send')+tr('Новини в Telegram')
+    eveningNote(element(title,'span','evening'))
     const tools=element(head,'div','tools')
     account(tools)
     offerDesktop(tools,'lobby')

@@ -13,7 +13,6 @@ export default {
   'Вибрана точка':'Selected point',
   'Я тут':'I am here',
   'Немає зв’язку з містом':'No connection to the city',
-  'через ':'in ',
   'вже почалося':'started',
   'учасник':'going',
   'учасники':'going',
