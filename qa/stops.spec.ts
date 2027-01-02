@@ -37,7 +37,7 @@ test('surveyed shelters keep the recorded lighting, notice cases and asphalt',()
 
 test('street props respect the full stop pad, including registry wings and tile edges',()=>{
   const sites=[...world.cells.values()].flatMap(c=>c.details).filter(r=>r.kind==='bus_stop'||r.kind==='shelter')
-  assert.equal(sites.length,530)
+  assert.equal(sites.length,532)
   assert.equal(lampSite(world,1581.74084,662.35507),false,'pole through ts/1080')
   const registry=sites.filter(d=>d.kind==='shelter')
   assert.equal(registry.length,30)
@@ -80,7 +80,7 @@ test('a stop marker and the front corner of a shelter never pinch the same walki
       }
     }
   }
-  assert.equal(signs,499)
+  assert.equal(signs,501)
   assert.deepEqual(conflicts,[])
 })
 
@@ -121,8 +121,8 @@ test('recover Shevchenka at the kerb without moving the source or putting posts 
 })
 
 test('every surveyed stop has one platform on its reviewed verge',()=>{
-  const surveyed=[...nodes,...world.city.items.filter(i=>i.type==='bus_stop'&&i.node===-30758731)]
-  assert.equal(surveyed.length,500)
+  const surveyed=[...nodes,...world.city.items.filter(i=>i.type==='bus_stop'&&[-30758731,-34001,-34004].includes(i.node!))]
+  assert.equal(surveyed.length,502)
   const mapped=new Set(stops.map(s=>s.id))
   const unresolved=surveyed.filter(n=>!mapped.has('stop/'+n.node)).map(n=>n.node!).sort((a,b)=>a-b)
   assert.deepEqual(unresolved,[])
@@ -212,9 +212,9 @@ test('Metalurhiv concrete blocks stay on the opposite pavement with walkable gap
 test('stop signs use only direct bus memberships and never borrow a nearby route or a missing name',()=>{
   const signs=stops.map(stopSign)
   const sign=(id:number)=>stopSign(stops.find(s=>s.id==='stop/'+id)!)
-  assert.equal(signs.filter(s=>s.name).length,461)
+  assert.equal(signs.filter(s=>s.name).length,463)
   assert.deepEqual(sign(-30758731),{name:'ТЦ «Ашан»',trolley:false,electric:[],buses:[]})
-  assert.equal(signs.filter(s=>s.buses.length).length,47)
+  assert.equal(signs.filter(s=>s.buses.length).length,52)
   assert.deepEqual(sign(4471677093).buses,['38'])
   assert.deepEqual(sign(13201059047).buses,['38'])
   assert.ok(signs.every(s=>s.buses.every(ref=>!['17','18','29'].includes(ref))))
