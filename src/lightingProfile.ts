@@ -61,7 +61,7 @@ export function lightingProfile(hour:number,weather:string){
   const groundColor=new Color(0x98989c).lerp(new Color(0xc4b092),day)
   // Without sun the street returns grey light, not the warm summer bounce.
   groundColor.lerp(new Color(wet?0xa3a29f:cloud?0xb6b2aa:0xe8c996),day)
-  const fogColor=new Color(0x18253a).lerp(new Color(storm?0x66737f:wet?0xbec2c3:cloud?0xbec5ca:0xe8d9bf),day)
+  const fogColor=new Color(0x28293a).lerp(new Color(storm?0x66737f:wet?0xbec2c3:cloud?0xbec5ca:0xe8d9bf),day)
   fogColor.lerp(new Color(storm?0x3a4556:cloud?0x617087:0x76749e),twilight*.85)
   // Fade the warm horizon before blue twilight takes over. Keep the
   // calibrated noon and overcast palette, including the cool sky in shade.

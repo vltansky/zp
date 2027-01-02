@@ -52,6 +52,11 @@ export function fillAtmosphereLut(data:Uint8Array,hour:number,weather:string){
   const zenG=skyColor.g*zenithScale
   const zenB=skyColor.b*zenithScale
 
+  // Street lamps and mills light the haze over the city from below: a warm
+  // grey band over the roofs that thins out into the blue of the zenith. It
+  // is part of the table, so no pixel pays for it. Low cloud returns more.
+  const town=(1-day)*(1-.8*twilight)*(clear?.7:.9)
+
   const invScale=1/ATMOSPHERE_LUT_MAX
   const wMax=ATMOSPHERE_LUT_WIDTH-1
   const hMax=ATMOSPHERE_LUT_HEIGHT-1
@@ -66,6 +71,7 @@ export function fillAtmosphereLut(data:Uint8Array,hour:number,weather:string){
     const skyMix=smooth(.12,.85,elev)*.55
     const baseBand=Math.exp(-elev*(7.5+5*open))*(.62-.16*open)+Math.exp(-elev*2.2)*(.1-.07*open)
     const glowExp=Math.exp(-elev*3)
+    const townBand=town*Math.exp(-elev*5)
 
     for(let x=0;x<ATMOSPHERE_LUT_WIDTH;x++){
       const u=x/wMax
@@ -132,8 +138,12 @@ export function fillAtmosphereLut(data:Uint8Array,hour:number,weather:string){
         b+=cloudGlow
       }
 
+      r+=(.078-r)*townBand
+      g+=(.061-g)*townBand
+      b+=(.054-b)*townBand
+
       const glowBand=(glow*.25+twilight*clear*.14)*(.55+.45*toward)*glowExp
-      const alpha=Math.min(.92,Math.max(deck,baseBand+glowBand))
+      const alpha=Math.min(.92,Math.max(deck,baseBand+glowBand+.28*townBand))
 
       const offset=(y*ATMOSPHERE_LUT_WIDTH+x)*4
       data[offset]=toByte(r*invScale)

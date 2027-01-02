@@ -10,6 +10,7 @@ import {checkChange,checkUnfinished,isPhoto} from '../relay/playerChangeRules.js
 //   node tools/sendChange.mjs --code <code> --status
 //   --base <commit>   where the code came from a ZIP and git knows only a local commit (docs/contribute-with-ai.md)
 //   node tools/sendChange.mjs --code <code> --step researched --note "Found two photos"   tells us how it goes
+// The same command with the same code sends a correction. It replaces the change until it is in the game.
 // With "stuck" and "feedback" the unfinished code goes too, unless the change was sent. It appears in the public issue of the player's note.
 const {values}=parseArgs({options:{code:{type:'string'},title:{type:'string'},about:{type:'string'},status:{type:'boolean'},step:{type:'string'},note:{type:'string'},base:{type:'string'},to:{type:'string'}}})
 const inbox=values.to??'https://zp-player-changes.vl-tansky.workers.dev',url=inbox+(values.step?'/progress':'/change')
@@ -62,7 +63,7 @@ if(!values.status){
   const files=[...new Set([...changed,...added])].filter(path=>path&&path!==values.about)
     .map(path=>({path,content:existsSync(path)?readFileSync(path,isPhoto(path)?'base64':'utf8'):''}))
   const {change,error}=checkChange({title:values.title,about:readFileSync(values.about,'utf8'),base:values.base??base,files})
-  if(error)stop('Not sent. '+error)
+  if(error)stop('Not sent. '+error+(/cannot be changed this way|only the maintainers/.test(error)?' If the change cannot work without it, hand your code over with --step stuck --note "what works and what is left": the maintainers finish it, and the player gets the credit.':''))
   console.log('Sending:\n'+change.files.map(f=>'  '+f.path).join('\n'))
   body=JSON.stringify(change)
 }
