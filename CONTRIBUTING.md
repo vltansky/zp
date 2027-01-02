@@ -31,7 +31,7 @@ Misto UA — відкрита гра про Запоріжжя, і робити 
 | Зробити зміну без GitHub і програм | [Зробити зміну з ChatGPT](docs/contribute-with-ai.md) |
 | Писати код самому | Ті самі [кроки](#for-the-agent), що й для агента |
 | Повідомити про вразливість | Лише через [форму на сторінці безпеки](https://www.vltansky.com/zp/security/#report), не в issue |
-| Запитати чи познайомитися | [Спільнота в Telegram](https://t.me/misto_ua_official) |
+| Запитати чи познайомитися | [Спільнота в Telegram](https://t.me/mistoua_play) |
 
 ## Як зайняти issue
 

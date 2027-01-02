@@ -58,7 +58,7 @@ await withBrowser(async browser=>{
     assert.equal(await page.locator('#controlsGuideHelp a').getAttribute('href'),'https://t.me/misto_ua_updates')
     const urls=await page.evaluate(()=>links.map(l=>l.href))
     assert.ok(urls.includes('https://t.me/misto_ua_updates'))
-    assert.ok(urls.includes('https://t.me/misto_ua_official'))
+    assert.ok(urls.includes('https://t.me/mistoua_play'))
     await page.evaluate(()=>document.getElementById('settings').close())
     await page.clock.runFor(500)
     if(touch)await card.locator('button').tap()

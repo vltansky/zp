@@ -72,7 +72,7 @@ Published at `/zp/terms/`, built from this file by `accountPage.mjs`. Not legal 
 - Гру робить `[ім'я розробника]`.
 - Пошта: `[електронна пошта]`.
 - Приватне звернення до автора: https://www.vltansky.com/zp/security/.
-- Спільнота в Telegram: https://t.me/misto_ua_official.
+- Спільнота в Telegram: https://t.me/mistoua_play.
 
 ---
 
@@ -145,7 +145,7 @@ The game will tell you about important changes and ask you to accept them again.
 - The game is made by `[developer name]`.
 - Email: `[email]`.
 - Private message to the author: https://www.vltansky.com/zp/security/.
-- Telegram community: https://t.me/misto_ua_official.
+- Telegram community: https://t.me/mistoua_play.
 
 ---
 
