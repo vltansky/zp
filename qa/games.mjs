@@ -61,7 +61,7 @@ function install(){
     if(document.querySelector('#gameKeys')){hold('up',false,902);hold('down',false,903)}
     for(const k in debt)delete debt[k]
   }
-  let now=performance.now(),mind,mine,loaded=[1e9,0]
+  let now=performance.now(),mind,mine,parked,loaded=[1e9,0]
   const stream=()=>{
     if(Math.hypot(p.x-loaded[0],p.z-loaded[1])<45)return
     loaded=[p.x,p.z];sim.district.update(p.x,p.z,p.yaw,sim.sky.quality);sim.district.load(Infinity)
@@ -84,6 +84,9 @@ function install(){
         }
       }
     }
+    // Slow frames between two calls let the car roll away with nobody steering,
+    // and a parking plan cannot recover from that. Resume where the last call ended.
+    if(parked?.g===g&&p.drive)Object.assign(p,parked.pose)
     let t=0,leg=-1
     for(;t<seconds&&desk.running&&!ui.paused;t+=dt){
       if(kind==='delivery'||kind==='valet')stream()
@@ -106,11 +109,14 @@ function install(){
           press('f','KeyW','KeyS',f);press('s','KeyD','KeyA',s)
         }
       }
-      now+=dt*1000
+      // Key events carry real time, and the game keeps an event stamped later than the
+      // frame for the next one. Behind real time the car would never see a key.
+      now=Math.max(now+dt*1000,performance.now())
       ui.frame(dt,now,[],[]);sim.games.frame(dt)
       if(when?.(g,p)){t+=dt;break}
     }
     if(!desk.running||ui.paused)letGo()
+    parked=p.drive?{g,pose:{x:p.x,z:p.z,yaw:p.yaw,speed:p.speed}}:undefined
     return {running:desk.running,t:+t.toFixed(1),left:g.left,x:+p.x.toFixed(1),z:+p.z.toFixed(1),speed:+p.speed.toFixed(1)}
   }
   window.rest=letGo
@@ -118,7 +124,7 @@ function install(){
     letGo();sim.district.update(p.x,p.z,p.yaw,sim.sky.quality);sim.district.load(Infinity)
     const paused=ui.paused;ui.paused=true
     for(let i=0;i<frames;i++)await new Promise(requestAnimationFrame)
-    ui.paused=paused
+    return paused
   }
 }
 
@@ -166,8 +172,11 @@ async function begin(browser,n,id){
 }
 async function snap(page,name,frames){
   if(!out)return
-  await page.evaluate(n=>look(n),frames)
+  // A picture takes several slow frames. Keep the game paused until it is saved,
+  // or a car left rolling can end the mission meanwhile.
+  const paused=await page.evaluate(n=>look(n),frames)
   await shot(page,out,name)
+  await page.evaluate(paused=>{sim.ui.paused=paused},paused)
 }
 async function finish(page,name,stars=1){
   const s=await page.evaluate(()=>play(900))
@@ -180,7 +189,7 @@ async function finish(page,name,stars=1){
   return c
 }
 async function open(browser,options){
-  const {page,errors}=await openGame(browser,{file,query:'qa&traffic=off'+(options.hasTouch?'&touch=1':''),console:true,maxLength:500,timeout:600000,setup:p=>p.setDefaultTimeout(600000),...options})
+  const {page,errors}=await openGame(browser,{noRaster:'runner',file,query:'qa&traffic=off'+(options.hasTouch?'&touch=1':''),console:true,maxLength:500,timeout:600000,setup:p=>p.setDefaultTimeout(600000),...options})
   await page.addScriptTag({content:pilots});await page.evaluate(install)
   return {page,errors}
 }
@@ -199,7 +208,8 @@ await withBrowser(async browser=>{
     await page.evaluate(()=>play(40,{until:'Math.hypot(p.x-g.yard.bay.x,p.z-g.yard.bay.z)<9'}));await snap(page,'yard-1')
     // Escape pauses the game under the regular menu.
     await page.keyboard.press('Escape')
-    assert.ok(await page.evaluate(()=>document.querySelector('#settings').open&&sim.ui.paused&&sim.games.running))
+    assert.deepEqual(await page.evaluate(()=>({menu:document.querySelector('#settings').open,paused:sim.ui.paused,running:sim.games.running})),
+      {menu:true,paused:true,running:true})
     if(out)await shot(page,out,'pause')
     await page.keyboard.press('Escape')
     assert.equal(await page.evaluate(()=>sim.ui.paused),false)
@@ -323,6 +333,37 @@ await withBrowser(async browser=>{
       return {far,running:games.desk.running,over:g.over,hits:g.hits,home:Math.hypot(p.x-from[0],p.z-from[1])}
     })
     assert.ok(r.far>40&&r.running&&!r.over&&r.home<1,JSON.stringify(r))
+    // Out of the car in the first minute: back behind the wheel, with its
+    // buttons. Later it ends the run, and the restart seats the player again.
+    // A restart once left the walking buttons on, and the first tap got out.
+    const w=await page.evaluate(async()=>{
+      const {games,player:p}=sim,g=()=>games.desk.play.play.probe(),wheel=()=>p.drive&&document.body.classList.contains('driving')
+      const out=()=>{p.speed=0;p.toggle();sim.ui.mode();games.frame(1/30)}
+      const before=wheel()
+      out();const first={over:g().over,wheel:wheel()}
+      g().show=1;out();const later={over:g().over,wheel:wheel()}
+      games.desk.restart();const again={over:g().over,wheel:wheel()}
+      while(sim.ui.paused)await new Promise(r=>setTimeout(r,50))
+      return {before,first,later,again}
+    })
+    assert.deepEqual(w,{before:true,first:{over:undefined,wheel:true},later:{over:'out',wheel:false},again:{over:undefined,wheel:true}},JSON.stringify(w))
+    // The square calls people on foot and at speed; Myru only slow drivers.
+    const calls=await page.evaluate(async()=>{
+      const {games,player:p,ui}=sim
+      document.querySelector('#gameHud .quit:not(.restart)').click()
+      ;[...document.querySelectorAll('#gameDesk footer button')].at(-1).click()
+      while(ui.paused)await new Promise(r=>setTimeout(r,50))
+      const shown=(x,z,drive,speed)=>{Object.assign(p,{x,z,drive,speed});p.y=sim.world.ground(x,z);games.frame(.3);return !document.getElementById('myruStart').hidden}
+      const r={walk:shown(565,1545,false,0),fast:shown(565,1545,true,20),far:shown(565,1620,true,20),myruFast:shown(920,213.4,true,20),myruSlow:shown(920,213.4,true,5),
+        // The event card covered it on a phone while it stood outside this column.
+        column:document.getElementById('myruStart').parentElement.id}
+      shown(565,1545,false,0)
+      dispatchEvent(new KeyboardEvent('keydown',{code:'KeyJ',shiftKey:true}))
+      for(let i=0;i<200&&!games.running;i++)await new Promise(r=>setTimeout(r,50))
+      return {...r,started:games.desk.play?.mission.id,wheel:p.drive&&document.body.classList.contains('driving'),
+        marked:ui.atlas.callers().some(c=>c.note&&c.p[0]===565&&c.p[1]===1545)}
+    })
+    assert.deepEqual(calls,{walk:true,fast:true,far:false,myruFast:false,myruSlow:true,column:'news',started:'rainbow-meet',wheel:true,marked:true},JSON.stringify(calls))
     assert.deepEqual(errors,[])
     console.log('meet: a pinned car is back at the start and the evening goes on')
     await page.close()

@@ -11,6 +11,7 @@ import sharp from 'sharp'
 import {basename} from 'node:path'
 import {changelog} from './changelog.mjs'
 import {accountPage} from './accountPage.mjs'
+import {appLoginPage} from './appLoginPage.mjs'
 import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync, globSync, statSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -21,6 +22,7 @@ import {assetCache} from './assetCache.mjs'
 import {retainRelease} from './retainRelease.mjs'
 import {faultMap} from './faultMap.mjs'
 import {shaderComments} from './shaderComments.mjs'
+import {banner} from './ownership.mjs'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
@@ -197,10 +199,10 @@ let maps
 export default {
   base: '/zp/',
   // Keep the web and worker chunks on the same Safari floor as the standalone build.
-  build: { target: browserTarget, reportCompressedSize: false, sourcemap: 'hidden' },
+  build: { target: browserTarget, reportCompressedSize: false, sourcemap: 'hidden', rolldownOptions: {output: {postBanner: banner}} },
   assetsInclude: ['**/*.glb','**/*.hdr'],
-  worker: { plugins: () => [packedModels, gltfDecoder, workerTextures, shaderComments] },
-  plugins: [faultMap(), gameCode, wixAccount(), changelog, accountPage(), assetCache, retainRelease, shaderComments, streetTextures, packedModels, gltfDecoder, {
+  worker: { rolldownOptions: {output: {postBanner: banner}}, plugins: () => [packedModels, gltfDecoder, workerTextures, shaderComments] },
+  plugins: [faultMap(), gameCode, wixAccount(), changelog, accountPage(), appLoginPage(), assetCache, retainRelease, shaderComments, streetTextures, packedModels, gltfDecoder, {
     name: 'city-survey',
     async buildStart() {
       if (this.meta.watchMode) return

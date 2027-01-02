@@ -34,7 +34,7 @@ function askTerms(done:(yes:boolean)=>void){
 type Game={paused:boolean;last:number;release():void}
 /** Runs `action` at once for a player who accepted the terms, and after the question for the others.
  * `locked` tells whether the mouse was steering the view before the question took it. */
-export function withTerms(from:'chat'|'voice'|'request'|'photo',action:(locked:boolean)=>void,ui?:Game){
+export function withTerms(from:'chat'|'voice'|'request'|'photo'|'creator',action:(locked:boolean)=>void,ui?:Game){
   const locked=!!document.pointerLockElement
   if(agreed())return action(locked)
   if(document.getElementById('playerTerms'))return

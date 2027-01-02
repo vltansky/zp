@@ -47,6 +47,10 @@ const fastFrame=1/120
 // Less than this is not worth a new size of every buffer.
 const smallestGain=1.12
 
+// Once a GPU-bound device stays stuck at the absolute floor (step=max, level=max)
+// below ~38 FPS for this many seconds, signal a one-shot preset downshift to low.
+const floorLimit=.026,floorHoldSeconds=6
+
 // Only an offscreen city can change resolution without replacing the visible canvas.
 // Keep the preset floor for presentation and let earned extra sharpness through.
 export const presentationRatio=(city:number,base:number,offscreen:boolean)=>offscreen?Math.max(city,base):city
@@ -81,6 +85,8 @@ export class FrameBudget{
   private normal=0
   private sharpWait=sharpSeconds
   private slow=0
+  private floorHold=0
+  private _exhausted=false
   private locked=false
   // Frame time to return to when a try at 120 Hz ends in the lock again.
   private paced=0
@@ -118,6 +124,8 @@ export class FrameBudget{
   get reduced(){return this.step>0}
   get relief():Relief{return reliefs[this.level]}
   get reliefLevel(){return this.level}
+  // True once a GPU-bound device stayed stuck at max scale cut + max relief.
+  get exhausted(){return this._exhausted}
   // For the anonymous frame statistics: resolution step and relief level.
   get steps(){return [this.step,this.level] as const}
 
@@ -138,6 +146,8 @@ export class FrameBudget{
     this.ceiling=this.first
     this.sharpWait=sharpSeconds
     this.slow=this.paced=0
+    this.floorHold=0
+    this._exhausted=false
     this.locked=false
     this.pause()
   }
@@ -281,6 +291,10 @@ export class FrameBudget{
     // queue can look the same, so pixels still get their turn afterwards.
     if(script&&this.step&&mean>limit&&this.level<most)return this.rest?false:this.relieve()
     const floor=this.step===this.scales.length-1
+    if(this.step>0&&this.level===most&&!script&&!capped&&mean>floorLimit){
+      this.floorHold+=span
+      if(this.floorHold>=floorHoldSeconds)this._exhausted=true
+    }else this.floorHold=0
     if(floor&&mean>limit&&this.level<most&&!this.rest)return this.relieve()
     const cut=mean>limit&&!floor&&!(this.step&&(this.hold||this.rest))
     if(this.step>1&&this.full){

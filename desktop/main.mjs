@@ -1,6 +1,7 @@
 import {app,BrowserWindow,Menu,screen,session,shell,systemPreferences} from 'electron'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
+import {browserLogin} from './login.mjs'
 
 // Shows the live game in a window of its own. The game itself is not inside the app, so
 // players get site updates without installing anything again.
@@ -19,6 +20,9 @@ if(check)app.commandLine.appendSwitch('enable-unsafe-swiftshader')
 
 const ours=url=>{try{return new URL(url).origin===site}catch{return false}}
 const inGame=url=>ours(url)&&new URL(url).pathname.startsWith('/zp/')
+// The sign-in buttons of the game lead here. Signing out is a page of the site too.
+const signIn=url=>ours(url)&&new URL(url).pathname==='/api/auth/login'
+const signOut=url=>ours(url)&&new URL(url).pathname==='/api/auth/logout'
 const outside=url=>{if(/^(https|mailto):/.test(url))void shell.openExternal(url)}
 
 const boundsFile=()=>join(app.getPath('userData'),'window.json')
@@ -32,6 +36,29 @@ function savedWindow(){
 }
 
 let window
+const login=browserLogin({page:site+'/zp/app-login/',open:url=>void shell.openExternal(url),async take(value){
+  await saveSignIn(session.defaultSession.cookies,value)
+  // The game finishes the sign-in itself, as after a return from Google in a browser.
+  void window?.loadURL(game+'?account=connected').catch(()=>{/* did-fail-load shows the offline page. */})
+  if(window?.isMinimized())window.restore()
+  window?.show()
+  app.focus({steal:true})
+}})
+
+// The site keeps the sign-in only until the browser closes. The app keeps it for the next start,
+// and writes it at once: a computer that is switched off gives no time for it.
+const sessionCookie='wixSession'
+async function saveSignIn(cookies,value){
+  await cookies.set({url:site,name:sessionCookie,value,path:'/',secure:true,expirationDate:Math.round(Date.now()/1000)+180*86400})
+  await cookies.flushStore()
+}
+function keepSignIn({cookies}){
+  cookies.on('changed',(_event,{name,value,session:brief,domain},_cause,removed)=>{
+    if(removed||!brief||name!==sessionCookie||domain!==new URL(site).hostname)return
+    void saveSignIn(cookies,value).catch(()=>{/* The player signs in again next time. */})
+  })
+}
+
 function open(){
   const {bounds,maximized}=check?{bounds:{width:960,height:540}}:savedWindow()
   window=new BrowserWindow({...bounds,minWidth:640,minHeight:400,show:false,backgroundColor:'#101418',title:'Запоріжжя',
@@ -44,12 +71,16 @@ function open(){
   if(!check)window.on('close',()=>{
     try{writeFileSync(boundsFile(),JSON.stringify({bounds:window.getNormalBounds(),maximized:window.isMaximized()}))}catch{/* The next start uses the usual size. */}
   })
-  window.on('closed',()=>{window=undefined})
+  window.on('closed',()=>{window=undefined;login.stop()})
 
   page.setWindowOpenHandler(({url})=>{outside(url);return {action:'deny'}})
   page.on('will-navigate',event=>{
-    if(inGame(event.url))return
+    if(inGame(event.url)||signOut(event.url))return
     event.preventDefault()
+    if(signIn(event.url)){
+      void login.start(new URL(event.url).searchParams.get('idp')).catch(()=>outside(site+'/zp/'))
+      return
+    }
     outside(event.url)
   })
   page.on('did-fail-load',(_event,code,_text,_url,main)=>{
@@ -93,6 +124,7 @@ else{
 
 function ready(){
   const {defaultSession}=session
+  keepSignIn(defaultSession)
   defaultSession.setPermissionCheckHandler((_page,permission,origin)=>ours(origin)&&allowed.has(permission))
   defaultSession.setPermissionRequestHandler(async(_page,permission,answer,details)=>{
     if(!ours(details.requestingUrl)||!allowed.has(permission))return answer(false)

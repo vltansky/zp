@@ -305,6 +305,7 @@ ${riverWater}
  ${cuts}
  float camDist=length(cameraPosition.xz-st);
  float microFade=1.-smoothstep(65.,95.,camDist);
+ if(inProbe>.5)microFade=0.;
  ${powder?snowBase:`
  // A painted line is little more than one mask texel wide. Magnified, its
  // filtered slope looked like a soft glow, so cut it at half coverage and keep

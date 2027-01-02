@@ -1,5 +1,4 @@
-// The sheet that hands a player's wish to ChatGPT. Two ways in: a small line after every sent note, and a link in
-// the pause menu, where ChatGPT asks what to change.
+// The sheet that hands a player's wish to ChatGPT. A small line after every sent note opens it.
 import {chatLink,guideUrl,promptFor,sendingCode,type Task} from './aiAssistants.ts'
 import {placeLine} from './changeRequests.ts'
 import type {Controls} from './control.ts'
@@ -31,7 +30,7 @@ export function aiContribute(ui:Controls){
   const preview=$<HTMLTextAreaElement>('textarea'),notice=$('output'),go=$<HTMLAnchorElement>('.aiGo')
   const details=$<HTMLDetailsElement>('details'),copyButton=$<HTMLButtonElement>('.aiCopy')
   const server=new URLSearchParams(location.search).get('changes')??undefined
-  let task:Task={},code:string|undefined,spare:string|undefined,attempt=0
+  let task:Task={},code:string|undefined,attempt=0
   const say=(message:string,error=false)=>{notice.textContent=message;notice.className=error?'error':''}
   async function copy(done:string){
     try{
@@ -62,8 +61,7 @@ export function aiContribute(ui:Controls){
     go.removeAttribute('href');go.setAttribute('role','button');go.tabIndex=0
     go.setAttribute('aria-busy','true')
     go.textContent=tr('Готуємо текст…')
-    // A code taken from the menu and not used yet serves the next visit: each player gets a few a day.
-    const got=task.text?await sendingCode(task,server):spare??=await sendingCode(task,server)
+    const got=await sendingCode(task,server)
     if(mine!==attempt)return
     go.removeAttribute('aria-busy')
     if(!got){
@@ -89,9 +87,9 @@ export function aiContribute(ui:Controls){
     if(e.target===go&&!go.href&&(e.key==='Enter'||e.key===' ')){e.preventDefault();go.click()}
     if(e.key==='Escape'){e.preventDefault();close()}
   }
-  function open(next?:Task){
+  function open(next:Task){
     if(dlg.open)return
-    task=next??{}
+    task=next
     $('blockquote').textContent=task.text??''
     $('.aiNote small').textContent=task.place?placeName(placeLine(task.place)):''
     $('.aiNote').hidden=!task.text
@@ -100,14 +98,12 @@ export function aiContribute(ui:Controls){
     ui.release()
     if(document.pointerLockElement)document.exitPointerLock()
     ui.paused=true
-    telemetry?.used('ai',next?'note':'menu')
+    telemetry?.used('ai','note')
     dlg.showModal()
     void prepare()
     dlg.scrollTop=0
     go.focus({preventScroll:true})
   }
-  const menu=document.getElementById('aiMenu')
-  if(menu)menu.onclick=e=>{e.preventDefault();open()}
   // The line thanks for the note and leaves by itself: the game goes on behind it. On a computer the mouse turns
   // the view, so a key opens it too.
   const offer=document.createElement('div')

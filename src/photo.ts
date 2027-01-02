@@ -122,7 +122,7 @@ export class Photo {
     const timer=window.setInterval(()=>{
       const learned=document.body.classList.contains('photoLearned')
       const busy=document.hidden||this.ui.paused||this.ui.overlook.active||
-        document.querySelector('#loading,body.learning,body.gaming,body.moving,dialog[open],#chooser:not([hidden]),#toast:not([hidden]),#goal:not([hidden]),#fireworkHint:not([hidden]),#fireworkStatus:not([hidden])')
+        document.querySelector('#loading,body.learning,body.gaming,body.moving,dialog[open],#chooser:not([hidden]),#toast:not([hidden]),#goal:not([hidden]),#fireworkHint:not([hidden]),#fireworkStatus:not([hidden]),#rally:not([hidden])')
       if(!label.hidden&&!busy)remaining-=250
       quiet=busy?0:quiet+250
       const done=learned||remaining<=0

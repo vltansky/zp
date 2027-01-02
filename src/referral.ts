@@ -1,7 +1,7 @@
 // The first link that brought this browser wins and is kept for 30 days. The code
 // stays in the address, so "open in browser" from a messenger does not lose it.
 import {referralStep} from './referralFunnel.ts'
-import {accountPath,hostedAccounts} from './playerSave.ts'
+import {accountPath,hostedAccounts,saveScope} from './playerSave.ts'
 
 const key='zp-ref'
 const keep=30*86400000
@@ -15,6 +15,11 @@ export function referral(now=Date.now()){
   return undefined
 }
 
+const guestKey='zp-invite-browser'
+export function guestId(){
+  try{return localStorage.getItem(guestKey)??undefined}catch{return undefined}
+}
+
 export function rememberReferral(now=Date.now()){
   try{
     const code=new URLSearchParams(location.search).get('ref')
@@ -23,6 +28,10 @@ export function rememberReferral(now=Date.now()){
     const first=referral(now)
     if(first)return referralStep('landing',first===code?'repeat':'other')
     localStorage.setItem(key,code+':'+(now+keep))
+    // Only the first referral before this browser has ever reached play can
+    // start the guest clock. Keep the same ID across sign-in and network changes.
+    if(hostedAccounts&&!saveScope&&!navigator.webdriver&&!localStorage.getItem('zp-played')&&!guestId())
+      localStorage.setItem(guestKey,crypto.randomUUID())
     referralStep('landing','stored')
     // Once per browser. Test browsers do not count.
     if(hostedAccounts&&!navigator.webdriver)void fetch(accountPath+'/open',{method:'POST',keepalive:true,
@@ -63,7 +72,7 @@ export function countPlay(send:(seconds:number)=>Promise<void>,active:()=>boolea
   }
   const timer=setInterval(()=>{
     if(gamepadUsed())input()
-    clock.tick(5,performance.now(),!document.hidden&&active())
+    clock.tick(5,performance.now(),active()&&!document.hidden)
     if(clock.due(limit()))void flush()
   },5000)
   document.addEventListener('visibilitychange',()=>{if(document.hidden)void flush()},{signal:stop.signal})

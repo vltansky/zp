@@ -61,5 +61,7 @@ test('the prompt checks without pictures first and reports its steps',()=>{
   for(const step of steps)assert.ok(prompt.includes(step),step)
   assert.ok(prompt.indexOf('qa/drawn.mjs')<prompt.indexOf('pnpm check'))
   assert.ok(existsSync(new URL('./drawn.mjs',import.meta.url)))
+  // Two pictures took 35 of the 55 minutes of the trial on 1 January 2027.
+  assert.match(prompt,/take no pictures[^\n]*gives up after five minutes/)
   assert.match(prompt,/Tell me once, at the start, that you send these reports/)
 })

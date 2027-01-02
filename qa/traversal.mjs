@@ -1,6 +1,6 @@
 import {visitPlace} from './placeMenu.mjs'
 import assert from 'node:assert/strict'
-import {launch,watchErrors,loadGame,freshStandalone} from './harness.mjs'
+import {launch,watchErrors,loadGame,freshStandalone,patience} from './harness.mjs'
 import {createHash} from 'node:crypto'
 import {readFile,mkdir,writeFile} from 'node:fs/promises'
 
@@ -18,7 +18,7 @@ try{
   // This centreline replay advances only the player while UI time is
   // paused. Keep static clearance independent of frozen traffic. The live
   // driving and shared-clock collision sweep run in qa/traffic.mjs.
-  await loadGame(page,{file:game,query:'qa&traffic=off',frames:3})
+  await loadGame(page,{file:game,query:'qa&traffic=off',frames:3,timeout:patience})
   await page.waitForFunction(()=>sim.district.queue.length===0)
   assert.equal(await page.evaluate(()=>sim.ui.traffic),false)
   report.spawn=await page.evaluate(()=>[sim.player.x,sim.player.z])

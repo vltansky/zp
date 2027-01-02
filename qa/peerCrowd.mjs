@@ -19,7 +19,7 @@ const server=await devServer()
 try{
   await withBrowser(async browser=>{
     const phone={viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1}
-    const {page,errors}=await openGame(browser,{base:server.url,query:'qa&multiplayer=local&traffic=off'+(desktop?'':'&mobile=1'),
+    const {page,errors}=await openGame(browser,{noRaster:'runner',base:server.url,query:'qa&multiplayer=local&traffic=off'+(desktop?'':'&mobile=1'),
       ...(desktop?{viewport:{width:960,height:600}}:phone),init:[...nodraw?[skipDraws]:[],gpuMemory,fakeRelay],timeout:400_000})
     await settle(page,{timeout:400_000})
     await page.evaluate(()=>{

@@ -14,7 +14,7 @@ const is=event=>`index1='${event}'`
 const from=(hours,names)=>`FROM ${dataset}
 WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR AND ${slot('zp_open','traffic')}='player'
   AND index1 IN (${names.map(name=>`'${name}'`).join(',')})`
-const open=field=>slot('zp_open',field),play=field=>slot('zp_play',field),perf=field=>slot('zp_perf',field),fault=field=>slot('zp_fault',field)
+const open=field=>slot('zp_open',field),play=field=>slot('zp_play',field),perf=field=>slot('zp_perf',field),fault=field=>slot('zp_fault',field),rally=field=>slot('zp_rally',field)
 // Loads held back in a reload loop arrive as a number on the next open.
 const opens=`sumIf(${rows}*(1+${open('repeats')}),${is('zp_open')})`
 const city=count(is('zp_ready'))
@@ -190,7 +190,7 @@ export async function playerPulls(hours,request=fetch){
     found.push(...list)
     if(list.length<100)break
   }
-  return found.filter(p=>p.pull_request&&![935,1062].includes(p.number)&&p.created_at>=since).map(p=>({number:p.number,merged:!!p.pull_request.merged_at}))
+  return found.filter(p=>p.pull_request&&![935,1062,1148].includes(p.number)&&p.created_at>=since).map(p=>({number:p.number,merged:!!p.pull_request.merged_at}))
 }
 
 // Compare the newest production build against prior builds per (os, gpu) cohort
@@ -209,12 +209,12 @@ export function perfCheckSummary(rows){
   }
   const latest=[...byBuild.values()].filter(b=>b.playS>=60).sort((a,b)=>b.first.localeCompare(a.first))[0]?.build
   if(!latest)return []
-  const fresh=()=>({playS:0,fpsW:0,slowS:0,scriptW:0,renderW:0,drawsW:0,trisW:0,stutter:0,
+  const fresh=()=>({playS:0,fpsW:0,slowS:0,scriptW:0,renderW:0,drawsS:0,drawsW:0,trisW:0,stutter:0,
     perfS:0,p95W:0,p10W:0,gpuS:0,gpuW:0,shadowW:0,probeW:0,progW:0,heapS:0,heapW:0,webgl:0})
   const merge=(acc,r)=>{
     acc.playS+=Number(r.play_s||0);acc.fpsW+=Number(r.fps_w||0);acc.slowS+=Number(r.slow_s||0)
     acc.scriptW+=Number(r.script_w||0);acc.renderW+=Number(r.render_w||0)
-    acc.drawsW+=Number(r.draws_w||0);acc.trisW+=Number(r.tris_w||0);acc.stutter+=Number(r.stutter||0)
+    acc.drawsS+=Number(r.draws_s||0);acc.drawsW+=Number(r.draws_w||0);acc.trisW+=Number(r.tris_w||0);acc.stutter+=Number(r.stutter||0)
     acc.perfS+=Number(r.perf_s||0);acc.p95W+=Number(r.p95_w||0);acc.p10W+=Number(r.p10_w||0)
     acc.gpuS+=Number(r.gpu_s||0);acc.gpuW+=Number(r.gpu_w||0);acc.shadowW+=Number(r.shadow_w||0)
     acc.probeW+=Number(r.probe_w||0);acc.progW+=Number(r.prog_w||0)
@@ -238,9 +238,9 @@ export function perfCheckSummary(rows){
     const p95=cur.perfS>0?r1(cur.p95W/cur.perfS):null,baseP95=base.perfS>0?r1(base.p95W/base.perfS):null
     const gpuMs=cur.gpuS>0?r1(cur.gpuW/cur.gpuS):null
     const shadowMs=cur.perfS>0?r1(cur.shadowW/cur.perfS):null
-    const draws=cur.playS>0&&cur.drawsW>0?Math.round(cur.drawsW/cur.playS):null
-    const baseDraws=base.playS>0&&base.drawsW>0?Math.round(base.drawsW/base.playS):null
-    const trisK=cur.playS>0&&cur.trisW>0?Math.round(cur.trisW/cur.playS):null
+    const draws=cur.drawsS>0?Math.round(cur.drawsW/cur.drawsS):null
+    const baseDraws=base.drawsS>0?Math.round(base.drawsW/base.drawsS):null
+    const trisK=cur.drawsS>0?Math.round(cur.trisW/cur.drawsS):null
     const hitches=cur.playS>0?+(60*cur.stutter/cur.playS).toFixed(2):null
     const webgl100=cur.playS>0?+(6000*cur.webgl/cur.playS).toFixed(2):null
     const baseWebgl100=base.playS>0?+(6000*base.webgl/base.playS).toFixed(2):null
@@ -250,7 +250,7 @@ export function perfCheckSummary(rows){
       if(fps!==null&&baseFps!==null&&(fps<baseFps*.9||baseFps-fps>=3))reasons.push('fps_drop')
       if(slow!==null&&baseSlow!==null&&slow-baseSlow>=4)reasons.push('slow_up')
       if(p95!==null&&baseP95!==null&&p95>baseP95*1.2)reasons.push('p95_up')
-      if(draws!==null&&baseDraws!==null&&draws>baseDraws*1.12)reasons.push('draws_up')
+      if(draws!==null&&baseDraws!==null&&cur.drawsS>=300&&base.drawsS>=300&&draws>baseDraws*1.12)reasons.push('draws_up')
       if(webgl100!==null&&baseWebgl100!==null&&webgl100>Math.max(1,baseWebgl100*1.5))reasons.push('webgl_up')
     }
     const improved=!lowSample&&!reasons.length&&((fps!==null&&baseFps!==null&&fps-baseFps>=2)||(slow!==null&&baseSlow!==null&&baseSlow-slow>=3))
@@ -275,6 +275,19 @@ ORDER BY timestamp DESC LIMIT 200`},
   ${['unlock','seen','open','preview','equip','undo','start','drive','restored','remove','later','failed'].map(action=>count(`${slot('zp_use','used')} LIKE '% reward-${action}:%'`)+' AS reward_'+action).join(', ')}
 ${from(hours,['zp_use'])}
 GROUP BY build ORDER BY summaries DESC LIMIT 100`},
+  tuning:{about:'distinct players eligible for each finish and those who previewed, equipped or drove with it, by build',sql:hours=>{
+    // Analytics Engine counts the empty fallback once if any row misses the marker.
+    const visitor=marker=>{
+      const condition=`${use('used')} LIKE '% ${marker} %'`
+      return `count(DISTINCT if(${condition},${use('distinct_id')},''))-max(if(${condition},0,1))`
+    }
+    const finishes=['tint-light','rim-black','rim-white','tint-medium','rim-bronze','tint-dark','rim-gold','rim-cobalt']
+    const metrics=['eligible','preview','equip','drive']
+    return `SELECT ${use('build')} AS build, SUM(${rows}) AS summaries, max(${rows}) AS max_sampling, ${visitor('reward-eligible:tuning')} AS evaluated, ${visitor('reward-open:tuning')} AS opened, ${visitor('reward-open:tuning-vip')} AS vip_clicks,
+  ${finishes.flatMap(finish=>metrics.map(metric=>`${visitor('reward-'+metric+':'+finish)} AS ${finish.replaceAll('-','_')}_${metric}`)).join(',\n  ')}
+${from(hours,['zp_use'])} AND ${use('used')} LIKE '% reward-%'
+GROUP BY build ORDER BY evaluated DESC LIMIT 100`
+  }},
   ai:{about:'players from a sent note to ChatGPT, a pull request and the game',sql:hours=>`SELECT timestamp, ${slot('zp_use','distinct_id')} AS who, ${slot('zp_use','device')} AS device, ${slot('zp_use','used')} AS used, ${rows} AS sampling
 ${from(hours,['zp_use'])} AND (${slot('zp_use','used')} LIKE '% request:%' OR ${slot('zp_use','used')} LIKE '% ai:%')
 ORDER BY timestamp LIMIT 10000`},
@@ -367,6 +380,7 @@ LIMIT 120`},
   sumIf(${rows}*${play('slow_s')},${is('zp_play')} AND ${play('fps')} > 0) AS slow_s,
   sumIf(${rows}*${play('seconds')}*${play('script_ms')},${is('zp_play')} AND ${play('fps')} > 0) AS script_w,
   sumIf(${rows}*${play('seconds')}*${play('render_ms')},${is('zp_play')} AND ${play('fps')} > 0) AS render_w,
+  sumIf(${rows}*${play('seconds')},${is('zp_play')} AND ${play('draws')} > 0) AS draws_s,
   sumIf(${rows}*${play('seconds')}*${play('draws')},${is('zp_play')} AND ${play('draws')} > 0) AS draws_w,
   sumIf(${rows}*${play('seconds')}*${play('tris_k')},${is('zp_play')} AND ${play('tris_k')} > 0) AS tris_w,
   sumIf(${rows}*${play('stutter_n')},${is('zp_play')} AND ${play('fps')} > 0) AS stutter,
@@ -399,6 +413,16 @@ GROUP BY run, device, build)
 WHERE seen = 1
 GROUP BY device, build
 ORDER BY lobbies DESC
+LIMIT 100`},
+  hidden:{about:'computers and phones that hid or closed the tab while the city loaded: how many cities finished out of sight, and how many players came in after all',sql:hours=>`SELECT device, build, sum(w) AS runs, sum(w*away) AS hid_or_closed,
+  sum(w*built) AS built_hidden, sum(w*away*ready) AS hid_then_ready, sum(w*built*ready) AS built_hidden_then_ready
+FROM (SELECT ${open('run')} AS run, ${open('device')} AS device, ${open('build')} AS build, max(${rows}) AS w,
+  max(if(${is('zp_leave')} AND ${slot('zp_leave','stage')}='city',1,0)) AS away,
+  max(if(${step('hidden')},1,0)) AS built, max(if(${is('zp_ready')},1,0)) AS ready
+${from(hours,['zp_stage','zp_leave','zp_ready'])}
+GROUP BY run, device, build)
+GROUP BY device, build
+ORDER BY runs DESC
 LIMIT 100`},
   loops:{about:'visitors whose page keeps reloading without reaching the city',sql:hours=>`SELECT ${open('distinct_id')} AS visitor, ${open('device')} AS device, ${open('os')} AS os, ${open('build')} AS build,
   ${opens} AS opens, ${city} AS reached_city, ${count(is('zp_fault'))} AS faults
@@ -518,6 +542,23 @@ ${from(hours,['zp_match'])} AND ${slot('zp_match','forced')} != 'yes'
 GROUP BY kickoff, came, stand, flag, whistle, device
 ORDER BY kickoff DESC
 LIMIT 5000`},
+  creator:{about:'Cops vs Robbers visitors by action. Each column counts distinct players in the selected window.',sql:hours=>`SELECT
+${['shown','open','demo','browse','edit','place','remix','test','won-cops','won-robbers','publish','share','link','detail','community','played','like','dislike','official','blocked'].map(k=>{
+    const seen=`position(' gold:${k} ' IN ${use('used')})>0`
+    return `  count(DISTINCT if(${seen},${use('distinct_id')},''))-max(if(${seen},0,1)) AS ${k.replace('-','_')}_visitors`
+  }).join(',\n')},
+  SUM(if(position(' gold-error:' IN ${use('used')})>0,${rows},0)) AS error_reports
+${from(hours,['zp_use'])}`},
+  goldruns:{about:'Cops vs Robbers outcomes, duration and repeat play by mode and side',sql:hours=>`SELECT blob8 AS mode_side,blob9 AS outcome,SUM(${rows}) AS events,count(DISTINCT blob2) AS visitors,avg(double5) AS seconds
+${from(hours,['zp_mission'])} AND position('gold-' IN blob8)=1
+GROUP BY mode_side,outcome ORDER BY events DESC`},
+  rallies:{about:'events of the whole city: invitations seen, answers and results, by kind and step',sql:hours=>`SELECT ${rally('kind')} AS kind, ${rally('step')} AS step, ${rally('detail')} AS detail,
+  SUM(${rows}) AS events, count(DISTINCT ${rally('distinct_id')}) AS visitors,
+  ${weighed(rally('people'))} AS people_median, ${weighed(rally('mine'))} AS mine_median, ${weighed(rally('rank'))} AS rank_median, ${weighed(rally('lead'))} AS lead_median
+${from(hours,['zp_rally'])}
+GROUP BY kind, step, detail
+ORDER BY kind, events DESC
+LIMIT 100`},
   volume:{about:'points written per event, to compare with the plan limits',sql:hours=>`SELECT index1 AS event, SUM(${rows}) AS points
 FROM ${dataset}
 WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR

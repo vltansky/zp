@@ -1,4 +1,4 @@
-import {kosmosWalls} from './kosmosPanels.ts'
+import {kosmosPanoramaWalls,kosmosWalls} from './kosmosPanels.ts'
 import {borodynskyiPanels} from './borodynskyiPanels.ts'
 import {streetBlocks as stalevarivBlocks} from './stalevarivBlocks.ts'
 import {fanatskaLibrary,libraryFacade} from './damYards09LibraryPlan.ts'
@@ -6,7 +6,7 @@ import {parkovyi11} from './damYards02Garden.ts'
 import {damYards05Mass} from './damYards05Plan.ts'
 import {medvedevaPorchId} from './metalYardsMedvedeva.ts'
 import {isSchool,schoolFinishes} from './schoolSites.ts'
-import {avenueHeritage,factoryWings} from './avenueHeritage.ts'
+import {avenueHeritage,nonResidentialWings} from './avenueHeritage.ts'
 import {centres} from './centrePlan.ts'
 import {districtPaint,renderZone} from './neighbourhood.ts'
 import {studentHalls} from './entrances.ts'
@@ -104,6 +104,7 @@ const borodynskyiSeries=new Set(borodynskyiPanels)
 export const photographedWall=new Map<number,BlockWall>([
   [129559733,'render'], // Поштова, 43/15 (docs/places/poshtova-43.md)
   ...kosmosWalls,
+  ...kosmosPanoramaWalls,
   [129560735,'panel'],[129560675,'panel'],[311086690,'brick'], // qa/seen/workshop-glazing.json
   [161851491,'render'], // Моторобудівників, 64 (docs/places/motorobudivnykiv-64.md)
   [98942005,'brick'], // Запорізького Козацтва, 17-А (docs/places/baburka.md)
@@ -255,7 +256,7 @@ export function buildingStyle(building:Building){
   const publicHall=school||!!civic&&!street&&!/гуртожит/iu.test(building.name??'')&&(!!institutionKind(building)||levels<5)||heritage?.[4]==='civic'||publicUses.has(type)||id===60905925||type==='yes'&&!!building.name&&
     /^(автовокзал|автостанція|річковий вокзал|музей|театр|кінотеатр|палац|бібліотека)(?: |$)/iu.test(building.name)
   const flat=stall||hall||!profile&&!heritage&&!seen&&!centres.has(id)&&levels<5&&parapet(building)
-  const domesticBalconies=!small&&!publicHall&&!stall&&(!heritage||heritage[4]==='block')&&!factoryWings.get(type)?.has(id)
+  const domesticBalconies=!small&&!publicHall&&!stall&&(!heritage||heritage[4]==='block')&&!nonResidentialWings.get(type)?.has(id)
   return {domesticBalconies,mass,flat,type,heritage,publicHall,market,stall,hall,profile,small,compact,survey,brick,estimated,levels,steel,rise,tiled,tint,block}
 }
 

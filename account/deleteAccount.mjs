@@ -1,4 +1,5 @@
 import {cleanEmail, listRoles, setRole} from './playerRoles.mjs'
+import {movementKey} from './guestReferral.mjs'
 import {codeKey, rewardKeys, rowOf} from './referrals.mjs'
 
 const atOnce = 10
@@ -63,7 +64,7 @@ export async function deleteAccount({store, media, removeMember, canRemove, conf
     await dropAll(store, media, owner, rows.filter(row => row.memberId === owner && row._id !== owner))
     // The first row belongs to the inviter. The others may live where only photos and invited
     // players can be listed by member.
-    for (const key of [rowOf(owner), await codeKey(owner), ...rewardKeys(owner)]) await drop(store, key)
+    for (const key of [rowOf(owner), movementKey(owner), await codeKey(owner), ...rewardKeys(owner)]) await drop(store, key)
   }
   await clear()
   if (email && (await listRoles(store, roles)).some(row => row.email === email)) await setRole(store, email, null, roles)

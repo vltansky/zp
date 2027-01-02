@@ -2,6 +2,7 @@ import type {Visit} from './lastVisit.ts'
 import type {SpawnChoice} from './spawnChoice.ts'
 import type {Home} from './homeSave.ts'
 import {accountsEnabled,hostedAccounts,saveScope} from './playerSave.ts'
+import {watchGuest} from './guestReferral.ts'
 import {referral} from './referral.ts'
 import {markLogin,referralStep} from './referralFunnel.ts'
 import {telemetry} from './telemetry.ts'
@@ -52,8 +53,9 @@ export let playing=()=>false
 let resumed=false
 let ready:((message:string)=>void)|undefined
 // The start lobby calls this first, then the game takes the same account over.
-export function configurePlayerAccount(read:()=>AccountProfile,onReady?:(message:string)=>void,setNick?:(name:string,refused?:boolean)=>void,spawn?:typeof mountProfileSpawn,active?:()=>boolean){
+export function configurePlayerAccount(read:()=>AccountProfile,onReady?:(message:string)=>void,setNick?:(name:string,refused?:boolean)=>void,spawn?:typeof mountProfileSpawn,active?:()=>boolean,point?:()=>readonly [number,number]){
   if(active)playing=active
+  if(point&&active)watchGuest(point,active)
   mountProfileSpawn=spawn
   if(setNick)applyNickname=setNick
   if(!accountsEnabled)return

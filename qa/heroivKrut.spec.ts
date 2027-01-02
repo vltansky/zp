@@ -197,8 +197,10 @@ test('mapped doors visible in the common entrance renderer stay open at distance
   assert.equal(yard.entrances!.length,2)
   for(const [lod,set] of panes.entries())
     assert.deepEqual([...set].filter(d=>d.b===yard).map(d=>d.p),lod?yard.entrances:[])
-  assert.deepEqual(panes.map(set=>set.size),[112,290,290])
-  assert.equal(visible.size,290)
+  assert.deepEqual(panes.map(set=>set.size),[114,292,292])
+  assert.equal(visible.size,292)
+  for(const id of [49037905,167623488])for(const set of panes)
+    assert.deepEqual([...set].filter(d=>d.b.id===id).map(d=>d.p),house(id).entrances,String(id))
   for(const set of panes)assert.deepEqual([...set].filter(d=>d.b.id===311086644).map(d=>d.p),
     [[3419.66,-5160.65],[3427.34,-5176.05]],'clinic 4 tram and Istorychna doors')
   for(const set of panes)assert.ok([...set].some(d=>d.b.id===311086256),'school 46 gated entrance')

@@ -1,3 +1,4 @@
+import {validTuning} from './tuning.ts'
 import {district,districtLabel} from './districtBadge.ts'
 import {publicDigits} from './personalPlate.ts'
 import {allowedTitle,playSeconds,type PublicStyle} from './publicStyle.ts'
@@ -17,7 +18,7 @@ export function scoreOf(data:AccountProgress,trip={seconds:0,metres:0}):Score{
   return [Math.floor(saved.seconds+trip.seconds),Math.floor(saved.metres+trip.metres),stars,discoveryIds(data).size]
 }
 /** This player's own numbers, with the trip that is not saved yet. */
-export function ownScore(styles=true):Score{
+export function ownScore(styles=true,tuning=0):Score{
   try{
     const score=scoreOf(readProgress(saveScope),unsavedTrip())
     if(!styles)return score
@@ -26,7 +27,8 @@ export function ownScore(styles=true):Score{
     if(allowedTitle(title,score[0]))style.title=title
     if(area)style.district=area
     if(digits&&score[0]>=playSeconds.plate)style.plate=digits
-    if(style.title||style.district||style.plate)score[4]=style
+    if(tuning&&validTuning(tuning,score[0],true))style.tuning=tuning
+    if(style.title||style.district||style.plate||style.tuning)score[4]=style
     return score
   }catch{return [0,0,0,0]}// Blocked storage has no record.
 }

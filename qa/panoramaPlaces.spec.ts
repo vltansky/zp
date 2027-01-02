@@ -92,3 +92,15 @@ test('the round pavilion on Сталеварів leaves the walk round it free (
   assert.ok(world.wall(...pavilionPoint(0,4),.3))
   for(const u of [-4.4,4.4])for(let d=-2;d<9;d+=.5)assert.ok(!world.wall(...pavilionPoint(u,d),.32),`walk blocked at ${u}, ${d}`)
 })
+
+test('Kosmichna keeps the 2016 grove clear of the later supermarket and its access lane open',()=>{
+  const site=surveyWorld.city.buildings.find(b=>b.id===796963744)!
+  assert.ok(site)
+  assert.ok(!world.city.buildings.some(b=>b.id===site.id))
+  const stems=world.city.items.filter(i=>i.type==='tree'&&inside(...i.p,site.p))
+  assert.equal(stems.length,12)
+  for(const id of [195056728,195056732,195056734,195056740])
+    assert.ok(world.city.buildings.some(b=>b.id===id))
+  for(let t=.1;t<1;t+=.05)
+    assert.ok(!world.wall(9170.11+18.18*t,7164.96-85.32*t,1))
+})

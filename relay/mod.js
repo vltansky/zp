@@ -7,10 +7,12 @@ import {watchStore} from './watch.js'
 //   POST /mod {act,name,minutes?,city?}   ban | mute | kick | rename
 //   POST /mod {act:'delete',id}           forget one stored message
 //   POST /mod {act:'purge',name,minutes?} forget a player's messages, all or the last minutes
+//   GET  /mod/meetups                     player meetups («Збори») in each city
+//   POST /mod {act:'unmeetup',id,city?}   remove one meetup; {act:'unmeetup',name} removes those of a player online
 // Deleted messages also leave every connected chat, through a chat-erase event.
 // Bans and mutes go by the player's address to every city, as an in-game admin's do,
 // and last as long as asked (a day by default, 30 days at most).
-export const modPaths=['/mod','/mod/online']
+export const modPaths=['/mod','/mod/online','/mod/meetups']
 const day=86400000,longest=30*day
 const numbers=Array.from({length:cities},(_,i)=>i+1)
 const cityOf=(env,n)=>env.CITY.get(env.CITY.idFromName(n>1?'public-'+n:'public'))
@@ -31,9 +33,28 @@ export async function moderate(request,env){
       const lists=await Promise.all(numbers.map(n=>ask(env,n,{op:'online'}).catch(e=>({city:n,error:String(e?.message),players:[]}))))
       return json({ok:true,total:lists.reduce((s,l)=>s+l.players.length,0),cities:lists})
     }
+    if(path==='/mod/meetups'){
+      if(request.method!=='GET')return json({ok:false,error:'Method not allowed'},405)
+      const lists=await Promise.all(numbers.map(n=>ask(env,n,{op:'meetups'}).then(l=>({...l,city:n}),e=>({city:n,error:String(e?.message),meetups:[]}))))
+      return json({ok:true,cities:lists})
+    }
     if(request.method!=='POST')return json({ok:false,error:'Method not allowed'},405)
     const body=await request.json().catch(()=>null)
     const act=body?.act,name=typeof body?.name==='string'?body.name.trim():''
+    if(act==='unmeetup'){
+      const only=body.city===undefined?undefined:Number(body.city)
+      if(only!==undefined&&!numbers.includes(only))return json({ok:false,error:'No such city'},400)
+      const op={op:'unmeetup'}
+      if(body.id!==undefined){
+        if(!Number.isSafeInteger(body.id)||body.id<=0)return json({ok:false,error:'Need a meetup id'},400)
+        op.id=body.id
+      }else if(name)op.name=name
+      else return json({ok:false,error:'Need a meetup id or a name'},400)
+      const per=await Promise.all((only?[only]:numbers).map(n=>ask(env,n,op).then(l=>({...l,city:n}),e=>({city:n,error:String(e?.message),removed:[]}))))
+      const removed=per.flatMap(c=>(c.removed??[]).map(m=>({...m,city:c.city})))
+      if(!removed.length&&!per.some(c=>c.error))return json({ok:false,error:'No such meetup',removed},404)
+      return json({ok:!per.some(c=>c.error),act,removed},per.some(c=>c.error)?502:200)
+    }
     if(typeof act==='string'&&['watch-add','watch-list','watch-rm'].includes(act)){
       if(!env.MEMORY)return json({ok:false,error:'Watch list storage is not configured'},503)
       if(act==='watch-list')return json(await watchStore(env))

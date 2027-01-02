@@ -1,0 +1,33 @@
+/* The card of a city event: a newsCard of news.css, first in its column, which also finds its height and its neighbours. */
+#news>#rally{order:-1}
+#rally{flex-wrap:wrap;row-gap:7px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#rally .pic{display:contents}
+#rally .x{gap:5px;padding:0 6px}
+#rally.hot{border-color:var(--accent)}
+/* A far invitation is one quiet row, as low as a newsChip. */
+#rally.line{flex-wrap:nowrap;gap:8px;padding:3px 4px 3px 11px;border-radius:17px}
+#rally.line svg{width:17px;height:17px}
+#rally.line b{font-size:.88rem;font-weight:650}
+#rally.line .go{min-height:28px;padding:0 10px;border-radius:14px;font-size:.88rem}
+#rally.line .x{min-height:28px;margin-left:-4px}
+/* One call at a time. The fair stays for weeks and a match tells itself again by its timer, so they wait. */
+#news:has(>#rally:not([hidden]))>:is(#event,#fairHint),#news:has(>#rally:not([hidden],.line))>:is(#eventTimer,#events){display:none!important}
+/* The card already shows the way to the event, so the route chip and its room go. */
+#ui:has(#rally.way:not([hidden])) #goal{display:none}
+@media(min-width:1501px){body:not(.touchUi) #ui:has(#rally.way:not([hidden])):not(:has(#fireworkStatus:not([hidden]))) #news{top:max(var(--pad),var(--matchday-below,0px))}}
+/* The widest card (510px in the middle) meets the menu in the corner below this width, so it stands a row lower. */
+@media(max-width:1500px){body:not(.touchUi) #news:has(>#rally:not([hidden])){top:max(calc(var(--pad) + 56px),var(--matchday-below,0px))}}
+body:not(.touchUi) #ui:has(#fireworkHint:not([hidden])):has(#rally:not([hidden])) #news{top:max(calc(var(--top) + 140px),var(--matchday-below,0px))}
+.touchUi #news>#rally.line{width:auto;border-radius:22px}
+.touchUi #rally.line :is(.go,.x){min-height:40px}
+.touchUi #rally.line .go{border-radius:20px}
+.touchUi #rally .x{min-width:44px}
+.touchUi #rally kbd{display:none}
+/* The title with its clock stays on one line. */
+body:not(.touchUi) #news:has(>#rally:not([hidden])){max-width:min(510px,50vw)}
+@media(orientation:portrait) and (max-width:480px){
+  .touchUi #rally:not(.line) .go{order:1;flex:1 0 calc(100% - 6px);margin-right:6px}
+  .touchUi #rally.line .pic{display:none}
+}
+/* The open list of players has its own row of the event and lies over the card. */
+body:not(.touchUi) #ui:has(#roomList:not([hidden])) #rally{visibility:hidden}

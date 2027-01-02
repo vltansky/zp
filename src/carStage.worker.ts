@@ -66,7 +66,7 @@ function build(canvas:OffscreenCanvas,phone:boolean,winter:boolean){
     shown?.tick?.(step,now/1000)
     if(shown)frame()
   }
-  async function show(model:number|Ride,hex?:number){
+  async function show(model:number|Ride,hex?:number,tuning=0){
     want=model
     let car=cars.get(model)
     if(!car)cars.set(model,car=(typeof model==='number'?showCar(model).then((group):Shown=>({group})):showRide(model,winter)).then(c=>{
@@ -77,7 +77,7 @@ function build(canvas:OffscreenCanvas,phone:boolean,winter:boolean){
     try{
       const [ready]=await Promise.all([car,lit])
       if(want!==model)return
-      if(typeof model==='number')paintCar(ready.group,hex)
+      if(typeof model==='number')paintCar(ready.group,hex,'',undefined,tuning)
       if(shown!==ready){
         if(shown)turntable.remove(shown.group)
         shown=ready
@@ -110,7 +110,7 @@ onmessage=({data}:MessageEvent<Ask>)=>{
   try{
     if(data.type==='start')stage=build(data.canvas,data.phone,data.winter)
     else if(data.type==='size')stage?.size(data.width,data.height,data.ratio)
-    else if(data.type==='show')void stage?.show(data.model,data.hex)
+    else if(data.type==='show')void stage?.show(data.model,data.hex,data.tuning)
     else if(data.type==='turn')stage?.turn(data.x,data.y)
     else stage?.rest()
   }catch(error){post({type:'failed',model:-1,reason:String(error)})}

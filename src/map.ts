@@ -37,6 +37,9 @@ function nearbyStreets(world:World,x:number,z:number,across:number,down:number):
 type Streets={roads:Iterable<City['roads'][number]>;areas:Iterable<City['areas'][number]>;buildings:Iterable<City['buildings'][number]>;walks:Iterable<{p:Point;to?:Point}>}
 type Size={width:number;height:number}
 type MiniDraw={at:number;x:number;z:number;heading:number;goalX:number;goalZ:number;guide:Atlas['guide'];width:number;height:number}
+// Someone or something on the map that is worth the trip. Without a `note` it is
+// a person with a task. `reach`: metres from which it waits at the minimap's rim.
+export interface Caller{who:string;p:Point;note?:string;tone?:string;reach?:number;picked?:()=>void}
 export interface Sight extends Place{icon:string;seen:boolean}
 const craftMark:LabelStyle={font:'bold 9px Arial',size:9,fill:'#112521'}
 const miniFirework:LabelStyle={font:'bold 13px system-ui',size:13,fill:'#ffd279'}
@@ -76,8 +79,10 @@ export class Atlas{
   walk?:Point[]
   // Boats and helicopters the player can take.
   craft?:()=>readonly {kind:string;x:number;z:number}[]
-  // People with a task for the player.
-  callers?:()=>readonly {who:string;p:Point}[]
+  // People with a task for the player, and games that start at a place.
+  callers?:()=>readonly Caller[]
+  // What the whole city is called to right now: one marker, or a dot for each thing to collect.
+  rally?:()=>{title:string;joined:boolean;mark?:Point;dots:readonly Point[];open:()=>void}|undefined
   // Everyone else in the shared city.
   people?:()=>readonly MapPerson[]
   /** Whose voice is heard now, by peer. */
@@ -314,7 +319,10 @@ export class Atlas{
     if(mini)this.drawSights(g,cx,cz,k,width,height,true,ratio)
     if(mini)this.drawPeople(g,cx,cz,radius,k)
     if(mini)this.drawEvents(g,cx,cz,k,width)
-    if(!own&&!document.body.classList.contains('gaming'))this.drawCallers(g,x,z,k,mini,width,ratio)
+    if(!own&&!document.body.classList.contains('gaming')){
+      this.drawCallers(g,x,z,k,mini,width,ratio)
+      this.drawRally(g,x,z,k,mini,width,ratio)
+    }
     // Show the physical obstruction across the lane at street scale.
     // Keep the player arrow above it and leave citywide navigation uncluttered.
     for(const b of blocks){
@@ -390,7 +398,6 @@ export class Atlas{
   person(p:Point){
     return this.people?.().map(who=>({who,d:distance(p,[who.x,who.z])*this.zoom})).filter(a=>a.d<16).sort((a,b)=>a.d-b.d)[0]?.who
   }
-  // On the minimap the closest caller outside the circle waits at its rim.
   // An icon for each place, amber until the player has been there. Names go where
   // they do not cover another icon or name, so zooming in brings the rest.
   private drawSights(g:CanvasRenderingContext2D,cx:number,cz:number,k:number,width:number,height:number,mini:boolean,ratio:number){
@@ -456,14 +463,19 @@ export class Atlas{
     if(!this.nearby||Math.hypot(this.nearby.x-x,this.nearby.z-z)>8)this.nearby={x,z,list:nearbyActivities(world,[x,z],reach)}
     return this.nearby.list
   }
+  // On the minimap the closest person outside the circle waits at its rim. A
+  // caller with its own `reach` waits there too, but only from that near.
   private drawCallers(g:CanvasRenderingContext2D,x:number,z:number,k:number,mini:boolean,width:number,ratio:number){
     const rim=mini?width/2/k-9/k:Infinity
     const list=(this.callers?.()??[]).map(c=>({...c,d:distance(c.p,[x,z])})).sort((a,b)=>a.d-b.d)
-    for(const [i,{who,p,d}] of list.entries()){
-      if(d>rim&&i)break
+    let first=true
+    for(const {who,p,d,tone,reach} of list){
+      const waits=reach?d<reach:first
+      if(!reach)first=false
+      if(d>rim&&!waits)continue
       const t=Math.min(1,rim/d)
       g.save();g.translate(x+(p[0]-x)*t,z+(p[1]-z)*t);g.scale(1/k,1/k)
-      g.beginPath();g.arc(0,0,mini?7:9,0,TAU);g.fillStyle='#ffc64d';g.fill()
+      g.beginPath();g.arc(0,0,mini?7:9,0,TAU);g.fillStyle=tone??'#ffc64d';g.fill()
       g.lineWidth=1.5;g.strokeStyle='#152321';g.stroke()
       this.sprites.draw(g,'★',0,mini?3.6:4.3,mini?miniCaller:mapCaller,ratio)
       if(!mini){
@@ -473,6 +485,33 @@ export class Atlas{
       }
       g.restore()
     }
+  }
+  private drawRally(g:CanvasRenderingContext2D,x:number,z:number,k:number,mini:boolean,width:number,ratio:number){
+    const rally=this.rally?.()
+    if(!rally)return
+    g.save()
+    g.fillStyle='#8fe388';g.strokeStyle='#152321';g.lineWidth=1.2/k
+    for(const p of rally.dots){
+      g.beginPath();g.arc(p[0],p[1],(mini?3:6)/k,0,TAU);g.fill();g.stroke()
+    }
+    g.restore()
+    const p=rally.mark
+    if(!p)return
+    const d=distance(p,[x,z]),t=mini?Math.min(1,(width/2-9)/k/d):1
+    g.save();g.translate(x+(p[0]-x)*t,z+(p[1]-z)*t);g.scale(1/k,1/k)
+    g.beginPath();g.arc(0,0,mini?7:10,0,TAU);g.fillStyle='#8fe388';g.fill()
+    g.lineWidth=1.5;g.strokeStyle='#152321';g.stroke()
+    this.sprites.draw(g,'!',0,mini?3.6:4.3,mini?miniCaller:mapCaller,ratio)
+    if(!mini){
+      g.textAlign='center'
+      g.font='600 12px system-ui';g.lineWidth=3;g.strokeText(rally.title,0,25)
+      g.fillStyle='#c9f5c4';g.fillText(rally.title,0,25)
+    }
+    g.restore()
+  }
+  event(p:Point){
+    const rally=this.exploring?undefined:this.rally?.()
+    return rally?.mark&&distance(p,rally.mark)*this.zoom<18?rally:undefined
   }
   point(e:MouseEvent):Point{
     const {left,top,width,height}=this.map.getBoundingClientRect()

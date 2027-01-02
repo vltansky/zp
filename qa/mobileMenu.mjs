@@ -51,10 +51,20 @@ const faults=(page,insets)=>page.evaluate(({top=0,right=0,bottom=0,left=0})=>{
   const safe={l:left,t:top,r:innerWidth-right,b:innerHeight-bottom}
   const box=e=>e.getBoundingClientRect(),found=[]
   const inside=(b,o)=>b.left>=o.l-.5&&b.right<=o.r+.5&&b.top>=o.t-.5&&b.bottom<=o.b+.5
-  // The way out stays in view whatever the section scrolls to.
-  const out=['menuBack','resume','closeMenu'].map(id=>document.getElementById(id)).filter(e=>e.checkVisibility())
-  if(!out.length)found.push('no way out')
-  for(const e of out)if(!inside(box(e),safe))found.push(e.id+' is cut off')
+  // Tapping a lower tab scrolls the rail on short phones. Only X stays pinned.
+  const close=document.getElementById('closeMenu'),back=document.getElementById('menuBack')
+  const checkClose=()=>{
+    const b=box(close)
+    if(!close.checkVisibility()||!inside(b,safe))found.push('closeMenu is cut off')
+    else if(!close.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)))found.push('closeMenu is covered')
+  }
+  checkClose()
+  const rail=menu.querySelector('.rail'),resume=document.getElementById('resume')
+  rail.scrollTop=rail.scrollHeight
+  checkClose()
+  rail.scrollTop=0
+  if(resume.checkVisibility()&&!inside(box(resume),safe))found.push('resume is cut off at the top')
+  if(back.checkVisibility()&&!inside(box(back),safe))found.push('menuBack is cut off')
   if(menu.scrollWidth>innerWidth||panes.scrollWidth>panes.clientWidth)found.push('scrolls sideways')
   const all=[...menu.querySelectorAll('button,select,input,label,.links a')].filter(e=>e.checkVisibility())
   for(const e of all){
@@ -75,8 +85,8 @@ const faults=(page,insets)=>page.evaluate(({top=0,right=0,bottom=0,left=0})=>{
     e.scrollIntoView({block:'center'})
     if(!inside(box(e),safe))found.push(name(e)+' cannot be reached')
   }
+  menu.scrollTop=rail.scrollTop=0
   // Tiles and rows never touch each other.
-  menu.scrollTop=menu.querySelector('.rail').scrollTop=0
   const pressable=all.filter(e=>e.matches('button')&&!panes.contains(e)).map(e=>{
     const {left,right,top,bottom}=box(e)
     return [name(e),{left,right,top,bottom}]

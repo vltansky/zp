@@ -16,9 +16,9 @@ export interface LoadProfile {
 }
 
 const peerShares=[1,.5,.25,0] as const
-const densities=[1,.82,.65,.5] as const
+const densities=[1,.82,.52,.32] as const
 const substepCaps=[3,2,1,1] as const
-const driveCaps=[16,10,6,5] as const
+const driveCaps=[16,10,5,3] as const
 const parkedShares=[1,.75,.5,.28] as const
 const parkedRanges=[1,.86,.72,.58] as const
 const vehicleLods=[1,1.25,1.6,2.1] as const
@@ -38,4 +38,27 @@ export function applyAdaptiveLoad(level:number,traffic:{density:number},foot:{de
   foot.density=profile.density
   session?.setPeerLimit(profile.peers)
   return profile
+}
+
+// One-shot automatic fallback from medium (1) to direct-to-screen low (0) when
+// a GPU-bound device stays pinned at FrameBudget's absolute floor without a
+// manual user preset override.
+export function createQualityFallback(allow:boolean){
+  let manual=false,done=false
+  if(allow&&typeof document!=='undefined'){
+    document.addEventListener('change',e=>{
+      if(e.isTrusted&&(e.target as HTMLElement|null)?.id==='quality')manual=true
+    })
+  }
+  return (exhausted:boolean,sky:{quality:number;set(reduceOnly?:boolean):void},budget:{reset():void},resize:()=>void)=>{
+    if(!allow||manual||done||!exhausted||sky.quality!==1)return false
+    done=true
+    sky.quality=0
+    sky.set()
+    budget.reset()
+    const select=typeof document!=='undefined'?document.getElementById('quality') as HTMLSelectElement|null:null
+    if(select)select.selectedIndex=0
+    resize()
+    return true
+  }
 }

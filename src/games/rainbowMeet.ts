@@ -35,7 +35,8 @@ const turn=Math.PI*2
 // Seconds the wheels may bite between two slides of one run: a tap of the
 // handbrake or a change of direction does not break it, a straight does.
 const bridge=1.2
-// Long enough to turn round on the boulevard and come back.
+// Long enough to turn round on the boulevard and come back. During the warm-up
+// the car then goes back to the start, later the run ends.
 const away=10
 // Same circle over and over: every further lap moves the crowd less.
 const boredom=.3
@@ -54,7 +55,8 @@ const inSquare=(x:number,z:number)=>{
   return Math.abs(dx*u[0]+dz*u[1])<58&&Math.abs(dx*v[0]+dz*v[1])<49
 }
 
-export type MeetEvent='lap'|'turned'|'hit'|'full'|'stuck'
+// The last three put every car back at the start.
+export type MeetEvent='lap'|'turned'|'hit'|'full'|'stuck'|'astray'|'out'
 export class Meet{
   elapsed=0
   // Seconds since the crowd began to judge: after the first lap or the warm-up.
@@ -66,7 +68,7 @@ export class Meet{
   longest=0
   hits=0
   peaked=false
-  over?:'bored'|'left'
+  over?:'bored'|'left'|'out'
   private same=0
   private way=0
   private back=0
@@ -85,6 +87,12 @@ export class Meet{
   get laps(){return this.streak/turn}
   get best(){return this.longest/turn}
   get met():[boolean,boolean,boolean]{return [this.best>=3,this.peaked,this.started&&!this.hits]}
+  // The next frame starts from a new pose, so its turn must not count as a spin.
+  private again(event:'stuck'|'astray'|'out'):MeetEvent{
+    this.still=this.outside=this.streak=this.same=this.way=this.back=0
+    this.gap=Infinity;this.bumped=false;this.yaw=undefined
+    return event
+  }
   frame(dt:number,p:Pick<Player,'x'|'z'|'yaw'|'speed'|'side'|'driftingFor'|'contacts'|'drive'>,scared=false):MeetEvent|undefined{
     if(this.over)return
     if(this.yaw===undefined){this.yaw=p.yaw;this.contacts=p.contacts}
@@ -97,14 +105,22 @@ export class Meet{
     const rolling=Math.hypot(p.speed,p.side)
     this.bumped=touched||this.bumped&&rolling<3
     this.still=this.bumped&&rolling<1?this.still+dt:0
-    if(!p.drive){this.over='left';return}
+    if(!p.drive){
+      if(!this.warming){this.over='out';return}
+      // The warm-up runs from here, or someone who never drove off could step
+      // out for ever and always land behind the wheel.
+      this.started=true
+      return this.again('out')
+    }
     this.started||=Math.abs(p.speed)>.5
     if(!this.started)return
     this.elapsed+=dt
-    // The next frame starts from a new pose, so its turn must not count as a spin.
-    if(this.still>pinned){this.still=this.outside=0;this.bumped=false;this.yaw=undefined;return 'stuck'}
+    if(this.still>pinned)return this.again('stuck')
     this.outside=inSquare(p.x,p.z)?0:this.outside+dt
-    if(this.outside>away){this.over='left';return}
+    if(this.outside>away){
+      if(this.warming)return this.again('astray')
+      this.over='left';return
+    }
     this.quick=p.speed>(this.quick?slow:fast)
     let event:MeetEvent|undefined
     const pace=Math.hypot(p.speed,p.side),slide=p.driftingFor>.05&&pace>3

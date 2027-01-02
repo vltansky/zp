@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 
 const [file,picture='dist/city-sound.png']=process.argv.slice(2)
 await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{file:file||undefined,hash:'from-entrance',viewport:{width:1280,height:800},console:true,frames:6,timeout:120000,setup:page=>page.setDefaultTimeout(120000)})
+  const {page,errors}=await openGame(browser,{file:file||undefined,hash:'from-entrance',viewport:{width:1280,height:800},console:true,frames:6})
   // Browsers only let audio start from a gesture, so city sound is on by
   // default but must not exist before the first key or pointer press.
   assert.equal(await page.evaluate(()=>!!sim.ui.ambience),false)

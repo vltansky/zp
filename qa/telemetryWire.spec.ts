@@ -50,10 +50,10 @@ test('a point keeps known fields in their columns and marks the kind of traffic'
   assert.deepEqual([perfPoint.tier,perfPoint.dt_p95_ms,perfPoint.gpu_ms,perfPoint.shadow_ms,perfPoint.stutter_500,perfPoint.weight],['light',32.4,14.1,1.2,1,4])
   assert.equal(read('zp_perf',decode(body('zp_perf',{tier:'bogus'}))![0]).tier,'other')
   const diff=perfCheckSummary([
-    {build:'new1',os:'android',gpu:'mali',last_seen:'2027-01-02 01:00:00',play_s:600,fps_w:600*18,slow_s:360,draws_w:600*420,perf_s:600,p95_w:600*70,webgl:0},
-    {build:'old1',os:'android',gpu:'mali',last_seen:'2027-01-02 00:00:00',play_s:600,fps_w:600*28,slow_s:180,draws_w:600*320,perf_s:600,p95_w:600*45,webgl:0},
-    {build:'new1',os:'win',gpu:'intel',last_seen:'2027-01-02 01:00:00',play_s:600,fps_w:600*36,slow_s:90,draws_w:600*300,perf_s:600,p95_w:600*28,webgl:0},
-    {build:'old1',os:'win',gpu:'intel',last_seen:'2027-01-02 00:00:00',play_s:600,fps_w:600*24,slow_s:240,draws_w:600*310,perf_s:600,p95_w:600*42,webgl:0},
+    {build:'new1',os:'android',gpu:'mali',last_seen:'2027-01-02 01:00:00',play_s:600,fps_w:600*18,slow_s:360,draws_s:600,draws_w:600*420,perf_s:600,p95_w:600*70,webgl:0},
+    {build:'old1',os:'android',gpu:'mali',last_seen:'2027-01-02 00:00:00',play_s:600,fps_w:600*28,slow_s:180,draws_s:600,draws_w:600*320,perf_s:600,p95_w:600*45,webgl:0},
+    {build:'new1',os:'win',gpu:'intel',last_seen:'2027-01-02 01:00:00',play_s:600,fps_w:600*36,slow_s:90,draws_s:600,draws_w:600*300,perf_s:600,p95_w:600*28,webgl:0},
+    {build:'old1',os:'win',gpu:'intel',last_seen:'2027-01-02 00:00:00',play_s:600,fps_w:600*24,slow_s:240,draws_s:0,draws_w:0,perf_s:600,p95_w:600*42,webgl:0},
   ])
   assert.match(diff[0].status,/^REGRESSION:.*fps_drop.*slow_up.*p95_up.*draws_up/)
   assert.equal(diff[1].status,'IMPROVED')
@@ -256,7 +256,7 @@ test('the ChatGPT funnel counts players once and leaves our own trial out',async
   const rows=[row('a','phone','request:sent ai:offer'),row('a','phone','request:sent ai:offer ai:note ai:chatgpt'),row('b','desktop','request:queued ai:offer ai:note'),
     row('c','desktop','request:sent'),row('d','desktop','ai:menu ai:copy')]
   const pull=(number:number,merged_at:string|null,created_at=new Date().toISOString())=>({number,created_at,pull_request:{merged_at}})
-  const pulls=await playerPulls(24,(async()=>Response.json([pull(935,null),pull(1062,null),pull(940,null),pull(941,'2027-01-02'),pull(900,null,'2026-12-01'),{number:942,created_at:new Date().toISOString()}])) as any)
+  const pulls=await playerPulls(24,(async()=>Response.json([pull(935,null),pull(1062,null),pull(1148,null),pull(940,null),pull(941,'2027-01-02'),pull(900,null,'2026-12-01'),{number:942,created_at:new Date().toISOString()}])) as any)
   assert.deepEqual(pulls.map(p=>p.number),[940,941])
   const [desktop,phone,all]=aiSummary(rows,pulls) as any[]
   assert.deepEqual([phone.sent_note,phone.to_chatgpt,desktop.sent_note,desktop.opened,desktop.to_chatgpt,desktop.from_menu],[1,1,2,1,0,1])

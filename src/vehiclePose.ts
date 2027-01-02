@@ -95,3 +95,12 @@ export function trafficCarPose(out:Matrix4,w:World,car:Placed,model:number,road:
   support.fit(road,x,w.ground(x,z,level(w,car),true),z,u,v,model,.012)
   return out.makeRotationFromEuler(angles.set(-support.bank,-Math.atan2(v,u),support.pitch,'YZX')).setPosition(x,support.height,z)
 }
+
+// Distant passenger cars past wheel-tilt visibility use one centre ground
+// sample instead of five world.ground + four terrainY wheel fits.
+export function trafficCarPoseFast(out:Matrix4,w:World,car:Placed,support:WheelSupport){
+  const {x,z,u,v}=car
+  const y=w.ground(x,z,level(w,car),true)+.012
+  support.height=y;support.pitch=0;support.bank=0;support.twist=0
+  return out.makeRotationY(-Math.atan2(v,u)).setPosition(x,y,z)
+}

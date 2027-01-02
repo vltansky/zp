@@ -299,6 +299,7 @@ function snapshot(car:T.Group,pool:Pool,stage:Stage,driver:T.BufferGeometry){
   const occSyncs:OccSync[]=[]
   const addPart=(geometry:T.BufferGeometry,material:T.Material,solid:boolean,matrix:T.Matrix4,paint:boolean,maxTier:number,wheel?:Wheel)=>{
     const batch=pool(geometry,material,4,false,solid)
+    if(wheel)batch.userData.rimSurface=true
     batch.name=car.name
     const tiers=carErrors.map(()=>batch)
     sources.push({geometry,material,solid,tiers,maxTier})

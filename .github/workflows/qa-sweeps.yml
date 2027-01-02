@@ -18,7 +18,9 @@ permissions:
 
 concurrency:
   group: qa-sweeps-main
-  cancel-in-progress: true
+  # A full round takes longer than the gap between pushes on a busy day, and cancelling
+  # left 17 of 20 rounds unfinished. GitHub keeps only the newest waiting run.
+  cancel-in-progress: false
 
 jobs:
   plan:
@@ -96,7 +98,7 @@ jobs:
           touch dist/index.html dist/Zaporizhzhia.html
           ZP_NO_REBUILD=1 node qa/guard.mjs ${{ matrix.part }} --out dist/qa/guard
       - name: Upload guard report on failure
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: main-guard-failure-${{ strategy.job-index }}-${{ github.run_id }}
@@ -133,7 +135,7 @@ jobs:
           touch dist/index.html dist/Zaporizhzhia.html
           ZP_NO_REBUILD=1 ZP_BROWSER_LIMIT=1 ZP_HEADLESS_WORKERS=2 node qa/run.mjs --fresh ${{ matrix.name }}
       - name: Upload log on failure
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: sweep-${{ matrix.name }}-${{ github.run_id }}

@@ -1,0 +1,58 @@
+.tuningMenu{border-block:1px solid #ffffff20;padding:6px 0;color:#fff}
+.tuningMenu summary{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font-size:15px}
+.tuningMenu summary span{margin-left:auto;text-align:right;font-size:13px;color:#ffce68;font-variant-numeric:tabular-nums}
+.tuningMenu summary::after{content:'+';font-size:20px}
+.tuningMenu[open] summary::after{content:'–'}
+.tuningMenu[open] summary span,.tuningMenu[hidden],.tuning[hidden],.tuneTab[hidden]{display:none}
+.tuneView{position:relative;height:clamp(120px,22vh,190px);background:radial-gradient(ellipse at 50% 84%,#57616b,#252b32 60%,#181d22);border-radius:14px}
+.tuneView canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;object-fit:contain}
+.tuning{font:600 14px/1.3 system-ui;color:white;margin:8px 0 12px}
+.tuning strong{display:block;text-wrap:balance;font-size:13px;font-variant-numeric:tabular-nums}
+.tuning progress{display:block;width:100%;height:7px;margin:5px 0;accent-color:#ffc24d}
+.tuning progress[hidden]{display:none}
+.tuning .finishes,.tuneActions{display:flex;align-items:center;gap:4px}
+.tuning .finishes span{flex:1}
+#settings .tuning button,#lobby .tuning button,#lobby .tuneTab{background:#ffffff15;color:white;font:600 13px/1.2 system-ui;min-height:40px;border:0;border-radius:10px;padding:5px 9px;cursor:pointer}
+#settings .finishes button,#lobby .finishes button{position:relative;display:grid;place-items:center;width:clamp(32px,9vw,42px);height:42px;padding:0;background:none}
+.finishes button::before{content:'';width:27px;height:20px;border:1px solid #ffffff80;background:var(--finish);border-radius:6px;transform:skew(-10deg)}
+.finishes .rim::before{width:25px;height:25px;transform:none;border-radius:50%;background:radial-gradient(circle,var(--finish) 19%,transparent 20%),repeating-conic-gradient(var(--finish) 0 16deg,#242830 16deg 45deg);box-shadow:inset 0 0 0 3px var(--finish)}
+.finishes .original::before{background:linear-gradient(135deg,transparent 44%,#eee 45% 53%,transparent 54%);box-shadow:none}
+.finishes button[aria-pressed=true]::before{outline:2px solid #ffc24d;outline-offset:2px}
+.finishes .paintLocked::after{left:80%;top:70%}
+.tuneActions{margin-top:6px;flex-wrap:wrap}
+.tuneActions span{flex:1;min-width:78px;color:#ffce68;font-size:12px}
+#settings .tuneActions button:last-child,#lobby .tuneActions button:last-child{background:#ffc24d;color:#14171d}
+.tuning button:disabled{opacity:.48}
+#lobby .tuneTab{margin-top:4px;padding-inline:14px}
+#lobby .tuning .finishes{gap:0}
+#lobby .finishes button{width:31px}
+.finishes .rim[data-vip]::before{background:conic-gradient(#163e93,#80deff,#2561dd,#aeecff,#163e93)}
+.finishes .rim[data-vip]::after{content:'VIP';position:absolute;inset:auto auto 0 50%;transform:translateX(-50%);font:800 9px/12px system-ui;color:#101927;background:#9edfff;border-radius:3px;padding:0 3px;width:auto;height:auto;box-shadow:none}
+.tuningMenu{container-type:inline-size}
+@container (max-width:310px){
+  .tuningMenu .finishes{flex-wrap:wrap;gap:0}
+  .tuningMenu .finishes span{flex-basis:100%}
+  #settings .finishes button{width:16%}
+}
+#lobby .tuning{font-size:12px}
+@media(orientation:landscape) and (max-height:720px){
+#lobby .card:has(.tuneTab:not([hidden])){max-height:48vh;overflow:auto}
+}
+#lobby .stage canvas.tuneSketch{display:none;pointer-events:none;object-fit:contain}
+#lobby .stage.tuneFallback:not(.live) canvas.tuneSketch{display:block;opacity:1}
+#lobby .stage.tuneFallback:not(.live) img{opacity:0}
+/* Let the portrait preview use what the controls leave above them. The
+   nickname, paint and tuning panels all have different natural heights. */
+@media(orientation:portrait){
+  [data-lobby=garage] #lobby{display:grid;grid-template-rows:64px minmax(86px,1fr) auto calc(max(26px,env(safe-area-inset-bottom) + 12px) + 246px)}
+  #lobby .stage{position:relative;inset:auto;grid-row:2}
+  #lobby .stage .hint{display:none}
+  #lobby .card{position:relative;inset:auto;grid-row:3;margin:0 var(--edge);max-height:calc(100dvh - 400px - max(26px,env(safe-area-inset-bottom) + 12px));overflow:auto}
+  #lobby .finishes button{width:clamp(30px,10vw,44px)}
+  #lobby .tuning .finishes span{min-width:42px}
+}
+#settings .tuneShortcut{display:flex;align-items:center;flex-wrap:wrap;gap:3px 10px;align-self:stretch;text-align:left;margin-top:8px;min-height:44px;padding:8px 12px;background:#ffc24d12;border:1px solid #ffc24d45;border-radius:12px;color:#ffce68;font:600 13px/1.3 system-ui;cursor:pointer}
+#settings .tuneShortcut span{color:#f0f2f6;font-size:12px;margin-left:auto}
+#settings .tuneShortcut:hover{background:#ffc24d28}
+#settings .tuneShortcut[hidden]{display:none}
+.finishes button[data-fresh] small{position:absolute;top:0;left:50%;transform:translateX(-50%);background:#ffce68;color:#1b1d20;font:800 9px/12px system-ui;border-radius:3px;padding:0 2px}

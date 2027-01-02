@@ -113,25 +113,12 @@ async function check(label,viewport,touch){
   assert.equal(await open(),false)
   await page.waitForFunction(()=>!controls.paused,null,{timeout:3000})
   assert.equal(await page.evaluate(()=>document.getElementById('settings').open),false,'Escape opened no menu')
-  // The pause menu: no note yet.
-  await page.keyboard.press('Escape')
-  await page.locator('#aiMenu').scrollIntoViewIfNeeded()
-  await shot('menu')
-  await page.locator('#aiMenu').click()
-  await sheet.locator('.aiGo[href]').waitFor()
-  await fits()
-  await shot('from-menu')
-  assert.equal(await sheet.locator('.aiNote').isVisible(),false)
-  await sheet.locator('.aiCopy').click()
-  assert.match(await page.evaluate(()=>copied.at(-1)),/Ask me for one small thing/)
-  await page.keyboard.press('Escape')
-  assert.equal(await page.evaluate(()=>document.getElementById('settings').open),true,'closing returns to the menu')
-  assert.equal(await page.evaluate(()=>controls.paused),true)
+  assert.equal(await page.locator('#aiMenu').count(),0,'the pause menu has no second way in')
   assert.deepEqual(errors,[])
   await page.close()
 }
 try{
   await check('desktop',{width:1280,height:800},false)
   await check('phone',{width:390,height:844},true)
-  console.log('PASS the AI sheet: after a note and from the menu, prompt, link, copy, Escape')
+  console.log('PASS the AI sheet: after a note, prompt, link, copy, Escape')
 }finally{await browser.close()}

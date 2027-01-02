@@ -30,7 +30,7 @@ await browserTurns('retailSurvey',rows,batch=>withBrowser(async browser=>{
   const part=[],allErrors=[]
   let nextIndex=0
   await Promise.all(Array.from({length:concurrency},async()=>{
-    const {page,errors}=await openGame(browser,{file:game,viewport:{width:800,height:480},frames:3,console:true})
+    const {page,errors}=await openGame(browser,{noRaster:'runner',file:game,viewport:{width:800,height:480},frames:3,console:true})
     try{
       for(;;){
         const item=items.next()
@@ -41,7 +41,7 @@ await browserTurns('retailSurvey',rows,batch=>withBrowser(async browser=>{
           const {city,world,player,jump,stats,district}=sim
           // Web builds stream collision data. Until it arrives player.free
           // rejects every candidate in the district, even on an open pavement.
-          await district.prefetch(t.x,t.z)
+          await streamTo(t.x,t.z)
           document.body.classList.add('clean')
           const close=Math.max(3.4,t.width*.81)
           const wide=t.width>9

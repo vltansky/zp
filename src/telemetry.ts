@@ -131,6 +131,12 @@ export function missionMeter(send:Send){
   }
 }
 
+// A gathering of the city, src/rally. The player's own steps and their result.
+function rallyMeter(send:Send){
+  return (what:{kind:string,step:string,detail:string},size:{people:number,mine:number,rank:number,lead:number,seconds:number})=>
+    send('zp_rally',{...what,...size})
+}
+
 // Shared across the street-to-city handoff. Callers sample only player-controlled
 // physics, excluding passengers, respawns and camera movement.
 export function movementMeter(send:Send){
@@ -497,10 +503,12 @@ function connect(){
       timer=window.setInterval(check,clockPeriod)
     }
   }
+  const flushes:(()=>void)[]=[]
   function away(){
     watch()
     deliver.together(()=>{
       lag.reset();lag.flush();play.flush();usage.flush()
+      for(const fn of flushes)fn()
       loading.leave(performance.now())
     })
   }
@@ -551,7 +559,7 @@ function connect(){
   const presses=typeof PerformanceObserver==='undefined'||!PerformanceObserver.supportedEntryTypes?.includes('event')?undefined:
     new PerformanceObserver(list=>{for(const e of list.getEntries())if(/^(pointer|key|click)/.test(e.name))slowest=Math.max(slowest,e.duration)})
   try{presses?.observe({type:'event',durationThreshold:104} as PerformanceObserverInit)}catch{/* Only the press delays are missing then. */}
-  function lobbyStep(step:'open'|'early'|'place'|'weather'|'ready'|'go'){
+  function lobbyStep(step:'open'|'early'|'place'|'weather'|'ready'|'hidden'|'go'){
     const name='lobby-'+step
     if(stages.has(name))return
     stages.add(name)
@@ -576,8 +584,11 @@ function connect(){
       send('zp_account',{step,way,reason})
       if(step==='fail')fault('account',undefined,'',(way+' '+reason).trim())
     },
-    match:(data:Record<string,string|number>)=>send('zp_match',data),lag,ping:check,pong,connection,
-    loading:stage,street:loading.street,boot:loading.boot,holding:loading.holding,navigating:loading.navigating,used:usage.used,mission:missionMeter(send),
+    match:(data:Record<string,string|number>)=>send('zp_match',data),
+    perf:(data:Record<string,string|number>)=>send('zp_perf',{gpu:gpu(),...data}),
+    onFlush:(fn:()=>void)=>{flushes.push(fn)},
+    lag,ping:check,pong,connection,
+    loading:stage,street:loading.street,boot:loading.boot,holding:loading.holding,navigating:loading.navigating,used:usage.used,mission:missionMeter(send),rally:rallyMeter(send),
     killed:(stage:string,seconds:number,sure:boolean,low:boolean)=>send('zp_killed',{stage,seconds,sure:Number(sure),graphics:low?'low':'normal'}),
     ready(began=0){
       const now=performance.now(),times=loading.steps(now)

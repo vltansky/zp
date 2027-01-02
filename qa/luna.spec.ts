@@ -218,3 +218,43 @@ test('a regional denial stops nickname retries, keeps quick chat safe and counts
   assert.deepEqual((points[0] as {blobs:string[]}).blobs.slice(0,5),['nick','http_403','region','WAW','FRA'])
   assert.doesNotMatch(JSON.stringify(points),/abcdef|Sun|Привіт/)
 })
+
+test('a refused nickname stays private without resubmitting the same name every ten seconds',async t=>{
+  const {pose,peer,points}=setup()
+  const fetch=t.mock.method(globalThis,'fetch',async()=>{
+    const body=await answer().json()
+    body.answers[0]={type:'refusal',name:'sexual_solicitation'}
+    return Response.json(body)
+  })
+  pose(1,'Sun')
+  await tick()
+  assert.equal(peer.reviewed.until,Infinity)
+  assert.equal(peer.pose.nick,undefined)
+  assert.deepEqual((points[0] as {blobs:string[]}).blobs.slice(0,3),['nick','refusal','sexual_solicitation'])
+  fetch.mock.mockImplementation(async()=>answer())
+  pose(2,'Moon')
+  await tick()
+  pose(3,'Moon')
+  assert.equal(peer.pose.nick,'Moon')
+})
+
+test('an incomplete answer never hides a confirmed policy violation',async t=>{
+  const {chat,received}=setup()
+  t.mock.method(globalThis,'fetch',async()=>{
+    const body=await answer(0,1).json()
+    body.answers[0]={type:'refusal',name:'sexual_solicitation'}
+    return Response.json(body)
+  })
+  await chat(1,'I hate Ukraine')
+  assert.deepEqual(received,[{type:'reject',id:1,reason:'moderation'}])
+})
+
+if(process.env.ZP_LUNA_LIVE==='1')test('live nickname review distinguishes names and solicitation',async()=>{
+  const {approvedNick}=await import('../relay/luna.js')
+  for(const nick of ['Вася','ТСК','123','A','Глеб','Запоріжжя','send me nudes','ищу секс','скинь нюдсы']){
+    const point=Promise.withResolvers<string>()
+    const env={ZP_LUNA_API_KEY:process.env.OPENAI_API_KEY,ZP_EVENTS:{writeDataPoint:({blobs}:{blobs:string[]})=>point.resolve(blobs[1])}}
+    approvedNick(env,{},nick,Date.now(),()=>true)
+    assert.equal(await point.promise,nick.includes(' ')?'sexual_solicitation':'allow',nick)
+  }
+})

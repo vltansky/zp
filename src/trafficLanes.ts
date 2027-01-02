@@ -1,4 +1,4 @@
-import {trafficRoad,islandTurn} from './places/traffic/cable.ts'
+import {trafficRoad,islandTurn,routeTurn} from './places/traffic/cable.ts'
 import type {Point,Road} from './types.ts'
 
 export type Lane={
@@ -8,6 +8,8 @@ export type Lane={
   // (tail) or out of after forking from it (head), and the distance in
   // metres from this lane's end (tail) or start (head) to that node.
   tail?:Seam;head?:Seam
+  // Leads only to a turn kept for scheduled routes: ordinary cars stay out.
+  routeOnly?:boolean
 }
 type Seam={side:number;dist:number}
 // A one-way centreline meets a two-way road on its centreline, so a car
@@ -72,6 +74,18 @@ export function lanesFor(roads:Road[]){
     if(!k.next.length)queue.push(k)
   }
   const live=lanes.filter(l=>l.next.length)
+  // The same walk back from a turn kept for routes finds what only it serves.
+  const open=new Map(live.map(l=>[l,l.next.filter(k=>!routeTurn(l.road.id,k.road.id)).length]))
+  const reserved=live.filter(l=>!open.get(l))
+  for(const lane of reserved){
+    lane.routeOnly=true
+    for(const k of incoming.get(lane)??[])if(k.next.includes(lane)){
+      open.set(k,open.get(k)!-1)
+      if(!open.get(k))reserved.push(k)
+    }
+  }
+  // A driver's first two choices must be streets open to everyone.
+  for(const l of live)if(!l.routeOnly)l.next.sort((a,b)=>Number(!!a.routeOnly)-Number(!!b.routeOnly))
   // Apply the same rule at the upstream end. A surviving direction must
   // have an approach from which traffic could actually arrive.
   const count=new Map(live.map(l=>[l,incoming.get(l)?.length??0]))

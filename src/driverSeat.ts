@@ -1,3 +1,5 @@
+import {refreshPanes} from './carPaint.ts'
+import {registerPane,untuned} from './tuningFinish.ts'
 import {ownerParts} from './periodAccessories.ts'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -37,17 +39,19 @@ export function fillSeats(car:T.Object3D,taken:readonly number[]){
 
 // A driver can switch cameras before pedestrians finish loading.
 // Clone each pane once, whichever arrives first.
-const glazing=new WeakMap<T.Group,T.Material[]>()
+const glazing=new WeakMap<T.Group,T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>[]>()
 export function playerGlass(body:T.Group){
   const ready=glazing.get(body)
   if(ready)return ready
-  const panes:T.Material[]=[]
+  const panes:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>[]=[]
   body.traverse(o=>{
     if(!(o instanceof T.Mesh))return
     const m=o.material
     if(!['Windows','material_23','Glass'].includes(m.name))return
     if(m.name==='Glass'&&o.geometry.boundingBox.max.y<.8)return
-    const pane=o.material=m.clone()
+    const outside=untuned(m)
+    const pane=o.material=outside.clone()
+    registerPane(body,pane,outside)
     coat(pane,'glass')
     if(body.name==='ВАЗ-2109'||body.name==='Daewoo Nexia')pane.defines={...pane.defines,REAR_FILM:1}
     pane.transparent=true
@@ -55,9 +59,10 @@ export function playerGlass(body:T.Group){
     pane.side=T.DoubleSide
     pane.depthWrite=true
     o.renderOrder=1
-    panes.push(pane)
+    panes.push(o)
   })
   glazing.set(body,panes)
+  refreshPanes(body)
   return panes
 }
 

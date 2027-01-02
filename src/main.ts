@@ -20,6 +20,7 @@ import {inSlices,finish,resumeLater,runFor} from './startupWork.ts'
 import {uniforms} from './warmScene.ts'
 import {gaugeStreet,pictureDrawn} from './openingFrames.ts'
 import {startup,chosen,progress,failed,land} from './startup.ts'
+import {loadingFrame,loadingTimer} from './hiddenLoad.ts'
 import {clubMemory} from './clubMemory.ts'
 import {doorPlay} from './doorPlay.ts'
 import {drawnDoors} from './doorsteps.ts'
@@ -35,6 +36,7 @@ import {multiplayer} from './multiplayer.ts'
 import {FireworkPlay} from './newYear/fireworkPlay.ts'
 import {arenaCentre} from './arenaPlan.ts'
 import {matchActive,matchdayForced} from './matchday/schedule.ts'
+import {cityEvents} from './cityEvents.ts'
 import {galaPreview} from './newYear/showPlan.ts'
 import {changeRequestPanel} from './changeRequestPanel.ts'
 import {gameHost} from './games/host.ts'
@@ -56,7 +58,8 @@ import {lessonDue} from './lesson.ts'
 import {directStart,firstVisit,openingId,menu,menuReady} from './menu.ts'
 import {FrameBudget,presentationRatio,ProMotionPacer,RetinaBudget} from './frameBudget.ts'
 import {applyGpuTier} from './gpuTier.ts'
-import {applyAdaptiveLoad} from './adaptiveLoad.ts'
+import {applyAdaptiveLoad,createQualityFallback} from './adaptiveLoad.ts'
+import {connectPerf} from './perfMonitor.ts'
 import {lawns} from './lawns.ts'
 import {litter} from './litter.ts'
 import {prepareAerial,preloadAerial} from './aerial.ts'
@@ -242,8 +245,7 @@ async function start(){
     const pv=renderer.getContext().getExtension('WEBGL_provoking_vertex')
     pv?.provokingVertexWEBGL(pv.FIRST_VERTEX_CONVENTION_WEBGL)
   }
-  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
-  filmCurve(renderer)
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;filmCurve(renderer)
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.065,1580)
   // The scene stays at the origin. An automatic matrix here would make Three
   // multiply the world matrix of every object again on every frame.
@@ -266,7 +268,8 @@ async function start(){
   const pacer=new ProMotionPacer()
   const glInfo=glContext.getExtension('WEBGL_debug_renderer_info')
   const rendererName=glInfo?String(glContext.getParameter(glInfo.UNMASKED_RENDERER_WEBGL)??''):''
-  applyGpuTier(rendererName,device.mobile,!params.has('qa')&&!params.has('graphics'),!!drive?.player.drive||flying,{sky,budget,scene,district})
+  const gpuTier=applyGpuTier(rendererName,device.mobile,!params.has('qa')&&!params.has('graphics'),!!drive?.player.drive||flying,{sky,budget,scene,district})
+  const qualityFallback=createQualityFallback(!params.has('qa')&&!params.has('graphics')&&!params.has('benchmark'))
   // A hidden tab may receive no animation callbacks until it resumes.
   document.addEventListener('visibilitychange',()=>{budget.pause();pacer.pause()})
   // Three downsamples larger images on upload, e.g. the 4096 sky on a phone.
@@ -522,6 +525,7 @@ async function start(){
   const fineCrowns=device.mobile?undefined:new FineCrowns()
   if(fineCrowns)scene.add(fineCrowns.group)
   const glazing=windowProbes(renderer,scene,world,glassMaterial,rooms,[bodyGroup,armsGroup,drink.group,garageFleet.car,birds.group,sky.drops,fleetGroup,passersGroup,troupes,grass.mesh,rubbish.mesh,tracks.mesh,effects.mesh,...(fluff?[fluff.group]:[]),...(fineCrowns?[fineCrowns.group]:[])],vehicleGlass,displays)
+  const perf=connectPerf(telemetry,renderer,gpuTier,()=>sky.takeShadowMs(),()=>glazing.takeProbeMs())
   const frameCabin=cabinView(garageFleet.choices,glazing.road,still,renderer)
   if(pedestrian)frameCabin.hands(pedestrian)
   reflectCars(glazing.road)
@@ -726,10 +730,7 @@ async function start(){
   const visitors=cityDay?(await import('./cityDay/people.ts')).visitors(world,foot):undefined
   ui.onCityJoin=()=>fireworks?.welcome()
   ui.pictureLost=lost
-  ui.onFireworksClock=now=>fireworks?.sync(now)
-  ui.onFireworks=(event,mine,tabs)=>fireworks?.offer(event,mine,tabs)
-  ui.onFireworksWait=until=>fireworks?.wait(until)
-  ui.onFireworksDismiss=()=>fireworks?.dismiss()??false
+  const rally=cityEvents(ui,scene,world,group=>optic.compileAsync(group,sky.quality),{fireworks,session:()=>session,busy:()=>!!games?.running})
   if(pedestrian)session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery,surface,tracks.trace,peerShaders)
   // A change request draws one extra frame on I and copies it before the buffer is discarded.
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})
@@ -747,7 +748,7 @@ async function start(){
   const pin=goalBeacon(scene,world,calm,group=>optic.compileAsync(group,sky.quality))
   const fairThings=new T.Group(),fairPlay=cityDay?new (await import('./cityDay/play.ts')).FairPlay(ui,fairThings,foot,g=>optic.compileAsync(g,sky.quality)):undefined
   const pastimes=new Pastimes(ui,{foot,fair:fairPlay,carAt:(x,z,y)=>traffic.carAt(x,z,.03,undefined,y),still:{world,obstacle:scenery},compile:g=>optic.compileAsync(g,sky.quality),cars:()=>fleet&&garageFleet.choices,
-    party,fireworks:p=>fireworks?.deed(p)??party?.deed(p),traffic:(x,y,z)=>y-world.ground(x,z,y)<2.4&&(traffic.obstacle(x,z,.03,undefined,y)||trams.obstacle(x,z,.03))})
+    party,fireworks:p=>fireworks?.deed(p)??party?.deed(p)??rally.deed(p),traffic:(x,y,z)=>y-world.ground(x,z,y)<2.4&&(traffic.obstacle(x,z,.03,undefined,y)||trams.obstacle(x,z,.03))})
   pastimes.group.add(fairThings)
   scene.add(pastimes.group)
   const hintFair=fairHint(ui,()=>ui.paused||ui.photo.active||games.running||ui.overlook.active||document.body.classList.contains('clean')||!!document.getElementById('loading'))
@@ -995,7 +996,7 @@ async function start(){
       void settle().then(()=>{
         last=performance.now()
         buildingEnds=Math.max(buildingEnds,last+60_000)
-        requestAnimationFrame(firstFrame)
+        nextFrame()
       }).catch(failStartup)
       return
     }
@@ -1037,11 +1038,10 @@ async function start(){
     // base window could cut effects and resize the canvas at the same stop.
     const changed=budget.sample(elapsed,active&&!retina.native,script)
     const retinaChanged=active&&adaptive&&retina.sample(elapsed,p.drive?p.speed:0,budget.reduced)
-    if(changed||retinaChanged){
+    if(budget.exhausted&&!reference&&!ui.photo.active&&!ui.overlook.active&&qualityFallback(true,sky,budget,resize)){/* shifted medium->low */}
+    else if(changed||retinaChanged){
       if(prevScale>1&&budget.scale<prevScale)pacer.release()
       if(budget.reduced!==prevReduced)sky.reduce(budget.reduced)
-      // An ordinary 1x screen has no more pixels to offer. New buffers of the
-      // same size would only cost it a stall.
       if(budget.reduced!==prevReduced||(retinaChanged||budget.scale!==prevScale)&&ratio()!==shownRatio)resize()
     }
     // Keep the first frames for loading, then skip GPU work behind the opaque
@@ -1107,7 +1107,7 @@ async function start(){
       overlook.frame(ready)
       if(!ready){requestAnimationFrame(render);return}
     }else if(landmarkCut!==cameraCut&&!landmarkReady&&(frames>=opens||now<(frames===0?landmarkEnds:buildingEnds))){
-      requestAnimationFrame(frames<opens?firstFrame:render);return
+      nextFrame();return
     }
     landmarkCut=cameraCut
     const seen=vessels.seen(p)
@@ -1135,7 +1135,7 @@ async function start(){
           const hold=whole&&!overlook
           ready=runFor(preroll,!frames?Infinity:hold?12:3)
           if(!ready&&hold){
-            if(++held<5){requestAnimationFrame(frames<opens?firstFrame:render);return}
+            if(++held<5){nextFrame();return}
             preroll.return();ready=true
           }
         }
@@ -1164,11 +1164,11 @@ async function start(){
       else if(!followTram(p,trams.trams))ui.mode()
       else if(p.trip.tram.passenger)ui.checkExit()
     }
-    const qualityPreset=(['low','medium','high'] as const)[sky.quality??1]
-    telemetry?.frame(elapsed,frames>=opens&&!menu.open&&!ui.paused&&!document.hidden&&!referenceCapture,
-      Math.hypot(p.x-x,p.z-z),p.trip||vessels.active?'ride':p.drive?'drive':'walk',
+    const qualityPreset=(['low','medium','high'] as const)[sky.quality??1],playView=budget.reduced?'reduced':qualityPreset,playing=frames>=opens&&!menu.open&&!ui.paused&&!document.hidden&&!referenceCapture
+    telemetry?.frame(elapsed,playing,Math.hypot(p.x-x,p.z-z),p.trip||vessels.active?'ride':p.drive?'drive':'walk',
       p.trip?p.trip.tram?'tram':'bus':vessels.active??(p.drive?garageFleet.choices[p.model]?.name:'foot'),
-      budget.reduced?'reduced':qualityPreset,{script,steps:budget.steps,render:renderSec,draws:stats.draws,tris:stats.triangles,preset:qualityPreset})
+      playView,{script,steps:budget.steps,render:renderSec,draws:stats.draws,tris:stats.triangles,preset:qualityPreset})
+    perf.frame(elapsed,playing,qualityPreset,playView,stats.draws,stats.triangles)
     // Keep the same phase clock when traffic is disabled. Paused and
     // reference frames remain frozen, including newly streamed signals.
     // The clock uses real elapsed time, not the 0.1 s physics clamp, so slow
@@ -1201,7 +1201,8 @@ async function start(){
     club(p.inClub&&!p.room,p.y,ui.paused?0:dt,sky.light)
     showSpans(p.x,p.z,sky.quality)
     showDam(cam.position.x,cam.position.z,sky.quality)
-    if(!winter&&!holiday){grass.frame(cam);rubbish.frame(cam.position)}
+    const stagger=budget.reliefLevel>=2&&!referenceCapture&&!photo.active,even=(frames&1)===0
+    if(!winter&&!holiday&&(!stagger||even)){grass.frame(cam);rubbish.frame(cam.position)}
     drink.frame(ui.paused?0:dt,photo.active&&p.seat?p.seat.yaw:p.yaw,photo.active?0:p.pitch)
     resetSparks()
     party?.restore()
@@ -1240,6 +1241,7 @@ async function start(){
     district.damage.frame(p)
     newYear?.frame(now*.001,cam.position,district.heads)
     fireworks?.frame(ui.paused,cam.position,dt)
+    rally.frame(ui.paused)
     if(fireworks)celebrate?.(cam.position,ui.paused?0:dt,fireworks.gathering,fireworks.looking,winter||holiday)
     visitors?.(cam,p,ui.paused?0:dt)
     drifts?.frame(cam.position)
@@ -1259,7 +1261,7 @@ async function start(){
     sky.photo=photo.active||aerial>0
     const mapHeight=district.mapped&&mapFocus?cam.position.y-mapFocus.y:0
     mapShadow.reach=mapReach(mapHeight)
-    updateLampGrid(district.heads,cam.position.x,cam.position.z)
+    if(!stagger||!even)updateLampGrid(district.heads,cam.position.x,cam.position.z)
     showFineCrowns(referenceCapture?1:dt)
     sky.frame(cam.position,now*.001,p,tilt,newYear?.lamps(district.lamps,cam.position)??district.lamps,district.casters+landmarkStream.casters,
       !!vessels.active||!!pedestrian?.body.visible||garageFleet.car.visible||!!session?.group.children.length||(traffic.cars.length>0||foot.people.length>0||trams.trams.length>0)&&!referenceCapture&&!ui.paused,!district.queue.length,breeze,cam.fov,mapFocus,district.nearCasters+landmarkStream.casters)
@@ -1293,11 +1295,11 @@ async function start(){
         birdSkip=budget.relief.parts>0
       }
     }
-    updatePorches(district.porches,cam.position,sky.light)
+    if(!stagger||even)updatePorches(district.porches,cam.position,sky.light)
     const ambientDt=breeze&&!calm&&!photo.active?dt:0
     sun.cloudTime=(sun.cloudTime+ambientDt)%256
     streetSpill(cam.position,traffic.cars,p,ambientDt,sky.quality>0&&!sky.reduced&&!wasHigh)
-    bounce.frame(cam.position,cam.position.y-world.height(cam.position.x,cam.position.z),sky.sun,sky.dir,sky.quality>0&&!sky.reduced,district.pages.values())
+    if(!stagger||!even)bounce.frame(cam.position,cam.position.y-world.height(cam.position.x,cam.position.z),sky.sun,sky.dir,sky.quality>0&&!sky.reduced,district.pages.values())
     // Keep transient players out of the cached window reflections.
     if(session)session.group.visible=false
     vessels.group.visible=smokes.group.visible=pastimes.group.visible=false
@@ -1308,9 +1310,8 @@ async function start(){
     session?.frame(dt,now,!obscured,seeded,othersDrawn)
     clues.frame(now,p.x,p.z,session?.arrived()??0,renderer.info.programs?.length??0)
     swimmers(p,session?.swimmers??noSwimmers,pedestrian?.heading??p.yaw,ui.paused?0:dt,now,canvas.height)
-    moveScenery(ui.paused?0:dt,now*.001,p,sky.hour,cam.position)
-    childTrain.frame(p,ui.paused?0:dt,cam.position)
-    shore.frame(cam,sky,now*.001,vessels.covered)
+    if(!stagger||!even){moveScenery(ui.paused?0:stagger?dt*2:dt,now*.001,p,sky.hour,cam.position);childTrain.frame(p,ui.paused?0:stagger?dt*2:dt,cam.position)}
+    if(!stagger||even)shore.frame(cam,sky,now*.001,vessels.covered)
     // Let nearby streets arrive before looking for off-camera materials.
     // Leave the first two frames and the busy part of startup alone.
     const aerialFog=aerial>0&&scene.fog instanceof T.FogExp2?scene.fog:undefined
@@ -1347,14 +1348,9 @@ async function start(){
       ambient.color.lerp(pulse.colour,pulse.strength*.41)
       ambient.intensity+=pulse.strength*.58
     }
-    const drawStart=performance.now()
-    try{
-      draw(frames>=2&&!turnCompiling&&district.queue.length<=10&&!ui.paused&&!document.hidden?prepareTurn:undefined,temporalFrame)
-    }finally{
-      renderSec=(performance.now()-drawStart)/1000
-      restoreLight?.()
-      if(pulse?.strength){ambient.color.copy(ambientBefore);ambient.intensity=power}
-    }
+    const drawStart=performance.now();perf.beginDraw()
+    try{draw(frames>=2&&!turnCompiling&&district.queue.length<=10&&!ui.paused&&!document.hidden?prepareTurn:undefined,temporalFrame)}
+    finally{perf.endDraw();renderSec=(performance.now()-drawStart)/1000;restoreLight?.();if(pulse?.strength){ambient.color.copy(ambientBefore);ambient.intensity=power}}
     const spent=performance.now()-frameStart
     script=spent/1000
     if(active&&frames>=opens)pacer.record(spent,elapsed*1000)
@@ -1369,10 +1365,10 @@ async function start(){
         const blocker=shaders.unmet?undefined:shaders.blocker
         if(blocker&&performance.now()<buildingEnds){
           linkWait.blocked(blocker,shaders.waiting)
-          setTimeout(again,8)
+          loadingTimer(again,8)
         }else{
           linkWait.redraw(shaders.waiting)
-          requestAnimationFrame(firstFrame)
+          nextFrame()
         }
       }
       again()
@@ -1402,7 +1398,7 @@ async function start(){
         // Draw the arrivals twice behind the picture, like the city itself.
         opens=frames+2
         last=performance.now()
-        requestAnimationFrame(firstFrame)
+        nextFrame()
       })
       return
     }
@@ -1412,7 +1408,7 @@ async function start(){
         opens=frames+more
         last=performance.now()
         buildingEnds=Math.max(buildingEnds,last+patience)
-        requestAnimationFrame(firstFrame)
+        nextFrame()
       }
       // Draw with the weather and the car picked so far: their shaders are then ready at the last button.
       const ahead=()=>{
@@ -1427,7 +1423,7 @@ async function start(){
       }
       void chosen(lobby.place).then(async()=>{
         if(await settle())return again(2,60_000)
-        lobby.loaded()
+        lobby.loaded();if(document.hidden)telemetry?.lobby('hidden')
         warmInLobby()
         let pick:Awaited<Lobby['ready']>|void
         do if(ahead())return again(2,60_000)
@@ -1467,14 +1463,13 @@ async function start(){
       startRevealWork()
       budget.pause()
     }
-    requestAnimationFrame(frames<opens?firstFrame:render)
+    nextFrame()
   }
-  function firstFrame(now:number){
-    try{render(now)}catch(error){failStartup(error)}
-  }
-  if(location.search.includes('qa'))Object.assign(window,{sim:{fireworks,party,budget,replay,birds,fluff,frost,snowTrail,drifts,bounce,local,grass,loose,vessels,tracks,pastimes,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
+  function firstFrame(now:number){try{render(now)}catch(error){failStartup(error)}}
+  function nextFrame(){frames<opens?loadingFrame(firstFrame,entered&&frames+1===opens):requestAnimationFrame(render)}
+  if(location.search.includes('qa'))Object.assign(window,{sim:{fireworks,party,rally,budget,replay,birds,fluff,frost,snowTrail,drifts,bounce,local,grass,loose,vessels,tracks,pastimes,traffic,trams,childTrain,get fleet(){return fleet},get farCars(){return farCars},foot,get passers(){return pedestrian?.passers},glazing,city,district,landmarkStream,world,player,ui,jump,cam,renderer,shaders,hidden:optic.hidden,stats,sky,resize,car:garageFleet.car,get walker(){return pedestrian},drink,smokes,games}})
   progress(92)
-  requestAnimationFrame(firstFrame)
+  nextFrame()
 }
 function failStartup(error:unknown){
   const blind=error instanceof NoGraphics

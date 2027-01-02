@@ -143,6 +143,8 @@ export const style=`
 #gameDesk li .next .track{color:#caff59}
 #gameDesk .cup{display:flex;width:calc(100% - 32px);margin:14px auto 0;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:14px 18px 14px 44px;border-radius:10px;color:#102024;background:linear-gradient(110deg,#caff59,#62e8c9);position:relative;overflow:hidden}
 #gameDesk .cup::before{content:"";position:absolute;inset:0 auto 0 -8px;width:38px;transform:skew(-15deg);background:repeating-conic-gradient(#102024 0 25%,transparent 0 50%) 0 0/20px 20px}
+#gameDesk .rallyStart{padding-left:18px;background:linear-gradient(110deg,#ffc24d,#ffe2a3)}
+#gameDesk .rallyStart::before{content:none}
 #gameDesk .cup b{font-size:1.14rem;font-style:italic}
 #gameDesk .cup span{font-weight:650}
 #gameDesk .cup:hover{filter:brightness(1.1)}

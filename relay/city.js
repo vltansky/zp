@@ -8,12 +8,14 @@ import {spawnPath,spawnStreets} from '../src/spawnStreets.ts'
 import {blockedChat,blockedMessage,sharesContact} from '../src/chatFilter.ts'
 import {approvedNick,reportMessage,reviewChat} from './luna.js'
 import {assignHosts} from './hosts.js'
-import {banTime,focus,nearHost,plausible,repeated,reportAge,reports,sourceOf,spawnPicker} from './rules.js'
+import {banTime,focus,greedy,nearHost,perSource,plausible,repeated,reportAge,reports,sourceOf,spawnPicker} from './rules.js'
+import {tintOf,vipRim} from '../src/tuning.ts'
 import {badgeCheck} from './badge.js'
 import {changeRequests,path} from './requests.js'
 import {chatHistory,chatLocation,historyPath,record} from './history.js'
 import {modPaths,moderate} from './mod.js'
 import {recall} from './memory.js'
+import {isMeetup,Meetups} from './meetups.js'
 import {defaultWatch,watched} from './watch.js'
 import {Rally} from './rally.js'
 export {Requests} from './requests.js'
@@ -102,6 +104,7 @@ const midTicks=200/poseTick,choiceTicks=500/poseTick,scoreTicks=10000/poseTick,r
 const releasePattern=/assets\/index-[\w-]+\.js/
 // A name outlives its connection this long, so a dropped player returns as themselves.
 const nameTime=600000,nameLimit=2000,recentChat=1800000
+const keyOfPeer=p=>p.name
 const close=(a,b,reach)=>!!a&&!!b&&Math.hypot(a.x-b.x,a.z-b.z)<reach
 
 // One in-memory roster. After a restart everyone reconnects, and CityMemory
@@ -128,6 +131,7 @@ export class City {
   city=1
   serial=0
   reports=reports()
+  meetups=new Meetups()
   watch=defaultWatch
   watchRevision=0
   // Sources an admin silenced. Applied when they return, not to others already here.
@@ -178,6 +182,7 @@ export class City {
     }
     for(const {act,source,until} of penalties)this.apply(act,source,until)
     if(memory.past.watch){this.watch=memory.past.watch;this.watchRevision=memory.past.revision??0}
+    this.meetups.restore(memory.past.meetups)
   }
   setWatch(watch,revision){
     if(revision<this.watchRevision)return 0
@@ -204,15 +209,31 @@ export class City {
     this.names.delete(key)
     void this.memory?.save({op:'forget',key})
   }
+  // Scores may arrive before pass verification. Publish a normal rim until
+  // the signature checks out, then update the same score in the next batch.
+  publicScore(p,now){
+    const score=p.score,style=score?.[4]
+    if(!style?.tuning||!vipRim(style.tuning)||p.role&&p.proven>now)return score
+    const copy=score.slice(0,4),safe={...style}
+    safe.tuning=tintOf(style.tuning)
+    if(!safe.tuning)delete safe.tuning
+    if(Object.keys(safe).length)copy.push(safe)
+    return copy
+  }
   roster(now){
     // A new observer has no local pose history to detect a suspended tab.
-    return Array.from(this.peers.values(),({name,pose,sample,role,score})=>({
-      name,...role&&{role},...score&&{score},pose:pose?.model>=0&&staleCar(now,sample)?{...pose,ghost:true}:pose
-    }))
+    return Array.from(this.peers.values(),p=>{
+      const {name,pose,sample,role}=p,score=this.publicScore(p,now)
+      return {
+        name,...role&&{role},...score&&{score},pose:pose?.model>=0&&staleCar(now,sample)?{...pose,ghost:true}:pose
+      }
+    })
   }
   fetch(request){
     const asked=request.headers.get('X-City')
-    const modOp=new URL(request.url).searchParams.get('mod')
+    // The page's own address reaches this point as it was typed, so `?mod=` counts only from relay/mod.js.
+    // `X-City` is always set by the relay.
+    const modOp=asked==='mod'?new URL(request.url).searchParams.get('mod'):null
     if(modOp!==null)return Promise.resolve().then(()=>this.ownerMod(JSON.parse(modOp))).then(result=>Response.json(result),e=>Response.json({city:this.city,players:[],error:'mod: '+(e?.stack??e)}))
     if(asked==='count')return new Response(String(this.peers.size))
     if(asked==='mod')return Promise.resolve().then(()=>this.ownerMod(JSON.parse(decodeURIComponent(request.headers.get('X-Mod'))))).then(result=>Response.json(result),e=>Response.json({city:this.city,players:[],error:'mod: '+(e?.stack??e)}))
@@ -231,7 +252,11 @@ export class City {
     const now=Date.now(),url=new URL(request.url),params=url.searchParams
     // Asked without a number, as in unit tests, it is the only city there is.
     const [,number,how]=/^(\d+)(?:-(return|last))?$/.exec(request.headers.get('X-City'))??[,1,'last']
-    const known=this.names.get(params.get('resume')),full=this.peers.size-(known?.socket?1:0)>=seats
+    const known=this.names.get(params.get('resume')),crowd=this.peers.size-(known?.socket?1:0)>=seats
+    // Cloudflare always names the address. Only a local server does not.
+    let held=0
+    if(address!=='local')for(const [s,p] of this.peers)if(p.address===address&&s!==known?.socket)held++
+    const crammed=held>=perSource,full=crowd||crammed
     if(url.pathname==='/'+spawnPath){
       if(full&&how!=='last')return new Response(null,{status:503})
       const poses=Array.from(this.peers.values(),p=>p.pose).filter(Boolean)
@@ -246,25 +271,26 @@ export class City {
     for(const [key,entry] of this.joins)if(entry.until<=now)this.joins.delete(key)
     const entry=this.joins.get(source)??{count:0,until:now+60000}
     // Free the seat of the same player's dead connection before counting seats.
-    const held=params.get('v')===revision&&!this.reports.banned(source,now)?known:undefined
-    if(held?.socket)this.drop(held.socket,dropReason.replaced)
+    const back=params.get('v')===revision&&!this.reports.banned(source,now)?known:undefined
+    if(back?.socket)this.drop(back.socket,dropReason.replaced)
     if(params.get('v')!==revision)socket.close(4001,'version')
     else if(this.reports.banned(source,now))socket.close(4005,'banned')
     else if(this.peers.size>=seats)socket.close(4002,'full')
-    else if(++entry.count>20||this.joins.size>=1000)socket.close(4003,'busy')
+    else if(crammed||++entry.count>20||this.joins.size>=1000)socket.close(4003,'busy')
     else{
       this.joins.set(source,entry)
       const city=this.city=Number(number)
-      const {name,key}=this.identify(held,socket,now,prefixOf(city))
+      const {name,key}=this.identify(back,socket,now,prefixOf(city))
       const peer={name,key,source,address,cityNumber:city,entryColo:request.headers.get('X-Entry-Colo'),since:now,voiceV2:this.chat&&params.get('voice')==='2',managed:params.get('host')==='1',leaps:[],fakes:[],reported:new Set(),stream:params.get('stream')==='1',fireworks:params.get('fireworks')==='1',rally:params.get('rally')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
       for(const [key,until] of this.mutes)if(until<=now)this.mutes.delete(key)
       peer.quiet=this.mutes.get(source)
       peer.nonick=this.nonicks?.get(source)
       const roster=this.roster(now)
       // Only clients that opt in may send paired frames. Keep older clients at 100 ms.
-      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,voice:this.chat,...peer.voiceV2&&{voiceV2:true},rate:100,resume:key,reports:true,scores:true,styles:true,...this.proven&&{badges:true,moderation:true},cities:true,...city>1&&{city},...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.rally&&{rally:true,rallyNow:now,rallyState:this.rally.hello(now,name)},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))},...this.releaseScript&&{release:this.releaseScript}}))
+      socket.send(JSON.stringify({type:'welcome',name,roster,roomId:this.roomId,chat:this.chat,voice:this.chat,...peer.voiceV2&&{voiceV2:true},rate:100,resume:key,reports:true,scores:true,meetups:true,styles:true,...this.proven&&{badges:true,moderation:true},cities:true,...city>1&&{city},...peer.managed&&{host:true},...peer.stream&&{stream:true},...peer.fireworks&&{fireworks:true,fireworksNow:now,show:this.show?.starts+showDuration>now?this.show:undefined},...peer.rally&&{rally:true,rallyNow:now,rallyState:this.rally.hello(now,name)},...peer.damage&&{damage:Array.from(this.damage.values(),s=>s.hit).filter(hit=>supports(peer,hit))},...this.releaseScript&&{release:this.releaseScript}}))
       this.broadcast({type:'join',name})
       this.peers.set(socket,peer)
+      if(this.meetups.list.length)this.send(socket,JSON.stringify({type:'meetups',now:Date.now(),list:this.meetups.view(peer)}))
       if(!this.releaseScript)void this.checkRelease()
       // Stop the timer with the last socket so an empty room can be evicted.
       this.timer??=setInterval(()=>this.flush(),City.tick)
@@ -308,6 +334,7 @@ export class City {
   // Poses that changed since the last tick, each serialised once and shared by every recipient.
   flush(){
     const now=Date.now(),wide=++this.ticks%farTicks===0
+    if(this.ticks%40===0&&this.meetups.list.length&&this.meetups.prune(now))this.tellMeetups(now)
     if(this.ticks%scoreTicks===0)this.tally()
     if(this.ticks%rallyTicks===0)this.rally.tick(now)
     if(this.ticks%releaseTicks===0)void this.checkRelease()
@@ -345,10 +372,39 @@ export class City {
       if(list.length)this.send(socket,'{"type":"poses","list":['+list.join(',')+']}')
     }
   }
+  // Meetups («Збори»), see relay/meetups.js.
+  tellMeetups(now=Date.now()){
+    this.meetups.prune(now)
+    for(const [socket,q] of [...this.peers])this.send(socket,JSON.stringify({type:'meetups',now,list:this.meetups.view(q)}))
+    const packed=this.meetups.pack()
+    if(packed!==this.meetups.saved){
+      this.meetups.saved=packed
+      void this.memory?.save({op:'meetups',list:JSON.parse(packed)})
+    }
+  }
+  meetup(socket,p,event,now){
+    const admin=p.role==='admin'&&p.proven>now
+    const barred=event.type==='meetup'&&(this.reports.banned(p.source,now)||(this.mutes.get(p.source)??0)>now)
+    const result=barred?{why:'muted'}:event.type==='meetup'?this.meetups.create(p,event,now)
+      :event.type==='meetup-join'?this.meetups.join(p,event,now)
+      :this.meetups.drop(p,event,admin)
+    if(!result.ok){
+      this.send(socket,JSON.stringify({type:'meetup-no',why:result.why,...result.until&&{until:result.until},now}))
+      this.send(socket,JSON.stringify({type:'meetups',now,list:this.meetups.view(p)}))
+      return
+    }
+    this.tellMeetups(now)
+  }
   // One message with every changed score, so a full room costs a send per player, not per pair.
   tally(){
     const list=[]
-    for(const p of this.peers.values())if(p.scored){p.scored=false;list.push([p.name,p.score])}
+    const now=Date.now()
+    for(const p of this.peers.values()){
+      const vip=!!(p.role&&p.proven>now)
+      if(!p.scored&&!(p.score?.[4]?.tuning&&vipRim(p.score[4].tuning)&&p.lastVip!==vip))continue
+      p.scored=false;p.lastVip=vip
+      list.push([p.name,this.publicScore(p,now)])
+    }
     if(list.length)this.broadcast({type:'scores',list})
   }
   // Whom each player watches closely. Unset while everyone near fits.
@@ -381,7 +437,10 @@ export class City {
     // Streaming supports 20 poses/s, 5 separate traffic snapshots/s, chat and ping.
     // The peer limit is an average over 10 s: a phone that lost signal delivers its backlog at once.
     if(!allow(p.frames,p.stream?320:240,10000))return this.drop(socket,dropReason.peer_rate)
-    if(++room.count>seats*32)return this.drop(socket,dropReason.room_rate)
+    if(p.second!==room.start){p.second=room.start;p.sent=0}
+    p.sent++
+    // Whoever floods the city leaves it, not whoever happens to speak next.
+    if(++room.count>seats*32&&p.sent>greedy)return this.drop(socket,dropReason.room_rate)
     if(this.chat&&voiceControl(this,socket,p,raw))return
     if(raw==='ping')return this.send(socket,'pong')
     // Only one pose followed by one NPC snapshot may share a frame. Decode
@@ -466,6 +525,8 @@ export class City {
       if(parent)parent.spent=true
       this.damage.set(key,{hit:event,start:event.work?old.start:now,driver:p.name})
       this.damageEvent(event)
+    }else if(isMeetup(event.type)){
+      this.meetup(socket,p,event,now)
     }else if(event.type==='badge'){
       void this.crown(p,event.badge)
     }else if(event.type==='score'){
@@ -536,6 +597,19 @@ export class City {
   ownerMod(op){
     const now=Date.now(),players=[...this.peers]
     if(op.op==='watch')return {city:this.city,changed:this.setWatch(op.watch,op.revision)}
+    if(op.op==='meetups'){this.meetups.prune(now);return {city:this.city,meetups:this.meetups.summary()}}
+    if(op.op==='unmeetup'){
+      this.meetups.prune(now)
+      let gone=[]
+      if(op.id!==undefined){const m=this.meetups.remove(op.id);if(m)gone=[m]}
+      else{
+        const same=(a,b)=>typeof a==='string'&&a.trim().toLowerCase()===b.toLowerCase()
+        const keys=new Set([...players.filter(([,p])=>same(p.name,op.name)||same(p.pose?.nick,op.name)).map(([,p])=>keyOfPeer(p)),...this.meetups.list.filter(m=>same(m.by,op.name)||same(m.nick,op.name)).map(m=>m.owner)])
+        gone=this.meetups.removeOwner(keys)
+      }
+      if(gone.length)this.tellMeetups(now)
+      return {city:this.city,removed:gone.map(m=>({id:m.id,kind:m.kind,by:m.by}))}
+    }
     if(op.op==='sentence-source'){
       if(!this.memory)throw new Error('city '+this.city+' has no saved address key')
       const hit=players.filter(([,p])=>p.source===op.source)

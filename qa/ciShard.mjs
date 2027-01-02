@@ -14,17 +14,18 @@ import {queueSnapshot} from './schedule.mjs'
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..')
 
-// Approximate median seconds on 4-core Linux SwiftShader for LPT bin-packing.
-// Only affects shard balancing, never which checks run.
+// Approximate seconds on 4-core Linux SwiftShader (updated from CI run 53205985562
+// with noRaster:'runner'). Only affects shard balancing, never which checks run.
 export const scriptWeights=new Map([
-  ['retailSurvey',1500],['roam',1350],['radioRender',500],['peerCrowd',360],
-  ['games',340],['realism',320],['polyakBoarding',300],['subwayCrowd',260],
-  ['islandCourt',230],['publicDrive',230],['bond',200],['plinthSurvey',200],
-  ['gate',190],['porchSurvey',150],['housing',115],['lobby',110],
+  ['retailSurvey',2700],['roam',1350],['people',700],
+  ['games',580],['browser',580],['realism',580],['peerArrival',565],['radioRender',500],
+  ['peerCrowd',405],['roads',385],['traffic',360],['changeRequestGame',250],
+  ['islandCourt',230],['publicDrive',220],['bond',200],['plinthSurvey',200],
+  ['gate',190],['arrival',190],['subwayCrowd',170],['porchSurvey',150],
+  ['launchGate',145],['atlasBrowser',120],['housing',115],['lobby',110],
   ['plates',110],['shopCoverage',100],['arrivalSetup',100],['shopMovement',90],
-  ['polyakRoute',90],['balconies',85],['layerAudit',70],['people',70],
-  ['peerArrival',65],['mobileMenu',65],['mobile',60],['launchGate',55],
-  ['radio',50],['shopWalkAudit',50],['arrival',45],['traffic',45],
+  ['polyakRoute',90],['balconies',85],['polyakBoarding',80],['layerAudit',70],
+  ['mobileMenu',65],['mobile',60],['radio',50],['shopWalkAudit',50],
   ['heldCity',45],['yardTrees',45],['roadsideTrees',45],['terraceSurvey',45],
   ['canopyAudit',40],['benches',40],['lampSleeves',40],['archPassage',30],
 ])
@@ -32,13 +33,14 @@ export const scriptWeights=new Map([
 export function packShards(names,maxShards=10,weights=scriptWeights,targetSeconds=360){
   const list=[...names]
   if(!list.length)return []
-  const weightOf=name=>weights.get(name)??18
+  const weightOf=name=>weights.get(name)??45
   const sorted=list.sort((a,b)=>weightOf(b)-weightOf(a)||a.localeCompare(b))
-  const total=sorted.reduce((sum,name)=>sum+weightOf(name),0)
-  // Never spawn more shards than needed to stay near targetSeconds (or the heaviest
-  // single script, which already sets the lower bound on wall-clock duration).
-  const effectiveTarget=Math.max(1,targetSeconds,weightOf(sorted[0]))
-  const needed=Math.ceil(total/effectiveTarget)
+  const target=Math.max(1,targetSeconds)
+  // Give each script >= target its own shard slot so one giant outlier (e.g. retailSurvey)
+  // never inflates the target and crams the remaining scripts into 45-min timeouts.
+  const heavyCount=sorted.filter(name=>weightOf(name)>=target).length
+  const restTotal=sorted.filter(name=>weightOf(name)<target).reduce((sum,name)=>sum+weightOf(name),0)
+  const needed=heavyCount+Math.ceil(restTotal/target)
   const count=Math.max(1,Math.min(maxShards,sorted.length,needed))
   const buckets=Array.from({length:count},(_,i)=>({id:String(i+1),names:[],load:0}))
   for(const name of sorted){

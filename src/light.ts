@@ -176,6 +176,7 @@ export class Atmosphere {
   private actorsShown=false
   private lastBreeze=0
   private shadowCache=new ShadowCache()
+  takeShadowMs(){return this.shadowCache.takeMs()}
   private readonly maxShadowMapSize:number
   headlights=new T.SpotLight(0xffefdb,0,dipped.reach,dipped.angle,dipped.penumbra,dipped.decay)
   lights=Array.from({length:4},()=>new T.PointLight(0xffc074,0,20,1.72))
@@ -397,7 +398,7 @@ export class Atmosphere {
     // During live driving, widen the grid with hysteresis so static shadow maps
     // rebuild ~3x less often while staying well inside the 49/88 m near frustum;
     // reference/QA views stay on the exact 6 m grid for pixel-stable captures.
-    const grid=this.steady?6:this.sun.shadow.mapSize.x===4096?16:this.reduced?18:12
+    const grid=this.steady?6:this.sun.shadow.mapSize.x===4096?16:this.reduced?24:12
     const rise=this.steady?3:6
     const hold=!this.steady&&!this.shadowCache.dirty&&nearRevision===this.nearShadowRevision&&!!this.sun.shadow.map
     const x=follow(groundFocus.x,target.x,grid,hold),y=follow(groundFocus.y,target.y,rise,hold),z=follow(groundFocus.z,target.z,grid,hold)
@@ -406,12 +407,13 @@ export class Atmosphere {
     // follow the breeze at a lower cadence than the actors.
     const sway=breeze&&!this.reduced&&t-this.lastBreeze>=.125
     const moved=nearRevision!==this.nearShadowRevision||x!==target.x||y!==target.y||z!==target.z
+    this.shadowCache.gradualNear=!this.steady
     this.shadowCache.nearRevision=nearRevision
     if(moved)this.shadowCache.dirty=true
     if(moved||sway){this.shadowCache.stirred=true;this.lastBreeze=t}
     // Reduced mode must not skip actor frames either: the car moves every
     // frame, and a shadow one step behind it flickers at driving speed.
-    if(actorVisible||this.actorsShown||moved||sway)
+    if(actorVisible||this.actorsShown||moved||sway||this.shadowCache.pending)
       this.sun.shadow.needsUpdate=this.sun.castShadow&&(this.light>0||!this.sun.shadow.map)
     this.actorsShown=actorVisible
     this.shadowRevision=streamRevision

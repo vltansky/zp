@@ -447,7 +447,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
         // A clone starts in this player's own colour and wheels.
         if(!a.unfade&&!h){
           const style=scores?.get(name)?.[4]
-          paintCar(model,hexOf(p.coat??0),style?.plate,style?.district)
+          paintCar(model,hexOf(p.coat??0),style?.plate,style?.district,style?.tuning)
         }
         // Silence says nothing about a held driver: leave the car as it was.
         if(h){/* As it was. */}

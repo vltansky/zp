@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 const [file]=process.argv.slice(2)
 const minute=()=>Math.round(sim.sky.hour*60)
 await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{file:file||undefined,query:'qa-clock',hash:'from-entrance',viewport:{width:1280,height:800},console:true,frames:6,timeout:120000,setup:page=>page.setDefaultTimeout(120000)})
+  const {page,errors}=await openGame(browser,{file:file||undefined,query:'qa-clock',hash:'from-entrance',viewport:{width:1280,height:800},console:true,frames:6})
   await page.waitForFunction(()=>!sim.district.queue.length)
   const start=await page.evaluate(minute)
   await page.waitForTimeout(22000)

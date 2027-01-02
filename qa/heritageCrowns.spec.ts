@@ -78,3 +78,13 @@ test('surveyed hangars and works lose only domestic balconies, not a storey or a
     assert.equal(buildingStyle(buildings.find(row=>row.id===id)!).domesticBalconies,true,String(id))
   }
 })
+
+test('surveyed public offices and fire stations exclude apartment balconies only on unclassified footprints',()=>{
+  for(const id of [49037905,119031369,154736090,154998941,167623488,172933636,
+    195056850,273089594,300567275,300571827,428167450,429945644]){
+    const b=buildings.find(row=>row.id===id)!
+    assert.equal(buildingStyle(b).domesticBalconies,false,String(id))
+    assert.equal(buildingStyle({...b,type:'apartments'}).domesticBalconies,true,String(id))
+  }
+  assert.equal(buildingStyle(buildings.find(row=>row.id===300623072)!).domesticBalconies,true)
+})

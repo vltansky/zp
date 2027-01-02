@@ -1,6 +1,6 @@
 import {admitAdmin} from '../src/adminGate.ts'
 import {addWords,english,locale,tr} from '../src/i18n.ts'
-import {blockedChat,sharesContact} from '../src/chatFilter.ts'
+import {blockedChat,blockedMessage,sharesContact} from '../src/chatFilter.ts'
 import {markRole,players,shownName} from '../src/cityHud.ts'
 import {isRole,type Role} from '../src/roleBadge.ts'
 import {waitingRow,type Stored} from '../src/chatHistoryRows.ts'
@@ -304,7 +304,7 @@ function submit(text:string,retry=false){
     note.textContent=tr('До 140 символів без керівних знаків')
     return
   }
-  if(blockedChat(text)){
+  if(blockedMessage(text)){
     note.textContent=tr('Повідомлення заблоковано. Змініть текст і спробуйте ще раз.')
     return
   }
@@ -399,7 +399,7 @@ function receive(raw:string){
       finish(type==='reject'?(event.reason==='moderation'?tr('Повідомлення заблоковано. Змініть текст і спробуйте ще раз.'):tr('Зачекайте й повторіть')):'')
     }
     if(type==='chat'&&typeof event.name==='string'&&typeof event.text==='string'){
-      if(blockedChat(event.text)||sharesContact(event.text))return
+      if(blockedMessage(event.text)||sharesContact(event.text))return
       const seen=seenChat.get(event.name)??0
       if(id>seen){
         seenChat.set(event.name,id)

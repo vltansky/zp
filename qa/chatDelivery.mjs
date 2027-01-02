@@ -96,6 +96,10 @@ window.game={multiplayer}`,{query:'qa&multiplayer=local',viewport:{width:700,hei
   await submit()
   await echo()
   assert.equal(await input.inputValue(),'')
+  await submit('бля, не туда едем')
+  assert.equal(await page.evaluate(()=>sent.at(-1).text),'бля, не туда едем')
+  await echo()
+  assert.equal(await page.locator('#cityLog bdi',{hasText:'бля, не туда едем'}).count(),1)
   // Older relays do not take reports, so the button appears only after an offer.
   await page.evaluate(()=>{
     socket.emit({type:'join',name:'Гість 7'})

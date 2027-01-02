@@ -79,8 +79,8 @@ await withBrowser(async browser=>{
   assert.equal(await ask(street),null,'a different survey cannot reuse the old output')
   for(let i=0;i<25;i++){
     const remote={...street,i,lod:1}
-    await waitForSlot(remote)
-    assert.equal(await ask(remote,61),true)
+    // The store refuses a page while the previous one is being written.
+    await page.waitForFunction(job=>window.ask({job,value:61}),remote)
   }
   const [opening,driving]=await counts()
   assert.equal(opening,1,'gameplay keeps the startup slot pinned')

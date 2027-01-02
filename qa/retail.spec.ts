@@ -241,7 +241,9 @@ test('retail keeps mapped names and categories at existing addresses',()=>{
   // Preobrazhenskoho 1-А has a blue cornice and a solid cashier beside the open canopy.
   assert.ok(!shops.some(s=>'node' in s.source&&[5869034290,14102660403].includes(s.source.node)))
   assert.equal(shops.filter(s=>s.name==='AFRICANA').length,1)
-  assert.equal(shops.length,1266)
+  // The covered rows at Oleksandrivskyi market replaced the one house whose walls
+  // carried an unnamed pharmacy and cafe (#1104).
+  assert.equal(shops.length,1264)
   assert.equal(interiors[retailStyle(shops.find(s=>s.name==='ARISTA')!.source,31).index],'jewelry')
   for(const [name,kind] of [['ПЛЯЦКИ','bake'],['Стоматологія','studio'],['Бар','cafe'],['Щасливі ніжки','studio'],['Coffee Life','cafe'],['Шара','pharmacy'],['ZEPHYR STORE - Інтернет-магазин','clothes'],['Сільпо','market']]){
     const r=shops.find(s=>s.name===name)!
