@@ -442,7 +442,6 @@ export default {
   // keyHints.ts
   'Рух':'Move',
   'Газ · гальмо':'Throttle · brake',
-  'Вид ззовні':'Outside view',
   'Камера: салон або ззовні':'Camera: inside or outside',
   'Камера — кнопка внизу екрана.':'Camera: button at the bottom.',
   'Сигнал':'Horn',

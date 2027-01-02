@@ -5,8 +5,8 @@ body:not(.compactHud,.touchUi) #place{max-width:clamp(110px,50vw - 300px - var(-
 .compactHud #place{left:calc(var(--pad) + 176px)}
 .compactHud #radar{width:156px;height:156px;box-shadow:0 2px 10px #0005}
 .compactHud #gear:not(.reverse){display:none}
-/* Each key is written on its own thing, so the line shows only a lesson or a warning. */
-.compactHud #hint:not(:has(.lesson)) .shortcuts,.compactHud #hint :is([data-key=P],[data-key=T],[data-key=Tab],[data-key=M]){display:none}
+/* Each key is written on its own thing, so the line shows only a lesson or a warning. The camera has no button on a computer, so its key stays. */
+.compactHud #hint:not(:has(.lesson)) :is(.shortcuts:not(:has([data-key=Z])),[data-key]:not([data-key=Z],.prompt>*)),.compactHud #hint :is([data-key=P],[data-key=T],[data-key=Tab],[data-key=M]){display:none}
 .compactHud #hint{max-width:min(560px,100vw - 2 * var(--pad) - 430px)}
 :is(.compactHud #ui:has(#hint .lesson),.compactHud.gaming #ui) #place{max-width:clamp(100px,50vw - 300px - var(--pad) - 176px,440px)}
 .compactHud #ui:has(#hint .lesson) #toast{bottom:calc(var(--pad) + 112px)}

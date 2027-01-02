@@ -1307,12 +1307,12 @@ export class Controls{
     const viewSeat=el('viewSeat')
     try{seat.checked=localStorage.getItem('zp-cabin')==='1'}catch{}
     const syncSeat=()=>{
-      cabin.on=seat.checked;const label=cabin.on?tr('Вид ззовні'):tr('Вид із салону')
-      viewSeat.setAttribute('aria-pressed',String(cabin.on));viewSeat.setAttribute('aria-label',label);viewSeat.title=label
+      cabin.on=seat.checked
+      viewSeat.setAttribute('aria-pressed',String(cabin.on))
     }
     syncSeat()
     seat.onchange=()=>{
-      syncSeat()
+      syncSeat();telemetry?.used('camera',cabin.on?'inside':'outside')
       try{localStorage.setItem('zp-cabin',cabin.on?'1':'0')}catch{}
     }
     viewSeat.onclick=()=>seat.click()
