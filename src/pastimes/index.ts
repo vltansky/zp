@@ -131,7 +131,8 @@ export class Pastimes{
     return mine&&pose&&(!mine.resting||mine.secondsLeft(now))?pose:gestureFields(this.ui.gesture.move,this.around.party?.fields())??pose
   }
   receive(name:string,p:Pose){
-    this.snow.receive(name,p,this.ui.player)
+    // Others may play in winter. Their snowballs stay out of a summer city (#1366).
+    if(winter||this.temporarySnow)this.snow.receive(name,p,this.ui.player)
     const id=ballSeat(p)
     if(id===undefined)return
     let near:Ball|undefined,best=90

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {withBrowser,openGame,settle,shot} from './harness.mjs'
-import {playerFleet} from '../src/vehiclePose.ts'
+import {garageFleet} from '../src/vehiclePose.ts'
 
 // Fixed reference captures deliberately disable the driver's camera.
 await withBrowser(async browser=>{
@@ -23,7 +23,7 @@ await withBrowser(async browser=>{
     assert.ok(await page.evaluate(()=>sim.cam.fov===71&&!sim.renderer.getContext().isContextLost()))
     await shot(page,process.argv[2],name)
   }
-  for(let i=0;i<playerFleet.length;i++){
+  for(let i=0;i<garageFleet.length;i++){
     await page.selectOption('#model',{index:i},{force:true})
     await frame('car'+i)
   }

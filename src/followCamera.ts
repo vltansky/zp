@@ -238,9 +238,10 @@ export function followCamera(camera:T.PerspectiveCamera,still=false){
     // courtyard facade or wind up below the road when following downhill.
     let clear=0
     const steps=Math.ceil(length/.23)
+    const span=p.world.crossingAt?.(p.x,p.z),aside=span?Math.abs(span.locate(p.x,p.z).t):0
     for(let step=1;step<=steps;step++){
       sample.copy(anchor).addScaledVector(offset,step/steps)
-      if(p.world.wall(sample.x,sample.z,.18,sample.y))break
+      if(p.world.wall(sample.x,sample.z,.18,sample.y)||span?.hides(sample.x,sample.z,sample.y,aside))break
       if((step&1)===0||step===steps){
         const g=p.world.ground(sample.x,sample.z,p.y,p.drive)
         if(sample.y<g+.8&&step>1){
