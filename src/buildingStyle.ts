@@ -110,6 +110,9 @@ export const photographedWall=new Map<number,BlockWall>([
   // qa/seen/baburka-panels.json
   [1380354175,'panel'],[6430167,'panel'],[200241784,'panel'],[200241809,'panel'],[200241821,'panel'],
   [200241827,'panel'],[99860863,'panel'],[200241855,'panel'],[99145189,'panel'],[310983687,'panel'],
+  // qa/seen/baburka-panel-ends.json
+  [200241898,'panel'],[200241788,'panel'],[200241824,'panel'],[1330759876,'panel'],[112260620,'panel'],
+  [112167212,'panel'],[98977354,'panel'],[102808893,'panel'],[99145203,'panel'],[99145215,'panel'],
   [102808891,'brick'],[200241834,'brick'],[200241861,'brick'], // qa/seen/baburka-brick-towers.json
   [98942005,'brick'], // Запорізького Козацтва, 17-А (docs/places/baburka.md)
   [115330947,'brick'], // Центральний, 22-А (docs/places/centralnyi-towers.md)

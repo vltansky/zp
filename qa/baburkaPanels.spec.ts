@@ -4,14 +4,24 @@ import {buildingStyle} from '../src/buildingStyle.ts'
 import {observations} from '../src/surveyBuildings.ts'
 import {surveyCity} from './surveyCity.ts'
 
-test('Baburka nine-storey blocks use the panel finish seen in August 2016 in game and survey',()=>{
-  for(const id of [1380354175,6430167,200241784,200241809,200241821,200241827,99860863,200241855,99145189,310983687]){
+test('Baburka blocks use the panel finish seen in August 2016 in game and survey',()=>{
+  for(const id of [1380354175,6430167,200241784,200241809,200241821,200241827,99860863,200241855,99145189,310983687,
+    200241898,200241788,200241824,1330759876,112260620,112167212,98977354,102808893,99145203,99145215]){
     const building=surveyCity.buildings.find(b=>b.id===id)
     assert.ok(building,String(id))
     const style=buildingStyle(building),record=observations(id)
-    assert.equal(style.levels,9,String(id))
+    assert.equal(style.levels,id===99145203||id===99145215?5:9,String(id))
     assert.equal(style.block,'panel',String(id))
     assert.equal(record.wall,style.block,String(id))
     assert.equal(record.captured,'2016-08',String(id))
+  }
+})
+
+test('the photographed end walls still face their source cameras',()=>{
+  for(const [id,edge,x,z,width] of [[112167212,1,-6315.31,2487.65,11.24],[112260620,3,-6308,2316,13.62],[98977354,0,-4357.85,3759.1,15.32]]){
+    const {p}=surveyCity.buildings.find(b=>b.id===id)!
+    const [a,b]=p[edge],[c,d]=p[(edge+1)%p.length]
+    assert.ok(Math.abs(Math.hypot(c-a,d-b)-width)<.1)
+    assert.ok((x-a)*(d-b)-(z-b)*(c-a)>0)
   }
 })
