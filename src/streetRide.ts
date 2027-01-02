@@ -1,7 +1,8 @@
 import {busLine,throughCoach,throughVan,type Service} from './busNetwork.ts'
-import {cityBus} from './bulk.ts'
+import {bulkOf,cityBus} from './bulk.ts'
 import {streetHandling} from './carChoice.ts'
 import {metalurhivBus} from './places/traffic/bus38.ts'
+import {mass} from './impact.ts'
 import {sentModel} from './sharedRide.ts'
 import {playerFleet} from './vehiclePose.ts'
 import type {Lane} from './trafficLanes.ts'
@@ -22,6 +23,9 @@ const busKind=(s:Service)=>cityBus(s)?5:s.trolley?4:s.trolleybus?3:s.coach?2:s.s
 export const wireModel=(model:number,body?:StreetCar)=>
   body?.bus?firstBus+busKind(body.bus.service!):sentModel(model,body?.model)
 export const isBus=(model:number)=>model>=firstBus
+export const peerBulk=(model:number)=>isBus(model)?bulkOf({coach:false,...buses[model-firstBus]()}):undefined
+// The weight its own driver counts with, see `heft` in impact.ts.
+export const peerMass=(model:number)=>peerBulk(model)?.mass??mass[model]??mass[streetHandling[playerFleet[model]]]??1
 
 const noLane=undefined as unknown as Lane
 // A bus another player drives, drawn with the buses of traffic. Its route number
