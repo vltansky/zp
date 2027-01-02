@@ -1,12 +1,33 @@
 import {Face,type Batches,type Vertex} from '../../masonry.ts'
 import type {Elevation,Point} from '../../types.ts'
+import type {FarTier} from '../place.ts'
 import {bar} from './mykolaiv/parts/lattice.ts'
 
 const red=0xc2483d,white=0xe9e9e6,zinc=0xa9adb0,concrete=0x9c9a93
 
 /** Half a side by height, both as shares of the base and of the whole mast. */
 const profile=[[0,1],[.08,.8],[.23,.5],[.64,.27],[.641,.16],[.93,.12]] as const
+/** Half a side at a share of the height; the antenna above .93 is a thin rod. */
+const share=(t:number)=>{
+  if(t>.93)return .06
+  const i=Math.max(1,profile.findIndex(([h])=>h>=t)),[h0,a]=profile[i-1],[h1,c]=profile[i]
+  return a+(c-a)*(t-h0)/(h1-h0)
+}
 const decks=[.23,.385,.475,.56,.64,.75,.93]
+
+/** The same outline past the streamed streets. The sides stand in at .55 of
+ * the legs, because a lattice lets most of the sky through. */
+export function tvLatticeFar(height:number,side:number):FarTier[]{
+  const half=(side/2-1.2)*.55,tiers:FarTier[]=[]
+  for(let band=0;band<9;band++){
+    const ends=[band/9,...profile.map(([h])=>h).filter(h=>h>band/9&&h<(band+1)/9),(band+1)/9]
+    for(let i=1;i<ends.length;i++){
+      const low=ends[i-1],high=ends[i]
+      tiers.push({low:low*height,high:high*height,foot:half*share(low),head:half*share(high),tint:band%2?white:red})
+    }
+  }
+  return tiers
+}
 
 /** Four-legged television mast over its surveyed square footprint. The tier
  * heights follow the common lattice series, not a survey of either mast. */
@@ -15,10 +36,7 @@ export function tvLattice(b:Batches,ring:readonly Point[],height:number,elevatio
   const [p,q,r]=ring,u=Math.hypot(q[0]-p[0],q[1]-p[1]),v=Math.hypot(r[0]-q[0],r[1]-q[1])
   const f=new Face([x,z],[x+(q[0]-p[0])/u,z+(q[1]-p[1])/u],b)
   const y0=elevation(x,z),base=Math.min(u,v)/2-1.2,top=height*.93
-  const half=(y:number)=>{
-    const t=y/height,i=Math.max(1,profile.findIndex(([h])=>h>=t)),[h0,a]=profile[i-1],[h1,c]=profile[i]
-    return base*(a+(c-a)*Math.min(1,(t-h0)/(h1-h0)))
-  }
+  const half=(y:number)=>base*share(Math.min(.93,y/height))
   const paint=(y:number)=>Math.floor(y/height*9)%2?white:red
   const at=(side:number,along:number,y:number):Vertex=>{
     const h=half(y),c=[1,0,-1,0][side],s=[0,1,0,-1][side]

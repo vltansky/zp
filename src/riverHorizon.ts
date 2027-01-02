@@ -17,6 +17,7 @@ import {town} from './towns.ts'
 import {townHorizon} from './townHorizon.ts'
 import {worksSkyline} from './works/skyline.ts'
 import {skylineWalls} from './riverSkyline.ts'
+import {buildingHooks} from './places/registry.ts'
 import {distantFragment,distantVertex,blocksVertex,blocksFragment} from './horizonShader.ts'
 import type {Atmosphere} from './light.ts'
 
@@ -90,7 +91,7 @@ export async function riverHorizon(world:World,background=false,ready?:Promise<H
   mesh.visible=false
   // Share the terrain uniforms so weather and page hand-off stay in sync.
   if(background)await resumeLater()
-  const walls=skylineWalls(world.city.buildings,world.height)
+  const walls=skylineWalls(world.city.buildings,world.height,buildingHooks)
   const blocks=new T.BufferGeometry()
   blocks.setAttribute('position',new T.BufferAttribute(walls.positions,3))
   blocks.setAttribute('grid',new T.BufferAttribute(walls.grid,4))

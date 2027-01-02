@@ -12,6 +12,10 @@ interface Base {b:Batches; building:Building; elevation:Elevation; lod:Lod; cap:
 // the generic shell would use. Hooks here still own the whole footprint.
 interface Shell extends Base {ring:Point[]; y:number; bottom:number; top:number; roof:number; tint:number}
 
+/** One tapering square tier of a distant silhouette: heights above the averaged
+ * grade and half widths at the foot and the head, in metres. */
+export interface FarTier {low:number; high:number; foot:number; head:number; tint:number}
+
 // A hook returns true when it drew the building. False falls through to the
 // next engine stage exactly as if no place owned the id.
 export interface BuildingHooks {
@@ -28,6 +32,9 @@ export interface BuildingHooks {
   shell?:(c:Shell)=>boolean
   /** After the roof cap, before generic facades. */
   facade?:(c:Shell)=>boolean
+  /** Silhouette past the streamed streets. Without it the skyline extrudes the
+   * footprint, which turns a mast into a slab. */
+  far?:readonly FarTier[]
 }
 
 /** Collision rectangle in the edge frame: centre along the edge from its midpoint

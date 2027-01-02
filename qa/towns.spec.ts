@@ -112,15 +112,26 @@ test('the solid parts of a scene stop people, and the ground beside them stays o
 test('every television mast and every town building above 90 m has its own renderer',async()=>{
   const result=await build({stdin:{contents:`import './src/places/towns/all.ts'
     import {buildingHooks} from './src/places/registry.ts'
-    export const drawn=[...buildingHooks].filter(([,h])=>h.replace).map(([id])=>id)`,resolveDir:process.cwd()},
+    import {skylineWalls} from './src/riverSkyline.ts'
+    export const drawn=[...buildingHooks].filter(([,h])=>h.replace).map(([id])=>id)
+    export const far=b=>skylineWalls([b],()=>0,buildingHooks).positions`,resolveDir:process.cwd()},
     bundle:true,write:false,format:'esm',platform:'node',loader:{'.webp':'empty','.jpg':'empty','.png':'empty'}})
-  const {drawn}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'))
+  const {drawn,far}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'))
   const has=new Set<number>(drawn),missing:string[]=[]
   let found=0
   for(const [id,map] of maps)for(const b of map.buildings){
     if(!/телевежа/i.test(b.name??'')&&!((b.height??0)>90))continue
     found++
     if(!has.has(b.id))missing.push(`${id} ${b.id} ${b.name??''} ${b.height??''}`)
+    // Past the streamed streets a mast must stand as tall, and taper.
+    const points=far(b),x0=b.p.reduce((s,c)=>s+c[0],0)/b.p.length,wide=[0,0]
+    let top=0
+    for(let i=0;i<points.length;i+=3){
+      const y=points[i+1],k=y<20?0:y>120?1:-1
+      top=Math.max(top,y)
+      if(k>=0)wide[k]=Math.max(wide[k],Math.abs(points[i]-x0))
+    }
+    if(top<190||!(wide[1]<wide[0]/2))missing.push(`${id} ${b.id} far silhouette ${top} ${wide}`)
   }
   assert.ok(found>=2)
   assert.deepEqual(missing,[])
