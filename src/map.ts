@@ -426,7 +426,8 @@ export class Atlas{
   }
   // Marks lie over the canvas, so they can move without redrawing the city.
   showPeople(now=performance.now()){
-    const people=this.people?.()??[]
+    // On the tab of games a hundred players would cover the pins.
+    const people=this.gameLayer?[]:this.people?.()??[]
     if(!people.length){this.marks?.hide();return}
     const {width,height}=this.size(false),{cx,cz,zoom}=this
     if(!width||!height)return
@@ -442,6 +443,7 @@ export class Atlas{
   /** The map was closed. */
   hidePeople(){this.marks?.hide();this.cityGround.drop()}
   person(p:Point){
+    if(this.gameLayer)return
     return this.people?.().map(who=>({who,d:distance(p,[who.x,who.z])*this.zoom})).filter(a=>a.d<16).sort((a,b)=>a.d-b.d)[0]?.who
   }
   // An icon for each place, amber until the player has been there. Names go where

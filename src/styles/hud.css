@@ -229,7 +229,7 @@ a{color:var(--accent)}
 #mapGames{padding:0 12px;border-radius:10px;background:#243d41;color:#87efdb;font-weight:650}
 #mapGames:is(:hover,[aria-pressed=true]){background:#87efdb;color:#11272c}
 #mapGroup{min-width:0}
-#places:has(#mapGames[aria-pressed=true]) #fireworkMap{display:none}
+#places:has(#mapGames[aria-pressed=true]) :is(#fireworkMap,#mapPlayers){display:none}
 body.gaming #mapGames,#places.pickSpawn #mapGames{display:none}
 .routeResult{width:min(318px,80vw);max-width:80vw;font-variant-numeric:tabular-nums}
 .routeResult table{width:100%;margin:7px 0;color:white;text-align:right;border-spacing:0 3px}
