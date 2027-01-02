@@ -11,7 +11,7 @@ test('release credentials and side effects are unavailable on rehearsal pushes',
   assert.match(workflow,/github.actor == 'github-actions\[bot\]'/)
   assert.match(workflow,/vars.ZP_PUBLIC_RELEASE == 'enabled'/)
   assert.match(workflow,/workflow_dispatch' && 'zp-production' \|\| 'zp-package-dry-run'/)
-  for(const action of ['secrets.ZP_ACCOUNT_STORE_TOKEN','secrets.ZP_WIX_RELEASE_KEY','secrets.ZP_TELEGRAM_BOT_TOKEN','" release --comment','zp-telegram.mjs send']){
+  for(const action of ['secrets.ZP_ACCOUNT_STORE_TOKEN','secrets.ZP_WIX_RELEASE_KEY','" release --comment']){
     const matching=steps.filter(s=>s.includes(action))
     assert.equal(matching.length,1,action)
     assert.match(matching[0],/if: github.event_name == 'workflow_dispatch'/)
@@ -22,6 +22,8 @@ test('private checkout follows the public cache and no package is uploaded',()=>
   const save=steps.findIndex(s=>s.includes('actions/cache/save@'))
   assert.ok(save>0&&save<steps.findIndex(s=>s.includes('secrets.SITE_SNAPSHOT_KEY')))
   assert.doesNotMatch(workflow,/upload-artifact|pull_request_target/)
-  assert.match(workflow,/cmp -s .*live.json.*release-assets.json/)
+  assert.doesNotMatch(workflow,/ZP_TELEGRAM|zp-telegram.mjs (send|snapshot)/)
+  assert.ok(workflow.includes('node scripts/verifyMisto.mjs'))
+  assert.match(readFileSync('scripts/offlinePackage.sh','utf8'),/release-assets.json/)
   assert.match(readFileSync('scripts/packageRehearsal.sh','utf8'),/--network none/)
 })

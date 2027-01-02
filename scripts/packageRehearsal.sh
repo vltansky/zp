@@ -14,7 +14,7 @@ case "$1" in
     "${run[@]}" -v "$RUNNER_TEMP/game:/game" -w /game "$IMAGE" bash -euc '
       export PATH="/tools/node_modules/.bin:$PATH"
       pnpm install --frozen-lockfile
-      node --test qa/siteDeploy.spec.ts qa/retainRelease.spec.ts
+      node --test qa/siteDeploy.spec.ts qa/retainRelease.spec.ts qa/misto.spec.ts qa/siteTransfer.spec.ts qa/guestCarry.spec.ts qa/wixAccount.spec.ts qa/hostedAccount.spec.ts
       ZP_WIX_HOSTED=1 pnpm exec vite build
       test -s dist/index.html'
     ;;

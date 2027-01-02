@@ -47,6 +47,9 @@ jobs:
         with:
           node-version: '24.22.1'
           package-manager-cache: false
+      - name: Check current MistoUA login, routes and caching without publishing
+        if: github.event_name == 'push'
+        run: node scripts/verifyMisto.mjs
       # Cache only previously published game files. Private checkout follows this step.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
@@ -125,7 +128,6 @@ jobs:
           set -euo pipefail
           test -n "$RELEASE_KEY"
           cd "$RUNNER_TEMP/site"
-          env -u RELEASE_KEY node scripts/zp-telegram.mjs snapshot >/dev/null 2>&1
           cd hosting/wix-accounts
           wix="$RUNNER_TEMP/wix/node_modules/.bin/wix"
           "$wix" login --api-key "$RELEASE_KEY" >/dev/null 2>&1
@@ -141,18 +143,4 @@ jobs:
             curl -fsSL --retry 4 --max-time 20 "https://vltansky.com/$path" -o "$RUNNER_TEMP/game.html"
             grep -Fq '/zp/assets/' "$RUNNER_TEMP/game.html"
           done
-          test "$(curl -fsS --retry 4 --max-time 20 https://www.vltansky.com/api/zp/account/session)" = '{"member":null}'
-          for n in {1..12}; do
-            curl -fsSL --max-time 15 "https://www.vltansky.com/zp/release-assets.json?verify=$GITHUB_RUN_ID-$n" -o "$RUNNER_TEMP/live.json"
-            if cmp -s "$RUNNER_TEMP/live.json" "$RUNNER_TEMP/game/dist/release-assets.json"; then exit 0; fi
-            sleep 5
-          done
-          exit 1
-      - name: Notify after live verification
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          ZP_TELEGRAM_BOT_TOKEN: ${{ secrets.ZP_TELEGRAM_BOT_TOKEN }}
-          ZP_TELEGRAM_CHAT_ID: ${{ secrets.ZP_TELEGRAM_CHAT_ID }}
-        run: |
-          cd "$RUNNER_TEMP/site"
-          node scripts/zp-telegram.mjs send >/dev/null 2>&1
+          node scripts/verifyMisto.mjs "$RUNNER_TEMP/game/dist"

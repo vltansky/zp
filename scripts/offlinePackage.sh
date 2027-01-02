@@ -12,9 +12,9 @@ test -s dist/zp/index.html
 grep -Fq '"/zp"' .wix/site-server/folders.mjs
 grep -Fq '/zp/assets/' dist/zp/index.html
 echo 'Site build and routing passed' >&3
-node --test scripts/keep-zp-assets.test.mjs scripts/zp-telegram.test.mjs
+node --test scripts/keep-zp-assets.test.mjs scripts/{zp-telegram,misto-callback,zp-transfer,wix-session,account-db}.test.mjs
 node scripts/keep-zp-assets.mjs dist/zp/assets /tmp/releases
-echo 'Retention and notification tests passed' >&3
+echo 'Retention, digest, login and save transfer tests passed' >&3
 cd hosting/wix-accounts
 ln -s /game game
 ln -s ../../dist public
@@ -32,7 +32,21 @@ fi
 ZP_ACCOUNT_STORE_TOKEN="$marker" pnpm run build
 test -s dist/client/zp/index.html
 test -s dist/server/entry.mjs
-echo 'Backend built' >&3
+# Check the final client tree after both site and backend bundling.
+test -s dist/client/zp/restore.html
+cmp /bundle/changelog.json dist/client/zp/changelog.json
+cmp /bundle/release-assets.json dist/client/zp/release-assets.json
+node <<'JS'
+const fs=require('node:fs')
+const {files}=require('./dist/client/zp/release-assets.json')
+if(!Object.keys(files).length)process.exit(1)
+for(const [name,{bytes}] of Object.entries(files)){
+  if(name.includes('/')||name.includes('\\'))process.exit(1)
+  const file=fs.lstatSync('dist/client/zp/assets/'+name)
+  if(!file.isFile()||file.size!==bytes)process.exit(1)
+}
+JS
+echo 'Backend built and manifest files verified' >&3
 # A scan error must block the package just like a match.
 grep -rFl -- "$marker" dist/server
 for pattern in "$marker" "$(printf %s "$marker" | base64 -w0)"; do
