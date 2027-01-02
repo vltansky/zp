@@ -3,6 +3,9 @@ import {courses,gates} from './race.ts'
 
 export const loop=gates({...courses[0],laps:1})
 const length=loop.at(-1)!.distance
+// Use the existing arches closest to one and two thirds of the actual course.
+const sectorGates=[1,2].map(n=>loop.reduce((a,b)=>
+  Math.abs(b.distance-length*n/3)<Math.abs(a.distance-length*n/3)?b:a))
 const key='zp-myru-lap-v1'
 export type Sample={t:number;d:number;x:number;z:number;yaw:number}
 type Pose=Pick<Sample,'x'|'z'|'yaw'>
@@ -61,6 +64,7 @@ export class Lap{
   elapsed=0
   distance=0
   passed=0
+  readonly splits:number[]=[]
   invalid=''
   delta?:number
   private last:Pose=grid
@@ -80,7 +84,10 @@ export class Lap{
     const crossed=before<=0&&after>=0&&after>before&&Math.hypot(x-g.x,z-g.z)<9
     if(side>11||along< -12||along>g.len+12)this.invalid=tr('Поза трасою')
     if(Math.hypot(dx,dz)>dt*58+1)this.invalid=tr('Стрибок позиції')
-    if(crossed)this.passed++
+    if(crossed){
+      this.passed++
+      if(g===sectorGates[this.splits.length]&&!this.invalid)this.splits.push(this.elapsed+dt*(-before/(after-before)))
+    }
     const fraction=this.gate?1:-before/(after-before)
     this.elapsed+=dt*fraction
     const projected=g.distance-g.len+Math.max(0,Math.min(g.len,along))

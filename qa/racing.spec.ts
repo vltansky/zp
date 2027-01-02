@@ -77,6 +77,9 @@ test('Myru time trial uses ordered crossings, elapsed time and distance-based sp
     }
     assert.equal(lap.invalid,'')
     assert.equal(lap.passed,loop.length)
+    assert.equal(lap.splits.length,2)
+    for(const [i,g] of [loop[2],loop[5]].entries())
+      assert.ok(Math.abs(lap.splits[i]-g.distance/speed-(stall?.45:0))<1e-6)
     return lap
   }
   const best=drive(60,15)

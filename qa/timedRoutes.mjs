@@ -148,7 +148,8 @@ await withBrowser(async browser=>{
         check('sector gates',result.messages[0].startsWith('Ділянка 1/3')&&result.messages[1].startsWith('Ділянка 2/3'))
         check('sector card',result.fits&&result.rows===3&&result.best?.length===3)
         if(second)check('combined best',result.best[0]<1900&&result.best[1]<2300&&result.messages[2].includes('−'))
-        await page.locator('.routeResult button').click()
+        if(second)await key('y')
+        else await page.locator('.routeResult button').click()
         await page.waitForFunction(()=>sim.ui.atlas.timed?.route==='home'&&sim.ui.atlas.timed.elapsed>0)
       }
       await page.setViewportSize({width:1280,height:800})

@@ -34,6 +34,12 @@ export const style=`
 #gameDesk .rules span:first-child{color:var(--gold)}#gameDesk .rules .off span:first-child{color:oklch(1 0 0/.3)}
 #gameDesk .help{margin:0 22px 16px}
 #gameDesk .sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:12px;margin:4px 22px 16px;padding:0;border:0}
+#gameDesk .routeResult{margin:4px 22px 14px;width:auto;max-width:none}
+#gameDesk .routeResult table{margin:0;border-collapse:collapse;color:var(--ink)}
+#gameDesk .routeResult :is(td,th){padding:6px 3px;border-bottom:1px solid var(--line)}
+#gameDesk .routeResult .faster td:last-child{color:#81ffb6}
+#gameDesk .routeResult span{color:var(--gold);font-weight:600}
+@media(max-width:460px){#gameDesk .routeResult{margin-inline:12px;font-size:12px}}
 #gameDesk .sum div{display:grid;gap:1px}
 #gameDesk .sum dt{color:var(--muted);font-size:.78rem}
 #gameDesk .sum dd{color:var(--ink);font-size:1.05rem;font-weight:600;font-variant-numeric:tabular-nums}

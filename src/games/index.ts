@@ -185,6 +185,7 @@ export function createDesk(stage:Stage,create?:()=>void){
       body:(card.goals?rules(card.goals,result?.met):'')+info+'<p class="help">'+esc(run.game.help(stage.touch,1))+'</p>',
       back:finished?leaveTrial:()=>dlg.close(),
       foot:[...(!finished?[[tr('Продовжити'),()=>dlg.close()] as [string,()=>void]]:[]),[tr('З початку'),restart],[card.leave??tr('Вільна їзда'),leaveTrial]]})
+    if(result?.sectors)dlg.querySelector('.sum')!.after(result.sectors)
   }
   const report=(id:string,outcome:Parameters<NonNullable<typeof telemetry>['mission']>[1],n=0)=>telemetry?.mission(id,outcome,performance.now(),n)
   function start(m:Job,game:Game){

@@ -41,7 +41,7 @@ export default {
   'У дворах житлових кварталів, біля під’їздів. Стіл із лавками або рама з килимом.':'In the yards of apartment blocks, by the entrances. A table with benches, or a frame with a carpet.',
   'Наступний хід за вами.':'Your move.',
   'повтор рекорду':'matched your best',
-  'До старту':'Prior best',
+  'Попередній рекорд':'Prior best',
   'Ділянка':'Sector',
   'Сума рекордів':'Best sectors combined',
   // bestTime.ts
