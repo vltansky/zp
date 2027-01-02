@@ -1,4 +1,4 @@
-import {manualMove,supported,skipAutomatic} from './siteBridge.ts'
+import {manualMove,canRecover,skipAutomatic} from './siteBridge.ts'
 import {recover,loginMessage} from './loginRecovery.ts'
 import {tr,locale} from './i18n.ts'
 import {icon} from './controlIcons.ts'
@@ -391,7 +391,7 @@ function setup(){
     </header>
     ${vipIntro()}
     <p id="playerAccountNote" data-note role="status"></p>
-    ${hostedAccounts&&supported()?`<button type="button" data-restore-site>${tr('Відновити прогрес з іншого сайту')}</button>`:''}
+    ${hostedAccounts&&canRecover()?`<button type="button" data-restore-site>${tr('Відновити прогрес з іншого сайту')}</button>`:''}
     <div data-recovery hidden>
       <button type="button" data-account-retry>${tr('Спробувати ще раз')}</button>
       <button type="button" data-keep-playing>${tr('Продовжити гру')}</button>

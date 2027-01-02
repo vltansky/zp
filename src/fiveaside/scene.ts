@@ -38,9 +38,11 @@ function turf(){
   return map
 }
 function advert(text:string[]){
+  const s=Math.min(1,device.textureSize/1024)
   const canvas=document.createElement('canvas')
-  canvas.width=1024;canvas.height=64
+  canvas.width=Math.round(1024*s);canvas.height=Math.round(64*s)
   const g=canvas.getContext('2d')!
+  if(s<1)g.scale(s,s)
   g.fillStyle='#16324f';g.fillRect(0,0,1024,64)
   g.fillStyle='#f3b62b';g.fillRect(0,0,1024,5)
   g.font='700 30px sans-serif';g.textAlign='center';g.textBaseline='middle'

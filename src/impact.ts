@@ -91,6 +91,11 @@ function hitVehicle(p:Player,vx:number,vz:number,point:Patch,target:Target,hull:
   }
   p.speed=x*s-z*c;p.side=x*c+z*s
 }
+// A moving body met this car, not the other way round.
+export function struck(p:Player,point:Patch,target:Target,hull:Hull){
+  const s=Math.sin(p.yaw),c=Math.cos(p.yaw)
+  hitVehicle(p,s*p.speed+c*p.side,s*p.side-c*p.speed,point,target,hull)
+}
 function respond(p:Player,vx:number,vz:number,nx:number,nz:number,target?:Target){
   const normal=Math.max(0,vx*nx+vz*nz)
   const closing=Math.max(0,normal-(target?.vx??0)*nx-(target?.vz??0)*nz)

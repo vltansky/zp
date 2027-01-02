@@ -1,5 +1,5 @@
 import {arenaCentre} from '../arenaPlan.ts'
-import {closeMark,keyCap} from '../cardKeys.ts'
+import {closeMark,keyCap,type CardKey} from '../cardKeys.ts'
 import {icon} from '../controlIcons.ts'
 import {tr} from '../i18n.ts'
 import type {Player} from '../motion.ts'
@@ -9,6 +9,7 @@ import {afoot} from '../pastimes/solid.ts'
 import {matchWay} from '../matchday/attendance.ts'
 import {atArena,arenaLocal,hasArena,matchDestination,matchStatus,onNorthStand,type MatchSpot} from '../matchday/guide.ts'
 import {matchdayForced,matchWindow} from '../matchday/schedule.ts'
+import {telemetry} from '../telemetry.ts'
 
 export interface MatchHost{
   player:Player
@@ -19,6 +20,8 @@ export interface MatchHost{
   pastimes?:{balls?:Map<string,{x:number;z:number}>}
   overlook?:{dialog:HTMLDialogElement;leave():void}
 }
+// Seconds the card stays over the city map, once per match.
+const reading=12
 const put=(e:Element,s:string)=>{if(e.textContent!==s)e.textContent=s}
 const hide=(e:HTMLElement,h:boolean)=>{if(e.hidden!==h)e.hidden=h}
 const esc=(s:string)=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]!))
@@ -97,25 +100,68 @@ export function matchGuide(ui:MatchHost){
   dismiss.setAttribute('aria-label',tr('Закрити'))
   arrival.e.querySelector('header')!.append(dismiss)
 
+  // The card over the city map leaves by itself. Closed or timed out, it waits for the next match.
+  let offered=-1,rest=0,clock=0,closed=-1
+  const used=(step:string)=>telemetry?.used('match-map',step)
+  const bar=document.createElement('i'),count=document.createElement('span')
   for(const c of [map,over]){
     put(c.title,tr('Шахтар – Таврія · Славутич-Арена'))
-    const text=document.createElement('p')
-    text.textContent=tr('Одразу на північну трибуну до уболівальників, до м’яча на поле або своїм ходом за позначкою на мапі.')
-    c.text.append(text)
+    const keys=c===over
+    const act=(text:string,cls:string,step:string,key:CardKey,run:()=>void)=>{
+      const b=button(text,cls,()=>{if(keys){used(step);rest=0}run()})
+      if(keys)b.insertAdjacentHTML('beforeend',keyCap(key,ui.touch))
+      return b
+    }
     c.actions.append(
-      button(tr('На трибуну'),'primary',()=>go('stand','marker')),
-      button(tr('До м’яча'),'',()=>go('pitch','marker')),
-      button(tr('Показати дорогу'),'',route))
+      act(tr('На трибуну'),'primary','stand','Digit1',()=>go('stand','marker')),
+      act(tr('До м’яча'),'','ball','Digit2',()=>go('pitch','marker')),
+      act(tr('Показати дорогу'),'','way','Digit3',route))
+    const x=button('','dismiss',()=>{
+      if(keys){used('close');rest=0}else closed=matchWindow().hourKey
+      maps()
+    })
+    x.innerHTML=keys?closeMark(ui.touch):'<span aria-hidden="true">×</span>'
+    x.setAttribute('aria-label',tr('Закрити'))
+    c.e.querySelector('header')!.append(x)
   }
+  // The list has a search field, so only the card over the map takes keys.
+  const note=document.createElement('p')
+  note.textContent=tr('Одразу на північну трибуну до уболівальників, до м’яча на поле або своїм ходом за позначкою на мапі.')
+  map.text.append(note)
+  over.text.remove()
+  bar.className='countdown';count.className='count';count.setAttribute('aria-hidden','true')
+  over.e.querySelector('header .dismiss')!.before(count)
+  over.e.append(bar)
+  window.addEventListener('keydown',e=>{
+    if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||!ui.overlook?.dialog.open||!over.e.checkVisibility({visibilityProperty:true}))return
+    const b=over.e.querySelector('kbd[data-press="'+e.code+'"]')?.closest('button')
+    if(!b)return
+    e.preventDefault();e.stopImmediatePropagation()
+    b.click()
+  },true)
   places?.querySelector('aside > header')?.after(map.e)
   ui.overlook?.dialog.append(over.e)
   ;(document.getElementById('news')??document.getElementById('ui')??document.body).append(arrival.e,chip)
 
   const selected=()=>ui.atlas.selection?.id==='poi/find/slavutych'
+  function countDown(active:boolean){
+    const now=performance.now(),step=Math.min(.6,(now-clock)/1000),hour=matchWindow().hourKey
+    clock=now
+    if(!ui.overlook?.dialog.open)return
+    if(active&&offered!==hour){offered=hour;rest=reading;used('shown')}
+    // Nobody loses the card while pointing at it.
+    else if(rest>0&&!over.e.hidden&&over.e.checkVisibility()&&!over.e.matches(':hover,:focus-within')){
+      rest=Math.max(0,rest-step)
+      if(!rest)used('timeout')
+    }
+    hide(over.e,!active||rest<=0)
+    put(count,String(Math.ceil(rest)))
+    bar.style.transform='scaleX('+rest/reading+')'
+  }
   function maps(){
     const active=matchWindow().state!=='idle'
-    hide(map.e,!!places?.classList.contains('pickSpawn')||!active&&!selected())
-    hide(over.e,!active)
+    hide(map.e,!!places?.classList.contains('pickSpawn')||!(active&&closed!==matchWindow().hourKey)&&!selected())
+    countDown(active)
     put(map.status,matchClock());put(over.status,matchClock())
     map.e.classList.toggle('selected',selected())
   }
@@ -201,7 +247,7 @@ export function matchGuide(ui:MatchHost){
     hide(chip,!free||!inside||!collapsed||left>0)
   }
   maps()
-  window.setInterval(()=>{if(places?.open||ui.overlook?.dialog.open)maps()},500)
+  window.setInterval(()=>{if(places?.open||ui.overlook?.dialog.open)maps()},250)
   for(const d of [places,ui.overlook?.dialog])if(d)
     new MutationObserver(()=>{if(d.open)maps()}).observe(d,{attributes:true,attributeFilter:['open']})
   return {go,frame}

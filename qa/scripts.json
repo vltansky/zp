@@ -226,6 +226,7 @@
   },
   "dvir": {},
   "excursions": {},
+  "photoAfterRelease": {},
   "photoSharing": {},
   "eyeAdaptation": {},
   "facadeBake": {},
@@ -693,6 +694,12 @@
   "rallyCheckpoints": {
    "manual": "needs wrangler (npx wrangler@4.59.2) for the local relay; two players, about 3 minutes"
   },
-  "siteTransfer": {}
+  "siteTransfer": {},
+  "peerCollisionLive": {
+   "args": [
+    "{out}"
+   ],
+   "manual": "needs wrangler (npx wrangler@4.59.2) for the local relay; two players, about 2 minutes"
+  }
  }
 }
