@@ -179,6 +179,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
     if(p.model<0){
       if(seat){spot.position.set(seat.x,seat.y-cushion,seat.z);spot.rotation.y=Math.PI-seat.yaw}
       a.walker??=guestWalker(seedOf(a.held?.name??name))
+      a.walker.chosen=p.look
       walkGuest(a.walker,spot,dt,seat?0:dx,seat?0:dz,!!seat)
       standIns.walkers.push(a.walker)
       return
@@ -464,7 +465,9 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       else if(p.model<0){
         a.person??=guest(source,clips)
         // Scans that arrive later dress whoever is here already.
-        a.person.scan??=wearScan(a.person.mesh,h?.name??name)
+        // A player may become somebody else in the middle of the street.
+        if(a.person.scan&&a.person.scan.code!==(p.look??0)){a.person.scan.remove();a.person.scan=undefined}
+        a.person.scan??=wearScan(a.person.mesh,h?.name??name,p.look)
         model=a.person.mesh
         const speed=seat||p.carousel?0:distance/Math.max(dt,.001)
         a.person.update(dt,speed)

@@ -113,6 +113,7 @@ import {noSmoking,type Smoking} from './smoking.ts'
 import type {Deed,Pastimes} from './pastimes/index.ts'
 import {ranking,type Score} from './playerScore.ts'
 import {showReward} from './profileMilestones.ts'
+import './personEntry.ts'
 import {ownScore,scoreCells,scoreHeader,showStyle} from './scoreboard.ts'
 import type {Atmosphere} from './light.ts'
 import type {Place,Point} from './types.ts'
@@ -427,7 +428,7 @@ export class Controls{
     <h4>${tr('Перейти до місця')}</h4><div class="grid" id="travel"></div>
     <h4>${tr('Швидкі ракурси')}</h4><div class="grid" id="views"></div></section>
     <section role="tabpanel" id="pane-transport" aria-labelledby="tab-transport"><h3>${tr('Транспорт і камера')}</h3>
-    <div class="actions"><button id="modeMenu"></button><button id="chooseMenu">${icon('swap')}${tr('Змінити транспорт')}<kbd>V</kbd></button><button id="photo">${icon('camera')}${tr('Фоторежим')}<kbd>P</kbd></button>${this.touch?'<button id="lightUp">'+icon('cigarette')+tr('Закурити')+'</button><button id="waveMenu">'+tr('Помахати')+'</button><button id="danceMenu">'+tr('Станцювати гопак')+'</button>':''}</div>
+    <div class="actions"><button id="modeMenu"></button><button id="personMenu">${icon('walk')}${tr('Ваш персонаж')}</button><button id="chooseMenu">${icon('swap')}${tr('Змінити транспорт')}<kbd>V</kbd></button><button id="photo">${icon('camera')}${tr('Фоторежим')}<kbd>P</kbd></button>${this.touch?'<button id="lightUp">'+icon('cigarette')+tr('Закурити')+'</button><button id="waveMenu">'+tr('Помахати')+'</button><button id="danceMenu">'+tr('Станцювати гопак')+'</button>':''}</div>
     <h4>${tr('Авто')}</h4>
     <label>${tr('Модель')}<select id="model"></select></label>
     <div class="colours"></div>

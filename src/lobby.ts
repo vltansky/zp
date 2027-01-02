@@ -1,5 +1,6 @@
 import {manualMove,canRecover} from './siteBridge.ts'
 import {offerDesktop} from './desktopDownload.ts'
+import {openPerson} from './personEntry.ts'
 import {exitButton} from './exitApp.ts'
 import {sample,tuningPreview} from './tuningPreview.ts'
 import {tuningPanel} from './tuningPanel.ts'
@@ -508,7 +509,9 @@ export function openLobby(tips:()=>void):Lobby{
     // Without a ride the player drives the car. The car stays theirs either way.
     let ride:Ride|undefined=recent.length?typeof recent[0]==='string'?recent[0]:undefined:rides.find(r=>r.id===read(()=>localStorage.getItem(rideKey)))?.id
     element(root,'div','yard').style.backgroundImage=`url(${scene(panels[open])})`
-    count(element(root,'header'))
+    const header=element(root,'header')
+    button(header,'who',tr('Ваш персонаж'),openPerson)
+    count(header)
     const stage=element(root,'div','stage')
     // The picture holds the place until the worker has drawn the same car.
     const poster=element(stage,'img')

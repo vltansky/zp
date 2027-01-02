@@ -26,6 +26,7 @@ import {realPeople} from './realPeople.ts'
 import {eyeCode,eyesAhead,faceSeen} from './scanFace.ts'
 import {scanKind} from './playerScan.ts'
 import {outfitOf} from './wardrobe.ts'
+import {personOf} from './person.ts'
 import {manners} from './manners.ts'
 import {personalEffects} from './personalEffects.ts'
 import * as T from 'three'
@@ -424,7 +425,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
         }
         if(body>=0)real.seen(body,distance)
       }
-      else if(w.suit!==undefined&&real.ready)body=scanKind(w.suit)
+      else if(w.suit!==undefined&&real.ready)body=scanKind(w.suit,w.chosen)
       const tall=body<0?w.scale:w.scale*(f.tile<4?.935:.985)
       const breadth=body<0?w.scale*((f.tile<4?.91:1.015)+.064*f.frame+.038*((w.seed%19)/9-1)):tall*(1+.03*f.frame)
       if(climbing)entryPlacement(mat,w.ride!.mount,w.ride!.t,w.ride!.car.service!.coach,tall,breadth,!!w.ride!.exit)
@@ -535,7 +536,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       if(body>=0){
         pose.frame=1;pose.stoop=0;pose.pack=real.look(body).pack
         // A third keeps the shirt of the scan, the rest wear the game's cottons.
-        const dressed=w.suit===undefined?undefined:outfitOf(real.look(body),w.suit)
+        const dressed=w.suit===undefined?undefined:outfitOf(real.look(body),w.suit,personOf(w.chosen??0))
         const wear=dressed?dressed.shirt:real.wear(body,w.seed,(w.seed>>>5)%3===0&&w.jersey===undefined?undefined:shirt)
         const crown=dressed?dressed.hair:real.hair(body,w.seed),legs=dressed?dressed.legs:real.legs(body,w.seed)
         const lead=w.lead??0,yaw=lead+(1-Math.min(1,Math.abs(lead)*3))*w.blend*glance(w.seed,flow.seconds)

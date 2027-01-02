@@ -1,0 +1,49 @@
+#person{width:min(760px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:0;border:0;border-radius:18px;background:#171a20;color:#fff;font:500 15px/1.4 system-ui;text-shadow:none;overflow:auto;overscroll-behavior:contain}
+#person[open]{display:grid;grid-template-columns:220px minmax(0,1fr)}
+#person::backdrop{background:#0c0e12b3}
+#person .personView{display:grid;place-items:center;background:#8d99a5}
+/* The picture stays in sight while the colours scroll. */
+#person .personView canvas{position:sticky;top:0}
+#person .personView canvas{width:180px;height:380px}
+#person .personView[data-auto] canvas{visibility:hidden}
+#person .personView[data-auto]::after{content:"?";position:absolute;font:700 120px/1 system-ui;color:#ffffff99}
+#person .personSide{display:flex;flex-direction:column;gap:12px;padding:22px 24px}
+#person h2{margin:0;font-size:22px}
+#person p{margin:-8px 0 0;color:#ffffffc7}
+#person button{cursor:pointer;touch-action:manipulation;border:0;color:#fff}
+#person .personCrowd{display:grid;grid-template-columns:repeat(5,minmax(44px,1fr));gap:6px}
+#person .personCrowd button{display:grid;place-items:start center;height:96px;padding:0;border-radius:10px;background:#8d99a5;overflow:hidden}
+#person .personCrowd canvas{display:block;width:100px;height:211px;margin-top:-2px}
+#person .auto{font:700 26px/1 system-ui}
+#person .personCrowd .auto{place-items:center;background:#ffffff1c}
+#person [aria-pressed=true]{outline:3px solid #fdc900;outline-offset:-3px}
+#person button:focus-visible{box-shadow:0 0 0 2px #fff}
+#person .personColours{display:grid;gap:8px}
+#person .personColours>div>span{color:#ffffffc7;font-size:14px}
+#person .personColours>div>div{display:flex;flex-wrap:wrap}
+#person .personColours button{position:relative;width:32px;height:32px;min-height:0;padding:0;border-radius:50%;background:none;outline:0}
+#person .personColours button::before{content:"";position:absolute;inset:4px;border-radius:50%;border:1px solid #ffffff59;background:var(--shade,#ffffff1c)}
+#person .personColours .auto{font-size:14px}
+#person .personColours [aria-pressed=true]::before{box-shadow:0 0 0 3px #fdc900}
+#person .personDone{min-height:48px;margin-top:auto;border-radius:12px;background:#fdc900;color:#14171d;font:700 17px/1 system-ui}
+#lobby .who{min-height:44px;padding:0 18px;border:0;border-radius:12px;background:#10131899;color:#fff;font:600 14px/1 system-ui;text-shadow:none}
+#lobby .who:hover{background:#101318d9}
+[data-lobby=garage] #lobby header{gap:10px}
+@media (max-width:620px){
+  #person[open]{grid-template-columns:minmax(0,1fr)}
+  #person .personView{position:sticky;z-index:1;top:0}
+  #person .personView canvas{width:95px;height:200px}
+  #person .personSide{padding:16px}
+  #person .personCrowd button{height:78px}
+  #person .personCrowd canvas{width:80px;height:169px}
+  /* A finger needs 44 pixels. */
+  #person .personColours button{width:44px;height:44px}
+  #person .personColours button::before{inset:7px}
+  #person .personDone{position:sticky;z-index:1;bottom:12px}
+}
+@media (max-height:480px) and (min-width:621px){
+  #person .personView canvas{width:166px;height:350px}
+  #person .personColours button{width:44px;height:44px}
+  #person .personColours button::before{inset:7px}
+  #person .personDone{position:sticky;z-index:1;bottom:12px}
+}

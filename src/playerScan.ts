@@ -5,6 +5,7 @@ import {eyesAt} from './scanFace.ts'
 import {blink} from './portrait.ts'
 import {ownSnow} from './snowCover.ts'
 import {outfitOf} from './wardrobe.ts'
+import {kindOfBody,personOf} from './person.ts'
 
 // Players wear the scanned people of the street. Sam stays underneath with his
 // skeleton, which every pose and every thing in the hand goes by, and is drawn
@@ -15,11 +16,13 @@ type ScanLook={female:boolean;rare:boolean;dyed:boolean;grey:boolean;trousers:bo
 type Scan={kind:number;geometry:T.BufferGeometry;material:T.MeshStandardMaterial;look:ScanLook}
 const label='Player scan'
 export const costumePiece='Costume piece'
-let stock:Scan[]=[],self='Player'
+// Everyone may be chosen. A name alone gives one of the ordinary men.
+let all:Scan[]=[],stock:Scan[]=[],self='Player'
 
 // Filled by realPeople.ts once the season's file is in.
 export function stockScans(scans:Omit<Scan,'kind'>[]){
-  stock=scans.map((scan,kind)=>({...scan,kind,geometry:bare(scan.geometry)})).filter(({look})=>!look.female&&!look.rare)
+  all=scans.map((scan,kind)=>({...scan,kind,geometry:bare(scan.geometry)}))
+  stock=all.filter(({look})=>!look.female&&!look.rare)
 }
 // The crowd's buffers without its per-person ones. It lives as long as they do:
 // disposing it would take them from the street.
@@ -39,13 +42,16 @@ export function seedOf(name:string){
   for(let i=0;i<name.length;i++)h=Math.imul(h^name.charCodeAt(i),0x01000193)
   return h>>>0
 }
-const scanOf=(seed:number)=>stock[(Math.imul(seed^(seed>>>15),0x2c1b3c6d)>>>0)%stock.length]
+function scanOf(seed:number,code=0){
+  const {body}=personOf(code)
+  return body&&all[kindOfBody(body)]||stock[(Math.imul(seed^(seed>>>15),0x2c1b3c6d)>>>0)%stock.length]
+}
 /** Place of a player's body in the kinds of realPeople.ts, for a stand-in of the crowd. */
-export const scanKind=(seed:number)=>scanOf(seed).kind
+export const scanKind=(seed:number,code?:number)=>scanOf(seed,code).kind
 const dye=(c?:T.Color)=>new T.Vector4(c?.r??0,c?.g??0,c?.b??0,c?1:0)
 
-function suit(scan:Scan,seed:number,skeleton:T.Skeleton){
-  const {geometry,material,look}=scan,{shirt,hair,legs}=outfitOf(look,seed)
+function suit(scan:Scan,seed:number,skeleton:T.Skeleton,code=0){
+  const {geometry,material,look}=scan,{shirt,hair,legs}=outfitOf(look,seed,personOf(code))
   const m=ownSnow(new T.MeshStandardMaterial({map:material.map,roughness:material.roughness,side:T.DoubleSide}))
   m.name=label
   const dyes={shirtDye:dye(shirt),hairDye:dye(hair),legsDye:dye(legs)}
@@ -79,15 +85,15 @@ export function undress(body:T.Object3D){
     else if(o.name===costumePiece)o.visible=false
   })
 }
-/** Dresses Sam's body as the person of this name. Nothing before the scans are in. */
-export function wearScan(body:T.Object3D,name:string){
+/** Dresses Sam's body as the person of this name, or the chosen one of person.ts. Nothing before the scans are in. */
+export function wearScan(body:T.Object3D,name:string,code=0){
   if(!stock.length)return
   const parts:T.SkinnedMesh[]=[]
   body.traverse(o=>{if(o instanceof T.SkinnedMesh&&o.visible)parts.push(o)})
-  const seed=seedOf(name),mesh=suit(scanOf(seed),seed,parts[0].skeleton)
+  const seed=seedOf(name),mesh=suit(scanOf(seed,code),seed,parts[0].skeleton,code)
   for(const part of parts){part.visible=false;part.userData.underScan=true}
   body.add(mesh)
-  return {mesh,remove(){
+  return {mesh,code,remove(){
     mesh.removeFromParent()
     mesh.material.dispose()
     for(const part of parts){part.visible=true;delete part.userData.underScan}

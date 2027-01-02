@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {winter} from './season.ts'
+import {hexOf,type Part,type Person} from './person.ts'
 
 // What the scanned passers-by put on. The scan gives cut and folds, this gives
 // the cloth, so that the same person is not met twice in the same clothes.
@@ -22,8 +23,9 @@ export const hatOf=(seed:number)=>pick(hats,seed^0x71c3)
 export const trousersOf=(seed:number)=>pick(winter?winterLegs:summerLegs,seed^0x1a2b)
 /** Two of three grey heads get darker hair, so that they are not all sixty. */
 export const hairOf=(seed:number)=>mix(seed^0x5bd1)%3?crowns[mix(seed^0x9e37)%crowns.length]:undefined
+const chosen=(person:Person|undefined,part:Part)=>{const hex=person&&hexOf(part,person[part]);return hex===undefined?undefined:new T.Color(hex)}
 /** Everything one player wears over a scan that can take these dyes. */
-export const outfitOf=(look:{dyed:boolean;hat:boolean;grey:boolean;trousers:boolean},seed:number)=>({
-  shirt:look.dyed?winter?coatOf(seed):shirtOf(seed):undefined,
-  hair:look.hat?hatOf(seed):look.grey?hairOf(seed):undefined,
-  legs:look.trousers?trousersOf(seed):undefined})
+export const outfitOf=(look:{dyed:boolean;hat:boolean;grey:boolean;trousers:boolean},seed:number,person?:Person)=>({
+  shirt:look.dyed?chosen(person,'top')??(winter?coatOf(seed):shirtOf(seed)):undefined,
+  hair:look.hat?chosen(person,'hat')??hatOf(seed):look.grey?chosen(person,'hair')??hairOf(seed):undefined,
+  legs:look.trousers?chosen(person,'legs')??trousersOf(seed):undefined})

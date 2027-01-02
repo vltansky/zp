@@ -1,3 +1,4 @@
+import {personAt} from './person.ts'
 import type {Pose} from './cityWire.ts'
 import type {SwingSeat} from './swing.ts'
 import {clamp} from './planar.ts'
@@ -11,7 +12,7 @@ export type RideKind='car'|'boat'|'heli'
 export type Hull={kind:'boat'|'heli'|'stork';index:number;landed:boolean;pitch:number;roll:number;power:number}
 // Whose passenger somebody is, by the short code of the driver's name.
 export type Berth={code:number;place:number}
-export type Rider=Pose&{carousel?:SwingSeat;hull?:Hull;ride?:Berth;coat?:number;away?:true}
+export type Rider=Pose&{carousel?:SwingSeat;hull?:Hull;ride?:Berth;coat?:number;away?:true;look?:number}
 
 // Passenger seats beside the driver. Place 1 is the front one.
 export const places:Record<RideKind,number>={car:4,boat:3,heli:5}
@@ -84,6 +85,10 @@ function readVehicle(p:Pose):Rider{
     const model=hidden??p.model,coat=coatAt(p.y,model)
     return hidden===undefined&&!coat?p:{...p,model,...coat&&{coat}}
   }
+  const look=personAt(p.y,p.yaw)
+  return look?{...readSeat(p),look}:readSeat(p)
+}
+function readSeat(p:Pose):Rider{
   const {seat,sip=0,cheer=0,...rest}=p
   if(seat===undefined||seat<passenger)return p
   // Carousel seats and push counters are decoded against the mounted rig.

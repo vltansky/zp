@@ -17,7 +17,7 @@
 | Высота, поиск по карте, индекс города | `src/geography.ts` |
 | Загрузка и выгрузка ячеек | `src/stream.ts`, `src/streamPolicy.ts` |
 | Столкновения | `src/motion.ts`, `src/collisionIndex.ts`, `src/landmark-collision.ts` |
-| Ходьба и персонаж | `src/motion.ts`, `src/stride.ts`, `src/standing.ts`, `src/madeMoves.ts`, `src/shoeCheck.ts`, `src/walker.ts`, вид игрока — `src/playerScan.ts`, взмах и танец — `src/gesturePose.ts` |
+| Ходьба и персонаж | `src/motion.ts`, `src/stride.ts`, `src/standing.ts`, `src/madeMoves.ts`, `src/shoeCheck.ts`, `src/walker.ts`, вид игрока — `src/playerScan.ts`, выбор персонажа — `src/person.ts`, `src/personPanel.ts`, взмах и танец — `src/gesturePose.ts` |
 | Машина игрока | `src/vehicle.ts`, `src/handling.ts`, `src/suspension.ts` |
 | Цвет машины игрока | `src/carPaint.ts`, `src/colourRow.ts`, [car-paint.md](car-paint.md) |
 | Лодки и вертолёт | `src/craft.ts` |

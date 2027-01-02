@@ -3,7 +3,7 @@ import {readPurse} from './pastimes/wallet.ts'
 
 const progress=new Set(['zp-games','zp-racing','zp-taxi-best','zp-turbo-taxi-best','zp-album','zp-finds','zp-stats'])
 const profile=new Set(['zp-nick','zp-account-car','zp-home','zp-last-visit','zp-spawn-choice','zp-title','zp-avatar','zp-purse','zp-plate-digits','zp-public-plate','zp-district'])
-const settings=new Set(['zp-played','zp-start','zp-lang','zp-lobby-place','zp-lobby-ride','zp-car-colours','zp-steering','zp-split-pedals','zp-radio-volume','zp-music','zp-radio-station','zp-radio-off','zp-graphics','zp-haptics','zp-look','zp-season','zp-coins','zp-cossack','zp-pastimes','zp-driving-best','zp-stone-best','zp-myru-lap-v1','zp-rainbow-meet','zp-new-year-gift-2027',
+const settings=new Set(['zp-played','zp-start','zp-lang','zp-lobby-place','zp-lobby-ride','zp-car-colours','zp-person','zp-steering','zp-split-pedals','zp-radio-volume','zp-music','zp-radio-station','zp-radio-off','zp-graphics','zp-haptics','zp-look','zp-season','zp-coins','zp-cossack','zp-pastimes','zp-driving-best','zp-stone-best','zp-myru-lap-v1','zp-rainbow-meet','zp-new-year-gift-2027',
   'zp-cabin','zp-controls-guide','zp-finds-hints','zp-first-places','zp-full-hud','zp-keep-street','zp-lesson','zp-map-players','zp-poplar-fluff','zp-screen-chat'])
 const shared=(key:string)=>settings.has(key)||/^zp-(best|sectors-v1)-[\w-]{1,80}$/.test(key)
 const personal=(key:string)=>profile.has(key)||progress.has(key)||/^zp-(tuning|plan)-[^:]{1,80}$/.test(key)

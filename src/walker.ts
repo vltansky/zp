@@ -20,6 +20,7 @@ import {crowd} from './crowd.ts'
 import {winter} from './season.ts'
 import {dressForWinter} from './winterCoat.ts'
 import {ownName,scansReady,wearScan} from './playerScan.ts'
+import {codeOfPerson,ownPerson} from './person.ts'
 import {lightBody} from './bounceLight.ts'
 import * as T from 'three'
 import {loadModel} from './models.ts'
@@ -95,10 +96,10 @@ export async function walker(height:Elevation,background=false,preloaded?:Return
   // costume is sewn for Sam.
   let scan:ReturnType<typeof wearScan>,named=''
   const wear=()=>{
-    const name=isCossack()?'':ownName()
-    if(name===named||!scansReady())return
+    const name=isCossack()?'':ownName(),code=codeOfPerson(ownPerson())
+    if(name===named&&(scan?.code??code)===code||!scansReady())return
     scan?.remove()
-    scan=name?wearScan(body,name):undefined
+    scan=name?wearScan(body,name,code):undefined
     named=name
   }
   const arms=seatedArms(body)

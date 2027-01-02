@@ -570,6 +570,11 @@
     "{out}"
    ]
   },
+  "person": {
+   "args": [
+    "{out}"
+   ]
+  },
   "bootTasks": {
    "manual": "needs a ZP_PROFILE=1 build"
   },

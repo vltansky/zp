@@ -215,6 +215,7 @@ export default {
   'Темно-зелена':'Dark green',
   'Оливкова':'Olive',
   'Поїхали':'Let’s go',
+  'Ваш персонаж':'Your character',
   'Завантаження':'Loading',
   'Місто готове':'The city is ready',
   'ДніпроГЕС':'DniproHES',
