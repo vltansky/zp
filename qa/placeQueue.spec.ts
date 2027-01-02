@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {mkdtempSync,readFileSync,realpathSync,rmSync,writeFileSync} from 'node:fs'
+import {mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
+import {DatabaseSync} from 'node:sqlite'
+import {groupWays} from './placeGrouping.mjs'
 import {dispatch} from './placeQueue.mjs'
 
 function fixture(t:import('node:test').TestContext){
@@ -64,4 +66,47 @@ test('validated references pass through to reconstruction and only matching clea
   run('r','reopen','-123')
   assert.equal(run('r','next').way,-123)
   assert.throws(()=>run('w','reopen','-123'))
+})
+
+test('hybrid grouping keeps evidence first, westernmost plus nearest seven, and unknown ways',t=>{
+  const {dir,file}=fixture(t)
+  mkdirSync(join(dir,'qa/seen'),{recursive:true})
+  mkdirSync(join(dir,'data'))
+  const points=[10,2,5,4,1,7,9,8,6,3,50,40]
+  file('data/city.json',{buildings:points.map((id,i)=>({id,p:[[i,i===1?200:0]]}))})
+  file('qa/seen/z.json',{items:[{way:50},{way:40}]})
+  file('qa/seen/a.json',{items:[{way:40}]})
+  const selected=[-500,...points.toReversed(),10,0x12345]
+  const groups=groupWays(selected,dir)
+  assert.deepEqual(groups,[[40,50],[10,5,4,1,7,9,8,6],[2,3],[-500,0x12345]])
+  assert.deepEqual(new Set(groups.flat()),new Set(selected))
+  assert.deepEqual(groupWays([],dir),[])
+  assert.throws(()=>groupWays([0],dir))
+})
+
+test('queue passes the prepared survey plus independent research to reconstruction',t=>{
+  const {dir,file,run}=fixture(t)
+  file('inspect.json',{items:[{way:123}]})
+  assert.throws(()=>run('r','add',file('bad',[123,456]),'--survey',dir),/cover/)
+  assert.equal(run('r','next').empty,true)
+  run('r','add',file('list',[123]),'--survey',dir,'--group','west')
+  const base=['reconstruct','123','--kind','custom','--survey',dir,'--refresh-on-miss']
+  assert.deepEqual(run('r','next','--prepare','--group','west').prepare,base)
+  const proof={way:123,source:'archive',captured:'2016',rights:'local',side:'east',findings:'two floors'}
+  const {refs}=run('r','ready','123',file('evidence',proof),'--role','custom')
+  assert.equal(run('w','next','--role','custom','--group','east').empty,true)
+  run('w','next','--role','custom','--group','west')
+  assert.deepEqual(run('w','prepare','123').prepare,[...base,'--research',refs])
+})
+
+test('queue upgrades old databases without resetting active claims and preserves group order',t=>{
+  const {dir,file,run}=fixture(t)
+  const db=new DatabaseSync(join(dir,'work.sqlite'))
+  db.exec(`CREATE TABLE jobs(way INTEGER PRIMARY KEY,batch TEXT NOT NULL,role TEXT NOT NULL DEFAULT 'research',
+    owner TEXT UNIQUE,refs TEXT,handoff TEXT,added INTEGER NOT NULL);
+    INSERT INTO jobs(way,batch,owner,added) VALUES(11,'old','worker',1)`)
+  db.close()
+  assert.equal(run('worker','next','--group','old').way,11)
+  run('r','add',file('ids',[-41,-43,-42]),'--group','new')
+  assert.deepEqual(['a','b','c'].map(w=>run(w,'next','--group','new').way),[-41,-43,-42])
 })
