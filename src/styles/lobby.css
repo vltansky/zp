@@ -269,3 +269,8 @@ body>#loading #lobby .poweredBy{left:var(--edge);right:auto;padding:10px 12px 20
 #lobby .skyFoot .next{height:52px}
 #lobby .autoEnter{top:max(64px,env(safe-area-inset-top) + 56px);font-size:16px}
 }
+/* A first visit keeps its steps: once the city is ready, «Поїхали» lights up. */
+#lobby.cityReady .go:not([aria-disabled=true]){box-shadow:0 0 0 3px #fff,0 0 26px 6px #ffc857cc;animation:lobbyReady 1.6s ease-in-out infinite}
+#lobby.cityReady .go small{opacity:1;font-weight:800}
+@keyframes lobbyReady{50%{box-shadow:0 0 0 3px #fff,0 0 10px 2px #ffc85766}}
+@media(prefers-reduced-motion:reduce){#lobby.cityReady .go{animation:none}}
