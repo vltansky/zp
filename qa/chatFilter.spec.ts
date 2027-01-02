@@ -44,10 +44,10 @@ test('a player with a swear word for a name is shown as a guest',()=>{
 test('links and phone numbers do not reach the chat',()=>{
   const contacts=['https://evil.example/x','www.site.zz','заходь на casino.com','CASINO.COM!','мій сайт гра.укр','t.me/someone','wa.me/380671234567',
     'discord.gg/abc','bit.ly/3xYz','пиши a.b@gmail.com','vltansky.com.evil.ru','https://vltansky.com@evil.ru/zp','vltansky.com/zp/ і casino.com',
-    't.me/gta_zp_fake','0671234567','067 123 45 67','(067) 123-45-67','+380671234567','+38 (067) 123 45 67','380 67 123 45 67','8 067 123 45 67',
+    't.me/mistoua_play_fake','0671234567','067 123 45 67','(067) 123-45-67','+380671234567','+38 (067) 123 45 67','380 67 123 45 67','8 067 123 45 67',
     'дзвони 0 6 7 1 2 3 4 5 6 7','061 212 34 56','+48 600 123 456','сайт ｃａｓｉｎｏ．ｃｏｍ']
   const fine=['https://mistoua.com/?city=3','📍 Маршрут -1234 5678','📍 Маршрут 12345 -123456','https://www.vltansky.com/zp/#festival/76','vltansky.com/zp','https://vltansky.com/zp/?ref=ab12',
-    'наш канал t.me/gta_zp','https://t.me/gta_zp','стоп.издание','2015 2016 2017 2018','10 9 8 7 6 5 4 3 2 1 0','0 1 2 3 4 5 6 7 8 9','1000000000','о 18:30, 15 грн',
+    'наш канал t.me/mistoua_play','https://t.me/mistoua_play','t.me/misto_ua_updates','стоп.издание','2015 2016 2017 2018','10 9 8 7 6 5 4 3 2 1 0','0 1 2 3 4 5 6 7 8 9','1000000000','о 18:30, 15 грн',
     '5+5=10','3.14159265358979','31.12.2026 23:59','ну.так.от','добре.ок','я тут...де ви','1/2','так/ні','go to me. now','300 км/год','ЗАЗ-965 1965 року','4149 4993 1234 5678']
   assert.deepEqual(contacts.filter(text=>!sharesContact(text)),[])
   assert.deepEqual(fine.filter(sharesContact),[])

@@ -1,3 +1,4 @@
+import type {Matrix4} from 'three'
 import type {ScoreInfo} from '../arenaPlan.ts'
 import {random} from './stadium.ts'
 
@@ -349,11 +350,15 @@ function last<X>(list:X[],key:(x:X)=>number,t:number){
 }
 
 type Phase='first'|'halftime'|'second'|'fulltime'
-export type Figure={u:number;v:number;visible:boolean;number:number;kit:number;pose?:Pose;poseAt:number;roll:number;face?:Vec}
+export type Figure={u:number;v:number;visible:boolean;number:number;kit:number;pose?:Pose;poseAt:number;roll:number;face?:Vec
+  /** Holds something in front of the chest and points it this far up, in radians. */
+  hold?:number;/** On bent knees. */crouch?:boolean}
 export type MatchState={phase:Phase;minute:number;half:0|1;clock:string;score:[number,number];lastGoal?:Goal;
   ball:[number,number,number];
   /** Drawn larger for somebody who has to play it. */
-  ballSize?:number;figures:Figure[];mood:{home:number;away:number;roarHome:number;roarAway:number;north:number;south:number}}
+  ballSize?:number;figures:Figure[];
+  /** Where the hands that hold and the head of a figure are this frame, for what it carries and wears. */
+  gear?:(i:number,hands:Matrix4,head:Matrix4)=>void;mood:{home:number;away:number;roarHome:number;roarAway:number;north:number;south:number}}
 
 export function createMatch(){
   const halvesPlan=[plan(0),plan(1)]

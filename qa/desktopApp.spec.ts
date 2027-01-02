@@ -23,7 +23,7 @@ test('the window keeps the game apart from the computer',()=>{
   // Only the address tests of the app itself: a look-alike host or another page of the site is outside.
   const lines=main.match(/^const (?:site|ours|inGame)=.*$/gm)!.join('\n')
   const inGame=(url:string)=>runInNewContext(lines+`\n;inGame(${JSON.stringify(url)})`,{URL})
-  deepEqual(['https://www.vltansky.com/zp/','https://www.vltansky.com/zp/changelog/','https://www.vltansky.com/','http://www.vltansky.com/zp/','https://www.vltansky.com.example.com/zp/','https://t.me/gta_zp','file:///etc/passwd','x'].map(inGame),
+  deepEqual(['https://www.vltansky.com/zp/','https://www.vltansky.com/zp/changelog/','https://www.vltansky.com/','http://www.vltansky.com/zp/','https://www.vltansky.com.example.com/zp/','https://t.me/mistoua_play','file:///etc/passwd','x'].map(inGame),
     [true,true,false,false,false,false,false,false])
 })
 

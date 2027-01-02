@@ -33,6 +33,28 @@ function redirectTarget(href,upstream){
 const hashed=/^\/zp\/assets\/[^?]+-[\w-]{8}\.(?!html)\w+$/
 const forever='public, max-age=31536000, immutable'
 
+// Wix gives its login cookie no end date, so closing the browser signed every player out.
+// The refresh token in it stays valid, and Wix renews the rest (renew-member.mjs of the site).
+const keep=180*86400
+function memberCookie(value){
+  try{
+    const {tokens}=JSON.parse(decodeURIComponent(value))
+    return tokens.refreshToken.role==='member'&&tokens.refreshToken.value?tokens:undefined
+  }catch{return undefined}
+}
+// Guests and one-time transfers keep the end they came with.
+function lasting(line){
+  const [pair]=line.split(';')
+  return pair.startsWith('wixSession=')&&!/;\s*(max-age|expires)=/i.test(line)&&memberCookie(pair.slice(11))?line+'; Max-Age='+keep:line
+}
+// Players who signed in before this, and every later visit, start the term anew. A token
+// about to end is left alone: another request may be renewing it right now.
+function renewed(cookies){
+  const pair=cookies.find(part=>part.startsWith('wixSession='))
+  const tokens=pair&&memberCookie(pair.slice(11))
+  return tokens?.accessToken?.expiresAt>Date.now()/1000+300?pair+'; Path=/; Secure; Max-Age='+keep:undefined
+}
+
 export async function serve(request,send=fetch,{cache,later}={}){
   const url=new URL(request.url),path=url.pathname,method=request.method
   const read=method==='GET'||method==='HEAD'
@@ -74,6 +96,7 @@ export async function serve(request,send=fetch,{cache,later}={}){
   upstream.pathname=path==='/'?'/zp/index.html':path
   upstream.search=url.search
   const headers=new Headers()
+  let session
   for(const name of ['Accept','User-Agent','Accept-Language','Content-Type','Range','If-None-Match','If-Modified-Since','X-ZP-Member','X-ZP-Google']){
     const value=request.headers.get(name)
     if(value)headers.set(name,value)
@@ -81,6 +104,7 @@ export async function serve(request,send=fetch,{cache,later}={}){
   if(api){
     const cookies=(request.headers.get('Cookie')??'').split(/;\s*/).filter(part=>cookie.test(part))
     if(cookies.length)headers.set('Cookie',cookies.join('; '))
+    if(read&&path==='/api/zp/account/session')session=renewed(cookies)
     if(!read){
       headers.set('Origin',wix)
       if(path==='/api/zp/account/handoff')headers.set('X-ZP-Misto','1')
@@ -94,8 +118,10 @@ export async function serve(request,send=fetch,{cache,later}={}){
     result.set('Cache-Control','private, no-store')
     result.set('Referrer-Policy','no-referrer')
     for(const value of response.headers.getSetCookie?.()??response.headers.getAll('Set-Cookie')){
-      if(cookie.test(value))result.append('Set-Cookie',value)
+      if(value.startsWith('wixSession='))session=undefined
+      if(cookie.test(value))result.append('Set-Cookie',lasting(value))
     }
+    if(session&&response.status===200)result.append('Set-Cookie',session)
   }
   // A refusal or a check page must never be kept under a file's name.
   const genuine=response.status===304||response.status===206||

@@ -8,7 +8,9 @@ export const modes={
   /** Five-a-side, src/fiveaside. Row: right, forward, buttons (1 sprint, 2 pass, 4 tackle), strength of a shot. */
   football:{venue:'arena',open:true,row:[stick,stick,[0,7],[0,100]]},
   /** Snow fight, src/snowfight. Row: right, forward, buttons (1 throw). */
-  snowfight:{venue:'arena',open:false,row:[stick,stick,[0,1]]}
+  snowfight:{venue:'arena',open:false,row:[stick,stick,[0,1]]},
+  /** Paintball, src/paintball. Row: right, forward, buttons (1 fire, 2 crouch, 4 load), then yaw and pitch in thousandths of a radian. */
+  paintball:{venue:'arena',open:false,row:[stick,stick,[0,7],[0,6284],[-800,800]]}
 } as const satisfies Record<string,{
   /** Modes of one venue never run at the same time. */
   venue:'arena',

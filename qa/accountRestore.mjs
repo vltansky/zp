@@ -5,11 +5,18 @@ import {bundle} from './mount.mjs'
 const member='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
 const profile={nickname:'Мрія',car:'Таврія'}
 const script=await bundle(`
-  import {configurePlayerAccount} from './src/accountEntry.ts'
+  import {configurePlayerAccount,openPlayerAccount} from './src/accountEntry.ts'
   import {playerStore,saveScope,readSave,chosenCarKey} from './src/playerSave.ts'
+  window.openAccount=()=>openPlayerAccount('menu')
   window.discover=()=>playerStore.setItem('zp-album','["bridge"]')
   window.restoredAccount={member:saveScope,nickname:readSave('zp-nick'),car:readSave(chosenCarKey)}
   configurePlayerAccount(()=>window.restoredAccount,undefined,name=>window.restoredAccount.nickname=name)
+`)
+const tuningScript=await bundle(`
+  import {tuningPanel} from './src/tuningPanel.ts'
+  window.tuning=tuningPanel(()=>{})
+  document.body.append(window.tuning.root)
+  window.tuning.refresh(2)
 `)
 
 await withBrowser(async browser=>{
@@ -152,11 +159,42 @@ await withBrowser(async browser=>{
   assert.equal(await expired.evaluate(()=>window.restoredAccount.member),null)
   await expired.close()
 
+  // A login that ended by itself keeps the save, and the window offers to sign in again or leave.
+  const ended=await open({member:null})
+  await ended.evaluate(member=>{
+    localStorage.setItem('zp-wix-last-player',member)
+    localStorage.setItem('zp-member:'+member+':zp-nick','Мрія')
+  },member)
+  const asked=ended.waitForResponse('**/api/zp/account/session')
+  await ended.reload()
+  await asked
+  await ended.waitForTimeout(500)
+  assert.deepEqual(await ended.evaluate(()=>[window.restoredAccount.member,window.restoredAccount.nickname]),[member,'Мрія'])
+  await ended.evaluate(()=>window.openAccount())
+  await ended.locator('[data-social-login=google]').waitFor({timeout:5000})
+  assert.equal(await ended.locator('[data-leave]').isVisible(),true)
+  assert.match(await ended.locator('[data-note]').textContent(),/Сеанс завершився/)
+  assert.equal(await ended.evaluate(()=>window.restoredAccount.member),member)
+  await ended.close()
+
   for(const session of [{member:null},null]){
     const guest=await open(session)
     assert.equal(await guest.evaluate(()=>window.restoredAccount?.member),null)
     assert.equal(await guest.locator('#playerAccount[open]').count(),0)
     await guest.close()
   }
+  // A guest's choice in the tuning menu waits for the garage after the game is closed.
+  const shop=await browser.newPage()
+  await shop.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<body><script>'+tuningScript+'</script>'}))
+  await shop.addInitScript(()=>localStorage.setItem('zp-stats','[["phone",4000,5110,[],123]]'))
+  const rim=shop.locator('[data-finish=rim-white]')
+  await shop.goto('http://localhost/zp/')
+  assert.equal(await rim.getAttribute('aria-pressed'),'false')
+  await rim.click()
+  await shop.reload()
+  assert.equal(await rim.getAttribute('aria-pressed'),'true')
+  await shop.evaluate(()=>window.tuning.refresh(3))
+  assert.equal(await rim.getAttribute('aria-pressed'),'false','another car took the same choice')
+  await shop.close()
   console.log('Wix account restored across a new tab and refresh, and guest startup remains available.')
 })
