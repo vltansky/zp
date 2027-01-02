@@ -168,7 +168,7 @@ export function star(half:readonly Point[],rim:number,{depth=.02,round=.009,lift
     return far*rim
   })
   for(let k=0;k<soft;k++)reach=reach.map((r,i)=>(reach[(i+rays-1)%rays]+2*r+reach[(i+1)%rays])/4)
-  const inset=[1,.55,.2,0],inner=[0,.3,.6,.85],rows=inner.length+inset.length+1
+  const inset=[1,.55,.2,0],inner=[0,.3,.6,.85,.95,.985],rows=inner.length+inset.length+1
   const at=(row:number,k:number):P3=>{
     const a=k/rays*Math.PI*2,edge=reach[k%rays],free=edge-round
     let r=edge,low=0
@@ -186,7 +186,10 @@ export function star(half:readonly Point[],rim:number,{depth=.02,round=.009,lift
   }
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(position,3))
-  return toCreasedNormals(g,.9)
+  const made=toCreasedNormals(g,.9)
+  // Its thin slices would break the light line on edges into teeth.
+  made.userData.plain=true
+  return made
 }
 
 export type Placed=readonly [x:number,y:number,z:number,tilt?:number,turn?:number,roll?:number]
@@ -195,6 +198,8 @@ const pose=([x,y,z,tilt=0,turn=0,roll=0]:Placed)=>
   matrix.compose(place.set(x,y,z),spin.setFromEuler(turnBy.set(tilt,turn,roll,'YXZ')),one)
 
 export class Kit{
+  // The gear stick moves, so it is a mesh of its own about its foot.
+  stick?:{kit:Kit;at:P3;knob:P3}
   private parts:{g:T.BufferGeometry;finish:Finish}[]=[]
   add(finish:Finish,g:T.BufferGeometry,at?:Placed){
     if(at)g.applyMatrix4(pose(at))
@@ -266,7 +271,7 @@ export class Kit{
           color.set([rgb.r*65535,rgb.g*65535,rgb.b*65535,65535],o*4)
           finish.set([rough*255,metal*255,grain*255,Math.max(0,up-.55)*2.2*255*(1-metal)],o*4)
           // Open to the sky by facing and height, until the trace is ready.
-          shade.set([255*T.MathUtils.clamp((.18+.24*(up*.5+.5))*T.MathUtils.smoothstep(y+stand,.35,1)+.05,0,1),0,cloth*255,0],o*4)
+          shade.set([255*T.MathUtils.clamp((.18+.24*(up*.5+.5))*T.MathUtils.smoothstep(y+stand,.35,1)+.05,0,1),0,(cloth||(g.userData.plain?.49:0))*255,0],o*4)
         }
       }
       k+=size

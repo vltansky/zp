@@ -151,8 +151,15 @@ export function levers(k:Kit,t:Tub,{x=0,z=-.24,top=.62,lean=.1,ball=satin,brake=
   const base=t.floor+t.tunnel
   // Folded boot, bent stick, a knob with the pattern of the gears.
   for(let i=0;i<5;i++)k.add(rubber,new T.CylinderGeometry(.052-i*.009,.062-i*.009,.022,18),[x,base+.012+i*.018,z-i*.004])
-  k.add(steel,pipe([[x,base+.07,z-.012],[x+.004,(base+top)/2+.02,z-.01+lean*.3],[x,top-.02,z+lean]],.0058,8))
-  k.add(ball,pad(.047,.062,.047,.021,.012),[x,top+.004,z+lean+.004,.2])
+  const kit=new Kit(),rise=top-base
+  kit.add(steel,pipe([[0,.05,-.012],[.004,rise/2+.02,-.01+lean*.3],[0,rise-.02,lean]],.0058,8))
+  kit.add(ball,pad(.047,.062,.047,.021,.012),[0,rise+.004,lean+.004,.2])
+  // The pattern of the gears in white on a bright collar.
+  const ink:Finish=[0xe6e2d6,.5,0,0],lid=(g:T.BufferGeometry,px:number,pz:number)=>kit.add(ink,g,[px,rise+.0352-pz*.2,lean+.010+pz])
+  for(const q of [-.0085,0,.0085])lid(box(.0016,.0012,.018),q,0)
+  lid(box(.0186,.0012,.0016),0,0)
+  kit.add(chrome,ring(.0155,.0022,8,24),[0,rise-.026,lean-.002,-Math.PI/2+.2])
+  k.stick={kit,at:[x,base,z],knob:[0,rise+.004,lean+.004]}
   if(!brake)return
   k.add(satin,pipe([[x,base+.02,z+.44],[x,base+.10,z+.34],[x,base+.165,z+.21]],.0125,10))
   k.add(rubber,pipe([[x,base+.115,z+.312],[x,base+.142,z+.258],[x,base+.168,z+.205]],.0165,12))

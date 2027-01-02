@@ -24,8 +24,14 @@ export type Cabin={
   // them is built without the faces nobody can see.
   eyes?:readonly [P3,P3]
 }
-export const put=(prints:T.BufferGeometry[],w:number,h:number,region:readonly number[],[x,y,z,tilt=0,turn=0]:Placed)=>
-  prints.push(print(w,h,region).applyMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(tilt,turn,0,'YXZ'))).translate(x,y,z))
+// Printed parts that cabinLive.ts brings to life find their place here.
+export type Live={kind:'radio'|'clock';w:number;h:number;at:T.Matrix4}
+export const put=(prints:T.BufferGeometry[],w:number,h:number,region:readonly number[],[x,y,z,tilt=0,turn=0]:Placed)=>{
+  const card=print(w,h,region),spot=new T.Matrix4().makeRotationFromEuler(new T.Euler(tilt,turn,0,'YXZ')).setPosition(x,y,z)
+  const live=region===printed.radio?'radio':region===printed.clock?'clock':undefined
+  if(live)card.userData.live={kind:live,w,h,at:spot} satisfies Live
+  prints.push(card.applyMatrix4(spot))
+}
 
 // The box that shades the dials: a hood, two cheeks and a lower lip around an
 // opening that leans from `top` [z, y] to `low`.
@@ -121,7 +127,7 @@ const tavria:Cabin={
 const check:Finish=[0xffffff,.96,0,.05,1]
 const classic:Cabin={
   style:'classic',cloth:'check',
-  wheel:{at:[-.34,.872,-.415],tilt:-.50,rim:.192,tube:.0148},
+  wheel:{at:[-.34,.908,-.415],tilt:-.50,rim:.192,tube:.0148},
   face:{at:[-.34,.955,-.705],w:.335,h:.126,tilt:-.14},
   tub:(()=>{
     const openings:Openings={screen:[1.02,-.99,1.365,-.69],screenHalf:[.66,.58],rear:[1.07,1.25,1.36,.99],rearHalf:[.6,.52],side:[.745,.985,.635,1.36],sideZ:[-.66,-.40,.92,.68],post:[-.03,.055],roof:1.45}
@@ -165,7 +171,7 @@ const classic:Cabin={
     for(const s of [-1,1]){button(k,.032,.020,[.01+s*.065,.736,-.608,lean]);k.add(satin,knob(.0125,.016,18),[.01+s*.065,.702,-.612,lean]);k.add(chrome,ring(.0135,.0014,6,22),[.01+s*.065,.702,-.608,lean])}
     k.add(satin,frame(.196,.062,.006,.010,.005),[.01,.638,-.604,lean]);put(prints,.186,.053,printed.radio,[.01,.638,-.598,lean])
     for(let i=0;i<4;i++)button(k,.030,.021,[-.050+i*.041,.532,-.455,-1.2])
-    column(k,[-.34,.872,-.415],-.50,black,[[-1,.02],[-1,-.018],[1,.012]])
+    column(k,[-.34,.908,-.415],-.50,black,[[-1,.02],[-1,-.018],[1,.012]])
     pedals(k,this.tub,-.36)
     levers(k,this.tub,{x:.01,z:-.40,top:.70,lean:.10})
     doorFittings(k,this.tub,{pull:[.77,.08,.30],handle:[.66,-.02],winder:[.80,-.30],pocket:true,z:-.2})
@@ -189,7 +195,7 @@ const classic:Cabin={
 const flame:Finish=[0xffffff,.96,0,.05,1]
 const samara:Cabin={
   style:'samara',cloth:'flame',
-  wheel:{at:[-.33,.775,-.315],tilt:-.46,rim:.182,tube:.0142},
+  wheel:{at:[-.33,.797,-.315],tilt:-.46,rim:.182,tube:.0142},
   face:{at:[-.33,.835,-.575],w:.318,h:.119,tilt:-.16},
   tub:(()=>{
     const openings:Openings={screen:[.875,-.80,1.235,-.30],screenHalf:[.6,.52],rear:[.90,1.76,1.22,1.27],rearHalf:[.55,.5],side:[.62,.86,.54,1.215],sideZ:[-.60,-.20,1.5,1.12],post:[.2,.27],roof:1.285}
@@ -232,7 +238,7 @@ const samara:Cabin={
     k.add(black,pull([[-.82,.75],[-.52,.75],[-.496,.735],[-.505,.655],[-.55,.59],[-.82,.56]],-w,-.094,{radius:.016,edge:.004}))
     for(let i=0;i<2;i++)button(k,.028,.034,[-.56+i*.038,.705,-.499,.1])
     k.add(satin,knob(.019,.018,26),[-.478,.705,-.502,.1]);k.add(steel,box(.003,.018,.002),[-.478,.706,-.483,.1,0,.8])
-    column(k,[-.33,.775,-.315],-.46,black)
+    column(k,[-.33,.797,-.315],-.46,black)
     pedals(k,this.tub,-.33)
     k.add(black,pull([[-.62,.36],[-.52,.60],[-.49,.60],[-.40,.40],[-.38,.30],[-.62,.30]],-.07,.146,{radius:.014,edge:.006}))
     levers(k,this.tub,{z:-.25,top:.58,lean:.10})
@@ -255,7 +261,7 @@ const smoothLow=(y:number)=>T.MathUtils.smoothstep(-y,-.05,.05)
 const mauve:Finish=[0xffffff,.96,0,.05,1],grey:Finish=[0x47494b,.7,0,.75],greyDark:Finish=[0x393b3e,.68,0,.75]
 const nexia:Cabin={
   style:'nexia',cloth:'thread',
-  wheel:{at:[-.33,.755,-.345],tilt:-.44,rim:.184,tube:.0152},
+  wheel:{at:[-.33,.805,-.345],tilt:-.44,rim:.184,tube:.0152},
   face:{at:[-.33,.858,-.625],w:.305,h:.114,tilt:-.18},
   tub:(()=>{
     const openings:Openings={screen:[.905,-.93,1.265,-.30],screenHalf:[.64,.5],rear:[1.0,1.45,1.25,1.05],rearHalf:[.55,.48],side:[.755,.865,.575,1.23],sideZ:[-.60,-.20,1.12,.95],post:[.17,.25],roof:1.30}
@@ -292,7 +298,7 @@ const nexia:Cabin={
     k.add(greyDark,pull([[-.86,.745],[-.60,.745],[-.575,.725],[-.60,.62],[-.66,.57],[-.86,.55]],.158,w,{radius:.022,edge:.005,bend:(x,y,z)=>[x,y,z-.03*(x/w)**4]}))
     k.add(dark,frame(.40,.108,.0022,.002,.012),[.405,.685,-.590,.22]);k.add(satin,frame(.066,.034,.004,.009,.005),[.405,.700,-.584,.22])
     k.add(greyDark,pull([[-.86,.745],[-.60,.745],[-.575,.725],[-.60,.62],[-.66,.57],[-.86,.55]],-w,-.114,{radius:.022,edge:.005,bend:(x,y,z)=>[x,y,z-.03*(x/w)**4]}))
-    column(k,[-.33,.755,-.345],-.44,greyDark)
+    column(k,[-.33,.805,-.345],-.44,greyDark)
     pedals(k,this.tub,-.34)
     levers(k,this.tub,{x:.022,z:-.30,top:.60,lean:.09})
     doorFittings(k,this.tub,{pull:[.70,.06,.34],handle:[.78,-.20],winder:[.60,-.22],speaker:true,pocket:true,z:-.05})
@@ -444,7 +450,7 @@ const edge=(x:number)=>-.505-.035*T.MathUtils.smoothstep(-x,-.16,.02)-.045*Math.
 const stackLean=-.085,stackAt=(y:number,out=0)=>-.552+(.93-y)*.1+out
 const lanos:Cabin={
   style:'lanos',cloth:'mosaic',
-  wheel:{at:[-.35,.838,-.345],tilt:-.46,rim:.187,tube:.0150},
+  wheel:{at:[-.35,.858,-.345],tilt:-.46,rim:.187,tube:.0150},
   face:{at:[-.35,.872,-.650],w:.360,h:.135,tilt:-.22},
   tub:(()=>{
     const openings:Openings={screen:[.974,-.90,1.370,-.186],screenHalf:[.655,.53],rear:[1.069,1.62,1.349,1.146],rearHalf:[.55,.50],side:[.768,.945,.600,1.325],sideZ:[-.46,-.04,1.10,.86],post:[.235,.35],roof:1.425}
@@ -535,7 +541,7 @@ const lanos:Cabin={
     // Knee panel, sills and the tray under the column.
     k.add(moulded,pull([[-.80,.792],[-.560,.792],[-.535,.775],[-.545,.68],[-.585,.595],[-.80,.565]],-w,x0-.001,{radius:.022,edge:.005,bend:(x,y,z)=>[x,y,z-.035*Math.abs(x/w)**5]}))
     k.add(dark,frame(.150,.060,.0022,.003,.008),[-.545,.690,-.552,.10]);button(k,.030,.024,[-.205,.735,-.538,.05])
-    column(k,[-.35,.838,-.345],-.46,panelGrey)
+    column(k,[-.35,.858,-.345],-.46,panelGrey)
     pedals(k,this.tub,-.35)
     // Console between the seats: lighter, tray, lever and handbrake.
     k.add(soft,pull([[-.68,.33],[-.68,.47],[-.545,.475],[-.47,.425],[-.12,.405],[.32,.415],[.36,.395],[.36,.33]],-.098,.112,{radius:.022,edge:.010}))
@@ -567,6 +573,8 @@ const lanos:Cabin={
   }
 }
 
+// Bright rims stand out of a dark panel and catch the windscreen.
+const rimmed:Finish=[0x8d8e8e,.30,.75,0]
 export const cabins:readonly Cabin[]=[classic,samara,tavria,nexia,zaz,metal,lanos]
 // `lining` is the roof and pillars of a body that brings its own.
 export function furnish(c:Cabin,lining?:T.BufferGeometry){
@@ -587,10 +595,11 @@ export function furnish(c:Cabin,lining?:T.BufferGeometry){
   if(c.style==='classic'||c.style==='tavria'||c.style==='nexia')for(const d of [faceOf(c).speed,faceOf(c).rev,...(c.style==='tavria'?[{x:762,y:196,r:164}]:[])]){
     if(!d)continue
     const dy=(.5-d.y/384)*h
-    kit.add(satin,ring((d.r+9)*w/1024,.0022,8,48),[at[0]+(d.x/1024-.5)*w,at[1]+dy*Math.cos(tilt),at[2]+dy*Math.sin(tilt)+.001,tilt])
+    kit.add(rimmed,ring((d.r+9)*w/1024,.0021,8,48),[at[0]+(d.x/1024-.5)*w,at[1]+dy*Math.cos(tilt),at[2]+dy*Math.sin(tilt)+.001,tilt])
   }
   if(c.eyes)kit.faced(...c.eyes)
   const wheel=new Kit()
   c.spokes(wheel)
-  return {solid:kit.build(),wheel:wheel.build(c.wheel.at[1]),prints,face:faceOf(c)}
+  const stick=kit.stick&&{at:kit.stick.at,knob:kit.stick.knob,mesh:kit.stick.kit.build(kit.stick.at[1])}
+  return {solid:kit.build(),wheel:wheel.build(c.wheel.at[1]),stick,prints,face:faceOf(c)}
 }

@@ -3,12 +3,14 @@ import type {windowProbes} from './reflections.ts'
 import {boxProjection} from './boxProjection.ts'
 import {ownSnow} from './snowCover.ts'
 import {lightBody} from './bounceLight.ts'
-import {cabins,furnish,type Cabin} from './cabinCars.ts'
+import {cabins,furnish,type Cabin,type Live} from './cabinCars.ts'
 import {cabinFinish} from './cabinFinish.ts'
 import {screenPane} from './cabinGlass.ts'
 import {cabinHands,type Arms} from './cabinHands.ts'
 import {shadeCabin} from './cabinLight.ts'
 import {dialAngle,dialSheet,type Dial} from './cabinDials.ts'
+import {dashLive} from './cabinLive.ts'
+import {gearStick} from './gearStick.ts'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -84,7 +86,7 @@ export function dashParts(street:Street,c:Cockpit){
       #include <colorspace_fragment>
     }`})
 
-  const finish=cabinFinish(cabin.tub.openings,cabin.cloth),wheelPose=new T.Matrix4()
+  const finish=cabinFinish(cabin.tub.openings,cabin.cloth),wheelPose=new T.Matrix4(),stickPose=new T.Matrix4()
   const map=dialSheet(own?.sheet??cabin.style!)
   // The dials glow with the street lamps: same clock, no extra light.
   const face=finish.printed(new T.MeshStandardMaterial({map,roughness:.5,emissive:own?own.glow:cabin.style==='classic'||cabin.style==='metal'?0xffdd99:0xd4ffed,emissiveMap:map,emissiveIntensity:0}))
@@ -96,7 +98,7 @@ export function dashParts(street:Street,c:Cockpit){
   const fabric=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.95})
   const plain=[fabric,plastic,needle,fir,wood,thread]
   for(const m of plain)lightBody(ownSnow(m),'cabin')
-  return {cabin,finish,wheelPose,solid:finish.solid(),turning:finish.solid(wheelPose),fabric,plastic,face,lens:finish.glass('lens'),screen:finish.glass('screen'),needle,mirror,fir,wood,thread,
+  return {cabin,finish,wheelPose,stickPose,solid:finish.solid(),turning:finish.solid(wheelPose),stick:finish.solid(stickPose),fabric,plastic,face,lens:finish.glass('lens'),screen:finish.glass('screen'),needle,mirror,fir,wood,thread,
     night(power:number){face.emissiveIntensity=.3+.5*power;needle.emissiveIntensity=.12+.7*power},
     dispose(){map.dispose();finish.dispose();mirror.dispose();for(const m of plain)m.dispose()}}
 }
@@ -116,6 +118,7 @@ export function buildDash(c:Cockpit,m:ReturnType<typeof dashParts>,lining?:T.Buf
   const solid=new T.Mesh(made.solid,m.solid)
   solid.receiveShadow=true;solid.name='Cabin'
   group.add(solid)
+  const livecards=made.prints.flatMap(g=>g.userData.live?[g.userData.live as Live]:[]).filter(c=>c.kind==='clock'||style!=='zaz'&&style!=='metal')
   const prints=add(made.prints,m.face)
   // Printed cards share the shading attributes of the solid parts.
   const cards=prints.geometry.attributes.position.count,shade=new Uint8Array(cards*4),dull=new Uint8Array(cards*4).fill(0)
@@ -150,7 +153,7 @@ export function buildDash(c:Cockpit,m:ReturnType<typeof dashParts>,lining?:T.Buf
   turn.add(rim);wheel.add(turn);group.add(wheel);wheel.updateMatrix()
 
   // Needles stand on the axes of the printed dials.
-  const {at,w,h,tilt}=cabin.face,up=new T.Vector3(0,1,0).applyAxisAngle(new T.Vector3(1,0,0),tilt),out=new T.Vector3(0,0,1).applyAxisAngle(new T.Vector3(1,0,0),tilt)
+  const {at,w,h,tilt}=cabin.face,live=dashLive(livecards,made.face,at,w,h,tilt,m.thread),up=new T.Vector3(0,1,0).applyAxisAngle(new T.Vector3(1,0,0),tilt),out=new T.Vector3(0,0,1).applyAxisAngle(new T.Vector3(1,0,0),tilt)
   const needles=[made.face.speed,made.face.rev].map((d?:Dial)=>{
     const pivot=new T.Group()
     group.add(pivot)
@@ -163,6 +166,9 @@ export function buildDash(c:Cockpit,m:ReturnType<typeof dashParts>,lining?:T.Buf
     pivot.add(new T.Mesh(blade,m.needle),new T.Mesh(new T.CylinderGeometry(r*.10,r*.12,.004,20).rotateX(Math.PI/2),m.plastic))
     return pivot
   })
+  group.add(live.group)
+  const stick=made.stick&&gearStick(made.stick,m.stick,m.stickPose)
+  if(stick)group.add(stick.mesh)
   const read=(kmh:number,revs:number)=>{
     needles[0].rotation.z=-dialAngle(made.face.speed,kmh)
     if(made.face.rev)needles[1].rotation.z=-dialAngle(made.face.rev,revs)
@@ -229,11 +235,13 @@ export function buildDash(c:Cockpit,m:ReturnType<typeof dashParts>,lining?:T.Buf
   const trace=shadeCabin(cabin.tub.openings,[
     {position:array(made.solid,'position'),normal:array(made.solid,'normal'),out:made.solid.attributes.shade.array as Uint8Array,stride:4,solid:true},
     {position:array(prints.geometry,'position'),normal:array(prints.geometry,'normal'),out:shade,stride:4,solid:false},
-    {position:array(rimAt,'position'),normal:array(rimAt,'normal'),out:made.wheel.attributes.shade.array as Uint8Array,stride:4,solid:false}
+    {position:array(rimAt,'position'),normal:array(rimAt,'normal'),out:made.wheel.attributes.shade.array as Uint8Array,stride:4,solid:false},
+    ...stick?[stick.traced]:[]
   ])
   let done=false,last=0
   const still=new T.Matrix4()
   finish.shadow.cast(solid,still);finish.shadow.cast(rim,m.wheelPose)
+  if(stick)finish.shadow.cast(stick.mesh,m.stickPose)
   let turned=9,hands:ReturnType<typeof cabinHands>|undefined
   const seat=(arms:Arms)=>{
     if(hands)return
@@ -256,9 +264,17 @@ export function buildDash(c:Cockpit,m:ReturnType<typeof dashParts>,lining?:T.Buf
     const now=performance.now(),frame=last?now-last:0
     last=now
     done=trace(Math.max(4,Math.min(200,frame*.25)))
-    if(done)for(const g of [made.solid,prints.geometry,made.wheel])g.attributes.shade.needsUpdate=true
+    if(done)for(const g of [made.solid,prints.geometry,made.wheel,...stick?[stick.mesh.geometry]:[]])g.attributes.shade.needsUpdate=true
   }
-  return {group,read,light,turn,swing,shadow:finish.shadow,seat,hold(on:boolean){if(hands)hands.group.visible=on}}
+  // The right hand and the lever on every change of gear. A hard bend keeps
+  // both hands on the wheel and the lever moves alone.
+  const shift=(gear:number,steer:number,dt:number)=>{
+    if(!stick)return
+    const moved=stick.frame(gear,dt,Math.abs(steer)<.35)
+    const reached=hands?.reach(stick.reach,stick.knob)
+    if(moved||reached)finish.shadow.moved()
+  }
+  return {group,read,light,live,shift,turn,swing,shadow:finish.shadow,seat,hold(on:boolean){if(hands)hands.group.visible=on}}
 }
 
 // Some exports are one mesh inside and out. The driver's own copy loses what
