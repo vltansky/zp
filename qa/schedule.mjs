@@ -323,7 +323,7 @@ async function command(args,nice=false){
 
 // A new worktree has no dependencies, and every command here needs them. Two
 // commands started together must not install twice, so the tree lock covers it.
-async function install(){
+export async function install(){
   const ready=()=>existsSync(join(root,'node_modules/.modules.yaml'))
   if(ready()||!existsSync(join(root,'pnpm-lock.yaml')))return 0
   const release=await acquire('tree','install')

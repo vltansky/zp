@@ -5,6 +5,8 @@ description: Read-only ZP apartment audit. Use to compare entrance sides, balcon
 
 # ZP residential factory
 
+For mixed districts add `--discover`. Review the sheet and brief.jsonl, then open selected per-way records. Confirm geometry and dated imagery independently. Record photoRefs and partRefs only for corroborated sources. Hand labels to the coordinator for [district review](../../docs/place-workflow.md#сверка-района).
+
 For roofs run `pnpm place references ids.json --release 11351 --out <new-external-folder>`. Review every target in refs.jpg, then only ambiguous PNGs. Preserve the index and fill a copy as evidence.json before seeing the model. Follow the [aerial review procedure](../../docs/place-workflow.md#снимки-крыш).
 
 Для серийных домов начните с `work.jsonl` и фото каждого дома. В `pnpm place street <dir> --usage --plan wall` проверьте, что оба вида показывают нужную стену. Крыши сверяйте с `--plan roof`. Для прохода, невидимого на этих видах, задайте собственные позы.

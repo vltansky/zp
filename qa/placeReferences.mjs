@@ -66,7 +66,7 @@ async function crop({x,y,r,angle,tiles},images){
 
 export async function references(args){
   const {values:v,positionals}=parseArgs({args,allowPositionals:true,options:{
-    out:{type:'string'},cache:{type:'string'},release:{type:'string'},offline:{type:'boolean'}
+    out:{type:'string'},cache:{type:'string'},release:{type:'string'},offline:{type:'boolean'},discover:{type:'boolean'}
   }})
   assert(positionals.length===1&&v.out&&/^\d{1,8}$/.test(v.release),'place references ids.json --release <Wayback ID> --out <new external directory> [--cache <external directory>] [--offline]')
   const ids=JSON.parse(await readFile(positionals[0],'utf8'))
@@ -82,6 +82,7 @@ export async function references(args){
   await mkdir(cache,{recursive:true})
   const directory=await realpath(cache)
   assert(directory!==root&&!directory.startsWith(root+sep),'Keep references outside the repository')
+  const scan=v.discover?import('./placeDiscover.mjs').then(m=>m.discover(ids.map(id=>byId.get(id)),{...v,out,cache})):null
   const keys=[...new Set(plans.flatMap(p=>p.tiles.map(({i,j})=>i+'/'+j)))]
   const pending=[...keys],images=new Map()
   let fetched=0
@@ -90,12 +91,13 @@ export async function references(args){
     fetched++
     return (await run('curl',['-fsSL','--proto','=https','--retry','2','--max-time','20',src],{encoding:'buffer'})).stdout
   }
-  await Promise.all(Array.from({length:6},async()=>{
+  const load=Promise.all(Array.from({length:6},async()=>{
     while(pending.length){
       const key=pending.pop()
       images.set(key,await tile(join(cache,v.release+'-18-'+key.replace('/','-')+'.img'),url(key),v.offline?null:download))
     }
   }))
+  const [,records]=await Promise.all([load,scan])
   const items=[],layers=[],cols=Math.min(2,ids.length)
   for(const [n,plan] of plans.entries()){
     const {way,sides,tiles,r}=plan
@@ -112,5 +114,6 @@ export async function references(args){
   }
   await sharp({create:{width:width*cols,height:height*Math.ceil(ids.length/cols),channels:3,background:'#122632'}}).composite(layers).jpeg({quality:94}).toFile(join(out,'refs.jpg'))
   await writeFile(join(out,'index.json'),JSON.stringify({kind:'wayback-roofs',items})+'\n',{flag:'wx'})
+  if(records)(await import('./placeDossier.mjs')).dossier(out,{items},records)
   console.log(JSON.stringify({out,ways:ids.length,tiles:keys.length,fetched,cached:keys.length-fetched}))
 }

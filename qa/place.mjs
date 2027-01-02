@@ -16,7 +16,10 @@ function save(file,data){
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim()
 const node=(...args)=>execFileSync(process.execPath,args,{stdio:'inherit'})
 const pointer=resolve('node_modules/.cache/zp-place/current.json')
-const help=`pnpm place references <ids.json> --release <id> --out <new-dir> [--cache <dir>] [--offline]
+const help=`pnpm place references <ids.json> --release <id> --out <new-dir> [--cache <dir>] [--offline] [--discover]
+pnpm place notes <dossier> <labels.json>
+pnpm place district <ids.json> --out <new-dir> [--poses manifest.json] [--winter] [--roofs]
+pnpm place specialist <task> <task> ... --out <new-dir>
 pnpm place packet <ids.json> --evidence file
 pnpm place street <packet-dir> [--plan wall|roof | --poses file] [--reuse prior-task] [--usage]
 pnpm place survey <ids.json|inspect.json> [--queue [--group name] | --refs directory]
@@ -75,6 +78,13 @@ export async function checkEvidence(s,poses){
 async function main([phase,...args]){
   if(!phase||['help','--help','-h'].includes(phase))return console.log(help)
   if(phase==='reconstruct'||phase==='complete')return (await import('./placePipeline.mjs')).runPipeline(phase,args,main)
+  if(['references','district','specialist','notes'].includes(phase)){
+    const status=await (await import('./schedule.mjs')).install()
+    if(status)throw Error('Cannot prepare place dependencies')
+  }
+  if(phase==='district')return (await import('./placeDistrict.mjs')).district(args)
+  if(phase==='specialist')return (await import('./placeSpecialist.mjs')).specialist(args)
+  if(phase==='notes')return (await import('./placeDossier.mjs')).notes(args)
   if(phase==='references')return (await import('./placeReferences.mjs')).references(args)
   if(phase==='packet')return (await import('./placeStreet.mjs')).packet(args)
   if(phase==='street'){

@@ -64,6 +64,29 @@ async function plan({ways,poses,mode,edges}){
   const {buildingStyle}=await import('../src/buildingStyle.ts')
   const {world}=scene,roof=mode==='roof'
   const sight=new Sight({buildings:world.city.buildings,roads:[]})
+  if(mode==='district'){
+    const targets=ways.map(way=>world.city.buildings.find(b=>b.id===way))
+    assert(targets.every(Boolean),'Missing district target')
+    const [cx,cz]=centre(targets.map(b=>centre(b.p)))
+    const target=world.height(cx,cz)+18
+    const views=[]
+    for(const d of [250,700,900,1600]){
+      let found=false
+      for(let j=0;j<32;j++){
+        const yaw=(j%2?-1:1)*Math.ceil(j/2)*Math.PI/16
+        const x=cx-d*Math.sin(yaw),z=cz+d*Math.cos(yaw)
+        const clearance=walk(scene,sampleClearance,x,z,yaw)
+        if(!clearance)continue
+        const eyeM=d===250?108:48
+        views.push({id:d===250?'district':'skyline-'+d,x,z,yaw,pitch:Math.atan2(target-scene.player.y-eyeM,d),eyeM,
+          fov:d===250?65:40,hour:13,viewportWidth:960,viewportHeight:504,clearance})
+        found=true
+        break
+      }
+      assert(found,'No free district camera at '+d)
+    }
+    return views
+  }
   const views=[]
   for(const way of ways){
     const b=world.city.buildings.find(b=>b.id===way)
@@ -106,7 +129,7 @@ async function plan({ways,poses,mode,edges}){
 }
 
 export async function planAngles(ways,poses,mode,edges={}){
-  assert(['wall','roof'].includes(mode),'Expected wall or roof')
+  assert(['wall','roof','district'].includes(mode),'Expected wall, roof or district')
   assert(Array.isArray(ways)&&ways.length&&ways.every(Number.isSafeInteger)&&Array.isArray(poses),'Expected way IDs and poses')
   const [views]=await runWorkers(import.meta.url,[{placeAngles:true,ways,poses,mode,edges}])
   return views
