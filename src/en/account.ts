@@ -61,8 +61,6 @@ export default {
   'Обрати титул':'Use title',
   'Не вдалося зберегти титул.':'Could not save title.',
   'Рівень':'Level',
-  'Зірка':'Star',
-  'Аватар':'Avatar',
   'Вибрати фото для профілю':'Choose profile photo',
   'Досвід до наступного рівня':'Progress to next level',
   'Не вдалося зберегти аватар.':'Could not save avatar.',

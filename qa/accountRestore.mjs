@@ -80,13 +80,14 @@ await withBrowser(async browser=>{
   assert.equal(await signedIn.evaluate(()=>window.restoredAccount.nickname),'Дніпро')
   const sent=save()
   await signedIn.evaluate(()=>{
-    document.querySelector('[data-avatar="stork"]').click()
     window.discover()
     window.dispatchEvent(new Event('pagehide'))
   })
-  assert.deepEqual(await sent,{profile:{avatar:'stork'},progress:{'zp-album':'["bridge"]'}})
+  assert.deepEqual(await sent,{profile:{},progress:{'zp-album':'["bridge"]'}})
   const photo=save()
-  await signedIn.locator('[type=file]').setInputFiles({
+  const chooser=signedIn.waitForEvent('filechooser')
+  await signedIn.locator('[data-face]').click()
+  await (await chooser).setFiles({
     name:'avatar.png',mimeType:'image/png',buffer:await signedIn.screenshot(),
   })
   assert.match((await photo).profile.avatar,/^data:image\/jpeg;base64,/)
@@ -137,7 +138,8 @@ await withBrowser(async browser=>{
     await google.waitForFunction(()=>location.search===''&&window.restoredAccount?.member,undefined,{timeout:5000})
     await google.locator('#cardNick').waitFor({timeout:5000})
     assert.equal(await google.locator('#cardNick').inputValue(),nickname||'Лада')
-    if(avatar)assert.equal(await google.getAttribute('[aria-pressed=true]','data-avatar'),avatar)
+    // A symbol chosen before the picker was removed still beats the Google photo.
+    if(avatar)assert.equal(await google.locator('[data-face] svg').count(),1)
     else assert.match(await google.getAttribute('[data-face] img','src',{timeout:3000}),/^data:image\/jpeg;/)
     await google.close()
   }
