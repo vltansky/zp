@@ -20,7 +20,7 @@ export const tailpipes:readonly (readonly [number,number,number])[]=[
   [.384,.283,2.3],
   [.556,.378,2.43]
 ]
-export const tailpipe=(p:Player)=>tailpipes[sentModel(p.model,p.borrowed?.model)]??tailpipes[2]
+export const tailpipe=(p:Player)=>tailpipes[sentModel(p.model,p.borrowed?.model)]??tailpipes[p.model]??tailpipes[2]
 
 function radialGlow(){
   const size=64

@@ -30,8 +30,6 @@ type Options={scene:T.Scene;renderer:T.WebGLRenderer;world:World;walker:Walker;p
   play(get:()=>Promise<{job:import('../games/index.ts').Job;game:import('../games/types.ts').Game}>):Promise<void>
   /** Games with other people that are played here, src/modes. */
   modes?():{deed(beside:boolean):{deed?:Deed}|undefined}|undefined}
-/** Visitors play here themselves, so the stadium is there without the hourly match too. */
-const open=openModes.length>0
 
 const budget=device.mobile?{fans:84,near:2.4,home:20,away:12,cell:24,flags:6}:{fans:260,near:3.6,home:32,away:16,cell:40,flags:11}
 let fanLimit=budget.fans
@@ -157,29 +155,16 @@ export function matchday(o:Options){
   }
 
   function currentClock(dt:number){
-    if(manualClock){
-      localClock=(localClock+dt*speedMult)%loopLength
-      return {active:true,T:localClock,soon:false}
-    }
+    if(manualClock)return localClock=(localClock+dt*speedMult)%loopLength
+    // Before the kick-off and between the matches the supporters wait round an empty pitch.
     const w=matchWindow(Date.now(),false)
-    // Nobody plays yet: the supporters wait round an empty pitch.
-    if(w.state==='idle')return {active:open,T:0,soon:false}
-    return {active:true,T:w.state==='live'?Math.min(w.seconds,loopLength-.01):0,soon:w.state==='soon'}
+    return w.state==='live'?Math.min(w.seconds,loopLength-.01):0
   }
 
   function frame(dt:number,cam:T.PerspectiveCamera,p:Player){
-    const {active,T:matchT}=currentClock(dt)
+    const matchT=currentClock(dt)
     // Attendance counts even while the crowd is still being built.
     watch.frame(dt,p,inStand(p),flagOn,lastState?.lastGoal,!!lastState)
-    if(!active){
-      if(wasActive){
-        wasActive=false
-        root.visible=false
-        if(lastState)hud.update(lastState,false,time)
-        updateBoard(undefined)
-      }
-      return
-    }
     wasActive=true
     if(stage==='waiting'){
       const scans=findScans(o.walker.passers.group)
@@ -191,7 +176,7 @@ export function matchday(o:Options){
     c.fanTime.value=time
     const away=Math.hypot(cam.position.x-arenaCentre[0],cam.position.z-arenaCentre[1])>420
     root.visible=!away
-    const own=live.state?.(),waiting=!own&&open&&!manualClock&&matchWindow(Date.now(),false).state==='idle'
+    const own=live.state?.(),waiting=!own&&!manualClock&&matchWindow(Date.now(),false).state==='idle'
     const s=own??sim.state(matchT)
     if(own!==playing){playing=own;pitch?.reset()}
     lastState=s
@@ -245,7 +230,7 @@ export function matchday(o:Options){
   }
   o.pastimes.extra=p=>{
     if(stage!=='ready'||!wasActive)return
-    if(open&&(onPitch(p)||live.state&&inStand(p)))return kickabout(onPitch(p))
+    if(onPitch(p)||live.state&&inStand(p))return kickabout(onPitch(p))
     return inStand(p)?{label:flagOn?tr('Опустити прапор'):tr('Підняти прапор'),first:true,use(){flagOn=!flagOn}}:undefined
   }
 

@@ -504,9 +504,9 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
         if(player.braking&&!hit?.air)brakeSpill(pose,-lampFits[model].tail[0][0],night)
       }
     }
-    const cars=traffic.cars,totalCars=cars.length+(traffic.worn?1:0)
+    const cars=traffic.cars,worn=traffic.worn?1:0,totalCars=cars.length+worn+standIns.buses.length
     for(let ci=0;ci<totalCars;ci++){
-      const car=ci<cars.length?cars[ci]:traffic.worn!
+      const car=ci<cars.length?cars[ci]:ci<cars.length+worn?traffic.worn!:standIns.buses[ci-cars.length-worn]
       const {x,z}=car
       const dx=x-camX,dz=z-camZ,range=Math.hypot(dx,dz)
       // Cull distant traffic while retaining nearby off-camera shadows.

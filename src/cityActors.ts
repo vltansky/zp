@@ -21,6 +21,7 @@ import {peerContact,peerLamps,peerWheels} from './peerCars.ts'
 import {catchUp,coast,comeRange,heir,heldUntil,partTime,returnRange} from './heldPeers.ts'
 import {carBlend,predict,sideCorrection,track,type Motion} from './sampleMotion.ts'
 import {peerDrive} from './peerDrive.ts'
+import {isBus,peerBus} from './streetRide.ts'
 import {closest,enamelOf,fullPeers,guestWalker,poseCar,standInCar,standIns,walkGuest,type StandInCar} from './peerCrowd.ts'
 import type {peerWarmup} from './peerWarmup.ts'
 import type {tyreTracks} from './tyreTracks.ts'
@@ -89,6 +90,7 @@ type Actor={
   spot?:T.Object3D,standIn?:StandInCar,walker?:ReturnType<typeof guestWalker>
   // Present while the driver's client reports its own velocity.
   drive?:ReturnType<typeof peerDrive>
+  bus?:ReturnType<typeof peerBus>
   // The colour of a stand-in whose driver chose one.
   own?:T.Color
   motion:Motion,pitch:number,roll:number,power:number,near?:boolean
@@ -164,6 +166,14 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
   // sparkler, festive hat or fade of a stale car.
   function standFor(name:string,a:Actor,dt:number,dx:number,dz:number,seat?:{x:number;y:number;z:number;yaw:number}){
     const p=a.pose,spot=a.spot!
+    if(isBus(p.model)){
+      const bus=a.bus??=peerBus(p.model,seedOf(a.held?.name??name)),{x,y,z}=spot.position,run=dx*Math.sin(a.yaw)-dz*Math.cos(a.yaw)
+      // Drawn a frame later, so one step ahead, as in poseCar.
+      bus.x=x+dx;bus.y=y;bus.z=z+dz;bus.u=Math.sin(a.yaw);bus.v=-Math.cos(a.yaw)
+      bus.metres+=run;bus.speed=Math.abs(run)/Math.max(dt,.001);bus.braking=p.braking??performance.now()<(a.brakeUntil??0)
+      standIns.buses.push(bus)
+      return
+    }
     if(p.model<0){
       if(seat){spot.position.set(seat.x,seat.y-cushion,seat.z);spot.rotation.y=Math.PI-seat.yaw}
       a.walker??=guestWalker(seedOf(a.held?.name??name))
@@ -442,7 +452,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       if(!h)near++
       let model:T.Object3D
       const seat=p.model<0?seatAtPose(seats,p):undefined
-      // A VIP car has no garage body: the street fleet always draws it.
+      // A VIP or a street car has no garage body: the street fleet always draws it.
       const whole=nearest.has(a)&&(p.model<0||!!cars[p.model])&&(warmup?.ready(p.model<0?scanSample(source)??source:cars[p.model])??true)
       if(whole){if(!h)full++;a.spot=undefined}
       // A stand-in shows from the next frame. The body stays for this one, so
@@ -482,7 +492,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
       model.visible=true
       model.position.copy(a.position)
       model.rotation.set(0,(p.model<0?Math.PI:0)-a.yaw,0)
-      if(p.model>=0){
+      if(p.model>=0&&!isBus(p.model)){
         if(cam.position.distanceToSquared(a.position)<60*60){
           contact??=peerContact(scene)
           contact.add(model,a.position,a.yaw,p.model,road,!!a.unfade)

@@ -59,7 +59,7 @@ test('both cars pass the running relay in every colour, an older game draws the 
     assert.equal(sent.model,4);assert.equal(back.model,street-7);assert.equal(back.coat??0,coat)
     assert.ok(Math.abs(back.y-y)<.001)
   }
-  assert.equal(sentModel(3,10),3)
+  assert.equal(sentModel(3),3)
 })
 test('without a checked role others see the 968 instead',()=>{
   const ride=(model:number):Rider=>({...foot,model})

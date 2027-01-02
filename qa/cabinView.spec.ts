@@ -7,10 +7,10 @@ import {dialAngle} from '../src/cabinDials.ts'
 import {leaves,shadeCabin} from '../src/cabinLight.ts'
 import {armAngle,pivots,reachOf,wiperBeat} from '../src/cabinGlass.ts'
 import {cabin,driverHead,inCabin} from '../src/cabinView.ts'
-import {playerFleet} from '../src/vehiclePose.ts'
+import {garageFleet} from '../src/vehiclePose.ts'
 
 // The VIP cars bring their own cabins, see vipCabins.spec.ts.
-const garage=playerFleet.filter(model=>model<14)
+const garage=garageFleet.filter(model=>model<14)
 
 test('every player car has a cockpit with the eye behind and between its glass edges',()=>{
   assert.equal(cockpits.length,garage.length)

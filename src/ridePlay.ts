@@ -4,6 +4,7 @@ import type {PeerCraft} from './craft.ts'
 import {aboard,follow,kindOf,nearestLift,places,type Rider,type RideKind,type Seat} from './sharedRide.ts'
 import {catchUp,coast,returnRange} from './heldPeers.ts'
 import {predict,track,type Motion} from './sampleMotion.ts'
+import {boardAs} from './streetRide.ts'
 import {telemetry} from './telemetry.ts'
 
 // The player's side of riding together: the offer to get in, the seat, the
@@ -15,7 +16,7 @@ const el=(id:string)=>document.getElementById(id)!
 export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>string,
   before:(a:string,b:string)=>boolean,pace:(name:string)=>number){
   const p=ui.player
-  let seat:Seat|undefined,from:Rider|undefined,speed=0,own=p.model
+  let seat:Seat|undefined,from:Rider|undefined,speed=0,own={model:p.model,borrowed:p.borrowed},carrier=-1
   let company=new Map<string,number>(),count=0
   // Rolling to a stop while the connection is gone, the speed it began with,
   // and closing the distance to a driver who is back.
@@ -38,7 +39,7 @@ export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>s
   // The seat is gone and nobody has placed the player yet.
   function end(){
     if(!seat)return
-    if(seat.kind==='car'){p.drive=false;p.model=own;wheel()}
+    if(seat.kind==='car'){p.drive=false;Object.assign(p,own);wheel()}
     else p.craft?.drop()
     done()
   }
@@ -74,7 +75,7 @@ export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>s
     if(!lift)return false
     const pose=bodies.get(lift.name)!
     if(!lift.place){ui.toast(tr('Усі місця зайняті'));return true}
-    if(lift.kind==='car'){own=p.model;p.board(pose.model);p.x=pose.x;p.y=pose.y;p.z=pose.z;p.yaw=pose.yaw}
+    if(lift.kind==='car'){own={model:p.model,borrowed:p.borrowed?.selected?p.borrowed:undefined};boardAs(p,carrier=pose.model);p.x=pose.x;p.y=pose.y;p.z=pose.z;p.yaw=pose.yaw}
     else{
       const {kind}=lift,{index}=pose.hull!,{x,y,z,yaw}=pose
       const to:PeerCraft={...pose.hull!,kind,x,y,z,yaw,speed:0,turn:0,places:[]}
@@ -95,7 +96,7 @@ export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>s
     if(seat.kind==='car'){
       done()
       p.toggle()
-      p.drive=false;p.model=own;wheel()
+      p.drive=false;Object.assign(p,own);wheel()
       p.speed=p.side=0
     }else if(anyway)end()
     else{
@@ -159,7 +160,7 @@ export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>s
       else{still();motion.at=now}
       from=pose
       if(seat.kind==='car')p.coat=pose.coat??0
-      if(pose.model>=0&&pose.model!==p.model){p.model=pose.model;wheel()}
+      if(pose.model>=0&&pose.model!==carrier){boardAs(p,carrier=pose.model);wheel()}
     },
     // The connection dropped and may be back in a moment. The vehicle eases to a
     // stop meanwhile, and the seat is kept until `lost`.

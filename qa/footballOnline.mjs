@@ -13,7 +13,7 @@ const dir=process.argv[3]??'dist/football'
 mkdirSync(dir,{recursive:true})
 const servers=await cityServers(process.argv[2]),browser=await launch(),all=[]
 const open=async more=>{
-  const game=await openGame(browser,{base:servers.dev.url,query:'qa&football&multiplayer=local&traffic=off',init:relayInit(servers.relay.port),viewport:{width:640,height:400},...more})
+  const game=await openGame(browser,{base:servers.dev.url,query:'qa&multiplayer=local&traffic=off',init:relayInit(servers.relay.port),viewport:{width:Number(process.env.WIDE)||640,height:Number(process.env.WIDE)*9/16||400},...more})
   all.push(game)
   await game.page.evaluate(()=>{const {player}=sim;Object.assign(player,{drive:false,x:-981-34,z:-1068+2,yaw:Math.PI/2,view:0,pitch:-.05});player.y=player.world.ground(player.x,player.z,undefined,true);sim.ui.mode()})
   return game.page
@@ -74,25 +74,26 @@ async function two(){
   // Nobody has to wait a minute here.
   await until(a,()=>sim.ui.modes?.of('football').playing&&sim.ui.modes?.of('football').mirror?.last?.p===1,'the match',90000)
   await a.keyboard.down('KeyW');await a.keyboard.down('ShiftLeft')
-  await a.waitForTimeout(4000)
+  await until(a,()=>sim.ui.modes.of('football').mirror.stamina<.9&&sim.ui.modes.of('football').mirror.meter.answers>5,'the keys to move the player',40000)
   await a.screenshot({path:dir+'/player.png'})
   await a.keyboard.press('KeyE')
-  await a.keyboard.up('KeyW');await a.keyboard.up('ShiftLeft')
+  await a.keyboard.up('ShiftLeft')
+  // W stays down: 45 seconds without a key give the place away.
   const playing=await state(a);say('playing',playing)
   assert.ok(playing.meter.answers>5,'the relay answers the stick')
   const watching=await state(b);say('watching',watching)
   assert.equal(watching.playing,false);assert.ok(watching.tick,'a spectator gets the match')
   assert.equal(watching.action,'Вийти на поле')
   await b.screenshot({path:dir+'/watch.png'})
-  // A stick that is held keeps the place while the other page is busy.
-  await a.keyboard.down('KeyD')
   await b.evaluate(()=>{sim.pastimes.look(sim.player).use(.3,performance.now())})
-  await until(b,()=>sim.ui.modes?.of('football').playing&&sim.ui.modes?.of('football').mirror?.ready,'the free place',30000)
+  await until(b,()=>sim.ui.modes.of('football').playing&&sim.ui.modes.of('football').mirror?.ready,'the free place',30000)
+  await b.keyboard.down('KeyD')
   await b.waitForTimeout(3000)
   await b.screenshot({path:dir+'/joined.png'});await a.screenshot({path:dir+'/two.png'})
   const [x,y]=await Promise.all([state(a),state(b)])
   say('two, first',x);say('two, second',y)
   assert.deepEqual(x.status.people,y.status.people);assert.equal(x.status.people.length,2);assert.deepEqual(x.tick.s,y.tick.s)
+  await a.keyboard.up('KeyW')
   // Leaving gives the place back to a bot.
   await b.evaluate(()=>sim.games.open());await b.waitForSelector('#gameDesk[open]');await b.screenshot({path:dir+'/pause.png'})
   await b.evaluate(()=>[...document.querySelectorAll('#gameDesk footer button')].at(-1).click())
