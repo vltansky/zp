@@ -37,9 +37,13 @@ await until('the app fetched the newer version',()=>fetched,180_000)
 // The checksum, and on the Mac the signature, are compared now.
 await wait(mac?60_000:15_000)
 if(stamp()!==before||closed)throw Error('The app must not change or close while the player is in the game')
-if(mac)app.kill('SIGTERM')
+// As a player does: ⌘Q on the Mac, the cross of the window on Windows.
+if(mac)spawn('osascript',['-e','tell application id "com.vltansky.zp" to quit'],{stdio:'inherit'})
 else spawn('taskkill',['/PID',String(app.pid)],{stdio:'inherit'})
-await until('the app closed',()=>closed,30_000)
+const asked=Date.now()
+// The test Mac draws a frame for seconds, and the window leaves full screen first.
+await until('the app closed',()=>closed,150_000)
+console.log('closing took',Date.now()-asked,'ms')
 await until('the newer version is in its place',()=>stamp()&&stamp()!==before,120_000)
 server.close()
 process.exit()
