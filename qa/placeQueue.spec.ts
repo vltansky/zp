@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,writeFileSync} from 'node:fs'
+import {mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
+import {execFileSync} from 'node:child_process'
 import {tmpdir} from 'node:os'
 import {DatabaseSync} from 'node:sqlite'
 import {groupWays} from './placeGrouping.mjs'
@@ -92,6 +93,7 @@ test('queue passes the prepared survey plus independent research to reconstructi
   run('r','add',file('list',[123]),'--survey',dir,'--group','west')
   const base=['reconstruct','123','--kind','custom','--survey',dir,'--refresh-on-miss']
   assert.deepEqual(run('r','next','--prepare','--group','west').prepare,base)
+  assert.deepEqual(run('r','prepare','123','--audit').prepare,['reconstruct','123','--kind','custom','--audit','--survey',dir,'--refresh-on-miss'])
   const proof={way:123,source:'archive',captured:'2016',rights:'local',side:'east',findings:'two floors'}
   const {refs}=run('r','ready','123',file('evidence',proof),'--role','custom')
   assert.equal(run('w','next','--role','custom','--group','east').empty,true)
@@ -109,4 +111,16 @@ test('queue upgrades old databases without resetting active claims and preserves
   assert.equal(run('worker','next','--group','old').way,11)
   run('r','add',file('ids',[-41,-43,-42]),'--group','new')
   assert.deepEqual(['a','b','c'].map(w=>run(w,'next','--group','new').way),[-41,-43,-42])
+})
+
+test('queue metadata resolves through a symlinked temporary directory',t=>{
+  const {dir}=fixture(t)
+  const tmp=join(dir,'actual'),link=join(dir,'link')
+  mkdirSync(tmp)
+  symlinkSync(tmp,link,'dir')
+  const home=execFileSync(process.execPath,['--input-type=module','-e',
+    "import {home} from './qa/placeQueue.mjs';console.log(home())"],
+    {encoding:'utf8',env:{...process.env,TMPDIR:link,TEMP:link,TMP:link}}).trim()
+  assert.equal(home,realpathSync(home))
+  assert.ok(home.startsWith(tmp))
 })

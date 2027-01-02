@@ -14,9 +14,9 @@ const valid=way=>Number.isSafeInteger(way)&&way!==0
 const roles=['research','template','custom']
 const digest=s=>createHash('sha256').update(s).digest('hex')
 const help=`pnpm place queue add <ids.json|inspect.json> [--group name] [--survey dir]
-pnpm place queue next [--role research|template|custom] [--group name] [--prepare [--usage] [--kind height|storefront|custom] [--poses file]]
+pnpm place queue next [--role research|template|custom] [--group name] [--prepare [--audit] [--usage] [--kind height|storefront|custom] [--poses file]]
 pnpm place queue ready <way> <evidence.json> --role template|custom
-pnpm place queue prepare <way> [--usage] [--kind height|storefront|custom] [--poses file]
+pnpm place queue prepare <way> [--audit] [--usage] [--kind height|storefront|custom] [--poses file]
 pnpm place queue release <way> [--owner original-worktree]
 pnpm place queue done <task-dir>
 pnpm place queue reopen <way>
@@ -28,7 +28,7 @@ export function home(){
   mkdirSync(dir,{recursive:true,mode:0o700})
   const info=lstatSync(dir)
   if(!info.isDirectory()||process.getuid&&(info.uid!==process.getuid()||(info.mode&0o077)))throw Error('Unsafe queue directory')
-  return dir
+  return realpathSync(dir)
 }
 
 // A reviewed observation is a hint for a later worker, never a city fact.
@@ -47,17 +47,17 @@ function cache(dir,way,e){
 }
 
 export function dispatch(dir,root,[action,...args]){
-  const flags={add:['group','survey'],next:['role','group','prepare','usage','kind','poses'],ready:['role'],release:['owner'],prepare:['usage','kind','poses'],done:[],reopen:[],status:[]}
+  const flags={add:['group','survey'],next:['role','group','prepare','usage','audit','kind','poses'],ready:['role'],release:['owner'],prepare:['usage','audit','kind','poses'],done:[],reopen:[],status:[]}
   if(!Object.hasOwn(flags,action))throw Error(help)
-  const options=Object.fromEntries(flags[action].map(k=>[k,{type:['usage','prepare'].includes(k)?'boolean':'string'}]))
+  const options=Object.fromEntries(flags[action].map(k=>[k,{type:['usage','prepare','audit'].includes(k)?'boolean':'string'}]))
   if(/^-[0-9]+$/.test(args[0]))args.push('--',...args.splice(0,action==='ready'?2:1))
   const {values:v,positionals:p}=parseArgs({args,options,allowPositionals:true})
   if(p.length!==({next:0,status:0,ready:2}[action]??1))throw Error(help)
   const role=v.role??'research',way=Number(p[0])
   if(!roles.includes(role)||action==='ready'&&role==='research')throw Error(help)
-  if(action==='next'&&!v.prepare&&(v.kind||v.poses||v.usage))throw Error(help)
+  if(action==='next'&&!v.prepare&&(v.kind||v.poses||v.usage||v.audit))throw Error(help)
   if(v.kind&&!['height','storefront','custom'].includes(v.kind))throw Error(help)
-  const prepare=job=>({prepare:['reconstruct',String(job.way),'--kind',v.kind??'custom',...(v.usage?['--usage']:[]),
+  const prepare=job=>({prepare:['reconstruct',String(job.way),'--kind',v.kind??'custom',...(v.usage?['--usage']:[]),...(v.audit?['--audit']:[]),
     ...(v.poses?['--poses',v.poses]:[]),...(job.survey?['--survey',job.survey,'--refresh-on-miss']:[]),
     ...(job.refs?[job.survey?'--research':'--refs',job.refs]:[])]})
   // Resolve and order the selection before locking out other worktrees.

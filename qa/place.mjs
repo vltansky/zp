@@ -16,7 +16,8 @@ function save(file,data){
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim()
 const node=(...args)=>execFileSync(process.execPath,args,{stdio:'inherit'})
 const pointer=resolve('node_modules/.cache/zp-place/current.json')
-const help=`pnpm place reconstruct <way|x,z> [start options] | reconstruct --dir task
+const help=`pnpm place survey <ids.json|inspect.json> [--queue [--group name] | --refs directory]
+pnpm place reconstruct <way|x,z> [--survey directory] [start options] | reconstruct --dir task
 pnpm place complete [--dir task] [--observations batch.json] [--test qa/name.spec.ts ...] [--refs dir] [finish options]
 pnpm place queue add|next|ready|prepare|release|done|reopen|status (see docs/place-workflow.md)
 pnpm place dashboard [--split ISO-date] [--json] [task-dir ...]
@@ -71,6 +72,7 @@ export async function checkEvidence(s,poses){
 async function main([phase,...args]){
   if(!phase||['help','--help','-h'].includes(phase))return console.log(help)
   if(phase==='reconstruct'||phase==='complete')return (await import('./placePipeline.mjs')).runPipeline(phase,args,main)
+  if(phase==='survey')return (await import('./placePlan.mjs')).survey(args)
   if(phase==='dashboard')return (await import('./placeDashboard.mjs')).dashboard(args)
   if(phase==='queue')return (await import('./placeQueue.mjs')).queue(args,main)
   if(phase==='generate')return node('qa/placeGenerate.mjs',...args)
@@ -80,12 +82,12 @@ async function main([phase,...args]){
     console.log(JSON.stringify({tasks:rows.map(({target,result,head,dirty,note,dir})=>({target,result,head,dirty,note,dir})),groups:summarize(rows)},null,2))
     return
   }
-  const fields={start:['poses','refs','kind','spot'],preview:['refs'],verify:['refs'],finish:['result','note','review','source','change','view'],status:[],resume:[],record:[]}
+  const fields={start:['poses','refs','kind','spot','survey','research'],preview:['refs'],verify:['refs'],finish:['result','note','review','source','change','view'],status:[],resume:[],record:[]}
   if(!Object.hasOwn(fields,phase))throw Error(help)
   const options=Object.fromEntries(fields[phase].map(k=>[k,{type:'string'}]))
   if(phase==='preview')options.view={type:'string',multiple:true}
   if(phase==='verify')options.test={type:'string',multiple:true}
-  if(phase==='start')options.usage=options.audit={type:'boolean'}
+  if(phase==='start')options['refresh-on-miss']=options.usage=options.audit={type:'boolean'}
   else options.dir={type:'string'}
   if(phase==='start'&&/^-\d/.test(args[0]))args.push('--',args.shift())
   const {values:v,positionals}=parseArgs({args,options,allowPositionals:true})
@@ -96,16 +98,31 @@ async function main([phase,...args]){
     const target=v.spot??positionals[0],kind=v.kind??'custom'
     if(!['height','storefront','custom'].includes(kind))throw Error(help)
     if(v.spot!==undefined&&(!v.poses||!/^[-+]?\d+(?:\.\d+)?,[-+]?\d+(?:\.\d+)?$/.test(v.spot)))throw Error(help)
+    const {checkReuse,attachResearch}=await import('./placePlan.mjs')
+    checkReuse(target,v)
     const usage=v.usage?usageSnapshot():null
     dir=realpathSync(mkdtempSync(join(tmpdir(),'zp-place-')))
-    console.log('Task',dir)
-    if(!v.spot)node('qa/city.mjs','inspect',target,'--out',join(dir,'survey'),...(v.refs?['--refs',resolve(v.refs)]:[]))
-    const way=v.spot?null:read(join(dir,'survey/inspect.json')).way
+    if(!v.survey||!v.audit)console.log('Task',dir)
+    const out=join(dir,'survey')
+    let survey
+    if(v.survey){
+      const {reuseSurvey}=await import('./placeSurvey.mjs')
+      try{
+        reuseSurvey(v.survey,Number(target),out,{refs:v.refs})
+        survey=realpathSync(v.survey)
+      }catch(error){
+        if(!v['refresh-on-miss']||existsSync(join(out,'inspect.json')))throw error
+        console.warn('Inspecting afresh:',error.message)
+      }
+    }
+    if(!v.spot&&!survey)node('qa/city.mjs','inspect',target,'--out',out,...(v.refs?['--refs',resolve(v.refs)]:[]))
+    const way=v.spot?null:read(join(out,'inspect.json')).way
+    if(v.research)await attachResearch(out,way,v.research)
     if(!v.spot&&!Number.isSafeInteger(way))throw Error('Missing way in inspect.json')
     const poses=read(v.poses??join(dir,'survey/poses.json'))
     if(!Array.isArray(poses)||(!poses.length&&!v.audit))throw Error('No street view. Supply --poses with checked camera positions')
     save(join(dir,'poses.json'),poses)
-    s={root,target,kind,way,spot:v.spot,usage,start,audit:v.audit,base:git('rev-parse','HEAD')}
+    s={root,target,kind,way,survey,spot:v.spot,usage,start,audit:v.audit,base:git('rev-parse','HEAD')}
   }else{
     if(phase==='resume'&&!v.dir)throw Error('Supply --dir from the interrupted start')
     if(!v.dir&&!existsSync(pointer))throw Error('No current task. Use start or pass --dir')
@@ -153,7 +170,7 @@ async function main([phase,...args]){
     }
     const dirty=!!git('status','--porcelain')
     const inputs=dirty?(await import('./placeBuild.mjs')).buildKey():undefined
-    const row={dir,target:s.target,way:s.way,kind:s.kind,result:v.result,note:v.note,source:v.source,review:v.review,
+    const row={dir,survey:s.survey,target:s.target,way:s.way,kind:s.kind,result:v.result,note:v.note,source:v.source,review:v.review,
       base:s.base,head:git('rev-parse','HEAD'),dirty,inputs,change,poses,
       before:s.startCapture?.folder,after:s.verify?.folder,sheet:s.verify?.sheet,checks:s.verify?.checks,tests:s.verify?.tests,
       elapsedMs:Date.now()-s.start,firstComparisonMs:s.firstComparisonMs,tokens:usageDelta(s.usage,s.usage&&usageSnapshot())}
