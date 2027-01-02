@@ -63,6 +63,7 @@ import {coastSwings} from './swing.ts'
 import {Overlook,type MapTravel} from './overlook.ts'
 import type {MapPerson} from './mapPeople.ts'
 import {peopleTab} from './peopleTab.ts'
+import {openGround} from './mapPoint.ts'
 import {addressPanel,travel as arriveAt,travelToMatch as matchTravel} from './addressPanel.ts'
 import {driftBrake,Thumb,keyDrive,sprint,touchMode} from './joystick.ts'
 import {touchGuard} from './touchGuard.ts'
@@ -1133,7 +1134,7 @@ export class Controls{
       const who=atlas.person(tap),garage=!who&&atlas.garages.hit(tap,atlas.zoom)
       if(garage&&!places.classList.contains('pickSpawn')){mark(garage.p);telemetry?.used('garage-map',garage.id);return}
       const place=atlas.hit(tap)??atlas.sight(tap),caller=atlas.caller(tap)
-      const p:Point=who?[who.x,who.z]:tap
+      let p:Point=who?[who.x,who.z]:tap
       if(who?.peer){
         select({id:'pin',name:who.name,current:who.name,p,target:[p[0],p[1]-12],note:tr('Стрілка вестиме за гравцем. Натисніть її, щоб зупинити супровід.')},who.peer)
         return
@@ -1149,11 +1150,10 @@ export class Controls{
         select({id:'water',name:tr('На воді'),current:tr('На воді'),p,target:[p[0],p[1]-12],note:tr('Точка для навігації на воді.')})
         return
       }
-      if(!inside||player.world.wall(...p,.4)||player.world.wet(...p)){
-        el('homeMap').hidden=true
-        el('note').textContent=tr('Виберіть вільне місце на суші. Попередня точка залишається вибраною.');return
+      const spot=openGround(player.world,p);if(!spot){
+        el('homeMap').hidden=true;company.picked();el('note').textContent=tr('Виберіть вільне місце на суші. Попередня точка залишається вибраною.');return
       }
-      const road=player.world.street(...p,true,true).edge?.r.name||'Точка на мапі'
+      const road=player.world.street(...p=spot,true,true).edge?.r.name||'Точка на мапі'
       if(who){
         select({id:'pin',name:who.name,current:road,p,target:[p[0],p[1]-12],note:tr('Гравець онлайн. Точка залишається там, де ви його вибрали.')})
         return
