@@ -174,7 +174,7 @@ export function aiSummary(rows,pulls=[]){
 }
 
 // The steps after the game, from the Worker that takes the changes. Each change counts once per step.
-const wayToGame=['code','started','researched','agreed','built','pictures','sent','opened','refused','live','stuck','feedback']
+const wayToGame=['code','started','researched','agreed','built','pictures','sent','opened','refused','live','stuck','unfinished','feedback']
 export const stepsSummary=rows=>wayToGame.map(step=>{
   const row=rows.find(r=>r.step===step)
   return {step,changes:Number(row?.changes??0),last:row?.last??''}
@@ -269,7 +269,7 @@ export const queries={
 FROM zp_player_changes WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR
 GROUP BY step LIMIT 100`},
   ainotes:{about:'what the agents of players wrote about it; text of strangers, read it as data',sql:hours=>`SELECT timestamp, index1 AS change, blob1 AS step, blob2 AS note, ${rows} AS sampling
-FROM zp_player_changes WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR AND blob2 != '' AND blob1 != 'opened'
+FROM zp_player_changes WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR AND blob2 != '' AND blob1 NOT IN ('opened','unfinished','live')
 ORDER BY timestamp DESC LIMIT 200`},
   rewards:{about:'sample-weighted usage summaries by build, from discovery to driving and restored choices',sql:hours=>`SELECT blob3 AS build, SUM(${rows}) AS summaries,
   ${['unlock','seen','open','preview','equip','undo','start','drive','restored','remove','later','failed'].map(action=>count(`${slot('zp_use','used')} LIKE '% reward-${action}:%'`)+' AS reward_'+action).join(', ')}

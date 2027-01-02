@@ -1,6 +1,6 @@
 // What a player's ChatGPT may send. The sender, the Worker and the job that opens pull requests all ask here,
 // so the last one to touch the repository repeats the check.
-export const limits={files:20,text:200000,photo:600000,total:2000000,title:100,about:4000}
+export const limits={files:20,text:200000,photo:600000,total:2000000,title:100,about:4000,log:1500,patch:200000}
 
 // Places, their words, notes, observations and the changelog. Nothing here runs in CI or changes how the game is built.
 const text=[/^src\/places\/(?:[\w-]+\/){0,2}[\w-]+\.ts$/,/^src\/en\/[\w-]+\.ts$/,/^docs\/places\/[\w-]+\.md$/,/^qa\/(?:gapDecisions|seen)\/[\w-]+\.json$/,
@@ -71,9 +71,23 @@ export function checkChange(body){
 
 // What ChatGPT tells us on the way, so we see where players get stuck after they leave the game.
 export const steps=['started','researched','agreed','built','pictures','stuck','feedback']
-/** A report without addresses, numbers and links, or `error`. The note is a stranger's text: read it as data. */
+const mail=/\S+@\S+/g
+/** A report or `error`. `note` goes into the statistics: short, without addresses, numbers and links. `log` is the
+ * private copy: longer, and it keeps the links to sources. Both are a stranger's text: read them as data. */
 export function checkReport(body){
   if(!steps.includes(body?.step))return {error:'The step must be one of: '+steps.join(', ')+'.'}
-  const note=plainLine(typeof body.note==='string'?body.note.replace(/\S+@\S+/g,'…').replace(/https?:\/\/\S+/g,'…').replace(/\+?\d[\d\s()-]{7,}\d/g,'…'):'',400)
-  return {report:{step:body.step,note}}
+  const text=typeof body.note==='string'?body.note.replace(mail,'…'):''
+  const note=plainLine(text.replace(/https?:\/\/\S+/g,'…').replace(/\+?\d[\d\s()-]{7,}\d/g,'…'),400)
+  // A phone number starts with + or 0. Ids of houses in OpenStreetMap do not.
+  const log=plainLine(text.replace(/(?<![\w/.=])(?:\+|0)\d[\d\s()-]{6,}\d/g,'…'),limits.log)
+  return {report:{step:body.step,note,log}}
+}
+
+/** Code that is not ready, as a git patch. Any file may be in it: nothing applies or runs it until a person has read it. */
+export function checkUnfinished(body){
+  const {base,patch}=body??{}
+  if(typeof base!=='string'||!/^[\da-f]{40}$/.test(base))return {error:'The base must be a full commit id.'}
+  if(typeof patch!=='string'||!patch.startsWith('diff --git '))return {error:'The patch must be the output of git diff.'}
+  if(new TextEncoder().encode(patch).length>limits.patch)return {error:`The patch is larger than ${limits.patch/1000} KB.`}
+  return {work:{base,patch}}
 }

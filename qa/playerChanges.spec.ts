@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {readdirSync,readFileSync} from 'node:fs'
 import {DatabaseSync} from 'node:sqlite'
 import worker,{Changes,quota} from '../relay/playerChanges.js'
-import {checkChange,checkReport,limits} from '../relay/playerChangeRules.js'
+import {checkChange,checkReport,checkUnfinished,limits} from '../relay/playerChangeRules.js'
+import {assemble} from '../relay/playerWork.mjs'
 import {receiptOf} from '../src/myChanges.ts'
 import {credited,describe as body,landed,open} from '../relay/openPlayerChanges.mjs'
 
@@ -14,8 +15,9 @@ const workflow='vltansky/zp/.github/workflows/player-changes.yml@refs/heads/main
 
 function setup(vars={}){
   const points:{indexes:string[],blobs:string[]}[]=[]
+  const kept:{indexes:string[],blobs:string[],doubles:number[]}[]=[]
   const db=new DatabaseSync(':memory:')
-  const store=new Changes({storage:{sql:{exec(query:string,...args:unknown[]){const rows=db.prepare(query).all(...(args as never[])).map(r=>({...r}));return {toArray:()=>rows}}}}},{EVENTS:{writeDataPoint:(p:never)=>{points.push(p)}}})
+  const store=new Changes({storage:{sql:{exec(query:string,...args:unknown[]){const rows=db.prepare(query).all(...(args as never[])).map(r=>({...r}));return {toArray:()=>rows}}}}},{EVENTS:{writeDataPoint:(p:never)=>{points.push(p)}},UNFINISHED:{writeDataPoint:(p:never)=>{kept.push(p)}}})
   const env={OPEN:'on',ORIGINS:'https://www.vltansky.com',AUDIENCE:'zp-player-changes',REPOSITORY_ID:'1500256953',WORKFLOW:workflow,...vars,
     CHANGES:{idFromName:(n:string)=>n,get:()=>({fetch:(url:string,init?:RequestInit)=>store.fetch(new Request(url,init))})}}
   const call=async(method:string,path:string,data?:unknown,headers:Record<string,string>={})=>{
@@ -24,7 +26,7 @@ function setup(vars={}){
   }
   const code=async(ip='1.1.1.1',data:unknown={request:id,nick:'Козак @1'})=>call('POST','/code',data,{Origin:'https://www.vltansky.com','CF-Connecting-IP':ip})
   const send=(key:string,data:unknown=change)=>call('POST','/change',data,{Authorization:'Bearer '+key})
-  return {db,env,call,code,send,points}
+  return {db,env,call,code,send,points,kept}
 }
 
 test('only places, words, notes and changelog files are accepted, and nothing can hide in them',()=>{
@@ -71,13 +73,38 @@ test('reports are counted for the change, carry no contacts and stop at the limi
   assert.equal((await tell({step:'researched',note:'Two photos.\nAsk me@example.com or +380 50 123 45 67, https://x.example/a'})).status,200)
   assert.equal((await send(key)).status,202)
   assert.equal((await tell({step:'feedback',note:'Slow'})).status,200,'also after the change is sent')
-  assert.deepEqual(points.map(p=>p.blobs),[['code','',id],['researched','Two photos. Ask … or …, …',id],['sent','',id],['feedback','Slow',id]])
+  assert.deepEqual(points.map(p=>p.blobs.slice(0,3)),[['code','',id],['researched','Two photos. Ask … or …, …',id],['sent','',id],['feedback','Slow',id]])
   assert.equal(new Set(points.map(p=>p.indexes[0])).size,1)
   assert.equal((await tell({step:'done'})).status,422)
   assert.equal((await tell({step:'stuck'},'0'.repeat(32))).status,401)
   for(let i=2;i<quota.reportsPerCode;i++)await tell({step:'stuck'})
   assert.equal((await tell({step:'stuck'})).status,429)
   assert.equal(checkReport({step:'stuck',note:'я'.repeat(900)}).report!.note.length,400)
+})
+
+test('the private log is longer and keeps sources, and unfinished code can be put together again',async()=>{
+  const {call,code,send,points,kept}=setup(),key=(await code()).json.code,auth={Authorization:'Bearer '+key}
+  const source='https://www.openstreetmap.org/way/1048837471',note='Found '+source+', id 1048837471. me@example.com +380 50 123 45 67. '+'a'.repeat(600)
+  assert.deepEqual((await call('POST','/progress',{step:'researched',note},auth)).json,{ok:true})
+  const [,short,,log]=points.at(-1)!.blobs
+  assert.equal(short.length,400);assert.ok(!short.includes('openstreetmap'))
+  assert.ok(log.startsWith('Found '+source+', id 1048837471. … …. aaa')&&log.length>600,log)
+  const draft=(patch='diff --git a/src/main.ts b/src/main.ts\n+x\n',who=key)=>call('POST','/unfinished',{base,patch},{Authorization:'Bearer '+who})
+  const long='diff --git a b\n+'+'aйцу'.repeat(9000)
+  assert.equal((await draft(long)).status,200)
+  assert.ok(kept.length>3&&kept.every(p=>Buffer.byteLength(p.blobs.join(''))<16000))
+  assert.deepEqual(points.at(-1)!.blobs,['unfinished',String(long.length),id])
+  const stored=kept.map(p=>({sum:p.blobs[0],base:p.blobs[1],nick:p.blobs[2],request:p.blobs[3],part:p.blobs[4],n:p.doubles[0],of:p.doubles[1],at:'2027-01-02 05:00:00'}))
+  assert.deepEqual(await assemble(stored.toReversed()),{base,nick:'Козак 1',request:id,at:'2027-01-02 05:00:00',patch:long})
+  assert.equal(await assemble(stored.slice(1)),undefined,'a missing part is not passed off as the whole')
+  assert.equal((await draft('rm -rf /')).status,422)
+  assert.equal((await draft(undefined,'0'.repeat(32))).status,401)
+  assert.ok(checkUnfinished({base,patch:'diff --git '+'я'.repeat(limits.patch/2)}).error)
+  for(let i=1;i<quota.unfinishedPerCode;i++)assert.equal((await draft()).status,200)
+  assert.equal((await draft()).status,429)
+  const other=(await code('2.2.2.2')).json.code
+  await send(other)
+  assert.equal((await draft(undefined,other)).status,409,'a sent change needs no copy')
 })
 
 test('a code sends one change; a refusal does not use it up',async()=>{

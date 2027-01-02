@@ -11,7 +11,7 @@ export default {
   'Що побачить ChatGPT?':'What will ChatGPT see?',
   'Текст для ChatGPT':'Message for ChatGPT',
   'Обліковий запис GitHub не потрібен: ChatGPT надішле зміну сам.':'No GitHub account needed: ChatGPT sends the change itself.',
-  'Він також коротко повідомить нам, як іде робота.':'It also sends us short notes on how the work goes.',
+  'Він також надсилає нам короткий журнал роботи, а якщо застрягне — незавершений код. Їх бачимо лише ми.':'It also sends us a short work log and, if it gets stuck, the unfinished code. Only we see them.',
   'Готуємо текст…':'Preparing the message…',
   'Зараз не вдається прийняти зміну. Спробуйте пізніше.':'Changes can’t be accepted right now. Try again later.',
   'Докладніше':'Learn more',
