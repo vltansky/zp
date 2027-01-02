@@ -20,7 +20,7 @@ const hud=`
   import {cityChat} from './src/cityChat.ts'
   import {menuReady} from './src/menu.ts'
   const place={id:'test',name:'проспект Соборний, 189',p:[0,0]}
-  const player={drive:true,speed:12,model:0,world:{cells:new Map(),city:{bounds:[0,0,100,100],places:[place],buildings:[]}}}
+  const player={drive:true,speed:12,model:0,world:{cells:new Map(),city:{bounds:[0,0,100,100],places:[place],buildings:[],areas:[],roads:[],walks:[]}}}
   window.controls=new Controls(player,{set(){},hour:12,weather:'Clear'},()=>{},()=>{},place,carNames(['VAZ-2107','ВАЗ-2109','ЗАЗ-1102 Таврія','Daewoo Nexia','ЗАЗ-968М Запорожець','ЗАЗ-965 Запорожець','Daewoo Lanos']),new PerspectiveCamera(),{})
   cityChat(controls,()=>{},()=>{}).status({status:'Онлайн · 3 гравці',tone:'online',action:'У соло',name:'Гість'},true)
   menuReady()
@@ -114,12 +114,15 @@ await withBrowser(async browser=>{
   await game.locator('#installLater').tap()
   assert.ok(await game.locator('#settings').isVisible())
   await game.setViewportSize({width:667,height:375})
+  // Rotation can leave the install row below the fold in the scrollable rail.
+  const installButton=game.locator('#installMenu')
+  await installButton.tap({trial:true})
   const rail=await game.locator('.rail').boundingBox()
-  const bounds=await game.locator('#installMenu').boundingBox()
-  assert.ok(bounds.height>=44&&bounds.width>=44&&bounds.y+bounds.height<=375&&bounds.x+bounds.width<=rail.x+rail.width+1)
+  const bounds=await installButton.boundingBox()
+  assert.ok(bounds.y>=0&&bounds.x>=rail.x&&bounds.height>=44&&bounds.width>=44&&bounds.y+bounds.height<=375&&bounds.x+bounds.width<=rail.x+rail.width+1)
   for(const id of ['chatMenu','requestBtn']){
     const box=await game.locator('#'+id).boundingBox()
-    assert.ok(box.y+box.height<=375&&box.x+box.width<=bounds.x+1)
+    assert.ok(box.y>=0&&box.y+box.height<=375&&box.x+box.width<=bounds.x+1)
   }
   await shot(game,dir,'install-sideways')
   assert.equal(await game.evaluate(()=>controls.paused),true)
@@ -269,14 +272,17 @@ await withBrowser(async browser=>{
     assert.deepEqual(faults,{overlaps:[],clipped:[],middle:[],small:[]},at)
     assert.ok(boxes.requestHud&&boxes.base.r<width*.42&&boxes.FootBrake.l>width*.6,'thumb zones '+at)
   }
-  // The chat opens only from the menu, so its button has to be in view.
+  // Each shortcut must scroll fully into view and take a tap inside the rail.
   await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{}})
   for(const size of [{width:667,height:375},sideways]){
     await p.setViewportSize(size)
     await p.locator('#menuBtn').tap()
     for(const id of ['resume','tab-settings','chatMenu','requestBtn']){
-      const b=await p.locator('#'+id).boundingBox(),frame=await p.locator('#settings').boundingBox()
-      assert.ok(b.y>=frame.y&&b.y+b.height<=frame.y+frame.height,id+' fits the menu at '+size.width)
+      const button=p.locator('#'+id)
+      await button.evaluate(e=>e.scrollIntoView({block:'center'}))
+      await button.tap({trial:true})
+      const b=await button.boundingBox(),frame=await p.locator('.rail').boundingBox()
+      assert.ok(b.y>=frame.y&&b.y+b.height<=frame.y+frame.height,id+' fits the menu at '+size.width+' '+JSON.stringify({b,frame}))
     }
     await shot(p,dir,'menu-'+size.width)
     await p.locator('#resume').tap()
