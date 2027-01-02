@@ -36,8 +36,13 @@ jobs:
         run: |
           mkdir -p ~/Applications; app="$HOME/Applications/Misto UA.app"; ditto "dist/mac-universal/Misto UA.app" "$app"
           printf 'provider: generic\nurl: http://127.0.0.1:8799/\nupdaterCacheDirName: zaporizhzhia-desktop-updater\n' > "$app/Contents/Resources/app-update.yml"
-          codesign --force --sign - --preserve-metadata=entitlements,flags "$app"
+          codesign --force --sign - --preserve-metadata=entitlements,flags -r='designated => identifier "com.vltansky.zp"' "$app"
           ditto -c -k --sequesterRsrc --keepParent "$app" next.zip
-          WAIT=30000 node checkUpdate.mjs "$app" next.zip &
-          sleep 130; p=$(pgrep -f 'Applications/Misto UA.app/Contents/MacOS/Misto UA$' | head -1); ps aux | grep -i 'misto\|shipit' | grep -v grep | cut -c1-200; sample $p 2 2>/dev/null | sed -n 1,60p | cut -c1-180; wait || true
-          ls -la ~/Library/Caches/com.vltansky.zp.ShipIt; cat ~/Library/Caches/com.vltansky.zp.ShipIt/*.log | tail -30
+          WAIT=30000 node checkUpdate.mjs "$app" next.zip || true
+          ls -la ~/Library/Caches/com.vltansky.zp.ShipIt; cat ~/Library/Caches/com.vltansky.zp.ShipIt/*.log | tail -30 || true
+      - name: close a running city
+        run: |
+          mkdir shots; time "dist/mac-universal/Misto UA.app/Contents/MacOS/Misto UA" --check="$PWD/shots/mac" | tail -4
+          WAIT=9999999 "dist/mac-universal/Misto UA.app/Contents/MacOS/Misto UA" & p=$!
+          sleep 120; echo "ask $(date +%T)"; kill -TERM $p
+          for i in $(seq 90); do kill -0 $p 2>/dev/null || break; sleep 1; done; echo "after $i s"; ps aux | grep -i 'misto' | grep -v grep | cut -c1-150; kill -9 $p 2>/dev/null || true
