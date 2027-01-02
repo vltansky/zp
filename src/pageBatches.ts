@@ -1,6 +1,5 @@
 import {pools} from './damageParts.ts'
 import {crownSprays,columnSprays} from './crownGeometry.ts'
-import {device} from './deviceProfile.ts'
 import * as T from 'three'
 
 const defaultBeforeRender=T.Object3D.prototype.onBeforeRender
@@ -36,9 +35,8 @@ type Cluster={members:Map<T.Object3D,number>;pools:Map<string,Pool>;pooled:Map<T
 const span=4
 // The middle ring streams in dense tree bins that are worth culling page by
 // page. Merging them all added 25 to 75 thousand triangles per view, so only
-// bins cheaper than their own draw call join. On mobile, compact 2x2 near
-// clusters pool mid-size kerb/bark bins too to save draw-call submission CPU.
-const light=600,mobileNearLight=1800
+// bins cheaper than their own draw call join.
+const light=600
 
 const triangles=(m:T.InstancedMesh)=>(m.geometry.index?.count??m.geometry.attributes.position.count)/3*m.count
 const poolCapacity=(count:number)=>Math.max(32,Math.ceil(count*1.5))
@@ -75,9 +73,8 @@ export class PageBatches{
   private scene:T.Scene
   private readonly span:number
   private readonly allowShadow:boolean
-  private readonly triLimit:number
-  constructor(scene:T.Scene,clusterSpan=span,allowShadow=false,triLimit=clusterSpan<=2&&device.mobile?mobileNearLight:light){
-    this.scene=scene;this.span=clusterSpan;this.allowShadow=allowShadow;this.triLimit=triLimit
+  constructor(scene:T.Scene,clusterSpan=span,allowShadow=false){
+    this.scene=scene;this.span=clusterSpan;this.allowShadow=allowShadow
   }
   join(i:number,j:number,lod:number,furniture:T.Object3D){
     const id=Math.floor(i/this.span)+','+Math.floor(j/this.span)
@@ -273,7 +270,7 @@ export class PageBatches{
   private bins(cluster:Cluster){
     const bins=this.binMap
     bins.clear()
-    const limit=this.triLimit
+    const limit=light
     for(const [furniture,lod] of cluster.members)for(const mesh of furniture.children){
       if(mesh instanceof T.InstancedMesh&&cluster.pooled.has(mesh))continue
       if(!mergeable(mesh,lod,this.allowShadow,limit))continue

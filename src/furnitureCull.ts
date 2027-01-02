@@ -1,5 +1,4 @@
 import * as T from 'three'
-import {device} from './deviceProfile.ts'
 
 type Stamp=[T.Matrix4,T.Color]
 // Street furniture of a 128 m page used to be one InstancedMesh per material
@@ -50,9 +49,9 @@ export function subCells(geo:T.BufferGeometry,stamps:Stamp[]){
 
 // Wrap a part in a LOD whose far level is empty. The margin keeps a part
 // from flickering when the camera stops right at its range.
-export function visibilityRange(mesh:T.InstancedMesh,stamps:Stamp[],near=false):T.Object3D{
+export function visibilityRange(mesh:T.InstancedMesh,stamps:Stamp[]):T.Object3D{
   mesh.computeBoundingSphere()
-  clipFurniture(mesh,near)
+  clipFurniture(mesh)
   const geo=mesh.geometry
   if(!geo.boundingSphere)geo.computeBoundingSphere()
   let scale=0
@@ -60,9 +59,9 @@ export function visibilityRange(mesh:T.InstancedMesh,stamps:Stamp[],near=false):
   const size=2*geo.boundingSphere!.radius*scale
   const {center,radius}=mesh.boundingSphere!
   const reach=Math.max(minRange,size*pixels)+radius
-  // On mobile, near (lod=0) pages downgrade by ~200 m; skip redundant LODs
-  // beyond 260 m so near PageBatches can pool medium-size bins across pages.
-  if(reach>(near&&device.mobile?260:480))return mesh
+  // Furniture pages end near 320 m and the page LOD drops them first. A
+  // longer range would only add a LOD update per part and frame.
+  if(reach>480)return mesh
   const lod=new T.LOD()
   lod.position.copy(center)
   mesh.position.copy(center).negate()
@@ -92,16 +91,14 @@ function isIdentity(e:number[]){
 
 // Instanced draws always start at zero. Trim only a contiguous hidden tail
 // so the original instance colours and the shared geometry never move.
-function clipFurniture(mesh:T.InstancedMesh,near=false){
+function clipFurniture(mesh:T.InstancedMesh){
   const {material,geometry,count}=mesh
   if(!(material instanceof T.MeshStandardMaterial||material instanceof T.MeshBasicMaterial)||
     material.transparent||
     material.onBeforeCompile!==T.Material.prototype.onBeforeCompile&&!material.userData.wires||
     ('displacementMap' in material&&material.displacementMap))return
   const triangles=(geometry.index?.count??geometry.attributes.position.count)/3
-  // On mobile near (lod=0) pages, leave bins <= 1800 tris hook-free so near
-  // PageBatches (span=2) can pool them instead of paying per-page draws.
-  if(count*triangles<(near&&device.mobile?2000:768))return
+  if(count*triangles<768)return
   if(!geometry.boundingSphere)geometry.computeBoundingSphere()
   const gs=geometry.boundingSphere!
   // Precompute local-space bounding spheres [cx, cy, cz, r] once at setup
