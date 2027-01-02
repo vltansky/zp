@@ -262,3 +262,46 @@ test('SkylineBatches freezes static BatchedMesh updateMatrixWorld',()=>{
   assert.notEqual(batch.updateMatrixWorld,T.Object3D.prototype.updateMatrixWorld)
   a();b()
 })
+
+test('PageBatches near mode (span=2, allowShadow) pools matching shadow casters and skips wire hooks',()=>{
+  const scene=new T.Scene(),batches=new PageBatches(scene,2,true)
+  const geo=new T.BoxGeometry(),mat=new T.MeshStandardMaterial()
+  const make=(i:number)=>{
+    const g=new T.Group()
+    const caster=new T.InstancedMesh(geo,mat,3),wire=new T.InstancedMesh(geo,mat,3)
+    caster.castShadow=caster.receiveShadow=true
+    wire.castShadow=true
+    wire.onBeforeShadow=()=>{}
+    for(const m of [caster,wire]){
+      for(let k=0;k<3;k++){m.setMatrixAt(k,new T.Matrix4());m.setColorAt(k,new T.Color(1,1,1))}
+      m.computeBoundingSphere()
+      g.add(m)
+    }
+    return {caster,wire,leave:batches.join(i,0,0,g)}
+  }
+  const p0=make(0),p1=make(1),p2=make(2)
+  batches.flush()
+  // Pages 0 and 1 share 2x2 cluster (0,0) -> 1 shadow-casting pool; page 2 is in cluster (1,0) and stays solo; wires stay unpooled.
+  assert.equal(scene.children.length,1)
+  const pool=scene.children[0] as T.InstancedMesh
+  assert.equal(pool.castShadow,true)
+  assert.equal(pool.receiveShadow,true)
+  assert.equal(pool.count,6)
+  assert.equal(p0.caster.visible,false)
+  assert.equal(p1.caster.visible,false)
+  assert.equal(p2.caster.visible,true)
+  assert.equal(p0.wire.visible,true)
+  assert.equal(p1.wire.visible,true)
+  p0.leave();p1.leave();p2.leave()
+  assert.equal(scene.children.length,0)
+})
+
+test('buildLandmarkObstacles resolves lazy height callback only on bridge-deck capsules',async()=>{
+  const {buildLandmarkObstacles}=await import('../src/landmark-collision.ts')
+  const blocked=buildLandmarkObstacles({bounds:[-5000,-5000,5000,5000],buildings:[],roads:[],areas:[],items:[],water:[],piers:[],walks:[],barriers:[],lots:[],parks:[]} as never)
+  let calls=0
+  const lazy=()=>{calls++;return 100}
+  // Away from Damba bridge: lazy height must never be invoked.
+  assert.equal(blocked(0,0,0.5,lazy),false)
+  assert.equal(calls,0)
+})

@@ -586,6 +586,14 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     target.samples=count
     lastTargetW=0;lastTargetH=0
   }
+  function releaseTargets(){
+    if(lastTargetW>1||lastTargetH>1)resizeTarget(1,1)
+    if(lastCurrentW>1||lastCurrentH>1)resizeCurrent(1,1)
+    if(lastDepthW>1||lastDepthH>1){linearDepth?.setSize(1,1);lastDepthW=lastDepthH=1}
+    if(lastAoW>1||lastAoH>1){ao.setSize(1,1);lastAoW=lastAoH=1}
+    if(lastShaftW>1||lastShaftH>1){shaftTarget?.setSize(1,1);lastShaftW=lastShaftH=1}
+    if(lastBloomW>1||lastBloomH>1){bloomTarget.setSize(1,1);halo.resize();lastBloomW=lastBloomH=1}
+  }
   // Half-rate eye adaptation scheduler (quarter-rate in reduced mode):
   // accumulates dt across skipped frames so exposure decay stays identical.
   let eyeCut:number|undefined,eyeHigh:boolean|undefined,eyeDt=0,eyeWait=0
@@ -677,7 +685,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       }
     }
     renderer.info.reset()
-    if(!quality||!supported){temporal.reset();eye?.reset();eyeCut=undefined;eyeHigh=undefined;eyeDt=0;eyeWait=0;city(frame,drawScreen);prepare?.();return}
+    if(!quality||!supported){releaseTargets();temporal.reset();eye?.reset();eyeCut=undefined;eyeHigh=undefined;eyeDt=0;eyeWait=0;city(frame,drawScreen);prepare?.();return}
     screen.release()
     if(render.internal)dims.copy(render.internal)
     else renderer.getDrawingBufferSize(dims)

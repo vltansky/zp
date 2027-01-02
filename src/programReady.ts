@@ -79,6 +79,10 @@ export function programReady(renderer:T.WebGLRenderer,scene:T.Scene,now=()=>perf
   hook()
   const direct:Draw=renderer.renderBufferDirect
   renderer.renderBufferDirect=(camera,drawScene,geometry,material,object,group)=>{
+    if(!active&&!holding){
+      direct.call(renderer,camera,drawScene,geometry,material,object,group)
+      return
+    }
     // Three passes no scene for shadows and an empty one for full-screen
     // effects. A picture without its last effect is black, so those wait.
     if(!active||holding||(drawScene!==null&&drawScene!==scene)){

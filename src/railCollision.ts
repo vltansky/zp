@@ -32,16 +32,21 @@ export function railFloor(w:World,edges:Edge[],x:number,z:number,previous:number
   return y
 }
 
-export function railBlocked(w:World,edges:Edge[],x:number,z:number,radius:number,level:number,actor:boolean){
+export function railBlocked(w:World,edges:Edge[],x:number,z:number,radius:number,level:number|undefined,actor:boolean,lazyY?:number,lazyDrive=false){
+  let resolved=level
   for(const e of edges){
     const {a,b,len,r}=e
     const u=(b[0]-a[0])/len,v=(b[1]-a[1])/len
     const along=(x-a[0])*u+(z-a[1])*v,side=Math.abs((x-a[0])*v-(z-a[1])*u)
     if(side>r.w*.5+2.4+radius||along< -radius||along>len+radius)continue
+    if(resolved===undefined){
+      if(lazyY===undefined)continue
+      resolved=w.ground(x,z,lazyY,lazyDrive)
+    }
     const t=Math.min(1,Math.max(0,along/len)),top=w.railHeight(e,t)
-    if(level>=top-.45)continue
+    if(resolved>=top-.45)continue
     const river=w.riverBridges.has(r.id)
-    if(r.bridge&&level+(actor?1.7:0)>top-(river?.37:.79)&&side<radius+(river?1.91:r.w*.5+.35))return true
+    if(r.bridge&&resolved+(actor?1.7:0)>top-(river?.37:.79)&&side<radius+(river?1.91:r.w*.5+.35))return true
     if(river)continue
     const n=Math.ceil(len/6),j=Math.min(n-1,Math.floor(t*n)),f=(j+.5)/n
     const mid:Point=[a[0]+f*len*u,a[1]+f*len*v]

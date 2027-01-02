@@ -1,5 +1,14 @@
 import {pools} from './damageParts.ts'
+import {crownSprays,columnSprays} from './crownGeometry.ts'
 import * as T from 'three'
+
+const defaultBeforeRender=T.Object3D.prototype.onBeforeRender
+const defaultBeforeShadow=T.Object3D.prototype.onBeforeShadow
+
+function isIdentity(o:T.Object3D){
+  const {position:p,quaternion:q,scale:s}=o
+  return p.x===0&&p.y===0&&p.z===0&&q.x===0&&q.y===0&&q.z===0&&q.w===1&&s.x===1&&s.y===1&&s.z===1
+}
 
 function skipStaticMatrixWorld(this:T.Object3D,force?:boolean){
   if(force)T.Object3D.prototype.updateMatrixWorld.call(this,true)
@@ -7,7 +16,7 @@ function skipStaticMatrixWorld(this:T.Object3D,force?:boolean){
 
 type Entry={source:T.InstancedMesh;slots:number[]}
 type Pool={
-  key:number
+  key:string
   mesh:T.InstancedMesh
   capacity:number
   entries:Map<T.InstancedMesh,Entry>
@@ -16,8 +25,8 @@ type Pool={
   owner:Entry[]
   ownerIdx:number[]
 }
-type Bin={key:number;sources:T.InstancedMesh[];count:number}
-type Cluster={members:Map<T.Object3D,number>;pools:Map<number,Pool>;pooled:Map<T.InstancedMesh,Pool>}
+type Bin={key:string;sources:T.InstancedMesh[];count:number}
+type Cluster={members:Map<T.Object3D,number>;pools:Map<string,Pool>;pooled:Map<T.InstancedMesh,Pool>}
 
 // Every distant page repeats the same dozen crowns, trunks and poles with a
 // few instances each, about a hundred draws of 250 triangles in one frame.
@@ -42,10 +51,15 @@ function orderIndependentTransparent(m:T.Material){
 }
 
 // Parts behind a visibility range sit inside a LOD and are not direct
-// children, shadows need page culling, and order-dependent transparents
-// keep their per-page sort order.
-function mergeable(o:T.Object3D,lod:number):o is T.InstancedMesh{
-  return o instanceof T.InstancedMesh&&o.visible&&o.count>0&&!o.castShadow&&!o.receiveShadow&&!!o.instanceColor&&
+// children, and order-dependent transparents keep their per-page sort order.
+// Custom hooks (e.g. thinWires onBeforeShadow), named specials, and animated
+// crown fades stay unpooled.
+function mergeable(o:T.Object3D,lod:number,allowShadow:boolean):o is T.InstancedMesh{
+  return o instanceof T.InstancedMesh&&o.visible&&o.count>0&&o.name===''&&!!o.instanceColor&&
+    (allowShadow||(!o.castShadow&&!o.receiveShadow))&&
+    o.onBeforeRender===defaultBeforeRender&&o.onBeforeShadow===defaultBeforeShadow&&
+    !o.customDepthMaterial&&!o.customDistanceMaterial&&isIdentity(o)&&
+    o.geometry!==crownSprays&&o.geometry!==columnSprays&&
     !Array.isArray(o.material)&&(!o.material.transparent||orderIndependentTransparent(o.material))&&
     (lod>1&&!o.material.transparent||triangles(o)<=light)
 }
@@ -53,13 +67,17 @@ function mergeable(o:T.Object3D,lod:number):o is T.InstancedMesh{
 export class PageBatches{
   private clusters=new Map<string,Cluster>()
   private dirty=new Set<Cluster>()
-  private binMap=new Map<number,Bin>()
+  private binMap=new Map<string,Bin>()
   private work?:{cluster:Cluster;bins:Bin[]}
   private shown=true
   private scene:T.Scene
-  constructor(scene:T.Scene){this.scene=scene}
+  private readonly span:number
+  private readonly allowShadow:boolean
+  constructor(scene:T.Scene,clusterSpan=span,allowShadow=false){
+    this.scene=scene;this.span=clusterSpan;this.allowShadow=allowShadow
+  }
   join(i:number,j:number,lod:number,furniture:T.Object3D){
-    const id=Math.floor(i/span)+','+Math.floor(j/span)
+    const id=Math.floor(i/this.span)+','+Math.floor(j/this.span)
     let cluster=this.clusters.get(id)
     if(!cluster)this.clusters.set(id,cluster={members:new Map(),pools:new Map(),pooled:new Map()})
     const home=cluster
@@ -124,11 +142,13 @@ export class PageBatches{
     cluster.pools.delete(key)
     this.createPool(cluster,key,all,total)
   }
-  private createPool(cluster:Cluster,key:number,sources:T.InstancedMesh[],count:number){
-    const capacity=poolCapacity(count)
-    const [{geometry,material}]=sources
+  private createPool(cluster:Cluster,key:string,sources:T.InstancedMesh[],count:number){
+    const capacity=this.span<=2?Math.max(8,Math.ceil(count*1.25)):poolCapacity(count)
+    const [first]=sources,{geometry,material}=first
     const mesh=new T.InstancedMesh(geometry,material,capacity)
     mesh.count=count
+    mesh.castShadow=first.castShadow
+    mesh.receiveShadow=first.receiveShadow
     mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(capacity*3),3)
     const sphere=mesh.boundingSphere=new T.Sphere().makeEmpty()
     const pool:Pool={key,mesh,capacity,entries:new Map(),owner:[],ownerIdx:[]}
@@ -252,8 +272,8 @@ export class PageBatches{
     bins.clear()
     for(const [furniture,lod] of cluster.members)for(const mesh of furniture.children){
       if(mesh instanceof T.InstancedMesh&&cluster.pooled.has(mesh))continue
-      if(!mergeable(mesh,lod))continue
-      const key=mesh.geometry.id*67108864+(mesh.material as T.Material).id
+      if(!mergeable(mesh,lod,this.allowShadow))continue
+      const key=`${mesh.geometry.id}|${(mesh.material as T.Material).id}|${mesh.castShadow?1:0}|${mesh.receiveShadow?1:0}|${mesh.renderOrder}`
       const bin=bins.get(key)
       if(bin){bin.sources.push(mesh);bin.count+=mesh.count}
       else bins.set(key,{key,sources:[mesh],count:mesh.count})

@@ -336,7 +336,7 @@ async function start(){
   if(newYear)scene.add(newYear.group)
   const drifts=winter&&newYear?(await import('./snowdrifts.ts')).snowdrifts(world,newYear.solid):undefined
   if(drifts)scene.add(drifts.group)
-  const fixed=(x:number,z:number,r:number)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,world.ground(x,z))||!!newYear?.solid(x,z,r)
+  const fixed=(x:number,z:number,r:number)=>district.obstacle(x,z,r)||landmarkObstacle(x,z,r,world.ground)||!!newYear?.solid(x,z,r)
   const surface=(x:number,y:number,z:number)=>{
     const top=world.height(x,z)
     return y<top-.1&&world.wet(x,z,y)?top:undefined

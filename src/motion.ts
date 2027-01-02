@@ -312,7 +312,7 @@ export class Player extends Handling {
       // Deck rails test the actor's own level: the street under a raised
       // road deck stays open, the kerb beside its carriageway does not.
       const span=this.world.crossingAt(px,pz),floor=span?.floor(px,pz,this.y)
-      if(span?.blocked(px,pz,r,driving,this.y)||this.world.wall(px,pz,r,floor,true,floor??this.world.ground(px,pz,this.y,driving),true,climb)||this.obstacle(px,pz,r,moving&&driving,climb))return false
+      if(span?.blocked(px,pz,r,driving,this.y)||this.world.wall(px,pz,r,floor,true,floor,true,climb,this.y,driving)||this.obstacle(px,pz,r,moving&&driving,climb))return false
       // Only real movement may enter the Dnipro. Spawns and lane recovery
       // require solid footing. Keep ungraded pools and fountains solid.
       if(this.world.wet(px,pz,this.y)){

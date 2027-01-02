@@ -4,18 +4,19 @@ import type * as T from 'three'
 // as boats out of sight, and then draws nothing. Skip those draws. Each pool
 // still comes back now and then, so that a shader for new lighting is ready
 // before the pool fills.
-const ready=Symbol('ready')
+const ready=Symbol('ready'),shadowReady=Symbol('shadowReady')
 type Draw=T.WebGLRenderer['renderBufferDirect']
 
 export function skipEmptyPools(renderer:T.WebGLRenderer){
   const direct:Draw=renderer.renderBufferDirect
   renderer.renderBufferDirect=(camera,scene,geometry,material,object,group)=>{
-    const pool=object as T.InstancedMesh&{[ready]?:boolean}
-    // Three passes no scene for shadows, which use other shaders.
-    if(!scene||!pool.isInstancedMesh||pool.count){direct.call(renderer,camera,scene,geometry,material,object,group);return}
-    if(pool[ready]&&(renderer.info.render.frame+pool.id)%64)return
+    const pool=object as T.InstancedMesh&{[ready]?:boolean;[shadowReady]?:boolean}
+    if(!pool.isInstancedMesh||pool.count){direct.call(renderer,camera,scene,geometry,material,object,group);return}
+    // Three passes no scene for shadows, which use separate depth shaders.
+    const flag=scene?ready:shadowReady
+    if(pool[flag]&&(renderer.info.render.frame+pool.id)%64)return
     // A shader that is still linking throws here and leaves the pool unready.
     direct.call(renderer,camera,scene,geometry,material,object,group)
-    pool[ready]=true
+    pool[flag]=true
   }
 }
