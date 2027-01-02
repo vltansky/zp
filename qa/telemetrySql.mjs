@@ -174,7 +174,7 @@ export function aiSummary(rows,pulls=[]){
 }
 
 // The steps after the game, from the Worker that takes the changes. Each change counts once per step.
-const wayToGame=['code','started','researched','agreed','built','pictures','sent','opened','refused','stuck','feedback']
+const wayToGame=['code','started','researched','agreed','built','pictures','sent','opened','refused','live','stuck','feedback']
 export const stepsSummary=rows=>wayToGame.map(step=>{
   const row=rows.find(r=>r.step===step)
   return {step,changes:Number(row?.changes??0),last:row?.last??''}

@@ -261,7 +261,10 @@ Worker `zp-player-changes` (`playerChanges.js`, `wrangler.changes.toml`) при�
 2. ChatGPT надсилає файли: `POST /change` з кодом, через `tools/sendChange.mjs`. Дозволені файли й розміри — у `playerChangeRules.js`. До 3 змін на добу від гравця, до 40 на добу від усіх, до 60 у черзі. Відмова код не витрачає.
 3. Завдання `player-changes.yml` забирає чергу (`/queue`) і відкриває чернетки pull request. Воно підтверджує себе підписаним токеном GitHub: Worker приймає лише цей файл на `main` цього репозиторію. У налаштуваннях репозиторію має бути дозволено «Allow GitHub Actions to create and approve pull requests».
 
-ChatGPT гравця також повідомляє, як іде робота: `POST /progress` з кодом, крок і нотатка до 400 знаків, до 30 повідомлень на код. Адреси пошти, телефони й посилання з нотаток прибираються. Worker пише кроки в Analytics Engine, набір `zp_player_changes`: `index1` — id зміни, `blob1` — крок (`code`, `started`, …, `sent`, `opened`, `refused`), `blob2` — нотатка, `blob3` — id запиту. Читати: `node qa/telemetrySql.mjs aisteps` і `ainotes`.
+4. Те саме завдання перевіряє відкриті pull request (до 60 днів). Через 25 хвилин після злиття, коли сайт уже опубліковано, Worker записує зміну в таблицю `live`. Якщо роботу перенесли без злиття, поставте закритому pull request мітку `player-change-accepted`.
+5. Гра питає про свої зміни: `POST /mine` з `receipts`, SHA-256 від кодів. Такий хеш доводить, чия це зміна, але надіслати з ним нічого не можна. Список лежить у браузері й в обліковому записі гравця (`src/myChanges.ts`), картку показує `src/changeAccepted.ts`. Ні Worker, ні GitHub облікового запису не знають.
+
+ChatGPT гравця також повідомляє, як іде робота: `POST /progress` з кодом, крок і нотатка до 400 знаків, до 30 повідомлень на код. Адреси пошти, телефони й посилання з нотаток прибираються. Worker пише кроки в Analytics Engine, набір `zp_player_changes`: `index1` — id зміни, `blob1` — крок (`code`, `started`, …, `sent`, `opened`, `refused`, `live`), `blob2` — нотатка, `blob3` — id запиту. Читати: `node qa/telemetrySql.mjs aisteps` і `ainotes`.
 
 Щоб зупинити прийом, поставте `OPEN = "off"` і оновіть Worker: гра скаже, що зміну зараз не приймають. Адреси мереж зберігаються лише як хеші з сіллю, яка щодня інша. Файли видаляються, коли pull request відкрито. Перевірка: `node --test qa/playerChanges.spec.ts`.
 

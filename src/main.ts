@@ -39,6 +39,7 @@ import {matchActive,matchdayForced} from './matchday/schedule.ts'
 import {cityEvents} from './cityEvents.ts'
 import {galaPreview} from './newYear/showPlan.ts'
 import {changeRequestPanel} from './changeRequestPanel.ts'
+import {changeAccepted} from './changeAccepted.ts'
 import {gameHost} from './games/host.ts'
 import {dniproHes} from './dniproHes.ts'
 import {riverSpans} from './riverSpans.ts'
@@ -734,6 +735,7 @@ async function start(){
   if(pedestrian)session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery,surface,tracks.trace,peerShaders)
   // A change request draws one extra frame on I and copies it before the buffer is discarded.
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})
+  changeAccepted(ui,jump)
   const skills=ui.touch?undefined:drivingHud()
   const games=gameHost(ui,world,scene,cam,jump,traffic,foot.cast,group=>optic.compileAsync(group,sky.quality),on=>crowd.alone(on))
   player.nearbyCar=()=>fleet&&!games.running?nearbyCar(player,traffic,fleet.nearby,loose,crowd.drop):undefined

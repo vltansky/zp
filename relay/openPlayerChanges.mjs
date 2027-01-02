@@ -44,6 +44,14 @@ export async function open(entry,github){
   return {pr:pull.number}
 }
 
+// The site needs about a quarter of an hour to publish, and the player should find the change in the game.
+const publishing=25*60000
+/** Work can land without GitHub's merge, so a closed one with the label counts too. */
+export function landed(pull,now=Date.now()){
+  const at=pull.merged_at??(pull.state==='closed'&&pull.labels?.some(l=>l.name==='player-change-accepted')?pull.closed_at:undefined)
+  return !!at&&now-Date.parse(at)>publishing
+}
+
 async function call(url,token,method='GET',body){
   const answer=await fetch(url,{method,signal:AbortSignal.timeout(30000),headers:{authorization:'Bearer '+token,accept:'application/json','content-type':'application/json','user-agent':'zp-player-changes'},
     body:body&&JSON.stringify(body)})
@@ -55,8 +63,17 @@ if(import.meta.main){
   const {ACTIONS_ID_TOKEN_REQUEST_URL:ask,ACTIONS_ID_TOKEN_REQUEST_TOKEN:askToken,GITHUB_TOKEN:token}=process.env
   const queue=async(path='',body)=>call(worker+'/queue'+path,(await call(ask+'&audience=zp-player-changes',askToken)).value,body?'POST':'GET',body)
   const github=(method,path,body)=>call(`https://api.github.com/repos/${repo}${path}`,token,method,body)
-  const {ids}=await queue()
-  console.log(ids.length+' waiting')
+  const {ids,opened=[]}=await queue()
+  console.log(ids.length+' waiting, '+opened.length+' not merged yet')
+  for(const {id,pr} of opened){
+    try{
+      if(!landed(await github('GET','/pulls/'+pr)))continue
+      await queue('/'+id,{live:true})
+      console.log(id,'live',pr)
+    }catch(error){
+      console.log('::warning::'+id+' '+String(error.message).replace(/\s+/g,' '))
+    }
+  }
   for(const id of ids){
     try{
       const result=await open(await queue('/'+id),github)

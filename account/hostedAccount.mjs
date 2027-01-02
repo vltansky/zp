@@ -1,5 +1,6 @@
 import {spawnChoice} from '../src/spawnChoice.ts'
 import {visitOf} from '../src/lastVisit.ts'
+import {changesOf} from '../src/myChanges.ts'
 import {homePose} from '../src/homeSave.ts'
 import {validAvatar} from '../src/accountAvatar.ts'
 import {manageShare,publicShare} from './photoShare.mjs'
@@ -63,8 +64,10 @@ function profile(value) {
   if (value?.home != null && !home) throw new RequestError(400, 'Invalid home position')
   // A broken last visit is dropped: it must not cost the player the rest of the save.
   const last = visitOf(value?.last)
+  const changes = changesOf(value?.changes)
   return {
     ...(last ? {last} : {}),
+    ...(changes.length ? {changes} : {}),
     ...(spawn ? {spawn} : {}),
     ...(home ? {home} : {}),
     ...(typeof value?.title === 'string' && /^[a-z0-9-]{1,48}$/.test(value.title) ? {title: value.title} : {}),

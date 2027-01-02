@@ -8,6 +8,8 @@ import {sourceOf} from './rules.js'
 const day=86400000
 export const quota={codesPerPlayer:10,sentPerPlayer:3,sentPerDay:40,waiting:60,codeLife:14*day,reportsPerCode:30}
 const maxBody=3200000
+// A pull request nobody merged for two months is no longer asked about.
+const watchFor=60*day
 const uuid=/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i
 const random=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>b.toString(16).padStart(2,'0')).join('')
 const digest=async text=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))].map(b=>b.toString(16).padStart(2,'0')).join('')
@@ -32,12 +34,18 @@ export default {
     const store=env.CHANGES.get(env.CHANGES.idFromName('changes'))
     const ask=(action,data={})=>store.fetch('https://changes/'+action,{method:'POST',body:JSON.stringify(data)})
     const bearer=/^Bearer ([\da-f]{32})$/.exec(request.headers.get('Authorization')??'')?.[1]
-    if(url.pathname==='/code'){
+    if(url.pathname==='/code'||url.pathname==='/mine'){
       const origin=request.headers.get('Origin')
       if(!env.ORIGINS.split(',').includes(origin))return new Response(null,{status:403})
       const cors={'access-control-allow-origin':origin,vary:'Origin'}
       if(method==='OPTIONS')return new Response(null,{status:204,headers:{...cors,'access-control-allow-methods':'POST','access-control-allow-headers':'content-type','access-control-max-age':'86400'}})
       if(method!=='POST')return reply({ok:false},405,cors)
+      if(url.pathname==='/mine'){
+        const {receipts}=await read(request,4000)??{}
+        if(!Array.isArray(receipts)||receipts.length>20||!receipts.every(r=>/^[\da-f]{64}$/.test(r)))return reply({ok:false},400,cors)
+        const answer=await ask('mine',{receipts})
+        return reply(await answer.json(),answer.status,cors)
+      }
       if(env.OPEN!=='on')return reply({ok:false,error:'closed'},503,cors)
       const body=await read(request,2000)
       if(!body||typeof body!=='object')return reply({ok:false},400,cors)
@@ -71,6 +79,7 @@ export default {
       if(method==='GET')return entry[1]?ask('take',{id:entry[1]}):ask('queue')
       if(method==='POST'&&entry[1]){
         const body=await read(request,2000)
+        if(body?.live===true)return ask('live',{id:entry[1]})
         const pr=Number.isInteger(body?.pr)&&body.pr>0?body.pr:0,refused=plainLine(body?.refused,300)
         return pr||refused?ask('settle',{id:entry[1],pr,refused}):reply({ok:false},400)
       }
@@ -85,6 +94,8 @@ export class Changes{
     this.events=env?.EVENTS
     this.sql=ctx.storage.sql
     this.sql.exec('CREATE TABLE IF NOT EXISTS codes(code TEXT PRIMARY KEY,id TEXT UNIQUE,who TEXT,request TEXT,nick TEXT,created INTEGER,sent INTEGER,title TEXT,about TEXT,base TEXT,pr INTEGER,refused TEXT)')
+    // When the merged change had reached the site. The code's hash is the player's receipt: the game keeps it and asks with it.
+    this.sql.exec('CREATE TABLE IF NOT EXISTS live(id TEXT PRIMARY KEY,at INTEGER)')
     this.sql.exec('CREATE TABLE IF NOT EXISTS files(id TEXT,path TEXT,content TEXT,PRIMARY KEY(id,path))')
     this.sql.exec('CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY,n INTEGER)')
     this.sql.exec('CREATE TABLE IF NOT EXISTS salt(one INTEGER PRIMARY KEY,day INTEGER,value TEXT)')
@@ -107,7 +118,7 @@ export class Changes{
   }
   code(code,now){
     const row=this.rows('SELECT * FROM codes WHERE code=?',code)[0]
-    if(!row||now-row.created>quota.codeLife&&!row.sent)return {error:reply({ok:false,error:'This code is unknown or has expired. Open the game and take a new one: menu, then "Make a change with ChatGPT".'},401)}
+    if(!row||now-row.created>quota.codeLife&&!row.sent)return {error:reply({ok:false,error:'This code is unknown or has expired. Open the game, send a request with the I key and choose ChatGPT to get a new one.'},401)}
     return {row}
   }
   usable(code,now){
@@ -157,12 +168,21 @@ export class Changes{
       if(error)return error
       return reply({ok:true,state:row.pr?'opened':row.refused?'refused':row.sent?'waiting':'unused',...(row.pr?{url:'https://github.com/vltansky/zp/pull/'+row.pr}:{}),...(row.refused?{reason:row.refused}:{})})
     }
-    if(action==='queue')return reply({ok:true,ids:this.rows('SELECT id FROM codes WHERE sent IS NOT NULL AND pr IS NULL AND refused IS NULL ORDER BY sent LIMIT 20').map(r=>r.id)})
+    if(action==='mine')return reply({ok:true,live:data.receipts.flatMap(r=>this.rows('SELECT code r,at FROM codes JOIN live USING(id) WHERE code=?',r))})
+    if(action==='queue')return reply({ok:true,opened:this.rows('SELECT id,pr FROM codes WHERE pr IS NOT NULL AND sent>? AND id NOT IN (SELECT id FROM live) ORDER BY sent DESC LIMIT 100',now-watchFor),ids:this.rows('SELECT id FROM codes WHERE sent IS NOT NULL AND pr IS NULL AND refused IS NULL ORDER BY sent LIMIT 20').map(r=>r.id)})
     const row=this.rows('SELECT * FROM codes WHERE id=? AND sent IS NOT NULL',data.id)[0]
     if(!row)return reply({ok:false},404)
     if(action==='take'){
       const {id,title,about,base,request:note,nick}=row
       return reply({ok:true,id,title,about,base,request:note,nick,files:this.rows('SELECT path,content FROM files WHERE id=? ORDER BY path',id)})
+    }
+    if(action==='live'){
+      if(!row.pr)return reply({ok:false},409)
+      if(!this.rows('SELECT id FROM live WHERE id=?',row.id).length){
+        this.sql.exec('INSERT INTO live VALUES(?,?)',row.id,now)
+        this.event(row.id,'live',String(row.pr),row.request)
+      }
+      return reply({ok:true})
     }
     if(action==='settle'){
       this.sql.exec('UPDATE codes SET pr=?,refused=? WHERE id=?',data.pr||null,data.refused||null,row.id)

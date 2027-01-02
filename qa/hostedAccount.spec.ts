@@ -60,6 +60,10 @@ test('hosted account routes trust the Wix member, preserve guest access, and onl
   const saveLast=(last:unknown)=>hit('/save','POST',JSON.stringify({profile:{last}}))
   equal((await saveLast({...last,label:'private'})).status,200)
   deepEqual((await (await hit('/session')).json()).profile.last,last)
+  const change={r:'a'.repeat(64),t:'Лавка',at:5,p:[1,2],seen:true}
+  await hit('/save','POST',JSON.stringify({profile:{changes:[{...change,label:'private'},{r:'x'}]}}))
+  deepEqual((await (await hit('/session')).json()).profile.changes,[change])
+  deepEqual((await (await hit('/session')).json()).profile.last,last)
   const progress={'zp-finds':'{"dam":{"at":1}}','zp-stats':'[["phone",30,110,[],1]]'}
   await hit('/save','POST',JSON.stringify({profile:{title:'scout'},progress}))
   await hit('/save','POST',JSON.stringify({progress}))

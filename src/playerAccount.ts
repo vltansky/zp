@@ -19,6 +19,7 @@ import {vipIntro,referralSection,showReferrals,type Referrals} from './referralC
 import {restoreSpawnChoice} from './spawnChoice.ts'
 import {restoreHome,takeOpeningSession} from './homeSave.ts'
 import {restoreVisit} from './lastVisit.ts'
+import {restoreChanges} from './myChanges.ts'
 import {mayReload,reopen} from './autoReload.ts'
 import {accountPath,titleKey,hostedAccounts,chosenCarKey,forgetMember,nextSaveScope,readSave,rememberMember,saveScope,writeSave} from './playerSave.ts'
 import {creditResult,loginRetention,referralStep} from './referralFunnel.ts'
@@ -134,6 +135,7 @@ async function loadSession(options?:RequestInit){
     restoreHome(session.member,session.profile?.home)
     restoreSpawnChoice(session.member,session.profile?.spawn)
     restoreVisit(session.member,session.profile?.last)
+    restoreChanges(session.member,session.profile?.changes)
     const local=readProgress(session.member)
     const merged=mergeProgress(local,session.progress)
     if(JSON.stringify(merged)!==JSON.stringify(local)){
@@ -160,6 +162,7 @@ function switchAccount(member:string,state:SessionProfile,restore=false,manual=f
     restoreHome(member,state.profile.home)
     restoreSpawnChoice(member,state.profile.spawn)
     restoreVisit(member,state.profile.last)
+    restoreChanges(member,state.profile.changes)
   }
   const pending=pendingKeys(member)
   for(const [key,value] of [['zp-nick',state.profile?.nickname],[chosenCarKey,state.profile?.car],[avatarKey,state.profile?.avatar],[titleKey,state.profile?.title]] as const){
