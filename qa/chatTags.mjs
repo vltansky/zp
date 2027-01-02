@@ -109,20 +109,41 @@ window.game={cityChat}`,{query:'qa'+(touch?'&touch=1':''),viewport:touch?{width:
     await (touch?page.locator('#cancelChat').tap():page.keyboard.press('Escape'))
     if(!touch)await page.keyboard.press('Escape')
     assert.equal(await input.isVisible(),false)
+    if(touch){
+      await page.setViewportSize({width:390,height:844})
+      await page.evaluate(()=>delete visualViewport.height)
+    }
     // A mute survives closing the editor. Restore only one sender, preserving the draft.
     await open()
     await page.evaluate(()=>{
       window.changes=[]
       chat.onMute=name=>changes.push([name,chat.muted.has(name)])
-      chat.append('Гість 3','Привіт',false,'Олег К')
+      chat.append('Гість 3','Привіт',false,'Олег К',true)
+      chat.append('Гість 2','Скарга',false,'Оля',true)
     })
     const press=button=>touch?button.tap():button.click()
-    for(const name of ['Олег К','Оля'])await press(log.getByRole('button',{name,exact:true}).last())
+    // A name tags its player at the caret, keeps the draft and mutes nobody.
+    const sender=name=>log.getByRole('button',{name,exact:true}).last()
+    await input.fill('Привіт')
+    await press(sender('Оля'))
+    assert.equal(await input.inputValue(),'Привіт @Оля ')
+    await input.pressSequentially('і @Ол')
+    await press(sender('Олег К'))
+    assert.equal(await input.inputValue(),'Привіт @Оля і @Олег К ')
+    assert.equal(await list.isVisible(),false)
+    assert.equal(await input.evaluate(e=>e===document.activeElement),true)
+    assert.equal(await page.evaluate(()=>chat.muted.size),0)
+    if(out)await page.screenshot({path:`${out}-${touch?'phone':'desktop'}-name.png`})
     await press(page.locator('#cancelChat'))
-    if(touch){
-      await page.setViewportSize({width:390,height:844})
-      await page.evaluate(()=>delete visualViewport.height)
-    }
+    // With the editor closed, a name opens it. A phone hides the history then.
+    if(touch)await open()
+    await press(sender('Оля'))
+    assert.equal(await input.inputValue(),'@Оля ')
+    assert.deepEqual(await page.evaluate(()=>changes),[])
+    // A report is what mutes.
+    for(const name of ['Гість 3','Гість 2'])await press(log.locator(`[data-sender="${name}"] .report`).last())
+    assert.equal(await log.locator('[data-sender="Гість 2"]').count(),0)
+    await press(page.locator('#cancelChat'))
     await open()
     await input.fill('Моя чернетка')
     const restore=page.getByRole('button',{name:'Увімкнути повідомлення · Оля'})
@@ -141,5 +162,5 @@ window.game={cityChat}`,{query:'qa'+(touch?'&touch=1':''),viewport:touch?{width:
     assert.deepEqual(errors,[])
     await page.close()
   }
-  console.log('PASS tags: list, keyboard, touch, highlight, notice, selective unmute')
+  console.log('PASS tags: list, keyboard, touch, highlight, notice, name tags, report mutes, selective unmute')
 })

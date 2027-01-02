@@ -118,12 +118,12 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     if(relock&&document.hasFocus())document.getElementById('game')?.requestPointerLock?.()?.catch(()=>{})
     relock=false
   }
-  function open(){
+  function open(mention=''){
     if(ui.paused||document.querySelector('dialog[open],#loading'))return
     document.body.classList.remove('clean')
     if(!available){ui.toast(tr('Чат недоступний'));return}
     if(pending){ui.toast(tr('Очікуємо підтвердження'));return}
-    withTerms('chat',write,ui)
+    withTerms('chat',locked=>{write(locked);if(mention)tags.mention(mention)},ui)
   }
   function write(locked:boolean){
     if(silent)button('silence').click()
@@ -159,7 +159,7 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     if(e.detail&&pressed===document.activeElement)pressed?.blur()
   })
   button('connection').onclick=toggle
-  button('speak').onclick=open
+  button('speak').onclick=()=>open()
   const adminButtons=[button('moderate'),dock.querySelector<HTMLButtonElement>('#phoneModerate')!]
   for(const b of adminButtons)b.onclick=()=>{close(false);moderate()}
   button('cancelChat').onclick=()=>close()
@@ -267,15 +267,16 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
     sender.textContent=label
     markRole(sender,role)
     sender.disabled=self
-    sender.title=self?tr('Ви'):tr('Вимкнути повідомлення')
-    const mute=(note:string)=>{
-      muteSender(name,label)
-      clearLine(name)
-      for(const item of log.querySelectorAll('div'))if(item.dataset.sender===name)item.remove()
-      for(const item of [...feed.children])if((item as HTMLElement).dataset.sender===name)item.remove()
-      ui.toast(label+note)
+    sender.title=self?tr('Ви'):tr('Згадати гравця')
+    // Keep the focus in the field, or a phone hides its keyboard.
+    sender.onmousedown=e=>e.preventDefault()
+    sender.onclick=()=>{
+      // The player may have changed the nickname since this message.
+      const who=people().find(p=>p.name===name)?.label??label
+      telemetry?.used('chat','mention')
+      if(form.hidden)open(who)
+      else tags.mention(who)
     }
-    sender.onclick=()=>mute(tr(' · повідомлення вимкнено'))
     const message=document.createElement('bdi')
     // Your own words can hold your name, but they do not call you.
     const known=people(),called=writeTags(message,text,known)&&!self
@@ -291,8 +292,12 @@ export function cityChat(ui:Controls,send:(text:string,retry:boolean)=>void,togg
       flag.title=reportId?tr('Надіслати повідомлення на перевірку'):tr('Поскаржитися')
       flag.setAttribute('aria-label',flag.title)
       flag.onclick=()=>{
-        if(report(name,reportId))mute(tr(' · скаргу надіслано, повідомлення вимкнено'))
-        else ui.toast(tr('Немає зв’язку'))
+        if(!report(name,reportId))return ui.toast(tr('Немає зв’язку'))
+        muteSender(name,label)
+        clearLine(name)
+        for(const item of log.querySelectorAll('div'))if(item.dataset.sender===name)item.remove()
+        for(const item of [...feed.children])if((item as HTMLElement).dataset.sender===name)item.remove()
+        ui.toast(label+tr(' · скаргу надіслано, повідомлення вимкнено'))
       }
       row.append(' ',flag)
     }
