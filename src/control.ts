@@ -1307,8 +1307,8 @@ export class Controls{
     const viewSeat=el('viewSeat')
     try{seat.checked=localStorage.getItem('zp-cabin')==='1'}catch{}
     const syncSeat=()=>{
-      cabin.on=seat.checked
-      viewSeat.setAttribute('aria-pressed',String(cabin.on))
+      cabin.on=seat.checked;const label=cabin.on?tr('Вид ззовні'):tr('Вид із салону')
+      viewSeat.setAttribute('aria-pressed',String(cabin.on));viewSeat.setAttribute('aria-label',label);viewSeat.title=label
     }
     syncSeat()
     seat.onchange=()=>{

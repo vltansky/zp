@@ -5,8 +5,8 @@
 .touchUi #pad.touch{display:flex!important}
 .touchUi :is(#hint,kbd){display:none}
 /* The first few times a phone names its round buttons. */
-.touchUi.naming #pad button{position:relative}
-.touchUi.naming #pad button:not(#Nitro,#myCar)::after{content:attr(aria-label);position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);padding:2px 7px;border-radius:7px;background:var(--panel);font-size:.7rem;white-space:nowrap;pointer-events:none}
+.touchUi.naming :is(#pad button,#viewSeat){position:relative}
+.touchUi.naming :is(#pad button:not(#Nitro,#myCar),#viewSeat)::after{content:attr(aria-label);position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);padding:2px 7px;border-radius:7px;background:var(--panel);font-size:.7rem;white-space:nowrap;pointer-events:none}
 .touchUi #radar{width:88px;height:88px;left:calc(var(--pad) + var(--safeL));top:var(--top);bottom:auto;border-color:#fffa}
 .touchUi #ui #place{top:var(--top);bottom:auto;left:calc(var(--pad) + var(--safeL) + 98px);right:calc(var(--pad) + var(--safeR) + 150px);max-width:none;opacity:0}
 .touchUi:not(.passenger,.keepStreet) #ui #place.arrived{animation:streetName 3s both}
@@ -45,7 +45,7 @@
 .touchUi #barRoom:not([hidden])~:is(#photoHud,#menuBtn),.touchUi:not(.moving) #photoHud~#menuBtn{box-shadow:-1px 0 var(--line)}
 .touchUi #bar #barChat{padding-right:4px}.touchUi #bar #barRoom{padding-left:4px}
 .touchUi #bar #requestHud{position:absolute;right:0;top:calc(100% + 7px);height:44px;padding:0 14px 0 11px;border:1px solid var(--line);border-radius:22px;background:var(--glass);font-size:.84rem}
-.touchUi.gaming #bar>:not(#menuBtn),.touchUi.moving :is(#photoHud,#viewSeat,#radioBtn),.noScreenChat.touchUi #barChat{display:none}
+.touchUi.gaming #bar>:not(#menuBtn),.touchUi.moving :is(#photoHud,#radioBtn),.noScreenChat.touchUi #barChat{display:none}
 .touchUi.gaming #bar #menuBtn,.touchUi.moving #bar #barRoom[hidden]~#menuBtn{box-shadow:none;border-radius:24px}
 .touchUi #kmh{font:inherit;margin:0}
 #stick{position:absolute;left:0;bottom:0;width:50%;height:64%;pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none}
