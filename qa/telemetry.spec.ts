@@ -6,8 +6,10 @@ import {blankError,movementMeter,loadingMeter,missionMeter} from '../src/telemet
 import {lagMeter,meter,usageMeter} from '../src/telemetrySummaries.ts'
 
 // The page script as one piece, so a check can run it in a made-up browser.
-const source=['appShell','telemetrySummaries','telemetryDelivery','telemetry']
+const rawSource=['statisticsConsent','appShell','telemetrySummaries','telemetryDelivery','telemetry']
   .map(name=>stripTypeScriptTypes(readFileSync(`src/${name}.ts`,'utf8')).replace(/^import .*$/gm,'').replaceAll('export ','')).join('\n')
+// Existing transport fixtures model a consenting player, including storage failures after startup.
+const source=rawSource+'\nfunction statisticsGrant(){return "fixture"}\n'
 // One text per event, whichever sink ships: the relay takes batches, PostHog single events.
 const each=(body:string):string[]=>{
   const {common,events}=JSON.parse(body)
@@ -813,4 +815,34 @@ test('GPU family is probed once even if WebGL is unavailable or fails',async()=>
     assert.equal(queries,tier==='none'?0:1)
     if(tier==='nvidia'||tier==='software')assert.equal(released,1)
   }
+})
+
+test('statistics require a current grant, even on probe links, and withdrawal stops old tabs',async()=>{
+  const {runInNewContext}=await import('node:vm')
+  const storage=new Map<string,string>()
+  const localStorage={getItem:(k:string)=>storage.get(k)??null,setItem:(k:string,v:string)=>storage.set(k,v)}
+  const events:string[]=[]
+  function open(search='',store:unknown=localStorage,navigator={}){
+    const window=new EventTarget()
+    runInNewContext(rawSource,{window,document:Object.assign(new EventTarget(),{querySelector:()=>null}),
+      location:new URL('https://mistoua.com/'+search),navigator,localStorage:store,URL,URLSearchParams,crypto,performance,
+      fetch:async(_:string,{body}:{body:string})=>events.push(...each(body))})
+    return window
+  }
+  for(const link of ['','?telemetry=probe','?telemetry=automation'])open(link)
+  assert.equal(events.length,0)
+  assert.equal(storage.size,0)
+  storage.set('zp-statistics-v1',crypto.randomUUID())
+  open('',{getItem(){throw Error('storage unavailable')}})
+  open('',localStorage,{globalPrivacyControl:true})
+  open('',localStorage,{doNotTrack:'1'})
+  assert.equal(events.length,0)
+  const tab=open()
+  assert.ok(events.length)
+  events.length=0
+  storage.delete('zp-statistics-v1')
+  tab.dispatchEvent(new Event('error'))
+  storage.set('zp-statistics-v1',crypto.randomUUID())
+  tab.dispatchEvent(new Event('pagehide'))
+  assert.equal(events.length,0)
 })

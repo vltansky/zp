@@ -19,10 +19,13 @@ import {countPlay,guestId,referral} from './referral.ts'
 import {vipIntro,referralSection,showReferrals,type Referrals} from './referralCard.ts'
 import {restoreSpawnChoice} from './spawnChoice.ts'
 import {restoreHome,takeOpeningSession} from './homeSave.ts'
+import {restoreLook} from './carLook.ts'
+import {carryGuest} from './guestCarry.ts'
+import {keepLogin} from './keepLogin.ts'
 import {restoreVisit} from './lastVisit.ts'
 import {restoreChanges} from './myChanges.ts'
 import {mayReload,reopen} from './autoReload.ts'
-import {accountPath,titleKey,hostedAccounts,chosenCarKey,forgetMember,nextSaveScope,readSave,rememberMember,saveScope,writeSave} from './playerSave.ts'
+import {accountPath,titleKey,hostedAccounts,chosenCarKey,forgetMember,loginEnded,nextSaveScope,readSave,rememberMember,saveScope,writeSave} from './playerSave.ts'
 import {creditResult,loginRetention,referralStep} from './referralFunnel.ts'
 import {insideDesktopApp} from './appShell.ts'
 import {startLogin,playing,mountProfileSpawn,googleLoginKey,rememberProvider,accountEntryKey as entryKey,pendingProfileKey as pendingProfile,wixReturnTo,wixSocialUrl,type AccountEntry,type AccountProfile} from './accountEntry.ts'
@@ -133,14 +136,17 @@ async function loadSession(options?:RequestInit){
   // Merge only the active account and refresh its open diary without a reload.
   if(session.member&&session.member===saveScope&&session.profile){
     rememberMember(session.member)
+    if(hostedAccounts)keepLogin()
+    const restyled=restoreLook(session.member,session.profile?.look)
     restoreHome(session.member,session.profile?.home)
     restoreSpawnChoice(session.member,session.profile?.spawn)
     restoreVisit(session.member,session.profile?.last)
     restoreChanges(session.member,session.profile?.changes)
     const local=readProgress(session.member)
     const merged=mergeProgress(local,session.progress)
-    if(JSON.stringify(merged)!==JSON.stringify(local)){
-      storeProgress(session.member,merged)
+    const gained=JSON.stringify(merged)!==JSON.stringify(local)
+    if(gained)storeProgress(session.member,merged)
+    if(gained||restyled){
       window.dispatchEvent(new Event('zp-progress-restored'))
     }
     if(!pendingKeys(session.member).has(titleKey))writeSave(titleKey,session.profile?.title??'',session.member)
@@ -156,7 +162,10 @@ function accountURL(state?:string){
   return url
 }
 
-function switchAccount(member:string,state:SessionProfile,restore=false,manual=false){
+function switchAccount(member:string,state:SessionProfile,restore=false,manual=false,fresh=false){
+  // The account's own cars win over what a guest tuned on this device.
+  restoreLook(member,state.profile?.look)
+  carryGuest(member,fresh)
   const merged=mergeProgress(readProgress(member),state.progress)
   storeProgress(member,merged)
   if(state.profile){
@@ -209,6 +218,12 @@ export async function resume(read:()=>AccountProfile,state:string|null,onReady?:
       // A reply without a member is a guest, like null. Comparing it with null reloaded forever.
       const member=session.member||null
       if(member===saveScope)return
+      // The login ended by itself. The player goes on with the same save, and it is sent
+      // once they sign in again. Falling back to the guest's save took the tuning off the car.
+      if(!member&&loginEnded()){
+        telemetry?.used('login','ended')
+        return
+      }
       // Wix cookies survive a new tab, but the game's save scope is tab-local.
       // Reload only when that scope changes so progress loads under the right member.
       // A tab whose storage forgets the scope would reload forever: it stays as it is,
@@ -425,6 +440,7 @@ function setup(){
       <button type="button" data-login>${tr('Увійти через Wix')}</button>`}
       <small class="nickTerms">${signInTerms()}</small>
       <button type="button" data-continue-guest>${tr('Продовжити як гість')}</button>
+      <button type="button" data-leave hidden>${tr('Вийти з облікового запису')}</button>
     </div>
     <section data-member hidden>
       <div data-card></div>
@@ -534,6 +550,8 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
   const member=get('[data-member]')
   const importProgress=get<HTMLButtonElement>('[data-import]')
   const logout=get<HTMLButtonElement>('[data-logout]')
+  const leave=get<HTMLButtonElement>('[data-leave]')
+  leave.onclick=()=>signOut()
   const login=get<HTMLButtonElement>('[data-login]')
   const local=get('[data-local]')
   const rows=get('[data-choices]')
@@ -585,7 +603,8 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
       if(checkingSignIn)telemetry?.fault('wix_sign_in_return',undefined,'','no member')
       if(checkingSignIn)telemetry?.account('fail',signInWay(),'no member')
       if(hostedAccounts)rememberProvider()
-      if(saveScope){
+      const ended=loginEnded()
+      if(saveScope&&!ended){
         if(entry==='delete'||vip)sessionStorage.setItem(entryKey,entry)
         nextSaveScope(null)
         location.replace(accountURL('ready'))
@@ -593,8 +612,9 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
       }
       if(hostedAccounts&&referral())referralStep('guest',checkingSignIn?'no_member':'shown',entry)
       guest.hidden=false
+      leave.hidden=!ended||!hostedAccounts
       get('[data-vip-intro]').hidden=!vip
-      const loginError=initialMessage??(checkingSignIn?tr('Сеанс завершився. Увійдіть знову.'):'')
+      const loginError=initialMessage??(checkingSignIn||ended?tr('Сеанс завершився. Увійдіть знову.'):'')
       status(loginError||(vip?tr('Увійдіть, щоб отримати посилання для друзів.'):entry==='delete'?tr('Увійдіть, щоб видалити обліковий запис.'):''),!!loginError)
       const remember=(provider?:string)=>{
         rememberProvider(provider)
@@ -673,7 +693,7 @@ export async function open(entry:AccountEntry,read:()=>AccountProfile,initialMes
     if(hostedAccounts)sessionStorage.removeItem(pendingProfile)
     if(session.member!==saveScope){
       sessionStorage.setItem(entryKey,entry)
-      switchAccount(session.member,session)
+      switchAccount(session.member,session,false,false,fresh)
       return
     }
 

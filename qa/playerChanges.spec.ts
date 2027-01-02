@@ -195,7 +195,11 @@ test('only the collecting job on main reads the queue',async t=>{
   assert.deepEqual([entry.request,entry.base,entry.patch,entry.log.map((r:{log:string})=>r.log)],[id,base,'diff --git a b\n+y',['Found the wall','']])
   assert.equal((await queue(good,'/'+work[0]+'/work',{comment:9,upto:entry.log.at(-1).at})).status,200)
   assert.deepEqual((await queue(good)).json.work,[])
-  await new Promise(r=>setTimeout(r,3));await tell(open,'More')
+  // The queue only returns work strictly newer than the posted timestamp.
+  // A short real timer can wake on the same clock tick on CI.
+  const next=entry.log.at(-1).at+1
+  t.mock.method(Date,'now',()=>next)
+  assert.equal((await tell(open,'More')).status,200)
   assert.deepEqual((await queue(good)).json.work,work)
   assert.equal((await queue(good,'/'+work[0]+'/work')).json.comment,9)
 })

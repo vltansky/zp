@@ -1,10 +1,11 @@
 import {buildCourse} from '../src/games/creator/planTrack.ts'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {Lap,loop,grid,Records,sampleAt} from '../src/games/timeTrial.ts'
+import {Lap,bump,loop,grid,Records,sampleAt} from '../src/games/timeTrial.ts'
 import {Player} from '../src/motion.ts'
 import {Race,races,time} from '../src/games/race.ts'
 import {Progress} from '../src/games/progress.ts'
+import {impacts} from '../src/impact.ts'
 import {NitroTank} from '../src/nitro.ts'
 import {roadPilot} from './gamePilots.ts'
 import {packedWorld} from './packedWorld.ts'
@@ -125,6 +126,68 @@ test('the quicker Tavria completes a clean Myru lap on the real streets',()=>{
   assert.equal(lap.invalid,'','gate '+lap.passed+' at '+p.x+','+p.z)
   assert.equal(lap.passed,loop.length)
   console.log('Myru lap',lap.elapsed)
+})
+
+test('a bump costs time and a wide corner can be driven back',()=>{
+  const world=packedWorld.world,p=new Player(world),g=loop[0]
+  const free=({x,z,yaw}:{x:number;z:number;yaw:number})=>p.free(x,z,true,yaw)
+  const lap=new Lap(),at=(n:number)=>({x:g.a+g.u*n,z:g.b+g.v*n,yaw:g.yaw})
+  assert.equal(lap.hit(),false,'nothing to lose before the start')
+  for(let i=1;i<=40;i++)lap.step(.05,at(i))
+  assert.ok(lap.hit())
+  assert.equal(lap.hit(),false,'the same crash')
+  assert.ok(Math.abs(lap.elapsed-2-bump)<1e-9)
+  for(let i=41;i<=80;i++)lap.step(.05,at(i))
+  assert.ok(lap.hit())
+  assert.equal(lap.penalty,2*bump)
+  // Sail past the last corner of the leg: no gate, no end of the lap.
+  const turn=loop.findIndex(k=>Math.abs(k.turn)>.5),k=loop[turn],wide=new Lap()
+  for(const gate of loop.slice(0,turn))for(let i=1;i<=100;i++)
+    wide.step(.05,{x:gate.a+gate.u*gate.len*i/100,z:gate.b+gate.v*gate.len*i/100,yaw:gate.yaw})
+  const aside=(n:number,off:number)=>({x:k.a+k.u*n-k.v*off,z:k.b+k.v*n+k.u*off,yaw:k.yaw})
+  for(let i=1;i<=100;i++)wide.step(.05,aside((k.len+20)*i/100,12*Math.min(1,i/40)))
+  assert.equal(wide.invalid,'');assert.equal(wide.passed,turn);assert.ok(wide.astray>0)
+  for(let i=0;i<90&&!wide.stranded;i++)wide.step(.05,aside(k.len+20,12))
+  assert.ok(wide.stranded)
+  const back=wide.rejoin(free)
+  assert.ok(Math.hypot(back.x-k.x,back.z-k.z)<=k.len&&free(back))
+  wide.resume(back)
+  assert.equal(wide.stranded,false)
+  wide.step(.05,{...back,x:back.x+k.u*.5,z:back.z+k.v*.5})
+  assert.equal(wide.invalid,'');assert.equal(wide.astray,0)
+})
+
+test('a stranded car always gets a free spot on every leg',()=>{
+  const p=new Player(packedWorld.world),free=({x,z,yaw}:{x:number;z:number;yaw:number})=>p.free(x,z,true,yaw)
+  for(const [i,g] of loop.entries())for(let d=0;d<=g.len;d+=4){
+    const lap=new Lap()
+    lap.passed=i;lap.distance=g.distance-g.len+d
+    assert.ok(free(lap.rejoin(free)),'leg '+i+' at '+d)
+  }
+})
+
+test('a careless driver finishes the Myru lap with a slower time',()=>{
+  const p=new Player(packedWorld.world),lap=new Lap(),dt=1/60,hits=impacts()
+  Object.assign(p,grid,{drive:true,sport:true,y:p.world.ground(grid.x,grid.z,undefined,true)})
+  // Flat out towards the next gate, a token brake just before it, and reverse when stuck.
+  let returns=0,still=0,back=0
+  while(lap.gate&&!lap.invalid){
+    const g=lap.gate,off=Math.atan2(g.x-p.x,p.z-g.z)-p.yaw,turn=Math.atan2(Math.sin(off),Math.cos(off))
+    const near=Math.hypot(g.x-p.x,g.z-p.z)<14
+    still=back<=0&&Math.abs(p.speed)<.5?still+dt:0
+    back=still>1?1.5:back-dt
+    p.tick(dt,back>0?-1:near&&p.speed>9?-1:1,back>0?0:Math.max(-1,Math.min(1,turn*3)),false,false,false)
+    if(hits(p.impact))lap.hit()
+    lap.step(dt,p)
+    if(lap.stranded){
+      const pose=lap.rejoin(({x,z,yaw})=>p.free(x,z,true,yaw))
+      Object.assign(p,pose);p.board(p.model);lap.resume(pose);returns++
+    }
+  }
+  console.log('careless lap',lap.elapsed,'hits',lap.hits,'returns',returns,'passed',lap.passed)
+  assert.equal(lap.invalid,'')
+  assert.equal(lap.passed,loop.length)
+  assert.ok(lap.hits+returns>0,'this driver was supposed to make mistakes')
 })
 
 test('community gates follow the selected streets and stay separate from the cup',()=>{

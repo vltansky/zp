@@ -1,4 +1,5 @@
 import {spawnChoice} from '../src/spawnChoice.ts'
+import {lookOf,mergeLook} from '../src/carLook.ts'
 import {visitOf} from '../src/lastVisit.ts'
 import {changesOf} from '../src/myChanges.ts'
 import {homePose} from '../src/homeSave.ts'
@@ -65,9 +66,11 @@ function profile(value) {
   // A broken last visit is dropped: it must not cost the player the rest of the save.
   const last = visitOf(value?.last)
   const changes = changesOf(value?.changes)
+  const look = lookOf(value?.look)
   return {
     ...(last ? {last} : {}),
     ...(changes.length ? {changes} : {}),
+    ...(look ? {look} : {}),
     ...(spawn ? {spawn} : {}),
     ...(home ? {home} : {}),
     ...(typeof value?.title === 'string' && /^[a-z0-9-]{1,48}$/.test(value.title) ? {title: value.title} : {}),
@@ -248,7 +251,7 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
         await refuseClosed(owner, old ?? {})
         await store.save(owner, {
           kind: 'profile', memberId: owner,
-          profile: profile({...old?.profile, ...change.profile}),
+          profile: profile({...old?.profile, ...change.profile, look: mergeLook(old?.profile?.look, change.profile?.look)}),
           progress: mergeProgress(old?.progress, change.progress),
         })
         return json({})

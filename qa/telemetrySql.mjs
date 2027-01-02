@@ -293,7 +293,7 @@ ${from(hours,['zp_use'])} AND (${slot('zp_use','used')} LIKE '% request:%' OR ${
 ORDER BY timestamp LIMIT 10000`},
   login:{about:'Wix callback, profile, account panel and automatic recovery per visit',sql:hours=>`SELECT blob3 AS build, blob4 AS device,
   ${loginCount('authenticated')} AS authenticated, ${loginCount('ready')} AS profile_ready,
-  ${loginCount('panel')} AS panel_opened, ${loginCount('recovered')} AS recovered,
+  ${loginCount('panel')} AS panel_opened, ${loginCount('recovered')} AS recovered, ${loginCount('ended')} AS login_ended,
   ${count("blob8 IN ('wix_sign_in_return','wix_sign_in_start','wix_session')")} AS login_errors,
   ${count("blob8='wix_profile'")} AS profile_errors
 ${from(hours,['zp_use','zp_fault'])}

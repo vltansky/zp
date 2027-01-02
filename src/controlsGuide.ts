@@ -6,7 +6,7 @@ import {telemetry} from './telemetry.ts'
 // The same microphone and radio drawings as the buttons on the screen.
 const mic='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg>'
 const radio='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9l16-6"/><rect x="2" y="8" width="20" height="13" rx="3"/><circle cx="8" cy="14.5" r="3"/><path d="M14 13h5m-5 3h3"/></svg>'
-const updatesUrl='https://t.me/zp_game_updates'
+const updatesUrl='https://t.me/misto_ua_updates'
 const guideKey='zp-controls-guide'
 const voiceGuideKey='zp-voice-guide'
 

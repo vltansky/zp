@@ -45,6 +45,11 @@ export function nextSaveScope(member:string|null){
   rememberMember(member)
 }
 
+/** The login ended by itself. Signing out clears this note first, in every tab. */
+export function loginEnded(){
+  try{return !!saveScope&&localStorage.getItem(lastKey)===saveScope}catch{return false}
+}
+
 function scopedKey(key:string,member:string|null){
   return member?'zp-member:'+member+':'+key:key
 }

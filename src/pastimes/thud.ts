@@ -3,7 +3,7 @@ import {sound} from '../radio.ts'
 // Knocks of things thrown and kicked. Shaped noise and a sliding tone,
 // synthesized like clink.ts.
 let noise:AudioBuffer|undefined
-export type Knock='snow'|'metal'|'throw'|'kick'|'bounce'|'rim'|'net'|'wood'|'rug'|'checkpoint'
+export type Knock='snow'|'metal'|'throw'|'kick'|'bounce'|'rim'|'net'|'wood'|'rug'|'checkpoint'|'pop'|'splat'
 const kinds:Record<Knock,{band:number;q:number;time:number;level:number;tone?:[number,number,number]}>={
   snow:{band:900,q:.6,time:.13,level:.3},
   metal:{band:1400,q:1.3,time:.16,level:.22,tone:[210,120,.2]},
@@ -14,6 +14,9 @@ const kinds:Record<Knock,{band:number;q:number;time:number;level:number;tone?:[n
   net:{band:3100,q:.7,time:.28,level:.09},
   wood:{band:1900,q:2,time:.05,level:.3,tone:[760,520,.08]},
   checkpoint:{band:2600,q:2,time:.22,level:.02,tone:[880,1320,.16]},
+  // Air out of a barrel, and a ball of paint that breaks.
+  pop:{band:1250,q:.9,time:.06,level:.17,tone:[300,120,.13]},
+  splat:{band:620,q:.8,time:.1,level:.16,tone:[190,90,.06]},
   rug:{band:330,q:.7,time:.17,level:.6,tone:[92,48,.3]}
 }
 export function knock(kind:Knock,audio:AudioContext|undefined,distance=0,power=1){
