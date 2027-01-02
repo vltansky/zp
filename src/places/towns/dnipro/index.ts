@@ -1,6 +1,8 @@
 export {place as bashty} from './bashty.ts'
 export {place as cathedral} from './cathedral.ts'
 export {place as circus} from './circus.ts'
+export {place as hotelUkraina} from './hotelUkraina.ts'
 export {place as menorah} from './menorah.ts'
 export {place as parus} from './parus.ts'
 export {place as station} from './station.ts'
+export {place as tsum} from './tsum.ts'

@@ -1,1 +1,1 @@
-export {}
+export {scene as centralBridge} from './centralBridge.ts'
