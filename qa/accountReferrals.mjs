@@ -27,7 +27,9 @@ await withBrowser(async browser=>{
   for(const loss of [false,true]){
     const events=[],bodies=[]
     const {page}=await mount(browser,'',{html:chatShell,css:false,
-      init:'window.__ZP_WIX_ACCOUNT__=window.__ZP_WIX_HOSTED__=true',
+      // The steps below are statistics, which a player has to allow first.
+      init:`window.__ZP_WIX_ACCOUNT__=window.__ZP_WIX_HOSTED__=true
+        try{localStorage.setItem('zp-statistics-v1','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb')}catch{/* about:blank */}`,
       route:request=>{
         const url=new URL(request.url())
         if(url.pathname==='/t'){
