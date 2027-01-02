@@ -11,6 +11,7 @@ import {createCraft,type PeerCraft} from '../src/craft.ts'
 import {Boats} from '../src/boats.ts'
 import {AerialCity} from '../src/aerialCity.ts'
 import {helicopterModel} from '../src/helicopterModel.ts'
+import {storkModel} from '../src/storkModel.ts'
 import {boatShape,outboard} from '../src/boatModel.ts'
 import {roofTop} from '../src/roofTops.ts'
 import {patches} from '../src/woodland.ts'
@@ -180,6 +181,53 @@ test('craft of other players draw in a town without a single berth or pad',()=>{
     for(let i=0;i<3;i++)craft.frame(p,.05,i*.05,noon)
   }
   craft.dispose()
+})
+test('VIP players fly a golden stork and a crimson helicopter, seen by everyone, and others get the plain ones back',()=>{
+  const craft=createCraft(w),p=new Player(w)
+  p.x=pad.x;p.z=pad.z
+  const colors=(name:string,parent:string)=>{
+    const found:unknown[]=[]
+    craft.group.traverse(o=>{if(o instanceof Mesh&&o.parent?.name===parent&&o.parent.visible&&(o.name===name||!name&&o===o.parent.children[0]))found.push(o.geometry.attributes.color)})
+    return found[0]
+  }
+  const at={x:pad.x,y:60,z:pad.z+20,yaw:0,pitch:0,roll:0,speed:5,turn:0,index:0,power:1,places:[],landed:false}
+  const show=(vip:boolean)=>{
+    craft.peers=[{...at,kind:'stork',vip}]
+    craft.frame(p,.05,0,noon)
+    return colors('stork','player-stork')
+  }
+  const plain=show(false),gold=show(true)
+  assert.notEqual(plain,gold)
+  assert.equal(show(false),plain)
+  craft.peers=[]
+  // The player's own, and it keeps the livery until somebody else takes it.
+  const own=()=>{craft.frame(p,.05,0,noon);return colors('','helicopter')}
+  const white=own()
+  craft.vip=true
+  assert.equal(own(),white)
+  p.x=pad.x+2.4;p.y=w.height(p.x,p.z)
+  assert.ok(craft.board(craft.nearby(p),p))
+  const crimson=own()
+  assert.notEqual(crimson,white)
+  assert.equal(craft.leave(p),undefined)
+  assert.equal(own(),crimson)
+  craft.vip=false
+  assert.ok(craft.board(craft.nearby(p),p))
+  assert.equal(own(),white)
+  craft.dispose()
+  const heli=helicopterModel(),shell=heli.group.children[0] as Mesh,before=shell.geometry
+  heli.vip(true)
+  assert.equal(shell.geometry.attributes.position,before.attributes.position)
+  assert.equal(shell.material,(heli.group.children[1] as Mesh).material)
+  heli.dispose()
+  const bird=storkModel(),pale=bird.mesh.geometry.attributes.color
+  bird.gild(true)
+  const tone=bird.mesh.geometry.attributes.color
+  let gilt=0
+  for(let i=0;i<tone.count;i++)if(tone.getZ(i)<pale.getZ(i)*.5)gilt++
+  // The black flight feathers, the red bill and the legs stay as they are.
+  assert.ok(gilt>tone.count*.3&&gilt<tone.count*.9,String(gilt/tone.count))
+  bird.dispose()
 })
 test('the helicopter mesh is finite, stands on its wheels and stays light',()=>{
   const m=helicopterModel()

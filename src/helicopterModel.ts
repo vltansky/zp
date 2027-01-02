@@ -343,6 +343,22 @@ function *shapes():Generator<void,Shapes>{
 }
 export function *prepareHelicopter():Generator<void>{ready??=yield* shapes()}
 
+// The helicopter of a VIP player: crimson of the Cossack banners, a gold line
+// and a graphite belly. An invented livery. The shape, the material and the
+// draws are the same, only the colours of the skin differ.
+const vipPaint=new Map([[white,0x8a1430],[blue,0x1b1d21],[yellow,0xe2a92c]].map(([from,to])=>[new T.Color(from).getHex(),new T.Color(to)]))
+let crimson:T.BufferGeometry|undefined
+function vipLivery(solid:T.BufferGeometry){
+  if(crimson)return crimson
+  const g=new T.BufferGeometry().setIndex(solid.index),color=solid.attributes.color.clone(),tone=new T.Color()
+  for(const [name,a] of Object.entries(solid.attributes))g.setAttribute(name,a)
+  for(let i=0;i<color.count;i++){
+    const to=vipPaint.get(tone.fromBufferAttribute(color,i).getHex())
+    if(to)color.setXYZ(i,to.r,to.g,to.b)
+  }
+  return crimson=g.setAttribute('color',color)
+}
+
 export function helicopterModel(){
   const group=new T.Group(),paint=craftFinish('air'),{solid,glass,crew:seated,main,tail:tailBlades}=ready??=finish(shapes())
   group.name='helicopter'
@@ -367,6 +383,7 @@ export function helicopterModel(){
   let angle=0
   return {
     group,crew,passengers:guests,
+    vip(on:boolean){shell.geometry=on?vipLivery(solid):solid},
     // rotor is the share of full speed, 0 to 1. One turn a second near idle
     // is still readable blade by blade, above that the disc takes over.
     frame(dt:number,rotor:number,seconds:number,day:number){

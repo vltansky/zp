@@ -7,6 +7,7 @@ import {craftSound} from './craftSound.ts'
 import {hulls} from './boatRoutes.ts'
 import {sound} from './radio.ts'
 import {clamp,distance} from './planar.ts'
+import {vipOpen} from './vipCars.ts'
 
 // Player-facing side of the boat and the helicopter: prompts, the speed and
 // height readout, help for the current device and sound. Controls calls it
@@ -45,6 +46,7 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
     const offer=craft.nearby(p)
     if(!offer||!craft.board(offer,p))return false
     telemetry?.used('ride',offer.kind)
+    if(offer.kind==='heli'&&vipOpen())telemetry?.used('vip-fly','heli')
     ui.atlas.goal=undefined
     ui.release();ui.mode()
     if(offer.kind==='heli')ui.toast(tr('Гвинт розкручується. Зачекайте кілька секунд'),3200)
@@ -63,6 +65,7 @@ export function craftPlay(ui:Controls,craft:Craft,fleet:Boats){
     p.stand()
     if(!craft.takeWing(p))return
     telemetry?.used('ride','stork')
+    if(vipOpen())telemetry?.used('vip-fly','stork')
     if(ui.atlas.timed)ui.atlas.goal=undefined
     ui.release();ui.mode()
     ui.toast(ui.touch?tr('Джойстик — поворот. Кнопки праворуч — вище й піке'):tr('A D — поворот, Пробіл — вище, Q — піке'),4200)

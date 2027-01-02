@@ -134,9 +134,9 @@ await withBrowser(async browser=>{
     }
     await page.evaluate(()=>document.querySelector('[data-wix-email]').dispatchEvent(new Event('submit',{cancelable:true})))
     assert.equal(await page.evaluate(()=>sessionStorage.getItem('zp-account-way')),'email')
-    assert.match(await page.innerText('[data-vip-intro]'),/4 години VIP.*за 10 друзів.*Threads/s)
+    assert.match(await page.innerText('[data-vip-intro]'),/30 хвилин VIP.*за першого друга.*Threads/s)
     await page.click('[data-vip-intro] summary')
-    assert.match(await page.innerText('[data-vip-intro] dl'),/25 друзів.*[+]3 год VIP.*250 друзів.*VIP назавжди/s)
+    assert.match(await page.innerText('[data-vip-intro] dl'),/1 друг\s.*[+]30 хв VIP.*25 друзів.*[+]3 год VIP.*250 друзів.*VIP назавжди/s)
     await page.click('[data-vip-intro] summary')
     assert.equal(await page.isVisible('[data-sync-info]'),false)
     if(out)await page.screenshot({path:join(out,'vip-guest.png')})

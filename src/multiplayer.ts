@@ -167,7 +167,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     const x=serial(a),y=serial(b)
     return Number.isNaN(x)||Number.isNaN(y)?a<b:x<y
   }
-  const rides=ui.rides=ridePlay(ui,bodies,()=>self,before,actors.pace)
+  const rides=ui.rides=ridePlay(ui,bodies,()=>self,before,actors.pace,name=>roles.has(name))
   // Nobody below shares the traffic of somebody up in the air.
   const aloft=(name:string)=>{
     const b=bodies.get(name)
@@ -552,7 +552,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     const b=bodies.get(name)
     if(b?.hull&&b.hull.kind!=='stork'&&(b.hull.kind==='boat'||b.hull.landed)){
       const {x,y,z,yaw,hull:{kind,index}}=b
-      left.push({kind,index,x,y,z,yaw})
+      left.push({kind,index,x,y,z,yaw,vip:roles.has(name)})
     }
   }
   const left:Parameters<NonNullable<Controls['player']['craft']>['park']>[0][]=[]

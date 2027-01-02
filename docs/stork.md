@@ -41,6 +41,10 @@
 
 Пропорции и порядок рядов сверены на глаз с фотографиями Wikimedia Commons, сами снимки в игру не вошли: [сверху](https://commons.wikimedia.org/wiki/File:Bocian_biały_w_Wielkich_Drogach_pod_Krakowem,_20230625_1056_6215.jpg), [снизу](https://commons.wikimedia.org/wiki/File:2018-03-09_Stork_(Ciconia_ciconia)_in_Albufeira.JPG), [сбоку на взмахе](https://commons.wikimedia.org/wiki/File:Weißstorch-52-Plittersdorf-im_Flug-2016-gje.jpg), [голова](https://commons.wikimedia.org/wiki/File:Ciconiidae_Ciconia_ciconia_1.jpg).
 
+## Золотой аист VIP
+
+У игрока с ролью VIP или администратора белое перо золотое, чёрные маховые, клюв и лапы прежние. Это игровая награда, таких птиц не бывает. Вторая геометрия делит с обычной всё, кроме цвета и шероховатости пера, материал тот же. Другим игрокам цвет известен по роли, которую сервер города уже проверил, поэтому формат сети не менялся.
+
 ## Что известно и что нет
 
 - Белый аист залетает в Запорожье: в августе 2024 года птицу [видели у областной библиотеки](https://news.telegraf.com.ua/ukr/obshhestvo/2024-08-29/5869305-u-tsentri-zaporizhzhya-pomitili-nezvichaynogo-ptakha-mistsevi-vbachayut-garniy-znak-video). Данных о гнёздах в городе в 2015–2016 годах не нашли, поэтому гнёзд в игре нет.

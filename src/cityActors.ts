@@ -441,7 +441,7 @@ export function cityActors(scene:T.Scene,cam:T.PerspectiveCamera,cars:T.Object3D
         if(close&&!h)near++
         vessels.push({kind,index,landed,pitch:a.pitch=mix(a.pitch,pitch,blend),roll:a.roll=mix(a.roll,roll,blend),
           power:a.power=mix(a.power,power,blend*.3),x:a.position.x,y:a.position.y,z:a.position.z,yaw:a.yaw,
-          speed:m.vx*sin-m.vz*cos,turn:m.spin,places:inside,...h&&{held:true}})
+          speed:m.vx*sin-m.vz*cos,turn:m.spin,places:inside,vip:badges.has(name),...h&&{held:true}})
         label(name,a.position,tall(p),said(name,a),0,reach(p))
         continue
       }

@@ -14,7 +14,7 @@ const where:Record<RideKind,string>={car:tr('авто'),boat:tr('човен'),he
 const el=(id:string)=>document.getElementById(id)!
 
 export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>string,
-  before:(a:string,b:string)=>boolean,pace:(name:string)=>number){
+  before:(a:string,b:string)=>boolean,pace:(name:string)=>number,vip:(name:string)=>boolean=()=>false){
   const p=ui.player
   let seat:Seat|undefined,from:Rider|undefined,speed=0,own={model:p.model,borrowed:p.borrowed},carrier=-1
   let company=new Map<string,number>(),count=0
@@ -78,7 +78,7 @@ export function ridePlay(ui:Controls,bodies:ReadonlyMap<string,Rider>,self:()=>s
     if(lift.kind==='car'){own={model:p.model,borrowed:p.borrowed?.selected?p.borrowed:undefined};boardAs(p,carrier=pose.model);p.x=pose.x;p.y=pose.y;p.z=pose.z;p.yaw=pose.yaw}
     else{
       const {kind}=lift,{index}=pose.hull!,{x,y,z,yaw}=pose
-      const to:PeerCraft={...pose.hull!,kind,x,y,z,yaw,speed:0,turn:0,places:[]}
+      const to:PeerCraft={...pose.hull!,kind,x,y,z,yaw,speed:0,turn:0,places:[],vip:vip(lift.name)}
       if(!p.craft?.join({kind,index},to,p))return false
     }
     if(lift.kind==='car')p.coat=pose.coat??0

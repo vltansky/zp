@@ -14,21 +14,21 @@ export type Referrals=Counts&{code:string;opened?:number;remaining?:number;title
 const time=(seconds:number)=>seconds<3600?Math.round(seconds/60)+' '+tr('хв'):(seconds/3600).toFixed(1)+' '+tr('год')
 
 const badge=(title:Title)=>title==='legend'?tr('Легенда міста'):title==='diamond'?tr('Діамантовий VIP'):tr('VIP назавжди')
-const prize=(step:typeof rewards[number])=>'hours' in step?'+'+step.hours+' '+tr('год')+' VIP':badge(step.title)
+const prize=(step:typeof rewards[number])=>'hours' in step?'+'+(step.hours<1?step.hours*60+' '+tr('хв'):step.hours+' '+tr('год'))+' VIP':badge(step.title)
 
-const benefits=()=>tr('VIP відкриває BMW M5 та Audi RS6 і додає значок біля ніка.')
+const benefits=()=>tr('VIP відкриває BMW M5 та Audi RS6, робить лелеку золотим, а гелікоптер малиновим і додає значок біля ніка.')
 const rules=()=>tr('Новий друг за вашим посиланням зараховується один раз. Гостю потрібно 15 хвилин руху в грі, після реєстрації — 10 хвилин активної гри.')
 const promote=()=>tr('Додайте посилання до допису в Threads, Instagram, TikTok чи Telegram.')
 const milestones=()=>`
   <details class="vipRewards"><summary>${tr('Усі нагороди')}</summary>
-    <dl>${rewards.map(step=>'<div><dt>'+step.goal+' '+tr('друзів')+'</dt><dd>'+prize(step)+'</dd></div>').join('')}</dl>
+    <dl>${rewards.map(step=>'<div><dt>'+step.goal+' '+(step.goal===1?tr('друг'):tr('друзів'))+'</dt><dd>'+prize(step)+'</dd></div>').join('')}</dl>
   </details>`
 
 export const vipIntro=()=>`
     <div data-vip-intro hidden>
       <div class="vipProgress">
-        <strong>${tr('4 години VIP')}</strong>
-        <b>${tr('за 10 друзів')}</b>
+        <strong>${tr('30 хвилин VIP')}</strong>
+        <b>${tr('за першого друга')}</b>
         <p>${benefits()}</p>
         ${milestones()}
       </div>

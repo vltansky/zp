@@ -170,7 +170,7 @@ export function openLobby(tips:()=>void):Lobby{
   function account(parent:Element){
     if(!accountsEnabled)return
     if(hostedAccounts){
-      const vip=button(parent,'vip','♛ VIP',()=>openPlayerAccount('vip'))
+      const vip=button(parent,'vip','♛ VIP',()=>{telemetry?.used('vip-open','lobby');openPlayerAccount('vip')})
       const balance=element(vip,'span')
       const refresh=()=>{
         const minutes=Math.ceil(pass.remaining/60)
@@ -581,7 +581,10 @@ export function openLobby(tips:()=>void):Lobby{
     let group=0,thumbs:HTMLButtonElement[]=[]
     function take(kind:number|Ride,into=group){
       preview=0
-      if(typeof kind==='number'){ride=undefined;car=kind;colour=colourOf(kind)}
+      if(typeof kind==='number'){
+        ride=undefined;car=kind;colour=colourOf(kind)
+        if(locked(kind))telemetry?.used('vip-look','car-'+kind)
+      }
       else ride=kind
       if(into!==group){group=into;fill()}
       draw()
@@ -600,6 +603,7 @@ export function openLobby(tips:()=>void):Lobby{
     // It stays in reach of the keyboard, so the reason on it can be read.
     const go=button(root,'go',tr('Поїхали'),()=>{
       if(shut()){
+        telemetry?.used('vip-open','car-'+car)
         if(hostedAccounts)openPlayerAccount('vip')
         return
       }
