@@ -6,6 +6,7 @@ import {dracoModel,numbered} from './dracoModels.mjs'
 import {previewScript} from './aerialPreview.mjs'
 import {createHash} from 'node:crypto'
 import {openingCity,sharedDistricts} from './openingCity.mjs'
+import {joinStreet} from './townMap.mjs'
 import {gzipSync} from 'node:zlib'
 import sharp from 'sharp'
 import {basename} from 'node:path'
@@ -50,7 +51,7 @@ async function citySurveyCacheKey() {
     platform: 'node', format: 'esm', packages: 'external', logLevel: 'silent',
   })
   const hash = createHash('sha256').update(process.version + ' v2')
-  for (const file of [...new Set([...Object.keys(metafile.inputs), ...globSync('data/**/*.{json,bin}', { cwd: root }), 'pnpm-lock.yaml'])].sort()) {
+  for (const file of [...new Set([...Object.keys(metafile.inputs), ...globSync('data/**/*.{json,bin}', { cwd: root }), 'townMap.mjs', 'pnpm-lock.yaml'])].sort()) {
     hash.update('\0' + file + '\0').update(readFileSync(join(root, file)))
   }
   return hash.digest('hex').slice(0, 32)
@@ -198,7 +199,8 @@ const gameCode={
 // Other towns are whole maps of their own. The page loads one in place of the city.
 const townSources = () => globSync('data/towns/*.json', { cwd: root }).sort()
   .map(file => [basename(file, '.json'), file]).filter(([id]) => id !== 'towns')
-const townBytes = file => gzipSync(readFileSync(join(root, file)), { level: 9 })
+const readJson = file => JSON.parse(readFileSync(join(root, file), 'utf8'))
+const townBytes = file => gzipSync(JSON.stringify(joinStreet(readJson(file), readJson(`data/towns/street/${basename(file)}`))), { level: 9 })
 let maps
 export default {
   base: '/zp/',

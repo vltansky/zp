@@ -9,11 +9,13 @@ import type {City} from '../src/types.ts'
 import {decodeCrowns} from '../src/treeSurvey.ts'
 import {fullest,plantTown} from '../src/townPlanting.ts'
 import {scenes,solidBox,solidRound} from '../src/places/towns/scene.ts'
+import {joinStreet} from '../townMap.mjs'
 import spec from '../data/towns/towns.json' with {type:'json'}
 
 const ids=Object.keys(spec) as (keyof typeof spec)[]
 const read=(path:string):City=>JSON.parse(readFileSync(new URL(path,import.meta.url),'utf8'))
-const maps=new Map(ids.map(id=>[id,read(`../data/towns/${id}.json`)]))
+const load=(path:string)=>JSON.parse(readFileSync(new URL(path,import.meta.url),'utf8'))
+const maps=new Map(ids.map(id=>[id,joinStreet(load(`../data/towns/${id}.json`),load(`../data/towns/street/${id}.json`)) as City]))
 
 test('every town has its own slot east of Запоріжжя',()=>{
   const home=read('../data/city.json')
