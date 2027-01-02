@@ -37,12 +37,19 @@ test('market halls keep trade doors, footprint access and finite walls at all di
         for(const r of [.4,.6,.8,1,1.2])assert.ok(!world.wall(d.x+d.nx*r,d.z+d.nz*r,.32),[id,d.x,d.z,r].join(' '))
       }
       let high=-Infinity
+      const profiles=new Set<number>()
       group.traverse(o=>{
         if(!('geometry' in o))return
+        const sheet=o.geometry.getAttribute('sheetProfile')
+        if(sheet)for(let i=0;i<sheet.count;i++)profiles.add(Math.sign(sheet.getZ(i)))
         const pos=o.geometry.getAttribute('position')
         for(let i=0;i<pos.count;i++)high=Math.max(high,pos.getY(i))
         o.geometry.dispose()
       })
+      if(!lod&&id===353742189){
+        assert.ok(profiles.has(-1),'horizontal shutter slats')
+        assert.ok(profiles.has(1),'vertical metal cladding')
+      }
       assert.ok(Number.isFinite(high),String(id))
     }
   }
