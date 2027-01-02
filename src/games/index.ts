@@ -51,7 +51,7 @@ export function createDesk(stage:Stage,create?:()=>void){
   stage.root.append(dlg)
   let run:{mission:Job;game:Game;play:Run;hud:ReturnType<typeof gameHud>}|undefined
   let finished=false,priorSport=stage.player.sport,priorNatural=stage.player.natural
-  let back=()=>dlg.close(),starting=false,x=0,z=0,payoutToast:string|undefined
+  let back=()=>dlg.close(),starting=false,x=0,z=0,paid=0
 
   const page=(o:{eyebrow:string;title:string;lead?:string;body:string;foot:[string,()=>void][];back:()=>void;focus?:string})=>{
     dlg.innerHTML='<header><div><p class="eyebrow">'+esc(o.eyebrow)+'</p><h2 id="gameDeskTitle">'+esc(o.title)+'</h2>'+(o.lead?'<p>'+esc(o.lead)+'</p>':'')+
@@ -189,7 +189,7 @@ export function createDesk(stage:Stage,create?:()=>void){
   function start(m:Job,game:Game){
     if(starting)return
     starting=true
-    payoutToast=undefined
+    paid=0
     if(run)report(run.mission.id,'restart')
     stop()
     try{
@@ -226,6 +226,7 @@ export function createDesk(stage:Stage,create?:()=>void){
     page({eyebrow:m.kind==='taxi'?tr('Зміна на паузі'):m.kind==='race'?cup.title:campaign.title,title:m.title,back:()=>dlg.close(),body:rules(game.goals(m.level))+'<p class="help">'+esc(game.help(stage.touch,m.level))+'</p>',
       foot:[[tr('Продовжити'),()=>dlg.close()],[tr('Почати знову'),()=>start(m,game)],[tr('Завершити'),()=>{report(m.id,'quit');stop();menuFor(m)()}]]})
   }
+  const payoutToast=()=>stage.toast('+₴'+paid+' · '+tr('У гаманці')+' '+money(left()))
   function finish(m:Job,game:Game,result:Result){
     if(m.kind==='taxi'){
       report(m.id,'done')
@@ -239,8 +240,8 @@ export function createDesk(stage:Stage,create?:()=>void){
     if(!book.saved)rememberEarned(book===racing?'zp-racing':storageKey,book.money)
     const balance=left()
     if(gain.added>0){
-      payoutToast='+₴'+gain.added+' · '+tr('У гаманці')+' '+money(balance)
-      stage.toast?.(payoutToast)
+      paid=gain.added
+      payoutToast()
     }
     if(result.seconds)result.rows.push([!best||result.seconds<best?tr('Новий рекорд'):tr('Рекорд'),time(book.best(m.id)!.seconds!)])
     report(m.id,n?'done':'failed',n)
@@ -277,7 +278,8 @@ export function createDesk(stage:Stage,create?:()=>void){
     if(finished)stop()
     if(!run)stage.restoreWeather()
     stage.hold(false)
-    if(!run&&payoutToast){const text=payoutToast;payoutToast=undefined;stage.toast?.(text)}
+    // The balance is read again: the player may have been to the shop meanwhile.
+    if(!run&&paid){payoutToast();paid=0}
   }
   return {
     get running(){return !!run},

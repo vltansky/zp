@@ -1,10 +1,11 @@
 import {parse,storageKey} from '../games/progress.ts'
-import {readSave,writeSave} from '../playerSave.ts'
+import {readSave,saveScope,writeSave} from '../playerSave.ts'
 
 // Money earned in the tasks is counted from their stars and never stored, so
 // the purse keeps only what was spent: earned minus spent is what is left.
-export interface Purse{spent:number;things:string[];paint?:string;wheels?:string}
-const place='zp-purse'
+// `guest` is how much of the device's guest spending a member's purse already holds.
+export interface Purse{spent:number;things:string[];paint?:string;wheels?:string;guest?:number}
+const place='zp-purse',campaigns=['zp-racing',storageKey]
 let kept:Purse|undefined
 const fallback=new Map<string,number>()
 export function readPurse(text:string|null|undefined):Purse{
@@ -20,11 +21,34 @@ export function readPurse(text:string|null|undefined):Purse{
   const things=had.filter(t=>!t.startsWith('paint-')),refund=had.reduce((s,t)=>s+(t==='paint-black'?280:t.startsWith('paint-')?220:0),0)
   return {spent:typeof data.spent==='number'&&data.spent>0&&Number.isFinite(data.spent)?Math.max(0,Math.floor(data.spent)-refund):0,
     things,
-    paint:word(data.paint),wheels:word(data.wheels)}
+    paint:word(data.paint),wheels:word(data.wheels),
+    ...typeof data.guest==='number'&&data.guest>0&&Number.isFinite(data.guest)?{guest:Math.floor(data.guest)}:{}}
+}
+// Purchases used to be kept for the whole device, so a member's may still lie in
+// the guest purse. The things come along at once. Their price follows only when
+// the guest's earnings are in the member's save: otherwise it would eat new rewards.
+function memberPurse(){
+  const text=readSave(place),own=readPurse(text)
+  if(!saveScope)return own
+  const guest=readPurse(readSave(place,null)),things=[...new Set([...own.things,...guest.things])]
+  const imported=campaigns.every(key=>{
+    const mine=parse(readSave(key)).best
+    return Object.entries(parse(readSave(key,null)).best).every(([id,b])=>(mine[id]?.pay??0)>=b.pay)
+  })
+  const due=imported?Math.max(0,guest.spent-(own.guest??0)):0
+  if(!due&&things.length===own.things.length)return own
+  const next:Purse={...own,things,wheels:text===null?guest.wheels:own.wheels}
+  if(due){
+    // A task done both as a guest and as a member pays once, so never leave a debt.
+    next.spent=Math.max(own.spent,Math.min(earned(),own.spent+due))
+    next.guest=guest.spent
+  }
+  try{writeSave(place,JSON.stringify(next))}catch{/* Full storage: carried over again next time. */}
+  return next
 }
 const purse=()=>{
   if(kept)return kept
-  try{kept=readPurse(readSave(place))}catch{kept=readPurse(null)}// Blocked storage: lives until the page closes.
+  try{kept=memberPurse()}catch{kept=readPurse(null)}// Blocked storage: lives until the page closes.
   return kept
 }
 let version=1
@@ -40,7 +64,7 @@ function earnedKey(key:string){
   try{stored=Object.values(parse(readSave(key)).best).reduce((n,b)=>n+b.pay,0)}catch{/* Blocked storage: fall back to session earnings. */}
   return Math.max(stored,fallback.get(key)??0)
 }
-function earned(){return earnedKey('zp-racing')+earnedKey(storageKey)}
+const earned=()=>campaigns.reduce((s,key)=>s+earnedKey(key),0)
 export const left=()=>Math.max(0,earned()-purse().spent)
 export const owns=(id:string)=>purse().things.includes(id)
 export const worn=(what:'wheels')=>purse()[what]
