@@ -1,11 +1,16 @@
 import * as T from 'three'
 import type {World} from '../../../../geography.ts'
+import {solidBox} from '../../scene.ts'
 
 const surface=new T.MeshStandardMaterial({vertexColors:true,roughness:.94,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
 
 /** Local axes on the ground: x along (u,v), d to its outward side, as in Face. */
 export interface Plot {x:number;z:number;u:number;v:number}
 export const spot=({x,z,u,v}:Plot,a:number,d:number)=>[x+a*u-d*v,z+a*v+d*u] as const
+
+/** What stands on the plan between x0 and x1, d0 and d1, as a solid box. */
+export const planBox=(id:string,plot:Plot,x0:number,x1:number,d0:number,d1:number)=>
+  solidBox(id,[...spot(plot,(x0+x1)/2,(d0+d1)/2)],x1-x0,d1-d0,plot.u,plot.v)
 
 /** Flags laid over open ground that the map leaves unpaved. The tint of a cell
  * is asked at its centre, and undefined leaves the lawn. */

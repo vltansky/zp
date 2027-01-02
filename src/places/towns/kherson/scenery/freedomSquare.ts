@@ -3,7 +3,7 @@ import {stateFlag,hoistFlag} from '../../../../flagCloth.ts'
 import type {World} from '../../../../geography.ts'
 import type {Site} from '../../../../landmarks.ts'
 import type {Scene} from '../../scene.ts'
-import {paving,spot,type Plot} from '../parts/paving.ts'
+import {paving,planBox,spot,type Plot} from '../parts/paving.ts'
 
 // The flag and the pedestal under it, as photographed in 2014-2016.
 // The plot starts at the north corner of the administration front and looks at the square.
@@ -44,7 +44,7 @@ function lamps(w:World,s:Site){
   }
 }
 
-export const scene:Scene={name:'kherson-freedom-square',points:[[...spot(plot,-19,19)],[...spot(plot,99,19)],[...spot(plot,99,119)],[...spot(plot,-19,119)]],margin:8,draw(w,s,out){
+export const scene:Scene={name:'kherson-freedom-square',points:[[...spot(plot,-19,19)],[...spot(plot,99,19)],[...spot(plot,99,119)],[...spot(plot,-19,119)]],margin:8,solids:[planBox('scene/flag-pedestal',plot,42.8-7,42.8+7,70-7,70+7)],draw(w,s,out){
   const [x,z]=at,y=w.ground(x,z)
   paving(w,out,plot,field,2,tint)
   kerbs(w,s)

@@ -7,6 +7,7 @@ import {geoIn,trainTo} from '../src/towns.ts'
 import type {City} from '../src/types.ts'
 import {decodeCrowns} from '../src/treeSurvey.ts'
 import {fullest,plantTown} from '../src/townPlanting.ts'
+import {scenes,solidBox,solidRound} from '../src/places/towns/scene.ts'
 import spec from '../data/towns/towns.json' with {type:'json'}
 
 const ids=Object.keys(spec) as (keyof typeof spec)[]
@@ -82,4 +83,26 @@ test('streets, buildings and institutions carry no Russian-only names',()=>{
   const russian=/[ыэёъ]/i
   for(const [id,city] of maps)for(const list of [city.roads,city.buildings,city.campuses??[]])
     assert.deepEqual([...new Set(list.map(o=>o.name??'').filter(n=>russian.test(n)))],[],id)
+})
+
+test('the solid parts of a scene stop people, and the ground beside them stays open',()=>{
+  const map=maps.get('kherson')!,[x,z]=map.places[0].p
+  const open=World.precompute(map).world
+  const at=[[0,0],[12,0],[0,12],[-12,0],[0,-12],[20,20]].map(([a,b])=>[x+a,z+b] as [number,number]).find(([a,b])=>!open.wall(a,b,6))
+  assert.ok(at)
+  const c=Math.SQRT1_2
+  try{
+    scenes.push({name:'test',points:[at],margin:4,solids:[solidBox('scene/test',at,8,2,c,c)],draw(){}})
+    const world=World.precompute(map).world
+    assert.ok(world.wall(...at,.3))
+    assert.ok(world.wall(at[0]+3.5*c,at[1]+3.5*c,.3),'the long side follows the given direction')
+    assert.ok(!world.wall(at[0]+3.5*c,at[1]-3.5*c,.3),'the short side stays short')
+    scenes[0].solids=solidRound('scene/test',at,4)
+    const round=World.precompute(map).world
+    for(let k=0;k<24;k++){
+      const a=k*Math.PI/12,u=Math.cos(a),v=Math.sin(a)
+      assert.ok(round.wall(at[0]+3.5*u,at[1]+3.5*v,.1))
+      assert.ok(!round.wall(at[0]+4.6*u,at[1]+4.6*v,.1))
+    }
+  }finally{scenes.length=0}
 })

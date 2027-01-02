@@ -3,7 +3,7 @@ import {fountainSpray,poolSurface} from '../../../../fountainSpray.ts'
 import type {World} from '../../../../geography.ts'
 import type {Site} from '../../../../landmarks.ts'
 import {upright,type Jet} from '../../../../sprayPlan.ts'
-import type {Scene} from '../../scene.ts'
+import {solidRound,type Scene} from '../../scene.ts'
 import {fortress,fountain,gateWidth} from '../parts/fortress.ts'
 import {paving,spot} from '../parts/paving.ts'
 
@@ -38,7 +38,7 @@ function bench(w:World,s:Site,x:number,d:number,turn:number){
 }
 
 const corner=(x:number,d:number):[number,number]=>[...spot(fortress,x,d)]
-export const scene:Scene={name:'kherson-fortress-fountain',points:[corner(-9,1),corner(73,1),corner(73,88),corner(-9,88)],margin:6,fountains:[fountain.mapped],draw(w,s,out){
+export const scene:Scene={name:'kherson-fortress-fountain',points:[corner(-9,1),corner(73,1),corner(73,88),corner(-9,88)],margin:6,fountains:[fountain.mapped],solids:solidRound('scene/fortress-fountain',[...centre],r+.05),draw(w,s,out){
   paving(w,out,fortress,[-9,73,1,88],1,tint)
   s.coating=paint
   const [x,z]=centre,y=w.ground(x,z)

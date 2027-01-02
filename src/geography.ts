@@ -177,6 +177,7 @@ import type {Interior} from './places/place.ts'
 import {entrances} from './entrances.ts'
 import {planCampuses,publishCampus,institutions,bespoke,type CampusPlan,type Institution} from './institutionPlan.ts'
 import {profiles} from './profiles.ts'
+import {scenes} from './places/towns/scene.ts'
 import type {Area,Building,City,Elevation,Item,Point,Road} from './types.ts'
 import {size,key} from './grid.ts'
 export {size,key}
@@ -561,6 +562,8 @@ export class World {
     }
     yield
     for(const forecourt of forecourts)indexDetail(forecourt.detail)
+    // Collision only: the scene draws itself, so these never become kiosks.
+    for(const scene of scenes)for(const d of scene.solids??[])visit(d.p,c=>c.solids.push(d),Math.hypot(d.size!.width,d.size!.depth)/2+4)
     for(const item of city.details??[])for(const d of spans(item))indexDetail(d)
     for(const item of this.campus.fences)for(const d of spans(item))indexDetail(d)
     for(let ai=0;ai<city.areas.length;ai++){

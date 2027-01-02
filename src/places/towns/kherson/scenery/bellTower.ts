@@ -2,11 +2,11 @@ import type {Group} from 'three'
 import {domeCross,prism} from '../../../../turnedForms.ts'
 import {Face,batches} from '../../../../masonry.ts'
 import type {World} from '../../../../geography.ts'
-import type {Scene} from '../../scene.ts'
+import {solidBox,type Scene} from '../../scene.ts'
 import {band,block,gable,grown,pediment,sides,type Rect} from '../parts/masses.ts'
 import {arched,door,sash} from '../parts/openings.ts'
 import {fortress} from '../parts/fortress.ts'
-import {spot} from '../parts/paving.ts'
+import {planBox,spot} from '../parts/paving.ts'
 
 // Photographs of 2013-2018: cream plaster, sea-green tin, a gilded spire. The tower is missing
 // from the town map, so its place is set from the sight lines of two photographs.
@@ -78,7 +78,12 @@ function precinct(w:World,out:Group){
   for(const layer of Object.values(layers))layer.add(out,true)
 }
 
-export const scene:Scene={name:'kherson-bell-tower',points:[a,b,[29116.1,-23275.1],[29111.4,-23283.2],[...spot(fortress,-15,line)],[...spot(fortress,95,line)]],margin:4,draw(w,_s,out){
+export const scene:Scene={name:'kherson-bell-tower',points:[a,b,[29116.1,-23275.1],[29111.4,-23283.2],[...spot(fortress,-15,line)],[...spot(fortress,95,line)]],margin:4,solids:[
+  solidBox('scene/bell-tower',[29109.3,-23276.6],9.45,10.2,b[0]-a[0],b[1]-a[1]),
+  // The gate between the last two runs is shut.
+  planBox('scene/precinct/north',fortress,-15,-1,line-.25,line+.25),
+  planBox('scene/precinct/south',fortress,12,95,line-.25,line+.25),
+],draw(w,_s,out){
   tower(w,out)
   precinct(w,out)
 }}

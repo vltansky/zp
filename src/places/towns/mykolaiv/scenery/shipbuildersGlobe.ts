@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Site} from '../../../../landmarks.ts'
-import type {Scene} from '../../scene.ts'
+import {solidRound,type Scene} from '../../scene.ts'
 import type {Point} from '../../../../types.ts'
 
 const centre:Point=[25762,-13105]
@@ -76,7 +76,7 @@ function figure(s:Site,k:number){
   }
 }
 
-const scene:Scene={name:'mykolaivShipbuildersGlobe',points:[centre],margin:22,draw(w,s){
+const scene:Scene={name:'mykolaivShipbuildersGlobe',points:[centre],margin:22,solids:solidRound('scene/shipbuilders-globe',centre,8.8),draw(w,s){
   const [x,z]=centre
   const around=Array.from({length:16},(_,k)=>w.ground(x+9.2*Math.cos(k*Math.PI/8),z+9.2*Math.sin(k*Math.PI/8)))
   const y=Math.max(w.ground(x,z),...around),sink=y-Math.min(...around)+.3

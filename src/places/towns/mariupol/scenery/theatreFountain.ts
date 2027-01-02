@@ -2,7 +2,7 @@ import * as T from 'three'
 import {fountainSpray,poolSurface} from '../../../../fountainSpray.ts'
 import {upright,type Jet} from '../../../../sprayPlan.ts'
 import type {Point} from '../../../../types.ts'
-import type {Scene} from '../../scene.ts'
+import {solidRound,type Scene} from '../../scene.ts'
 
 // The flat round fountain east of the theatre. Its size and place are mapped; the
 // kerb and the jet plan are plain because no dated close photograph was found.
@@ -14,6 +14,7 @@ const scene:Scene={
   name:'mariupolTheatreFountain',
   points:[[x,z]],
   margin:18,
+  solids:solidRound('scene/theatre-fountain',[x,z],radius+.25),
   draw(w,s,out){
     const rim=around(48,radius),ground=[w.ground(x,z),...rim.map(([u,v])=>w.ground(x+u,z+v))]
     const high=Math.max(...ground),low=Math.min(...ground),level=high+.12

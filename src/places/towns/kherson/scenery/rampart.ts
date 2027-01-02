@@ -2,7 +2,7 @@ import * as T from 'three'
 import type {World} from '../../../../geography.ts'
 import type {Scene} from '../../scene.ts'
 import {fortress,gateDepth,gateWidth} from '../parts/fortress.ts'
-import {spot} from '../parts/paving.ts'
+import {planBox,spot} from '../parts/paving.ts'
 
 // The earth rampart either side of the gate, 2013-2018: dry grass on a low bank.
 // Its outline is not mapped: the length follows the photographs and the paths that go round it.
@@ -38,7 +38,13 @@ function bank(w:World,out:T.Group,gate:number,end:number){
 }
 
 const ends=[-25,66] as const
-export const scene:Scene={name:'kherson-rampart',points:ends.flatMap(x=>[front,back].map(d=>[...spot(fortress,x,d)] as [number,number])),margin:4,draw(w,_s,out){
+export const scene:Scene={name:'kherson-rampart',points:ends.flatMap(x=>[front,back].map(d=>[...spot(fortress,x,d)] as [number,number])),margin:4,solids:[
+  // The toe of the slope stays open, so nobody stops in front of bare ground.
+  planBox('scene/rampart/north',fortress,-20,0,-gateDepth+1,-.5),
+  planBox('scene/rampart/north-rear',fortress,-20,-7,back+2,-gateDepth+1),
+  planBox('scene/rampart/south',fortress,gateWidth,61,-gateDepth+1,-.5),
+  planBox('scene/rampart/south-rear',fortress,gateWidth+7,61,back+2,-gateDepth+1),
+],draw(w,_s,out){
   bank(w,out,.05,ends[0])
   bank(w,out,gateWidth-.05,ends[1])
 }}

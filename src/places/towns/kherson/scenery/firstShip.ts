@@ -1,7 +1,7 @@
 import {rake} from '../../../../classicalParts.ts'
 import {turned} from '../../../../turnedForms.ts'
 import {Face,batches,type Vertex} from '../../../../masonry.ts'
-import type {Scene} from '../../scene.ts'
+import {solidBox,type Scene} from '../../scene.ts'
 import {block} from '../parts/masses.ts'
 
 // Photographs of 2011-2016, one by night: a white slab on a carved block and a bronze
@@ -65,7 +65,7 @@ function ship(f:Face,y:number){
 }
 
 const spot=(x:number,d:number):[number,number]=>[at[0]+x*u-d*v,at[1]+x*v+d*u]
-export const scene:Scene={name:'kherson-first-ship',points:[spot(-13,-9),spot(13,-9),spot(13,11),spot(-13,11)],margin:4,draw(w,_s,out){
+export const scene:Scene={name:'kherson-first-ship',points:[spot(-13,-9),spot(13,-9),spot(13,11),spot(-13,11)],margin:4,solids:[solidBox('scene/first-ship',spot(-2.1,0),19,12.4,u,v)],draw(w,_s,out){
   const layers=batches(),f=new Face(at,[at[0]+u,at[1]+v],layers)
   const y=Math.max(...[[-11,-7],[11,-7],[11,7],[-11,7]].map(([x,d])=>w.ground(...spot(x,d))))
   for(let k=0;k<4;k++)block(f,[-11.6+k*.35,7.4-k*.35,-6.2+k*.35,6.2-k*.35],y-1.6,y+.15+k*.15,k<3?step:flags)
