@@ -1,1 +1,7 @@
-export {}
+export {place as cityHall} from './cityHall.ts'
+export {place as dramaTheatre} from './dramaTheatre.ts'
+export {place as emptyPedestal} from './emptyPedestal.ts'
+export {place as kasperivskaCathedral} from './kasperivskaCathedral.ts'
+export {place as regionalAdministration} from './regionalAdministration.ts'
+export {place as shipbuildingMuseum} from './shipbuildingMuseum.ts'
+export {place as station} from './station.ts'
