@@ -1,7 +1,7 @@
 // Capture once at full fidelity and send only a compact sheet back for review.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
-import {existsSync,realpathSync,mkdtempSync,readFileSync,renameSync,writeFileSync} from 'node:fs'
+import {copyFileSync,existsSync,realpathSync,mkdtempSync,readFileSync,renameSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import sharp from 'sharp'
 import {probeCell} from './cityRoundProbe.mjs'
@@ -181,7 +181,31 @@ export async function capture(options){
   }
 }
 
-async function runCapture({dir,phase,way,ways,poses,refs,viewIds}){
+const captureVersion=()=>['placeCapture','harness','cityRoundProbe'].map(name=>fileHash(join(import.meta.dirname,name+'.mjs')))
+
+export function reuseBaseline(prior,folder,build,views){
+  validateViews(views)
+  const before=join(prior,'before'),base=read(join(before,'results.json'))
+  assert(base.key===build.key&&base.sha256===build.sha256&&fileHash(join(before,'Zaporizhzhia.html'))===build.sha256,
+    'Baseline build changed. Omit --reuse.')
+  assert.deepEqual(base.captureVersion,captureVersion(),'Capture code changed. Omit --reuse.')
+  const reused=new Map()
+  for(const view of views){
+    const i=base.views.findIndex(c=>c.id===view.id)
+    if(i<0||JSON.stringify(base.views[i])!==JSON.stringify(view))continue
+    const row=base.rows[i],name=view.id+'.png',dest=join(folder,name)
+    assert.equal(row.id,view.id)
+    checkFrame(view,row)
+    copyFileSync(join(before,name),dest)
+    assert.equal(fileHash(dest),row.sha256,'Baseline image changed. Omit --reuse.')
+    reused.set(view.id,row)
+  }
+  assert(reused.size<views.length,'All views unchanged. Continue the original task.')
+  return {reused,pending:views.filter(v=>!reused.has(v.id))}
+}
+
+async function runCapture({dir,phase,way,ways,poses,refs,viewIds,reuse}){
+  assert(!reuse||phase==='start'&&ways,'Only street baselines accept --reuse')
   assert.ok(['start','preview','verify'].includes(phase))
   const all=read(poses),before=join(dir,'before'),preview=join(dir,'preview.html')
   validateViews(all)
@@ -207,7 +231,7 @@ async function runCapture({dir,phase,way,ways,poses,refs,viewIds}){
   const folder=mkdtempSync(join(dir,phase+'-'))
   const file=warm?preview:join(folder,'Zaporizhzhia.html')
   const build=await freezeBuild(file)
-  const cache=warm?previewCache(dir,folder,base,build,views):null
+  const cache=warm?previewCache(dir,folder,base,build,views):reuse?reuseBaseline(reuse,folder,build,views):null
   const pending=cache?.pending??views
   const reusedViews=cache?[...cache.reused.keys()]:[]
   write(join(folder,'poses.json'),pending)
@@ -240,9 +264,9 @@ async function runCapture({dir,phase,way,ways,poses,refs,viewIds}){
   assert.deepEqual(fresh.map(r=>r.id),pending.map(v=>v.id))
   const rows=views.map(v=>cache?.reused.get(v.id)??fresh.find(r=>r.id===v.id))
   if(reusedViews.length)write(join(folder,'poses.json'),views)
-  write(join(folder,'results.json'),{way,views,rows,lod,...build,waitMs,browserMs,reusedViews})
+  write(join(folder,'results.json'),{way,views,rows,lod,captureVersion:captureVersion(),...build,waitMs,browserMs,reusedViews})
   views.forEach((view,i)=>checkFrame(view,rows[i],base?.rows.find(r=>r.id===view.id)))
-  cache?.save(fresh)
+  cache?.save?.(fresh)
   await contactSheet(views,folder,start?null:before,refs)
   if(ways)await streetOverview(views,folder,start?null:before)
   if(start)renameSync(folder,before)

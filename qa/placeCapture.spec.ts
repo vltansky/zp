@@ -6,7 +6,7 @@ import {mkdirSync,mkdtempSync,readFileSync,renameSync,rmSync,writeFileSync} from
 import sharp from 'sharp'
 import {previewCache,previewSelection} from './placePreview.mjs'
 import {buildKey,fileHash,snapshot} from './placeBuild.mjs'
-import {capture,checkFrame,contactSheet,validateViews,sampleClearance} from './placeCapture.mjs'
+import {capture,reuseBaseline,checkFrame,contactSheet,validateViews,sampleClearance} from './placeCapture.mjs'
 
 function temp(t:{after:(fn:()=>void)=>void}){
   const path=mkdtempSync(join(tmpdir(),'place-qa-'))
@@ -124,4 +124,25 @@ test('incremental previews reuse only intact matching views and never limit veri
   assert.deepEqual(previewCache(dir,folder(),{...base,views:[pose]},build,views).pending,views)
   writeFileSync(image,'corrupt')
   assert.deepEqual(previewCache(dir,folder(),base,build,views).pending,views)
+})
+
+test('a corrected street baseline copies only unchanged, hash-checked frames',t=>{
+  const dir=temp(t),before=join(dir,'before'),out=join(dir,'out')
+  mkdirSync(before)
+  mkdirSync(out)
+  const file=join(before,'Zaporizhzhia.html'),pic=join(before,pose.id+'.png')
+  writeFileSync(file,'offline')
+  writeFileSync(pic,'image')
+  const build={key:'build',sha256:fileHash(file)}
+  const views=[pose,{...pose,id:'second'}]
+  const rows=views.map(v=>({...v,free:true,lost:false,sha256:fileHash(pic)}))
+  const captureVersion=['placeCapture','harness','cityRoundProbe'].map(name=>fileHash(join(import.meta.dirname,name+'.mjs')))
+  writeFileSync(join(before,'results.json'),JSON.stringify({...build,captureVersion,views,rows}))
+  const corrected=[pose,{...views[1],hour:14}]
+  const result=reuseBaseline(dir,out,build,corrected)
+  assert.deepEqual(result.pending,[corrected[1]])
+  assert.deepEqual([...result.reused.keys()],[pose.id])
+  assert.throws(()=>reuseBaseline(dir,out,{...build,key:'changed'},corrected),/build changed/)
+  writeFileSync(pic,'edited')
+  assert.throws(()=>reuseBaseline(dir,out,build,corrected),/image changed/)
 })

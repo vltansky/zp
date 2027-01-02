@@ -17,7 +17,7 @@ const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim()
 const node=(...args)=>execFileSync(process.execPath,args,{stdio:'inherit'})
 const pointer=resolve('node_modules/.cache/zp-place/current.json')
 const help=`pnpm place packet <ids.json> --evidence file
-pnpm place street <packet-dir> [--plan wall|roof | --poses file] [--usage]
+pnpm place street <packet-dir> [--plan wall|roof | --poses file] [--reuse prior-task] [--usage]
 pnpm place survey <ids.json|inspect.json> [--queue [--group name] | --refs directory]
 pnpm place reconstruct <way|x,z> [--survey directory] [start options] | reconstruct --dir task
 pnpm place complete [--dir task] [--observations batch.json] [--test qa/name.spec.ts ...] [--refs dir] [finish options]
@@ -76,9 +76,9 @@ async function main([phase,...args]){
   if(phase==='reconstruct'||phase==='complete')return (await import('./placePipeline.mjs')).runPipeline(phase,args,main)
   if(phase==='packet')return (await import('./placeStreet.mjs')).packet(args)
   if(phase==='street'){
-    const {values,positionals}=parseArgs({args,allowPositionals:true,options:{plan:{type:'string'},poses:{type:'string'},usage:{type:'boolean'}}})
+    const {values,positionals}=parseArgs({args,allowPositionals:true,options:{reuse:{type:'string'},plan:{type:'string'},poses:{type:'string'},usage:{type:'boolean'}}})
     assert(positionals.length===1,'Expected packet directory')
-    return main(['reconstruct','street','--street',positionals[0],...(values.plan!==undefined?['--plan',values.plan]:[]),...(values.poses?['--poses',values.poses]:[]),...(values.usage?['--usage']:[])])
+    return main(['reconstruct','street','--street',positionals[0],...(values.reuse?['--reuse',values.reuse]:[]),...(values.plan!==undefined?['--plan',values.plan]:[]),...(values.poses?['--poses',values.poses]:[]),...(values.usage?['--usage']:[])])
   }
   if(phase==='survey')return (await import('./placePlan.mjs')).survey(args)
   if(phase==='dashboard')return (await import('./placeDashboard.mjs')).dashboard(args)
@@ -90,7 +90,7 @@ async function main([phase,...args]){
     console.log(JSON.stringify({tasks:rows.map(({target,ways,result,head,dirty,note,dir})=>({target,ways,result,head,dirty,note,dir})),groups:summarize(rows)},null,2))
     return
   }
-  const fields={start:['street','plan','poses','refs','kind','spot','survey','research'],preview:['refs'],verify:['refs'],finish:['result','note','review','source','change','view'],status:[],resume:[],record:[]}
+  const fields={start:['street','reuse','plan','poses','refs','kind','spot','survey','research'],preview:['refs'],verify:['refs'],finish:['result','note','review','source','change','view'],status:[],resume:[],record:[]}
   if(!Object.hasOwn(fields,phase))throw Error(help)
   const options=Object.fromEntries(fields[phase].map(k=>[k,{type:'string'}]))
   if(phase==='preview')options.view={type:'string',multiple:true}
@@ -114,7 +114,7 @@ async function main([phase,...args]){
     const out=join(dir,'survey')
     let survey
     let street
-    assert(v.plan===undefined||v.street,'--plan needs a street packet')
+    assert((v.plan===undefined&&v.reuse===undefined)||v.street,'--plan and --reuse need a street packet')
     if(v.street!==undefined){
       assert(target==='street'&&!v.spot&&!v.survey&&!v.research&&!v.audit&&!v.refs,'Invalid street options')
       survey=realpathSync(v.street)
@@ -133,10 +133,15 @@ async function main([phase,...args]){
     const way=street?street.ways[0]:v.spot?null:read(join(out,'inspect.json')).way
     if(v.research)await attachResearch(out,way,v.research)
     if(!v.spot&&!Number.isSafeInteger(way))throw Error('Missing way in inspect.json')
+    if(v.reuse){
+      const prior=read(join(v.reuse,'task.json'))
+      assert(prior.root===root&&prior.survey===survey&&prior.startCapture,'Expected completed baseline from this street packet')
+      assert.deepEqual(prior.ways,street.ways)
+    }
     const poses=street?.poses??read(v.poses??join(dir,'survey/poses.json'))
     if(!Array.isArray(poses)||(!poses.length&&!v.audit))throw Error('No street view. Supply --poses with checked camera positions')
     save(join(dir,'poses.json'),poses)
-    s={root,target:street?street.ways.join(','):target,kind,way,ways:street?.ways,evidence:street?.evidence,evidenceHash:street?.hash,survey,spot:v.spot,usage,start,audit:v.audit,base:git('rev-parse','HEAD')}
+    s={root,reuse:v.reuse?realpathSync(v.reuse):undefined,target:street?street.ways.join(','):target,kind,way,ways:street?.ways,evidence:street?.evidence,evidenceHash:street?.hash,survey,spot:v.spot,usage,start,audit:v.audit,base:git('rev-parse','HEAD')}
   }else{
     if(phase==='resume'&&!v.dir)throw Error('Supply --dir from the interrupted start')
     if(!v.dir&&!existsSync(pointer))throw Error('No current task. Use start or pass --dir')
@@ -229,7 +234,7 @@ async function runCapture(phase,s,v,dir,file,poses,start){
     const {early}=await import('./placeEarly.mjs')
     s.early=await early(s.ways??(s.way?[s.way]:[]),read(poses))
   }
-  const result=await capture({dir,phase,way:s.way,ways:s.ways,poses,refs:s.refs,viewIds:v.view})
+  const result=await capture({dir,phase,way:s.way,ways:s.ways,reuse:phase==='start'?s.reuse:undefined,poses,refs:s.refs,viewIds:v.view})
   s.queueMs=(s.queueMs??0)+(result.waitMs??0)
   s.browserMs=(s.browserMs??0)+(result.browserMs??0)
   if(s.pending&&result.key!==s.pending)throw Error('Inputs changed before baseline capture. Start a fresh task')
