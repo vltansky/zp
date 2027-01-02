@@ -28,6 +28,11 @@ const WIDTH={motorway:8,trunk:10,primary:11,secondary:8,tertiary:7,residential:5
 const numeric=v=>{const m=v?.trim().match(/^(\d+(?:[.,]\d+)?)\s*(?:m|м)?$/);return m?Number(m[1].replace(',','.')):undefined}
 const optional=o=>Object.fromEntries(Object.entries(o).filter(([,v])=>v&&(!Array.isArray(v)||v.length)))
 const name=t=>t.name in publicNames?publicNames[t.name]:t.name
+// Streets and institutions carry their Ukrainian name. A name that exists only in Russian is left out: shops keep their own signs.
+const official=t=>{
+  const named=t.name in publicNames?publicNames[t.name]:t['name:uk']??t.name
+  return /[ыэёъ]/i.test(named??'')?undefined:named
+}
 const TENANTS=new Set(['cafe','pharmacy','restaurant','fast_food','bank','bar','pub','post_office','dentist','doctors','cinema','ice_cream'])
 const UNNAMED=new Set(['cafe','pharmacy','restaurant','fast_food','bank','bar','pub','post_office','dentist'])
 const CAMPUS={amenity:['school','kindergarten','hospital','clinic','university','college','marketplace'],leisure:['stadium','sports_centre'],railway:['station']}
@@ -96,7 +101,7 @@ function road(e,t,type){
   const trolley=t.trolley_wire==='yes'?one?'forward':'both':both?'both':undefined
   const side={left:back?'right':'left',right:back?'left':'right',both:'both',no:'no'}[t.sidewalk]
   const walk=['sidewalk','crossing'].includes(t.footway)
-  const extra=optional({name:name(t),lanes,surface:t.surface,oneway:one,bridge:(t.bridge??'no')!=='no',trolley,footway:walk?t.footway:'',sidewalk:side,widthTagged:walk&&tagged>0,...type==='tram'?{gauge:/^\d+$/.test(t.gauge)?Number(t.gauge):0,tramPower:t.electrified,yard:t.service==='yard'}:{}})
+  const extra=optional({name:official(t),lanes,surface:t.surface,oneway:one,bridge:(t.bridge??'no')!=='no',trolley,footway:walk?t.footway:'',sidewalk:side,widthTagged:walk&&tagged>0,...type==='tram'?{gauge:/^\d+$/.test(t.gauge)?Number(t.gauge):0,tramPower:t.electrified,yard:t.service==='yard'}:{}})
   for(const part of clipLine(line(e.geometry),[left,top,right,bottom])){
     const p=thin(part,.18,shared).map(c=>c.map(round)).filter((c,i,all)=>!i||c+''!==all[i-1]+'')
     if(p.length>1)roads.push({id:e.id,p:back?p.reverse():p,type,w:round(Math.min(w,40)),...extra})
@@ -118,14 +123,14 @@ for(const e of elements.values()){
   if(!b&&!kind&&!site&&t.amenity!=='fountain')continue
   for(const shape of polygons(e)){
     if(b){
-      if(!near(shape.p)||['no','roof','construction','ruins','greenhouse'].includes(b))continue
+      if(!near(shape.p)||['no','roof','construction','ruins','greenhouse','bridge'].includes(b))continue
       const cut=crop(shape,.075)
-      if(cut)buildings.push({id:e.id,p:cut.p,type:b,...optional({number:t['addr:housenumber'],levels:numeric(t['building:levels']),height:numeric(t.height),name:name(t),roof:t['roof:shape'],material:t['building:material'],colour:t['building:colour'],shop:t.shop,amenity:t.amenity,tourism:t.tourism,startDate:t.start_date,roofLevels:numeric(t['roof:levels'])})})
+      if(cut)buildings.push({id:e.id,p:cut.p,type:b,...optional({number:t['addr:housenumber'],levels:numeric(t['building:levels']),height:numeric(t.height),name:official(t),roof:t['roof:shape'],material:t['building:material'],colour:t['building:colour'],shop:t.shop,amenity:t.amenity,tourism:t.tourism,startDate:t.start_date,roofLevels:numeric(t['roof:levels'])})})
       continue
     }
     const cut=crop(shape,kind==='water'?.45:.25)
     if(!cut)continue
-    if(site&&near(cut.p))campuses.push({id:e.type[0]+e.id,type:t[site],p:cut.p,...optional({name:name(t)})})
+    if(site&&near(cut.p))campuses.push({id:e.type[0]+e.id,type:t[site],p:cut.p,...optional({name:official(t)})})
     if(kind){
       const a={type:kind,p:cut.p,...optional({holes:cut.holes,id:kind==='flowerbed'?e.id:0})}
       areas.push(a)

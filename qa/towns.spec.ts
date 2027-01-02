@@ -73,3 +73,13 @@ test('estimated trees repeat, fill the parks and keep clear of landmarks',()=>{
     for(const [i,j,code] of pages)assert.ok(atob(code).length/3<=fullest,`${id} ${i},${j}`)
   }
 })
+
+test('a bridge outline never becomes a building that blocks its own road',()=>{
+  for(const [id,city] of maps)assert.deepEqual(city.buildings.filter(b=>b.type==='bridge').map(b=>b.id),[],id)
+})
+
+test('streets, buildings and institutions carry no Russian-only names',()=>{
+  const russian=/[ыэёъ]/i
+  for(const [id,city] of maps)for(const list of [city.roads,city.buildings,city.campuses??[]])
+    assert.deepEqual([...new Set(list.map(o=>o.name??'').filter(n=>russian.test(n)))],[],id)
+})
