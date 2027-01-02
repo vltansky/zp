@@ -50,9 +50,9 @@ async function serve(t,state){
 const manifestOf=dir=>JSON.parse(readFileSync(join(dir,manifestName),'utf8'))
 
 test('only content-hashed asset names are retained',()=>{
-  for(const name of ['index-N73Ua_7t.js','city-7c38c485bfe63af8.bin','region--1_-3-96257699af58b7e3.bin','lada2107.mobile.glb-CDFOFq00.bin','sky-HzBz6QgW.hdr'])
+  for(const name of ['draco_decoder-Z1_iN-Ht.wasm','faults-BHZrhhvP.txt','restore-a0fb1c816b3c.js','index-N73Ua_7t.js','city-7c38c485bfe63af8.bin','region--1_-3-96257699af58b7e3.bin','lada2107.mobile.glb-CDFOFq00.bin','sky-HzBz6QgW.hdr'])
     assert.equal(isHashedAsset(name),true,name)
-  for(const name of ['index.html','asset-cache.js','release-assets.json','../index-N73Ua_7t.js','a/b-N73Ua_7t.js','portal.jpg','x-N73Ua_7t.wasm',''])
+  for(const name of ['restore-zzzzzzzzzzzz.js','../restore-a0fb1c816b3c.js','index.html','asset-cache.js','release-assets.json','../index-N73Ua_7t.js','a/b-N73Ua_7t.js','portal.jpg','x-N73Ua_7t.wasm',''])
     assert.equal(isHashedAsset(name),false,name)
 })
 

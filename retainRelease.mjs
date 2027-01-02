@@ -27,7 +27,10 @@ export const limits={
 
 // Vite hashes are 8 base64url characters, the city packs use 16 hex characters.
 const hashed=/^[\w.-]+-(?:[\w-]{8}|[0-9a-f]{16})\.(?:js|css|bin|webp|png|jpe?g|svg|hdr|mp3)$/
-export const isHashedAsset=name=>typeof name==='string'&&hashed.test(name)
+// The save bridge hashes its own script. Keep decoder and fault data narrowly
+// scoped so a manifest cannot add arbitrary text or WebAssembly files.
+const specialized=/^(?:restore-[0-9a-f]{12}\.js|draco_decoder-[\w-]{8}\.wasm|faults-[\w-]{8}\.txt)$/
+export const isHashedAsset=name=>typeof name==='string'&&(hashed.test(name)||specialized.test(name))
 
 export function productionRelease(env=process.env){
   // The site builds main for production. Its preview job builds another branch
