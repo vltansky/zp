@@ -11,7 +11,7 @@ import {surveyWith} from './surveyWith.ts'
 
 const read=(name:string)=>JSON.parse(readFileSync('data/'+name+'.json','utf8'))
 const {city,world}=surveyWith('details','signals')
-const stopIds=new Set(city.items.filter(p=>p.type==='bus_stop').map(p=>p.node))
+const stopIds=new Set(world.city.items.filter(p=>p.type==='bus_stop').map(p=>p.node))
 const roads=new Set(lines.flatMap(s=>s.ways))
 const fleet=new Traffic(world),network=fleet.buses
 // Trolleybus-only berths take no passengers (qa/trolleybus.spec.ts).
@@ -73,7 +73,7 @@ test('every mapped dispatch can board, depart and either request a downstream st
     assert.deepEqual([p.x,p.z],origin)
   }
   assert.deepEqual(seen,new Set(lines.map(s=>s.id)))
-  assert.deepEqual([stopIds.size,berths.length,count],[499,119,891])
+  assert.deepEqual([stopIds.size,berths.length,count],[502,124,896])
   // The wider carriageway puts the southbound Bazarna platform within reach.
   assert.deepEqual(berths.find(b=>b.id===1738581410)!.lines.map(l=>l.id).sort(),[12081581,12435161])
   assert.ok(ends.has('13909941498/48')&&ends.has('8271406577/86'),'cycles without another stop')
@@ -83,7 +83,7 @@ test('every mapped dispatch can board, depart and either request a downstream st
   // route from Khortytsia Academy includes the alternative approach via Sichi.
   assert.ok(ends.has('7298412682/38')&&ends.has('7298412682/39'))
   assert.equal(berths.find(s=>s.id===1735563374)?.lines.length,1,"Motorobudivnykiv boarding point")
-  assert.equal(ends.size,115)
+  assert.equal(ends.size,117)
 })
 
 test('the full-width bus path clears mapped buildings on every bus relation',()=>{
@@ -102,8 +102,8 @@ test('the full-width bus path clears mapped buildings on every bus relation',()=
   }
   // Rounded bends split one way into several lanes. Check coverage separately so
   // extra segments cannot mask a road disappearing from the live network.
-  assert.equal(covered.size,339)
-  assert.equal(lanes,2891)
+  assert.equal(covered.size,350)
+  assert.equal(lanes,3193)
   assert.deepEqual([...conflicts],[])
 })
 
@@ -202,7 +202,7 @@ test('93 turns for Peremohy and back, 87 continues along Metalurhiv to Velychara
 
 test('each directed departure reaches exactly the next platform or ends its own segment',()=>{
   const stops=new Map(berths.map(b=>[b.id,b]))
-  assert.equal(directions.size,35)
+  assert.equal(directions.size,36)
   for(const [id,trips] of directions)for(const trip of trips)for(const [i,node] of trip.entries()){
     const b=stops.get(node)!
     const index=b.lines.findIndex(l=>l.id===id)

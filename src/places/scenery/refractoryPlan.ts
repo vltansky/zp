@@ -16,20 +16,11 @@ export const monument=[
 
 export function withRefractoryWorks(city:City):City{
   if(!city.buildings.some(b=>b.id===gate))return city
-  // Route 34 ends in the playable area at Pidporozhnianka. EasyWay
-  // 116512 marks the return stop. The opposite kerb is estimated.
-  const items=city.items.slice()
-  if(city.roads.some(r=>r.id===916267621)){
-    // Seed the return shuttle first. The two kerbs share one traffic clearance zone.
-    for(const [node,z] of [[-34004,-7785],[-34001,-7796]] as const){
-      if(!items.some(i=>i.node===node))items.push({type:'bus_stop',node,name:'Підпорожнянка',p:[2424.49,z]})
-    }
-  }
   const buildings=city.buildings.map((b):Building=>{
     if(b.id!==gate&&b.id!==office)return b
     return {...b,type:'office',levels:2,height:9.5,material:'render',roof:'gabled'}
   })
-  return {...city,items,buildings,areas:[...city.areas,
+  return {...city,buildings,areas:[...city.areas,
     {type:'pedestrian',use:'forecourt',surface:'paving_stones',
       // Leave both planting beds open beside the memorial wall.
       p:[plaza(-18.6,-3),plaza(-5.2,-3),plaza(-5.2,2.6),plaza(-1.7,2.6),plaza(-1.7,0),

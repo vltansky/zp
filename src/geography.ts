@@ -54,6 +54,7 @@ import {withNorthernTram} from './places/scenery/northernTramPlan.ts'
 import {withServiceLyceum} from './places/scenery/serviceLyceumPlan.ts'
 import {withMetallurgyLyceum} from './places/scenery/metallurgyPlan.ts'
 import {withRefractoryWorks} from './places/scenery/refractoryPlan.ts'
+import {withPidporozhniankaStops} from './places/traffic/bus34.ts'
 import {withGlassOffice} from './places/scenery/glassPlan.ts'
 import {withFerroalloys} from './places/scenery/ferroPlan.ts'
 import {withCulturalRoofs} from './places/scenery/culturalRoofs.ts'
@@ -341,6 +342,7 @@ export class World {
     city=withServiceLyceum(city)
     city=withMetallurgyLyceum(city)
     city=withRefractoryWorks(city)
+    city=withPidporozhniankaStops(city)
     city=withGlassOffice(city)
     city=withFerroalloys(city)
     city=withCulturalRoofs(city)
