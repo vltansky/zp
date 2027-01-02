@@ -1,3 +1,4 @@
+import {raceSignalStyle} from './raceSignal.ts'
 // Loaded with the games, so none of this reaches the start-up page. Colours
 // and radii are the tokens of game.css.
 export const style=`
@@ -160,8 +161,7 @@ export const style=`
 .racing #gameHud .meters>div:first-child b{color:var(--accent)}
 .racing #gameHud .line{font-size:1.1em}
 .racing #gameTip{display:none}
-#raceSignal{position:absolute;top:30%;left:50%;transform:translateX(-50%) skew(-9deg);font-size:clamp(20px,4vw,54px);white-space:nowrap;font-weight:900;background:#caff59;color:#111927;padding:0 .48em;box-shadow:5px 5px #111927}
-#raceSignal:empty{display:none}
+${raceSignalStyle}
 @media(max-width:600px){.racing #gameHud .meters>div{display:flex;flex-direction:column;gap:0}.racing #gameHud .meters i{display:none}}
 
 .taxi #gameHud{--accent:#ffc640;border-top:3px solid var(--accent)}

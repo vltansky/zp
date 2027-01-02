@@ -12,6 +12,10 @@ import {play} from './drive.ts'
 import {api,type Game} from './catalog.ts'
 import {sample,title} from './routes.ts'
 import {heading,screens,steps,type Screen} from './steps.ts'
+import {fresh,isTrack,validTrack,maxStops,type Track} from './course.ts'
+import {driveTrack} from './trackRun.ts'
+import {buildCourse,maxDistance} from './planTrack.ts'
+import {raceSteps,trackHeading,trackPanel,type RaceStep} from './trackPanel.ts'
 import {style} from './style.ts'
 
 const teams=['cops','robbers'] as const
@@ -21,6 +25,8 @@ const roles={cops:tr('Поліція'),robbers:tr('Грабіжники')}
 const tabs={new:tr('Нові заїзди'),popular:tr('Популярні'),official:tr('Офіційні'),mine:tr('Мої заїзди')}
 const instructions=tr('Заберіть золото й поверніться на свою базу. Удар по авто із золотом передає його супернику.')
 const mark=(name:string)=>telemetry?.used('gold',name)
+const raceMark=(name:string)=>telemetry?.used('race-maker',name)
+const raceKey='zp-track-draft'
 const saveKey='zp-gold-draft'
 
 const stats=(g:Game)=>tr('Гравці')+' '+g.players+'　♥ '+g.likes+'　'+tr('Повтори')+' '+(g.runs-g.players)
@@ -39,22 +45,47 @@ export function creator(stage:Stage){
   let afterRound=false
   let previous:Game|undefined
   let step:Screen='new',source:Design|undefined
+  let direct=new URLSearchParams(location.search).get('creator')==='race'
   let busy=false,shared=new URLSearchParams(location.search).get('game')
   try{
     const data=JSON.parse(localStorage.getItem(saveKey)||'null')
     if(valid(data,city.bounds))draft=data
   }catch{mark('draft-error')}
-  const design=()=>view==='edit'?draft:current?.design??sample
+  let raceSource:Track|undefined
+  let track=fresh(),racing=false,raceStep:RaceStep='new'
+  try{
+    const data=JSON.parse(localStorage.getItem(raceKey)||'null')
+    if(validTrack(data,city.bounds,true))track=data
+  }catch{raceMark('draft-error')}
+  const design=()=>view==='edit'?draft:current&&!isTrack(current.design)?current.design:sample
+  const race=()=>view==='edit'?(racing?track:undefined):isTrack(current?.design)?current.design:undefined
+  const drawing=()=>view==='edit'&&racing&&raceStep==='route'
+  function saveTrack(){
+    msg('');render()
+    try{localStorage.setItem(raceKey,JSON.stringify(track))}catch{msg(tr('Не вдалося зберегти'))}
+  }
   const paths:{path:Point[],color:string}[]=[]
-  const editable=(k:Pin)=>view==='edit'&&(step==='bases'&&k!=='gold'||step==='gold'&&k==='gold')
-  const map=cityPlan(dlg.querySelector('canvas')!,city,design,()=>paths,editable,(p,k=pin)=>{
-    if(busy||!editable(k))return
+  const editable=(k:Pin)=>!racing&&view==='edit'&&(step==='bases'&&k!=='gold'||step==='gold'&&k==='gold')
+  const map=cityPlan(dlg.querySelector('canvas')!,city,design,()=>paths,editable,(p,k)=>{
+    if(busy)return
+    if(drawing()){
+      if(!Number.isFinite(p[0]))return msg(tr('Оберіть дорогу'))
+      const stops=track.stops.slice()
+      if(typeof k==='number')stops[k]=p
+      else if(stops.length<maxStops)stops.push(p)
+      else return msg(tr('На трасі може бути до 12 точок'))
+      const next={...track,stops}
+      if(!validTrack(next,city.bounds,true))return msg(tr('Залиште між точками 55 м'))
+      track=next;raceMark('place');saveTrack();return
+    }
+    k??=pin
+    if(typeof k==='number'||!editable(k))return
     if(!valid({...draft,points:{[k]:p}},city.bounds))return msg(tr('Оберіть дорогу'))
     if(pins.some(j=>j!==k&&draft.points[j]&&distance(p,draft.points[j]!)<55))return msg(tr('Залиште між точками 55 м'))
     draft.points[k]=p
     pin=step==='bases'?(!draft.points.cops?'cops':!draft.points.robbers?'robbers':k):'gold'
     mark('place');changed()
-  })
+  },()=>race()?.stops,drawing)
   function changed(){
     msg('');render()
     try{localStorage.setItem(saveKey,JSON.stringify(draft))}catch{msg(tr('Не вдалося зберегти'))}
@@ -62,8 +93,11 @@ export function creator(stage:Stage){
   function render(){
     dlg.dataset.view=view
     const wizard=view==='edit'||view==='detail'&&step==='published'
-    dlg.dataset.step=wizard?step:''
-    dlg.querySelector('.progress')!.innerHTML=wizard?heading(step):''
+    const trackView=race()
+    const screen=trackView?raceStep:step
+    dlg.dataset.step=wizard?screen:''
+    dlg.querySelector('.normal')!.textContent=trackView?tr('Перегони'):view==='list'?tr('Ігри спільноти'):tr('Поліція та грабіжники')
+    dlg.querySelector('.progress')!.innerHTML=wizard?trackView?trackHeading(raceStep):heading(step):''
     dlg.classList.toggle('afterRound',afterRound)
     if(view==='list'){
       const shown=games.filter(g=>tab==='new'||(tab==='popular'?g.eligible:tab==='official'?g.official:g.mine))
@@ -78,7 +112,10 @@ export function creator(stage:Stage){
     paths.length=0
     let ready=complete(d)
     const labels=new Map<Side,string>()
-    for(const side of teams){
+    const course=trackView&&buildCourse(stage.world,trackView)
+    const meters=course?length(course.path):0
+    if(course)paths.push({path:course.path,color:'#c2fb28'})
+    if(!trackView)for(const side of teams){
       const start=p[side],target=p.gold
       if(!start||!target)continue
       const out=route(stage.world,start,target),back=route(stage.world,target,start)
@@ -87,7 +124,13 @@ export function creator(stage:Stage){
       labels.set(side,Math.round(length(out))+' + '+Math.round(length(back))+tr(' м'))
     }
     if(wizard){
-      panel.innerHTML=steps(step,d,pin,ready,!!source)
+      panel.innerHTML=trackView?trackPanel(raceStep,trackView,meters):steps(step,d,pin,ready,!!source)
+      if(step==='new'&&!trackView){
+        const remix=isTrack(previous?.design)&&raceSource
+        panel.innerHTML='<div class="creatorChoices"><div><h2>'+tr('Перегони')+'</h2><button id="newTrack" class="primary">'+tr('Прокласти трасу')+'</button>'+
+          (remix?'<button id="cloneTrack">'+tr('Змінити цей маршрут')+'</button>':'')+
+          (track.stops.length?'<button id="resumeTrack">'+tr('Продовжити чернетку')+'</button>':'')+'</div><div>'+panel.innerHTML+'</div></div>'
+      }
       map.draw()
       return
     }
@@ -96,12 +139,12 @@ export function creator(stage:Stage){
     panel.innerHTML=(prompt?'<div class="createNext"><button id="remix" class="on">'+tr('Створити власну гру')+'</button></div>':'')+
       '<h2>'+(g?title(g):tr('Битва за золото'))+'</h2>'+
       (g?'<small>'+tr('Автор №')+g.author+' · '+stats(g)+'</small>':'')+
-      '<p>'+instructions+'</p>'+
+      (trackView?trackPanel('detail',trackView,meters):'<p>'+instructions+'</p>'+
       pins.map((k,i)=>'<button class="pin" disabled><i style="background:'+colors[k]+'">'+(i+1)+'</i>'+names[k]+'<small>'+(k==='gold'?'✓':labels.get(k)||'✓')+'</small></button>').join('')+
-      '<p>'+d.seconds+tr(' с')+' · '+tr('Бот')+' '+Math.round(d.speed*3.6)+tr(' км/год')+'</p>'+
+      '<p>'+d.seconds+tr(' с')+' · '+tr('Бот')+' '+Math.round(d.speed*3.6)+tr(' км/год')+'</p>')+
       (g&&g.vote!==null&&!g.mine?'<div class="line">'+tr('Оцініть гру')+[1,-1].map(v=>'<button data-vote="'+v+'" class="'+(g.vote===v?'on':'')+'">'+(v===1?tr('Подобається'):tr('Не подобається'))+'</button>').join('')+'</div>':'')+
-      '<b>'+tr('За кого грати?')+'</b>'+
-      '<div class="line">'+teams.map(side=>'<button class="team" data-side="'+side+'" '+(!ready?'disabled':'')+'>▶ '+roles[side]+'</button>').join('')+'</div>'+
+      (trackView?'':'<b>'+tr('За кого грати?')+'</b>'+
+      '<div class="line">'+teams.map(side=>'<button class="team" data-side="'+side+'" '+(!ready?'disabled':'')+'>▶ '+roles[side]+'</button>').join('')+'</div>')+
       (prompt?'':'<button id="remix">'+tr('Створити копію')+'</button>')+(g?' <button id="share">'+tr('Поділитися')+'</button>':'')+
       (g&&admin&&(g.eligible||g.official)?'<button id="official">'+(g.official?tr('Зняти офіційний статус'):tr('Зробити офіційним'))+'</button>':'')+
       (g&&(admin||g.mine&&!g.official)?'<button id="hide">'+tr('Зняти з публікації')+'</button>':'')
@@ -114,7 +157,8 @@ export function creator(stage:Stage){
   }
   function detail(result:{game:Game,admin:boolean}){
     const g=result.game
-    if(!valid(g.design,city.bounds)||!complete(g.design))throw Error('invalid')
+    if(isTrack(g.design)?!validTrack(g.design,city.bounds):!valid(g.design,city.bounds)||!complete(g.design))throw Error('invalid')
+    if(isTrack(g.design))raceMark('detail')
     admin=result.admin;show('detail',g)
   }
   async function run(task:()=>Promise<void>){
@@ -149,9 +193,31 @@ export function creator(stage:Stage){
         msg(result)
       })
     })
+    stage.seated()
     if(!active){stage.hold(true);dlg.showModal();msg(tr('Перемістіть старт на вільну дорогу'));mark('blocked')}
   }
+  async function startTrack(){
+    const t=race(),course=t&&buildCourse(stage.world,t)
+    if(!course||length(course.path)>maxDistance)return msg(tr('Немає проїзного маршруту'))
+    const key=current?(await api('start',{id:current.id,side:'race'})).key:''
+    if(!dlg.open)return
+    raceMark(key?'play':'test');dlg.close();stage.hold(false)
+    active=driveTrack(stage,course,!!key,(result,trace)=>{
+      active=undefined;stage.hold(true);dlg.showModal()
+      afterRound=!!key
+      if(key)step='new'
+      render();map.fit();msg(result)
+      if(key&&trace)void run(async()=>{
+        detail(await api('finish',{key,trace}));raceMark('finish');msg(result)
+      })
+    })
+  }
+  function raceGo(next:RaceStep){
+    raceStep=next;racing=next!=='new';step='new'
+    raceMark(next);show('edit')
+  }
   function go(next:Screen){
+    racing=false
     step=next
     if(step==='gold')pin='gold'
     if(step==='bases')pin=draft.points.cops&&!draft.points.robbers?'robbers':'cops'
@@ -168,6 +234,11 @@ export function creator(stage:Stage){
   dlg.onclose=()=>{if(!dlg.open&&!active)stage.hold(false)}
   dlg.onchange=e=>{
     const el=e.target as HTMLSelectElement
+    if(view==='edit'&&racing&&el.dataset.race&&!busy){
+      if(el.dataset.race==='pace')track.pace=Number(el.value)
+      else track.rain=el.value==='1'
+      saveTrack();return
+    }
     if(el.dataset.option&&view==='edit'&&!busy){draft[el.dataset.option as 'seconds'|'speed']=+el.value;changed()}
   }
   dlg.onclick=e=>{
@@ -175,12 +246,13 @@ export function creator(stage:Stage){
     if(!b||busy)return
     const {side,pin:k,tab:t,game,vote}=b.dataset
     if(b.id==='publish'){
-      mark('publish-tap')
+      const submit=racing?raceMark:mark
+      submit('publish-tap')
       withTerms('creator',()=>void run(async()=>{
-        const result=await api('publish',{design:draft})
+        const result=await api('publish',{design:racing?track:draft})
         detail(result)
-        if(result.existing){mark('duplicate');msg(tr('Цей маршрут уже є в каталозі'));return}
-        step='published';render();map.fit();mark('publish')
+        if(result.existing){submit('duplicate');msg(tr('Цей маршрут уже є в каталозі'));return}
+        step='published';raceStep='published';render();map.fit();submit('publish')
       }))
       return
     }
@@ -190,7 +262,7 @@ export function creator(stage:Stage){
       if(t){tab=t as keyof typeof tabs;render();return}
       if(game){detail(await api('detail',{id:game}));mark('detail');return}
       const id=current?.id
-      if(vote){detail(await api('vote',{id,vote:+vote}));mark(+vote===1?'like':'dislike');return}
+      if(vote){detail(await api('vote',{id,vote:+vote}));if(race())raceMark('rate');mark(+vote===1?'like':'dislike');return}
       switch(b.id){
         case 'close':dlg.close();return
         case 'fit':return map.fit()
@@ -198,17 +270,27 @@ export function creator(stage:Stage){
         case 'out':return map.scale(.77)
         case 'games':return browse()
         case 'demo':return show('sample')
+        case 'driveTrack':return startTrack()
+        case 'newTrack':
+        case 'cloneTrack':
+          if(track.stops.length&&!confirm(tr('Замінити чернетку?')))return
+          track=b.id==='cloneTrack'?structuredClone(raceSource!):fresh()
+          raceMark(b.id==='cloneTrack'?'remix':'blank');raceGo('route');saveTrack();return
+        case 'resumeTrack':return raceGo('route')
+        case 'undoStop':track.stops.pop();saveTrack();return
         case 'back':
+          if(view==='edit'&&racing)return raceGo(raceSteps[raceSteps.indexOf(raceStep)-1])
           if(step==='published')return show('detail',current)
           if(step==='new')return previous?show('detail',previous):show('sample')
           return go(screens[screens.indexOf(step)-1])
-        case 'next':return go(screens[screens.indexOf(step)+1])
+        case 'next':return racing?raceGo(raceSteps[raceSteps.indexOf(raceStep)+1]):go(screens[screens.indexOf(step)+1])
         case 'resumeDraft':return go(complete(draft)?'gold':'bases')
         case 'make':
         case 'remix':
           if(afterRound)mark('post-create')
           previous=current
-          source=b.id==='remix'?design():undefined
+          raceSource=b.id==='remix'?race():undefined
+          source=b.id==='remix'&&!raceSource?design():undefined
           mark('edit');return go('new')
         case 'clear':return begin(false)
         case 'copy':return begin(true)
@@ -229,6 +311,10 @@ export function creator(stage:Stage){
       if(dlg.open||active)return
       stage.hold(true);dlg.showModal();mark('open')
       afterRound=false
+      if(direct&&!shared&&!route){
+        direct=false;mark('edit');raceMark('link');raceGo('route');return
+      }
+      direct=false
       if(route){
         shared=null
         show('sample')

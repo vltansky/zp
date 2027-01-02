@@ -2,15 +2,19 @@ import {tr} from '../../i18n.ts'
 import {telemetry} from '../../telemetry.ts'
 import type {Place} from '../../types.ts'
 import type {Game} from './catalog.ts'
+import {isTrack,validTrack,type Track} from './course.ts'
 import {complete,valid,type Layout} from './gold.ts'
 
 export const sample:Layout={points:{cops:[710,-298],robbers:[750,35],gold:[898.68,-145.35]},seconds:120,speed:7}
-export const title=(g:Game)=>tr('Заїзд №')+g.id.slice(0,6).toUpperCase()
+export const title=(g:Game)=>(isTrack(g.design)?tr('Перегони №'):tr('Заїзд №'))+g.id.slice(0,6).toUpperCase()
 function routes(bounds:number[],games:Game[]):Place[]{
-  const pin=(name:string,d:Layout,id:string,note:string):Place=>({id:'game/'+id,name,current:name,note,p:d.points.gold,target:d.points.gold})
+  const pin=(name:string,d:Layout|Track,id:string,note:string):Place=>{
+    const p=isTrack(d)?d.stops[0]:d.points.gold
+    return {id:'game/'+id,name,current:name,note,p,target:p}
+  }
   return [pin(tr('Поліція та грабіжники'),sample,'demo',tr('Заберіть золото й поверніться на свою базу.')),
-    ...games.filter(g=>valid(g.design,bounds)&&complete(g.design)).map(g=>
-      pin(title(g),g.design,g.id,tr('Поліція та грабіжники')+' · '+tr('Гравці')+' '+g.players+' · ♥ '+g.likes))]
+    ...games.filter(g=>isTrack(g.design)?validTrack(g.design,bounds):valid(g.design,bounds)&&complete(g.design)).map(g=>
+      pin(title(g),g.design,g.id,(isTrack(g.design)?tr('Перегони'):tr('Поліція та грабіжники'))+' · '+tr('Гравці')+' '+g.players+' · ♥ '+g.likes))]
 }
 
 export function gameMap(bounds:number[],launch:(id:string)=>void){

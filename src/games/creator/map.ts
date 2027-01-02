@@ -4,7 +4,7 @@ import {symbols} from './steps.ts'
 import {pins,type Design,type Pin} from './gold.ts'
 
 export const colors={cops:'#73c7ff',robbers:'#ff9776',gold:'#ffcd51'}
-export function cityPlan(c:HTMLCanvasElement,city:City,game:()=>Design,paths:()=>{path:Point[],color:string}[],editable:(k:Pin)=>boolean,place:(p:Point,pin?:Pin)=>void){
+export function cityPlan(c:HTMLCanvasElement,city:City,game:()=>Design,paths:()=>{path:Point[],color:string}[],editable:(k:Pin)=>boolean,place:(p:Point,pin?:Pin|number)=>void,stops:()=>Point[]|undefined,canMove:()=>boolean){
   const g=c.getContext('2d')!
   let center:Point=[450,-160],zoom=1,w=0,h=0
   const [left,top,right,bottom]=city.bounds
@@ -31,7 +31,7 @@ export function cityPlan(c:HTMLCanvasElement,city:City,game:()=>Design,paths:()=
     const b=c.getBoundingClientRect()
     return [(e.clientX-b.left-w/2)/zoom+center[0],(e.clientY-b.top-h/2)/zoom+center[1]]
   }
-  let drag:{pin:Pin;point:Point}|undefined
+  let drag:{pin:Pin|number;point:Point}|undefined
   function draw(){
     w=c.clientWidth;h=c.clientHeight
     if(!w||!h)return
@@ -85,7 +85,15 @@ export function cityPlan(c:HTMLCanvasElement,city:City,game:()=>Design,paths:()=
       }
       g.stroke()
     }
-    pins.forEach(t=>{
+    const points=stops()
+    if(points)points.forEach((q,i)=>{
+      const [x,y]=xy(drag?.pin===i?drag.point:q)
+      g.fillStyle=!i?'#c2fb28':i===points.length-1?'#ffc54e':'#fff'
+      g.strokeStyle='#0c162b';g.lineWidth=3
+      g.beginPath();g.arc(x,y,15,0,2*Math.PI);g.fill();g.stroke()
+      g.fillStyle='#0c162b';g.font='bold 15px system-ui';g.fillText(String(i+1),x,y+5)
+    })
+    else pins.forEach(t=>{
       const p=drag?.pin===t?drag.point:game().points[t];if(!p)return
       const [x,y]=xy(p)
       g.save();g.translate(x,y)
@@ -97,7 +105,7 @@ export function cityPlan(c:HTMLCanvasElement,city:City,game:()=>Design,paths:()=
     g.fillStyle='white';g.font='12px system-ui';g.textAlign='left';g.fillText('100 m',15,h-26);g.fillRect(15,h-20,100*zoom,2)
   }
   function fit(){
-    const p=Object.values(game().points)
+    const p=stops()?.slice()??Object.values(game().points)
     if(!p.length){center=[800,-130];zoom=.72}
     if(p.length){
       for(const item of paths())p.push(...item.path)
@@ -108,11 +116,12 @@ export function cityPlan(c:HTMLCanvasElement,city:City,game:()=>Design,paths:()=
     draw()
   }
   function scale(f:number){zoom=clamp(zoom*f,.04,3);draw()}
-  let down:{x:number;y:number;p:Point;pin?:Pin;moved:boolean}|undefined
+  let down:{x:number;y:number;p:Point;pin?:Pin|number;moved:boolean}|undefined
   c.onpointerdown=e=>{
     c.setPointerCapture(e.pointerId)
     const [x,y]=pos(e)
-    const pin=pins.find(k=>editable(k)&&game().points[k]&&distance(game().points[k]!,[x,y+19/zoom])*zoom<=28)
+    const i=canMove()?stops()?.findIndex(q=>distance(q,[x,y])*zoom<=19):-1
+    const pin=i!==undefined&&i>=0?i:pins.find(k=>editable(k)&&game().points[k]&&distance(game().points[k]!,[x,y+19/zoom])*zoom<=28)
     down={x:e.clientX,y:e.clientY,p:center,pin,moved:false}
   }
   c.onpointermove=e=>{
@@ -120,16 +129,16 @@ export function cityPlan(c:HTMLCanvasElement,city:City,game:()=>Design,paths:()=
     const dx=e.clientX-down.x,dy=e.clientY-down.y
     if(Math.hypot(dx,dy)>5)down.moved=true
     if(!down.moved)return
-    if(down.pin){drag={pin:down.pin,point:pos(e)};draw();return}
+    if(down.pin!==undefined){drag={pin:down.pin,point:pos(e)};draw();return}
     center=[clamp(down.p[0]-dx/zoom,left,right),clamp(down.p[1]-dy/zoom,top,bottom)]
     draw()
   }
   c.onpointercancel=()=>{down=drag=undefined;draw()}
   c.onpointerup=e=>{
     const d=down;down=drag=undefined
-    if(!d||d.moved&&!d.pin)return
+    if(!d||d.moved&&d.pin===undefined)return
     const p=pos(e)
-    if(d.pin&&!d.moved)return
+    if(d.pin!==undefined&&!d.moved)return
     let best=Infinity,at=p
     for(const {r} of lines)for(let i=1;i<r.p.length;i++){
       const q=nearest(...p,r.p[i-1],r.p[i]),delta=distance(p,q)
