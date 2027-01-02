@@ -1,4 +1,5 @@
-import {inArea} from './planar.ts'
+import {kerbTrees} from './kerbTrees.ts'
+import {distance,inArea} from './planar.ts'
 import type {Survey} from './treeSurvey.ts'
 import type {Area,City,Point} from './types.ts'
 
@@ -35,27 +36,43 @@ function bounds(ps:readonly Point[]){
 
 export interface Clearing {p:readonly Point[];margin:number}
 
+// The upright box of a slanting street or bridge covers whole quarters beside
+// it. Holding the ground to a strip along its longest line too keeps those planted.
+function keptOpen({p,margin}:Clearing){
+  const [l,t,r,b]=bounds(p),box=[l-margin,t-margin,r+margin,b+margin]
+  let long=0,u=1,v=0
+  for(const [i,a] of p.entries())for(const c of p.slice(i+1)){
+    const d=distance(a,c)
+    if(d>long){long=d;u=(c[0]-a[0])/d;v=(c[1]-a[1])/d}
+  }
+  const across=p.map(([x,z])=>x*v-z*u),low=Math.min(...across)-margin,high=Math.max(...across)+margin
+  return {box,holds:(x:number,z:number)=>{
+    const s=x*v-z*u
+    return x>box[0]&&x<box[2]&&z>box[1]&&z<box[3]&&s>low&&s<high
+  }}
+}
+
 /** Estimated trees for a town without a canopy survey. Streets, walls, water
  * and paving reject a stem later, when its page is built. */
 export function plantTown(city:City,clearings:readonly Clearing[]=[]):Survey{
   const pages=new Map<string,{i:number;j:number;bytes:string;count:number}>()
   const taken=new Set<string>()
-  const open=new Map<string,number[][]>()
-  for(const {p,margin} of clearings){
-    const [l,t,r,b]=bounds(p)
-    const box=[l-margin,t-margin,r+margin,b+margin]
+  const open=new Map<string,ReturnType<typeof keptOpen>[]>()
+  for(const clearing of clearings){
+    const kept=keptOpen(clearing),{box}=kept
     for(let i=Math.floor(box[0]/page);i<=box[2]/page;i++)
       for(let j=Math.floor(box[1]/page);j<=box[3]/page;j++){
         const k=i+','+j
-        open.set(k,[...open.get(k)??[],box])
+        open.set(k,[...open.get(k)??[],kept])
       }
   }
+  const clear=(x:number,z:number)=>!open.get(Math.floor(x/page)+','+Math.floor(z/page))?.some(o=>o.holds(x,z))
   const plant=(x:number,z:number,h:number,width:number)=>{
     // Two stands may overlap. The first one owns the ground around its stem.
     const spot=Math.floor(x/6)+','+Math.floor(z/6)
     if(taken.has(spot))return
     const i=Math.floor(x/page),j=Math.floor(z/page),k=i+','+j
-    if(open.get(k)?.some(([l,t,r,b])=>x>l&&x<r&&z>t&&z<b))return
+    if(!clear(x,z))return
     let own=pages.get(k)
     if(!own)pages.set(k,own={i,j,bytes:'',count:0})
     if(own.count>=fullest)return
@@ -85,5 +102,5 @@ export function plantTown(city:City,clearings:readonly Clearing[]=[]):Survey{
     sow([l-ring,t-ring,r+ring,d+ring],low?garden:courtyard,low?70:90,
       (x,z)=>!(x>l-3.5&&x<r+3.5&&z>t-3.5&&z<d+3.5)&&x>l-ring&&x<r+ring&&z>t-ring&&z<d+ring)
   }
-  return {nodes:[],pages:[...pages.values()].map(({i,j,bytes})=>[i,j,btoa(bytes)])}
+  return {nodes:[],rows:kerbTrees(city,clear),pages:[...pages.values()].map(({i,j,bytes})=>[i,j,btoa(bytes)])}
 }

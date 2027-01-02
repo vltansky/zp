@@ -24,6 +24,12 @@ export function geoIn(id:TownId,x:number,z:number){
   const {at,bbox:[south,west,north,east]}=table[id],lat=(south+north)/2
   return {lat:lat-(z-at[1])/111180,lng:(west+east)/2+(x-at[0])/(111320*Math.cos(lat*Math.PI/180))}
 }
+/** Map point of a [latitude, longitude] pair from towns.json. */
+function townPoint(id:TownId,[lat,lng]:readonly number[]):[number,number]{
+  const {at,bbox:[south,west,north,east]}=table[id],mid=(south+north)/2
+  return [at[0]+(lng-(west+east)/2)*111320*Math.cos(mid*Math.PI/180),at[1]+(mid-lat)*111180]
+}
+export const townPlaces=(id:TownId)=>({centre:townPoint(id,table[id].centre),station:townPoint(id,table[id].station)})
 export const townGeo=(x:number,z:number)=>town&&geoIn(town,x,z)
 
 /** An address, a saved home or a link may point at a town this page does not hold. */

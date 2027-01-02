@@ -442,6 +442,8 @@ export class World {
     yield
     const roads=yield* spreadTracks(city.roads,shelterOutlines(city.details))
     roundArterials(roads,city)
+    // Towns have no lamp survey. A wide two-way street was lit from both kerbs.
+    for(const [i,r] of roads.entries())if(r.w>=8&&!r.oneway&&isDrive(r)&&r.type!=='service')roads[i]={...r,bothLit:true}
     city=withTownSquares({...city,buildings,roads})
     const ways=new Set(city.places.map(p=>p.way))
     const exempt=(id:number)=>bespoke.has(id)||profiles.has(id)||ways.has(id)

@@ -24,6 +24,9 @@ export function* roadsideLights({a,b,r,start,len}:Edge):Generator<Lamp>{
     if((r.id===31960621||r.id===36577543)&&Math.hypot(x,z+156)<138)continue
     yield {x,z,nx:dz,nz:-dx}
   }
+  if(!r.bothLit||r.open)return
+  for(let d=Math.ceil((start-19.5)/39)*39+19.5;d<start+len;d+=39)
+    yield {x:a[0]+dx*(d-start)+dz*o,z:a[1]+dz*(d-start)-dx*o,nx:-dz,nz:dx}
 }
 
 function match(w:World,name:string,l:Lamp,r:Lamp){

@@ -1,6 +1,7 @@
 import {bazaars} from './bazaarGrounds.ts'
 import {fair,fairLength} from './centre/plan.ts'
 import {clamp,distance,nearest,type World} from './geography.ts'
+import {townPlaces,type TownId} from './towns.ts'
 import type {Point} from './types.ts'
 
 // How busy a place is, 0..1. The middle of Соборний is full of people, the
@@ -15,7 +16,24 @@ const station:Point=[5700,6110]
 const grid=24
 const plans=new WeakMap<World,{busy:Busy[];known:Map<number,number>}>()
 
+// The busy places of a town follow from its map: the middle, the station, the
+// streets without cars, and wherever shops and stops are.
+function townPlan(w:World,id:TownId){
+  const {centre,station}=townPlaces(id),busy:Busy[]=[
+    {a:centre,b:centre,level:.85,full:260,fade:800},
+    {a:station,b:station,level:.8,full:120,fade:260}]
+  for(const r of w.city.roads)if(r.type==='pedestrian')
+    for(let i=1;i<r.p.length;i++)busy.push({a:r.p[i-1],b:r.p[i],level:1,full:40,fade:160})
+  const blocks=new Map<string,Point>()
+  for(const {type,p} of w.city.items)if(type==='shop'||type==='bus_stop'){
+    const k=Math.floor(p[0]/72)+','+Math.floor(p[1]/72)
+    if(!blocks.has(k))blocks.set(k,p)
+  }
+  for(const p of blocks.values())busy.push({a:p,b:p,level:.75,full:50,fade:170})
+  return {busy,known:new Map<number,number>()}
+}
 function plan(w:World){
+  if(w.city.town)return townPlan(w,w.city.town as TownId)
   const busy:Busy[]=[]
   for(const r of w.city.roads){
     const avenue=r.name==='Соборний проспект'
