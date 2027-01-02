@@ -116,14 +116,41 @@ const contactShade=`
     // Contact shade takes sky light away; nearby surfaces give some of it back
     // in their own colour. The reflectance is a guess from the pixel's hue, and
     // the return never exceeds what the shade removed, so no wall can glow.
-    vec3 contactLight(vec4 pixel,vec4 shade){
-      vec3 kept=pixel.rgb*shade.a;
-      if(shade.a>.995||pixel.a<.99||pixel.a>1.94)return kept;
+    // Contact shade belongs to the sky light, and direct sun fills most of it.
+    // In linear HDR at 14:00 shaded plaster reaches .115 and sunlit paving .18,
+    // sunlit plaster .3 and more. Dark sunlit asphalt reads .11: keep its shade.
+    vec3 contactLight(vec4 pixel,vec4 shade,vec3 p,vec3 normal){
       const vec3 luma=vec3(.2126,.7152,.0722);
-      float light=dot(pixel.rgb,luma);
+      float light=dot(pixel.rgb,luma),open=shade.a;
+      float sunlit=.7*disc*(1.-night)*smoothstep(.11,.32,light);
+      if(open<.995&&sunlit>0.){
+        // The same channel holds the drifting cloud shadow, which does darken
+        // direct sun. Take it out before the mix and put it back whole.
+        float cloud=cloudShade>0.?1.-cloudCover(p,normal)*contactReach(p.z):1.;
+        open=cloud*mix(min(1.,open/cloud),1.,sunlit);
+      }
+      vec3 kept=pixel.rgb*open;
+      if(open>.995||pixel.a<.99||pixel.a>1.94)return kept;
       vec3 back=shade.rgb*(.45*pixel.rgb/max(max(pixel.r,max(pixel.g,pixel.b)),.001));
-      float limit=.6*light*(1.-shade.a);
+      float limit=.6*light*(1.-open);
       return kept+back*min(1.,limit/max(dot(back,luma),1e-5));
+    }
+`
+// The shade pass lays these shadows, and the composite tells them from contact
+// shade. Both need eyeWorld and sunDir.
+const cloudShadow=`
+    uniform vec2 cloudDrift;
+    uniform float cloudShade;
+    float contactReach(float z){return smoothstep(.8,1.8,-z)*(1.-smoothstep(32.,92.,-z));}
+    float cloudCover(vec3 p,vec3 n){
+      vec3 site=(eyeWorld*vec4(p,1.)).xyz;
+      vec2 uv=(site.xz-site.y*sunDir.xz/max(.25,sunDir.y)-cloudDrift)/256.;
+      // Three soft ridges with different bearings. Integer frequencies
+      // keep the animation continuous across the 256 second clock wrap.
+      vec3 q=abs(2.*fract(uv.x*vec3(2.,-1.,5.)+uv.y*vec3(1.,3.,-3.))-1.);
+      float bank=dot(q*q*(3.-2.*q),vec3(.48,.34,.18));
+      float facing=dot(mat3(eyeWorld)*n,sunDir);
+      return cloudShade*smoothstep(.48,.81,bank)*smoothstep(-.12,.55,facing);
     }
 `
 // Reuse the scene depth. A small sample radius keeps window recesses and
@@ -147,7 +174,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   fallbackLut.needsUpdate=true
   const atmosphereLut={value:fallbackLut}
   const sunPoint=new T.Vector3(),forward=new T.Vector3(),glare=new T.Color(1,.93,.78)
-  const dims=new T.Vector2(),aoSize=new T.Vector2()
+  const dims=new T.Vector2(),shownSize=new T.Vector2(),aoSize=new T.Vector2()
   const post=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const quad=new T.PlaneGeometry(2,2)
   const temporal=temporalOptics(cam),useHistory={value:false}
@@ -273,19 +300,8 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     uniform mat4 invProjection;
     uniform int aoSteps;
     uniform mat4 eyeWorld;
-    uniform vec2 cloudDrift;
     uniform vec3 sunDir;
-    uniform float cloudShade;
-    float cloudCover(vec3 p,vec3 n){
-      vec3 site=(eyeWorld*vec4(p,1.)).xyz;
-      vec2 uv=(site.xz-site.y*sunDir.xz/max(.25,sunDir.y)-cloudDrift)/256.;
-      // Three soft ridges with different bearings. Integer frequencies
-      // keep the animation continuous across the 256 second clock wrap.
-      vec3 q=abs(2.*fract(uv.x*vec3(2.,-1.,5.)+uv.y*vec3(1.,3.,-3.))-1.);
-      float bank=dot(q*q*(3.-2.*q),vec3(.48,.34,.18));
-      float facing=dot(mat3(eyeWorld)*n,sunDir);
-      return cloudShade*smoothstep(.48,.81,bank)*smoothstep(-.12,.55,facing);
-    }
+    ${cloudShadow}
     varying vec2 st;
     vec3 linearPoint(vec2 uv){
       // Place the point where its depth was read, so a plane stays a plane.
@@ -297,7 +313,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     }
     vec4 shade(vec3 p){
       vec3 nor=normalize(cross(dFdx(p),dFdy(p)));
-      float fall=smoothstep(.8,1.8,-p.z)*(1.-smoothstep(32.,92.,-p.z));
+      float fall=contactReach(p.z);
       if(fall<=0.)return vec4(0.,0.,0.,1.);
       // The cap covers the same patch of the scene on a sharper screen.
       vec2 radius=min(max(52.,size.y*.06),size.y*.60/max(-p.z,.3))/size;
@@ -339,7 +355,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     ...(supported?{format:T.RGBFormat,type:T.UnsignedInt101111Type}:{type:T.HalfFloatType}),
     depthBuffer:false
   })
-  const bloomScene=new T.Scene(),doBloom={value:false},useAo={value:true},useSmooth={value:true},halo=bloomPyramid(bloomTarget)
+  const bloomScene=new T.Scene(),doBloom={value:false},useAo={value:true},useSmooth={value:true},sharpness={value:0},halo=bloomPyramid(bloomTarget)
   bloomScene.add(new T.Mesh(quad,new T.ShaderMaterial({
     uniforms:{image:{value:target.texture},size:{value:dims}},depthTest:false,depthWrite:false,vertexShader,
     fragmentShader:`
@@ -368,7 +384,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   })))
   const plume={value:new T.Vector4(0,0,0,0)}
   const m=new T.ShaderMaterial({
-    uniforms:{...road,...trafficGlass,scatterFog,ripples,rain,rainfall,plume,linearDepth:{value:linearDepth?linearDepth.texture:fallbackLut},waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,cloudLight,sunTint,sunRays,airDensity,horizon,sunDir,glow,disc,atmosphereLut,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture},aoSize:{value:aoSize},bloomMap:{value:bloomTarget.texture},shaftMap:{value:shaftTarget?shaftTarget.texture:fallbackLut},doBloom,useAo,useSmooth,useHistory,...temporal.uniforms,...eyeUniforms},
+    uniforms:{...road,...trafficGlass,scatterFog,ripples,rain,rainfall,plume,linearDepth:{value:linearDepth?linearDepth.texture:fallbackLut},waterTime:time,waves:{value:waterWaves},waterProjection:{value:cam.projectionMatrix},eyeWorld:{value:cam.matrixWorld},night,cloudLight,sunTint,sunRays,airDensity,horizon,sunDir,glow,disc,atmosphereLut,image:{value:target.texture},...depthUniforms,occlusion:{value:ao.texture},aoSize:{value:aoSize},bloomMap:{value:bloomTarget.texture},shaftMap:{value:shaftTarget?shaftTarget.texture:fallbackLut},doBloom,useAo,useSmooth,sharpness,cloudDrift,cloudShade,useHistory,...temporal.uniforms,...eyeUniforms},
     depthTest:false,depthWrite:false,
     vertexShader,
     fragmentShader:`
@@ -396,7 +412,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     ${reprojection}
     ${accumulate}
     ${handheldResolve}
-    ${device.mobile?squareTaps:pixelResolve+contactShade}
+    ${device.mobile?squareTaps:pixelResolve+cloudShadow+contactShade}
     // Beams march with four offsets in a 2x2 square; average exactly those.
     float shafts(){
       vec2 grid=vec2(textureSize(shaftMap,0)),at=st*grid,f=at-floor(at);
@@ -456,7 +472,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       ${device.mobile?'vec3 color=useSmooth?smoothCorners(pixel.rgb):pixel.rgb;':`
       pixel.rgb=resolvePixel(pixel.rgb,lo,hi);
       if(useSmooth)pixel.rgb=smoothCorners(pixel.rgb);
-      vec3 color=contactLight(pixel,filteredShade(p,normal));`}
+      vec3 color=contactLight(pixel,filteredShade(p,normal),p,normal);`}
       if(pixel.a>1.94)color=waterMirror(p,color);
       if(rain&&streetReady>.5&&pixel.a<.99&&-p.z<75.){
         vec3 pos=(eyeWorld*vec4(p,1.)).xyz;
@@ -639,7 +655,9 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
   }
   // Leave out what the houses hide. From above the whole city shows.
   const drawScene=()=>renderer.render(scene,cam)
-  const drawScreen=()=>screen.render(scene,cam)
+  // Two samples when the budget has already cut the preset: the low preset
+  // gets there only because the machine cannot hold its frame rate.
+  const drawScreen=(reduced:boolean)=>screen.render(scene,cam,reduced?2:4)
   const city=(frame:TemporalFrame|undefined,draw:()=>void)=>{
     const hidden=frame&&!frame.high?render.hidden:undefined
     hidden?.begin(cam,frame?.cut??0)
@@ -706,7 +724,7 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
       }
     }
     renderer.info.reset()
-    if(!quality||!supported){releaseTargets();temporal.reset();eye?.reset();eyeCut=undefined;eyeHigh=undefined;eyeDt=0;eyeWait=0;city(frame,drawScreen);prepare?.();return}
+    if(!quality||!supported){releaseTargets();temporal.reset();eye?.reset();eyeCut=undefined;eyeHigh=undefined;eyeDt=0;eyeWait=0;city(frame,()=>drawScreen(!!frame?.reduced));prepare?.();return}
     screen.release()
     if(render.internal)dims.copy(render.internal)
     else renderer.getDrawingBufferSize(dims)
@@ -725,6 +743,10 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
     // Keep edge smoothing on whenever neither MSAA nor TAA is active (all
     // phones and desktop reduced mode) so railings and cornices never break into dots.
     useSmooth.value=device.mobile||(samples===0&&!active)
+    // Sharpen in step with the stretch to the physical screen, full at .6.
+    // getSize returns three's own copy, so this never forces a layout.
+    const shown=dims.x/Math.max(1,renderer.getSize(shownSize).x*devicePixelRatio)
+    sharpness.value=.34*Math.max(0,Math.min(1,(1-shown)/.4))
     const needAo=!device.mobile&&!frame?.high&&!frame?.reduced
     const needShafts=!device.mobile&&(sunRays.value>.001||scatterFog.value>0)
     resizeTarget(dims.x,dims.y)

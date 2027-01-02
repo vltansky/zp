@@ -11,6 +11,11 @@ export const windowDressing=`
     return habit<.34?.045:habit>.82?.54:.13+fract(seed*.521)*.27;
   }
   float paintedTimber(float seed,float share){return step(1.-share,fract(seed*.147+.31));}
+  // Every casement hangs at its own angle, both leaves apart.
+  vec3 hungPane(vec3 N,float seed,float leaf){
+    vec2 hang=fract(vec2(seed*.377+leaf*.41,seed*.619+leaf*.27))-.5;
+    return normalize(N+.13*vec3(hang.x*N.z,hang.y*.8,-hang.x*N.x));
+  }
   // By day a net curtain, or a lit room behind clean glass, returns far more
   // light than an empty hole. Measured on the August 2016 street photos: flat
   // windows L* 30..45, stairs 22..25, the palace curtain wall 36..40 (b* -6).
@@ -127,6 +132,7 @@ export const dressedSurface=`
 // upper floors mirror the sky and lower ones the shaded side. Every casement
 // hangs at a slightly different angle, which breaks the line between panes.
 export const skyInGlass=`
+  float skyAhead=1.;
   #ifdef USE_ENVMAP
   float unprobed=pane-coverage;
   if(vMapUv.x<=1. && unprobed>.01){
@@ -134,8 +140,7 @@ export const skyInGlass=`
     vec3 toEye=normalize(viewDelta);
     float seed=floor(roomCode.z+.5);
     float leaf=step(.5,fract(glassUv.x*4.));
-    vec2 hang=fract(vec2(seed*.377+leaf*.41,seed*.619+leaf*.27))-.5;
-    vec3 ray=reflect(-toEye,normalize(N+.13*vec3(hang.x*N.z,hang.y*.8,-hang.x*N.x)));
+    vec3 ray=reflect(-toEye,hungPane(N,seed,leaf));
     float across=42./max(.2,length(ray.xz));
     vec3 there=-viewDelta+ray*across;
     vec2 at=sitePos.xz+ray.xz*across;
@@ -160,6 +165,29 @@ export const skyInGlass=`
     // This replaces the plain highlight, which veiled every pane in grey.
     outgoingLight-=reflectedLight.indirectSpecular*unprobed;
     outgoingLight=mix(outgoingLight,mirrored*recessShade+totalEmissiveRadiance,unprobed*fresnel*clean);
+    skyAhead=mix(1.,sky,unprobed);
+  }
+  #endif
+  #if NUM_DIR_LIGHTS > 0
+  // Neither the street capture nor the blurred lookup holds the sun. Leaves
+  // hang at their own angles, so a few panes at a time catch it. The light that
+  // reached the glass already carries the shadow map and the reveal, and a
+  // shaded window never sparkles.
+  vec3 beam=directionalLights[0].color;
+  float power=max(beam.r,max(beam.g,beam.b));
+  if(vMapUv.x<=1. && pane>.01 && power>.5){
+    vec3 N=transformDirectionByInverseViewMatrix(normal,viewMatrix);
+    vec3 key=transformDirectionByInverseViewMatrix(directionalLights[0].direction,viewMatrix);
+    float seed=floor(roomCode.z+.5),leaf=step(.5,fract(glassUv.x*4.));
+    vec3 ray=reflect(-normalize(viewDelta),hungPane(N,seed,leaf));
+    float glint=pow(max(dot(ray,key),0.),140.);
+    float arrived=reflectedLight.directDiffuse.g*PI/max(beam.g*diffuseColor.g*max(dot(N,key),.02),1e-4);
+    float clean=roomCode.x>0.?1.-.5*paintedTimber(seed,.36):roomCode.y>0.?.6:.8;
+    // Small panes would flicker as they cross pixels.
+    float steady=1.-smoothstep(10.,40.,max(footprint.x,footprint.y));
+    // The sum stays below the bloom threshold of 1.1.
+    vec3 shine=beam/power*(glint*skyAhead*.55*smoothstep(.3,.9,arrived)*smoothstep(.5,2.5,power)*steady*pane*clean);
+    outgoingLight+=min(shine,max(vec3(0.),1.-outgoingLight));
   }
   #endif
 `
