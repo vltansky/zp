@@ -34,3 +34,18 @@ test('the desktop app shares the name of the phone apps and packs every file it 
   ok(build.files.includes('main.mjs'))
   for(const [,file] of main.matchAll(/from '\.\/([^']+)'/g))ok(build.files.includes(file),file)
 })
+
+test('only the Windows and Mac app offers to exit, and the button closes the window',()=>{
+  const run=(userAgent:string,from:string)=>{
+    const made:{className:string;innerHTML:string;onclick:()=>void}[]=[],did:unknown[]=[]
+    runInNewContext(code('appShell')+code('exitApp')+`\n;exitButton(parent,${JSON.stringify(from)})`,{navigator:{userAgent},tr:(t:string)=>t,icon:()=>'',
+      telemetry:{used:(...a:string[])=>did.push(a.join(':'))},Event:class{type:string;constructor(type:string){this.type=type}},setTimeout:(f:()=>void)=>f(),
+      window:{close:()=>did.push('closed'),dispatchEvent:(e:{type:string})=>did.push(e.type)},
+      document:{createElement:()=>({})},parent:{append:(b:never)=>made.push(b)}})
+    made[0]?.onclick()
+    return [made[0]?.innerHTML,...did]
+  }
+  deepEqual(run(chrome+' ZaporizhzhiaDesktop/1.3.0','menu'),['<span>Вийти з гри</span>','exit:menu','pagehide','closed'])
+  deepEqual(run(chrome,'lobby'),[undefined])
+  deepEqual(run(chrome+' ZaporizhzhiaApp/1.0.0','menu'),[undefined])
+})

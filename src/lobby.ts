@@ -1,3 +1,4 @@
+import {exitButton} from './exitApp.ts'
 import {sample,tuningPreview} from './tuningPreview.ts'
 import {tuningPanel} from './tuningPanel.ts'
 import {lockedPaint,markPaint,previewPaint} from './paintPreview.ts'
@@ -346,6 +347,7 @@ export function openLobby(tips:()=>void):Lobby{
       b.dataset.short=short
       b.setAttribute('aria-pressed',String((id==='en')===english))
     }
+    exitButton(tools,'lobby')
     tools.insertAdjacentHTML('beforeend',poweredBy)
     const row=element(root,'div','places'+(last?' returning':''))
     const items=panels.map((p,i)=>{

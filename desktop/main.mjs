@@ -28,11 +28,11 @@ const outside=url=>{if(/^(https|mailto):/.test(url))void shell.openExternal(url)
 const boundsFile=()=>join(app.getPath('userData'),'window.json')
 function savedWindow(){
   try{
-    const {bounds,maximized,fullscreen=true}=JSON.parse(readFileSync(boundsFile(),'utf8'))
+    const {bounds,maximized}=JSON.parse(readFileSync(boundsFile(),'utf8'))
     // The second screen it stood on may be gone.
     const on=screen.getAllDisplays().some(({workArea:a})=>bounds.x<a.x+a.width-80&&bounds.x+bounds.width>a.x+80&&bounds.y>=a.y-20&&bounds.y<a.y+a.height-80)
-    return {bounds:on?bounds:{width:bounds.width,height:bounds.height},maximized,fullscreen}
-  }catch{return {bounds:{width:1280,height:800},maximized:true,fullscreen:true}}
+    return {bounds:on?bounds:{width:bounds.width,height:bounds.height},maximized}
+  }catch{return {bounds:{width:1280,height:800},maximized:true}}
 }
 
 let window
@@ -76,14 +76,15 @@ const fill={
       const end=()=>{if(document.fullscreenElement)document.exitFullscreen().then(done,done)}
       document.addEventListener('fullscreenchange',end,{once:true})
       end()
-      setTimeout(done,1000)
+      // A weak computer may draw this step for seconds. Cut short, the two modes get mixed up.
+      setTimeout(done,15000)
     })`).catch(()=>{/* The page is gone. */})
     if(this.leave)window?.setFullScreen(false)
   }
 }
 
 function open(){
-  const {bounds,maximized,fullscreen}=check?{bounds:{width:960,height:540}}:savedWindow()
+  const {bounds,maximized}=check?{bounds:{width:960,height:540}}:savedWindow()
   window=new BrowserWindow({...bounds,minWidth:640,minHeight:400,show:false,backgroundColor:'#101418',title:'Запоріжжя',
     webPreferences:{contextIsolation:true,sandbox:true,nodeIntegration:false,spellcheck:false}})
   const page=window.webContents
@@ -91,12 +92,20 @@ function open(){
   page.setUserAgent(page.getUserAgent()+' ZaporizhzhiaDesktop/'+app.getVersion())
   if(maximized)window.maximize()
   window.show()
-  // A game fills the screen. A player who left that mode gets the window back next time.
-  if(fullscreen)window.setFullScreen(true)
-  if(!check)window.on('close',()=>{
-    try{writeFileSync(boundsFile(),JSON.stringify({bounds:window.getNormalBounds(),maximized:window.isMaximized(),fullscreen:window.isFullScreen()}))}catch{/* The next start uses the usual size. */}
+  // A game fills the screen, at every start. Leaving that mode lasts until the game is closed.
+  window.setFullScreen(true)
+  // The place of the small window, for a player who leaves full screen. The Exit button of the
+  // game closes the page, and then there is no `close` event to ask the window in.
+  let small
+  const moved=()=>{if(window&&!window.isFullScreen()&&!window.isMinimized())small={bounds:window.getNormalBounds(),maximized:window.isMaximized()}}
+  window.on('resize',moved)
+  window.on('move',moved)
+  window.on('closed',()=>{
+    window=undefined
+    login.stop()
+    if(check||!small)return
+    try{writeFileSync(boundsFile(),JSON.stringify(small))}catch{/* The next start uses the usual size. */}
   })
-  window.on('closed',()=>{window=undefined;login.stop()})
 
   page.setWindowOpenHandler(({url})=>{outside(url);return {action:'deny'}})
   page.on('will-navigate',event=>{
@@ -137,19 +146,27 @@ async function prove(page){
   app.exit(state?.frames>5&&!state.lost&&filled.join()==='true false,false false,true false'?0:1)
 }
 
-// As the game's button does it: from a full window to a small one and back. Each step is the
+// The start as players get it, then the game's button: to a small window and back. Each step is the
 // window's state and the page's own, which must never stay on.
 async function proveFullScreen(page){
   const steps=[]
-  const settled=async()=>{
-    await new Promise(r=>setTimeout(r,4000))
-    steps.push(window.isFullScreen()+' '+await page.executeJavaScript('!!document.fullscreenElement'))
+  // The test computers draw a frame for seconds, so each step gets time to come to rest.
+  const settled=async wanted=>{
+    const from=Date.now(),seen=[]
+    let state,calm=0
+    while(calm<3&&Date.now()-from<30_000){
+      await new Promise(r=>setTimeout(r,1000))
+      state=window.isFullScreen()+' '+await page.executeJavaScript('!!document.fullscreenElement')
+      seen.push(state)
+      calm=state===wanted?calm+1:0
+    }
+    console.log('full screen step',Date.now()-from,seen.join(', '))
+    steps.push(state)
   }
-  window.setFullScreen(true)
-  await settled()
+  await settled('true false')
   for(let i=0;i<2;i++){
-    await page.executeJavaScript('document.documentElement.requestFullscreen().then(()=>1,String)',true)
-    await settled()
+    console.log('asked',await page.executeJavaScript('document.documentElement.requestFullscreen().then(()=>1,String)',true))
+    await settled(i?'true false':'false false')
   }
   console.log('full screen',steps)
   return steps

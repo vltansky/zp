@@ -1,6 +1,7 @@
 // English for the texts used before the city loads: everything launch.ts imports
 // at once. Each player downloads it, so keep the rest in en.ts.
 export default {
+  'Вийти з гри':'Exit game',
   'Кобальтовий хром · VIP':'Cobalt Chrome · VIP',
   'Без тонування':'No tint',
   'Легке тонування':'Light tint',
