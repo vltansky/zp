@@ -45,6 +45,16 @@
 .map-people button[hidden]{display:none!important}
 .map-people button:is(:hover,:focus-visible){border-color:var(--who);background:#3a2634}
 .map-people button b{width:10px;height:11px;background:var(--who);clip-path:polygon(50% 0,100% 100%,50% 76%,0 100%)}
+.map-people :is(u,em)[hidden]{display:none}
+.map-people u{z-index:-1;border-radius:50%;background:radial-gradient(#ff9ad5aa,#ff9ad544 45%,#ff9ad500 72%)}
+.map-people u:first-of-type{background:radial-gradient(#ffc24dcc,#ffc24d55 45%,#ffc24d00 72%)}
+.map-people em{z-index:1;max-width:230px;overflow:hidden;text-overflow:ellipsis;padding:3px 9px 3px 4px;border-radius:10px;background:#14171ce6;color:#fff;font:700 13px/22px system-ui;white-space:nowrap}
+.map-people em b{display:inline-block;margin-right:6px;padding:0 7px;border-radius:7px;background:#ff9ad5;color:#1d1018}
+.map-people em:first-of-type b{background:#ffc24d}
+/* A whole city of people: smaller marks that all show where they head. */
+.map-people[data-busy] i b{width:15px;height:18px;left:-7.5px;top:-10px;border:0;border-radius:0;box-shadow:none;background:#3a1230;clip-path:polygon(50% 0,100% 100%,50% 82%,0 100%)}
+.map-people[data-busy] i b::after{content:"";position:absolute;inset:3px 2.5px 2px;background:#ffb3e0;clip-path:inherit}
+.map-people[data-busy] i[data-me]{z-index:1}.map-people[data-busy] i[data-me] b{width:19px;height:23px;left:-9.5px;top:-13px;background:#162b23}.map-people[data-busy] i[data-me] b::after{background:var(--who)}
 .cityTag{position:absolute;transform:translate(-50%,-100%);font-weight:650;font-size:13px;text-shadow:0 1px 3px #000,0 0 5px #000;color:#fff}
 .cityTag span:not(:empty){position:absolute;bottom:100%;left:50%;transform:translateX(-50%);width:max-content;max-width:min(245px,60vw);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;color:#13211f;background:#fffffff5;border-radius:12px;padding:6px 10px;text-shadow:none;box-shadow:0 2px 8px #0003}
 @media(max-width:650px),(max-height:520px){

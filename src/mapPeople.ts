@@ -6,6 +6,8 @@ import type {Point} from './types.ts'
 
 // Another online player, or the local one, where a map should show them.
 export type MapPerson={peer?:string;name:string;x:number;y:number;z:number;yaw:number;drive:boolean;away?:boolean}
+/** A place where several people are, in metres. */
+export interface MapSpot{x:number;z:number;count:number;name:string}
 type Track={to:MapPerson;from:MapPerson;at:number;span:number}
 type Rect=[left:number,top:number,right:number,bottom:number]
 // How a map draws the ground: where a person falls on it, how far the map is
@@ -77,6 +79,8 @@ export class MapPeople{
   private dots=new Map<string,HTMLElement>()
   private labels:HTMLElement[]=[]
   private rims:HTMLButtonElement[]=[]
+  private glows:HTMLElement[]=[]
+  private signs:HTMLElement[]=[]
   private targets:Point[]=[]
   private go:(x:number,z:number)=>void
   // Takes the focus back when a focused button leaves the picture.
@@ -97,9 +101,10 @@ export class MapPeople{
     this.tracks.clear()
   }
 
-  frame(people:readonly MapPerson[],self:MapPerson|undefined,here:Point,view:MapView,now:number){
+  frame(people:readonly MapPerson[],self:MapPerson|undefined,here:Point,view:MapView,now:number,spots?:readonly MapSpot[]){
     if(!people.length){this.hide();return}
     this.layer.hidden=false
+    this.layer.toggleAttribute('data-busy',!!spots)
     const {width,height,inset}=view
     const box:Rect=[inset[0],inset[1],width-inset[2],height-inset[3]]
     const inside:{x:number;y:number;who:MapPerson}[]=[],outside:Rimmed[]=[]
@@ -126,7 +131,9 @@ export class MapPeople{
       place(el,`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${(who.yaw-view.turn).toFixed(3)}rad)`)
     }
     for(const {x,y,who} of inside)dot(x,y,who,false)
-    const texts=together(inside,64,24).map(group=>({
+    this.crowd(spots??[],view)
+    // Over the whole city only busy spots are named, and the crowd itself stays in sight.
+    const texts=together(spots?[]:inside,64,24).map(group=>({
       x:group.reduce((sum,p)=>sum+p.x,0)/group.length,y:Math.min(...group.map(p=>p.y))-13,
       text:group.length>1?players(group.length):group[0].who.name,me:false
     }))
@@ -134,7 +141,7 @@ export class MapPeople{
     if(self&&mine){
       dot(mine[0],mine[1],self,true)
       // Below the mark: others who stand here are named above it.
-      texts.push({x:mine[0],y:mine[1]+33,text:tr('Ви'),me:true})
+      if(!spots)texts.push({x:mine[0],y:mine[1]+33,text:tr('Ви'),me:true})
     }
     for(const [key,el] of this.dots)if(!seen.has(key)){el.remove();this.dots.delete(key)}
     texts.forEach(({x,y,text,me},i)=>{
@@ -147,7 +154,7 @@ export class MapPeople{
     for(const el of this.labels.slice(texts.length))el.hidden=true
 
     outside.sort((a,b)=>a.far-b.far)
-    const groups=together(outside,136,38).slice(0,rimMarks)
+    const groups=together(spots?[]:outside,136,38).slice(0,rimMarks)
     groups.forEach((group,i)=>{
       const [{x,y,angle,far,who}]=group,button=this.rims[i]??=this.rimButton(i)
       const text=(group.length>1?players(group.length):who.name)+' · '+metres(far)
@@ -163,6 +170,38 @@ export class MapPeople{
       if(button===document.activeElement)this.rest()?.focus()
       button.hidden=true
     }
+  }
+
+  // The more people, the wider the glow. The largest company comes first and is amber.
+  private crowd(spots:readonly MapSpot[],view:MapView){
+    const taken:Rect[]=[],small=view.width<560
+    spots.forEach(({x,z,count,name},i)=>{
+      const at=view.project({name,x,y:0,z,yaw:0,drive:false})!,r=(small?24:40)+Math.min(count,40)*(small?1:1.7)
+      const glow=this.glows[i]??=this.behind('u'),sign=this.signs[i]??=this.behind('em')
+      glow.hidden=false
+      glow.style.width=glow.style.height=2*r+'px'
+      place(glow,`translate(${(at[0]-r).toFixed(1)}px,${(at[1]-r).toFixed(1)}px)`)
+      if(sign.dataset.text!==count+name){
+        sign.dataset.text=count+name
+        const b=document.createElement('b')
+        b.textContent=String(count)
+        sign.replaceChildren(b,name)
+      }
+      // Under the crowd, or over it where another name already stands.
+      const half=Math.min(230,name.length*7.6+46)/2,drop=small?15:26
+      const box=(y:number):Rect=>[at[0]-half,y,at[0]+half,y+28]
+      const free=[at[1]+drop,at[1]-drop-28].map(box).find(a=>!taken.some(b=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1]))
+      sign.hidden=!free
+      if(!free)return
+      taken.push(free)
+      place(sign,`translate(${at[0].toFixed(1)}px,${free[1].toFixed(1)}px) translate(-50%,0)`)
+    })
+    for(const el of [...this.glows.slice(spots.length),...this.signs.slice(spots.length)])el.hidden=true
+  }
+  private behind(tag:string){
+    const el=document.createElement(tag)
+    this.layer.append(el)
+    return el
   }
 
   private rimButton(i:number){

@@ -70,7 +70,7 @@ const places:readonly Panel[]=[
   {id:'dam',title:tr('ДніпроГЕС'),note:tr('Просто на греблі'),at:[[-1453,-1917.6],[-1488.9,-1969.2]]},
   {id:'island',title:tr('Хортиця'),note:tr('Біля Запорозької Січі'),at:[[-2619.5,-796],[-2621,-816]]},
   {id:'bridge',title:tr('Мости'),note:tr('З міста на Хортицю'),at:[[-1610,339.5],[-1748.7,428.6]]},
-  {id:'own',title:tr('Своє місце'),note:tr('Дім, адреса або точка на мапі')}
+  {id:'own',title:tr('Додому'),note:tr('Дім, адреса або точка на мапі')}
 ]
 // Roughly where each picture was taken, to show a familiar one for the last visit.
 const around:readonly (readonly [id:string,at:Point])[]=[['april',[63,-489]],['dam',[-1453,-1918]],['island',[-2620,-796]],['bridge',[-1610,340]]]

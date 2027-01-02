@@ -214,7 +214,7 @@ export default {
   'Мости':'The bridges',
   'З міста на Хортицю':'From the city to Khortytsia',
   'Грати соло':'Play solo',
-  'Своє місце':'Your own place',
+  'Додому':'Go home',
   'Дім, адреса або точка на мапі':'Home, an address or a point on the map',
   'Нік, авто, дім і відкриті місця будуть з вами на будь-якому пристрої.':'Your nickname, car, home and discovered places follow you to any device.',
   'Вулиця, будинок або місце':'Street, house or place',

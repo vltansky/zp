@@ -23,7 +23,8 @@ export function gameMap(bounds:number[],launch:(id:string)=>void){
   const button=document.createElement('button')
   button.id='mapGames'
   button.textContent=tr('Ігри')
-  group.after(button)
+  // One of the map's tabs, next to people and places.
+  ;(document.getElementById('mapTabs')??group.parentElement!).append(button)
   group.add(new Option(tr('Ігри спільноти'),'games'))
   const change=()=>group.dispatchEvent(new Event('change'))
   let retry=false

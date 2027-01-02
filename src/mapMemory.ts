@@ -120,7 +120,7 @@ export function mapMemory(ui:Controls,open:(mark:MemoryMark)=>void,mic:string){
 }
 
 const memoryStyle=`
-#mapMemory,#memoryBack,.memoryBar{position:absolute;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 3px 12px #0004}
+#mapMemory,#memoryBack,.memoryBar{position:absolute;z-index:2;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 3px 12px #0004}
 #mapMemory,#memoryBack{top:12px;left:12px;padding:0 14px;font-size:.93rem;font-weight:600}
 #mapMemory svg{color:var(--accent)}
 #places.memory[open]{grid-template-columns:1fr;grid-template-rows:100%}

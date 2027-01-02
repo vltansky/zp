@@ -9,7 +9,7 @@ import {device} from './deviceProfile.ts'
 import {roadBlocks} from './streetFittings.ts'
 import {kioskPlans} from './kioskPlans.ts'
 import type {walkGuide} from './polyakWalk.ts'
-import {MapPeople,type MapPerson} from './mapPeople.ts'
+import {MapPeople,type MapPerson,type MapSpot} from './mapPeople.ts'
 import {atlasPois,destinations,drawPois} from './atlasPois.ts'
 import summer from '../assets/satellite.jpg'
 import type {Point,Place,City} from './types.ts'
@@ -118,6 +118,9 @@ export class Atlas{
     this.goal=path.at(-1)
     this.walk=path
   }
+  /** The «Люди» tab: people and busy spots, without the marks of places. */
+  company=false
+  spots:readonly MapSpot[]=[]
   satellite=false
   image=new Image()
   zoom=1
@@ -168,6 +171,7 @@ export class Atlas{
     this.refreshSize(false)
     const {width,height}=this.size(false)
     let [l,t,r,b]=this.city.bounds
+    if(!this.news&&this.company)[l,t,r,b]=this.peopleBounds()
     if(!this.news&&(this.exploring||this.doing||this.gameLayer)){
       // All of them at once rather than the whole countryside.
       const all=(this.doing?activities():this.destinations).map(d=>d.p),edge=300
@@ -177,10 +181,22 @@ export class Atlas{
       }
     }
     this.cx=(l+r)/2;this.cz=(t+b)/2
+    // Keep the crowds and the names under them clear of the buttons above and below.
+    if(this.company&&!this.news){this.zoom=Math.min(width/(r-l),(height-144)/(b-t),.25);this.cz+=8/this.zoom;return}
     const compactNews=this.news&&height<400
     this.zoom=Math.min(width/(r-l),height/(b-t))*(compactNews ? .72 : .96)
     // Leave the southern clusters above the phone's zoom controls.
     if(compactNews)this.cz+=12/this.zoom
+  }
+  // Where most people are. A few far travellers must not shrink the city for everyone.
+  private peopleBounds():[number,number,number,number]{
+    const me=this.player,all=[...this.people?.()??[],me],edge=300
+    const span=(list:number[],own:number)=>{
+      const sorted=list.sort((a,b)=>a-b),cut=Math.floor(sorted.length*.07)
+      return [Math.min(sorted[cut],own)-edge,Math.max(sorted[sorted.length-1-cut],own)+edge]
+    }
+    const [l,r]=span(all.map(p=>p.x),me.x),[t,b]=span(all.map(p=>p.z),me.z)
+    return [l,t,r,b]
   }
   // Everything that stays in place: water, parks, houses, streets and kiosks.
   private ground(g:CanvasRenderingContext2D,cx:number,cz:number,k:number,radius:number,streets:Streets,mini:boolean){
@@ -277,7 +293,7 @@ export class Atlas{
       // The expanded atlas owns these labels. Build them only on a zoomed-in
       // map so minimap frames and opening the overview do no extra indexing.
       this.offered=this.offers(width,height)
-      if(!this.gameLayer&&k>.29){
+      if(!this.company&&!this.gameLayer&&k>.29){
         this.pois??=atlasPois(world)
         g.save();g.setTransform(ratio,0,0,ratio,0,0)
         const occupied=[...this.destinations.map(p=>p.p),...(this.sights?.()??[]).map(p=>p.p),...this.offered.map(p=>p.p),[x,z] as Point]
@@ -303,15 +319,15 @@ export class Atlas{
         g.fillStyle=selected?'#9df5cc':'#f7f7f3';g.fill();g.strokeStyle='#152321';g.lineWidth=2/k;g.stroke()
         g.fillStyle='#112521';g.font='bold '+11/k+'px Arial';g.fillText(String(i+1),p.p[0],p.p[1]+4/k)
       }
-      if(!this.gameLayer)this.drawSights(g,cx,cz,k,width,height,false,ratio)
-      if(!this.exploring&&!this.doing){
+      if(!this.company&&!this.gameLayer)this.drawSights(g,cx,cz,k,width,height,false,ratio)
+      if(!this.company&&!this.exploring&&!this.doing){
         const active=this.destinations.findIndex(p=>this.selection.id===p.id)
         this.destinations.forEach((p,i)=>{if(i!==active)drawPin(p,i,false)})
         if(active>=0)drawPin(this.destinations[active],active,true)
       }
     }
     // The map of discoveries leaves out what other categories are for.
-    const own=!mini&&(this.exploring||this.doing||this.gameLayer||!!this.news)
+    const own=!mini&&(this.company||this.exploring||this.doing||this.gameLayer||!!this.news)
     if(!own)for(const m of this.craft?.()??[]){
       if(Math.abs(m.x-cx)>radius||Math.abs(m.z-cz)>radius)continue
       g.save();g.translate(m.x,m.z);g.scale(1/k,1/k)
@@ -393,11 +409,13 @@ export class Atlas{
     const {width,height}=this.size(false),{cx,cz,zoom}=this
     if(!width||!height)return
     this.marks??=new MapPeople(this.map.parentElement!,(x,z)=>{this.cx=x;this.cz=z;this.render()},()=>document.querySelector('#places .close'))
-    this.marks.frame(people,undefined,[this.player.x,this.player.z],{
+    const me=this.player,spots=this.company&&zoom<.45?this.spots:undefined
+    // The glow would hide the arrow on the canvas, so the player stands over it too.
+    this.marks.frame(people,spots&&{name:'',x:me.x,y:me.y,z:me.z,yaw:me.yaw+me.view,drive:me.drive},[me.x,me.z],{
       width,height,turn:0,inset:[84,28,84,84],
       project:p=>[width/2+(p.x-cx)*zoom,height/2+(p.z-cz)*zoom],
       toward:p=>[p.x-cx,p.z-cz]
-    },now)
+    },now,spots)
   }
   hidePeople(){this.marks?.hide()}
   person(p:Point){
@@ -452,7 +470,7 @@ export class Atlas{
   // Known places show from the middle zoom on, and what stands in every yard only close up.
   private offers(width:number,height:number):readonly Activity[]{
     const {zoom:k,cx,cz,doing}=this
-    if(this.exploring||this.gameLayer||!doing&&k<.2)return []
+    if(this.company||this.exploring||this.gameLayer||!doing&&k<.2)return []
     const list=[...activities()]
     if(k>=(doing?.5:1.2)){
       const w=width/2/k,h=height/2/k
@@ -515,20 +533,21 @@ export class Atlas{
     g.restore()
   }
   event(p:Point){
-    const rally=this.exploring?undefined:this.rally?.()
+    const rally=this.exploring||this.company?undefined:this.rally?.()
     return rally?.mark&&distance(p,rally.mark)*this.zoom<18?rally:undefined
   }
   point(e:MouseEvent):Point{
     const {left,top,width,height}=this.map.getBoundingClientRect()
     return [this.cx+(e.clientX-left-width/2)/this.zoom,this.cz+(e.clientY-top-height/2)/this.zoom]
   }
-  caller(p:Point){return this.exploring||this.gameLayer?undefined:this.callers?.().find(c=>distance(p,c.p)*this.zoom<16)}
+  caller(p:Point){return this.company||this.exploring||this.gameLayer?undefined:this.callers?.().find(c=>distance(p,c.p)*this.zoom<16)}
   sight(p:Point):Place|undefined{
-    if(this.gameLayer)return
+    if(this.company||this.gameLayer)return
     return [...this.doing?[]:this.sights?.()??[],...this.offered].filter(a=>distance(p,a.p)*this.zoom<16).sort((a,b)=>distance(p,a.p)-distance(p,b.p))[0]
   }
   hit(p:Point){
     const [x,z]=fireworkPlace.target
+    if(this.company)return
     if(!this.gameLayer&&!this.exploring&&Math.hypot((p[0]-x)*this.zoom,(p[1]-z)*this.zoom+34)<16)return fireworkPlace
     return this.destinations.filter(a=>distance(p,a.p)*this.zoom<18).sort((a,b)=>distance(p,a.p)-distance(p,b.p))[0]
   }

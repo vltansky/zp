@@ -1,8 +1,8 @@
 import {icon} from './controlIcons.ts'
 import {closeMark} from './cardKeys.ts'
-import {placeName,tr} from './i18n.ts'
+import {tr} from './i18n.ts'
 import {telemetry} from './telemetry.ts'
-import {cityDistrict} from './cityDistrict.ts'
+import {spotName} from './busySpots.ts'
 import {shownName} from './cityHud.ts'
 import {countdown} from './discover/happening.ts'
 import type {Controls} from './control.ts'
@@ -27,6 +27,7 @@ type Link={
 }
 
 const style=`
+#mapCall{flex:none;padding:0 20px 14px} #mapCall:not(:has(>:not([hidden]))),#places.pickSpawn #mapCall{display:none} #places:not(.people) #detail:has(~#mapCall){padding-bottom:4px} #meetupForm:not([hidden]){max-height:50dvh;overflow:auto}
 #meetupOpen{gap:8px;margin-top:7px;width:100%;display:flex;align-items:center;justify-content:center;color:var(--accent);font-size:.91rem;border:1px solid var(--line);border-radius:8px} #meetupOpen[hidden]{display:none}
 #meetupOpen svg,#meetups svg,#meetupCard svg{width:18px;height:18px}
 #meetupForm{margin-top:8px;display:flex;flex-direction:column;gap:6px}
@@ -81,12 +82,11 @@ export function meetups(ui:Controls,link:Link){
     chips('spot',[['pin',tr('Вибрана точка')],['here',tr('Я тут')]])+
     chips('wait',[['0',tr('Зараз')],['10',tr('Через 10 хв')],['20',tr('Через 20 хв')]])+
     '<button type="button" class="go">'+tr('Оголосити збір')+'</button>'
-  if(detail){
-    const meetHere=document.getElementById('meetHere')
-    ;(meetHere??detail.lastElementChild)?.after(open,form)
-    if(!meetHere)detail.append(open,form)
-  }
-  const aside=places?.querySelector('aside')
+  // Under the list of people and under the chosen place alike.
+  const call=document.createElement('div'),aside=places?.querySelector('aside')
+  call.id='mapCall'
+  call.append(open,form)
+  aside?.append(call)
   // At the top of the map panel, so players see the meetups when they open the map.
   if(aside&&detail){const header=aside.querySelector(':scope>header');if(header)header.after(board);else detail.before(board)}
 
@@ -94,16 +94,7 @@ export function meetups(ui:Controls,link:Link){
     const p=ui.atlas.selection
     return spot==='here'?[ui.player.x,ui.player.z] as Point:(p.p as Point)
   }
-  function label(p:Point){
-    let best:string|undefined,far=220
-    for(const s of [...(ui.atlas.sights?.()??[]),...ui.atlas.city.places]){
-      const d=Math.hypot(s.p[0]-p[0],s.p[1]-p[1])
-      if(d<far){far=d;best=placeName(s.name)}
-    }
-    if(best)return best
-    const road=ui.player.world.street(...p,true,true).edge?.r.name
-    return road?placeName(road):cityDistrict(p[0],p[1])??tr('Точка на мапі')
-  }
+  const label=(p:Point)=>spotName(ui.atlas,p)
   function paintForm(){
     for(const b of form.querySelectorAll<HTMLButtonElement>('[data-kind] button'))b.setAttribute('aria-pressed',String(b.dataset.v===kind))
     for(const b of form.querySelectorAll<HTMLButtonElement>('[data-spot] button'))b.setAttribute('aria-pressed',String(b.dataset.v===spot))
@@ -151,7 +142,7 @@ export function meetups(ui:Controls,link:Link){
   function paintBoard(){
     const live=supported?list.filter(m=>m.start+life>now()):[]
     board.hidden=!live.length
-    open.querySelector('span')!.textContent=tr('Збір тут')+(live.length?' · '+live.length:'')
+    open.querySelector('span')!.textContent=tr('Зібрати людей тут')+(live.length?' · '+live.length:'')
     const t=now()
     const key=live.map(m=>[m.id,m.going,m.joined?1:0,m.mine?1:0,when(m,t),link.admin()?1:0].join(':')).join('|')
     if(key===painted)return
@@ -188,7 +179,7 @@ export function meetups(ui:Controls,link:Link){
   function go(m:Meetup){
     telemetry?.used('meetup','go-'+m.kind)
     const text=tr(kindName[m.kind])+' · '+label([m.x,m.z])
-    if(ui.arrive)ui.arrive([m.x,m.z],text,()=>{})
+    if(ui.arrive)ui.arrive([m.x,m.z],text,()=>(places as HTMLDialogElement|null)?.close())
     else{ui.atlas.goal=[m.x,m.z];ui.atlas.render()}
   }
 

@@ -7,6 +7,7 @@ import {mount} from './mount.mjs'
 const source=`
   import {PerspectiveCamera} from 'three'
   import {Controls} from './src/control.ts'
+  import {meetups} from './src/meetups.ts'
   import {menuReady} from './src/menu.ts'
   const place={id:'test',name:'Запоріжжя',p:[-60,-60],target:[0,-10]}
   const empty={roads:[],areas:[],walls:[],walks:[]}
@@ -33,9 +34,44 @@ const source=`
   }
   requestAnimationFrame(tick)
   menuReady()
+  meetups(controls,{send:()=>true,admin:()=>false,display:name=>name}).support(true)
 `
 const texts=(page,root)=>page.evaluate(root=>[...document.querySelectorAll(root+' .map-people>:is(span,button):not([hidden])')].map(e=>e.textContent).sort(),root)
 const out=process.argv[2]
+// The map opens on «Люди»: everyone is an arrow, busy spots glow, and the list leads to them.
+async function people(page,name,press){
+  assert.ok(await page.evaluate(()=>document.getElementById('places').classList.contains('people')),'the map opens on people')
+  assert.match(await page.textContent('#peopleList .spot b'),/Гість 2/,'nobody is together, so the nearest player is offered')
+  await page.evaluate(()=>{
+    document.getElementById('places').close()
+    const spot=(n,x,z,drive)=>Array.from({length:n},(_,i)=>({name:'Гість '+(x+i),peer:'p'+(x+i),x:x+Math.cos(i*2.4)*12*Math.sqrt(i),y:0,z:z+Math.sin(i*2.4)*12*Math.sqrt(i),yaw:i,drive:drive??i%3>0}))
+    others=[...spot(24,458,1600),...spot(11,2224,1222,false),...spot(9,-1480,-1930),...spot(6,1870,450,true),
+      ...Array.from({length:30},(_,i)=>({name:'Їде '+i,x:-1700+i*170,y:0,z:-1900+(i*977)%4000,yaw:i,drive:true}))]
+    document.getElementById('radar').click()
+  })
+  await page.waitForFunction(()=>document.querySelectorAll('#mapSide .map-people em:not([hidden])').length>2)
+  assert.match(await page.textContent('#mapCrowd'),/81/)
+  const rows=await page.evaluate(()=>[...document.querySelectorAll('#peopleList .spot:not([hidden])')].map(r=>r.innerText.replace(/\s+/g,' ')))
+  assert.equal(rows.length,4,rows.join('|'))
+  assert.match(rows[0],/^24 .*16 на авто/);assert.match(rows[1],/^11 .*Усі пішки/);assert.match(rows[3],/^6 .*Усі на авто/)
+  assert.match(await page.textContent('#peopleList p'),/Ще 31 гравець у місті/)
+  assert.equal(await page.locator('#mapSide .map-people>span:visible').count(),0,'no names over the whole city')
+  assert.equal(await page.locator('#mapSide .map-people i').count()>60,true)
+  for(const s of ['#mapCrowd','#mapPlaces','#places .close','#peopleList .ride','#meetupOpen'])assert.ok(await page.locator(s).first().evaluate(e=>{
+    const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}),name+': '+s+' is covered')
+  if(out)await page.screenshot({path:`${out}/people-tab-${name}.png`})
+  await press('#peopleList .see')
+  assert.ok(await page.locator('#mapSide .map-people>span:visible').count()>0,'names come back close up')
+  // This city has no streets to arrive at, so only the request is checked here.
+  await page.evaluate(()=>{controls.arrive=(p,label,then)=>{window.ridden=p;then()}})
+  await press('#peopleList .ride')
+  const [x,z]=await page.evaluate(()=>ridden)
+  assert.ok(Math.hypot(x-458,z-1600)<40,`the trip leads to ${x},${z}`)
+  assert.equal(await page.evaluate(()=>document.getElementById('places').open),false,'the map closes on arrival')
+  await page.evaluate(()=>{others=[{name:'Гість 2',x:2000,y:0,z:-2000,yaw:0,drive:true}];document.getElementById('radar').click()})
+  await press('#mapPlaces')
+  assert.ok(await page.locator('#mapGroup').isVisible()&&!await page.locator('#peopleList').isVisible())
+}
 await withBrowser(async browser=>{
   for(const [name,view] of [['desktop',{viewport:{width:1280,height:800}}],['phone',{query:'qa&touch=1',viewport:{width:390,height:844},hasTouch:true,isMobile:true}],
     ['phone-wide',{query:'qa&touch=1',viewport:{width:844,height:390},hasTouch:true,isMobile:true}]]){
@@ -79,6 +115,7 @@ await withBrowser(async browser=>{
     await page.evaluate(()=>{others=[]})
     await page.waitForFunction(()=>document.querySelector('#overlook .map-people').hidden)
     await page.evaluate(()=>{map.finish();others=[{name:'Гість 2',x:2000,y:0,z:-2000,yaw:0,drive:true}];document.getElementById('radar').click()})
+    await people(page,name,press)
     await page.waitForFunction(()=>document.querySelector('#mapSide .map-people i'))
     assert.deepEqual(await texts(page,'#mapSide'),['Гість 2'])
     if(out)await page.screenshot({path:`${out}/people-flat-${name}.png`})

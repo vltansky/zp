@@ -60,6 +60,7 @@ import {Atlas,type Sight} from './map.ts'
 import {coastSwings} from './swing.ts'
 import {Overlook,type MapTravel} from './overlook.ts'
 import type {MapPerson} from './mapPeople.ts'
+import {peopleTab} from './peopleTab.ts'
 import {addressPanel,travel as arriveAt,travelToMatch as matchTravel} from './addressPanel.ts'
 import {driftBrake,Thumb,keyDrive,sprint,touchMode} from './joystick.ts'
 import {touchGuard} from './touchGuard.ts'
@@ -539,6 +540,7 @@ export class Controls{
         this.mode();atlas.goal=undefined;places.close();menu.close()
       })
     },()=>cancelArrival(places),action=>telemetry?.used('map-news',action))
+    const company=peopleTab(atlas,places,player,()=>this.others(),(p,name,then)=>this.arrive?.(p,name,then))
     const search=addressPanel(el('ui'),[fireworkPlace,...player.world.city.places],()=>[player.x,player.z],hit=>{
       if(departure.point(hit.target,hit.label)){
         search.dialog.close()
@@ -571,7 +573,7 @@ export class Controls{
         this.mapCompany()
         // The rows lead to the nearest things, and the player has moved since.
         if(group.value==='activities'){fillList();select(atlas.selection)}
-        atlas.fit();atlas.render()
+        company.opened();atlas.fit();atlas.render()
         // The selected destination may be below the fold on a deep link.
         el('list').querySelector('[aria-current="true"]')?.scrollIntoView({block:'nearest'})
       }
@@ -939,7 +941,7 @@ export class Controls{
         fillList()
       }
       el('fireworkMap').setAttribute('aria-pressed',String(p===fireworkPlace))
-      atlas.selection=p
+      atlas.selection=p;company.picked()
       ;[...el('list').children].forEach((node,i)=>node.setAttribute('aria-current',String(atlas.destinations[i].id===p.id)))
       const timed=el('timedRoute')
       timed.hidden=p.id!=='home'&&p.id!=='april'&&p.id!=='damba'
@@ -985,13 +987,12 @@ export class Controls{
     }
     const regroup=(id?:string)=>{
       fillList()
-      atlas.fit()
+      company.leave();atlas.fit()
       select(atlas.destinations.find(p=>p.id===id)??atlas.destinations[0]??origin)
     }
     group.onchange=()=>regroup()
     this.mapFinds=id=>{
-      group.value='finds'
-      if(!places.open)open(places)
+      group.value='finds';if(!places.open)open(places)
       regroup(id)
     }
     fillList()
