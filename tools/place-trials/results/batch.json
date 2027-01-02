@@ -1,0 +1,104 @@
+{
+  "individualElapsed": 49.50609625000001,
+  "twoBatchesElapsed": 12.205797500000003,
+  "combinedElapsed": 6.225145541,
+  "savedElapsedPct": 87.42549703462026,
+  "combinedStdout": 1008,
+  "individualStdout": 6189,
+  "combinedJson": 38558,
+  "inspectIdentical": true,
+  "posesIdentical": true,
+  "poseCount": 14,
+  "perDistrict": [
+    {
+      "revision": "c3608f8dd6f33f220bad94c9a305ecadaae8085b",
+      "ways": [
+        99009369,
+        200241867,
+        6398007,
+        99256205
+      ],
+      "individual": {
+        "elapsed": 24.717788125000006,
+        "stdoutBytes": 3576,
+        "jsonBytes": 20199,
+        "poseBytes": 1050
+      },
+      "batch": {
+        "elapsed": 6.138239375000001,
+        "stdoutBytes": 595,
+        "jsonBytes": 21856,
+        "poseBytes": 1041
+      },
+      "pctSaved": {
+        "elapsed": 75.17,
+        "stdoutBytes": 83.36,
+        "jsonBytes": -8.2,
+        "poseBytes": 0.86
+      },
+      "speedup": 4.03,
+      "inspectIdentical": true,
+      "posesIdentical": true,
+      "nPoses": 6,
+      "perWayPoses": [
+        0,
+        3,
+        0,
+        3
+      ],
+      "nObservations": 10,
+      "minifiedBatchBytes": 17188,
+      "diffFields": [
+        [],
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "revision": "c3608f8dd6f33f220bad94c9a305ecadaae8085b",
+      "ways": [
+        195056679,
+        195056699,
+        195056875,
+        195056737
+      ],
+      "individual": {
+        "elapsed": 24.788308125000004,
+        "stdoutBytes": 2613,
+        "jsonBytes": 15360,
+        "poseBytes": 1394
+      },
+      "batch": {
+        "elapsed": 6.0675581250000015,
+        "stdoutBytes": 520,
+        "jsonBytes": 16753,
+        "poseBytes": 1385
+      },
+      "pctSaved": {
+        "elapsed": 75.52,
+        "stdoutBytes": 80.1,
+        "jsonBytes": -9.07,
+        "poseBytes": 0.65
+      },
+      "speedup": 4.09,
+      "inspectIdentical": true,
+      "posesIdentical": true,
+      "nPoses": 8,
+      "perWayPoses": [
+        3,
+        3,
+        0,
+        2
+      ],
+      "nObservations": 7,
+      "minifiedBatchBytes": 12894,
+      "diffFields": [
+        [],
+        [],
+        [],
+        []
+      ]
+    }
+  ]
+}

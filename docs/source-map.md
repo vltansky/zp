@@ -140,7 +140,7 @@
 | `relay/` | Сервер сетевой игры на Cloudflare |
 | `skills/` | Навыки агентов |
 | `store/` | Тексты и картинки для Google Play и App Store, [publishing.md](publishing.md) |
-| `tools/` | Индекс архивных фотографий, `tools/sendChange.mjs` — отправка изменения игрока из ChatGPT |
+| `tools/` | [Замеры восстановления Космоса и Бабурки](../tools/place-trials/README.md), индекс архивных фотографий, `tools/sendChange.mjs` — отправка изменения игрока из ChatGPT |
 | `.github/` | Журнал изменений, запрос сборки сайта, запросы игроков, [занятые issue](../skills/zp-github-issues/SKILL.md#2-claim) |
 | `.vs/` | Как запустить игру и проверить её руками |
 

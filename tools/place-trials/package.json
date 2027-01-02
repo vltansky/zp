@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "dependencies": {
+    "h3-js": "4.5.0",
+    "js-tiktoken": "1.0.21"
+  }
+}
