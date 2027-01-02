@@ -40,7 +40,7 @@ export type DeviceBudget={
 }
 
 const desktop:DeviceBudget={mobile:false,antialias:true,pixels:4300000,ratios:[.78,1.13,1.65],sharpRatio:2,textureSize:Infinity,modelTexture:1024,groundTexture:1024,shadowMapSize:Infinity,nearPages:Infinity,anisotropy:8,pedestrians:60,cars:76}
-const handheld:DeviceBudget={mobile:true,antialias:false,pixels:1200000,ratios:[1,1.35,1.7],sharpRatio:1.9,textureSize:512,modelTexture:256,groundTexture:256,shadowMapSize:1024,nearPages:130,anisotropy:2,pedestrians:28,cars:48}
+const handheld:DeviceBudget={mobile:true,antialias:false,pixels:920000,ratios:[.9,1.15,1.45],sharpRatio:1.5,textureSize:512,modelTexture:256,groundTexture:256,shadowMapSize:1024,nearPages:96,anisotropy:2,pedestrians:22,cars:36}
 
 // Keep retry settings on the current URL. A reload must pick them up before
 // the first model and the material arrays decode, even without web storage.

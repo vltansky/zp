@@ -697,7 +697,11 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         waiting=0
         chat.finish(event.type==='reject'?(event.reason==='moderation'?moderationNotice():event.reason==='muted'?tr('Адмін вимкнув вам чат. Спробуйте пізніше.'):tr('Зачекайте й повторіть')):'')
       }
-      if(event.type==='chat'&&event.id>(peers.get(event.name)??Infinity)){
+      if(event.type==='chat'&&(event as {history?:boolean,nick?:string}).history===true){
+        const h=event as {nick?:string}
+        const label=typeof h.nick==='string'&&h.nick?h.nick:display(event.name)
+        chat.append(event.name,event.text,false,label,false,roles.get(event.name),event.reportId)
+      }else if(event.type==='chat'&&event.id>(peers.get(event.name)??Infinity)){
         peers.set(event.name,event.id)
         if(event.text.startsWith('📍 Маршрут ')){
           const point=readPin(event.text,ui.atlas.city.bounds)
