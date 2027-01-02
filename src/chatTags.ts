@@ -132,7 +132,15 @@ export function tagPicker(input:HTMLInputElement,button:HTMLButtonElement,people
     write((before(input.value,from)?'':' ')+'@',from,to)
   }
   input.addEventListener('input',look)
-  return {list,close,key(key:string){
+  // A name pressed in the chat goes where the caret is, in place of an unfinished tag.
+  function mention(label:string){
+    if(input.disabled)return
+    const from=input.selectionStart??input.value.length,to=input.selectionEnd??from
+    const typed=list.hidden?undefined:typedTag(input.value,from),at=typed?.at??from
+    write((before(input.value,at)?'':' ')+'@'+label+(/^\s/.test(input.value.slice(to))?'':' '),at,to)
+    close()
+  }
+  return {list,close,mention,key(key:string){
     if(list.hidden)return false
     if(key==='ArrowDown')choose(chosen+1)
     else if(key==='ArrowUp')choose(chosen-1)
