@@ -1,3 +1,4 @@
+import {withMarketHalls} from './marketHalls.ts'
 import {withSamsonaForecourt} from './samsonaForecourt.ts'
 import {withChumachenkaAtb} from './chumachenkaAtb.ts'
 import {withCentralVarus} from './varusCentral.ts'
@@ -58,6 +59,7 @@ function cinemaPaving():Area{
 }
 
 export function withMarketYard(city:City):City{
+  city=withMarketHalls(city)
   city=withAmstorApron(city)
   city=withRekordnyi(city)
   city=withPiskyModules(withPiskyShell(withSilpoPisky(withPisky(city))))
