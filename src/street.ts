@@ -227,7 +227,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   }
   for(const [i,[x,z]] of restaurantShrubs.entries())if(inside(x,z))tree(x,z,1.78+.31*(i%4),4)
   const courtyard=c.i===1&&c.j===-2
-  const {onWalk,onPlatform,blocksShop}=streetLimits(c,w,plan.shops)
+  const {onWalk,onFront,onPlatform,blocksShop}=streetLimits(c,w,plan.shops)
   const addTree=(x:number,z:number,h:number,species:number,diameter?:number,row=false,column=0,yard=false)=>{
     if(restaurantCourt(x,z))return
     // A canopy peak can overhang a surfaced walk just as it can a
@@ -453,7 +453,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if((x-fishCourt.x)**2+(z-fishCourt.z)**2<(fishCourt.apron+.35)**2)return
     if(blocksTufts(c.areas,x,z))return
     if(c.covers.some(r=>r.play&&inArea(x,z,{type:r.kind,p:r.p})))return
-    if(!lowered&&!tramAt(c,x,z)&&!onPlatform(x,z)&&!onWalk(x,z)&&!onPaving(plan.walks,x,z)&&!onPaving(plan.margins,x,z))batch.stamp(plane,tufts,x,w.height(x,z)+.13*d,z,d,.37*d,1,new T.Quaternion().setFromAxisAngle(up,angle),0xaba47e)
+    if(!lowered&&!onFront(x,z)&&!tramAt(c,x,z)&&!onPlatform(x,z)&&!onWalk(x,z)&&!onPaving(plan.walks,x,z)&&!onPaving(plan.margins,x,z))batch.stamp(plane,tufts,x,w.height(x,z)+.13*d,z,d,.37*d,1,new T.Quaternion().setFromAxisAngle(up,angle),0xaba47e)
   }
   if(near){
     for(let i=0;i<320;i++){
@@ -668,7 +668,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
   }
   // Park fixtures have now passed collision checks. Only retained
   // trunks can support the additional surveyed branches on this page.
-  yield* thickets(batch,w,c,lod,stems,avenue,(x,z,h)=>!onWalk(x,z)&&!onPaving(plan.walks,x,z)
+  yield* thickets(batch,w,c,lod,stems,avenue,(x,z,h)=>!onFront(x,z)&&!onWalk(x,z)&&!onPaving(plan.walks,x,z)
     &&!avoid(x,z,Math.max(6,h*.45))&&!w.wet(x,z)&&!w.wall(x,z,2)
     &&!c.covers.some(r=>distance([x,z],r.p[0])<5))
   if(lod<2&&c.crossings.length)drawCrossingSigns(batch,c,w,blocks,pole,plane,(x,z)=>tended(x,z)||avoid(x,z,1))

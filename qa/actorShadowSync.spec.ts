@@ -12,7 +12,7 @@ const pen=new Proxy({},{get:(_,name)=>name==='getImageData'||name==='createImage
   :()=>({addColorStop(){},width:1})})
 const element=()=>({width:64,height:64,style:{},getContext:()=>pen,addEventListener(){},removeEventListener(){}})
 class Picture{addEventListener(){}removeEventListener(){}decode(){return new Promise(()=>{})}}
-Object.assign(globalThis,{Image:Picture,document:{createElement:element,createElementNS:element}})
+Object.assign(globalThis,{Image:Picture,document:{getElementById:()=>null,createElement:element,createElementNS:element}})
 sourceHooks()
 const {Atmosphere}=await import('../src/light.ts')
 

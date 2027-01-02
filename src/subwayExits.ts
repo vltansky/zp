@@ -29,8 +29,13 @@ export function exitSegments(world:World){
 }
 
 export function continueOutside(world:World,f:Flight,lane:number){
-  const [id,index,limit]=exits.get(Number(f.r.id.split('/').at(-1)))!
-  const road=world.city.roads.find(r=>r.id===id)!
+  const exit=exits.get(Number(f.r.id.split('/').at(-1))),road=exit&&world.city.roads.find(r=>r.id===exit[0])
+  // A stair outside the sweep has no known walk above it: turn round at its head.
+  if(!exit||!road)return Array.from({length:9},(_,i)=>{
+    const a=(i+1)*Math.PI/10
+    return f.point(f.end+lane*Math.sin(a),lane*Math.cos(a))
+  })
+  const [id,index,limit]=exit
   const segment=id===89948272&&f.sign<0?5:index
   const left=f.local(...road.p[segment]),right=f.local(...road.p[segment+1])
   const [near,far]=left[0]<right[0]?[left,right]:[right,left]

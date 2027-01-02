@@ -30,7 +30,7 @@ async function issueOf(request,github){
   for(let page=1;page<=3;page++){
     const issues=await github('GET','/issues?state=all&labels=player-request&creator=github-actions%5Bbot%5D&per_page=100'+(page>1?'&page='+page:'')).catch(e=>console.warn('Issue:',e.message))
     const found=Array.isArray(issues)?issues.find(i=>i.body?.includes(`<!-- zp-request:${request} -->`)):undefined
-    if(found||!Array.isArray(issues)||issues.length<100)return found?.number
+    if(found||!Array.isArray(issues)||issues.length<100)return found
   }
 }
 
@@ -58,7 +58,7 @@ export async function open(entry,github){
     if(e.status!==422)throw e
     await github('PATCH','/git/refs/heads/'+branch,{sha:commit.sha,force:true})
   })
-  const pull=await github('POST','/pulls',{title:change.title,body:describe(entry,await issueOf(entry.request,github)),head:branch,base:'main',draft:true})
+  const pull=await github('POST','/pulls',{title:change.title,body:describe(entry,(await issueOf(entry.request,github))?.number),head:branch,base:'main',draft:true})
   await github('POST',`/issues/${pull.number}/labels`,{labels:['player-change']}).catch(e=>console.warn('Label:',e.message))
   return {pr:pull.number}
 }
@@ -117,7 +117,7 @@ if(import.meta.main){
       if(!issue)continue
       const comment=await publish(entry,issue,github)
       await queue('/'+id+'/work',{comment,upto:entry.log.at(-1).at})
-      console.log(id,'log in issue',issue)
+      console.log(id,'log in issue',issue.number)
     }catch(error){
       console.log('::warning::'+id+' '+String(error.message).replace(/\s+/g,' '))
     }

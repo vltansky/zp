@@ -8,6 +8,8 @@ import type {Point} from './types.ts'
 // photographs 2016-2026). The exact tone of each roof is not surveyed.
 export const boulevardRoofs=new Set([118587475,118587476,118587478,137939398,137939400,138150861,
   138219143,138219151,143977979,164372384,164433967,164372278,115537714,115537719])
+// Painted or rusting sheet iron on the old houses of other towns.
+export const ironRoofs=[0x6c4238,0x7a4a3b,0x5f6a63,0x74797b,0x6a3229,0x84898a]
 export const boulevardTiles=[0x6c2a24,0x632d27,0x763329,0x5d2924,0x6a3229]
 
 // Shift every edge of a clockwise ring by d (positive = inward) and meet

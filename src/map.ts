@@ -8,6 +8,7 @@ import {MiniLayer} from './miniLayer.ts'
 import {device} from './deviceProfile.ts'
 import {roadBlocks} from './streetFittings.ts'
 import {kioskPlans} from './kioskPlans.ts'
+import {town} from './towns.ts'
 import type {walkGuide} from './polyakWalk.ts'
 import {MapPeople,type MapPerson,type MapSpot} from './mapPeople.ts'
 import {atlasPois,destinations,drawPois} from './atlasPois.ts'
@@ -289,7 +290,7 @@ export class Atlas{
     }
     if(!mini&&!this.news){
       g.fillStyle='#9cbab3';g.font='600 '+11/k+'px system-ui';g.textAlign='center'
-      for(const [name,px,pz] of [[tr('ХОРТИЦЯ'),-2380,2010],[tr('ДНІПРО'),-580,2450],[tr('ЗАПОРІЖЖЯ'),2740,-810]] as const)g.fillText(name,px,pz)
+      if(!town)for(const [name,px,pz] of [[tr('ХОРТИЦЯ'),-2380,2010],[tr('ДНІПРО'),-580,2450],[tr('ЗАПОРІЖЖЯ'),2740,-810]] as const)g.fillText(name,px,pz)
       // The expanded atlas owns these labels. Build them only on a zoomed-in
       // map so minimap frames and opening the overview do no extra indexing.
       this.offered=this.offers(width,height)
@@ -343,7 +344,7 @@ export class Atlas{
       this.drawCallers(g,x,z,k,mini,width,ratio)
       this.drawRally(g,x,z,k,mini,width,ratio)
     }
-    this.garages.draw(g,k,cx,cz,width,height,mini,!own&&(mini||!this.category)&&!document.body.classList.contains('gaming'))
+    if(!town)this.garages.draw(g,k,cx,cz,width,height,mini,!own&&(mini||!this.category)&&!document.body.classList.contains('gaming'))
     // Show the physical obstruction across the lane at street scale.
     // Keep the player arrow above it and leave citywide navigation uncluttered.
     for(const b of blocks){
@@ -355,7 +356,7 @@ export class Atlas{
       for(const side of [-1,1])g.fillRect(side*4-1,-2,2,4)
       g.restore()
     }
-    if(!own){
+    if(!own&&!town){
       const [sx,sz]=fireworkPlace.target
       g.save();g.translate(sx,sz);g.scale(1/k,1/k)
       const offset=mini?0:34
@@ -548,7 +549,7 @@ export class Atlas{
   hit(p:Point){
     const [x,z]=fireworkPlace.target
     if(this.company)return
-    if(!this.gameLayer&&!this.exploring&&Math.hypot((p[0]-x)*this.zoom,(p[1]-z)*this.zoom+34)<16)return fireworkPlace
+    if(!town&&!this.gameLayer&&!this.exploring&&Math.hypot((p[0]-x)*this.zoom,(p[1]-z)*this.zoom+34)<16)return fireworkPlace
     return this.destinations.filter(a=>distance(p,a.p)*this.zoom<18).sort((a,b)=>distance(p,a.p)-distance(p,b.p))[0]
   }
   zoomBy(n:number,anchor:Point=[this.cx,this.cz]){

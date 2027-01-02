@@ -1,0 +1,5 @@
+export {scene as gardenAlley} from './gardenAlley.ts'
+export {scene as gardenFountain} from './gardenFountain.ts'
+export {scene as gardenGate} from './gardenGate.ts'
+export {scene as gardenPond} from './gardenPond.ts'
+export {scene as theatreFountain} from './theatreFountain.ts'

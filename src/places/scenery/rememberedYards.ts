@@ -1,6 +1,7 @@
 import {withCharivnaStop} from './charivnaStop.ts'
 import {gymnasium11,gymnasium11Walk} from '../../edu/oldTown.ts'
 import {withCharivnaParking} from './charivnaParking.ts'
+import {withPreobrazhenskoho19} from './preobrazhenskoho19.ts'
 import {withNurseryYard} from './krakivskaNursery.ts'
 import {withPiskyGate} from './piskyCampuses.ts'
 import {withIntradeParking} from './intradeParking.ts'
@@ -51,7 +52,7 @@ const avramenkaWalk:Road={id:-132637283,type:'footway',surface:'asphalt',w:1.6,
   p:[[9199.7,-284.85],[9207.08,-292.36],[9277.7,-345.94],[9283.2,-347.3]]}
 
 export function rememberedYards(city:City){
-  city=withPiskyGate(withNurseryYard(city))
+  city=withPreobrazhenskoho19(withPiskyGate(withNurseryYard(city)))
   city=withCharivnaStop(city)
   city=withIntradeParking(withCharivnaParking(withSkelnaParking(withRainbowSquare(practiceCourse(city)))))
   if(city.buildings.some(b=>b.id===gymnasium11)&&!city.roads.some(r=>r.id===gymnasium11Walk.id))

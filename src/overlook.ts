@@ -1,4 +1,5 @@
 import {fireworkPlace} from './newYear/fireworkPlace.ts'
+import {town} from './towns.ts'
 import {tr} from './i18n.ts'
 import {CityTour,tourStops} from './cityTour.ts'
 import {Quaternion,Vector3,type PerspectiveCamera} from 'three'
@@ -102,6 +103,7 @@ export class Overlook{
     if(navigation){
       const launch=document.createElement('button')
       launch.id='fireworkTravel'
+      launch.hidden=!!town
       launch.innerHTML='✴ '+tr('До ялинки · Запустити салют')+' <kbd>F</kbd>'
       launch.onclick=()=>{if(!this.tour)this.travel(fireworkPlace.p,fireworkPlace)}
       dialog.append(launch)
@@ -189,7 +191,7 @@ export class Overlook{
         return
       }
       if(this.flight||this.tour)return
-      if(e.code==='KeyF'&&navigation){
+      if(e.code==='KeyF'&&navigation&&!town){
         e.preventDefault()
         if(!e.repeat)this.travel(fireworkPlace.p,fireworkPlace)
         return
@@ -207,6 +209,9 @@ export class Overlook{
       }
       e.preventDefault()
     }
+    // A focused label that leaves the map drops focus to the body, outside the
+    // dialog: without this, M and the arrows die until the next click.
+    document.addEventListener('keydown',e=>{if(dialog.open&&e.target===document.body)dialog.onkeydown!(e)})
   }
 
   get active(){return !!this.saved}

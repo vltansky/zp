@@ -5,6 +5,8 @@ import type {Building,Point} from '../../types.ts'
 // Edges run clockwise so the outward normal points towards the drive.
 type Wing=readonly [start:number,sections:number|readonly number[],from:Point,to:Point]
 const walls=new Map<number,readonly [vertices:number,...wings:Wing[]]>([
+  // Six entrances on the nursery-facing wall of Preobrazhenskoho 19.
+  [102808893,[6,[4,6,[-4524.88,2940.17],[-4425.9,3030.99]]]],
   // August 2016 street entrances, estimated from the portico and canopy.
   // Offsets are fractions along the clockwise edge. See docs/places/civic-facades.md.
   [49037905,[8,[2,[.55],[682,-301.46],[625.63,-344.07]]]],

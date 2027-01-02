@@ -28,7 +28,7 @@ function weight({transfer}:Page){
 // slots per level of detail so a wide overview cannot evict street pages.
 export async function groundCache(bytes:Uint8Array<ArrayBuffer>){
   const path=location.pathname
-  if(!/\/groundWorker-[\w-]+\.js$/.test(path)||!crypto.subtle||!self.indexedDB)return
+  if(!/\/(?:townG|g)roundWorker-[\w-]+\.js$/.test(path)||!crypto.subtle||!self.indexedDB)return
   const digest=await crypto.subtle.digest('SHA-256',bytes)
   const version=path+':'+Array.from(new Uint8Array(digest)).join('.')
   const db=await new Promise<IDBDatabase>((resolve,reject)=>{

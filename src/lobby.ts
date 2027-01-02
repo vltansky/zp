@@ -113,7 +113,7 @@ export function openLobby(tips:()=>void):Lobby{
   let wake=()=>{}
   const settlePlace=(p:Start)=>{lobby.picked=p;telemetry?.lobby('place');if(!placeSettled){placeSettled=true;settle(p)}}
   let placeSettled=false
-  const lobby:Lobby={place:new Promise(r=>settle=r),likely:highlighted,wish:{},changed:()=>new Promise(r=>wake=r),ready:new Promise(r=>settleReady=r),leave,loaded:()=>{loading.dataset.ready='';telemetry?.lobby('ready');cityReady=true;consider()}}
+  const lobby:Lobby={place:new Promise(r=>settle=r),likely:highlighted,wish:{},changed:()=>new Promise(r=>wake=r),ready:new Promise(r=>settleReady=r),leave,loaded:()=>{loading.dataset.ready='';telemetry?.lobby('ready');cityReady=true;if(!returning())touched=performance.now();consider()}}
   // An account may bring its home and last start a moment later.
   let choice:SpawnChoice|{kind:'home'}|{kind:'map'}|undefined,label='',asHome=false,home=savedHome()
   const kept=()=>{
@@ -753,8 +753,15 @@ export function openLobby(tips:()=>void):Lobby{
   // The city is ready before the player pressed: go in with the choices so far, as the
   // city used to open by itself. Somebody busy choosing gets a short countdown with a
   // way to stay instead, and «Залишитися» keeps the lobby for the rest of the visit.
-  const busyFor=5000,countFrom=3
-  let touched=-Infinity,autoTimer=0,counting=0,note:HTMLElement|undefined,left=0,say:(n:number)=>void=()=>{}
+  // A first visit always sees the steps: its «Поїхали» lights up with «Місто готове»,
+  // and the lobby goes in by itself only after 30 seconds without any interaction.
+  const busyFor=5000,idleFor=30000,countFrom=3
+  // A saved visit, a previous game or a kept lobby choice means the player has been here.
+  // Read once, when the lobby opens: choosing a place writes zp-lobby-place during this visit.
+  const cameBack=!!(last||read(()=>localStorage.getItem('zp-played'))||read(()=>localStorage.getItem(placeKey))||
+    read(()=>localStorage.getItem(rideKey))||read(()=>playerStore.getItem(chosenCarKey)))
+  const returning=()=>cameBack||!!last
+  let touched=performance.now(),autoTimer=0,counting=0,note:HTMLElement|undefined,left=0,say:(n:number)=>void=()=>{}
   const typing=()=>{
     const a=document.activeElement
     return a instanceof HTMLInputElement||a instanceof HTMLTextAreaElement||a instanceof HTMLSelectElement||!!root.querySelector('dialog[open]')||
@@ -763,8 +770,21 @@ export function openLobby(tips:()=>void):Lobby{
   function stopAuto(){clearTimeout(autoTimer);clearInterval(counting);autoTimer=counting=0;note?.remove();note=undefined}
   function consider(){
     if(!cityReady||went||stayed||here==='wait'||!root.isConnected)return
+    if(!returning())root.classList.add('cityReady')
     if(document.hidden)return
-    if(typing()||performance.now()-touched<busyFor){if(!note)showCount()}
+    clearTimeout(autoTimer);autoTimer=0
+    const idle=performance.now()-touched
+    if(!returning()){
+      // Still choosing, or not idle long enough yet: look again once the idle time is up.
+      if(typing()||idle<idleFor){
+        if(note){note.remove();note=undefined;clearInterval(counting);counting=0}
+        autoTimer=window.setTimeout(consider,typing()?1000:idleFor-idle+50)
+        return
+      }
+      if(!note)showCount()
+      return
+    }
+    if(typing()||idle<busyFor){if(!note)showCount()}
     else if(!note)autoEnter()
   }
   function autoEnter(){
@@ -784,7 +804,8 @@ export function openLobby(tips:()=>void):Lobby{
     note.setAttribute('role','status')
     const text=element(note,'span')
     const stay=button(note,'stay',tr('Залишитися'),()=>{stayed=true;stopAuto()})
-    const draw=say=()=>{text.textContent=tr('Заходимо через')+' '+left+'…'}
+    const draw=()=>{text.textContent=tr('Заходимо через')+' '+left+'…'}
+    say=draw
     draw()
     counting=window.setInterval(()=>{
       if(document.hidden)return
@@ -796,16 +817,26 @@ export function openLobby(tips:()=>void):Lobby{
     },1000)
     void stay
   }
-  const touch=()=>{
+  const touch=(e:Event)=>{
+    // Returning players keep the former rule: only presses, keys and input count.
+    if(returning()&&!['pointerdown','keydown','input','focusin'].includes(e.type))return
     touched=performance.now()
+    if(!returning()){
+      // A first visit that does anything starts its idle time again, countdown included.
+      // Keep «Залишитися» until its click, or pressing it would never keep the lobby.
+      const onStay=e.target instanceof Element&&!!e.target.closest('#lobby .autoEnter .stay')
+      if(note&&!onStay){note.remove();note=undefined;clearInterval(counting);counting=0}
+      if(cityReady&&!note)consider()
+      return
+    }
     // Busy again during the count: back to the full count, keeping the same note and its button.
     if(note&&!typing()){left=countFrom;say(left)}
     if(cityReady&&!note)consider()
   }
-  for(const type of ['pointerdown','keydown','input'])window.addEventListener(type,touch,{capture:true,passive:true})
-  root.addEventListener('focusin',e=>{if(e.target instanceof HTMLInputElement)touch()},true)
+  for(const type of ['pointerdown','pointermove','keydown','input','wheel','touchmove'])window.addEventListener(type,touch,{capture:true,passive:true})
+  root.addEventListener('focusin',e=>{if(e.target instanceof HTMLInputElement)touch(e)},true)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)consider()})
-  telemetry?.lobbyExit(()=>({lobby_step:here,lobby_go:went==='go'?'1':'0',lobby_ready:cityReady?'1':'0',lobby_auto:went==='auto'?'1':'0'}))
+  telemetry?.lobbyExit(()=>({lobby_step:here,lobby_go:went==='go'?'1':'0',lobby_ready:cityReady?'1':'0',lobby_auto:went==='auto'?'1':'0',lobby_who:returning()?'back':'new'}))
 
   // The usual loading screen comes back, over the chosen place.
   const overAvenue=()=>panels[open].id==='april'||open===own&&choice?.kind==='map'

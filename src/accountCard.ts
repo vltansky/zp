@@ -6,6 +6,7 @@ import {tr} from './i18n.ts'
 import {nameField} from './playerProfile.ts'
 import {showMilestones} from './profileMilestones.ts'
 import {playerStore} from './playerSave.ts'
+import {telemetry} from './telemetry.ts'
 
 export async function portrait(file:Blob){
   if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>10*1024*1024)throw new Error()
@@ -21,16 +22,11 @@ export async function portrait(file:Blob){
 
 export function showCard(panel:HTMLElement,nick:string,member:string,current:()=>boolean,status:(message:string,error?:boolean)=>void){
   const root=panel.querySelector<HTMLElement>('[data-card]')!
-  const labels=[tr('Авто'),tr('Лелека'),tr('Човен'),tr('Зірка')]
   root.innerHTML=`
-    <span data-face></span>
+    <button type="button" data-face aria-label="${tr('Вибрати фото для профілю')}" title="${tr('Вибрати фото для профілю')}"></button>
     <div><label data-nickname for="cardNick">${tr('Нікнейм')}</label>
     <input id="cardNick" class="nick" maxlength="20" autocomplete="off" placeholder="${tr('Гість')}"><span data-title hidden></span></div>
-    <div data-avatars role="group" aria-label="${tr('Аватар')}">
-      ${avatars.map((id,i)=>`<button data-avatar="${id}" aria-label="${labels[i]}">${icon(id)}</button>`).join('')}
-      <button data-photo aria-label="${tr('Вибрати фото для профілю')}">${icon('camera')}</button>
-      <input type="file" hidden accept="image/jpeg,image/png,image/webp">
-    </div>`
+    <input type="file" hidden accept="image/jpeg,image/png,image/webp">`
   nameField(root.querySelector('#cardNick')!,nick,applyNickname)
   const data=readProgress(member)
   showMilestones(panel,data,status)
@@ -39,22 +35,18 @@ export function showCard(panel:HTMLElement,nick:string,member:string,current:()=
   const bar=panel.querySelector('progress')!
   bar.value=xp%100
   bar.setAttribute('aria-label',tr('Досвід до наступного рівня'))
-  const face=root.querySelector('[data-face]')!
-  const buttons=root.querySelectorAll<HTMLButtonElement>('[data-avatar]')
-  const photo=root.querySelector<HTMLButtonElement>('[data-photo]')!
+  const face=root.querySelector<HTMLButtonElement>('[data-face]')!
   const picker=root.querySelector<HTMLInputElement>('[type=file]')!
   let revision=0
   function render(value:string){
-    const custom=value.startsWith('data:')
-    photo.setAttribute('aria-pressed',String(custom))
-    for(const button of buttons)button.setAttribute('aria-pressed',String(button.dataset.avatar===value))
-    if(custom){
+    if(value.startsWith('data:')){
       const image=new Image()
-      image.alt=tr('Аватар')
+      image.alt=''
       image.src=value
       face.replaceChildren(image)
     }else face.innerHTML=icon(value)
   }
+  // Players who picked a built-in symbol before the picker was removed keep it.
   const saved=playerStore.getItem(avatarKey)
   render(validAvatar(saved)?saved:avatars[0])
   function select(value:string){
@@ -62,11 +54,7 @@ export function showCard(panel:HTMLElement,nick:string,member:string,current:()=
     playerStore.setItem(avatarKey,value)
     render(value)
   }
-  for(const button of buttons)button.onclick=()=>{
-    revision++
-    try{select(button.dataset.avatar!)}catch{status(tr('Не вдалося зберегти аватар.'),true)}
-  }
-  photo.onclick=()=>picker.click()
+  face.onclick=()=>picker.click()
   picker.onchange=async()=>{
     const file=picker.files?.[0]
     if(!file)return
@@ -75,7 +63,13 @@ export function showCard(panel:HTMLElement,nick:string,member:string,current:()=
     const version=++revision
     try{
       const value=await portrait(file)
-      if(current()&&version===revision)select(value)
-    }catch{if(current()&&version===revision)status(tr('Не вдалося зберегти аватар.'),true)}
+      if(!current()||version!==revision)return
+      select(value)
+      telemetry?.used('avatar','photo')
+    }catch{
+      if(!current()||version!==revision)return
+      telemetry?.used('avatar','failed')
+      status(tr('Не вдалося зберегти аватар.'),true)
+    }
   }
 }

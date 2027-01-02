@@ -25,7 +25,7 @@ export const events={
   zp_stage:{blobs:['stage']},
   zp_street:{blobs:['graphics'],doubles:['retry']},
   zp_ready:{blobs:['stage','graphics','app','account'],doubles:[...loading,...steps,'load_ms']},
-  zp_leave:{blobs:['stage','graphics','lobby_step','lobby_go','lobby_ready','lobby_auto'],doubles:[...loading,...steps,'waited_ms']},
+  zp_leave:{blobs:['stage','graphics','lobby_step','lobby_go','lobby_ready','lobby_auto','lobby_who'],doubles:[...loading,...steps,'waited_ms']},
   zp_started:{blobs:[...referral,'photo_source','photo_visitor','app','site']},
   zp_active60:{},
   zp_first_move:{blobs:['stage','mode','photo_source','photo_visitor']},

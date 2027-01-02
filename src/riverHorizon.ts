@@ -13,17 +13,20 @@ import {farLamps} from './farLamplight.ts'
 import {bankProfile,coastWeight,downsampleHorizon,projectGranite,reachGrid} from './horizonGrid.ts'
 import {device} from './deviceProfile.ts'
 import type {World} from './geography.ts'
+import {town} from './towns.ts'
+import {townHorizon} from './townHorizon.ts'
 import {worksSkyline} from './works/skyline.ts'
 import {skylineWalls} from './riverSkyline.ts'
+import {buildingHooks} from './places/registry.ts'
 import {distantFragment,distantVertex,blocksVertex,blocksFragment} from './horizonShader.ts'
 import type {Atmosphere} from './light.ts'
 
-export const preloadHorizon=()=>patientImage(raster)
+export const preloadHorizon=()=>town?undefined:patientImage(raster)
 
-export async function riverHorizon(world:World,background=false,ready?:Promise<HTMLImageElement>){
-  const {bounds}=world.city
-  const image=await (ready??preloadHorizon())
-  const {width,height}=image,[left,top,right,bottom]=bounds
+async function homeHorizon(world:World,ready?:Promise<HTMLImageElement>){
+  const [left,top,right,bottom]=world.city.bounds
+  const image=await (ready??patientImage(raster))
+  const {width,height}=image
   if(width!==Math.ceil((right-left)/10)||height!==Math.ceil((bottom-top)/10))
     throw Error('Rebuild horizon.webp for current map bounds')
   const canvas=document.createElement('canvas')
@@ -38,7 +41,13 @@ export async function riverHorizon(world:World,background=false,ready?:Promise<H
   // GPU VRAM and ~15 MB JS heap while keeping water/land channels unblended.
   const step=device.mobile?2:1
   const sampled=step>1?downsampleHorizon(rawPixels,width,height,step):{pixels:rawPixels,width,height}
-  const pixels=sampled.pixels,fw=sampled.width,fh=sampled.height,cell=10*step
+  return {...sampled,cell:10*step}
+}
+
+export async function riverHorizon(world:World,background=false,ready?:Promise<HTMLImageElement>){
+  const {bounds}=world.city
+  const [left,top]=bounds
+  const {pixels,width:fw,height:fh,cell}=town?townHorizon(world):await homeHorizon(world,ready)
   const field=new T.DataTexture(pixels,fw,fh)
   field.magFilter=field.minFilter=T.LinearFilter
   field.needsUpdate=true
@@ -82,7 +91,7 @@ export async function riverHorizon(world:World,background=false,ready?:Promise<H
   mesh.visible=false
   // Share the terrain uniforms so weather and page hand-off stay in sync.
   if(background)await resumeLater()
-  const walls=skylineWalls(world.city.buildings,world.height)
+  const walls=skylineWalls(world.city.buildings,world.height,buildingHooks)
   const blocks=new T.BufferGeometry()
   blocks.setAttribute('position',new T.BufferAttribute(walls.positions,3))
   blocks.setAttribute('grid',new T.BufferAttribute(walls.grid,4))

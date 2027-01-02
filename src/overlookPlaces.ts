@@ -1,5 +1,6 @@
 import {fireworkPlace} from './newYear/fireworkPlace.ts'
 import {placeName,tr} from './i18n.ts'
+import {town} from './towns.ts'
 import {Matrix4,Vector3,type PerspectiveCamera} from 'three'
 import {atlasPois} from './atlasPois.ts'
 import type {World} from './geography.ts'
@@ -44,7 +45,7 @@ export class OverlookPlaces{
     this.layer.hidden=true
     this.overlays=[...dialog.querySelectorAll<HTMLElement>('footer > *, .overlook-zoom, #fireworkTravel')]
     this.hints=world.city.places.map(place=>this.hint(place.id,'place',place.name,place.p,place))
-    this.hints.push(this.hint(fireworkPlace.id,'place',tr('Пульт салюту'),fireworkPlace.target,fireworkPlace))
+    if(!town)this.hints.push(this.hint(fireworkPlace.id,'place',tr('Пульт салюту'),fireworkPlace.target,fireworkPlace))
     if(this.measure)this.measure.font='600 13px system-ui'
     dialog.append(this.layer)
   }

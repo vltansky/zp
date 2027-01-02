@@ -72,7 +72,10 @@ export interface Hud{
 }
 // Three stars, three plain rules. The first one is also the pass mark.
 export type Goals=[string,string,string]
-export interface Result{sectors?:HTMLElement;seconds?:number;met:[boolean,boolean,boolean];rows:[string,string][]}
+export interface Result{
+  /** Hryvnias of an open-ended shift, and why it ended if the player did not end it. */
+  takings?:number;walkout?:boolean
+  sectors?:HTMLElement;seconds?:number;met:[boolean,boolean,boolean];rows:[string,string][]}
 export interface TouchKey{id:'up'|'down'|'act';label:string;text:string}
 
 export interface Run{
@@ -81,6 +84,8 @@ export interface Run{
   restart?():void
   /** A match with other people. It goes on behind the pause page and has no start over; afterwards this asks for the next one. */
   again?():void
+  /** Ends an open-ended run with what it has earned so far. */
+  end?():Result
   // Titles of the pause and result pages of a run that can be restarted.
   card?(result?:Result):{eyebrow:string;title:string;goals?:Goals;
     /** What leaving it is called. */

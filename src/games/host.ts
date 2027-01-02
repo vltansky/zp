@@ -17,7 +17,8 @@ import {along} from '../navigation.ts'
 import type {createDesk} from './index.ts'
 import {telemetry} from '../telemetry.ts'
 import {giverMark} from './giverMark.ts'
-import {givers,waiting,type Giver} from './givers.ts'
+import {givers as homeGivers,waiting,type Giver} from './givers.ts'
+import {town} from '../towns.ts'
 import {parse,storageKey} from './progress.ts'
 import type {Input,Operator,Stage} from './types.ts'
 
@@ -121,6 +122,7 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
   // those come from the saved record.
   let saved0:ReturnType<typeof parse>|undefined
   const stars=(id:string)=>desk?desk.progress.stars(id):saved0?.best[id]?.stars??0
+  const givers=town?[]:homeGivers
   let callers:Giver[]=[],near:Giver|undefined,since=1
   const ask=()=>{callers=givers.filter(g=>waiting(g,stars))}
   try{saved0=parse(playerStore.getItem(storageKey))}catch{saved0=undefined}// Blocked storage: everyone starts afresh.
@@ -133,7 +135,7 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
   // of `callers`: those turn to the player in the street and wear an arrow.
   const night:Caller={who:tr('Ніч на Райдузі'),p:rainbowSquare,tone:'#ff8f5a',reach:600,
     note:tr('Дрифт на площі. Кнопка старту з’явиться на місці.'),picked:()=>telemetry?.used('raduga','marker')}
-  ui.atlas.callers=()=>[...callers,night]
+  ui.atlas.callers=()=>town?[]:[...callers,night]
   // Two places invite whoever comes by. One button serves both. The square also
   // calls people on foot and at speed: the boulevard passes 52 m from its middle.
   const offers=[
@@ -172,7 +174,13 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
   }
   let editor:ReturnType<typeof import('./creator/index.ts').creator>|undefined
   if(workshop.load)ui.atlas.games=gameMap(world.city.bounds,id=>void create(id))
+  // Every task starts and ends on the streets of Запоріжжя.
+  const elsewhere=()=>{
+    if(town)ui.toast(tr('Ігри чекають у Запоріжжі. Поверніться туди потягом.'))
+    return !!town
+  }
   async function create(route?:string){
+    if(elsewhere())return
     if(!workshop.load||loading||desk?.running||editor?.running)return
     loading=true
     try{
@@ -183,6 +191,7 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     finally{loading=false}
   }
   const open=async(who?:Giver,quick?:Quick,from:'road'|'key'|'link'='key')=>{
+    if(elsewhere())return
     if(loading||editor?.running||editor?.editing)return
     loading=true
     try{
@@ -196,7 +205,7 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     catch(error){console.error('games',error);telemetry?.fault('games',error);ui.toast(tr('Завдання не завантажилися. Перевірте з’єднання'))}
     finally{loading=false}
   }
-  const spot=workshop.load&&!new URLSearchParams(location.search).has('creator')?spotlight(ui.touch,()=>{
+  const spot=workshop.load&&!town&&!new URLSearchParams(location.search).has('creator')?spotlight(ui.touch,()=>{
     const p=ui.player
     return !loading&&!ui.paused&&!editor?.running&&!desk?.running&&!offer&&!ui.rally?.taking&&!p.ride&&!p.trip&&!p.craft?.active&&!p.belowStreet&&!p.seat&&!p.inClub&&!p.swim
   },create,()=>void open()):undefined
