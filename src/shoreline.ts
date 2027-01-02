@@ -140,3 +140,17 @@ export function shoreline(area:Area):Test{
     return yes
   }
 }
+
+// Streets ask about water up to 16 m beyond their own page (street.ts).
+const reach=20
+/** Which pages the water really reaches, out of the many its bounding box covers. */
+export function waterPages(area:Area,water:Test,page:number){
+  const banks=new Set<string>()
+  for(const ring of [area.p,...area.holes??[]])for(let n=0,m=ring.length-1;n<ring.length;m=n++){
+    const [ax,az]=ring[m],[bx,bz]=ring[n]
+    for(let i=Math.floor((Math.min(ax,bx)-reach)/page);i<=(Math.max(ax,bx)+reach)/page;i++)
+      for(let j=Math.floor((Math.min(az,bz)-reach)/page);j<=(Math.max(az,bz)+reach)/page;j++)banks.add(i+','+j)
+  }
+  // No bank near the page, so its centre answers for all of it.
+  return (i:number,j:number)=>banks.has(i+','+j)||water((i+.5)*page,(j+.5)*page)
+}

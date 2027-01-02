@@ -30,6 +30,8 @@ const recoverySeconds=2,failedSeconds=20
 // frames get less than 7% shorter, the processor holds them up, not the pixels.
 const helped=.93
 const judgedStep=3
+// Slower than 30 frames a second before the first move.
+const heavyFrame=.033,heavyStep=4
 // Wait between attempts whose answer is unlikely to change.
 const firstWait=8,longestWait=160
 // The full picture goes away again at once when the small one was this much
@@ -107,6 +109,16 @@ export class FrameBudget{
   startLight(){
     this.reset()
     this.level=1
+  }
+  // `seconds` is one street frame timed behind the loading screen. A card that
+  // needs this long ends up near this step anyway, seconds into the drive.
+  // Higher relief also thins out players and traffic, so leave that to play.
+  startFor(seconds:number){
+    if(!(seconds>heavyFrame))return false
+    this.step=Math.max(this.step,heavyStep)
+    this.level=Math.max(this.level,1)
+    this.rest=reliefRest
+    return true
   }
   get scale(){return this.sharp?this.ceiling:this.scales[this.step]}
   get reduced(){return this.step>0}

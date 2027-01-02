@@ -334,6 +334,18 @@ test('a reduced start recovers resolution with stable fast frames',()=>{
   assert.equal(budget.reduced,false)
 })
 
+test('a street that is heavy behind the loading screen opens light, and a fast one in full',()=>{
+  const fast=new FrameBudget()
+  assert.equal(fast.startFor(.02),false)
+  assert.deepEqual(fast.steps,[0,0])
+  const slow=new FrameBudget()
+  assert.equal(slow.startFor(.04),true)
+  // Relief above one would also hide players and thin out traffic.
+  assert.deepEqual(slow.steps,[4,1])
+  feed(slow,1500,1/60)
+  assert.deepEqual(slow.steps,[0,0],'a wrong guess does not last')
+})
+
 test('a busy processor drops small parts and distant streets, and gets them back',()=>{
   const b=new FrameBudget()
   assert.deepEqual(b.relief,{reach:1,ring:1,parts:0})

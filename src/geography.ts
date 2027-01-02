@@ -135,7 +135,7 @@ import {casterMargin} from './groundShade.ts'
 import {riverGranite} from './riverGranite.ts'
 import {talus,type Boulder} from './talus.ts'
 import {riverGrade} from './riverGrade.ts'
-import {shoreline} from './shoreline.ts'
+import {shoreline,waterPages} from './shoreline.ts'
 import {planDoors,type Door,type DoorPlan} from './doorPlan.ts'
 import {osnovaAreas,osnovaId} from './edu/osnovaPlan.ts'
 import {courtRoads} from './islandCourt.ts'
@@ -551,7 +551,9 @@ export class World {
       const water=a.type==='water'?shoreline(a):undefined
       if(water)this.basins.set(water,a)
       if(water)waterRings.set(a,water)
+      const reached=water&&waterPages(a,water,size)
       visit(a.p,c=>{
+        if(reached&&!reached(c.i,c.j))return
         c.areas.push(a)
         if(water)c.water.push(water)
       })

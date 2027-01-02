@@ -1,5 +1,5 @@
 {
- "reason": "Refresh code size and phone heap from main 0ecf2511 after city, rally and rewards additions. Clean main and the reconstruction tools produced identical standalone builds on add37a09. Existing tolerances and visual baselines retained.",
+ "reason": "The Draco decoder is a 0.19 MB wasm file counted as media; it cuts the models from 40.6 to 20.1 MB",
  "views": {
   "phone courtyard": {
    "numbers": {
@@ -49,10 +49,10 @@
   },
   "files": {
    "numbers": {
-    "code": 18.1,
+    "code": 18.2,
     "map": 22.9,
-    "media": 15.6,
-    "model": 40.5
+    "media": 16.1,
+    "model": 20.1
    }
   },
   "day courtyard": {

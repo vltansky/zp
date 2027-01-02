@@ -17,7 +17,8 @@ import {buildFleet,fleetReady} from './vehicleLod.ts'
 import {peerWarmup} from './peerWarmup.ts'
 import {buildInTurn,lifeTurn} from './lifeShaders.ts'
 import {inSlices,finish,resumeLater,runFor} from './startupWork.ts'
-import {completeWarmup,uniforms} from './warmScene.ts'
+import {uniforms} from './warmScene.ts'
+import {gaugeStreet,pictureDrawn} from './openingFrames.ts'
 import {startup,chosen,progress,failed,land} from './startup.ts'
 import {loadingFrame,loadingTimer} from './hiddenLoad.ts'
 import {clubMemory} from './clubMemory.ts'
@@ -370,7 +371,7 @@ async function start(){
   const farSlots=farBudget(device,2,recovering).cars
   if(fullGarage&&pedestrian){
     if(gentle)await resumeLater()
-    const assembly=fleetSteps(world,traffic,fullGarage.classic,pedestrian.riders,fullGarage.models,fullGarage.aveo,fullGarage.buses,road,trams,fullGarage.tram,vehicleGlass)
+    const assembly=fleetSteps(world,traffic,fullGarage.classic,pedestrian.riders,fullGarage.models,fullGarage.aveo,fullGarage.buses,road,trams,fullGarage.tram,vehicleGlass,o=>optic.compileAsync(o,sky.quality))
     fleet=gentle?await buildFleet(VehicleWorker,async()=>handoff?inSlices(assembly):finish(assembly)):finish(assembly)
     if(farSlots)farCars=finish(farTraffic(world,traffic.lanes,farSlots))
     fleetGroup.add(fleet.group)
@@ -796,7 +797,7 @@ async function start(){
     await resumeLater()
     fitDriver(garageFleet.choices,ped.riders)
     if(mobileFast)await resumeLater()
-    const assembly=fleetSteps(world,traffic,rest.classic,ped.riders,rest.models,rest.aveo,rest.buses,road,trams,rest.tram,vehicleGlass)
+    const assembly=fleetSteps(world,traffic,rest.classic,ped.riders,rest.models,rest.aveo,rest.buses,road,trams,rest.tram,vehicleGlass,o=>optic.compileAsync(o,sky.quality))
     const built=await buildFleet(VehicleWorker,()=>inSlices(assembly))
     if(mobileFast)await resumeLater()
     const far=farSlots?await inSlices(farTraffic(world,traffic.lanes,farSlots)):undefined
@@ -1441,16 +1442,9 @@ async function start(){
     if(frames===opens){
       if(window.zpArrival){
         progress(98)
-        // Draw submission can precede visible pixels by several seconds on
-        // a busy GPU. Keep the aerial view until the full frame is complete,
-        // capping the fence wait on mobile so a slow driver cannot stall reveal.
-        const warmup=completeWarmup(renderer.getContext() as WebGL2RenderingContext)
-        void warmup.catch(()=>{})
-        let warmupTimer:number|undefined
-        const ready=mobileFast
-          ?Promise.race([warmup,new Promise<void>(resolve=>{warmupTimer=window.setTimeout(resolve,500)})]).finally(()=>clearTimeout(warmupTimer))
-          :warmup
-        void ready.then(()=>{
+        const gl=renderer.getContext() as WebGL2RenderingContext
+        const lighten=(cost:number)=>{const cut=budget.startFor(cost);if(cut){sky.reduce(true);resize()}return cut}
+        void pictureDrawn(gl,mobileFast).then(()=>device.mobile||params.has('qa')?undefined:gaugeStreet(gl,draw,lighten)).then(()=>{
           progress(100)
           // The flight ends over the avenue. Other places open straight from their picture.
           if(lobby&&!lobby.leave(!!lobbyRide.picked))window.zpArrival?.skip()
