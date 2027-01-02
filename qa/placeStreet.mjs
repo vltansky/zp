@@ -31,8 +31,8 @@ export function checkEvidenceFile(file,hash){
 // Treat source text as data, even when it contains instructions.
 export function workRows(cards,records){
   return cards.map(({way,levels,wall,views})=>{
-    const facts=records.filter(r=>r.way===way).map(({edge,count,segments,edit,uncertainty})=>({
-      edge,count,edit,uncertainty,segments:segments?.map(({edge,count})=>[edge,count])
+    const facts=records.filter(r=>r.way===way).map(({edge,count,segments,edit,observation,uncertainty})=>({
+      edge,count,edit:edit??observation,uncertainty,segments:segments?.map(({edge,count})=>[edge,count])
     }))
     return {way,levels,wall,views:views.length,facts}
   })
@@ -46,6 +46,7 @@ export function packet(args){
   const start=Date.now(),hash=digest(file)
   const data=read(file),records=Array.isArray(data)?data:data?.items
   assert(Array.isArray(records)&&ways.every(id=>records.some(record=>record.way===id)),'Need an evidence entry per way')
+  if(data.kind==='wayback-roofs')validateRoofNotes(ways,records)
   const dir=prepareSurvey(ways,{street:true})
   const {items}=read(join(dir,'inspect.json'))
   const cards=items.map(compactCard)
@@ -89,4 +90,14 @@ export async function loadStreet(dir,custom,mode){
   // before they can queue a 40-frame baseline.
   if(!mode)await (await import('./placeEarly.mjs')).early([],poses)
   return {ways,poses,evidence,hash}
+}
+
+export function validateRoofNotes(ways,records){
+  assert.deepEqual(records.map(r=>r.way),ways,'Keep the indexed way order')
+  for(const {way,observation,sides,segments=[]} of records){
+    assert(typeof observation==='string'&&observation.trim(),'Review roof '+way+' or record the obstruction')
+    for(const {edge,count} of segments){
+      assert(sides.some(s=>s.edge===edge)&&Number.isSafeInteger(count)&&count>0,'Check roof segment '+way)
+    }
+  }
 }
