@@ -219,7 +219,8 @@ export function buildingStyle(building:Building){
   const profile=profiles.get(id)
   // Manual silhouettes own their whole mesh. For street elevations retain
   // the normal shop, passage and entrance paths, including the distant mesh.
-  const heritage=profile?undefined:avenueHeritage.get(id)
+  const old=building.oldTown
+  const heritage=profile?undefined:avenueHeritage.get(id)??(old&&([-1,old.storeys,old.rise,old.colour,old.form] as const))
   const small=!profile&&depots.has(type)
   const street=stalevarivBlocks.get(id)
   const survey=building.material?undefined:brickFronts.get(id)??(street?.brick?[street.wall,street.base] as [number,number]:undefined)

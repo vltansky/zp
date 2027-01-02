@@ -1,3 +1,4 @@
+import {markOldTown} from './oldTown.ts'
 import {withTitan} from './places/scenery/titan.ts'
 import {peremohyGrade} from './places/terrain/peremohyApron.ts'
 import {victoryBanks,withVictoryStream} from './places/terrain/victoryStream.ts'
@@ -441,6 +442,7 @@ export class World {
     roundArterials(roads,city)
     city=withTownSquares({...city,buildings,roads})
     const ways=new Set(city.places.map(p=>p.way))
+    markOldTown(city,buildings,id=>bespoke.has(id)||profiles.has(id)||ways.has(id))
     yield
     const campus=yield* planCampuses(city,id=>bespoke.has(id)||profiles.has(id)||ways.has(id),surveyOnly)
     return {city,buildings,forecourts:[] as ReturnType<typeof avenueForecourts>,campus}

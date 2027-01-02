@@ -101,6 +101,7 @@ import {arcadeId} from './arcadePlan.ts'
 import {onFront,plateEdge} from './plates.ts'
 import {avenueShops} from './sobornyi196.ts'
 import {corner} from './wallShade.ts'
+import {oldTownBays,oldTownFront} from './oldTownFront.ts'
 import {baida} from './baida.ts'
 import {cornices,quarterColors} from './profiles.ts'
 import {residenceWall} from './residenceWall.ts'
@@ -492,6 +493,15 @@ export function facadeWalls(s:WallScope){
       // from it before the windows are spaced more closely.
       dense&&!openings?.length?Array.from({length:walkBays},(_,i)=>i).filter(i=>facadeEntry(walkBays,i,edge,ring)).map(i=>(i+.5)*w/walkBays)
         .filter(x=>clearThreshold(f.x+x*f.u,f.z+x*f.v,f.u,f.v,blocked,s.wet)):entryOffsets(f,openings)
+    if(building.oldTown&&!gate&&!cuts?.length){
+      const house=building.oldTown
+      if(lod===2&&mat.windows){
+        mat.windows.wall(faceStart,oldTownBays(w),levels,rise,h,.44,seed)
+        if(house.street.includes(edge))f.box(w/2,top-.42,w+.1,.42,.4,.43,0xe9e0cf)
+      }else oldTownFront(f,{id,house,edge,ring,y,top,walkBays,mapped:openings?.length?entrances:undefined,
+        shops:[...shops??[],...measured??[]],elevation,blocked,wet:s.wet,lod})
+      continue
+    }
     if(id===parkovyi11&&lod<2&&w>20)parkovyiPlinth(f,y+h,top,rise,entrances)
     const mapped=!!building.entrances?.length&&entrances.length>0
     // Keep cut walls, surveyed openings and sloping foundations on the

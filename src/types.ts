@@ -1,13 +1,16 @@
 import type {Lot} from './parking.ts'
 import type {Survey} from './treeSurvey.ts'
 import type {MapDetail} from './mapDetail.ts'
+import type {OldTown} from './oldTown.ts'
 export type Point = [number,number] // x east, z south, metres
 export interface Building {party?:[Point,Point];id:number;p:Point[];levels?:number;height?:number;type:string;
   garageEdges?:number[] // clockwise fronts selected against the access lanes
   // Storeys inferred from similar mapped neighbours (floorGuess.ts). Never a measurement.
   guess?:number;name?:string;number?:string;material?:string;roof?:string;colour?:string;shop?:string;entrances?:Point[];amenity?:string;tourism?:string;startDate?:string;roofLevels?:number;
   // Standing but empty in 2014–2016 (data/ruins.json): no shop, cafe or name sign.
-  abandoned?:true}
+  abandoned?:true
+  // Set for other towns only (oldTown.ts), before the first reader of buildingStyle.
+  oldTown?:OldTown}
 export interface Road {
   footway?:'sidewalk'|'crossing'
   sidewalk?:'left'|'right'|'both'|'no'
