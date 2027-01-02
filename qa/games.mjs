@@ -485,7 +485,7 @@ await withBrowser(async browser=>{
       const {games,player:p}=sim
       await games.open();document.querySelector('#gameDesk').close()
       while(sim.ui.paused)await new Promise(r=>setTimeout(r,50))
-      await games.desk.meetStart()
+      await games.desk.quick.meet()
       while(sim.ui.paused)await new Promise(r=>setTimeout(r,50))
       const from=[p.x,p.z],g=games.desk.play.play.probe()
       p.speed=3;games.frame(1/30)
