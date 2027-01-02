@@ -3,6 +3,7 @@ import {icon} from './controlIcons.ts'
 import {locale,tr} from './i18n.ts'
 import {discoveryIds,type AccountProgress} from './accountProgress.ts'
 import {badges,timeAwards} from './playerBadges.ts'
+import {allHours,unlimited} from './playRewards.ts'
 import {playerStore,titleKey} from './playerSave.ts'
 import {statsSummary} from './playerStats.ts'
 import {carLabel} from './transport.ts'
@@ -40,7 +41,7 @@ export function showMilestones(panel:HTMLElement,data:AccountProgress,status:(me
   text('playtime',duration(stats.seconds))
   text('favourite',stats.car?carLabel(stats.car):'—')
   text('places',String(discoveryIds(data).size))
-  showReward(panel.querySelector('[data-reward]')!,stats.seconds)
+  showReward(panel.querySelector('[data-reward]')!,unlimited()?allHours:stats.seconds)
   const all=badges(data)
   const earned=all.filter(b=>b.earned)
   const section=panel.querySelector<HTMLDetailsElement>('[data-achievements]')!

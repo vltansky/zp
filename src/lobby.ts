@@ -494,7 +494,7 @@ export function openLobby(tips:()=>void):Lobby{
     // Colours stay on the device. A new one knows only that of the last car, from the account.
     const mine=cars.findIndex(c=>c[0]===last?.car)
     if(mine>=0&&last?.colour&&read(()=>localStorage.getItem(coloursKey))===null)paints[factory[mine][0]]=last.colour
-    const elapsed=activeSeconds(),unlocked=paintCount(elapsed)
+    let elapsed=activeSeconds(),unlocked=paintCount(elapsed)
     let preview=0
     const colourOf=(i:number)=>colours.slice(0,unlocked).findIndex(c=>c.id===paints[factory[i][0]])+1
     const saved=cars.findIndex(([name])=>name===read(()=>playerStore.getItem(chosenCarKey)))
@@ -634,7 +634,18 @@ export function openLobby(tips:()=>void):Lobby{
     meter.observe(loading,{attributeFilter:['data-ready']})
     tell()
     const watching=new AbortController()
-    watchVip(()=>{lock();if(!ride)tune.refresh(car)},watching.signal)
+    watchVip(()=>{
+      // An administrator's pass opens every paint a moment after the lobby is drawn.
+      const count=paintCount(elapsed=activeSeconds())
+      if(count!==unlocked){
+        unlocked=count
+        if(!colour)colour=colourOf(car)
+        if(preview<=unlocked)preview=0
+        paint.forEach((b,n)=>{if(n)markPaint(b,n,elapsed,colours[n-1].name)})
+        draw()
+      }else lock()
+      if(!ride)tune.refresh(car)
+    },watching.signal)
     function lock(){
       const blocked=shut()
       go.ariaDisabled=String(blocked&&!hostedAccounts)

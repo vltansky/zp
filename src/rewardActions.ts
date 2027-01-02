@@ -9,7 +9,7 @@ import {colours,setCoat,coatOf} from './carCoat.ts'
 import {district,styleChanged} from './districtBadge.ts'
 import {plateDigits} from './personalPlate.ts'
 import {timeAwards} from './playerBadges.ts'
-import {activeSeconds} from './playRewards.ts'
+import {activeSeconds,unlimited} from './playRewards.ts'
 import {playerStore,readSave,titleKey,writeSave} from './playerSave.ts'
 import {telemetry} from './telemetry.ts'
 
@@ -143,6 +143,14 @@ export function rewardActions(p:Player,refresh:()=>void,available:()=>boolean,tu
   // push the phone's navigation off screen and bury the new rewards.
   settings.addEventListener('zp-pause',pause)
   window.addEventListener('zp-progress-restored',()=>{refresh();pause()})
+  // Only when the role changes: a renewed pass must not redraw what the player is typing.
+  let all=unlimited()
+  window.addEventListener('zp-badge',()=>{
+    if(all===unlimited())return
+    all=unlimited()
+    if(all)telemetry?.used('reward-unlock','admin')
+    refresh()
+  })
   window.addEventListener('zp-reward',e=>{
     const a=(e as CustomEvent<Award>).detail
     telemetry?.used('reward-unlock',keyOf(a))

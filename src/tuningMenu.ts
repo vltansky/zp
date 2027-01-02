@@ -94,8 +94,7 @@ export function tuningMenu(host:HTMLElement,p:Player,mark:(point:Point)=>void){
   settings.addEventListener('zp-pause',refresh)
   window.addEventListener('zp-progress-restored',restore)
   window.addEventListener('zp-badge',()=>{
-    recordEligibility(activeSeconds(),hasVipFinishPass())
-    refresh()
+    restore()
   })
   window.addEventListener('zp-reward-drive',()=>{
     if(available())recordTuning('reward-drive',tuningOf(carIndex(p)))

@@ -1,5 +1,5 @@
 import {nextTuning} from './tuning.ts'
-import {playSeconds} from './playRewards.ts'
+import {allHours,playSeconds,unlimited} from './playRewards.ts'
 import {statsSummary,trackPlayerStats} from './playerStats.ts'
 import {discoveryIds,discoveryList,type AccountProgress} from './accountProgress.ts'
 import {parse} from './games/progress.ts'
@@ -33,7 +33,7 @@ export function badges(data:AccountProgress){
   const tasks=Object.values(parse(data['zp-games']).best).filter(b=>b.stars>0)
   const races=parse(data['zp-racing']).best
   return [
-    ...timeAwards(statsSummary(data['zp-stats']).seconds),
+    ...timeAwards(unlimited()?allHours:statsSummary(data['zp-stats']).seconds),
     badge('scout','map',tr('Слідопит'),tr('Відкрийте перше цікаве місце.'),places.size>0),
     badge('guide','history',tr('Екскурсовод'),tr('Відкрийте 20 цікавих місць.'),places.size>=20),
     badge('romantic','heart',tr('Романтик'),tr('Знайдіть Годинник закоханих і Сходи закоханих.'),found('clock','lovers-stairs')),
@@ -55,6 +55,8 @@ export function badges(data:AccountProgress){
 export function trackPlayRewards(position:Parameters<typeof trackPlayerStats>[0]){
   trackPlayerStats(position,(before,after)=>{
     if(position()?.car)window.dispatchEvent(new Event('zp-reward-drive'))
+    // Nothing is left to unlock for an administrator.
+    if(unlimited())return
     const target=nextTuning(before)
     const award=timeAwards(after).find(b=>b.earned&&before<b.target)
     if(award)window.dispatchEvent(new CustomEvent('zp-reward',{detail:award}))

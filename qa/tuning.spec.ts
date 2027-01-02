@@ -113,3 +113,28 @@ test('a VIP finish never bypasses tint time, expiry keeps the earned glass',asyn
   assert.equal(tuningOf(0),1)
   assert.equal(applyTuning(0,20,parked),false)
 })
+
+test('an administrator has every finish, paint and time award without the hours',async()=>{
+  const {own}=await import('../src/roleBadge.ts')
+  const {activeSeconds}=await import('../src/playRewards.ts')
+  const {timeAwards,badges}=await import('../src/playerBadges.ts')
+  const {paintCount,colours}=await import('../src/palette.ts')
+  const {ownScore}=await import('../src/scoreboard.ts')
+  const pass=(role:string)=>role+'.'+(Date.now()+60000)+'.'+'a'.repeat(86)
+  const hood=tuningCode(0,0,1),all=tuningCode(3,5,3)
+  const time=(list:{id:string;earned:boolean}[])=>list.filter(b=>b.id.startsWith('time-')).every(b=>b.earned)
+  own.badge=pass('vip')
+  assert.ok(activeSeconds()<1e6)
+  assert.ok(!time(badges({})))
+  own.badge=pass('admin')
+  assert.ok(validTuning(hood,activeSeconds(),true))
+  assert.ok(applyTuning(0,all,parked))
+  assert.equal(tuningOf(0),all)
+  assert.equal(paintCount(activeSeconds()),colours.length)
+  assert.ok(time(timeAwards(activeSeconds())))
+  assert.ok(time(badges({})))
+  // The scoreboard still tells the real hours.
+  assert.ok(Number.isFinite(activeSeconds()))
+  assert.ok(ownScore()[0]<1e6)
+  own.badge=''
+})
