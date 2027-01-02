@@ -474,8 +474,8 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
           tilt*=drops;
           ray=normalize(ray+vec3(tilt.x,0.,tilt.y)*mix(.34,.09,gloss));
           // After dark a film tilted towards the eye also lifts the ray, which
-          // stretches each lamp and lit wall into a streak under itself.
-          ray.y+=night*dot(tilt,ray.xz)/max(.01,length(ray.xz))*mix(.8,.42,gloss);
+          // stretches each lamp, tail light and lit wall into a streak under itself.
+          ray.y+=night*dot(tilt,ray.xz)/max(.01,length(ray.xz))*mix(.95,.48,gloss);
         }
         ${device.mobile?'':`
         if(ripples&&smoothFilm>.05&&-p.z<15.){
@@ -488,6 +488,30 @@ export function optics(renderer:T.WebGLRenderer,cam:T.PerspectiveCamera,scene:T.
         if(streetMix<1.)street=mix(textureLod(lastSky,streetRay(pos-lastCenter,ray),mip).rgb,street,streetMix);
         // The probe still sees the clear panorama. Clouds have no blue to mirror.
         street=mix(street,vec3(dot(street,vec3(.2126,.7152,.0722))),cloudLight*clamp(2.*(street.b-street.r)/max(street.b,.001),0.,1.));
+        ${device.mobile?'':`
+        // Lightweight 6-tap SSR for standing puddles: mirrors nearby facades and brake/headlights.
+        if(ripples&&smoothFilm>.38&&-p.z<36.){
+          vec3 vr=reflect(normalize(p),normal);
+          vec4 rc=waterProjection*vec4(p+vr*22.,1.);
+          if(rc.w>.1){
+            vec2 rd=rc.xy/rc.w*.5+.5-st;
+            for(int s=1;s<=6;s++){
+              vec2 ruv=st+rd*(float(s)/6.);
+              if(any(lessThan(ruv,vec2(.01)))||any(greaterThan(ruv,vec2(.99))))break;
+              vec3 rq=point(ruv);
+              float travel=1./mix(-1./p.z,1./rc.w,float(s)/6.);
+              float gap=travel+rq.z;
+              if(gap>0.&&gap<max(1.8,travel*.18)&&-rq.z>-p.z+.25){
+                vec4 hitC=texture2D(image,ruv);
+                if(hitC.a>.95){
+                  float ssrW=(smoothFilm-.38)*1.6*(1.-smoothstep(18.,36.,-p.z));
+                  street=mix(street,min(hitC.rgb,vec3(2.4)),clamp(ssrW*.68,0.,.72));
+                }
+                break;
+              }
+            }
+          }
+        }`}
         float edge=1.-clamp(dot(-normalize(p),normal),0.,1.);
         float fresnel=mix(.055+.088*smoothFilm,1.,pow(edge,4.3));
         float coverage=gloss*mix(1.,1.42,night)*(1.-smoothstep(45.,92.,-p.z));

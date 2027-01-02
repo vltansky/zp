@@ -175,9 +175,12 @@ vec3 aerialVeil(vec3 color,vec3 haze,float daylight,float rain,float d){
   // Ease out of the near-water overlap before separating the far banks.
   // Here rain is the overcast flag. Mist and rain use the local fog alone.
   float farAir=daylight*smoothstep(${waterOverlapEnd}.,1700.,d);
+  // Subtle morning/low-sun river mist resting over the Dnipro surface.
+  float morningMist=riverSunColor.w*daylight*(1.-rain)*smoothstep(90.,520.,d)*.24;
   float extinction=.000235+farAir*mix(.000035,.000115,rain);
   vec3 tint=mix(vec3(.86,.84,.8),vec3(.8,.85,.98),farAir);
-  return mix(color,haze*tint,1.-exp(-extinction*d));
+  vec3 veiled=mix(color,haze*tint,1.-exp(-extinction*d));
+  return mix(veiled,mix(haze,vec3(.92,.95,1.),.35),morningMist);
 }
 `
 export const blendRiver=`
