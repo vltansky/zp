@@ -36,9 +36,9 @@ test('119 faces the southwest apron at every LOD, with no shop lettering or grou
     import {clockwise} from './src/storefronts.ts'
     export function probe(building,lod,top){
       const b=batches(),ring=clockwise(building.p)
-      const ok=buildingHooks.get(building.id).facade({b,building,ring,bottom:-1,top,y:0,lod})
+      const ok=buildingHooks.get(building.id).facade({b,building,ring,bottom:-1,top,y:0,lod,elevation:()=>0})
       const xyz=b.plain.positions
-      return {ok,sign:b.sign.positions.length,n:xyz.length,peak:Math.max(...xyz.filter((_,i)=>i%3===1))}
+      return {ok,xyz,sign:b.sign.positions.length,n:xyz.length,peak:Math.max(...xyz.filter((_,i)=>i%3===1))}
     }`)
   const mall=building(300505633),s=buildingStyle(mall),top=s.levels*s.rise+.66
   const count=[]
@@ -50,6 +50,14 @@ test('119 faces the southwest apron at every LOD, with no shop lettering or grou
     for(const id of [195056869,195056695,195056699,195056858,195056859,195056866,195056867,195056868,195056870,195056698]){
       const r=probe(building(id),lod,40)
       assert.ok(!r.ok&&r.peak>40,String(id))
+      if(id===195056869||id===195056695){
+        const [,a,b]=building(id).p,dx=a[0]-b[0],dz=a[1]-b[1]
+        const depths:number[]=[]
+        for(let i=0;i<r.xyz.length;i+=3)if(r.xyz[i+1]>40){
+          depths.push(((r.xyz[i+2]-b[1])*dx-(r.xyz[i]-b[0])*dz)/Math.hypot(dx,dz))
+        }
+        assert.ok(Math.max(...depths)<.4&&Math.min(...depths)<-14,`roof above ${id}, not the street`)
+      }
     }
   }
   assert.ok(count[0]>count[1]&&count[1]>count[2])
@@ -58,6 +66,16 @@ test('119 faces the southwest apron at every LOD, with no shop lettering or grou
     const t=.45-6/w
     assert.ok(!world.wall(x+(u-x)*t-(v-z)*d/w,z+(v-z)*t+(u-x)*d/w,.4))
   }
+})
+
+test('Kosmichna 98 booth leaves the walk open and the pharmacy steps meet the street',()=>{
+  const [,a,b]=building(195056869).p,dx=a[0]-b[0],dz=a[1]-b[1],w=Math.hypot(dx,dz)
+  const point=(u:number,d:number):[number,number]=>[b[0]+(dx*u-dz*d)/w,b[1]+(dz*u+dx*d)/w]
+  assert.ok(world.wall(...point(23.2,10),.35))
+  for(let u=1;u<48;u+=.2)assert.ok(!world.wall(...point(u,4),.35))
+  for(const u of [5.47,16.08])for(let d=.55;d<4;d+=.15)assert.ok(!world.wall(...point(u,d),.35))
+  const rise=world.ground(...point(16.08,.55))-world.ground(...point(16.08,2.7))
+  assert.ok(rise>.55&&rise<.7)
 })
 
 test('former cinema and school 80 keep their stepped roofs, street faces and pedestrian routes',async()=>{
