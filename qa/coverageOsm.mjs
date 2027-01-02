@@ -33,7 +33,7 @@ export async function runtime(){
   let context
   globalThis.Image=class Image {async decode(){}}
   globalThis.Path2D=class Path2D {constructor(){return context}}
-  globalThis.document={body:{classList:{contains:()=>true}},createElement:()=>({style:{},getContext:()=>context}),
+  globalThis.document={getElementById:()=>null,body:{classList:{contains:()=>true}},createElement:()=>({style:{},getContext:()=>context}),
     createElementNS:()=>({addEventListener(){},removeEventListener(){}})}
   const pixels=(w,h)=>({data:new Uint8ClampedArray(w*h*4)})
   context=new Proxy({measureText:s=>({width:s.length*7}),createImageData:pixels,getImageData:(_x,_y,w,h)=>pixels(w,h)},
