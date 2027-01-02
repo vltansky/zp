@@ -152,7 +152,7 @@ kbd{font-weight:550;line-height:1.45;font-family:inherit;font-size:.78rem;paddin
 }
 @media(max-width:1170px){
   #hint{left:auto;right:var(--pad);transform:none;max-width:calc(100vw - 320px)}
-  body:not(.compactHud).driving #hint{bottom:calc(var(--pad) + 176px)}
+  .driving #hint{bottom:calc(var(--pad) + 176px)}
 }
 @media(max-width:900px){
   #hint{max-width:calc(100vw - 290px);font-size:.8rem}
