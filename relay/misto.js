@@ -27,7 +27,13 @@ function redirectTarget(href,upstream){
   return home+url.pathname+url.search+url.hash
 }
 
-export async function serve(request,send=fetch){
+// Wix limits requests per sender, and every MistoUA player reaches it from here.
+// Files named by their content never change, so each one is asked for once per
+// Cloudflare site and browsers stop asking whether it is still current.
+const hashed=/^\/zp\/assets\/[^?]+-[\w-]{8}\.(?!html)\w+$/
+const forever='public, max-age=31536000, immutable'
+
+export async function serve(request,send=fetch,{cache,later}={}){
   const url=new URL(request.url),path=url.pathname,method=request.method
   const read=method==='GET'||method==='HEAD'
   if(url.hostname!=='mistoua.com'&&!aliases.has(url.hostname))return new Response(null,{status:404})
@@ -51,6 +57,18 @@ export async function serve(request,send=fetch){
       result.append('Set-Cookie',name+'=; Secure; Path='+scope+'; Max-Age=0')
     }
     return new Response(null,{status:303,headers:result})
+  }
+  const fixed=read&&hashed.test(path)
+  const key=home+path
+  if(fixed&&method==='GET'&&cache){
+    // The cache itself answers ranges and If-None-Match from these headers.
+    const asked=new Headers()
+    for(const name of ['Range','If-None-Match']){
+      const value=request.headers.get(name)
+      if(value)asked.set(name,value)
+    }
+    const kept=await cache.match(new Request(key,{headers:asked})).catch(()=>undefined)
+    if(kept)return kept
   }
   const upstream=new URL(wix)
   upstream.pathname=path==='/'?'/zp/index.html':path
@@ -79,6 +97,17 @@ export async function serve(request,send=fetch){
       if(cookie.test(value))result.append('Set-Cookie',value)
     }
   }
+  // A refusal or a check page must never be kept under a file's name.
+  const genuine=response.status===304||response.status===206||
+    response.status===200&&!response.headers.get('content-type')?.includes('text/html')
+  if(fixed&&genuine){
+    result.set('Cache-Control',forever)
+    if(cache&&method==='GET'&&response.status===200){
+      const reply=new Response(response.body,{status:200,headers:result})
+      later?.(cache.put(key,reply.clone()).catch(()=>{}))
+      return reply
+    }
+  }
   const location=result.get('Location')
   if(location)result.set('Location',redirectTarget(location,upstream))
   let body=response.body
@@ -96,4 +125,4 @@ export async function serve(request,send=fetch){
   return new Response(body,{status:response.status,headers:result})
 }
 
-export default {fetch:request=>serve(request)}
+export default {fetch:(request,_env,ctx)=>serve(request,fetch,{cache:caches.default,later:work=>ctx.waitUntil(work)})}

@@ -280,8 +280,8 @@ export class Controls{
   operator?:Operator;private turned=[0,0]
   openGames?:()=>void
   // The diary of places found in the city.
-  openFinds?:()=>void
-  /** The big map with the discoveries, at one of them if named. */
+  openFinds?:(page?:'catch')=>void
+  /** The big map with the discoveries, at one of them or at a fishing spot if named. */
   mapFinds?:(id?:string)=>void
   invite?:(p:Point)=>void
   arrive?:(p:Point,label:string,then:()=>void,face?:Point)=>void
@@ -514,7 +514,7 @@ export class Controls{
     }
     // Keep the current view until its destination is ready. Closing that
     // view or changing destination invalidates the deferred action.
-    const went=(by:string,id:string)=>{telemetry?.used('travel',by);telemetry?.used('place',id)}
+    const went=(by:string,id:string)=>{telemetry?.used('travel',by);telemetry?.used('place',id);if(id.startsWith('fish/'))telemetry?.used('catch','map')}
     const afterDestination=(p:Point,dialog:HTMLDialogElement,action:()=>void,extra?:Promise<void>)=>{
       cancelArrival()
       const failure=()=>{
@@ -994,8 +994,8 @@ export class Controls{
     }
     group.onchange=()=>regroup()
     this.mapFinds=id=>{
-      group.value='finds';if(!places.open)open(places)
-      regroup(id)
+      if(!places.open)open(places)
+      group.value=id?.startsWith('fish/')?'activities':'finds';regroup(id)
     }
     fillList()
     select(arrival)

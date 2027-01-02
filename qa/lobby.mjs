@@ -49,8 +49,9 @@ try{
         if(name==='again'){
           assert.equal(await page.locator('#lobby .open .name').innerText(),'Продовжити')
           assert.equal(await page.locator('#lobby .open p').innerText(),'гребля ДніпроГЕС · Daewoo Lanos · Хмарно')
+          assert.equal(await page.locator('#lobby .open .go').innerText(),'Грати','the last visit starts at once')
           await shot(page,out,name+'-place')
-          await Promise.all([page.waitForURL(/season=summer/),page.locator('#lobby .open .next').click()])
+          await Promise.all([page.waitForURL(/season=summer/),page.locator('#lobby .open .go').click()])
           await page.locator('body>#loading').waitFor({state:'detached',timeout:240000})
           // The page writes the visit again after ten seconds of play.
           await page.evaluate(()=>localStorage.removeItem('zp-last-visit'))
@@ -66,8 +67,8 @@ try{
         }
         if(name==='recent'){
           await page.locator('#lobby .name').nth(1).click()
-          await page.locator('#lobby .open .next').click()
-          await page.locator('#lobby .skyFoot .next').click()
+          await page.locator('#lobby .open .go').click()
+          await page.locator('#lobby .skyFoot .go').click()
           assert.equal(await page.locator('#lobby .kinds [aria-pressed=true]').innerText(),'Недавні')
           assert.deepEqual(await page.locator('#lobby .strip button').allInnerTexts(),['Гелікоптер','Daewoo Lanos'])
           assert.equal(await page.locator('#lobby .strip [aria-pressed=true]').innerText(),'Гелікоптер')
@@ -98,7 +99,9 @@ try{
           assert.equal(sockets.length,0,'nobody joins before a server is picked')
           await page.locator('#lobby .name').nth(1).click()
         }
-        await page.locator('#lobby .open .next').click()
+        // The first step only leads on: no start and no loading share there.
+        assert.equal(await page.locator('#lobby .open .go').innerText(),'Далі')
+        await page.locator('#lobby .open .go').click()
         const weather=page.locator('#lobby .weathers')
         await weather.waitFor()
         if(sky){
@@ -109,7 +112,7 @@ try{
         const number=counts&&new RegExp('^'+counts.reduce((a,b)=>a+b)+' .* онлайн$'),online=page.locator('#lobby .online:visible')
         if(counts)assert.match(await online.innerText(),number,'the number stays on the weather step')
         await shot(page,out,name+'-weather')
-        await page.locator('#lobby .skyFoot .next').click()
+        await page.locator('#lobby .skyFoot .go').click()
         const thumbs=page.locator('#lobby .strip button'),pressed=page.locator('#lobby .kinds [aria-pressed=true]')
         assert.deepEqual(await thumbs.allInnerTexts(),['ЗАЗ-1102 Таврія','Лелека','Гелікоптер'],'a new player sees the recommended transport first')
         if(ride){

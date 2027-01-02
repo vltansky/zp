@@ -24,6 +24,7 @@ export const style=`
 #finds .try button{color:var(--accent);gap:8px;padding-left:0}
 #finds .try svg{width:20px;height:20px}
 #finds .acts{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:6px}
+#finds .acts button{min-height:44px}
 #finds .acts svg{width:19px;height:19px;color:var(--accent)}
 #finds h3{margin:14px 0 2px;color:var(--muted);font-size:.86rem;font-weight:600}
 #finds :is(ol,ul){list-style:none;margin:6px -10px 10px;padding:0}

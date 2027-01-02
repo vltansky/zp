@@ -1,0 +1,12 @@
+{
+  "april":{"anchor":[63,-489],"eye":[88,9,-469],"aim":[-69,11,-576],"fov":42,"hour":{"summer":10,"winter":11}},
+  "dam":{"anchor":[-1453,-1918],"eye":[-1780,28,-1740],"aim":[-1716,14,-2040],"fov":46,"hour":{"summer":10,"winter":11}},
+  "island":{"anchor":[-2620,-796],"eye":[-2612,2.6,-792],"aim":[-2622,10,-824],"fov":68,"hour":{"summer":10,"winter":11}},
+  "bridge":{"anchor":[-1610,339.5],"eye":[-1770,-10,190],"aim":[-1850,0,440],"fov":50,"hour":{"summer":10,"winter":11}},
+  "own":{"anchor":[80,-940],"eye":[185,62,-835],"aim":[75,4,-940],"fov":50,"hour":{"summer":10,"winter":11}},
+  "april-last":{"anchor":[474,-111],"eye":[455,3,-85],"aim":[474,5,-111],"fov":50,"hour":{"summer":10,"winter":11}},
+  "dam-last":{"anchor":[-1453,-1918],"eye":[-1440,9,-1900],"aim":[-1560,4,-2073],"fov":50,"hour":{"summer":10,"winter":11}},
+  "island-last":{"anchor":[-2620,-850],"eye":[-2560,30,-760],"aim":[-2625,8,-860],"fov":48,"hour":{"summer":10,"winter":11}},
+  "bridge-last":{"anchor":[-1610,339.5],"eye":[-1540,35,180],"aim":[-1800,6,430],"fov":42,"hour":{"summer":10,"winter":11}},
+  "own-last":{"anchor":[518,1606],"eye":[468,18,1631],"aim":[518,5,1606],"fov":52,"hour":{"summer":10,"winter":11}}
+}
