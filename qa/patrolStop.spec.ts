@@ -168,6 +168,35 @@ test('driving off from the officer, or getting out of the car, is no way out',()
   assert.equal(walk.stop.leave(walk.p),undefined,'no chase, nothing to end')
 })
 
+test('a patrol never leaves the road for a player in a yard, and loses them out of sight',()=>{
+  let tries=0,away=0
+  for(const s of scenes()){
+    run(s,12,()=>11,bump(s))
+    if(!s.stop.chasing)continue
+    // The nearest spot behind a building and well off every street.
+    const {p,traffic}=s,from={x:p.x,z:p.z}
+    let yard:{x:number;z:number}|undefined
+    for(let r=40;r<130&&!yard;r+=10)for(let k=0;k<24&&!yard;k++){
+      const x=from.x+Math.sin(k*Math.PI/12)*r,z=from.z+Math.cos(k*Math.PI/12)*r
+      if(!world.wall(x,z,2)&&world.wall((x+from.x)/2,(z+from.z)/2,1)&&traffic.lanes.every(l=>{
+        const at=Math.max(0,Math.min(l.len,(x-l.a[0])*l.u+(z-l.a[1])*l.v))
+        return Math.hypot(x-l.a[0]-l.u*at,z-l.a[1]-l.v*at)>25
+      }))yard={x,z}
+    }
+    if(!yard)continue
+    tries++
+    let t=0
+    const out=run(s,60,at=>at<6?8:0,()=>{
+      // Six seconds across the grass, then behind the house.
+      t=Math.min(1,t+dt/6);p.x=from.x+(yard.x-from.x)*t;p.z=from.z+(yard.z-from.z)*t
+      const c=s.stop.car
+      if(c&&s.stop.chasing)assert.ok(Math.abs((c.x-c.lane.a[0])*-c.lane.v+(c.z-c.lane.a[1])*c.lane.u)<c.lane.road.w,'the patrol left the road')
+    })
+    if(out.end?.ending==='escaped')away++
+  }
+  assert.ok(tries>=3&&away/tries>=.7,away+' of '+tries+' hid')
+})
+
 test('a jump on the map ends the chase',()=>{
   const s=ready(scene(...spots[0])!)
   run(s,12,()=>8,bump(s))
