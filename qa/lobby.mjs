@@ -127,7 +127,7 @@ try{
         assert.match(await page.locator('#lobby>.go small').innerText(),/%|готове/)
         if(flat){
           await page.locator('#lobby .tuneTab').click()
-          await page.locator('#lobby .tuning .rim').last().click()
+          await page.locator('#lobby .tuning .bodyFinish').nth(3).click()
           assert.equal(await page.locator('#lobby .tuneActions button').last().isDisabled(),true)
           assert.ok(await page.locator('#lobby .tuneSketch').isVisible())
           assert.equal(await page.evaluate(()=>localStorage.getItem('zp-tuning-tavria')),null)

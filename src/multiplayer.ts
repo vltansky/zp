@@ -738,6 +738,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     }
     const url=new URL(address)
     url.searchParams.set('v',revision)
+    url.searchParams.set('finishes','2')
     url.searchParams.set('damage','2')
     url.searchParams.set('fireworks','1')
     url.searchParams.set('rally','1')

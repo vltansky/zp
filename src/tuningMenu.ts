@@ -2,7 +2,7 @@ import {sample,tuningPreview} from './tuningPreview.ts'
 import {tuningPanel,recordTuning,tuningAward} from './tuningPanel.ts'
 import {nextTuning} from './tuning.ts'
 import {recordEligibility} from './tuningEligibility.ts'
-import {canUseChrome,loadTuning,tuningOf} from './carTuning.ts'
+import {hasVipFinishPass,loadTuning,tuningOf} from './carTuning.ts'
 import {carIndex} from './carChoice.ts'
 import {coatOf,hexOf,factory} from './carCoat.ts'
 import {activeSeconds} from './playRewards.ts'
@@ -65,7 +65,7 @@ export function tuningMenu(host:HTMLElement,p:Player){
   shortcut.onclick=()=>open()
   const restore=()=>{
     const seconds=activeSeconds()
-    recordEligibility(seconds,canUseChrome())
+    recordEligibility(seconds,hasVipFinishPass())
     factory.forEach((_,i)=>loadTuning(i,seconds))
     refresh()
   }
@@ -74,7 +74,7 @@ export function tuningMenu(host:HTMLElement,p:Player){
   settings.addEventListener('zp-pause',refresh)
   window.addEventListener('zp-progress-restored',restore)
   window.addEventListener('zp-badge',()=>{
-    recordEligibility(activeSeconds(),canUseChrome())
+    recordEligibility(activeSeconds(),hasVipFinishPass())
     refresh()
   })
   window.addEventListener('zp-reward-drive',()=>{

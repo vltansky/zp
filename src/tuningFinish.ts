@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {rimOf,rimPaint,tintOf} from './tuning.ts'
+import {bodyOf,rimOf,rimPaint,tintOf} from './tuning.ts'
+import {finishBodyShader} from './bodyFinish.ts'
 
 // The player, nearby cars and showroom share the original materials. Only
 // customized surfaces get a variant, bounded by the catalogue per material.
@@ -15,7 +16,27 @@ export function exterior(owner:T.Object3D,material:T.MeshStandardMaterial){
   return pane&&pane.owner!==owner?pane.outside:material
 }
 const variants=new WeakMap<T.Material,Map<number,T.MeshStandardMaterial>>()
+const bodyVariants=new WeakMap<T.Material,Map<number,T.MeshStandardMaterial>>()
 export const untuned=<M extends T.Material>(material:M)=>(originals.get(material) as M|undefined)??material
+export function bodyMaterial(base:T.MeshStandardMaterial,code:number){
+  const body=bodyOf(code)
+  if(!body)return base
+  let options=bodyVariants.get(base)
+  if(!options)bodyVariants.set(base,options=new Map())
+  let copy=options.get(body)
+  if(copy)return copy
+  copy=base.clone()
+  copy.defines={...base.defines}
+  options.set(body,copy)
+  originals.set(copy,base)
+  // All hood, stripe and carbon styles share one shader program and differ by uniform.
+  copy.customProgramCacheKey=()=>base.customProgramCacheKey()+'|body-2'
+  copy.onBeforeCompile=(shader,renderer)=>{
+    base.onBeforeCompile(shader,renderer)
+    finishBodyShader(shader,body)
+  }
+  return copy
+}
 export function tunedMaterial(base:T.MeshStandardMaterial,wheel:boolean,code:number){
   const finish=wheel?rimOf(code):tintOf(code)
   if(!finish)return base
@@ -39,7 +60,7 @@ export function tunedMaterial(base:T.MeshStandardMaterial,wheel:boolean,code:num
       shader.uniforms.rimColour={value:new T.Color(rimPaint[finish])}
       // Procedural tyres have high roughness. The Nexia uses a textured
       // wheel and its own rubber mask, with the same roughness distinction.
-      shader.uniforms.vipPolish={value:finish===5?.8:.36}
+      shader.uniforms.vipPolish={value:finish>=5?.8:.36}
       shader.fragmentShader='uniform float vipPolish;uniform vec3 rimColour;\n'+shader.fragmentShader.replace('#include <lights_physical_fragment>',`
         if(roughnessFactor<.77){
           diffuseColor.rgb=rimColour;
