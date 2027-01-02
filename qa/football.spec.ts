@@ -45,6 +45,8 @@ test('everybody of a small city signed up: no minute of waiting, one on each sid
   assert.equal(placeFor(new Set([4,9,3])),8);assert.equal(placeFor(new Set([4,9]),[2,0]),8);assert.equal(placeFor(new Set([1,2,3,4,6,7,8,9])),undefined)
 })
 test('the relay plays the match with the players’ inputs and answers each',t=>{
+  // The same match every time: nobody takes the ball or the legs off him here.
+  t.mock.method(Math,'random',()=>.37)
   const {city,all:[a,b]}=match(t,2)
   const before=ticks(a).length
   city.run(1000)

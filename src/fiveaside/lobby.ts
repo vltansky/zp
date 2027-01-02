@@ -14,7 +14,7 @@ import {telemetry} from '../telemetry.ts'
 import type {Act,InputRow} from './ask.ts'
 import {mirror,type Mirror} from './mirror.ts'
 import {pitch} from './rules.ts'
-import {seats,watchReach,type Status,type Tick} from './wire.ts'
+import {phases,seats,watchReach,type Status,type Tick} from './wire.ts'
 
 // The sign-up for five-a-side on this page: the card, the way to the pitch, the
 // start of the game for a player and the view for everybody else near it. The
@@ -58,6 +58,8 @@ export class Lobby{
   private watched=0
   private main?:Button
   private side?:Button
+  /** How my last match ended. */
+  ended?:{round:number,score:[number,number],tally:Mirror['tally'],people:number}
   private readonly invites=new Invites((step,view)=>{this.tell(step,view)})
   private readonly box=document.createElement('section')
   private readonly title=document.createElement('b')
@@ -108,6 +110,7 @@ export class Lobby{
       if(!!event.a!==(this.status.seat!==undefined))return
       if(!this.mirror)this.mirror=mirror(this.status.seat)
       this.mirror.take(event,performance.now())
+      if(event.a&&phases[event.p]==='full')this.ended={round:event.round,score:event.s,tally:this.mirror.tally,people:this.status.people.length}
       return
     }
     const old=this.status,act=this.asked?.act

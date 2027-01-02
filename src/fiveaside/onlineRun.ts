@@ -29,7 +29,7 @@ function create(stage:Stage,lobby:Lobby,pastimes:Pastimes):Run{
   p.speed=p.side=0;p.yaw=facing
   lobby.playing=true
   const began=performance.now()
-  let seen:Mirror|undefined,finish=0,over=false,idle=0,silent=0,score:[number,number]=[0,0],left=matchLength,tally={goals:0,assists:0,tackles:0,saves:0,passes:0}
+  let seen:Mirror|undefined,finish=0,over=false,taken=false,idle=0,silent=0,score:[number,number]=[0,0],left=matchLength,tally={goals:0,assists:0,tackles:0,saves:0,passes:0}
   const sum={rtt:0,answers:0,gap:0,fix:0,fixes:0}
   /** Every reconnect has its own mirror, the report has one line. */
   function collect(){
@@ -41,27 +41,41 @@ function create(stage:Stage,lobby:Lobby,pastimes:Pastimes):Run{
   const ours=()=>score[team],theirs=()=>score[1-team]
   function report(step:string,detail:string){
     collect()
-    lobby.tell(step,detail,{seconds:Math.round((performance.now()-began)/1000),goals:tally.goals,assists:tally.assists,passes:tally.passes,tackles:tally.tackles,
+    const end=ended()
+    lobby.tell(step,detail,{...end&&{people:end.people},seconds:Math.round((performance.now()-began)/1000),goals:tally.goals,assists:tally.assists,passes:tally.passes,tackles:tally.tackles,
       ours:ours(),theirs:theirs(),idle_s:Math.round(idle),rtt_ms:sum.answers?Math.round(sum.rtt/sum.answers):0,gap_ms:Math.round(sum.gap),fix_cm:sum.fixes?Math.round(sum.fix/sum.fixes*1000)/10:0})
   }
   lobby.tell('start',lobby.status?.score?.some(Boolean)||(lobby.status?.left??matchLength)<matchLength-5?'late':'kickoff')
   /** The place is no longer mine: I was idle, or the relay started over. */
   const lost=()=>!over&&(lobby.status?.round!==round||lobby.status?.seat!==mine)
+  /** The final score, kept by the lobby: a slow page or an open menu may see it long after the relay forgot the match. */
+  const ended=()=>lobby.ended?.round===round?lobby.ended:undefined
   return {
     captures:true,panel:controls.panel,
     again(){lobby.ask('join')},
     card:result=>({eyebrow:tr('Славутич-Арена · 5 на 5'),leave:tr('Піти з поля'),
-      title:!result?tr('Матч триває'):lost()?tr('Ваше місце зайняли'):verdict(ours(),theirs())+' '+ours()+'–'+theirs(),
+      title:!result?tr('Матч триває'):taken?tr('Ваше місце зайняли'):verdict(ours(),theirs())+' '+ours()+'–'+theirs(),
       ...result&&{vote:good=>{lobby.tell('vote',good?'good':'bad')}}}),
     frame(raw,input){
       const dt=Math.min(.1,raw),now=performance.now(),m=lobby.mirror
       if(seen&&seen!==m)collect()
       // The pause page may hide a few words of the relay. Give a reconnect its time too.
       silent=lost()||!m?.ready?silent+dt:0
+      const end=ended()
       const result=()=>({met:[ours()>=theirs(),false,false] as [boolean,boolean,boolean],rows:tallyRows(tally)})
-      if(silent>(lost()?.5:25)){
-        if(!over){over=true;report('quit',lost()?'lost':'silent');over=false}
-        lobby.playing=false
+      if(end){
+        finish||=now
+        if(lost()||now-finish>2200){
+          ;({score,tally}=end)
+          over=true
+          lobby.matches++
+          report('finish',ours()>theirs()?'won':ours()<theirs()?'lost':'draw')
+          return result()
+        }
+      }else if(silent>(lost()?.5:25)){
+        taken=lost()
+        over=true
+        report('quit',taken?'lost':'silent')
         return result()
       }
       if(!m)return
@@ -75,11 +89,6 @@ function create(stage:Stage,lobby:Lobby,pastimes:Pastimes):Run{
       ;({score}=s);({tally}=m);left=matchLength-s.clock
       show.draw(s,dt);show.hear(m.happenings(),s,s.men[mine],stage.audio?.(),tally,controls);show.roar(m.cheers());controls.frame(dt)
       view.names(s.men,(lobby.status?.people??[]).filter(([i])=>i!==mine),name=>lobby.name(name))
-      if(s.phase!=='full'||(finish+=dt)<2.2)return
-      over=true
-      lobby.matches++
-      report('finish',ours()>theirs()?'won':ours()<theirs()?'lost':'draw')
-      return result()
     },
     hud(){
       const k=lobby.mirror?.stamina??1
