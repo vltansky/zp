@@ -161,7 +161,10 @@ test('Kosmos roof rows retain their counts, side and clearance across LODs',asyn
   for(const [id,edge,count] of [
     [47895647,3,4],[47895648,3,4],[47895653,3,5],[47895654,3,4],
     [109442849,1,4],[109442854,1,4],[109442856,1,4],[109442862,1,4],
-    [109442874,1,4],[118442056,2,3]
+    [109442874,1,4],[118442056,2,3],
+    [118441767,1,3],[118441768,1,3],[118441769,1,3],[118705986,1,2],
+    [195056719,1,4],[195056737,3,2],[195056767,2,3],[195056781,2,2],
+    [195056848,2,3],[195056862,2,5]
   ]){
     const block=building(id),roof=roofTop(world,block),p=block.p
     assert.equal(roofDeck(block,roof),undefined,String(id))

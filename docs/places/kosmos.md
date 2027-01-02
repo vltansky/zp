@@ -201,3 +201,25 @@
 Призначення надбудов, матеріал стін та входи згори не визначені.
 На Керченській, 29-А посадку вже було виключено, решту дев’ять
 дахів також прибрали з переліку рівних майданчиків.
+
+## Ще десять дахів на Космосі
+
+У тому ж випуску Esri Wayback 11351 видно ще 30 надбудов. На перших
+п’яти будинках ряд ближче до північного краю, на Ситова, 13 — до
+південного, на решті чотирьох — до східного. Кількість і бік звірені
+за знімками, розміри й відступи оцінені так само, як у попередній
+групі. Формат ракурсів і параметри камери ті самі. Усі десять дахів
+виключено з майданчиків для посадки.
+
+| Адреса | way | Ребро | Кількість | Ракурси |
+| --- | --- | --- | --- | --- |
+| [Закарпатського Легіону, 29](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91367/156710) | 118441767 | 1 | 3 | 7349.4, 8118.4, 1.157, -0.477 / 7343.7, 8074.5, 1.974, -0.434 |
+| [Закарпатського Легіону, 27](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91366/156710) | 118441768 | 1 | 3 | 7430.2, 7977.3, -3.114, -0.577 / 7428, 8060.1, 0.026, -0.578 |
+| [Закарпатського Легіону, 27-А](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91366/156711) | 118441769 | 1 | 3 | 7531.1, 8004.6, -3.116, -0.577 / 7529, 8087.5, 0.025, -0.577 |
+| [Володимира Самсона, 24-А](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91361/156723) | 118705986 | 1 | 2 | 8781, 7508.9, -2.615, -0.634 / 8744.1, 7572.5, 0.524, -0.633 |
+| [Космічна, 118-Г](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91357/156722) | 195056719 | 1 | 4 | 8685.2, 7036.7, -3.123, -0.456 / 8683.2, 7146.8, 0.018, -0.456 |
+| [Ситова, 13](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91362/156719) | 195056737 | 3 | 2 | 8283.4, 7574.9, 2.393, -0.362 / 8274.7, 7615.9, 1.766, -0.433 |
+| [Ситова, 17](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91363/156718) | 195056767 | 2 | 3 | 8240.1, 7779.7, 1.786, -0.598 / 8224.3, 7853.8, 0.694, -0.306 |
+| [Олімпійська, 20-А](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91367/156712) | 195056781 | 2 | 2 | 7672.6, 8193.9, -1.530, -0.634 / 7599.1, 8191, 1.609, -0.633 |
+| [Чумаченка, 7](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91360/156725) | 195056848 | 2 | 3 | 8878.5, 7436.1, 1.084, -0.325 / 8873, 7462.9, 0.871, -0.264 |
+| [Ситова, 9](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91360/156719) | 195056862 | 2 | 5 | 8420.1, 7411.9, -1.346, -0.378 / 8303.4, 7484.8, 0.520, -0.260 |
