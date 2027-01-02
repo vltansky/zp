@@ -60,6 +60,8 @@ test('a chat that cannot run commands explains why and offers ways on',()=>{
   const prompt=promptFor({text:'Лавка'},code)
   assert.ok(prompt.indexOf('Work mode')<prompt.indexOf('1. Get the code'))
   assert.match(prompt,/Tell me why: [^]*offer me these ways[^]*to Work[^]*I key/)
+  // On 2 January 2027 a free chat asked a player on a phone to download the ZIP and attach it.
+  assert.match(prompt,/sandbox without internet cannot[^\n]*Never ask me to download, attach or paste code or a ZIP/)
   assert.match(prompt,/never just refuse[^\n]*Say why[^\n]*smaller version/)
   assert.match(prompt,/maintainers already have my first note/)
 })

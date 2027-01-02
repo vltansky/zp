@@ -104,6 +104,8 @@ async function check(label,viewport,touch){
   assert.equal(await sheet.locator('output').textContent(),'')
   await fits()
   await shot('sheet')
+  const top=s=>sheet.locator(s).evaluate(e=>e.getBoundingClientRect().top)
+  assert.ok(await top('.aiWork')<await top('.aiGo'),label+': the plan it needs comes before the button')
   await sheet.locator('.aiGo').click()
   const {copied,followed}=await page.evaluate(()=>({copied,followed}))
   assert.equal(followed.length,1)
