@@ -36,6 +36,9 @@ try{
   // Held keys keep the place while the other page is busy.
   await a.keyboard.down('Space');await a.keyboard.down('KeyW')
   await a.waitForTimeout(1500);await a.screenshot({path:dir+'/play.png'})
+  // C and R belong to the game here, not to the settings and the radio.
+  await a.keyboard.down('KeyC');await a.keyboard.press('KeyR');await a.waitForTimeout(1500);await a.screenshot({path:dir+'/duck.png'});await a.keyboard.up('KeyC')
+  assert.equal(await a.evaluate(()=>!!document.querySelector('dialog[open]')||sim.ui.paused),false,'no menu over the game')
   const playing=await state(a),watching=await state(b)
   say('playing',playing);say('watching',watching)
   assert.ok(playing.meter.answers>5,'the relay answers the stick')

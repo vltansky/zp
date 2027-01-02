@@ -29,6 +29,13 @@ function create(stage:Stage,lobby:Lobby<Mirror>,pastimes:Pastimes):Run{
   let pressed=false
   const down=(e:MouseEvent)=>{if(e.button===0&&document.pointerLockElement)pressed=true},up=(e:MouseEvent)=>{if(e.button===0)pressed=false},free=()=>{if(!document.pointerLockElement)pressed=false}
   document.addEventListener('mousedown',down);document.addEventListener('mouseup',up);document.addEventListener('pointerlockchange',free)
+  // In the city C opens the settings and R turns the radio. Here they duck and load.
+  const own=new Set<string>()
+  const press=(e:KeyboardEvent)=>{
+    if(e.code!=='KeyC'&&e.code!=='KeyR'||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('dialog[open]')||(e.target as Element|null)?.closest?.('input,textarea,select,[contenteditable=true]'))return
+    e.preventDefault();own.add(e.code)
+  },lift=(e:KeyboardEvent)=>{own.delete(e.code)},drop=()=>{own.clear()}
+  addEventListener('keydown',press,true);addEventListener('keyup',lift,true);addEventListener('blur',drop)
   return {
     captures:true,panel:panel.panel,
     again(){lobby.ask('join')},
@@ -47,7 +54,7 @@ function create(stage:Stage,lobby:Lobby<Mirror>,pastimes:Pastimes):Run{
       // A thumb can't hold a third button, so on a phone it is pressed once to go down and once to get up.
       if(held.crouch&&!was)low=!low
       was=held.crouch
-      const crouch=low||key('KeyC','ShiftLeft','ShiftRight')||button(1)||button(6)
+      const crouch=low||own.has('KeyC')||key('ShiftLeft','ShiftRight')||button(1)||button(6)
       yaw=turned(yaw-(input.look?.[0]??0));pitch=Math.max(-.6,Math.min(.6,pitch+(input.look?.[1]??0)))
       const me=seen?.men[mine]
       if(stage.touch&&fire&&seen&&me&&!me.out){
@@ -55,7 +62,7 @@ function create(stage:Stage,lobby:Lobby<Mirror>,pastimes:Pastimes):Run{
         const t=nearest(seen,me,yaw,me.crouch?lowMuzzle:muzzle),k=1-Math.exp(-dt*7)
         if(t){yaw=turned(yaw+t.turn*k);pitch+=(pitchTo(t.far,t.rise)-.03-pitch)*k*.6}
       }
-      const c:Input={u:Math.sin(yaw)*ahead-Math.cos(yaw)*right,v:Math.cos(yaw)*ahead+Math.sin(yaw)*right,fire,crouch,load:key('KeyR')||button(2)||held.load,...aim}
+      const c:Input={u:Math.sin(yaw)*ahead-Math.cos(yaw)*right,v:Math.cos(yaw)*ahead+Math.sin(yaw)*right,fire,crouch,load:own.has('KeyR')||button(2)||held.load,...aim}
       const size=Math.hypot(c.u,c.v)
       if(size>1){c.u/=size;c.v/=size}
       if(size<.1&&!fire&&!input.look?.[0]&&!me?.out)seat.idle+=dt
@@ -86,6 +93,7 @@ function create(stage:Stage,lobby:Lobby<Mirror>,pastimes:Pastimes):Run{
     },
     probe:()=>lobby,
     dispose(){
+      removeEventListener('keydown',press,true);removeEventListener('keyup',lift,true);removeEventListener('blur',drop)
       document.removeEventListener('mousedown',down);document.removeEventListener('mouseup',up);document.removeEventListener('pointerlockchange',free)
       seat.dispose()
       show.dispose();cross.dispose();panel.dispose()
