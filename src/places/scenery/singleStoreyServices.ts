@@ -1,3 +1,4 @@
+import {withBudivelnykivHall} from './budivelnykivHall.ts'
 import {withSchool49} from './school49.ts'
 import {withBaburkaSports} from './baburkaSports.ts'
 import {arcade,height as arcadeHeight,paving} from '../entrances/istorychnaArcade.ts'
@@ -89,6 +90,7 @@ export function withSingleStoreyServices(city:City):City{
   city=withPeremohy24(city)
   city=withRetailKiosks(city)
   city=withBoryspilskaRow(city)
+  city=withBudivelnykivHall(city)
   let corner=false,market=false,west=false,east=false,bar=false,opposite=false,row=false
   let zavodska=false,hasStalls=false
   let fitHaus=false,hasHall=false
