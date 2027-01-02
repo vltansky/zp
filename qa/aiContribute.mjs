@@ -61,10 +61,10 @@ async function check(label,viewport,touch){
   // A failed send keeps the form and offers nothing.
   reply={status:400,body:'{"ok":false}'}
   await write(note)
-  await form.locator('.retry').waitFor()
+  await form.getByText('Повторити',{exact:true}).waitFor()
   assert.equal(await offer.isVisible(),false,'a failed note offers nothing')
   reply={status:201,body:JSON.stringify({ok:true,id})}
-  await form.locator('.retry').click()
+  await form.locator('.send').click()
   await offer.waitFor()
   assert.equal(await page.evaluate(()=>controls.paused),false,'the line does not stop the game')
   assert.match(await offer.textContent(),/Запит надіслано\. Дякуємо!/)

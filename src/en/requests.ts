@@ -1,7 +1,7 @@
 export default {
   // changeRequestPanel.ts
   'Мікрофон не чує звуку. Перевірте, який мікрофон вибрано в браузері чи системі':'The microphone hears nothing. Check which microphone is selected in the browser or system',
-  'У грі — Запоріжжя 2015–2016 років. Чого бракує або що не працює?':'The game depicts Zaporizhzhia in 2015–2016. What’s missing or broken?',
+  'Чого бракує у Запоріжжі 2015–2016 років?':'What’s missing from Zaporizhzhia of 2015–2016?',
   'Скасувати (Esc)':'Cancel (Esc)',
   'Спосіб запиту':'Request type',
   'Голос':'Voice',
@@ -16,9 +16,9 @@ export default {
   'Місце додається автоматично':'The place is added automatically',
   'Видалити голосове':'Delete the voice note',
   'Запит буде публічним.':'Your request will be public.',
-  'Запис, текст, кадр, фото й місце з’являться відкрито на GitHub, без вашого імені. Не називайте себе та інших людей.':'The recording, text, screenshot, photo and place will appear openly on GitHub, without your name. Do not name yourself or other people.',
-  'Запис, текст, кадр, фото, місце й ваш нікнейм з’являться відкрито на GitHub. Нікнейм: ':'The recording, text, screenshot, photo, place and your nickname will appear openly on GitHub. Nickname: ',
-  '. Не називайте справжніх імен.':'. Do not use real names.',
+  'Голос, текст, кадр, фото й місце побачать усі на GitHub, без вашого імені. Не називайте себе та інших людей.':'Everyone can see the voice note, text, screenshot, photo and place on GitHub, without your name. Do not name yourself or other people.',
+  'Голос, текст, кадр, фото, місце й нікнейм ':'The voice note, text, screenshot, photo, place and nickname ',
+  ' побачать усі на GitHub. Не називайте справжніх імен.':' will be visible to everyone on GitHub. Do not use real names.',
   'Що ще додається?':'What else is included?',
   'Напрямок погляду, пішки чи авто, версія гри.':'Your viewing direction, on foot or by car, and the game version.',
   'Дані браузера бачимо тільки ми, вони не публікуються.':'Browser details are visible only to us and are not published.',

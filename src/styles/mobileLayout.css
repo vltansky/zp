@@ -67,8 +67,10 @@
 /* On short screens the event shortcut leaves room for one list row above the travel controls. */
 .touchUi #places #list{min-height:44px}
 .touchUi :is(#list,#searchList,#changeRequest form){overscroll-behavior:contain;touch-action:pan-y}
-.touchUi #places :is(button,#walkRoute),.touchUi :is(#searchList li,#changeRequest :is(.modes button,.voice button,.chips button,.send,.retry)){min-height:44px}
+.touchUi #places :is(button,#walkRoute),.touchUi :is(#searchList li,#changeRequest :is(.modes button,.clip button,.chips button,.send)){min-height:44px}
 .touchUi #changeRequest .chip .x{width:44px;flex:none}
+.touchUi #changeRequest .clip button{width:44px}
+.touchUi #changeRequest :is(.pickPhoto,.modes button){border-radius:22px}
 .touchUi :is(#places,#search,#changeRequest) .close{display:inline-flex!important;flex:none;width:44px;height:44px;border-radius:50%;background:oklch(.27 .008 265)}
 .touchUi #searchBar{padding:8px 8px 8px 16px}
 .touchUi :is(#searchBar kbd,#searchHint span:first-child){display:none}

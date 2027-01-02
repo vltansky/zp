@@ -17,7 +17,7 @@ export type FlowView={
   say(message:string,kind?:''|'error'|'done'):void
   busy(on:boolean):void
   // The server refused or storage is full: the form stays with its clip and text for a retry.
-  failed(message:string):void
+  failed(message:string,reason?:string):void
   // Sent or queued: the panel closes and the game continues.
   sent(result:Exclude<Result,{state:'failed'}>):void
 }
@@ -59,7 +59,7 @@ export function requestFlow(mic:Mic,send:(request:Outgoing)=>Promise<Result>,vie
       catch{result={state:'failed',message:tr('Не вдалося надіслати. Спробуйте ще раз')}}
       sending=false;view.busy(false)
       // The clip stays for Enter or «Повторити».
-      if(result.state==='failed'){view.failed(result.message);return}
+      if(result.state==='failed'){view.failed(result.message,result.reason);return}
       active=false
       mic.discard()
       view.sent(result)

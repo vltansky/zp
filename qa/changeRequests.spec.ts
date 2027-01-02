@@ -144,7 +144,7 @@ test('without a server or network the request waits on this device',async()=>{
 
 test('rejections keep the text in the form with a reason',async()=>{
   const store=memory()
-  assert.deepEqual(await submit(relaySink('https://r.example'),body,store,server(429).send),{state:'failed',message:'Забагато запитів. Спробуйте за кілька хвилин'})
+  assert.deepEqual(await submit(relaySink('https://r.example'),body,store,server(429).send),{state:'failed',message:'Забагато запитів. Спробуйте за кілька хвилин',reason:'limit'})
   assert.deepEqual(await submit(relaySink('https://r.example'),body,store,server(400).send),{state:'failed',message:'Порожній запит'})
   assert.deepEqual(await submit(relaySink('https://r.example'),body,store,server(403).send),{state:'failed',message:'Сервер не прийняв запит (403)'})
   assert.deepEqual(outbox(store),[])

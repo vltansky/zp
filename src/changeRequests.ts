@@ -116,7 +116,7 @@ export const outbox=(store?:Store)=>{
 export type Result=
   |{state:'sent',id?:number|string}
   |{state:'queued'}
-  |{state:'failed',message:string}
+  |{state:'failed',message:string,reason?:'limit'}
 
 // A destination ready to send: the relay endpoint or a Wix client with its cached token.
 export type Sink={kind:'relay'|'wix',post:(body:Payload,send:Send)=>Promise<Reply>}
@@ -157,7 +157,7 @@ export async function submit(sink:Sink|undefined,body:Payload,store:Store|undefi
   const reply=await sink.post(body,send)
   if(success(sink,reply.status))return {state:'sent',id:reply.id}
   if(sink.kind==='wix'?transient(sink,reply.status):reply.status===0||reply.status>=500)return queue()
-  if(reply.status===429)return {state:'failed',message:tr('Забагато запитів. Спробуйте за кілька хвилин')}
+  if(reply.status===429)return {state:'failed',message:tr('Забагато запитів. Спробуйте за кілька хвилин'),reason:'limit'}
   return {state:'failed',message:reply.error?tr(reply.error):tr('Сервер не прийняв запит (')+reply.status+')'}
 }
 

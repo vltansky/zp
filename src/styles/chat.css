@@ -75,13 +75,24 @@
 #changeRequest [hidden]{display:none!important}
 #changeRequest header{padding:0;align-items:flex-start;gap:8px}
 #changeRequest h2{margin:0;font-size:1.15rem}
-#changeRequest .lead{margin:3px 0 0;font-size:.9rem;color:var(--accent);font-weight:560}
-#changeRequest .modes{display:grid;grid-template-columns:1fr 1fr;padding:3px;border-radius:10px;background:oklch(.13 .008 265);border:1px solid var(--line)}
-#changeRequest .modes button{min-height:34px;border-radius:7px;color:var(--muted);font-weight:600}
-#changeRequest .modes [aria-pressed=true]{color:var(--ink);background:oklch(.3 .008 265)}
+#changeRequest header>div{flex:1;min-width:0}
+#changeRequest .lead{margin:3px 0 0;font-size:.86rem;color:var(--muted)}
+#changeRequest .escKey{align-self:center}
+.touchUi #changeRequest kbd{display:none}
+/* One box: the words or the recording, and under them what goes along. */
+#changeRequest .composer{border:1px solid var(--line);border-radius:12px;background:oklch(.13 .008 265)}
+#changeRequest .composer:has(textarea:focus){border-color:oklch(.85 .135 81/.55)}
+#changeRequest .modes{display:flex;margin-left:auto}
+#changeRequest .modes button{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:16px;background:oklch(1 0 0/.08);font-size:.84rem;font-weight:600}
+#changeRequest .modes button:hover{background:oklch(1 0 0/.14)}
+#changeRequest .modes svg{width:15px;height:15px;color:var(--accent)}
 #changeRequest .modes button:disabled{opacity:.45;cursor:default}
-#changeRequest .voicePane{display:grid;gap:10px}
-#changeRequest .take{display:flex;align-items:center;gap:14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:oklch(.13 .008 265);outline:0}
+#changeRequest .voicePane{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:12px 12px 4px}
+#changeRequest .take{display:flex;align-items:center;gap:22px;min-height:84px;padding-left:10px;outline:0}
+/* The player says that the recording is there. Screen readers still hear the status. */
+#changeRequest .take[data-state=ready]{min-height:0;padding:0}
+#changeRequest .take[data-state=ready]:not([data-silent]){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#changeRequest .take[data-state=ready] .hint{display:none}
 #changeRequest .take>div{flex:1;display:grid;gap:2px;min-width:0}
 #changeRequest .status{font-weight:640;font-size:1.02rem}
 #changeRequest .hint,#changeRequest .timer{color:var(--muted);font-size:.8rem;font-variant-numeric:tabular-nums}
@@ -92,49 +103,49 @@
 #changeRequest .take:is([data-state=recording],[data-state=starting]) .rec svg{display:none}
 #changeRequest .take:is([data-state=recording],[data-state=starting]) .rec i{display:block}
 #changeRequest .take[data-state=starting] .rec{opacity:.7}
-#changeRequest .take[data-state=recording]{border-color:oklch(.85 .135 81/.5)}
 #changeRequest .take[data-state=recording]:not([data-metered]) .rec{animation:recording 1.2s ease-out infinite}
 #changeRequest .take[data-state=recording][data-metered] .rec{box-shadow:0 0 0 calc(var(--level,0)*14px) oklch(.85 .135 81/.4);transition:box-shadow .12s ease-out}
-#changeRequest .take[data-state=recording][data-quiet]{border-color:oklch(.78 .14 40/.6)}
 #changeRequest .take[data-state=recording][data-quiet] .rec{background:oklch(.78 .14 40)}
 #changeRequest .take[data-state=recording] .hint{display:none}
-#changeRequest .clip{display:grid;gap:6px}
-#changeRequest .clip audio{width:100%;height:36px}
-#changeRequest .voice{display:flex;gap:14px}
-#changeRequest .voice button{min-height:30px;padding:0 2px;color:var(--muted);font-size:.84rem;text-decoration:underline dotted;text-underline-offset:3px}
+#changeRequest .clip{display:flex;align-items:center;gap:4px}
+#changeRequest .clip audio{flex:1;min-width:0;height:40px}
+#changeRequest .clip button{display:grid;place-items:center;flex:none;width:40px;height:40px;min-height:0;padding:0;border-radius:50%;color:var(--muted)}
+#changeRequest .clip button:hover{color:var(--ink);background:oklch(1 0 0/.1)}
+#changeRequest .clip button svg{width:19px;height:19px}
 #changeRequest .field{position:relative}
-#changeRequest textarea{display:block;width:100%;min-height:110px;resize:vertical;padding:10px 12px;font:inherit;color:inherit;background:oklch(.13 .008 265);border:1px solid var(--line);border-radius:10px;user-select:text;-webkit-user-select:text;touch-action:auto}
-#changeRequest textarea:focus{outline:2px solid var(--accent);outline-offset:0}
+#changeRequest textarea{display:block;width:100%;min-height:100px;resize:vertical;padding:12px 12px 6px;font:inherit;color:inherit;background:none;border:0;user-select:text;-webkit-user-select:text;touch-action:auto}
+#changeRequest textarea:focus{outline:0}
 #changeRequest .count{position:absolute;right:10px;bottom:8px;color:var(--muted);font-size:.74rem;font-variant-numeric:tabular-nums;pointer-events:none}
-#changeRequest .chips{display:flex;flex-wrap:wrap;gap:6px}
+#changeRequest .chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px 8px}
 #changeRequest .chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:30px;padding:0 4px 0 9px;border-radius:15px;background:oklch(1 0 0/.07);font-size:.78rem;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#changeRequest .pickPhoto{padding:0 10px;border:1px dashed var(--accent);color:var(--accent)}
-#changeRequest .pickPhoto span{color:var(--muted)}
-.touchUi #changeRequest .pickPhoto span{display:none}
+#changeRequest .pickPhoto{padding:0 12px;min-height:32px;border-radius:16px;font-size:.84rem;font-weight:600}
+#changeRequest .pickPhoto:hover{background:oklch(1 0 0/.14)}
 #changeRequest.dragging{outline:2px dashed var(--accent);outline-offset:-5px}
-#changeRequest .chip.spot,#changeRequest .textChip{display:block;padding:0 10px;line-height:30px;min-width:0;flex:0 1 auto}
+#changeRequest .textChip{display:block;padding:0 10px;line-height:30px;min-width:0;flex:0 1 auto}
 #changeRequest .textChip{font-style:italic;color:var(--muted)}
 #changeRequest .chip svg{flex:none;width:14px;height:14px}
-#changeRequest .chip img{width:34px;height:20px;margin-left:-5px;border-radius:4px;object-fit:cover}
+#changeRequest .chip img{width:46px;height:28px;margin-left:-7px;border-radius:6px;object-fit:cover}
 #changeRequest .chip .x{display:grid;place-items:center;width:24px;height:24px;min-height:0;padding:0;border-radius:50%;color:var(--muted)}
 #changeRequest .chip .x:hover{color:var(--ink);background:oklch(1 0 0/.1)}
-#changeRequest .public{margin:0;padding:9px 11px;border-radius:9px;background:oklch(.85 .12 85/.1);border:1px solid oklch(.85 .12 85/.3);color:oklch(.9 .05 85);font-size:.8rem;line-height:1.42}
+#changeRequest .public{margin:0;color:var(--muted);font-size:.8rem;line-height:1.42}
 #changeRequest .public b{color:oklch(.9 .12 85)}
 #changeRequest .more{font-size:.8rem;color:var(--muted)}
-#changeRequest .more summary{cursor:pointer;width:max-content;min-height:24px}
+#changeRequest .more summary{display:flex;align-items:baseline;gap:8px;cursor:pointer;min-height:24px;list-style:none}
+#changeRequest .more summary::-webkit-details-marker{display:none}
+#changeRequest .spot{min-width:0;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#changeRequest .ask{flex:none;text-decoration:underline dotted;text-underline-offset:3px}
 #changeRequest .more ul{margin:4px 0 0;padding:0 0 0 1.1em;display:grid;gap:2px;line-height:1.38}
 #changeRequest output{font-size:.86rem;color:var(--muted)}
 #changeRequest output:empty{display:none}
 #changeRequest output.error{color:oklch(.78 .14 40)}
 #changeRequest output.done{color:var(--accent)}
-#changeRequest .row{gap:10px}
-#changeRequest .row small{flex:1;font-size:.78rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#changeRequest .row button{flex:none;padding:0 18px}
-#changeRequest .send{color:var(--bg);background:var(--accent);font-weight:600}
+#changeRequest .row{display:block}
+#changeRequest .send{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:44px;color:var(--bg);background:var(--accent);font-weight:640}
+#changeRequest .send kbd{color:inherit;background:none;border-color:currentColor;opacity:.65}
 #changeRequest.busy .send{opacity:.6}
 /* Typing on a phone: the keyboard takes half the screen, so the extras step aside for the field and Send. */
 @media(max-height:600px){
-  .touchUi #changeRequest:has(textarea:focus) :is(.more,.chips){display:none}
+  .touchUi #changeRequest:has(textarea:focus) :is(.more,.chips>:not(.modes)){display:none}
   #changeRequest form{gap:8px;padding:10px 14px 12px}
   #changeRequest .take{padding:9px 10px}
   #changeRequest .rec{width:48px;height:48px}
@@ -142,7 +153,7 @@
 }
 @media(max-height:480px){
   #changeRequest textarea{min-height:56px;height:64px}
-  .touchUi #changeRequest:has(textarea:focus) :is(.lead,.public){display:none}
+  .touchUi #changeRequest:has(textarea:focus) :is(.lead,.signed){display:none}
 }
 @keyframes recording{from{box-shadow:0 0 0 0 oklch(.85 .135 81/.5)}to{box-shadow:0 0 0 12px oklch(.85 .135 81/0)}}
 @media(prefers-reduced-motion:reduce){#changeRequest .take[data-state=recording] .rec{animation:none;transition:none}}

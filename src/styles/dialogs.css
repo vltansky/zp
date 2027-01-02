@@ -2,10 +2,6 @@
 .touchUi #gamesBtn.touch{display:inline-flex!important}
 .touchUi:is(.photograph,.passenger,.gaming) #gamesBtn.touch,.touchUi:has(dialog[open]) #gamesBtn.touch{display:none!important}
 #changeRequest form>*{min-width:0}
-#changeRequest .where{display:flex;align-items:center;gap:8px;min-width:0}
-#changeRequest .where .spot{flex:1;min-width:0}
-#changeRequest .shot{flex:none;width:56px;height:32px;object-fit:cover;border-radius:5px;border:1px solid var(--line)}
-#changeRequest .shot[hidden]{display:none}
 #search{width:min(600px,94vw);max-height:min(560px,80dvh);margin:11vh auto auto;padding:0;overflow:hidden;flex-direction:column}
 #search[open]{display:flex}
 #searchBar{display:flex;align-items:center;gap:11px;padding:13px 16px;border-bottom:1px solid var(--line)}

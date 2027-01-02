@@ -5,7 +5,8 @@ import {sourceOf} from './rules.js'
 // Players' notes from the I form. They were in the Wix CMS until it ran out of room on 1 January 2027.
 // Players can only add. Reading and changing needs the owner's NOTES_TOKEN or the job that files issues.
 // The private part answers like Wix Data (/items), so the scripts in skills/zp-change-requests kept their shape.
-const maxBody=524288,maxImport=30e6,period=600000,perWindow=10,day=86400000,maxPage=40e6
+const maxBody=524288,maxImport=30e6,period=600000,perWindow=30,day=86400000,maxPage=40e6
+// Thirty at once: the most active players walk a street and send a voice note every 20 seconds, and ten stopped them (2 January 2027).
 // A day's share of one address, and of everyone together: the store must not fill up (Cloudflare allows 10 GB).
 export const daily={each:60,all:3000,bytes:300e6}
 const reply=(body,status=200,headers={})=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...headers}})

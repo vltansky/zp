@@ -46,7 +46,7 @@ test('players only add, within limits; only the owner or the job reads',async()=
   assert.equal((await post({text:''})).status,400)
   assert.equal((await post({...body,status:'done',id:'x'})).status,201)
   assert.equal(db.prepare('SELECT status FROM notes').get()!.status,'new')
-  for(let i=0;i<9;i++)await post(body)
+  for(let i=0;i<29;i++)await post(body)
   assert.equal((await post(body)).status,429)
   for(const headers of [{},{authorization:'Bearer wrong'}])assert.equal((await agent(notesApi+'/items/query',{method:'POST',headers,body:'{}'})).status,401)
   assert.equal((await player(notesApi+'/api/change-requests')).status,405)
@@ -72,10 +72,10 @@ test('a home network counts as one sender, and a day has an end',async t=>{
   const {agent,db}=setup()
   const post=async(ip:string)=>(await agent(notesApi+'/api/change-requests',{method:'POST',headers:{Origin:origin,'CF-Connecting-IP':ip},body:JSON.stringify(body)})).status
   const many=async(n:number,ip:(i:number)=>string)=>{let ok=0;for(let i=0;i<n;i++)if(await post(ip(i))===201)ok++;return ok}
-  assert.equal(await many(30,i=>'2001:db8:1:2::'+i.toString(16)),10)
+  assert.equal(await many(40,i=>'2001:db8:1:2::'+i.toString(16)),30)
   assert.equal(await post('2001:db8:1:3::1'),201,'the neighbours still write')
-  let total=10
-  for(let i=0;i<9;i++){t.mock.timers.tick(600001);total+=await many(12,i=>'2001:db8:1:2::'+i)}
+  let total=30
+  for(let i=0;i<9;i++){t.mock.timers.tick(600001);total+=await many(32,i=>'2001:db8:1:2::'+i)}
   assert.equal(total,daily.each)
   db.exec('UPDATE today SET n='+daily.all)
   assert.equal(await post('9.9.9.9'),429)
