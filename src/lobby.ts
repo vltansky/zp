@@ -1,4 +1,4 @@
-import {manualMove,supported} from './siteBridge.ts'
+import {manualMove,canRecover} from './siteBridge.ts'
 import {offerDesktop} from './desktopDownload.ts'
 import {exitButton} from './exitApp.ts'
 import {sample,tuningPreview} from './tuningPreview.ts'
@@ -202,7 +202,7 @@ export function openLobby(tips:()=>void):Lobby{
     }
     element(dialog,'p','terms').innerHTML=signInTerms()
     button(dialog,'plain',tr('Інші способи входу'),()=>{dialog.close();openPlayerAccount('connect')})
-    if(supported())button(dialog,'plain',tr('Відновити прогрес з іншого сайту'),manualMove)
+    if(canRecover())button(dialog,'plain',tr('Відновити прогрес з іншого сайту'),manualMove)
     button(dialog,'quiet',tr('Закрити'),()=>dialog.close())
     dialog.onkeydown=e=>e.stopPropagation()
     dialog.onclick=e=>{if(e.target===dialog)dialog.close()}

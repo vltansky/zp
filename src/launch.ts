@@ -250,7 +250,7 @@ async function open(){
       const result=sessionStorage.getItem(transferResult)
       if(result){
         sessionStorage.removeItem(transferResult)
-        telemetry?.account(result==='failed'?'fail':'ok','transfer',result)
+        telemetry?.account(result.startsWith('failed')?'fail':'ok','transfer_misto',result)
       }else if(!robot(navigator.userAgent)&&await firstVisit())return
     }catch{/* Blocked storage must not stop the game. */}
   }
