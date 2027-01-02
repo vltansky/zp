@@ -1,4 +1,5 @@
 export default {
+  'Перевірка перед входом у місто':'Verify before joining the city',
   'Голосовий чат недоступний':'Voice chat unavailable',
   'Не вдалося ввімкнути мікрофон. Перевірте дозвіл браузера.':'Could not turn on the microphone. Check browser permissions.',
   'Поруч говорять':'Someone nearby is talking',

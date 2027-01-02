@@ -1,3 +1,4 @@
+import {copyFlood} from './shield.js'
 import {phraseDecision} from './lunaPhrases.js'
 import {decisionCache} from './lunaCache.js'
 import {disguisedProfanity} from './lunaSpelling.js'
@@ -143,7 +144,8 @@ const quick=new Set(['Привіт!','Дякую','Їдь за мною','Під
 export function reviewChat(room,socket,p,event,publish){
   const pending=p.pendingChat??=new Map()
   pending.set(event.id,event.text)
-  const decision=review(room.env,'chat',event.text,p)
+  const check=()=>review(room.env,'chat',event.text,p)
+  const decision=room.env.ZP_SHIELD?copyFlood(room.env,p,event.text).then(flood=>flood?'flood':check()):check()
   p.delivery=Promise.all([p.delivery,decision]).then(([,result])=>{
     pending.delete(event.id)
     if(room.peers.get(socket)!==p)return

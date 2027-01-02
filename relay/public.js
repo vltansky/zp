@@ -1,3 +1,5 @@
+import {closeAtEdge,crawling,joinGate,limited,verify} from './ingress.js'
+import {metric} from './shield.js'
 import city from './city.js'
 import {citiesPath} from '../src/cityWire.ts'
 import {spawnPath} from '../src/spawnStreets.ts'
@@ -12,7 +14,7 @@ function countAccess(env,kind,result){
 }
 
 export default {
-  fetch(request,env){
+  async fetch(request,env){
     const {pathname}=new URL(request.url)
     const socket=pathname==='/'&&request.method==='GET'&&request.headers.get('Upgrade')?.toLowerCase()==='websocket'
       &&(env.ORIGINS??'').split(',').includes(request.headers.get('Origin'))
@@ -24,12 +26,22 @@ export default {
       if(!socket)return new Response(null,{status:403,headers:{'cache-control':'no-store'}})
       // Browsers hide handshake errors and would reconnect forever on 403.
       // Close at the edge using the existing terminal code, before touching City.
-      const [client,server]=Object.values(new WebSocketPair())
-      server.accept()
-      server.close(4005,'region')
-      return new Response(null,{status:101,webSocket:client})
+      return closeAtEdge(4005,'region')
     }
-    if(socket)countAccess(env,'socket',!country||country==='XX'?'unknown':'passed')
+    if(pathname==='/robots.txt')return new Response('User-agent: *\nDisallow: /\n')
+    if(crawling(request)){
+      metric(env,'crawler',socket?'socket':'http')
+      return new Response(null,{status:403,headers:{'cache-control':'no-store'}})
+    }
+    if(pathname==='/verify')return verify(request,env)
+    if(socket){
+      countAccess(env,'socket',!country||country==='XX'?'unknown':'passed')
+      const denied=await joinGate(request,env)
+      if(denied)return denied
+    }
+    if((pathname==='/'+citiesPath||pathname==='/'+spawnPath)&&await limited(env,'ZP_READ_RATE',request)){
+      return new Response(null,{status:429,headers:{'retry-after':'60','cache-control':'no-store'}})
+    }
     if(pathname===telemetryPath)return telemetry(request,env)
     // Besides statistics, only game sockets, the choice of a spawn and the player
     // counts are public here. Chat history needs the owner's token. Feedback remains on the site.

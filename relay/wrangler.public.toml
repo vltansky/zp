@@ -12,6 +12,7 @@ invocation_logs = false
 [vars]
 ORIGINS = "https://www.vltansky.com,https://vltansky.com"
 CHAT = "on"
+ZP_SHIELD = "on"
 RELEASE_URL = "https://www.vltansky.com/zp/"
 # Public half of the key that signs admin and VIP badges. Remove it to turn badges off.
 BADGE_KEY = "https://www.vltansky.com/api/zp/account/badge-key"
@@ -46,3 +47,24 @@ new_sqlite_classes = ["ChatHistory"]
 [[migrations]]
 tag = "v3"
 new_sqlite_classes = ["CityMemory"]
+
+[[ratelimits]]
+name = "ZP_JOIN_RATE"
+namespace_id = "1002"
+[ratelimits.simple]
+limit = 60
+period = 60
+
+[[ratelimits]]
+name = "ZP_READ_RATE"
+namespace_id = "1003"
+[ratelimits.simple]
+limit = 240
+period = 60
+
+[[ratelimits]]
+name = "ZP_VERIFY_RATE"
+namespace_id = "1004"
+[ratelimits.simple]
+limit = 30
+period = 60

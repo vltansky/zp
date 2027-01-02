@@ -3,6 +3,7 @@
 // A separate object for the same reason as ChatHistory: a Durable Object holds
 // its outgoing messages until its own disk write is confirmed, so writing
 // inside City would delay everyone's poses.
+import {coordinator} from './shield.js'
 import {cacheRequest} from './lunaCache.js'
 import {defaultWatch} from './watch.js'
 
@@ -12,7 +13,8 @@ const hex=bytes=>Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'
 
 export class CityMemory{
   purged=0
-  constructor(state){
+  constructor(state,env){
+    this.guard=coordinator(state,env)
     this.sql=state.storage.sql
     this.sql.exec('CREATE TABLE IF NOT EXISTS luna(key TEXT PRIMARY KEY,until INTEGER NOT NULL)')
     this.sql.exec('CREATE INDEX IF NOT EXISTS lunaExpiry ON luna(until)')
@@ -66,6 +68,7 @@ export class CityMemory{
   async fetch(request){
     if(request.method==='POST'){
       const body=await request.json()
+      if(new URL(request.url).pathname==='/access')return this.guard(body)
       if(new URL(request.url).pathname==='/luna')return cacheRequest(this.sql,body)
       if(body.watch)return Response.json(this.changeWatch(body.watch))
       const {city,ops}=body
