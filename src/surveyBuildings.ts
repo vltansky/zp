@@ -45,7 +45,7 @@ const walls:Record<BlockWall,string>={brick:tr('Цегла'),panel:tr('Пане�
 export function observations(way:number){
   const wall=series.has(way)?'panel':renesans.has(way)?'render':photographedWall.get(way),levels=observedFloors.get(way)
   return {wall,levels:hidden.has(way)?null:levels,uncertain:estimates.has(way),
-    captured:shkilna.has(way)?'2015-07':recordsJan2027.has(way)?'2027-01':records.has(way)?'2026-12':yearOnly2016.has(way)?'2016':way===98942005?'2021-09':yearOnly2011.has(way)?'2011':'2016-08'}
+    captured:shkilna.has(way)?'2015-07':recordsJan2027.has(way)?'2027-01':records.has(way)?'2026-12':yearOnly2016.has(way)?'2016':way===98942005?'2021-09':way===98977331?'2017-11':yearOnly2011.has(way)?'2011':'2016-08'}
 }
 
 export function surveyHouses(buildings:Building[],index:Pick<AddressData,'streets'|'addresses'>){
@@ -79,6 +79,7 @@ export function compareHouse(b:Building){
   const date=o.captured==='2027-01'?tr('Дані перевірено у січні 2027'):
     o.captured==='2026-12'?tr('Дані перевірено у грудні 2026'):
     o.captured==='2021-09'?tr('Світлина · вересень 2021'):
+    o.captured==='2017-11'?tr('Світлина · листопад 2017'):
     tr('Панорама')+' · '+(o.captured==='2016'?o.captured:o.captured==='2011'?tr('2011 рік'):o.captured==='2015-07'?tr('липень 2015'):tr('серпень 2016'))
   return {rows,note:estimates.get(b.id),date,estimated:o.uncertain||o.levels===null}
 }

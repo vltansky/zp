@@ -132,3 +132,55 @@ test('voice summaries count eligible runs, never sum checkpoints or sampled play
   assert.equal(point.doubles[16],1)
   assert.ok(!JSON.stringify(point).includes('private'))
 })
+
+test('a backlog after a stalled link keeps every word and the seat',t=>{
+  t.mock.timers.enable({apis:['Date'],now:10000})
+  const room=new City(null,{CHAT:'on'}),pose={x:0,y:0,z:0},frame=new ArrayBuffer(voiceSamples*2)
+  let heard=0,closed=false
+  const source={send(){},close(){closed=true}}
+  room.peers.set(source,{name:'Гість 1',pose,sample:Date.now(),voice:true,frames:[]})
+  room.peers.set({send(){heard++}},{name:'Гість 2',pose,sample:Date.now(),voice:true,frames:[]})
+  for(let i=0;i<80;i++){room.receive(source,frame);t.mock.timers.tick(60)}
+  assert.equal(heard,80)
+  t.mock.timers.tick(2400)
+  for(let i=0;i<40;i++)room.receive(source,frame)
+  assert.equal(heard,120)
+  assert.equal(closed,false)
+})
+
+test('open microphones with noise give way to a voice, and the speaker learns how many hear it',t=>{
+  t.mock.timers.enable({apis:['Date'],now:10000})
+  const room=new City(null,{CHAT:'on'}),received:number[]=[],told:string[]=[]
+  room.peers.set({send:(packet:ArrayBuffer)=>received.push(new DataView(packet).getUint32(0))},
+    {voice:true,name:'Гість 20',pose:{x:0,y:0,z:0},sample:Date.now(),frames:[]})
+  const noise=new Int16Array(voiceSamples).fill(300).buffer,words=new Int16Array(voiceSamples).fill(4000).buffer
+  const speakers=[1,2,3,4,30].map((x,i)=>{
+    const socket={send:(raw:unknown)=>{if(i===4&&typeof raw==='string')told.push(raw)}}
+    room.peers.set(socket,{voice:i===4,heardV1:i===4,name:'Гість '+(i+1),pose:{x,y:0,z:0},sample:Date.now(),frames:[]})
+    return socket
+  })
+  for(let n=0;n<30;n++){
+    received.length=0
+    speakers.forEach((socket,i)=>{
+      const peer=room.peers.get(socket)
+      peer.voice=true
+      room.receive(socket,i===4?words:noise)
+      // Only the listener takes part in the count.
+      peer.voice=false
+    })
+    for(const socket of speakers)room.peers.get(socket).voice=true
+    t.mock.timers.tick(60)
+  }
+  assert.ok(received.includes(5))
+  assert.equal(received.length,4)
+  assert.ok(told.length>=1&&JSON.parse(told.at(-1)!).count>=1)
+})
+
+test('without listeners the speaker is told nobody hears',t=>{
+  t.mock.timers.enable({apis:['Date'],now:10000})
+  const room=new City(null,{CHAT:'on'}),told:string[]=[]
+  const source={send:(raw:string)=>told.push(raw)}
+  room.peers.set(source,{name:'Гість 1',heardV1:true,pose:{x:0,y:0,z:0},sample:Date.now(),voice:true,frames:[]})
+  for(let i=0;i<40;i++){room.receive(source,new ArrayBuffer(voiceSamples*2));t.mock.timers.tick(60)}
+  assert.deepEqual(told,['{"type":"voice-heard","count":0}'])
+})

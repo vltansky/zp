@@ -45,6 +45,9 @@ import {personalPlate} from './plateMaterial.ts'
 import {plateDigits} from './personalPlate.ts'
 import {coatOf,hexOf} from './carCoat.ts'
 import type {LoadProfile} from './adaptiveLoad.ts'
+import {materialVariant} from './materialVariant.ts'
+import {shadowLayer} from './shadowProxy.ts'
+import {damp} from './wetness.ts'
 
 // Zaporizhzhia street mix around 2015: white and silver dominate, then dark
 // and faded Soviet enamels. Repeats weight the common shades.
@@ -70,7 +73,12 @@ const paintOf=(model:number,paint:number)=>{
   const list=model===3||model===6||model===10?recent:colors
   return list[Math.floor(paint*list.length)%list.length]
 }
-const warm=new T.Color(1,.81,.47)
+const warm=new T.Color(1,.81,.47),brakeRed=new T.Color(1,.09,.05)
+const proxyMask=1<<shadowLayer
+// On 390px phones tier 1 (8mm) and tier 2 (18mm) are sub-pixel indistinguishable
+// past 14 m; collapsing tier 1 into tier 2 halves active fleet LOD pool splits
+// while keeping full tier 0 detail on every close vehicle.
+const mobileTier=(t:number)=>device.mobile&&t===1?2:t
 const transform=new T.Matrix4(),pose=new T.Matrix4()
 function trackBody(motion:VehicleMotion,body:object,model:number,range:number){
   const {head,tail}=lampFits[model]
@@ -141,7 +149,10 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
   function pool(g:T.BufferGeometry,m:T.Material,parts:number,shadow=true,receive=shadow){
     let batch=pools.get(g)
     if(!batch){
-      batch=new T.InstancedMesh(g,m,firstCars*parts)
+      // Separate instanced and shadow-receiver variants from non-instanced
+      // garage/player meshes so shared materials never thrash initMaterial().
+      const mat=m===shadeMaterial||m===beamMaterial?m:materialVariant(m,receive?'inst':'inst-noShadow')
+      batch=new T.InstancedMesh(g,mat,firstCars*parts)
       batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
       // Stage always supplies colour. Allocate before shader warmup to match the first visible draw.
       batch.setColorAt(0,new T.Color())
@@ -174,13 +185,14 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
   // keeps the light behind bodies and raised kerbs, without point lights.
   const beamMaterial=dippedFootprint()
   const beams=pool(new T.PlaneGeometry(14,4.7).rotateX(-Math.PI/2),beamMaterial,2,false)
-  let wear=0
+  let wear=0,drawProxies=true
   // The player's selected street model shares its geometry with traffic.
   // Give just its plates a separate instance pool, once per model.
   let custom=false,tuning=0
   const plates=new Map<T.InstancedMesh,T.InstancedMesh>()
   // Only changed colours, wear and matrices go to the GPU, sparing uploads per pool.
   const stage=(batch:T.InstancedMesh,m:T.Matrix4,color:T.Color)=>{
+    if(!drawProxies&&batch.layers.mask===proxyMask)return
     if(custom&&!Array.isArray(batch.material)&&batch.material.userData.registration){
       const material=personalPlate(batch.material.userData.registration)
       let own=plates.get(batch)
@@ -232,6 +244,14 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
   const alpha=new T.Color()
   const stamp=(pose:T.Matrix4,x:number,y:number,z:number,length:number,width:number,a:number)=>{
     stage(shade,transform.makeScale(length/6.45,1,width/3.46).setPosition(x,y,z).premultiply(pose),alpha.setScalar(a))
+  }
+  // Red taillight spill on the asphalt behind braking cars, reusing the
+  // existing additive beam pool at zero extra draw calls.
+  const brakeSpill=(pose:T.Matrix4,tail:number,night:number)=>{
+    const wet=damp.value
+    if(night<=.03&&wet<=.15)return
+    const strength=Math.max(night*.16,wet*.08)*(1+.55*wet)
+    stage(beams,transform.makeScale(-.26,1,.56).setPosition(-tail-1.45,.058,0).premultiply(pose),tint.copy(brakeRed).multiplyScalar(strength))
   }
   // Tyre prints and sill lines in the car's own frame (+X forward, +Z
   // right), lying on the plane the wheels rest on. Parked cars use this
@@ -348,8 +368,11 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
   }
   // A car behind houses keeps its shadow and its marks on the road. Only the
   // body, some thirty draws per model, is left out.
+  type ParkedCache={model:number;pose:T.Matrix4;color:T.Color;wear:number;roll:number;curve:number;owner:number;yawJitter:number}
+  const parkedCache=new WeakMap<Parked,ParkedCache>()
   const rollMatrix=new T.Matrix4(),groundPose=new T.Matrix4()
-  function update(camera:T.PerspectiveCamera,sight?:HiddenDraws,trace?:ReturnType<typeof tyreTracks>['trace'],motion?:VehicleMotion,reduced=false,player?:Player,dt=0,load?:LoadProfile){
+  function update(camera:T.PerspectiveCamera,sight?:HiddenDraws,trace?:ReturnType<typeof tyreTracks>['trace'],motion?:VehicleMotion,reduced=false,player?:Player,dt=0,load?:LoadProfile,actorShadows=true){
+    drawProxies=actorShadows
     camera.getWorldDirection(direction)
     view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     camX=camera.position.x;camZ=camera.position.z
@@ -384,21 +407,41 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
     if(nearbyCount>activeParkedLimit){nearby.sort(byRange);nearby.length=activeParkedLimit}
     for(let i=0;i<nearby.length;i++){
       const [range,car,visible]=nearby[i]
-      const model=parkedModel(car),seed=car[7]??car[5]
-      // A degree of yaw, a little roll and a centimetre of squat (tyre
-      // pressure, load) so rows do not look stamped. Collision blocks
-      // come from the page and stay put.
-      const h=hash(car[5],seed),yawJitter=(hash(seed,3)-.5)*.035
-      parkedPose(pose,car).multiply(parkedShift.makeRotationFromEuler(jitter.set((h-.5)*.012,yawJitter,0)).setPosition(0,-.012*hash(seed,5),0))
+      const loose=drift.size?drift.get(car):undefined
+      let cached=loose?undefined:parkedCache.get(car)
+      let model:number,yawJitter:number,carRoll:number,curve:number,owner:number,color:T.Color
+      if(cached){
+        model=cached.model;yawJitter=cached.yawJitter;carRoll=cached.roll;curve=cached.curve;owner=cached.owner
+        pose.copy(cached.pose);color=cached.color;wear=cached.wear
+      }else{
+        model=parkedModel(car)
+        const seed=car[7]??car[5]
+        // A degree of yaw, a little roll and a centimetre of squat (tyre
+        // pressure, load) so rows do not look stamped. Collision blocks
+        // come from the page and stay put.
+        const h=hash(car[5],seed)
+        yawJitter=(hash(seed,3)-.5)*.035
+        parkedPose(pose,car).multiply(parkedShift.makeRotationFromEuler(jitter.set((h-.5)*.012,yawJitter,0)).setPosition(0,-.012*hash(seed,5),0))
+        wear=carWear(model,car[5],seed)
+        carRoll=h*2;curve=parkedCurvature(hash(seed,17));owner=hash(seed,car[5]+37)
+        if(!loose){
+          const col=weathered(new T.Color(),paintOf(model,car[5]),wear)
+          cached={model,pose:pose.clone(),color:col,wear,roll:carRoll,curve,owner,yawJitter}
+          parkedCache.set(car,cached)
+          color=col
+        }else{
+          color=weathered(tint,paintOf(model,car[5]),wear)
+        }
+      }
       if(!visible){
+        wear=0
         fleet[model](pose,white,0,0,0,0,0,0,true)
         continue
       }
       // Rows stand still and far apart from the eye: past 20 m they step down
       // sooner, which pays for the cars of vergeCars.ts.
       const parkedLod=(device.mobile?Math.max(range*1.8,range*2.5-10):Math.max(range*1.5,range*2.1-10))*(load?.vehicleLod??1)
-      const tier=parkedTiers.pick(car,screenRange(parkedLod,camera.fov,reduced))
-      const loose=drift.size?drift.get(car):undefined
+      const tier=mobileTier(parkedTiers.pick(car,screenRange(parkedLod,camera.fov,reduced)))
       if(loose){
         const {x,z,yaw,vx,vz,spin,rollHit:hit}=loose,u=Math.cos(yaw),v=-Math.sin(yaw)
         if(range<activeTyreRange&&(vx||vz||spin))trace?.(loose,x,car[1],z,u,v,model,vz*u-vx*v,spin,Math.abs(vx*u+vz*v)*.46,hit)
@@ -407,8 +450,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
           pose.multiply(rollMatrix.makeRotationX(-hit.angle));pose.elements[13]+=hit.lift
         }
       }
-      wear=carWear(model,car[5],seed)
-      fleet[model](pose,weathered(tint,paintOf(model,car[5]),wear),h*2,tier,parkedCurvature(hash(seed,17)),0,0,0,sight?.covers(car,camera,car[0],pose.elements[13]-.2,car[2],2.6,2),hash(seed,car[5]+37))
+      fleet[model](pose,color,carRoll,tier,curve,0,0,0,sight?.covers(car,camera,car[0],pose.elements[13]-.2,car[2],2.6,2),owner)
       wear=0
       if(loose?.rollHit)pose.copy(groundPose)
       if(range<activeTyreRange&&!loose?.rollHit?.air)tyres(pose,model,.004,true,resting(car,model,car[3]+yawJitter))
@@ -421,7 +463,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       bounds.center.set(x,e[13]+1,z);bounds.radius=3
       const visible=view.intersectsSphere(bounds)
       if(!visible&&range>18)continue
-      const lod=Math.max(range*1.8,range*2.5-10),tier=peerTiers.pick(car,screenRange(lod,camera.fov,reduced))
+      const lod=Math.max(range*1.8,range*2.5-10),tier=mobileTier(peerTiers.pick(car,screenRange(lod,camera.fov,reduced)))
       wear=2
       fleet[shown(car.model)](car.pose,car.color,car.metres,tier,0,0,0,0,!visible||sight?.covers(car,camera,x,e[13]-.2,z,2.6,2),.5)
       wear=0
@@ -457,7 +499,10 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       if(model===12&&driving&&!hit)beacon(pose,model,clock,seed,Boolean(close))
       stamp(pose,0,.03,0,5.5,2.9,blob)
       if(!hit?.air)tyres(pose,model,.012,true,support)
-      if(driving)lamps(pose,model,night,player.braking,0,false,false,reversing(speed))
+      if(driving){
+        lamps(pose,model,night,player.braking,0,false,false,reversing(speed))
+        if(player.braking&&!hit?.air)brakeSpill(pose,-lampFits[model].tail[0][0],night)
+      }
     }
     const cars=traffic.cars,totalCars=cars.length+(traffic.worn?1:0)
     for(let ci=0;ci<totalCars;ci++){
@@ -484,7 +529,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       const visible=view.intersectsSphere(bounds)
       if(!visible&&range>18)continue
       // Off-screen cars keep their tier, so only on-screen ranges switch it.
-      const tier=visible?tiers.pick(car,screenRange(range*activeLodScale,camera.fov,reduced)):farthest
+      const tier=visible?mobileTier(tiers.pick(car,screenRange(range*activeLodScale,camera.fov,reduced))):farthest
       if(service){
         wear=.3+hash(car.seed,7)*.5
         if(visible)motion?.track(car,pose,range,longBody(service)?6.1:4.4,3.25,1.27)
@@ -573,6 +618,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       // The footprint starts just ahead of the bumper, centred a little
       // outside each lamp as dipped beams spread toward the kerb.
       if(night>.03)for(const sign of sides)stage(beams,transform.makeTranslation(nose+5.45,.058,sign*(head[2]+.2)).premultiply(pose),tint.copy(warm).multiplyScalar(night*.1))
+      if(car.braking&&!covered&&range<65)brakeSpill(pose,tail,night)
       const turn=indicator(car,pose)
       lamps(pose,model,night,car.braking,turn,turn!==0&&flashing(car,clock),winking(car,clock))
     }
@@ -582,7 +628,7 @@ export function* fleetSteps(w:World,traffic:Traffic,source:T.Group,riders:Riders
       if(range>70&&dx*direction.x+dz*direction.z<range*cosine)continue
       bounds.center.set(t.x,(t.yFront+t.yRear)/2+2,t.z);bounds.radius=8.5
       if(range>25&&!view.intersectsSphere(bounds))continue
-      const tier=tramTiers.pick(t,screenRange(range/1.8,camera.fov,reduced))
+      const tier=mobileTier(tramTiers.pick(t,screenRange(range/1.8,camera.fov,reduced)))
       tramPose(pose,t,t.yFront,t.yRear)
       wear=.25+hash(t.seed,11)*.45
       motion?.track(t,pose,range,7.6,3.6,1.3)

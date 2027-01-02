@@ -1,3 +1,4 @@
+import cover from '../../../assets/gold-chase.webp'
 export const style=`
 #goldRace{position:fixed;z-index:12;left:50%;transform:translateX(-50%);top:max(88px,env(safe-area-inset-top));pointer-events:auto;background:#14242bee;color:#fff;border-radius:14px;padding:9px 14px;font:600 14px system-ui;width:max-content;max-width:95vw}
 #goldRace button{margin-left:10px;background:#c0fa67;color:#132025;border:0;padding:7px;border-radius:8px;cursor:pointer}
@@ -49,5 +50,48 @@ export const style=`
  #goldCreator button,#goldCreator select{font-size:12px;padding:6px}
  #goldCreator .line,#goldCreator p{margin:7px 0}
  #goldRace{font-size:12px}
+}
+
+#goldCreator .progress,#goldCreator #back,#goldCreator output:empty{display:none}
+#goldCreator:not([data-step=""]){
+ --lime:#c2fb28;background:#0c162b;
+ & :is(.normal,#make,#games){display:none}
+ & header{flex-wrap:nowrap}
+ & .progress{display:flex;align-items:center;gap:10px;font-weight:850;font-size:clamp(17px,4.4vw,25px)}
+ & .progress span{border-radius:50%;background:var(--lime);color:#10182a;width:1.6em;line-height:1.6;text-align:center}
+ & #back{display:block;font:27px/1 system-ui;padding:0}
+ & header button{flex:none;width:40px;height:40px;background:transparent;border:0}
+ & button,& select{min-height:44px;font-size:15px;border-radius:12px;font-weight:700}
+ & .plan{background:#314c47}
+ & section{background:#111d2f;padding:18px;align-content:center}
+ & section button{width:100%}
+ & section>button+button{margin-top:8px}
+ & .line{flex-wrap:nowrap;margin:10px 0}
+ & .line button{flex:1}
+ & .primary{background:var(--lime);color:#0e1826;border:0;font-size:18px;font-weight:850;min-height:50px}
+ & .markers{display:flex;gap:10px}
+ & [data-pin]{background:#114acc;border:2px solid transparent}
+ & [data-pin=robbers]{background:#b3420a}
+ & [data-pin=gold]{background:#805606}
+ & [aria-pressed=true]{border-color:var(--lime)}
+ & .markers svg{display:block;margin:0 auto 3px;width:30px;height:30px}
+ & label{display:flex;align-items:center;justify-content:space-between;font-size:16px;font-weight:bold;margin-bottom:10px}
+ & select{width:47%}
+ & p{margin:10px 0;text-align:center;font-weight:650;color:white}
+ & h2{text-align:center}
+ & .cover,&[data-step=new] .plan{background:center 54%/cover url("${cover}")}
+ & .cover{height:100px;border-radius:12px;margin-bottom:12px}
+ &[data-step=new] .plan>*{display:none}
+ &:is([data-step=rules],[data-step=published],[data-step=review]) canvas{cursor:grab}
+ @media(max-width:760px) and (orientation:portrait){
+   & .plan{flex:1}
+   & section{flex:0 1 auto;max-height:55%;padding:14px;border-radius:18px 18px 0 0}
+   & .layout{background:#314c47}
+ }
+ @media(orientation:landscape) and (max-height:540px){
+   & .layout{display:grid;grid-template-columns:1fr min(46%,335px)}
+   & section{padding:10px}
+   & .cover{display:none}
+ }
 }
 `

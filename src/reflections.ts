@@ -20,6 +20,7 @@ import {boxProjection,measureBox,probeBox} from './boxProjection.ts'
 import {projection,windowLight} from './windowLight.ts'
 import {withFrustumCull} from './sceneCull.ts'
 import {probePass} from './probePass.ts'
+import {syncMaterialVariants} from './materialVariant.ts'
 
 const depthAttachment=[0x8d00] // gl.DEPTH_ATTACHMENT
 function discardDepth(renderer:T.WebGLRenderer){
@@ -79,6 +80,7 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
     porchShader(s)
     bounceShader(s)
   }
+  syncMaterialVariants(material)
   // Vehicles borrow the street probe after the capture, while the fleet
   // is excluded from all six faces. No additional cube renders are needed.
   vehicleGlass.customProgramCacheKey=()=>'vehicle-glass'
@@ -112,6 +114,7 @@ export function windowProbes(renderer:T.WebGLRenderer,scene:T.Scene,world:World,
       #include <opaque_fragment>
     `)
   }
+  syncMaterialVariants(vehicleGlass)
   const actorVisible:boolean[]=[]
   let lastWeather='',lastQuarter=-1,lastKey=''
   let currentSky:Atmosphere|null=null,currentEyeY=0,currentFace=0,currentProbe:CourtyardProbe|null=null

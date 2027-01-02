@@ -70,7 +70,7 @@ export interface Hud{
 }
 // Three stars, three plain rules. The first one is also the pass mark.
 export type Goals=[string,string,string]
-export interface Result{seconds?:number;met:[boolean,boolean,boolean];rows:[string,string][]}
+export interface Result{sectors?:HTMLElement;seconds?:number;met:[boolean,boolean,boolean];rows:[string,string][]}
 export interface TouchKey{id:'up'|'down'|'act';label:string;text:string}
 
 export interface Run{

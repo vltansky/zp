@@ -290,7 +290,7 @@ export class City {
       this.joins.set(source,entry)
       const city=this.city=Number(number)
       const {name,key}=this.identify(back,socket,now,prefixOf(city))
-      const peer={name,key,source,address,cityNumber:city,entryColo:request.headers.get('X-Entry-Colo'),since:now,voiceV2:this.chat&&params.get('voice')==='2',managed:params.get('host')==='1',leaps:[],fakes:[],reported:new Set(),stream:params.get('stream')==='1',fireworks:params.get('fireworks')==='1',rally:params.get('rally')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
+      const peer={name,key,source,address,cityNumber:city,entryColo:request.headers.get('X-Entry-Colo'),since:now,voiceV2:this.chat&&params.get('voice')==='2',heardV1:params.get('heard')==='1',managed:params.get('host')==='1',leaps:[],fakes:[],reported:new Set(),stream:params.get('stream')==='1',fireworks:params.get('fireworks')==='1',rally:params.get('rally')==='1',damage:Number(params.get('damage'))||0,hits:[],last:now,seq:0,npc:0,id:0,chats:[],frames:[],moves:[],crowds:[]}
       for(const [key,until] of this.mutes)if(until<=now)this.mutes.delete(key)
       peer.quiet=this.mutes.get(source)
       peer.nonick=this.nonicks?.get(source)

@@ -17,7 +17,7 @@ interface Host{
   atlas:Atlas
   toast(s:string,ms?:number):void
   race?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string;wait?:boolean})=>void
-  begin?:(route:{id:string;to:Point;drive:boolean;title:string})=>void
+  begin?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string})=>void
   invite?:(p:Point)=>void
 }
 type Page=(title:string,eyebrow:string,body:string,back?:()=>void)=>void

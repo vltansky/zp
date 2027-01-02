@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {device} from './deviceProfile.ts'
+import {materialVariant} from './materialVariant.ts'
 
 function skipStaticMatrixWorld(this:T.Object3D,force?:boolean){
   if(force)T.Object3D.prototype.updateMatrixWorld.call(this,true)
@@ -120,7 +121,9 @@ export class SkylineBatches{
     const maxIndices=Math.ceil(indices*headroom)
     // Keep CPU vertex/index arrays on the growing BatchedMesh (do not call
     // dropVertices here) because addGeometry and optimize write/compact them.
-    const batch=new T.BatchedMesh(maxInstances,maxVertices,maxIndices,material)
+    // Give BatchedMesh its own material variant so non-batched lod=0 meshes
+    // never thrash initMaterial() on shared facade materials.
+    const batch=new T.BatchedMesh(maxInstances,maxVertices,maxIndices,materialVariant(material,'batched'))
     batch.receiveShadow=true
     batch.visible=this.shown
     batch.matrixAutoUpdate=batch.matrixWorldAutoUpdate=false

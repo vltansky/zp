@@ -11,6 +11,7 @@ import {blank,complete,pins,valid,type Design,type Pin,type Side} from './gold.t
 import {play} from './drive.ts'
 import {api,type Game} from './catalog.ts'
 import {sample,title} from './routes.ts'
+import {heading,screens,steps,type Screen} from './steps.ts'
 import {style} from './style.ts'
 
 const teams=['cops','robbers'] as const
@@ -26,7 +27,7 @@ const stats=(g:Game)=>tr('Гравці')+' '+g.players+'　♥ '+g.likes+'　'+t
 export function creator(stage:Stage){
   const city=stage.world.city,dlg=document.createElement('dialog')
   dlg.id='goldCreator'
-  dlg.innerHTML='<header><strong>'+tr('Поліція та грабіжники')+'</strong><button id="games">'+tr('Ігри спільноти')+'</button><button id="make">'+tr('Створити заїзд')+'</button><button id="close" aria-label="'+tr('Закрити')+'">'+icon('close')+'</button></header>'+
+  dlg.innerHTML='<header><button id="back" aria-label="'+tr('Назад')+'">‹</button><strong class="progress"></strong><strong class="normal">'+tr('Поліція та грабіжники')+'</strong><button id="games">'+tr('Ігри спільноти')+'</button><button id="make">'+tr('Створити заїзд')+'</button><button id="close" aria-label="'+tr('Закрити')+'">'+icon('close')+'</button></header>'+
     '<div class="layout"><div class="plan"><canvas></canvas><div class="zoom"><button id="out">−</button><button id="fit">'+tr('Усі точки')+'</button><button id="in">+</button></div></div><section></section></div><output aria-live="polite"></output>'
   const sheet=document.createElement('style');sheet.textContent=style;document.head.append(sheet)
   stage.root.append(dlg)
@@ -36,27 +37,33 @@ export function creator(stage:Stage){
   let view:'sample'|'edit'|'detail'|'list'='sample',tab:keyof typeof tabs='new',games:Game[]=[],admin=false
   // A community finish reloads its detail to enable rating. Keep the prompt through that refresh.
   let afterRound=false
-  let tested:string[]=[],busy=false,shared=new URLSearchParams(location.search).get('game')
+  let previous:Game|undefined
+  let step:Screen='new',source:Design|undefined
+  let busy=false,shared=new URLSearchParams(location.search).get('game')
   try{
     const data=JSON.parse(localStorage.getItem(saveKey)||'null')
     if(valid(data,city.bounds))draft=data
   }catch{mark('draft-error')}
   const design=()=>view==='edit'?draft:current?.design??sample
   const paths:{path:Point[],color:string}[]=[]
-  const map=cityPlan(dlg.querySelector('canvas')!,city,design,()=>paths,(p,k=pin)=>{
-    if(busy||view!=='edit')return
-    if(!Number.isFinite(p[0]))return msg(tr('Оберіть дорогу'))
+  const editable=(k:Pin)=>view==='edit'&&(step==='bases'&&k!=='gold'||step==='gold'&&k==='gold')
+  const map=cityPlan(dlg.querySelector('canvas')!,city,design,()=>paths,editable,(p,k=pin)=>{
+    if(busy||!editable(k))return
+    if(!valid({...draft,points:{[k]:p}},city.bounds))return msg(tr('Оберіть дорогу'))
     if(pins.some(j=>j!==k&&draft.points[j]&&distance(p,draft.points[j]!)<55))return msg(tr('Залиште між точками 55 м'))
     draft.points[k]=p
-    pin=pins.find(j=>!draft.points[j])??k
+    pin=step==='bases'?(!draft.points.cops?'cops':!draft.points.robbers?'robbers':k):'gold'
     mark('place');changed()
   })
   function changed(){
-    tested=[];msg('');render()
+    msg('');render()
     try{localStorage.setItem(saveKey,JSON.stringify(draft))}catch{msg(tr('Не вдалося зберегти'))}
   }
   function render(){
     dlg.dataset.view=view
+    const wizard=view==='edit'||view==='detail'&&step==='published'
+    dlg.dataset.step=wizard?step:''
+    dlg.querySelector('.progress')!.innerHTML=wizard?heading(step):''
     dlg.classList.toggle('afterRound',afterRound)
     if(view==='list'){
       const shown=games.filter(g=>tab==='new'||(tab==='popular'?g.eligible:tab==='official'?g.official:g.mine))
@@ -67,7 +74,7 @@ export function creator(stage:Stage){
           '<p>'+tr('Тут ще немає заїздів. Створіть перший!')+'</p>')+'</div>'
       return
     }
-    const d=design(),p=d.points,edit=view==='edit'
+    const d=design(),p=d.points
     paths.length=0
     let ready=complete(d)
     const labels=new Map<Side,string>()
@@ -79,27 +86,29 @@ export function creator(stage:Stage){
       paths.push({path:out,color:colors[side]},{path:back,color:colors[side]})
       labels.set(side,Math.round(length(out))+' + '+Math.round(length(back))+tr(' м'))
     }
-    const modes=(key:'speed'|'seconds',items:number[],text:string[])=>'<select data-option="'+key+'">'+items.map((v,i)=>'<option value="'+v+'" '+(v===d[key]?'selected':'')+'>'+text[i]+'</option>').join('')+'</select>'
+    if(wizard){
+      panel.innerHTML=steps(step,d,pin,ready,!!source)
+      map.draw()
+      return
+    }
     const g=current
-    const prompt=afterRound&&!edit
-    panel.innerHTML=(prompt?'<div class="createNext"><button id="remix" class="on">'+tr('Створити власну гру')+'</button><p>'+tr('Перемістіть бази або золото, виграйте за обидві команди й опублікуйте гру.')+'</p>'+
-      (Object.keys(draft.points).length?'<button id="resumeDraft">'+tr('Продовжити чернетку')+'</button>':'')+'</div>':'')+(edit?'<div class="line"><b>'+tr('Розставте точки')+'</b><button id="clear">'+tr('З чистої мапи')+'</button></div>':
-      '<h2>'+(g?title(g):tr('Битва за золото'))+'</h2>')+
+    const prompt=afterRound
+    panel.innerHTML=(prompt?'<div class="createNext"><button id="remix" class="on">'+tr('Створити власну гру')+'</button></div>':'')+
+      '<h2>'+(g?title(g):tr('Битва за золото'))+'</h2>'+
       (g?'<small>'+tr('Автор №')+g.author+' · '+stats(g)+'</small>':'')+
       '<p>'+instructions+'</p>'+
-      pins.map((k,i)=>'<button class="pin '+(edit&&k===pin?'chosen':'')+'" data-pin="'+k+'" '+(!edit?'disabled':'')+'><i style="background:'+colors[k]+'">'+(i+1)+'</i>'+names[k]+'<small>'+(p[k]?k==='gold'?'✓':labels.get(k)||'✓':'+')+'</small></button>').join('')+
-      (edit?'<div class="line">'+tr('Час, с')+modes('seconds',[60,120,180],['60','120','180'])+tr('Бот')+modes('speed',[7,10,14],[tr('Повільний'),tr('Звичайний'),tr('Швидкий')])+'</div>':
-        '<p>'+d.seconds+tr(' с')+' · '+tr('Бот')+' '+Math.round(d.speed*3.6)+tr(' км/год')+'</p>')+
+      pins.map((k,i)=>'<button class="pin" disabled><i style="background:'+colors[k]+'">'+(i+1)+'</i>'+names[k]+'<small>'+(k==='gold'?'✓':labels.get(k)||'✓')+'</small></button>').join('')+
+      '<p>'+d.seconds+tr(' с')+' · '+tr('Бот')+' '+Math.round(d.speed*3.6)+tr(' км/год')+'</p>'+
       (g&&g.vote!==null&&!g.mine?'<div class="line">'+tr('Оцініть гру')+[1,-1].map(v=>'<button data-vote="'+v+'" class="'+(g.vote===v?'on':'')+'">'+(v===1?tr('Подобається'):tr('Не подобається'))+'</button>').join('')+'</div>':'')+
-      '<b>'+(edit?ready?tr('Виграйте за обидві команди'):tr('Оберіть точку й натисніть на дорогу'):tr('За кого грати?'))+'</b>'+
-      '<div class="line">'+teams.map(side=>'<button class="team" data-side="'+side+'" '+(!ready?'disabled':'')+'>'+(edit&&tested.includes(side)?'✓ ':'▶ ')+roles[side]+'</button>').join('')+'</div>'+
-      (edit?'<button id="publish" class="on" '+(ready&&tested.length===2?'':'disabled')+'>'+tr('Опублікувати')+'</button>':
-        (prompt?'':'<button id="remix">'+tr('Створити копію')+'</button>')+(g?' <button id="share">'+tr('Поділитися')+'</button>':''))+
+      '<b>'+tr('За кого грати?')+'</b>'+
+      '<div class="line">'+teams.map(side=>'<button class="team" data-side="'+side+'" '+(!ready?'disabled':'')+'>▶ '+roles[side]+'</button>').join('')+'</div>'+
+      (prompt?'':'<button id="remix">'+tr('Створити копію')+'</button>')+(g?' <button id="share">'+tr('Поділитися')+'</button>':'')+
       (g&&admin&&(g.eligible||g.official)?'<button id="official">'+(g.official?tr('Зняти офіційний статус'):tr('Зробити офіційним'))+'</button>':'')+
       (g&&(admin||g.mine&&!g.official)?'<button id="hide">'+tr('Зняти з публікації')+'</button>':'')
     map.draw()
   }
   function show(mode:typeof view,g?:Game){
+    if(mode!=='edit')step='new'
     if(mode!=='detail')afterRound=false
     view=mode;current=g;panel.scrollTop=0;msg('');render();map.fit()
   }
@@ -113,7 +122,7 @@ export function creator(stage:Stage){
     busy=true;dlg.setAttribute('aria-busy','true')
     try{await task()}catch(e){
       const reason=e instanceof Error?e.message:''
-      msg(reason==='limit'?tr('До 5 публікацій на добу'):reason==='test'?tr('Виграйте за обидві команди'):reason==='missing'?tr('Гру не знайдено'):tr('Сервер не відповідає. Повторіть спробу.'))
+      msg(reason==='limit'?tr('До 5 публікацій на добу'):reason==='hidden'?tr('Цей маршрут знято з публікації'):reason==='missing'?tr('Гру не знайдено'):tr('Сервер не відповідає. Повторіть спробу.'))
     }finally{busy=false;dlg.removeAttribute('aria-busy')}
   }
   async function browse(){
@@ -124,7 +133,7 @@ export function creator(stage:Stage){
     const d=design()
     if(!complete(d))return
     const mode=current?'community':view==='edit'?'test':'demo'
-    const key=mode==='demo'?'':(await api('start',{id:current?.id,design:d,side})).key
+    const key=current?(await api('start',{id:current.id,side})).key:''
     if(!dlg.open)return
     mark(mode);dlg.close();stage.hold(false)
     active=play(stage,d,side,mode,(r,trace,reason)=>{
@@ -137,17 +146,22 @@ export function creator(stage:Stage){
       if(key&&r.winner)void run(async()=>{
         const reply=await api('finish',{key,trace})
         if(current){detail(reply);mark('played')}
-        else if(r.winner===side){
-          if(!tested.includes(side))tested.push(side)
-          mark('won-'+side);render()
-        }
         msg(result)
       })
     })
     if(!active){stage.hold(true);dlg.showModal();msg(tr('Перемістіть старт на вільну дорогу'));mark('blocked')}
   }
-  function edit(d:Design){
-    draft=d;pin=pins.find(k=>!d.points[k])??'cops';show('edit');changed()
+  function go(next:Screen){
+    step=next
+    if(step==='gold')pin='gold'
+    if(step==='bases')pin=draft.points.cops&&!draft.points.robbers?'robbers':'cops'
+    mark(next);show('edit')
+  }
+  function begin(copy:boolean){
+    if(Object.keys(draft.points).length&&!confirm(tr('Замінити чернетку?')))return
+    draft=copy?structuredClone(source!):blank()
+    mark(copy?'remix':'blank');go('bases');changed()
+    if(copy)msg(tr('Перемістіть базу або золото на іншу дорогу'))
   }
   // Keep game key bindings from opening the city menu over this modal. Escape stays native.
   dlg.onkeydown=e=>e.stopPropagation()
@@ -161,8 +175,12 @@ export function creator(stage:Stage){
     if(!b||busy)return
     const {side,pin:k,tab:t,game,vote}=b.dataset
     if(b.id==='publish'){
+      mark('publish-tap')
       withTerms('creator',()=>void run(async()=>{
-        detail(await api('publish',{design:draft}));msg(tr('Гра вже в каталозі'));mark('publish')
+        const result=await api('publish',{design:draft})
+        detail(result)
+        if(result.existing){mark('duplicate');msg(tr('Цей маршрут уже є в каталозі'));return}
+        step='published';render();map.fit();mark('publish')
       }))
       return
     }
@@ -180,16 +198,21 @@ export function creator(stage:Stage){
         case 'out':return map.scale(.77)
         case 'games':return browse()
         case 'demo':return show('sample')
-        case 'resumeDraft':
+        case 'back':
+          if(step==='published')return show('detail',current)
+          if(step==='new')return previous?show('detail',previous):show('sample')
+          return go(screens[screens.indexOf(step)-1])
+        case 'next':return go(screens[screens.indexOf(step)+1])
+        case 'resumeDraft':return go(complete(draft)?'gold':'bases')
         case 'make':
-          mark('edit');edit(draft)
-          if(complete(draft)){tested=(await api('tests',{design:draft})).tested;render()}
-          return
-        case 'clear':if(confirm(tr('Очистити чернетку?')))edit(blank());return
         case 'remix':
-          if(Object.keys(draft.points).length&&!confirm(tr('Замінити чернетку?')))return
           if(afterRound)mark('post-create')
-          mark('remix');edit(structuredClone(design()));msg(tr('Перемістіть базу або золото на іншу дорогу'));return
+          previous=current
+          source=b.id==='remix'?design():undefined
+          mark('edit');return go('new')
+        case 'clear':return begin(false)
+        case 'copy':return begin(true)
+        case 'playNow':return show('detail',current)
         case 'official':detail(await api('official',{id,on:!current?.official}));mark('official');return
         case 'hide':if(confirm(tr('Зняти з публікації?'))){await api('hide',{id});await browse()}return
         case 'share':{

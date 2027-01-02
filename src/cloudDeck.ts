@@ -34,14 +34,15 @@ function deckTone(x:number,y:number,z:number){
   if(y<0)return .58-.36*smooth(0,.35,-y)
   // Project onto a flat layer: cells crowd and flatten towards the horizon.
   const reach=1/(y+.16),px=x*reach*1.5,pz=z*reach*1.5
-  const bend=noise(px*.6+7,pz*.6+3)*1.6
+  const bend=noise(px*.6+7,pz*.6+3)*1.75
   const broad=noise(px*.8+bend,pz*.8-bend)
-  const cells=noise(px*2.1+bend*1.4+31,pz*2.1+17)
-  const wisps=noise(px*4.7-bend*2+5,pz*4.7+bend+59)
-  const cloud=broad*.52+cells*.32+wisps*.16
+  const cells=noise(px*2.2+bend*1.4+31,pz*2.2+17)
+  const wisps=noise(px*5.1-bend*2+5,pz*5.1+bend+59)
+  const fine=noise(px*11.3+bend*1.7+13,pz*11.3-bend*1.1+41)
+  const cloud=broad*.48+cells*.30+wisps*.15+fine*.07
   // Shading fades where the layer is seen edge on, through kilometres of air.
   const relief=smooth(.02,.38,y)
-  return .58+.09*smooth(0,.9,y)+(smooth(.12,.88,cloud)-.5)*.36*relief
+  return .57+.10*smooth(0,.9,y)+(smooth(.14,.86,cloud)-.5)*.46*relief
 }
 
 function paintDeck(data:Uint8Array){

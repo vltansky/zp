@@ -543,7 +543,7 @@ GROUP BY kickoff, came, stand, flag, whistle, device
 ORDER BY kickoff DESC
 LIMIT 5000`},
   creator:{about:'Cops vs Robbers visitors by action. Each column counts distinct players in the selected window.',sql:hours=>`SELECT
-${['shown','map','map-play','post','post-create','street','street-play','street-games','menu','open','demo','browse','edit','place','remix','test','won-cops','won-robbers','publish','share','link','detail','community','played','like','dislike','official','blocked'].map(k=>{
+${['shown','map','map-play','post','post-create','street','street-play','street-games','menu','open','demo','browse','edit','blank','bases','place','gold','rules','review','publish-tap','duplicate','remix','test','won-cops','won-robbers','publish','share','link','detail','community','played','like','dislike','official','blocked'].map(k=>{
     const seen=`position(' gold:${k} ' IN ${use('used')})>0`
     return `  count(DISTINCT if(${seen},${use('distinct_id')},''))-max(if(${seen},0,1)) AS ${k.replace('-','_')}_visitors`
   }).join(',\n')},

@@ -18,6 +18,7 @@ export default {
   'липень 2015':'July 2015',
   'серпень 2016':'August 2016',
   'Світлина · вересень 2021':'Photo · September 2021',
+  'Світлина · листопад 2017':'Photo · November 2017',
   'Соборний · площа Фестивальна':'Sobornyi Avenue · Festivalna Square',
   'Під’їзна дорога':'Access road',
   'Пішохідна смуга':'Walkway',

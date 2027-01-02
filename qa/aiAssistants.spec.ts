@@ -71,5 +71,6 @@ test('the prompt checks without pictures first and reports its steps',()=>{
   assert.ok(existsSync(new URL('./drawn.mjs',import.meta.url)))
   // Two pictures took 35 of the 55 minutes of the trial on 1 January 2027.
   assert.match(prompt,/take no pictures[^\n]*gives up after five minutes/)
+  assert.match(prompt,/Always end with a reflection, even if you stop early: --step feedback/)
   assert.match(prompt,/Tell me once, at the start, that you send these reports/)
 })

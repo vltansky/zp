@@ -44,7 +44,7 @@ interface Panel{
   story?:(id:string)=>void
   // Takes the player to the first point and starts the clock.
   race?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string;wait?:boolean})=>void
-  begin?:(route:{id:string;to:Point;drive:boolean;title:string})=>void
+  begin?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string})=>void
   mapFinds?:(id?:string)=>void
   talk?:{readonly offer:string|undefined;readonly card?:{note:string;title:string;go:string};use():void}
   openFinds?:()=>void

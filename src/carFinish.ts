@@ -7,6 +7,7 @@ import type {windowProbes} from './reflections.ts'
 import {boxProjection} from './boxProjection.ts'
 import {fittingShader} from './fittingFinish.ts'
 import {bounceShader} from './bounceLight.ts'
+import {syncMaterialVariants} from './materialVariant.ts'
 
 type Probe=ReturnType<typeof windowProbes>['road']
 type Coat='paint'|'glass'|'aged'|'glazing'|'fitting'
@@ -52,7 +53,7 @@ export function coat(m:T.MeshStandardMaterial,kind:Coat,enamel?:readonly [number
   }else if(kind==='glazing'){
     m.roughness=.16;m.metalness=.26
   }else{
-    m.metalness=.08;m.roughness=.38
+    m.metalness=.18;m.roughness=.27
   }
   // Materials cloned after the probe exists, such as traffic paint built
   // later than the garage, still receive the finish before their first draw.
@@ -154,6 +155,7 @@ export function shadeCar(m:T.Material){
   const custom=m.customProgramCacheKey.bind(m)
   m.onBeforeCompile=(s,r)=>{old.call(m,s,r);carShading(s)}
   m.customProgramCacheKey=()=>(own?custom():key)+'|car'
+  syncMaterialVariants(m)
 }
 
 // Parallax interior behind opaque glass, in the bodyPos frame: forward is -Z,
@@ -544,6 +546,7 @@ export function reflectCars(probe:Probe){
     // Only these two smooth shells lack baked door reveals. Projecting
     // Samara mouldings onto textured doors doubles their seams.
     if(m.name==='material_12'||m.name==='.019')doorFinish(m)
+    syncMaterialVariants(m)
   }
   finishes.clear()
 }
