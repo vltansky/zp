@@ -14,7 +14,7 @@ const is=event=>`index1='${event}'`
 const from=(hours,names)=>`FROM ${dataset}
 WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR AND ${slot('zp_open','traffic')}='player'
   AND index1 IN (${names.map(name=>`'${name}'`).join(',')})`
-const open=field=>slot('zp_open',field),play=field=>slot('zp_play',field),perf=field=>slot('zp_perf',field),fault=field=>slot('zp_fault',field),rally=field=>slot('zp_rally',field)
+const open=field=>slot('zp_open',field),play=field=>slot('zp_play',field),perf=field=>slot('zp_perf',field),fault=field=>slot('zp_fault',field),rally=field=>slot('zp_rally',field),ball=field=>slot('zp_football',field)
 // Loads held back in a reload loop arrive as a number on the next open.
 const opens=`sumIf(${rows}*(1+${open('repeats')}),${is('zp_open')})`
 const city=count(is('zp_ready'))
@@ -569,6 +569,19 @@ ${from(hours,['zp_rally'])}
 GROUP BY kind, step, detail
 ORDER BY kind, events DESC
 LIMIT 100`},
+  football:{about:'five-a-side with other people: is it good. Offer, sign-up, start, finish, replay and votes, with the quality of the connection',sql:hours=>{
+    const step=(name,detail)=>`${ball('step')}='${name}'`+(detail?` AND ${ball('detail')}='${detail}'`:''),who=test=>`count(DISTINCT if(${test},${ball('distinct_id')},''))-max(if(${test},0,1))`
+    const mean=(field,test=step('finish'))=>`sumIf(${rows}*${ball(field)},${test})/sumIf(${rows},${test})`
+    return `SELECT ${ball('device')} AS device,
+  ${who(step('shown'))} AS saw_offer, ${who(step('join'))} AS signed_up, ${who(step('start'))} AS started, ${who(step('finish'))} AS finished,
+  ${who(step('finish')+` AND ${ball('matches')}>=2`)} AS played_again, ${who(step('watch'))} AS watched,
+  sumIf(${rows},${step('start')}) AS starts, sumIf(${rows},${step('finish')}) AS finishes, sumIf(${rows},${step('quit','left')}) AS quits, sumIf(${rows},${step('lost')}) AS lost_places,
+  sumIf(${rows},${step('vote','good')}) AS votes_good, sumIf(${rows},${step('vote','bad')}) AS votes_bad,
+  ${mean('people')} AS people_per_match, ${mean('goals')} AS own_goals_each, ${mean('ours')}+${mean('theirs')} AS goals_per_match, ${mean('idle_s')} AS idle_s,
+  ${mean('seconds',step('quit','left'))} AS quit_after_s, ${mean('rtt_ms')} AS rtt_ms, ${mean('gap_ms')} AS longest_gap_ms, ${mean('fix_cm')} AS correction_cm
+${from(hours,['zp_football'])}
+GROUP BY device
+LIMIT 10`}},
   volume:{about:'points written per event, to compare with the plan limits',sql:hours=>`SELECT index1 AS event, SUM(${rows}) AS points
 FROM ${dataset}
 WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR

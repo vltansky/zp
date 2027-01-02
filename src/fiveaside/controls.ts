@@ -21,6 +21,8 @@ const style=`
 #fiveKeys .pass{right:calc(var(--pad) + var(--safeR,0px) + 92px);bottom:calc(var(--edge,var(--pad)) + 62px);width:76px;height:76px;border:1px solid #fff8}
 /* Clear of the round buttons under the menu. */
 .touchUi #fiveKeys #gameTip{max-width:calc(100vw - 150px)}
+/* One message at a time on a narrow screen. */
+.touchUi #fiveKeys:has(.banner:not([hidden])) #gameTip{visibility:hidden}
 #fiveKeys button.down{background:var(--accent);color:var(--bg)}
 `
 const full=.75

@@ -68,6 +68,19 @@ function sheet(points:number[][],across:number,up:number){
   return g
 }
 
+function label(name:string,home:boolean){
+  const canvas=document.createElement('canvas')
+  canvas.width=256;canvas.height=48
+  const g=canvas.getContext('2d')!
+  g.font='600 30px sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=6;g.lineJoin='round'
+  g.strokeStyle='#000b';g.strokeText(name,128,25,248);g.fillStyle=home?'#ffb37a':'#b9d4ff';g.fillText(name,128,25,248)
+  const map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace
+  const sprite=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false,toneMapped:false}))
+  sprite.scale.set(2.1,.39,1)
+  return sprite
+}
+
 export function fiveScene(){
   const group=new T.Group()
   group.name='Five-a-side'
@@ -112,18 +125,32 @@ export function fiveScene(){
   const call=add(new T.RingGeometry(.5,.58,30).rotateX(-Math.PI/2),glow(0xffffff,.75),0,.035,0)
   const spot=add(new T.RingGeometry(.16,.24,24).rotateX(-Math.PI/2),glow(0xffffff,.7),0,.035,0)
   for(const m of [ring,arrow,call,spot]){m.receiveShadow=false;m.renderOrder=2}
+  const tags=new Map<number,{who:string,sprite:T.Sprite}>()
   return {
     group,
-    marks(me:{u:number,v:number,fu:number,fv:number},mate:{u:number,v:number}|undefined,ball:{u:number,v:number,h:number}){
-      ring.position.x=arrow.position.x=me.u;ring.position.z=arrow.position.z=me.v
-      arrow.rotation.y=Math.atan2(me.fu,me.fv)
+    marks(me:{u:number,v:number,fu:number,fv:number}|undefined,mate:{u:number,v:number}|undefined,ball:{u:number,v:number,h:number}){
+      ring.visible=arrow.visible=!!me
+      if(me){
+        ring.position.x=arrow.position.x=me.u;ring.position.z=arrow.position.z=me.v
+        arrow.rotation.y=Math.atan2(me.fu,me.fv)
+      }
       call.visible=!!mate
       if(mate){call.position.x=mate.u;call.position.z=mate.v}
       spot.visible=ball.h>.6
       spot.position.x=ball.u;spot.position.z=ball.v
     },
+    /** Names over the heads of people; bots have none. */
+    names(men:readonly {u:number,v:number}[],people:readonly [number,string][],name:(name:string)=>string){
+      for(const [i,tag] of tags)if(!people.some(([j,who])=>i===j&&who===tag.who)){group.remove(tag.sprite);tag.sprite.material.map?.dispose();tag.sprite.material.dispose();tags.delete(i)}
+      for(const [i,who] of people){
+        let tag=tags.get(i)
+        if(!tag){tags.set(i,tag={who,sprite:label(name(who),i<5)});group.add(tag.sprite)}
+        tag.sprite.position.set(men[i].u,2.25,men[i].v)
+      }
+    },
     dispose(){
       group.removeFromParent()
+      for(const {sprite} of tags.values()){sprite.material.map?.dispose();sprite.material.dispose()}
       group.traverse(o=>{
         if(!(o instanceof T.Mesh))return
         o.geometry.dispose()
