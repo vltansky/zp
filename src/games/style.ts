@@ -129,7 +129,7 @@ export const style=`
 .touchUi.operating:has(.kiosk) #stick{display:none!important}
 @media(max-width:560px){
   #gameDesk>header{padding:14px 10px 12px 16px}#gameDesk ol{padding-inline:6px}
-  #gameDesk .talk{padding-inline:16px}#gameDesk :is(.rules,.help,.sum){margin-inline:16px}#gameDesk .jar{padding-inline:16px}#gameDesk footer{padding-inline:16px}#gameDesk .big{padding-inline:16px}
+  #gameDesk .talk{padding-inline:16px}#gameDesk :is(.rules,.help,.sum,.vote){margin-inline:16px}#gameDesk .jar{padding-inline:16px}#gameDesk footer{padding-inline:16px}#gameDesk .big{padding-inline:16px}
   .kiosk .guest em{display:none}
   .kiosk .guests{grid-auto-columns:minmax(0,1fr)}.kiosk .guest{padding:8px 7px 12px}
   .kiosk .counter{grid-auto-flow:row;grid-template-columns:1fr 1fr}
@@ -207,7 +207,7 @@ export const style=`
 .trial #gameHud .meters b{font-size:1rem}
 .touchUi.trial #gameHud .restart{font-size:1.45rem;width:48px}
 @media(max-width:540px){.trial #gameHud .meters b{font-size:.8rem}.trial #gameHud .line{font-size:.9rem}.trial #gameHud .top{gap:4px}}
-#gameDesk .vote{display:flex;align-items:center;gap:10px;min-height:48px}
+#gameDesk .vote{display:flex;align-items:center;gap:10px;min-height:48px;margin-inline:22px}
 #gameDesk .vote span{flex:1}
 #gameDesk .vote button{min-width:56px;min-height:48px;font-size:1.3rem}
 `

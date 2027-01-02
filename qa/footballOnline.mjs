@@ -1,10 +1,13 @@
 // Five-a-side with other people in a real browser: one signs up and plays, another
 // watches from the touchline, cheers, comes on for a bot, and both see one score.
-//   node qa/footballOnline.mjs [url] [folder for pictures]
+// With `end` instead: one browser comes late to another player's match, loses the
+// connection for a moment, plays to the whistle, votes and asks for the next one.
+//   node qa/footballOnline.mjs [url] [folder for pictures] [end]
 import {mkdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {launch,openGame} from './harness.mjs'
 import {cityServers,relayInit} from './servers.mjs'
+import {revision} from '../src/cityWire.ts'
 
 const dir=process.argv[3]??'dist/football'
 mkdirSync(dir,{recursive:true})
@@ -26,7 +29,41 @@ async function until(page,test,what,ms=40000){
   throw Error('Timed out: '+what+' '+JSON.stringify({...await state(page),stage:await page.evaluate(()=>window.matchday?.stage+' '+window.citySocket?.url+' '+window.citySocket?.readyState)}))
 }
 const say=(name,value)=>console.log(name,JSON.stringify(value))
-try{
+// A player without a browser, who calls the match and keeps pressing the stick.
+async function other(){
+  const ws=new WebSocket(servers.relay.url+'/?football=1&v='+revision,{headers:{Origin:new URL(servers.dev.url).origin}})
+  let seq=0
+  ws.onmessage=e=>{if(String(e.data).startsWith('{"type":"welcome"'))ws.send(JSON.stringify({type:'football-request',act:'join'}))}
+  const timer=setInterval(()=>{if(ws.readyState===1){ws.send('ping');ws.send(JSON.stringify({type:'football-input',i:[++seq,3,seq%2?50:-50,0,0,0]}))}},5000)
+  return ()=>{clearInterval(timer);ws.close()}
+}
+async function end(){
+  const a=await open()
+  await until(a,()=>window.matchday?.stage==='ready'&&sim.ui.football?.status,'the stadium and the relay',90000)
+  const hangUp=await other()
+  await until(a,()=>sim.ui.football.status.phase==='playing'&&sim.ui.football.mirror?.ready,'the match of the other',80000)
+  const spot=()=>a.evaluate(()=>[sim.player.x,sim.player.z])
+  await a.evaluate(()=>{Object.assign(sim.player,{x:-981,z:-1068})})
+  await a.waitForTimeout(3000)
+  const [x,z]=await spot();say('put off the pitch',[x+981,z+1068]);assert.ok(Math.hypot(x+981,z+1068)>14)
+  await a.evaluate(()=>{const l=sim.ui.football,tell=l.tell.bind(l);window.told=[];l.tell=(...a)=>{told.push(a);tell(...a)};l.ask('join')})
+  await until(a,()=>sim.ui.football.playing&&sim.ui.football.mirror?.ready,'a free place',30000)
+  await a.evaluate(()=>citySocket.close())
+  await until(a,()=>citySocket.readyState===1&&sim.ui.football.playing&&sim.ui.football.status?.seat!==undefined&&sim.ui.football.mirror?.ready,'the same place after a lost connection',40000)
+  say('back',await state(a))
+  for(let i=0;i<80&&!await a.evaluate(()=>document.querySelector('#gameDesk').open);i++){await a.keyboard.down(i%2?'KeyA':'KeyD');await a.waitForTimeout(4000);await a.keyboard.up(i%2?'KeyA':'KeyD')}
+  await a.waitForTimeout(1000)
+  say('result',await a.evaluate(()=>document.querySelector('#gameDesk').innerText));await a.screenshot({path:dir+'/result.png'})
+  await a.evaluate(()=>document.querySelector('#gameDesk .vote button').click())
+  assert.match(await a.evaluate(()=>document.querySelector('#gameDesk').innerText),/\d–\d/)
+  say('buttons',await a.evaluate(()=>[...document.querySelectorAll('#gameDesk footer button')].map(b=>b.innerText)))
+  await a.evaluate(()=>[...document.querySelectorAll('#gameDesk footer button')].find(b=>/Ще раз/.test(b.innerText)).click())
+  await until(a,()=>sim.ui.football.status.phase==='gathering'&&sim.ui.football.joined,'the next sign-up',30000)
+  const told=await a.evaluate(()=>told);say('told',told)
+  for(const step of ['start','finish','vote'])assert.equal(told.filter(t=>t[0]===step).length,1,step+' is counted once')
+  hangUp()
+}
+async function two(){
   const a=await open(),b=await open({viewport:{width:390,height:700},isMobile:true,hasTouch:true})
   for(const p of [a,b])await until(p,()=>window.matchday?.stage==='ready'&&sim.ui.football?.status,'the stadium and the relay',60000)
   say('before',await state(a))
@@ -59,6 +96,9 @@ try{
   await b.evaluate(()=>[...document.querySelectorAll('#gameDesk footer button')].at(-1).click())
   await until(a,()=>sim.ui.football.status.people.length===1,'the place given back',8000)
   say('left',await state(b))
+}
+try{
+  await (process.argv[4]==='end'?end:two)()
   say('errors',all.map(g=>g.errors));assert.ok(all.every(g=>!g.errors.length))
   console.log('ok')
 }finally{await browser.close();await servers.stop()}
