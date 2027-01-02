@@ -207,4 +207,7 @@ export const style=`
 .trial #gameHud .meters b{font-size:1rem}
 .touchUi.trial #gameHud .restart{font-size:1.45rem;width:48px}
 @media(max-width:540px){.trial #gameHud .meters b{font-size:.8rem}.trial #gameHud .line{font-size:.9rem}.trial #gameHud .top{gap:4px}}
+#gameDesk .vote{display:flex;align-items:center;gap:10px;min-height:48px}
+#gameDesk .vote span{flex:1}
+#gameDesk .vote button{min-width:56px;min-height:48px;font-size:1.3rem}
 `

@@ -157,7 +157,7 @@ export class Controls{
   onFireworksClock?:(now:number)=>void
   onFireworks?:(event:unknown,mine:boolean,tabs?:boolean)=>void
   onFireworksWait?:(until:number)=>void
-  rally?:import('./rally/rally.ts').RallyPlay
+  rally?:import('./rally/rally.ts').RallyPlay;football?:import('./fiveaside/lobby.ts').Lobby;onFootball?:(run:(lobby:import('./fiveaside/lobby.ts').Lobby)=>void)=>void
   private deed?:Deed
   private readonly shown=hudText(el)
   nick=savedNick()
@@ -1625,7 +1625,7 @@ export class Controls{
       if(e.code==='KeyK'&&!e.repeat&&(!menu.open||settings.open)){pause('controls');return}
       if(e.code==='KeyU'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){void fullscreen();return}
       if(this.paused)return
-      if(this.rally?.pressed(e))return
+      if(this.football?.pressed(e)||this.rally?.pressed(e))return
       if(e.code==='Tab'){
         // Keep native focus traversal in dialogs, forms and the vehicle picker.
         if(e.shiftKey||e.isComposing||e.defaultPrevented||document.querySelector('dialog[open],#cityChat.writing')||

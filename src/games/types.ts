@@ -41,6 +41,8 @@ export interface Stage{
   finds:()=>void
   // The checkpoints the whole shared city can race for, src/rally. Undefined without such a city.
   rally?:()=>{title:string,note:string,use:()=>void}|undefined
+  // The sign-up for five-a-side, src/fiveaside/lobby.ts.
+  football?:()=>{title:string,note:string,use:()=>void}|undefined
   // The player is in the city's drift contest on the square of the drift mission.
   drifting?:()=>boolean
   // The dashed line on the minimap and the arrow chip. Nothing clears it.
@@ -77,10 +79,14 @@ export interface Run{
   // True takes movement, the camera and the action keys from the player.
   readonly captures:boolean
   restart?():void
+  /** A match with other people. It goes on behind the pause page and has no start over; afterwards this asks for the next one. */
+  again?():void
   // Titles of the pause and result pages of a run that can be restarted.
   card?(result?:Result):{eyebrow:string;title:string;goals?:Goals;
     /** What leaving it is called. */
-    leave?:string}
+    leave?:string
+    /** Asks for an opinion on the result page. */
+    vote?(good:boolean):void}
   readonly keys?:TouchKey[]
   // Extra controls of the game, shown inside the HUD.
   readonly panel?:HTMLElement

@@ -7,7 +7,7 @@
 
 export const pitch={half:21,side:13,goal:2,bar:2.1,board:1.1}
 export const step=1/60,side=5,radius=.11
-const matchSeconds=300
+export const matchSeconds=300
 /** A person who does nothing for this long is played by a bot until they move. */
 const idleLimit=10
 
@@ -16,8 +16,8 @@ export type Input={u:number,v:number,sprint:boolean,
   pass:boolean,tackle:boolean,
   /** Strength of a released shot, 0 for none. */
   shoot:number}
-type Tally={goals:number,assists:number,tackles:number,saves:number,passes:number}
-type State='free'|'tackle'|'down'|'dive'
+export type Tally={goals:number,assists:number,tackles:number,saves:number,passes:number}
+export type State='free'|'tackle'|'down'|'dive'
 export type Man={team:0|1,place:number,u:number,v:number,vu:number,vv:number,
   /** Where he faces, a unit vector. */
   fu:number,fv:number,
@@ -42,6 +42,55 @@ const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x))
 export const toward=(team:0|1)=>team?-1:1
 /** Starting places: along the attack from the middle, and across. */
 const places=[[-19.6,0],[-12,0],[-6,-7],[-6,7],[-2.2,0]] as const
+
+function keepIn(m:Man){
+  m.u=clamp(m.u,-pitch.side+.35,pitch.side-.35)
+  m.v=clamp(m.v,-pitch.half+.35,pitch.half-.35)
+  if(!m.place){
+    const home=-toward(m.team)*pitch.half
+    m.v=clamp(m.v,Math.min(home,home+toward(m.team)*7),Math.max(home,home+toward(m.team)*7))
+  }
+}
+/** One step of a man's own movement. The match runs it, and so does the page that
+ * shows a person their next steps before the server has answered (mirror.ts). */
+export function stride(m:Man,c:Input,g:{time:number,mine:boolean,play:boolean,still:boolean,ball:{u:number,v:number}},reach?:()=>void){
+  let du=c.u,dv=c.v
+  const wish=Math.hypot(du,dv)
+  if(wish>1){du/=wish;dv/=wish}
+  if(m.state!=='free'){
+    m.left-=step
+    const slow=m.state==='tackle'?1.2:m.state==='dive'?2.5:7
+    m.vu*=1-slow*step;m.vv*=1-slow*step
+    if(m.state==='tackle')reach?.()
+    if(m.left<=0){
+      // A tackle that found nothing leaves him on the ground for a moment.
+      if(m.state==='tackle'){m.state='down';m.left=.3}else m.state='free'
+    }
+  }else{
+    const length=Math.min(1,wish),run=c.sprint&&m.stamina>.04&&length>.5
+    m.stamina=clamp(m.stamina+(run?-.14:.1)*step,0,1)
+    let top=(run?7.7:5.5)*(g.mine?.9:1)*(m.place?1:.85)
+    if(g.still)top=0
+    const grip=1-Math.exp(-step*(length?9:12)*(run?.75:1))
+    m.vu+=(du*top-m.vu)*grip;m.vv+=(dv*top-m.vv)*grip
+    if(length>.1&&!g.still){
+      const k=1-Math.exp(-step*14),fu=m.fu+(du/length-m.fu)*k,fv=m.fv+(dv/length-m.fv)*k,f=Math.hypot(fu,fv)
+      // A half turn goes through the side, not through zero.
+      if(f>.15){m.fu=fu/f;m.fv=fv/f}else{const t=m.fu;m.fu=-m.fv;m.fv=t}
+    }
+    if(c.tackle&&!g.mine&&g.play&&g.time-m.lastTackle>.9){
+      m.state='tackle';m.left=.36;m.lastTackle=g.time
+      const at=g.ball,d=Math.hypot(at.u-m.u,at.v-m.v)
+      // He goes for the ball when it is near, and the way he faces otherwise.
+      if(d<2.6&&d>.05){m.fu=(at.u-m.u)/d;m.fv=(at.v-m.v)/d}
+      const pace=Math.max(6.4,Math.hypot(m.vu,m.vv))
+      m.vu=m.fu*pace;m.vv=m.fv*pace
+    }
+  }
+  m.u+=m.vu*step;m.v+=m.vv*step
+  keepIn(m)
+  return {wish,du,dv}
+}
 
 function dice(seed:number){
   let s=seed>>>0
@@ -142,66 +191,25 @@ export class Match{
     const person=m.person&&m.idle<idleLimit
     const c=person?input??still:this.think(this,i),mine=this.owner===i,now=this.time
     const still_=this.phase==='kickoff'||this.phase==='goal'&&m.team!==this.lastGoal!.team
-    let du=c.u,dv=c.v
-    const wish=Math.hypot(du,dv)
-    if(wish>1){du/=wish;dv/=wish}
     if(c.pass){
       if(this.owner!==undefined&&!mine&&this.men[this.owner].team===m.team)m.calls=now+1.6
       else m.waiting={kind:'pass',power:0,until:now+.35}
     }
     if(c.shoot)m.waiting={kind:'shoot',power:clamp(c.shoot,.05,1),until:now+.35}
-    if(m.state!=='free'){
-      m.left-=step
-      const slow=m.state==='tackle'?1.2:m.state==='dive'?2.5:7
-      m.vu*=1-slow*step;m.vv*=1-slow*step
-      if(m.state==='tackle')this.reach(m,i)
-      if(m.left<=0){
-        // A tackle that found nothing leaves him on the ground for a moment.
-        if(m.state==='tackle'){m.state='down';m.left=.3}else m.state='free'
-      }
-    }else{
-      // A pass rolls to somebody who stands and waits: he comes to meet it.
-      if(person&&wish<.1&&this.meant===i&&this.owner===undefined&&this.phase==='play'){
-        const b=this.ball,d=Math.hypot(b.u-m.u,b.v-m.v)
-        if(d>.5){du=(b.u+b.vu*.25-m.u)/d;dv=(b.v+b.vv*.25-m.v)/d}
-      }
-      const length=Math.min(1,Math.hypot(du,dv)),run=c.sprint&&m.stamina>.04&&length>.5
-      m.stamina=clamp(m.stamina+(run?-.14:.1)*step,0,1)
-      let top=(run?7.7:5.5)*(mine?.9:1)*(m.place?1:.85)
-      if(still_)top=0
-      const grip=1-Math.exp(-step*(length?9:12)*(run?.75:1))
-      m.vu+=(du*top-m.vu)*grip;m.vv+=(dv*top-m.vv)*grip
-      if(length>.1&&!still_){
-        const k=1-Math.exp(-step*14),fu=m.fu+(du/length-m.fu)*k,fv=m.fv+(dv/length-m.fv)*k,f=Math.hypot(fu,fv)
-        // A half turn goes through the side, not through zero.
-        if(f>.15){m.fu=fu/f;m.fv=fv/f}else{const t=m.fu;m.fu=-m.fv;m.fv=t}
-      }
-      if(c.tackle&&!mine&&this.phase==='play'&&now-m.lastTackle>.9){
-        m.state='tackle';m.left=.36;m.lastTackle=now
-        const at=this.ball,d=Math.hypot(at.u-m.u,at.v-m.v)
-        // He goes for the ball when it is near, and the way he faces otherwise.
-        if(d<2.6&&d>.05){m.fu=(at.u-m.u)/d;m.fv=(at.v-m.v)/d}
-        const pace=Math.max(6.4,Math.hypot(m.vu,m.vv))
-        m.vu=m.fu*pace;m.vv=m.fv*pace
-      }
-      if(mine&&m.waiting&&this.phase==='play'){
-        const w=m.waiting
-        m.waiting=undefined
-        const au=wish>.25?du:m.fu,av=wish>.25?dv:m.fv
-        if(w.until>=now)if(w.kind==='pass')this.pass(i,au,av);else this.shoot(i,w.power,wish>.25?du:0,au,av)
-      }
+    const {wish,du,dv}=stride(m,person&&this.comes(m,i,c)||c,{time:now,mine,play:this.phase==='play',still:still_,ball:this.ball},()=>this.reach(m,i))
+    if(m.state==='free'&&mine&&m.waiting&&this.phase==='play'){
+      const w=m.waiting
+      m.waiting=undefined
+      const au=wish>.25?du:m.fu,av=wish>.25?dv:m.fv
+      if(w.until>=now)if(w.kind==='pass')this.pass(i,au,av);else this.shoot(i,w.power,wish>.25?du:0,au,av)
     }
     if(m.waiting&&m.waiting.until<now)m.waiting=undefined
-    m.u+=m.vu*step;m.v+=m.vv*step
-    this.keepIn(m)
   }
-  private keepIn(m:Man){
-    m.u=clamp(m.u,-pitch.side+.35,pitch.side-.35)
-    m.v=clamp(m.v,-pitch.half+.35,pitch.half-.35)
-    if(!m.place){
-      const home=-toward(m.team)*pitch.half
-      m.v=clamp(m.v,Math.min(home,home+toward(m.team)*7),Math.max(home,home+toward(m.team)*7))
-    }
+  /** A pass rolls to somebody who stands and waits: he comes to meet it. */
+  private comes(m:Man,i:number,c:Input):Input|undefined{
+    if(m.state!=='free'||Math.hypot(c.u,c.v)>=.1||this.meant!==i||this.owner!==undefined||this.phase!=='play')return
+    const b=this.ball,d=Math.hypot(b.u-m.u,b.v-m.v)
+    return d>.5?{...c,u:(b.u+b.vu*.25-m.u)/d,v:(b.v+b.vv*.25-m.v)/d}:undefined
   }
   private separate(){
     for(let i=0;i<this.men.length;i++)for(let j=i+1;j<this.men.length;j++){
@@ -209,7 +217,7 @@ export class Match{
       if(d>=.72)continue
       const push=(.72-d)/2,x=d>1e-4?du/d:1,y=d>1e-4?dv/d:0
       a.u-=x*push;a.v-=y*push;b.u+=x*push;b.v+=y*push
-      this.keepIn(a);this.keepIn(b)
+      keepIn(a);keepIn(b)
     }
   }
   /** The ball at the feet of whoever has it. */
@@ -390,7 +398,7 @@ export class Match{
     Object.assign(b,{u:m.u+m.fu*.5,v:m.v+m.fv*.5,h:radius,vu:0,vv:0,vh:0})
     for(const o of this.men)if(o.team!==team){
       const du=o.u-m.u,dv=o.v-m.v,far=Math.hypot(du,dv)||1
-      if(far<3.5){o.u=m.u+du/far*3.5;o.v=m.v+dv/far*3.5;this.keepIn(o)}
+      if(far<3.5){o.u=m.u+du/far*3.5;o.v=m.v+dv/far*3.5;keepIn(o)}
     }
     this.phase='out';this.wait=.9
     this.say('out',1,taker,team)

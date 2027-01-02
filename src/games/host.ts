@@ -35,6 +35,7 @@ interface Panel{
   touch:boolean
   operator?:Operator
   rally?:{readonly live:boolean;readonly taking:boolean;readonly checkpoints:ReturnType<NonNullable<Stage['rally']>>}
+  football?:{readonly offer:ReturnType<NonNullable<Stage['football']>>}
   openGames?:()=>void
   talk?:{readonly offer:string|undefined;use():void}
   toast(text:string):void
@@ -77,6 +78,7 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     audio:()=>ui.audio,
     finds:()=>ui.openFinds?.(),
     rally:()=>ui.rally?.checkpoints,
+    football:()=>ui.football?.offer,
     drifting:()=>!!ui.rally?.taking,
     guide(pos,path){
       if(!path){ui.atlas.goal=undefined;return}
