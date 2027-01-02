@@ -81,6 +81,17 @@ export class RiverBridge{
     if(this.tracks.length&&previous!==undefined&&previous>=this.railTop(s)-.45)return this.railTop(s)
     return this.top(s)+(Math.abs(t)>this.profile.curb?.145:0)
   }
+  // What stops the chase camera on the street level of a two-level bridge: the
+  // railway slab with its girders overhead and the rows of uprights. A row counts
+  // as one wall, so the camera does not dart in and out at every upright.
+  hides(x:number,z:number,y:number,from:number){
+    if(!this.tracks.length)return false
+    const {s,t}=this.locate(x,z),side=Math.abs(t)
+    if(s<0||s>this.length||side>6.2)return false
+    const h=y-this.top(s)
+    if(h<0||h>7.54)return false
+    return h>5.5||Math.abs(side-3.98)<.6&&Math.abs(from-3.98)>.6
+  }
   blocked(x:number,z:number,r:number,driving=false,previous?:number){
     if(x+r<this.minX||x-r>this.maxX||z+r<this.minZ||z-r>this.maxZ)return false
     const {half,curb,span,first,count}=this.profile,{s,t}=this.locate(x,z),side=Math.abs(t)

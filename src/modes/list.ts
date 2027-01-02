@@ -6,14 +6,16 @@
 const stick=[-100,100] as const
 export const modes={
   /** Five-a-side, src/fiveaside. Row: right, forward, buttons (1 sprint, 2 pass, 4 tackle), strength of a shot. */
-  football:{venue:'arena',row:[stick,stick,[0,7],[0,100]]},
+  football:{venue:'arena',open:true,row:[stick,stick,[0,7],[0,100]]},
   /** Snow fight, src/snowfight. Row: right, forward, buttons (1 throw). */
-  snowfight:{venue:'arena',row:[stick,stick,[0,1]]},
+  snowfight:{venue:'arena',open:false,row:[stick,stick,[0,1]]},
   /** Paintball, src/paintball. Row: right, forward, buttons (1 fire, 2 crouch, 4 load), then yaw and pitch in thousandths of a radian. */
-  paintball:{venue:'arena',row:[stick,stick,[0,7],[0,6284],[-800,800]]}
+  paintball:{venue:'arena',open:false,row:[stick,stick,[0,7],[0,6284],[-800,800]]}
 } as const satisfies Record<string,{
   /** Modes of one venue never run at the same time. */
   venue:'arena',
+  /** Everybody sees it. Otherwise it needs its name in the address. */
+  open:boolean,
   /** Range of every number a page sends after the message number and its steps. */
   row:readonly(readonly[number,number])[]}>
 export type ModeId=keyof typeof modes
@@ -47,6 +49,8 @@ export function readAsk(data:{type?:unknown,act?:unknown,i?:unknown}):Ask|undefi
     ?{type:`${mode.id}-input`,i:[...i] as InputRow}:undefined
 }
 
-/** Modes this page takes part in: each is behind its own name in the address for now, `?football`. */
+/** Modes this page takes part in: the open ones, and a hidden one by its name in the address, `?snowfight`.
+ * What the address names comes first beside the venue. */
 const search=new URLSearchParams(globalThis.location?.search)
-export const openModes=modeIds.filter(id=>search.has(id))
+const named=modeIds.filter(id=>search.has(id))
+export const openModes=[...named,...modeIds.filter(id=>modes[id].open&&!named.includes(id))]

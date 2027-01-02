@@ -3,12 +3,14 @@ import type {Motorist} from './traffic.ts'
 type Vehicle=Partial<Pick<Motorist,'seed'|'service'|'dash'>> & {tram?:boolean}
 
 // Hosts already send the low 32 bits of every seed. Mix those bits, keeping
-// two buckets in 256 for special vehicles, one per service. Never repurpose
-// transit, mission vehicles or the player's unseeded car.
+// four buckets in 256 for special vehicles: three patrols, so that one is
+// often somewhere near, and one ambulance. Never repurpose transit, mission
+// vehicles or the player's unseeded car. A patrol stopping the player stays one.
+export const patrolModel=11
 export function responseModel(c:Vehicle){
-  if(c.service||c.dash||c.tram||!c.seed)return 0
+  if(c.service||c.dash&&!c.dash.patrol||c.tram||!c.seed)return 0
   const slot=Math.imul(c.seed,0x9e3779b1)>>>24
-  return slot===1?12:slot===2?11:0
+  return slot===1?12:slot>=2&&slot<=4?patrolModel:0
 }
 
 // One short call per approach. Use a smooth envelope at the ends and near

@@ -11,6 +11,9 @@ const matchDurationMs=867_000
 export const matchFinalSeconds=390+40+396.5
 export const matchdayForced=new URLSearchParams(globalThis.location?.search).has('matchday')
 
+/** How near the stadium, in metres, its crowd loads. Between the hourly matches it waits only for those who come to play. */
+export const crowdReach=(now=Date.now())=>matchActive(now)?480:240
+
 type MatchPhaseWindow={
   state:'idle'|'soon'|'live'
   /** Seconds since kickoff when live (0 during soon/idle). */
@@ -38,4 +41,4 @@ export function matchWindow(now=Date.now(),forced=matchdayForced):MatchPhaseWind
   return {state:'idle',seconds:0,minutesUntil:Math.ceil(left/60_000),hourKey:nextHour,kickoffAt:nextHour*hourMs}
 }
 
-export const matchActive=(now=Date.now(),forced=matchdayForced)=>matchWindow(now,forced).state!=='idle'
+const matchActive=(now=Date.now(),forced=matchdayForced)=>matchWindow(now,forced).state!=='idle'

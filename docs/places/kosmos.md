@@ -223,3 +223,40 @@
 | [Олімпійська, 20-А](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91367/156712) | 195056781 | 2 | 2 | 7672.6, 8193.9, -1.530, -0.634 / 7599.1, 8191, 1.609, -0.633 |
 | [Чумаченка, 7](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91360/156725) | 195056848 | 2 | 3 | 8878.5, 7436.1, 1.084, -0.325 / 8873, 7462.9, 0.871, -0.264 |
 | [Ситова, 9](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91360/156719) | 195056862 | 2 | 5 | 8420.1, 7411.9, -1.346, -0.378 / 8303.4, 7484.8, 0.520, -0.260 |
+
+## Ще двадцять дахів, зокрема зі зміщеними секціями
+
+На знімках Esri Wayback 11351 (випуск 2017 року, дата зйомки невідома,
+права у постачальників, лише для звірки) видно 66 квадратних надбудов.
+На 11 дахах крок відраховано окремо для кожного відрізка. У будинку
+195056920 чотири надбудови стоять уздовж довгого крила, п’ята на короткому.
+Видно бік і кількість. Сторона квадрата на знімку близько 12–15 пікселів
+(4,8–6 м при 0,4 м/піксель). Через паралакс центри розставлено рівномірно.
+Відступ, висота і кольори оцінені як у попередніх групах. Входи та
+призначення не визначали. Для посадки додатково виключено 17 дахів,
+118441775, 195056825 та 195056920 вже були виключені.
+
+Ребра подано за початковим контуром від нуля. Ракурси подано як x, z, yaw, pitch, eyeM, fov. Час і роздільність як вище.
+
+| Центральний тайл | way | Ребро × кількість | Ракурси |
+| --- | --- | --- | --- |
+| [вулиця Чумаченка, 38/15](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91363/156710) | 109442848 | 1 × 4 | 7463.8, 7747, -0.223, -0.971, 85, 60 / 7366.1, 7691.1, 1.782, -0.278, 56, 60 |
+| [Без адреси](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91363/156711) | 109442877 | 1 × 4 | 7557.7, 7766.7, 0.193, -0.702, 70, 60 / 7651.6, 7786.5, -0.908, -0.248, 56, 60 |
+| [вулиця Олімпійська, 24](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91368/156711) | 118441771 | 2 × 3 | 7460.6, 8273.7, 1.161, -0.528, 56, 60 / 7506.3, 8171.6, -3.111, -0.363, 56, 60 |
+| [вулиця Олімпійська, 22](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91368/156711) | 118441775 | 2 × 3 | 7599.3, 8321.4, -0.584, -0.363, 56, 60 / 7545.9, 8323.7, 0.257, -0.393, 56, 60 |
+| [Без адреси](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91366/156710) | 118442057 | 0 × 2 | 7476.041, 8078.948, -1.374, -0.764, 56, 60 / 7415.134, 8066.837, 1.767, -0.735, 56, 60 |
+| [Без адреси](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91364/156710) | 118710347 | 3 × 4 | 7398.6, 7748.5, 2.695, -0.612, 70, 60 / 7346.9, 7786.2, 1.749, -0.329, 56, 60 |
+| [вулиця Олімпійська, 14](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91369/156713) | 118710351 | 1 × 6 | 7728.5, 8385.1, 0.241, -1.047, 100, 60 / 7845, 8368.8, -1.359, -0.249, 56, 60 |
+| [вулиця Олімпійська, 22-А](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91367/156712) | 118710354 | 6 × 1, 4 × 2 | 7506.3, 8171.6, 1.673, -0.337, 56, 60 / 7615.0, 8223.513, -0.595, -0.47, 56, 60 |
+| [вулиця Олімпійська, 26-Б](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91366/156712) | 118710356 | 1 × 2 | 7571.3, 8122.067, 0.189, -0.711, 56, 60 / 7551.438, 8109.019, 0.974, -0.911, 70, 60 |
+| [вулиця Європейська, 34](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91367/156714) | 184470571 | 0 × 1, 2 × 1 | 7879.3, 8211.1, -0.989, -0.662, 56, 60 / 7884.4, 8187.7, -1.67, -0.69, 56, 60 |
+| [вулиця Європейська, 42](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91368/156714) | 184470573 | 0 × 1, 2 × 1, 4 × 1 | 7855.2, 8322.1, -0.823, -0.529, 56, 60 / 7865.3, 8275.4, -1.924, -0.578, 56, 60 |
+| [вулиця Ситова, 13-А](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91363/156718) | 195056746 | 4 × 1, 3 × 4 | 8262.4, 7674.4, 2.421, -1.215, 120, 67 / 8251.3, 7727, 0.878, -1.102, 115, 60 |
+| [вулиця Чумаченка, 14](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91362/156723) | 195056749 | 0 × 1, 2 × 1 | 8824.9, 7675.1, -1.567, -0.593, 56, 60 / 8817.4, 7697.6, -0.973, -0.597, 56, 60 |
+| [Без адреси](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91360/156725) | 195056764 | 1 × 4 | 8875.2, 7452.1, 1.798, -0.35, 56, 60 / 8963.344, 7412.401, -2.917, -0.46, 56, 60 |
+| [вулиця Чумаченка, 18](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91363/156723) | 195056772 | 0 × 1, 2 × 1 | 8779.2, 7779.7, -1.166, -0.56, 56, 60 / 8765.6, 7798.8, -0.628, -0.536, 56, 60 |
+| [вулиця Чумаченка, 24](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91364/156722) | 195056791 | 0 × 1, 2 × 1 | 8703.3, 7862.9, -0.854, -0.558, 56, 60 / 8685.6, 7876.1, -0.337, -0.538, 56, 60 |
+| [вулиця Чумаченка, 26](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91364/156721) | 195056793 | 0 × 1, 2 × 1 | 8609.9, 7923.1, -0.62, -0.592, 56, 60 / 8589.7, 7931.1, -0.071, -0.58, 56, 60 |
+| [вулиця Чумаченка, 40/8](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91362/156708) | 195056825 | 1 × 2, 3 × 4 | 7283.8, 7723.9, -0.459, -0.965, 120, 80 / 7209.1, 7690.5, 1.126, -1.045, 120, 68 |
+| [вулиця Парамонова, 19](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91359/156706) | 195056920 | 3 × 4, 0 × 1 | 7084, 7293.6, -2.308, -1.015, 120, 65 / 6967.4, 7316.4, 1.765, -0.316, 56, 60 |
+| [вулиця Чумаченка, 14-А](https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/11351/18/91362/156722) | 300550670 | 3 × 1, 5 × 1 | 8602.084, 7636.606, 1.448, -0.701, 56, 60 / 8608.947, 7611.819, 2.234, -0.698, 56, 60 |

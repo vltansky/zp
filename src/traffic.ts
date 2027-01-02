@@ -99,7 +99,9 @@ export type Motorist=Start&Body&{
   // A car in a chase: runs the lights along the crown of the road. `pace` is
   // its top speed. Others pull over for it by `drift` metres to the right.
   // `way` names the streets it takes, in order, each once.
-  dash?:{pace:number;siren?:boolean;way?:readonly string[]}
+  // `patrol` marks a police car stopping the player, see patrolStop.ts: it
+  // keeps its livery and stays behind instead of overtaking them.
+  dash?:{pace:number;siren?:boolean;way?:readonly string[];patrol?:boolean}
   drift?:number
   // Getting out of the way of a player's car, see dodge.ts. `startled` lasts a
   // moment: the horn and the flashed headlamps.
@@ -542,7 +544,7 @@ function swerve(c:Motorist,p:Observer,cars:readonly Motorist[],half:number,usual
     const along=(x-c.x)*u+(z-c.z)*v,at=(z-a[1])*u-(x-a[0])*v
     if(along>-5&&along<far&&Math.abs(at)<half+1)others.push([at,wide])
   }
-  if(!p.ghost&&p.drive&&!p.trip&&!p.belowStreet)meet(p.x,p.z,2.35+1.5*Math.abs(Math.sin(p.yaw)*v+Math.cos(p.yaw)*u),reach)
+  if(!c.dash!.patrol&&!p.ghost&&p.drive&&!p.trip&&!p.belowStreet)meet(p.x,p.z,2.35+1.5*Math.abs(Math.sin(p.yaw)*v+Math.cos(p.yaw)*u),reach)
   for(const o of cars){
     if(o===c||o.dash)continue
     const same=o.u*u+o.v*v
@@ -591,6 +593,7 @@ export class Traffic {
   private clock=0
   private wave=0
   private world:World
+  get place(){return this.world}
   private blocked:Blocked
   // Cars by 24 m cell. Rebuilt when the array is replaced or resized and
   // moved with each car inside frame(), the only writer of car positions.
@@ -712,7 +715,7 @@ export class Traffic {
         if(score<best){best=score;lane=l;at=along}
       }
       if(!lane)continue
-      const next=motorist({...c,lane,at,exit:exit(lane,c.seed,c.service),waiting:undefined,committed:undefined,space:undefined,dodge:undefined,startled:false,weave:undefined})
+      const next=motorist({...c,dash:c.dash?.patrol?undefined:c.dash,lane,at,exit:exit(lane,c.seed,c.service),waiting:undefined,committed:undefined,space:undefined,dodge:undefined,startled:false,weave:undefined})
       if(this.clear(next,p))cars.push(next)
     }
     if(!cars.length)return false
@@ -957,6 +960,20 @@ export class Traffic {
     if(this.cars.length>=this.limit)this.cars=this.cars.sort((a,b)=>Number(!!b.dash)-Number(!!a.dash)||distance(a,car)-distance(b,car)).slice(0,this.limit-1)
     this.cars.push(car)
     return car
+  }
+  // The same stretch of a two-way road, the other way.
+  private opposite(l:Lane){
+    if(l.road.oneway||l.road.bridge||l.road.w<6.5)return
+    return this.lanes.find(o=>o.road===l.road&&o.sign===-l.sign&&o.a[0]===l.b[0]&&o.a[1]===l.b[1]&&o.b[0]===l.a[0]&&o.b[1]===l.a[1])
+  }
+  canTurnBack=(c:Motorist)=>!!this.opposite(c.lane)
+  // Put a car on the lane back. The usual steering swings it round.
+  turnBack(c:Motorist){
+    const back=this.opposite(c.lane)
+    if(!back)return false
+    c.at=(c.x-back.a[0])*back.u+(c.z-back.a[1])*back.v
+    c.lane=back;c.exit=exit(back,c.seed,c.service,c.dash?.way);c.drift=c.committed=undefined
+    return true
   }
   // Apply a velocity change (ix, iz) at the point (px, pz). The driver lets go
   // of the lane: the car slides and turns until tyre friction stops it.

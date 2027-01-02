@@ -94,7 +94,16 @@ const blockTones:Record<BlockWall,number[]>={
   panel:[0xc6c8c4,0xbabebd,0xcfcdc5,0xb6bbc0,0xd6d5cf,0xc1bfb6],
   render:[0xa09d9c,0xcbbfa6,0xd4c8b0,0xb1aba0,0xbfb39d]
 }
-const wallTones=new Map([[122371491,0xaebfc0],[47497174,0xa9bcc2],[164356368,0xb9ae94],[91234927,0xbcc3cb],[91234924,0xb28d70],[60908532,0xb8a88f],[60908551,0xc6b491],[163559971,0xb4b1af],[60905928,0xc0ae92],
+// qa/seen/baburka-panel-colours.json. The red plinth alone gives no wall material.
+const baburkaTones=new Map([
+  [98977342,0xb5b8b8],[112067850,0xbcc1c2],[112067855,0xc5c9c7],[112167214,0xc7caca],
+  [112313139,0xbfc4c6],[200241902,0xb6bbbd],[99145218,0xb8b5ab],[112167213,0xe0e1dc],
+  [112260616,0xc7cdd1],[51014136,0xa7aeaf],[51014137,0xaab1b3],[51014138,0xadb5b5],
+  [51014146,0xb2bfc6],[50884889,0xa8b8ae],[6152833,0xcbbfae],[310983658,0xb8c6bf],
+  [310983659,0xc9b1ab],[112067836,0xbcc1c2],[1541094823,0xb6bfc2],
+])
+const wallTones=new Map([...baburkaTones,
+  [122371491,0xaebfc0],[47497174,0xa9bcc2],[164356368,0xb9ae94],[91234927,0xbcc3cb],[91234924,0xb28d70],[60908532,0xb8a88f],[60908551,0xc6b491],[163559971,0xb4b1af],[60905928,0xc0ae92],
   [112577408,0xd2c5a9],[112577456,0xb2b2ae],[118587483,0xd2c6ac],[161851491,0xe2ada5],
   [163207061,0xc3c0b7],
   [311086279,0xb6a18a],[893126049,0xb6a18a],
@@ -107,6 +116,7 @@ export const photographedWall=new Map<number,BlockWall>([
   ...kosmosPanoramaWalls,
   [129560735,'panel'],[129560675,'panel'],[311086690,'brick'], // qa/seen/workshop-glazing.json
   [161851491,'render'], // Моторобудівників, 64 (docs/places/motorobudivnykiv-64.md)
+  ...Array.from(baburkaTones.keys(),id=>[id,'panel'] as const),
   // qa/seen/baburka-panels.json
   [1380354175,'panel'],[6430167,'panel'],[200241784,'panel'],[200241809,'panel'],[200241821,'panel'],
   [200241827,'panel'],[99860863,'panel'],[200241855,'panel'],[99145189,'panel'],[310983687,'panel'],

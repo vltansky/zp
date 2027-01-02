@@ -158,31 +158,45 @@ test('Kosmos roof rows retain their counts, side and clearance across LODs',asyn
       const replaced=buildingHooks.get(building.id).facade({building,b,top,lod})
       return {replaced,xyz:b.plain.positions}
     }`)
-  for(const [id,edge,count] of [
-    [47895647,3,4],[47895648,3,4],[47895653,3,5],[47895654,3,4],
-    [109442849,1,4],[109442854,1,4],[109442856,1,4],[109442862,1,4],
-    [109442874,1,4],[118442056,2,3],
-    [118441767,1,3],[118441768,1,3],[118441769,1,3],[118705986,1,2],
-    [195056719,1,4],[195056737,3,2],[195056767,2,3],[195056781,2,2],
-    [195056848,2,3],[195056862,2,5]
-  ]){
+  const rows:[number,...[number,number][]][]=[
+    [47895647,[3,4]],[47895648,[3,4]],[47895653,[3,5]],[47895654,[3,4]],
+    [109442849,[1,4]],[109442854,[1,4]],[109442856,[1,4]],[109442862,[1,4]],
+    [109442874,[1,4]],[118442056,[2,3]],
+    [118441767,[1,3]],[118441768,[1,3]],[118441769,[1,3]],[118705986,[1,2]],
+    [195056719,[1,4]],[195056737,[3,2]],[195056767,[2,3]],[195056781,[2,2]],
+    [195056848,[2,3]],[195056862,[2,5]],
+    [109442848,[1,4]],[109442877,[1,4]],[118441771,[2,3]],
+    [118441775,[2,3]],[118442057,[0,2]],[118710347,[3,4]],
+    [118710351,[1,6]],[118710354,[6,1],[4,2]],[118710356,[1,2]],
+    [184470571,[0,1],[2,1]],[184470573,[0,1],[2,1],[4,1]],[195056746,[4,1],[3,4]],
+    [195056749,[0,1],[2,1]],[195056764,[1,4]],[195056772,[0,1],[2,1]],
+    [195056791,[0,1],[2,1]],[195056793,[0,1],[2,1]],[195056825,[1,2],[3,4]],
+    [195056920,[3,4],[0,1]],[300550670,[3,1],[5,1]],
+  ]
+  for(const [id,...segments] of rows){
     const block=building(id),roof=roofTop(world,block),p=block.p
     assert.equal(roofDeck(block,roof),undefined,String(id))
-    const [x,z]=p[edge],[u,v]=p[(edge+1)%4],dx=u-x,dz=v-z,len=Math.hypot(dx,dz)
+    const centres=segments.flatMap(([edge,count])=>{
+      const [x,z]=p[edge],[u,v]=p[(edge+1)%p.length],dx=u-x,dz=v-z,len=Math.hypot(dx,dz)
+      for(let t=.35;t<.65;t+=.02)
+        assert.ok(!world.wall(x+t*dx+dz*2/len,z+t*dz-dx*2/len,.35),String(id))
+      return Array.from({length:count},(_,j)=>{
+        const t=(j+.5)/count
+        return [x+t*dx-dz*3.4/len,z+t*dz+dx*3.4/len]
+      })
+    })
     for(const lod of [0,1,2]){
       const {replaced,xyz}=draw(block,lod,roof.eaves)
       assert.equal(replaced,false)
-      const columns=new Set<number>()
+      const corners=centres.map(()=>new Set<string>())
       for(let i=0;i<xyz.length;i+=3){
         const X=xyz[i],Y=xyz[i+1],Z=xyz[i+2]
         assert.ok(inside(X,Z,p)&&Y>=roof.eaves-.06&&Y<=roof.top,String(id))
-        assert.ok(((Z-z)*dx-(X-x)*dz)/len<6.1,String(id))
-        if(Y>roof.eaves+1.8)columns.add(((X-x)*dx+(Z-z)*dz)/len)
+        const j=centres.findIndex(([x,z])=>Math.hypot(X-x,Z-z)<3.7)
+        assert.ok(j>=0,String(id))
+        if(Y>roof.eaves+(lod<2?2:1.8))corners[j].add(X+','+Z)
       }
-      const sorted=[...columns].sort((a,b)=>a-b)
-      assert.equal(sorted.filter((x,i)=>!i||x-sorted[i-1]>8).length,count,String(id))
+      for(const c of corners)assert.equal(c.size,4,String(id))
     }
-    for(let t=.35;t<.65;t+=.02)
-      assert.ok(!world.wall(x+t*dx+dz*2/len,z+t*dz-dx*2/len,.35),String(id))
   }
 })

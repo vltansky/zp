@@ -14,8 +14,10 @@ export const trafficGlass={
 const {glassCars,glassAxes,glassPaint,glassCount}=trafficGlass
 const distances=new Float32Array(limit)
 let slots=0
-// The seven garage cars lead the menu, the two VIP cars close it.
-export const enamels=[...factory.slice(0,7),...factory.slice(7-playerFleet.length)].map(([,n])=>new Color(n))
+// The menu keeps the two VIP cars last, `playerFleet` has them after the garage.
+// The police car and the ambulance are white.
+export const enamels=[...factory.slice(0,7),...factory.slice(11),...factory.slice(7,11)].map(([,n])=>new Color(n))
+while(enamels.length<playerFleet.length)enamels.push(new Color(0xf1f1ec))
 const own=new Color()
 export function beginGlass(enabled:boolean,night:number,p?:Player){
   glassCount.value=0

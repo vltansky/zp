@@ -39,10 +39,13 @@ export const hullFields=(h:Hull)=>({
 })
 // The relay also turns away a sixth car, so the ZAZ-965 and the Lanos travel as
 // the ZAZ-968 with a mark in their height: millimetres, then .41 or .73 of one.
-// The VIP cars do the same as models 7 and 8, with .21 and .57.
+// The VIP cars do the same as models 7 and 8, with .21 and .57, and the bodies
+// taken from the street as 9 to 14, then the buses of streetRide.ts.
 // An older game draws the 968. That car is sent to the millimetre, which leaves
 // no mark.
-const listed=4,marks=[[5,.00041],[6,.00073],[7,.00021],[8,.00057]] as const
+const listed=4,marks=[[5,.00041],[6,.00073],[7,.00021],[8,.00057],
+  [9,.00005],[10,.00009],[11,.00013],[12,.00017],[13,.00025],[14,.00029],
+  [15,.00033],[16,.00037],[17,.00045],[18,.00049],[19,.00053],[20,.00061]] as const
 // The colour of carPaint.ts hides behind that mark: hundred-thousandths of a
 // millimetre, then .37 of one more, which tells a colour from a height that
 // was never rounded. It stays within the .001 an older game allows a mark.
@@ -52,12 +55,12 @@ export function carFields(model:number,y:number,coat=0){
   const level=Math.round((y-mark)*1000)/1000,hue=coat?(coat+hueSign)*hueStep/1000:0
   return mark?{model:listed,y:level+mark+hue}:{model,y:model===listed||coat?level+hue:y}
 }
-// Street model of a VIP car to the number it travels under.
-const sent=new Map([[14,7],[15,8]])
+// Street model to the number it travels under: its place in `playerFleet`.
+const sent=new Map([[14,7],[15,8],[4,9],[5,10],[6,11],[10,12],[11,13],[12,14]])
 export const sentModel=(model:number,street?:number)=>sent.get(street??-1)??model
 // A changed game could mark its height itself, so the car needs the pass the
 // relay has checked. Without one the others see the 968, as an older game does.
-export const honoured=(p:Rider,role?:string):Rider=>p.model>6&&!role?{...p,model:listed}:p
+export const honoured=(p:Rider,role?:string):Rider=>(p.model===7||p.model===8)&&!role?{...p,model:listed}:p
 const past=(y:number,mark:number)=>{const mm=(y-mark)*1000;return mm-Math.floor(mm+1e-7)}
 const marked=(y:number)=>marks.find(([,mark])=>Math.abs(y*1000-Math.floor(y*1000)-mark*1000)<.001)?.[0]
 function coatAt(y:number,model:number){

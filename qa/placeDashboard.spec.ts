@@ -87,12 +87,13 @@ test('finishing a task refreshes HTML and JSON, and reimport is idempotent',t=>{
 test('matched outcome deltas use metered samples and retain negative building identifiers',t=>{
   const {run,task,path}=fixture(t)
   const old=task('before',0,-123,{queueMs:0},{tokens:{cached:60,uncached:30,output:10}})
-  const current=task('after',7200000,-124,{attempts:{start:1},queueMs:250},
+  const current=task('after',7200000,-124,{attempts:{start:1},queueMs:250,browserMs:420},
     {tokens:{cached:20,uncached:10,output:10},elapsedMs:1800000})
   const result=run(old.dir,current.dir)
   assert.equal(result.overall.buildings,2)
   const match=result.byKind.find((r:{key:string,period:string})=>r.key==='height / verified'&&r.period==='Current')
-  assert.deepEqual(match.changePct,{time:-50,wait:null,tokens:-60,rate:100})
+  assert.equal(match.meanBrowserMs,420)
+  assert.deepEqual(match.changePct,{time:-50,wait:null,tokens:-60,uncached:-2000/30,rate:100})
   const html=readFileSync(join(path,'dashboard.html'),'utf8')
   assert.match(html,/-60%/)
   assert.match(html,/\+100%/)

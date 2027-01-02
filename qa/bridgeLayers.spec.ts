@@ -4,6 +4,7 @@ import {PerspectiveCamera} from 'three'
 import {followCamera} from '../src/followCamera.ts'
 import {World,isDrive} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
+import {bulkOf} from '../src/bulk.ts'
 import {packedWorld} from './packedWorld.ts'
 
 const w=packedWorld.world
@@ -59,6 +60,24 @@ test('forward and reverse chase keep the car visible beneath the walking decks',
         time+=dt
       }
       assert.ok(sign*((p.x-x)*Math.sin(yaw)-(p.z-z)*Math.cos(yaw))>1)
+    }
+  }
+})
+
+test('the camera behind a city bus stays below the railway slab and between the uprights',()=>{
+  const run=[...new Set(w.riverBridges.values())].find(r=>r.tracks.length&&Math.abs(r.locate(-1742,422).t)<8)!
+  const bulk=bulkOf({trolleybus:true,coach:true})
+  for(const pitch of [0,-.25])for(const turn of [0,.5])for(const t of [-2,2]){
+    const camera=new PerspectiveCamera(),follow=followCamera(camera),p=new Player(w)
+    Object.defineProperty(p,'bulk',{value:bulk})
+    p.drive=true;p.pitch=pitch;p.speed=12
+    for(let s=40;s<run.length-40;s+=3){
+      const [x,y,z]=run.pos(s,t),[u,,v]=run.pos(s+.1,t)
+      p.x=x;p.y=y;p.z=z;p.yaw=Math.atan2(u-x,z-v)+turn
+      assert.equal(follow(p,false,1/60),false,'hidden at '+s)
+      const at=run.locate(camera.position.x,camera.position.z),h=camera.position.y-run.top(at.s)
+      assert.ok(h<5.5+1e-6,`${h} m above the road at ${s}`)
+      assert.ok(Math.abs(at.t)<3.4,`${at.t} m aside at ${s}`)
     }
   }
 })
