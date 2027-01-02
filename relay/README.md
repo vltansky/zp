@@ -105,13 +105,13 @@ node qa/telemetrySql.mjs sql "SELECT blob1,blob2,SUM(_sample_interval),AVG(doubl
 
 ## Показники для адмінів
 
-Сторінка `/zp-kpi` показує адмінам онлайн, гравців, частку тих, хто дійшов до міста, час гри, повернення, джерела й проблеми. Підсумки рахує окремий Worker `zp-kpi` (`relay/kpi.js`, запити в `relay/kpiQueries.js`) за підписаною позначкою адміна. Назовні йдуть лише суми, без ідентифікаторів. Його оновлення не від’єднує гравців:
+Сторінка `/zp-kpi` показує адмінам онлайн, гравців, частку тих, хто дійшов до міста, час гри, повернення, джерела, проблеми й шлях змін через ChatGPT. Підсумки рахує окремий Worker `zp-kpi` (`relay/kpi.js`, запити в `relay/kpiQueries.js`) за підписаною позначкою адміна. Назовні йдуть лише суми, без ідентифікаторів. Його оновлення не від’єднує гравців:
 
     npx wrangler deploy --config relay/wrangler.kpi.toml
     npx wrangler secret put ANALYTICS_TOKEN --config relay/wrangler.kpi.toml
     npx wrangler secret put ACCOUNT_ID --config relay/wrangler.kpi.toml
 
-`ANALYTICS_TOKEN` — токен лише з правом Account › Account Analytics › Read. Без нього сторінка відповідає 503. Сторінку сайт віддає готовою: `pnpm build:kpi`, потім замініть вмістом `kpi-dist/` папку `public/zp-kpi/` у репозиторії сайту. Вхід спільний із чатом (`src/adminGate.ts`), тому після його зміни оновіть і `public/zp-chat/`. Перевірка: `node --test qa/kpi.spec.ts`.
+`ANALYTICS_TOKEN` — токен лише з правом Account › Account Analytics › Read. Без нього сторінка відповідає 503. Сторінку сайт віддає готовою: `pnpm build:kpi`, потім замініть вмістом `kpi-dist/` папку `public/zp-kpi/` у репозиторії сайту. Вхід спільний із чатом (`src/adminGate.ts`), тому після його зміни оновіть і `public/zp-chat/`. Власні пробні зміни через ChatGPT не рахуємо: їхні id додавайте в `ownTrials` у `relay/kpiQueries.js`. Перевірка: `node --test qa/kpi.spec.ts`.
 
 ## Межі публікації
 

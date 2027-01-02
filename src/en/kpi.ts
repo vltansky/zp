@@ -71,5 +71,13 @@ export default {
   'Нові гравці':'New players',
   'Повернулися через тиждень':'Came back a week later',
   'Грали одночасно':'Playing at the same time',
-  'Середня кількість, порахована з часу гри':'An average worked out from time played'
+  'Середня кількість, порахована з часу гри':'An average worked out from time played',
+  'Зміни від гравців через ChatGPT':'Changes players make with ChatGPT',
+  'Перші два кроки — гравці, далі — зміни. Відсоток від попереднього кроку. Рахуємо з 1 січня, 22:54.':'The first two steps count players, the rest count changes. Shares are of the step before. Counted since 1 January, 22:54.',
+  'Відкрили вікно ChatGPT':'Opened the ChatGPT window',
+  'Перейшли до ChatGPT':'Went to ChatGPT',
+  'ChatGPT почав роботу':'ChatGPT started work',
+  'Створено PR':'PR created',
+  'Влито в гру':'Merged and live',
+  'змін':'changes'
 }
