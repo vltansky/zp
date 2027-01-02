@@ -34,7 +34,7 @@ function create(stage:Stage,pastimes:Pastimes):Run{
   p.y=stage.world.ground(p.x,p.z,undefined,true)
   p.speed=p.side=0
   let match:Match,before:Float32Array,spare=0,cheer=0,lowest=1,finish=0
-  const figures:Figure[]=Array.from({length:side*2},(_,i)=>({u:0,v:0,visible:true,number:numbers[i%side],kit:(i<side?0:2)+(i%side?0:1),poseAt:0,roll:0,lean:0,face:[0,1]}))
+  const figures:Figure[]=Array.from({length:side*2},(_,i)=>({u:0,v:0,visible:true,number:numbers[i%side],kit:(i<side?0:2)+(i%side?0:1),poseAt:0,roll:0,face:[0,1]}))
   const eye={u:0,v:0,h:8,lu:0,lv:0,fresh:true}
   const mood={home:0,away:0,roarHome:0,roarAway:0,north:.3,south:.2}
   const shown:MatchState={phase:'first',minute:0,half:0,clock:'',score:[0,0],ball:[0,radius,0],ballSize:1.35,figures,mood}
@@ -53,14 +53,13 @@ function create(stage:Stage,pastimes:Pastimes):Run{
       const f=figures[i]
       f.u=mix(before[i*2],m.u,k);f.v=mix(before[i*2+1],m.v,k)
       f.face=[m.fu,m.fv]
-      f.pose=undefined;f.roll=0;f.lean=0;f.poseAt=0
-      const kick=match.time-m.kicked
-      if(m.state==='dive'){
-        f.pose='dive';f.face=[0,toward(m.team)]
-        f.roll=Math.sign(m.vu||1)*clamp((.75-m.left)/.2,0,1)*clamp(m.left/.2,0,1)
-      }else if(m.state==='tackle'){f.pose='kick';f.poseAt=.6;f.lean=.95*clamp((.36-m.left)/.1,0,1)}
-      else if(m.state==='down')f.lean=-.45*clamp(m.left/.25,0,1)
-      else if(kick<.34){f.pose='kick';f.poseAt=.35+kick/.34*.64}
+      const was=f.pose,kick=match.time-m.kicked
+      f.pose=undefined;f.roll=0;f.poseAt=0
+      if(m.state==='dive'){f.pose='dive';f.face=[0,toward(m.team)];f.roll=Math.sign(m.vu||1)}
+      else if(m.state==='tackle')f.pose='slide'
+      // A tackle that missed ends where the slide does; a man who lost the ball stumbles.
+      else if(m.state==='down')f.pose=was==='slide'?'slide':'trip'
+      else if(kick<.36){f.pose=m.passed?'pass':'kick';f.poseAt=.5+kick/.36*.5}
       else if(match.phase==='goal'&&m.team===match.lastGoal!.team&&m.place)f.pose='celebrate'
     })
     const b=match.ball

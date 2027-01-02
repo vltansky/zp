@@ -11,7 +11,7 @@ import {matchHud} from './hud.ts'
 import {bakeAtlas,cards} from './impostors.ts'
 import {boardInfo,createMatch,loopLength,type MatchState} from './match.ts'
 import {backLetters,scarfMap} from './paint.ts'
-import {players} from './players.ts'
+import {footballer,players} from './players.ts'
 import {bakePoses} from './poses.ts'
 import {banners,crowdFlags,smoke} from './props.ts'
 import {footballOpen,matchdayForced,matchWindow} from './schedule.ts'
@@ -80,6 +80,8 @@ export function matchday(o:Options){
 
   async function build(scans:Scan[]){
     stage='building'
+    // Without the footballer's file the stands still fill.
+    const man=footballer().catch(e=>{console.warn('Matchday players failed',e);return undefined})
     const baked=bakePoses(o.walker.body,o.walker.animations)
     c=clock(baked,backLetters())
     looks=dress(scans,plainLooks)
@@ -91,9 +93,10 @@ export function matchday(o:Options){
     cardMeshes=[cards(homeAtlas,slots.filter(s=>s.look<home),0,c),cards(awayAtlas,slots.filter(s=>s.look>=home),home,c)]
     flags=crowdFlags(budget.flags)
     props.add(flags.group,banners(c.fanTime),smoke(c.fanTime,o.calm,flarePower))
-    pitch=players(scans,baked)
+    const loaded=await man
+    if(loaded)pitch=players(loaded)
     flag=handFlag(o.walker.body,o.walker.arms,o.parent,o.calm,c.fanTime)
-    root.add(fans.group,...cardMeshes,props,pitch.group)
+    root.add(fans.group,...cardMeshes,props,...pitch?[pitch.group]:[])
     stage='ready'
   }
 

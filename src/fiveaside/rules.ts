@@ -26,6 +26,8 @@ export type Man={team:0|1,place:number,u:number,v:number,vu:number,vv:number,
   lock:number,
   /** Moment of the last kick, for the picture. */
   kicked:number,
+  /** It was a pass. */
+  passed:boolean,
   stamina:number,person:boolean,idle:number,
   /** He asks for the ball until this moment. */
   calls:number,
@@ -78,7 +80,7 @@ export class Match{
     this.random=dice(o.seed)
     this.think=o.bots
     this.length=o.seconds??matchSeconds
-    this.men=Array.from({length:side*2},(_,i)=>({team:(i<side?0:1) as 0|1,place:i%side,u:0,v:0,vu:0,vv:0,fu:0,fv:1,state:'free',left:0,lock:0,kicked:-9,
+    this.men=Array.from({length:side*2},(_,i)=>({team:(i<side?0:1) as 0|1,place:i%side,u:0,v:0,vu:0,vv:0,fu:0,fv:1,state:'free',left:0,lock:0,kicked:-9,passed:false,
       stamina:1,person:false,idle:0,calls:0,lastTackle:-9,held:0,next:0,drift:this.random()*6,tally:{goals:0,assists:0,tackles:0,saves:0,passes:0}}))
     this.begins=this.random()<.5?0:1
     this.lineUp(this.begins,3)
@@ -259,11 +261,11 @@ export class Match{
       this.win(i,from);m.state='free'
     }else{m.state='down';m.left=.45}
   }
-  private kick(i:number,vu:number,vv:number,vh:number){
+  private kick(i:number,vu:number,vv:number,vh:number,passed=true){
     const m=this.men[i],b=this.ball
     this.owner=undefined;this.hands=false
     b.vu=vu;b.vv=vv;b.vh=vh;b.h=Math.max(b.h,radius)
-    m.lock=this.time+.4;m.kicked=this.time;this.last=m.team
+    m.lock=this.time+.4;m.kicked=this.time;m.passed=passed;this.last=m.team
   }
   /** To the team mate nearest to the aimed direction, ahead of his run. */
   pass(i:number,au:number,av:number){
@@ -311,7 +313,7 @@ export class Match{
     // Strength and distance cost accuracy, pressure too.
     const close=this.nearest(m.team,m.u,m.v),miss=(this.random()+this.random()-1)*(.035+.07*power**2+(close<1.3?.05:0)),c=Math.cos(miss),s=Math.sin(miss)
     const rise=(.3+power*3.4+(power>.92?2.2:0))*(.75+.5*this.random())
-    this.kick(i,(x*c-y*s)*pace,(x*s+y*c)*pace,rise)
+    this.kick(i,(x*c-y*s)*pace,(x*s+y*c)*pace,rise,false)
     this.shooter=i;this.meant=undefined
     this.say('shot',power,i,m.team)
   }
