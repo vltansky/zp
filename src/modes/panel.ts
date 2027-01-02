@@ -15,6 +15,7 @@ const style=`
 #modeKeys .power[hidden]{display:none}
 #modeKeys button{position:absolute;right:calc(var(--pad) + var(--safeR,0px));bottom:var(--edge,var(--pad));width:92px;height:92px;border-radius:50%;background:var(--glass,var(--panel));border:2px solid oklch(.87 .13 83/.9);font-weight:680;font-size:.95rem;touch-action:none;-webkit-user-select:none;user-select:none}
 #modeKeys .second{right:calc(var(--pad) + var(--safeR,0px) + 92px);bottom:calc(var(--edge,var(--pad)) + 62px);width:76px;height:76px;border:1px solid #fff8}
+#modeKeys .third{bottom:calc(var(--edge,var(--pad)) + 104px);right:calc(var(--pad) + var(--safeR,0px) + 8px);width:64px;height:64px;border:1px solid #fff8}
 /* Clear of the round buttons under the menu. */
 .touchUi #modeKeys #gameTip{max-width:calc(100vw - 150px)}
 /* One message at a time on a narrow screen. */
@@ -32,7 +33,7 @@ export function modePanel<K extends string>(touch:boolean,ids:readonly [K,...K[]
   // The first is the large one.
   const buttons=touch?ids.map((id,i)=>{
     const b=document.createElement('button')
-    b.type='button';if(i)b.className='second'
+    b.type='button';b.className=['','second','third'][i]
     b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);held[id]=true;b.classList.add('down')}
     b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>{held[id]=false;b.classList.remove('down')}
     panel.append(b)

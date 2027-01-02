@@ -3,6 +3,7 @@ import source from '../../assets/footballer.glb'
 import {arenaCentre,arenaGrass,arenaLevel,arenaPoint,arenaTilt} from '../arenaPlan.ts'
 import {device} from '../deviceProfile.ts'
 import {loadModel} from '../models.ts'
+import {crouchCycle,heldRows,holdPivot} from './hold.ts'
 import {shirtNumbers,type MatchState} from './match.ts'
 import {ballMap,blobMap,numberMap} from './paint.ts'
 
@@ -14,7 +15,7 @@ import {ballMap,blobMap,numberMap} from './paint.ts'
 
 const unit=1/8000,ballRadius=.11
 // Kits of 4 July 2010: pattern (1 stripes, 2 chest band, 3 collar, plus 10 for
-// the long sleeves and the gloves of a keeper), shirt, trim, shorts, socks and
+// the long sleeves and the gloves of a keeper, plus 20 for long trousers too), shirt, trim, shorts, socks and
 // the ink of the number.
 const kits:[number,number,number,number,number,number][]=[
   [1,0xf26522,0x15120f,0x15120f,0xf26522,0xffffff],
@@ -22,10 +23,13 @@ const kits:[number,number,number,number,number,number][]=[
   [2,0xf3f5f8,0x1b57b5,0xf3f5f8,0xf3f5f8,0x1b57b5],
   [10,0xe8c22a,0x8c6c12,0x1d2124,0xe8c22a,0x15120f],
   [3,0x181a1d,0xd9dcdf,0x181a1d,0x181a1d,0xffffff],
+  // Not football: the two sides of src/paintball.
+  [22,0xc8174f,0xf6e9e2,0x2b2f38,0x2b2f38,0xffffff],
+  [22,0x0aa3ad,0xf6e9e2,0x2b2f38,0x2b2f38,0xffffff],
 ]
 const clipNames=['idle','walk','jog','run','kick','pass','slide','diveRight','diveLeft','trip','celebrate','clap'] as const
-type Clip=typeof clipNames[number]
-type Poses={texture:T.DataTexture;frames:number;cycles:number[];contact:{kick:number;pass:number};row(clip:Clip):number}
+type Clip=typeof clipNames[number]|'crouch'|'hold'
+type Poses={texture:T.DataTexture;data:Float32Array;bones:number;frames:number;cycles:number[];contact:{kick:number;pass:number};row(clip:Clip):number}
 type Footballer={levels:T.BufferGeometry[];map:T.Texture;poses:Poses}
 
 export async function footballer():Promise<Footballer>{
@@ -40,11 +44,13 @@ export async function footballer():Promise<Footballer>{
   if(!extras||!map||levels.length!==3)throw Error('Matchday: unexpected footballer')
   const {clips,frames,bones,cycles,contact}=extras,raw=new Int16Array(Uint8Array.from(atob(extras.poses),c=>c.charCodeAt(0)).buffer)
   // Three texels a bone, one row a frame.
-  const data=Float32Array.from(raw,x=>x/8192)
-  const texture=new T.DataTexture(data,bones*3,clips.length*frames,T.RGBAFormat,T.FloatType)
+  const data=new Float32Array(raw.length+(frames+2)*bones*12),all=[...clips,'crouch','hold']
+  for(let i=0;i<raw.length;i++)data[i]=raw[i]/8192
+  data.set(heldRows(bones,frames),raw.length)
+  const texture=new T.DataTexture(data,bones*3,data.length/bones/12,T.RGBAFormat,T.FloatType)
   texture.needsUpdate=true
   map.anisotropy=Math.min(4,device.anisotropy)
-  return {levels,map,poses:{texture,frames,cycles,contact,row:clip=>clips.indexOf(clip)*frames}}
+  return {levels,map,poses:{texture,data,bones,frames,cycles,contact,row:clip=>all.indexOf(clip)*frames}}
 }
 
 function kitMaterial({map,poses}:Footballer,numbers:T.Texture){
@@ -78,10 +84,23 @@ function kitMaterial({map,poses}:Footballer,numbers:T.Texture){
       mat3x4 playerBone(int x,float t){return mat3x4(playerRow(x,t),playerRow(x+1,t),playerRow(x+2,t));}
       // Two gaits at one moment of the stride, over the fading end of the last move.
       mat4 getBoneMatrix(float index){
-        int x=int(index)*3;
+        int i=int(index);
+        // Arms that hold something keep it steady: they follow the chest, not the stride.
+        bool holds=playerPose.w>.5&&(i>5&&i<9||i>12&&i<16);
+        int x=(holds?2:i)*3;
         mat3x4 a=playerBone(x,playerPose.x);
         if(playerPose.z>.001)a=a*(1.-playerPose.z)+playerBone(x,playerPose.y)*playerPose.z;
         if(playerOld.y>.001)a=a*(1.-playerOld.y)+playerBone(x,playerOld.x)*playerOld.y;
+        if(holds){
+          vec4 s=vec4(${holdPivot.map(n=>n.toFixed(3)).join()},1.);
+          vec3 to=s*a;
+          float up=playerPose.w-2.,c=cos(up),n=sin(up);
+          a=playerBone(i*3,${poses.row('hold').toFixed(1)});
+          a[0].w+=to.x-s.x;a[1].w-=s.y;a[2].w-=s.z;
+          vec4 y=a[1]*c+a[2]*n,z=a[2]*c-a[1]*n;
+          y.w+=to.y;z.w+=to.z;
+          a[1]=y;a[2]=z;
+        }
         return transpose(mat4(a[0],a[1],a[2],vec4(0.,0.,0.,1.)));
       }
     `+s.vertexShader
@@ -115,12 +134,14 @@ function kitMaterial({map,poses}:Footballer,numbers:T.Texture){
         vec4 shirt=playerKits[k];
         vec3 trim=playerKits[k+1].rgb,shorts=playerKits[k+2].rgb,socks=playerKits[k+3].rgb,ink=playerKits[k+4].rgb,b=vBody;
         bool keeper=shirt.w>9.;
-        float style=keeper?shirt.w-10.:shirt.w,side=abs(b.x);
+        bool trousers=shirt.w>19.;
+        float style=trousers?shirt.w-20.:keeper?shirt.w-10.:shirt.w,side=abs(b.x);
         vec3 hair=vKit.z<.5?vec3(.018,.013,.011):vKit.z<1.5?vec3(.06,.034,.02):vKit.z<2.5?vec3(.3,.18,.08):vec3(.12,.06,.03);
         if(part==0){
           // Down the arm from the shoulder; the wrist is at .43.
           float arm=dot(vec3(side-.207,b.y-1.417,b.z-.022),vec3(.58,-.67,.47))*step(.19,side)*step(.7,b.y);
-          if(keeper&&arm>.05)diffuseColor.rgb=arm>.42?vec3(.72)*(.6+value):arm>.39?trim:shirt.rgb*(.7+value*.9);
+          if(trousers&&b.y<.96&&side<.36)diffuseColor.rgb=shorts*(.7+value*.9);
+          else if(keeper&&arm>.05)diffuseColor.rgb=arm>.42?vec3(.72)*(.6+value):arm>.39?trim:shirt.rgb*(.7+value*.9);
           else diffuseColor.rgb*=tone==0?vec3(1.):tone==1?vec3(.93,.85,.79):tone==2?vec3(.62,.48,.38):vec3(.27,.18,.13);
         }else if(part==1){
           float t=style>2.5?0.:style>1.5?step(1.2,b.y)*step(b.y,1.34)*step(side,.235)*step(.02,b.z):style>.5?step(.5,fract(b.x*5.5+.25)):0.;
@@ -136,8 +157,8 @@ function kitMaterial({map,poses}:Footballer,numbers:T.Texture){
             }
           }
           diffuseColor.rgb=cloth*clamp(value/.36,.3,1.25);
-        }else if(part==2)diffuseColor.rgb=mix(shorts,trim,step(b.y,.628))*clamp(value/.25,.3,1.3);
-        else if(part==3)diffuseColor.rgb=mix(socks,trim,step(.435,b.y))*(.85+.25*value);
+        }else if(part==2)diffuseColor.rgb=mix(shorts,trim,trousers?0.:step(b.y,.628))*clamp(value/.25,.3,1.3);
+        else if(part==3)diffuseColor.rgb=mix(socks,trim,trousers?0.:step(.435,b.y))*(.85+.25*value);
         else if(part==4)diffuseColor.rgb=mix(vec3(.016),vec3(.06),value)*1.6;
         else if(part==6)diffuseColor.rgb=hair*.8;
         else if(part>6)diffuseColor.rgb=hair*clamp(value/(part==7?.055:.018),.35,2.4);
@@ -198,6 +219,20 @@ export function players(man:Footballer){
   const at=new T.Vector3(),scale=new T.Vector3(),flat=new T.Matrix4()
   const cos=Math.cos(arenaTilt),sin=Math.sin(arenaTilt)
   // Arena directions to the world: u and v turn by the arena's tilt.
+  const bone=(i:number,t:number,w:number,out:Float32Array)=>{
+    const y=Math.floor(t),f=t-y
+    for(let k=0;k<12;k++){const at=(y*poses.bones+i)*12+k;out[k]+=(poses.data[at]*(1-f)+(f?poses.data[at+poses.bones*12]*f:0))*w}
+  }
+  const rows=new Float32Array(12),hands=new T.Matrix4(),head=new T.Matrix4(),local=new T.Matrix4(),pivot=new T.Vector3(...holdPivot),tilt=new T.Matrix4()
+  /** The bone of a figure as the shader has it, on the figure at `base`. */
+  function body(i:number,o:Motion,second:number,gait:number){
+    rows.fill(0)
+    const old=o.fade*o.fade*(3-2*o.fade)
+    bone(i,o.pose,(1-gait)*(1-old),rows)
+    if(gait)bone(i,second,gait*(1-old),rows)
+    if(old)bone(i,o.old,old,rows)
+    return local.set(...rows as unknown as [number,number,number,number,number,number,number,number,number,number,number,number],0,0,0,1)
+  }
   const world=(du:number,dv:number)=>[du*cos+dv*sin,-du*sin+dv*cos] as const
   let fresh=true,triangles=0
   const lastBall=new T.Vector3(),spin=new T.Vector3()
@@ -230,7 +265,7 @@ export function players(man:Footballer){
       o.yaw=fresh?want:o.yaw+turn*Math.min(1,step*(f.face?12:7))
       // A keeper throws himself to one of his own sides.
       const [lx,lz]=world(Math.sign(f.roll),0),left=Math.cos(o.yaw)*lx-Math.sin(o.yaw)*lz>0
-      const move:Clip|undefined=f.pose==='dive'?o.move==='diveLeft'||o.move==='diveRight'?o.move:f.roll?left?'diveLeft':'diveRight':undefined:f.pose
+      const move:Clip|undefined=f.crouch?'crouch':f.pose==='dive'?o.move==='diveLeft'||o.move==='diveRight'?o.move:f.roll?left?'diveLeft':'diveRight':undefined:f.pose
       if(move!==o.move){
         o.old=o.pose;o.fade=fresh?0:1
         // Into a kick at once; up from the grass slowly.
@@ -239,7 +274,11 @@ export function players(man:Footballer){
       }else o.since+=dt
       o.fade=Math.max(0,o.fade-step*o.rate)
       let gait=0,second=0
-      if(!move||move==='celebrate'||move==='clap'){
+      if(move==='crouch'){
+        const back=f.face&&gx*Math.sin(o.yaw)+gz*Math.cos(o.yaw)<0?-1:1
+        if(dt>0)o.cycle=(o.cycle+step*o.speed/crouchCycle*back+1)%1
+        o.pose=poses.row(move)+o.cycle*last
+      }else if(!move||move==='celebrate'||move==='clap'){
         // The stride follows the ground covered, backwards too, and the gait the pace.
         const g=o.speed<paces[1]?Math.max(0,(o.speed-paces[0])/(paces[1]-paces[0])):1+Math.min(1,(o.speed-paces[1])/(paces[2]-paces[1]))
         const from=Math.min(1,Math.floor(g)),part=g-from,length=poses.cycles[from]*(1-part)+poses.cycles[from+1]*part
@@ -267,7 +306,12 @@ export function players(man:Footballer){
       const tall=i===22?.98:.97+(i*7%5)*.014,wide=tall*(.97+(i*3%4)*.022)
       matrix.compose(at.set(x,arenaGrass,z),q,scale.set(wide,tall,wide))
       b.mesh.setMatrixAt(k,matrix)
-      b.pose.setXYZW(k,o.pose,second,gait,0)
+      b.pose.setXYZW(k,o.pose,second,gait,f.hold===undefined?0:f.hold+2)
+      if(s.gear){
+        const to=pivot.clone().applyMatrix4(body(2,o,second,gait))
+        hands.copy(matrix).multiply(tilt.makeRotationX(-(f.hold??0)).setPosition(to)).multiply(tilt.makeTranslation(-pivot.x,-pivot.y,-pivot.z))
+        s.gear(i,hands,head.copy(matrix).multiply(body(4,o,second,gait)))
+      }
       b.old.setXYZW(k,o.old,o.fade*o.fade*(3-2*o.fade),[0,1,2,1,0,3,1,0,2][i%9],(i*5%7)/3-1)
       // Shakhtar had its Brazilians; fair hair goes with fair skin.
       const tone=(f.kit<2?[0,1,0,2,0,3,1]:[0,1,0,0,1,0,2])[i%7]

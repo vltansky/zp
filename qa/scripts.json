@@ -675,6 +675,13 @@
     "src/modes/"
    ]
   },
+  "paintballOnline": {
+   "manual": "Needs a local relay and about five minutes without a graphics card.",
+   "owners": [
+    "src/paintball/",
+    "src/modes/"
+   ]
+  },
   "snowfightOnline": {
    "manual": "Needs a local relay and about five minutes without a graphics card.",
    "owners": [

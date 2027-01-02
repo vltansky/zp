@@ -53,9 +53,10 @@ function guideTo(pos:Point,path:Point[]){
 const earshot=(drive:boolean)=>drive?8.5:3.6
 export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCamera,jump:(place:Place)=>void,traffic:Traffic,cast:Person[],compile:(group:Object3D)=>Promise<unknown>,alone:(on:boolean)=>void){
   let desk:ReturnType<typeof createDesk>|undefined,loading=false,saved:{hour:number;weather:string}|undefined,quiet=false
-  const input:Input={x:0,y:0,lift:0,act:false}
+  const look:[number,number]=[0,0],input:Input={x:0,y:0,lift:0,act:false,look}
   let down=false
-  const operator:Operator=({f,s,lift,act,keys})=>{
+  const operator:Operator=({f,s,lift,act,keys,look:[a,b]})=>{
+    look[0]+=a;look[1]+=b
     const has=(k:string)=>Number(keys.has(k))
     input.x=Math.max(-1,Math.min(1,s+has('ArrowRight')-has('ArrowLeft')));input.y=f
     input.lift=Math.max(-1,Math.min(1,lift+has('ArrowUp')-has('ArrowDown')))
@@ -112,7 +113,7 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
       ;(document.getElementById('model') as HTMLSelectElement).selectedIndex=ui.player.model
       field('traffic').checked=ui.traffic
       ui.operator=on?operator:undefined
-      input.x=input.y=input.lift=0;input.act=down=false
+      input.x=input.y=input.lift=0;input.act=down=false;look[0]=look[1]=0
       ui.atlas.goal=undefined
       if(!on&&camera.fov!==62){camera.fov=62;camera.updateProjectionMatrix()}
     }
@@ -244,7 +245,7 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
       }
       if(!desk?.running||ui.paused)return
       desk.frame(dt,input,elapsed)
-      input.act=false
+      input.act=false;look[0]=look[1]=0
     },
     // A game may move the camera the follow rig has just placed. Returns
     // whether the player's own body is out of the picture.
