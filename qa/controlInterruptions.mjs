@@ -95,6 +95,10 @@ await withBrowser(async browser=>{
   })
   assert.equal(await earned.locator('#garageService').isVisible(),false)
   await earned.evaluate(()=>{controls.player.speed=0;controls.garage()})
+  assert.ok(await earned.evaluate(()=>{
+    controls.toast('Ви на місці')
+    return document.querySelector('#toast').getBoundingClientRect().bottom<=document.querySelector('#garageService').getBoundingClientRect().top
+  }),'arrival hint clears the garage button')
   await earned.locator('#garageService').click({timeout:4000})
   await earned.waitForFunction(()=>document.querySelector('.tuningMenu .film:nth-of-type(2)')?.getAttribute('aria-pressed')==='true',null,{timeout:4000})
   assert.equal(await apply.innerText(),'Встановити')
