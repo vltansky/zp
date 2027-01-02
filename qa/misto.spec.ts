@@ -69,3 +69,38 @@ test('only the trusted proxy marks one-time transfers and preserves the HttpOnly
   })
   assert.match(r.headers.get('set-cookie')!,/HttpOnly/)
 })
+
+test('files named by their content reach Wix once, refusals are never kept',async()=>{
+  const store=new Map<string,Response>(),work:Promise<unknown>[]=[]
+  const options={
+    cache:{match:async(r:Request)=>store.get(r.url)?.clone(),put:async(url:string,r:Response)=>{store.set(url,r)}},
+    later:(task:Promise<unknown>)=>{work.push(task)}
+  }
+  const file=home+'/zp/assets/main-DuFhWIXN.js'
+  const ask=(url:string,reply:()=>Response,headers={})=>serve(new Request(url,{headers}),async()=>reply(),options)
+  const refused=await ask(file,()=>new Response('busy',{status:429}))
+  assert.equal(refused.status,429)
+  assert.equal(refused.headers.get('cache-control'),null)
+  await ask(file,()=>new Response('check',{headers:{'content-type':'text/html'}}))
+  assert.equal(store.size,0)
+
+  // A browser that already has the file is told to stop asking.
+  const same=await ask(file,()=>new Response(null,{status:304}),{'if-none-match':'"a"'})
+  assert.match(same.headers.get('cache-control')!,/immutable/)
+  assert.equal(store.size,0)
+
+  const first=await ask(file,()=>new Response('code',{headers:{'content-type':'text/javascript','cache-control':'public,max-age=0','set-cookie':'a=1'}}))
+  assert.equal(await first.text(),'code')
+  await Promise.all(work)
+  const second=await ask(file+'?x=1',()=>assert.fail('Asked Wix twice'))
+  assert.equal(await second.text(),'code')
+  assert.match(second.headers.get('cache-control')!,/immutable/)
+  assert.equal(second.headers.has('set-cookie'),false)
+
+  // Files that keep their name between releases still come from Wix.
+  for(const path of ['/','/zp/asset-cache.js','/zp/release-assets.json']){
+    const reply=await ask(home+path,()=>new Response('new',{headers:{'cache-control':'public,max-age=0'}}))
+    assert.equal(reply.headers.get('cache-control'),'public,max-age=0')
+  }
+  assert.equal(store.size,1)
+})
