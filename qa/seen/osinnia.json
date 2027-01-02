@@ -1,0 +1,15 @@
+{
+  "batch":"osinnia","date":"2027-01-02","pick":"player",
+  "source":"Google Street View, Zaporizhzhia, July 2015. Panorama ids below, heading in degrees.",
+  "captured":"2015-07","rights":"Reference only, no images stored.",
+  "note":"OSM ways 131995793, 131995788, 131995794. Street-facing finishes. Fence lengths and tree positions are approximate. Other views along the three streets: 8i0HI8N9SQdHB8dZAWP4ZA 47, QzpgcX421qq_N2EfsBNCWw 80, Gt_e4CTbQIRk1PboWBmKew 258, Xvi25BcuEONun9HETzoExA 260, sB1XKCqcfaqMbKXkR6BjuA 81, 2Lc_TFn9JZaPbQ_8-OHmuQ 260, B_ihWJJ5--X6m8Wzxm7lPQ 80, XKBG9tDs1LFbem3QKlYYzg 260, KvoPV1IAf0WYcSuhyN2eeA 260, wSTgNiUFxeFTSSDlgNFXFA 260, VlRAiPU5H2CAefjt51u0yw 80, axIrFLqMvL_uW50Nh1Bazw 180, Y3uqXlbXRAUWlBC6-ZAXug 260.",
+  "items":[
+    {"way":355120994,"fact":"wall","value":"brick","note":"Zymova, OSM 170517336. Rqzw_pjhXXlY5wgH0Y7QHQ 141 and Ed0nyZkIaiAYH5knjeBGaA 220, pale brick behind stepped panels. Reverse view -XkTEzW8pRufViKFKjj_UQ 313, upper gardens BHYqCfS78r7Nx0UjGheF9g 140."},
+    {"way":355121014,"fact":"wall","value":"brick","note":"QFK8uHezNUdzuTJNSxjcYg 169, west of the gate."},
+    {"way":355120979,"fact":"wall","value":"brick","note":"QFK8uHezNUdzuTJNSxjcYg 169 and 90, behind the grey fence."},
+    {"way":355121081,"fact":"wall","value":"brick","note":"8dyzfBPNZl8qcPntjfwcJA 326, west side of the yard."},
+    {"way":355121057,"fact":"wall","value":"brick","note":"8dyzfBPNZl8qcPntjfwcJA 326 and QFK8uHezNUdzuTJNSxjcYg 90, gable with white window surrounds."},
+    {"way":355121100,"fact":"wall","value":"render","note":"AP1rW9v2t7aCFPfVo7L09A 156 and P7ye02eqBkiVvPI8T1ngcQ 236, grey behind blue pickets."},
+    {"way":355120967,"fact":"wall","value":"render","note":"HAvOq1H9saiJgJvNqKiyjQ 350 and i5fbrYIR57aCpQ-hULq68A 291, grey behind low pale wall."}
+  ]
+}

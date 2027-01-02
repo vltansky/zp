@@ -109,7 +109,8 @@ export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
   // The avenue median keeps its structural collisions.
   const loose=givesWay(r)&&!avenueRails.has(r.id)
   const greenMesh=style.mesh&&r.material==='green'
-  const iron=style.wood?0x76583b:greenMesh?0x45674f:0x56615d
+  const pickets=r.material==='blue'?0x668eb2:r.material==='teal'?0x4e8178:undefined
+  const iron=style.wood?pickets??0x76583b:greenMesh?0x45674f:0x56615d
   for(let i=0;i<n;i++){
     const ax=x+i*dx/n,az=z+i*dz/n,bx=x+(i+1)*dx/n,bz=z+(i+1)*dz/n
     const plinth=r.plinth??0
@@ -120,12 +121,15 @@ export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
       batch.beginProp?.(style.hedge?'hedge':'fence',cx,base,cz,{record:r,i,n})
     }
     if(r.fenceType==='corrugated'){
-      const bare=r.material==='grey'
-      batch.block(cx,base+h*.49,cz,span+.015,h+.04,.053,bare?(i%3?0x8a8f8f:0x7b8182):i%3?0x365850:0x425b51,angle)
+      const bare=r.material==='grey',wine=r.material==='wine'
+      const sheet=wine?(i%3?0x863e37:0x793933):bare?(i%3?0x8a8f8f:0x7b8182):i%3?0x365850:0x425b51
+      // Seat the bottom of the painted panels at the downhill end of each bay.
+      const drop=wine?Math.abs(end-y)/2:0
+      batch.block(cx,base+h*.49-drop/2,cz,span+.015,h+.04+drop,.053,sheet,angle)
       batch.block(ax,y+h*.5,az,.091,h+.09,.11,0x54493e,angle)
       if(!lod)for(let k=0;k<17;k++){
         const t=(k+.5)/17
-        batch.block(ax+(bx-ax)*t,base+h*.5,az+(bz-az)*t,.039,h,.087,bare?0x747a7b:0x304e49,angle)
+        batch.block(ax+(bx-ax)*t,base+h*.5-drop/2,az+(bz-az)*t,.039,h+drop,.087,wine?0x67332d:bare?0x747a7b:0x304e49,angle)
       }
       continue
     }
@@ -307,7 +311,7 @@ export function barrier(batch:Batch,r:MapDetail,height:Elevation,lod:number){
     for(let k=1;k<count;k++){
       const f=k/count,top=h-(style.wood?.04:.1)
       batch.block(ax+dx*f/n,y+top/2+(end-y)*f,az+dz*f/n,style.wood?.107:.021,top,
-        style.wood?.04:.021,style.wood&&k%3===0?0x896749:iron,angle)
+        style.wood?.04:.021,style.wood&&!pickets&&k%3===0?0x896749:iron,angle)
     }
   }
   if(loose)batch.endProp?.()
