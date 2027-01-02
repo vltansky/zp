@@ -15,6 +15,14 @@ ${fenced(about)}
 ${request?`\nNote: https://github.com/${repo}/issues?q=${request}\nzp-request: ${request}`:''}${nick?`\nPlayer: \`${nick}\``:''}
 `.trimEnd()+'\n'
 
+/** The changelog entry names its author. The site, the map and Telegram all show this line. */
+export function credited(content,nick){
+  // Telegram would turn `site.com` into a link.
+  if(!nick||/\.\S|[/\\*_[\]]/.test(nick)||content.includes('Автор:'))return content
+  const line=content.trimEnd()
+  return `${line}${/[.!?…]$/.test(line)?'':'.'} Автор: ${nick.replace(/\.$/,'')}.\n`
+}
+
 /** The number of the pull request, or `refused` with the reason. Anything temporary throws, and the next run tries again. */
 export async function open(entry,github){
   const {change,error}=checkChange(entry)
@@ -27,7 +35,7 @@ export async function open(entry,github){
   if(place.status!=='ahead'&&place.status!=='identical')return {refused:'The change was not made from main.'}
   const tree=[]
   for(const {path,content} of change.files){
-    const blob=await github('POST','/git/blobs',{content,encoding:isPhoto(path)?'base64':'utf-8'})
+    const blob=await github('POST','/git/blobs',{content:/^changes\/.*\.md$/.test(path)?credited(content,entry.nick):content,encoding:isPhoto(path)?'base64':'utf-8'})
     tree.push({path,mode:'100644',type:'blob',sha:blob.sha})
   }
   const base=await github('GET','/git/commits/'+change.base)

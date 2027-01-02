@@ -5,7 +5,7 @@ import {DatabaseSync} from 'node:sqlite'
 import worker,{Changes,quota} from '../relay/playerChanges.js'
 import {checkChange,checkReport,limits} from '../relay/playerChangeRules.js'
 import {receiptOf} from '../src/myChanges.ts'
-import {describe as body,landed,open} from '../relay/openPlayerChanges.mjs'
+import {credited,describe as body,landed,open} from '../relay/openPlayerChanges.mjs'
 
 const base='a'.repeat(40),id='2af74f10-241b-4e78-ba5b-96e99eb6d6c2',entry='changes/2027-01-01-'+id
 const files=[{path:'src/places/bench.ts',content:'export const place={}\n'},{path:entry+'.md',content:'- Нова лавка.\n'}]
@@ -166,6 +166,13 @@ test('a change counts as live once merged or accepted by label, and after the si
   assert.equal(landed({state:'open',merged_at:null,closed_at:null,labels:label},now),false)
 })
 
+test('the changelog names the player once and never makes a link of the nickname',()=>{
+  assert.equal(credited('- Нова лавка\n','Козак'),'- Нова лавка. Автор: Козак.\n')
+  for(const nick of ['','site.com','t.me/x'])assert.equal(credited('- Нова лавка.\n',nick),'- Нова лавка.\n',nick)
+  const once=credited('- Нова лавка.\n','Козак')
+  assert.equal(credited(once,'Козак'),once)
+})
+
 test('the job opens one draft from main and repeats the check',async()=>{
   const calls:[string,string,any][]=[]
   let status='ahead',made:unknown[]=[]
@@ -181,6 +188,7 @@ test('the job opens one draft from main and repeats the check',async()=>{
   const sent=calls.find(c=>c[0]==='POST'&&c[1]==='/pulls')![2]
   assert.equal(sent.draft,true)
   assert.equal(sent.head,'player/0123456789ab')
+  assert.deepEqual(calls.filter(c=>c[1]==='/git/blobs').map(c=>c[2].content),[files[0].content,'- Нова лавка. Автор: Козак.\n'])
   assert.match(sent.body,new RegExp('zp-request: '+id+'\nPlayer: `Козак`'))
   assert.deepEqual(calls.find(c=>c[1]==='/git/commits'&&c[0]==='POST')![2].parents,[base])
   const writes=()=>calls.filter(c=>c[0]!=='GET').length

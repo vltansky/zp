@@ -54,6 +54,7 @@ git merge origin/main
 - Put our fixes in separate commits. Do not rewrite, squash or re-author the contributor's commits.
 - Follow [AGENTS.md](../../AGENTS.md) for code, sources, texts and measurements.
 - Each commit that changes the game needs a `pnpm change "…"` entry or a `Changelog-exempt:` line. If the author's commit has neither, do not amend it: add the entry in ours. The check, `node qa/changelogPolicy.mjs origin/main HEAD`, will still name their commit. That does not block our merge, but confirm after the push that the site workflow did not add a duplicate entry.
+- The entry ends with the author: `Автор: <nick>.` Rules for which nicknames to leave out: [docs/changelog.md](../../docs/changelog.md#что-писать).
 - Choose checks with [zp-verify](../zp-verify/SKILL.md). Compare a failure with `main` before blaming the pull request. For a visible change, look at it in the game yourself.
 
 Before the merge, read the combined diff once more as if someone else wrote it.
