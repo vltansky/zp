@@ -21,8 +21,12 @@ export const sichBarrows=[
   {node:13284675219,x:-2738.54,z:-867.27,r:4.4,rise:2},
   {x:-2758,z:-733,r:9.5,rise:2.2}
 ]
+// The mound between the school and the blocks of Lakhtynska Street in Baburka.
+// OSM way 1557600506 gives the outline and node 14166444504 the middle. The rise
+// is an estimate; the 30 m height model smooths the mound away.
+const lakhtynskaBarrows=[{way:1557600506,x:-5054.74,z:4024.45,r:19.5,rise:2.6}]
 // Every height query passes here, so each group is rejected by its box first.
-const groups=[barrows,sichBarrows].map(mounds=>({
+const groups=[barrows,sichBarrows,lakhtynskaBarrows].map(mounds=>({
   mounds,
   west:Math.min(...mounds.map(b=>b.x-b.r)),east:Math.max(...mounds.map(b=>b.x+b.r)),
   north:Math.min(...mounds.map(b=>b.z-b.r)),south:Math.max(...mounds.map(b=>b.z+b.r))

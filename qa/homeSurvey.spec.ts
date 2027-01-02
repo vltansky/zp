@@ -27,7 +27,7 @@ const world=packedWorld.world,before=new World(bare)
 test('surveyed roofs keep only the keys the district split can stream',()=>{
   assert.equal(new Set(homes.map(b=>b.id)).size,homes.length)
   const rows:number[][]=JSON.parse(readFileSync('data/homeSurvey.json','utf8'))
-  assert.equal(rows.length,25357)
+  assert.equal(rows.length,52654)
   assert.equal(homes.length,rows.length)
   assert.ok(!rows.some(([id])=>id===25503),'Dubovyi Hai amusement plaza was open, not a shed')
   assert.ok(rows.every(r=>r[1]<=2&&r.length>=10&&r.length%2===0))

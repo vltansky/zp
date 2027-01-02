@@ -26,7 +26,7 @@ export function splitBuildings(city,world,add){
   // districts load, including buildings owned across a page boundary.
   const reserved=new Set()
   for(const cell of world.cells.values()){
-    if(cell.items.some(o=>o.type==='shop'||o.type==='bus_stop')||cell.crossings.length){
+    if(cell.items.some(o=>o.type==='shop'||o.type==='frontage'||o.type==='bus_stop')||cell.crossings.length){
       for(const b of cell.walls)reserved.add(b)
     }
   }

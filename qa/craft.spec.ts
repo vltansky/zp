@@ -223,7 +223,8 @@ test('the aerial city keeps every building, inside a fixed budget',()=>{
   const {buildings,triangles,far,bytes,chunks}=city.stats
   assert.ok(buildings>=w.city.buildings.length)
   // `far` is the share drawn at any distance; surveyed homes join it nearby.
-  assert.ok(far<650000&&triangles<980000&&bytes<38e6&&chunks<190,JSON.stringify(city.stats))
+  // The homes past the old map edge added 28 000 roofs, all in the near share.
+  assert.ok(far<650000&&triangles<1340000&&bytes<45e6&&chunks<220,JSON.stringify(city.stats))
   for(const m of city.group.children)if(m instanceof Mesh)
     assert.ok(m.geometry.index!.array.length%3===0)
   city.dispose()

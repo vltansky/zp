@@ -48,3 +48,34 @@ export function lotPages(rows){
     return [i,j,out.toString('base64')]
   })
 }
+
+// OSM outlines of several private districts carry only building=yes, and the
+// general fallback for that tag is two storeys. A small plain outline in a
+// dense row of small neighbours, away from flats and plants, is a home or its
+// shed. See docs/places/home-survey.md for the check against mapped storeys.
+const area=p=>Math.abs(p.reduce((sum,[x,z],i)=>{const [a,b]=p[(i+1)%p.length];return sum+x*b-a*z},0))/2
+export const plainOutline=b=>b.type==='yes'&&!b.name&&!b.shop&&!b.amenity&&!b.office&&!b.roof&&b.p.length>=4&&b.p.length<10
+export function privateOutlines(buildings){
+  const step=80,small=new Map(),large=new Map()
+  const middle=p=>[p.reduce((s,q)=>s+q[0],0)/p.length,p.reduce((s,q)=>s+q[1],0)/p.length]
+  const put=(grid,x,z)=>{const k=Math.floor(x/step)*65536+Math.floor(z/step);grid.get(k)?.push([x,z])??grid.set(k,[[x,z]])}
+  const near=(grid,x,z,r)=>{
+    let n=0
+    const i=Math.floor(x/step),j=Math.floor(z/step)
+    for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++)
+      for(const [u,v] of grid.get(a*65536+b)??[])if((u-x)**2+(v-z)**2<r*r)n++
+    return n
+  }
+  const plans=buildings.map(b=>({b,size:area(b.p),at:middle(b.p)}))
+  for(const {b,size,at} of plans){
+    if(size>=260?b.type!=='garages':b.type==='apartments'||b.levels>3)put(large,...at)
+    else if(size>=42&&b.type!=='garage'&&b.type!=='garages')put(small,...at)
+  }
+  return plans.filter(({b,size,at})=>plainOutline(b)&&size<=150&&near(small,...at,80)>12&&!near(large,...at,60))
+}
+export function settlePrivateOutlines(buildings){
+  for(const {b,size} of privateOutlines(buildings))if(b.levels==null&&b.height==null){
+    b.type=size<42?'shed':'house'
+    delete b.guess
+  }
+}

@@ -27,9 +27,9 @@ test('Central Beach footway continues over water, turns at the T and stops at it
 
 test('beach surfaces and the offshore dock network stay separate from dry roads',()=>{
   const shore=w.city.shore!
-  assert.equal(shore.piers.length,87)
-  assert.equal(shore.piers.filter(p=>p.line).length,37)
-  assert.equal(new Set(shore.piers.map(p=>p.id)).size,87)
+  assert.equal(shore.piers.length,161)
+  assert.equal(shore.piers.filter(p=>p.line).length,83)
+  assert.equal(new Set(shore.piers.map(p=>p.id)).size,161)
   for(const p of shore.piers){
     assert.ok(p.p.length>=3)
     for(const [x,z] of p.p){

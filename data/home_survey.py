@@ -1,6 +1,9 @@
 """Fit private homes and sheds to roof outlines that OSM lacks.
 
 Usage: python data/home_survey.py overture.parquet [x0 z0 x1 z1]
+       python data/home_survey.py overture.parquet --beyond x0 z0 x1 z1 closed.json
+The second form keeps every stored row inside the rectangle and surveys only the
+band the map has grown by since. closed.json holds rings of ground to leave alone.
 See docs/places/home-survey.md for the source, its date and the limits.
 homeSurvey.json rows are [number, use, x, z, x, z, ...] and homeFences.json rows
 [style, gate, x, z, x, z], both in decimetres; homeSurvey.mjs expands them.
@@ -18,12 +21,35 @@ import shapely as sh
 
 root = Path(__file__).parent
 source, *window = sys.argv[1:]
+beyond = window[:1] == ["--beyond"] and sh.box(*map(float, window[1:5]))
+closed = json.loads(Path(window[5]).read_text()) if beyond else []
+# Numbers of the second pass start here, clear of the first pass.
+later = 100_000
+
+
+def first_span(f):
+    return beyond.contains(sh.Point((f[2] + f[4]) / 20, (f[3] + f[5]) / 20))
+
+
+if beyond:
+    window = []
+    # A rerun replaces the rows of an earlier second pass.
+    stored_homes = [
+        r for r in json.loads((root / "homeSurvey.json").read_text()) if r[0] < later
+    ]
+    stored_fences = [
+        f for f in json.loads((root / "homeFences.json").read_text()) if first_span(f)
+    ]
+    stored_roofs = [sh.Polygon(np.reshape(r[2:], (-1, 2)) / 10) for r in stored_homes]
 world = json.loads((root / "city.json").read_text())
 garages = json.loads((root / "garageSurvey.json").read_text())
 area = sh.box(*(map(float, window) if window else world["bounds"])).buffer(-2)
 smallest = 42
 
-buildings = sh.STRtree([sh.Polygon(b["p"]) for b in world["buildings"] + garages])
+buildings = sh.STRtree(
+    [sh.Polygon(b["p"]) for b in world["buildings"] + garages]
+    + (stored_roofs if beyond else [])
+)
 roads = sh.STRtree(
     [
         sh.LineString(r["p"]).buffer(r["w"] / 2 + 0.6, quad_segs=3)
@@ -62,6 +88,7 @@ keep = sh.STRtree(
     + [sh.Point(*i["p"]).buffer(9) for i in world["items"] if i["type"] == "bus_stop"]
     + [sh.Point(*d["p"][0]).buffer(9) for d in details if d["kind"] in ("bus_stop", "shelter")]
     + [sh.Polygon(g).buffer(4) for g in markets]
+    + [sh.Polygon(g) for g in closed]
     # The stands of Slavutych Arena are drawn by src/slavutychArena.ts.
     + [sh.Polygon(c["p"]).buffer(12) for c in world["campuses"] if c["id"] == "w95359781"]
     # Open approach to the rides at Dubovyi Hai, not a shed (roof 25503).
@@ -100,7 +127,13 @@ table = [t for t in table if t["sources"][0]["dataset"].startswith("Microsoft")]
 table.sort(key=lambda t: t["id"])
 roofs = sh.transform(sh.from_wkb([t["geometry"] for t in table]), metres)
 order = sorted(
-    (i for i, p in enumerate(roofs) if p.area >= smallest and area.contains(p)),
+    (
+        i
+        for i, p in enumerate(roofs)
+        if p.area >= smallest
+        and area.contains(p)
+        and not (beyond and beyond.contains(p.centroid))
+    ),
     key=lambda i: -roofs[i].area,
 )
 decisions = Counter()
@@ -125,7 +158,10 @@ for k, (i, p) in enumerate(shapes):
 homes.sort(key=lambda h: h[0])
 # A plan up to 450 m2 among a dozen small neighbours and away from plant is
 # a larger home. Any other plan above 260 m2 draws as a depot.
-centres = sh.STRtree([p.centroid for _, p, _ in homes if p.area < 260])
+centres = sh.STRtree(
+    [p.centroid for _, p, _ in homes if p.area < 260]
+    + [p.centroid for p in (stored_roofs if beyond else []) if p.area < 260]
+)
 plant = sh.STRtree(
     [
         sh.Polygon(b["p"])
@@ -148,15 +184,19 @@ for i, p, ring in homes:
     # A lone small roof between apartment blocks is a service hut or a store.
     alone = len(centres.query(p.centroid, "dwithin", distance=80)) < 4
     use = 0 if size < 42 or alone and size < 260 else 1 if size < 260 or size < 450 and private(p) else 2
-    rows.append([i, use, *ring])
+    rows.append([i + later if beyond else i, use, *ring])
 print(decisions, len(rows))
+if beyond:
+    rows = stored_homes + rows
 (root / "homeSurvey.json").write_text(
     "[\n" + ",\n".join(json.dumps(r, separators=(",", ":")) for r in rows) + "\n]\n"
 )
 
 # Street fences of the private districts. Nobody mapped them, so each lot gets
 # an estimated one: behind the pavement, cut at houses, lanes and grounds.
-lots = [p for (_, p, _), r in zip(homes, rows) if r[1] == 1] + [
+lots = [
+    sh.Polygon(np.reshape(r[2:], (-1, 2)) / 10) for r in rows if r[1] == 1
+] + [
     q
     for b in world["buildings"]
     if b["type"] in ("house", "detached", "yes")
@@ -167,7 +207,8 @@ lots = [p for (_, p, _), r in zip(homes, rows) if r[1] == 1] + [
 ]
 yards = sh.STRtree([p.centroid for p in lots])
 walls = sh.STRtree(
-    [sh.Polygon(b["p"]) for b in world["buildings"] + garages] + [h[1] for h in homes]
+    [sh.Polygon(b["p"]) for b in world["buildings"] + garages]
+    + [sh.Polygon(np.reshape(r[2:], (-1, 2)) / 10) for r in rows]
 )
 streets = {"residential", "living_street", "unclassified", "tertiary", "service"}
 lanes = [(r, sh.LineString(r["p"])) for r in world["roads"] if len(r["p"]) > 1]
@@ -180,6 +221,12 @@ mapped = sh.STRtree(
     ]
 )
 setback = 3.4
+# A fence may not stand across the only door of a mapped garage.
+sheds = sh.STRtree(
+    [sh.Polygon(b["p"]).buffer(5) for b in world["buildings"] + garages if b["type"] in ("garage", "garages")]
+    if beyond
+    else []
+)
 fences = []
 gates = 0
 
@@ -214,6 +261,7 @@ for n, (road, line) in enumerate(lanes):
             if k != n
         ]
         cuts += [keep.geometries[k] for k in keep.query(run, "intersects")]
+        cuts += [sheds.geometries[k] for k in sheds.query(run, "intersects")]
         cuts += [mapped.geometries[k].buffer(4) for k in mapped.query(run, "dwithin", distance=4)]
         run = run.difference(sh.union_all(cuts)) if cuts else run
         for part in pieces(run):
@@ -255,6 +303,9 @@ for n, (road, line) in enumerate(lanes):
                     wide = right - left > 8 and c < gate - 1.6 and gate + 1.6 < d
                     gates += wide
                     fences.append([style, int(wide), *flat])
+if beyond:
+    fences = stored_fences + [f for f in fences if not first_span(f)]
+    gates = sum(f[1] for f in fences)
 print(len(fences), "fence spans,", gates, "gates")
 (root / "homeFences.json").write_text(
     "[\n" + ",\n".join(json.dumps(r, separators=(",", ":")) for r in fences) + "\n]\n"

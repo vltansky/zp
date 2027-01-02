@@ -58,8 +58,11 @@ test('the build payload carries the guesses',async()=>{
   const payload:City=JSON.parse(gunzipSync(Buffer.from(cityPayload(false),'base64')).toString())
   const carried=payload.buildings.filter(b=>b.guess!=null)
   // A multipolygon can have separate shells with one OSM relation ID.
-  assert.equal(new Set(carried.map(b=>b.id)).size,guesses.size)
-  assert.equal(carried.length,city.buildings.filter(b=>guesses.has(b.id)).length)
+  // Plain outlines of the private districts get a one-storey type instead.
+  const settled=new Set(payload.buildings.filter(b=>guesses.has(b.id)&&b.guess==null).map(b=>b.id))
+  for(const b of payload.buildings)if(settled.has(b.id))assert.ok(b.type==='house'||b.type==='shed',`${b.id} lost its guess`)
+  assert.equal(new Set(carried.map(b=>b.id)).size+settled.size,guesses.size)
+  assert.equal(carried.length,city.buildings.filter(b=>guesses.has(b.id)&&!settled.has(b.id)).length)
   for(const b of carried)assert.equal(b.guess,guesses.get(b.id))
 })
 
