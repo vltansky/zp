@@ -51,7 +51,7 @@ export function subCells(geo:T.BufferGeometry,stamps:Stamp[]){
 // from flickering when the camera stops right at its range.
 export function visibilityRange(mesh:T.InstancedMesh,stamps:Stamp[],near=false):T.Object3D{
   mesh.computeBoundingSphere()
-  clipFurniture(mesh)
+  clipFurniture(mesh,near)
   const geo=mesh.geometry
   if(!geo.boundingSphere)geo.computeBoundingSphere()
   let scale=0
@@ -91,16 +91,16 @@ function isIdentity(e:number[]){
 
 // Instanced draws always start at zero. Trim only a contiguous hidden tail
 // so the original instance colours and the shared geometry never move.
-function clipFurniture(mesh:T.InstancedMesh){
+function clipFurniture(mesh:T.InstancedMesh,near=false){
   const {material,geometry,count}=mesh
   if(!(material instanceof T.MeshStandardMaterial||material instanceof T.MeshBasicMaterial)||
     material.transparent||
     material.onBeforeCompile!==T.Material.prototype.onBeforeCompile&&!material.userData.wires||
     ('displacementMap' in material&&material.displacementMap))return
   const triangles=(geometry.index?.count??geometry.attributes.position.count)/3
-  // Leave bins <= 3200 tris hook-free so near PageBatches (span=2) can pool
-  // them across adjacent pages instead of paying per-page draws and JS loops.
-  if(count*triangles<3600)return
+  // On near (lod=0) pages, leave bins <= 3200 tris hook-free so near PageBatches
+  // (span=2) can pool them across adjacent pages instead of paying per-page draws.
+  if(count*triangles<(near?3600:768))return
   if(!geometry.boundingSphere)geometry.computeBoundingSphere()
   const gs=geometry.boundingSphere!
   // Precompute local-space bounding spheres [cx, cy, cz, r] once at setup
