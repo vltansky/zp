@@ -641,8 +641,8 @@ export function openLobby(tips:()=>void):Lobby{
     meter.observe(loading,{attributeFilter:['data-ready']})
     tell()
     const watching=new AbortController()
-    watchVip(()=>{
-      // An administrator's pass opens every paint a moment after the lobby is drawn.
+    // The pass and the hours from the account both come a moment after the lobby is drawn.
+    const reopen=()=>{
       const count=paintCount(elapsed=activeSeconds())
       if(count!==unlocked){
         unlocked=count
@@ -652,7 +652,9 @@ export function openLobby(tips:()=>void):Lobby{
         draw()
       }else lock()
       if(!ride)tune.refresh(car)
-    },watching.signal)
+    }
+    watchVip(reopen,watching.signal)
+    window.addEventListener('zp-progress-restored',reopen,{signal:watching.signal})
     function lock(){
       const blocked=shut()
       go.ariaDisabled=String(blocked&&!hostedAccounts)

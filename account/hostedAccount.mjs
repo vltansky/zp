@@ -96,7 +96,9 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
   async function role(member) {
     if (!ownerEmails.size) return {}
     try {
-      const email = cleanEmail(await confirmedEmail(member))
+      const confirmed = await confirmedEmail(member)
+      if (!confirmed) return {}
+      const email = cleanEmail(confirmed)
       if (!email) return {}
       const owner = ownerEmails.has(email)
       const role = owner ? 'admin' : (await listRoles(store, roles)).find(row => row.email === email)?.role
@@ -104,7 +106,8 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
       return {role, badge: await badge(store, role), ...(owner && {owner: true})}
     } catch (error) {
       console.error('Role check failed', error?.name)
-      return {}
+      // Not the same as having no role: the game keeps the pass it has and asks again.
+      return error instanceof RequestError ? {} : {retry: true}
     }
   }
 
@@ -121,8 +124,9 @@ export function createHostedAccount({publicOrigin, currentMember, confirmedEmail
         badge: await badge(store, 'vip', Date.now(), Math.min(remaining, 180) * 1000)}
     } catch (error) {
       console.error('Referral reward check failed', error?.name)
+      return {retry: true}
     }
-    return {}
+    return manual
   }
 
   async function refuseClosed(owner, row) {

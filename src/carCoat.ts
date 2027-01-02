@@ -1,4 +1,4 @@
-import {activeSeconds,unlimited} from './playRewards.ts'
+import {activeSeconds} from './playRewards.ts'
 import {carIndex} from './carChoice.ts'
 import {saveColours} from './carLook.ts'
 import {colours,coloursKey,factory,readColours} from './palette.ts'
@@ -9,11 +9,11 @@ import type {StreetCar} from './takeCar.ts'
 export {colours,factory,readColours} from './palette.ts'
 
 type Driver={model:number;borrowed?:StreetCar;coat?:number}
-let kept:{[car:string]:string}|undefined,keptAll=false
+let kept:{[car:string]:string}|undefined
+/** More play time or a pass may have opened a paint that was dropped here. */
+export const rereadCoats=()=>{kept=undefined}
 const saved=()=>{
-  // The pass arrives after the first frames. Read again, or an administrator's paint stays dropped.
-  if(kept&&keptAll===unlimited())return kept
-  keptAll=unlimited()
+  if(kept)return kept
   try{
     kept=readColours(localStorage.getItem(coloursKey),localStorage.getItem('zp-purse'))
     // Paint preferences are device-wide, but unlocks belong to the active save.

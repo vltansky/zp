@@ -1,7 +1,6 @@
 import {parkedAt} from './tuningGarages.ts'
 import {carIndex} from './carChoice.ts'
 import type {Player} from './motion.ts'
-import {own} from './roleBadge.ts'
 import {vipOpen} from './vipCars.ts'
 import {factory} from './palette.ts'
 import {readSave} from './playerSave.ts'
@@ -9,16 +8,10 @@ import {saveTuning,tuningKey} from './carLook.ts'
 import {activeSeconds} from './playRewards.ts'
 import {validTuning,needsVip,withoutVip} from './tuning.ts'
 
-// A renewed pass is a different signed string. Cache its deadline so the
-// car and network frames never parse the badge on every draw.
-let checked='',deadline=0
-export function hasVipFinishPass(){
-  if(checked!==own.badge){
-    checked=own.badge
-    deadline=vipOpen()?Number(checked.split('.')[1]):0
-  }
-  return deadline>Date.now()
-}
+// Never read the deadline inside the pass: it is in the site's time, and a clock
+// a few minutes fast locked the finishes while the VIP cars stayed open.
+// playerAccount.ts drops the pass when it runs out.
+export const hasVipFinishPass=vipOpen
 const choices=new Map<number,number>()
 const key=(index:number)=>tuningKey(factory[index][0])
 // Read once per selected car. The garage and relay sample these values every

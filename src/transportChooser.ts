@@ -12,7 +12,7 @@ import type {Traffic} from './traffic.ts'
 import {nearestTramStop} from './tramDrive.ts'
 import {activeTransport,chooserKey,shortcut,transports} from './transport.ts'
 import type {Place} from './types.ts'
-import {locked,vipNote} from './vipCars.ts'
+import {locked,vipNote,watchVip} from './vipCars.ts'
 const el=(id:string)=>document.getElementById(id)!
 type City={player:Player;flow:Traffic;atlas:Atlas;arrival:Place;jump:(p:Place)=>void}
 // Puts the player at the wheel of a line's vehicle, wherever it is now.
@@ -82,6 +82,11 @@ export function transportChooser(ui:Controls,city:City,{models,colour,takeCar,to
     card(list.findIndex(t=>t.kind==='bus')).focus()
   }
   const hide=()=>{chooser.hidden=true;restore();ui.last=0;if(!ui.paused)capture()}
+  const lock=()=>{
+    enabled=reach()
+    list.forEach((t,i)=>{card(i).disabled=!enabled[i];card(i).querySelector('small')!.textContent=shut(i)?vipNote():t.note})
+  }
+  watchVip(()=>{if(!chooser.hidden&&!submenu)lock()})
   const open=()=>{
     if(ui.paused||ui.photo.active)return
     if(player.clubAction){ui.toast(player.room?tr('Спершу вийдіть надвір'):player.inClub?tr('Спершу вийдіть з ігротеки'):tr('Спустіться сходами до алеї'));return}
@@ -90,8 +95,8 @@ export function transportChooser(ui:Controls,city:City,{models,colour,takeCar,to
     ui.release();document.body.classList.remove('clean')
     const active=activeTransport(list,player)
     colour.show();chooser.classList.remove('painting')
-    enabled=reach()
-    list.forEach((t,i)=>{card(i).disabled=!enabled[i];card(i).querySelector('small')!.textContent=shut(i)?vipNote():t.note;card(i).setAttribute('aria-current',String(i===active))})
+    lock()
+    list.forEach((_,i)=>card(i).setAttribute('aria-current',String(i===active)))
     chooser.hidden=false;card(active).focus()
     telemetry?.used('open','chooser')
   }

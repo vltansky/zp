@@ -138,3 +138,25 @@ test('an administrator has every finish, paint and time award without the hours'
   assert.ok(ownScore()[0]<1e6)
   own.badge=''
 })
+
+test('a clock that runs fast never locks the finishes of a pass the site has just given',async()=>{
+  const {own}=await import('../src/roleBadge.ts')
+  const {hasVipFinishPass}=await import('../src/carTuning.ts')
+  own.badge='vip.'+(Date.now()-600000)+'.'+'a'.repeat(86)
+  assert.ok(hasVipFinishPass())
+  own.badge=''
+  assert.ok(!hasVipFinishPass())
+})
+
+test('a paint dropped for want of hours returns when the account brings them',async()=>{
+  const {coatOf,rereadCoats}=await import('../src/carCoat.ts')
+  const {coloursKey,colours}=await import('../src/palette.ts')
+  const car={model:0},pearl=colours.findIndex(c=>c.id==='pearl')+1
+  writeSave('zp-stats',JSON.stringify([['a',60,0,[],1]]))
+  localStorage.setItem(coloursKey,JSON.stringify({'2107':'pearl'}))
+  rereadCoats()
+  assert.equal(coatOf(car),0)
+  writeSave('zp-stats',JSON.stringify([['a',36000,0,[],1]]))
+  rereadCoats()
+  assert.equal(coatOf(car),pearl)
+})

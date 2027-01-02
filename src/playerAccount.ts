@@ -32,7 +32,7 @@ import {startLogin,playing,mountProfileSpawn,googleLoginKey,rememberProvider,acc
 
 type Backup={id:string;date:number}
 type WixCredentialReply={loginState?:string;redirectUrl?:string;error?:string;errorCode?:string}
-export type Session={member:null}|{member:string;defaults?:Defaults;profile?:AccountProfile;progress?:AccountProgress;role?:Role;owner?:true;timed?:true;remaining?:number;badge?:string;deletable?:true;deleting?:true}
+export type Session={member:null}|{member:string;defaults?:Defaults;profile?:AccountProfile;progress?:AccountProgress;role?:Role;owner?:true;timed?:true;retry?:true;remaining?:number;badge?:string;deletable?:true;deleting?:true}
 type SessionProfile=Pick<Extract<Session,{member:string}>,'profile'|'progress'>
 
 const dateFormat=new Intl.DateTimeFormat(locale,{dateStyle:'short',timeStyle:'short'})
@@ -80,6 +80,12 @@ function setBadge(badge:string,seconds=0){
 let renewal=0,expiry=0,remaining=0,passVersion=0
 let clock:ReturnType<typeof countPlay>|undefined
 function applyPass(session:Session){
+  // The site could not check the role. Keep the pass at hand, it runs out by itself.
+  if(session.member&&session.member===saveScope&&session.retry){
+    telemetry?.used('pass','unchecked')
+    askAgain(120000)
+    return
+  }
   const version=++passVersion
   const member=session.member&&session.member===saveScope?session:undefined
   remaining=member?.remaining??0
@@ -185,6 +191,15 @@ function switchAccount(member:string,state:SessionProfile,restore=false,manual=f
   else location.replace(accountURL('ready'))
 }
 
+// One slow answer at the start must not cost a VIP or an administrator the whole visit.
+function askAgain(wait=15000){
+  const version=passVersion
+  window.setTimeout(()=>{
+    if(version!==passVersion)return
+    loadSession({signal:AbortSignal.timeout(10000)}).then(()=>telemetry?.used('pass','late'),()=>{if(wait<240000)askAgain(wait*2)})
+  },wait)
+}
+
 export async function resume(read:()=>AccountProfile,state:string|null,onReady?:(message:string)=>void){
   flush=startSync(change=>request('/save',{
     method:'POST',keepalive:true,signal:AbortSignal.timeout(20000),
@@ -253,7 +268,7 @@ export async function resume(read:()=>AccountProfile,state:string|null,onReady?:
     }catch(error){
       if(referral())referralStep('session','failed')
       console.warn('Wix account restore:',error)
-      if(saveScope)telemetry?.account('fail','window','restore '+failReason(error))
+      if(saveScope){telemetry?.account('fail','window','restore '+failReason(error));askAgain()}
     }
     return
   }

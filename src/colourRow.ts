@@ -6,7 +6,7 @@ import {telemetry} from './telemetry.ts'
 import {platePicker} from './personalPlate.ts'
 import {paintCount} from './palette.ts'
 import {activeSeconds} from './playRewards.ts'
-import {coatOf,colours,factory,setCoat} from './carCoat.ts'
+import {coatOf,colours,factory,rereadCoats,setCoat} from './carCoat.ts'
 import {carIndex} from './carChoice.ts'
 import {tr} from './i18n.ts'
 import type {Player} from './motion.ts'
@@ -61,6 +61,8 @@ export function colourRow(hosts:Iterable<HTMLElement>,p:Player,title:(colour:str
       buttons.forEach((b,i)=>{if(i)markPaint(b,i,seconds,colours[i-1].name);b.setAttribute('aria-pressed',String(i===n))})
     }
   }
+  // Before rewardActions, which draws the row again on the same events.
+  for(const event of ['zp-progress-restored','zp-badge'])window.addEventListener(event,rereadCoats)
   show()
   rewardActions(p,show,available,tuning)
   return {show,available,garage:tuning.garage,

@@ -54,7 +54,7 @@ test('only the owner edits the roles, and only a confirmed email gets the role',
   assert.equal('d' in (await ask(null,'/badge-key')).body,false,'the private key stays on the site')
   // A broken role lookup still signs the player in.
   rows.set('zp-badge-key',{profile:{secret:'broken'}})
-  assert.deepEqual((await ask(boss,'/session')).body,{member:boss})
+  assert.deepEqual((await ask(boss,'/session')).body,{member:boss,retry:true})
 })
 
 type Wire={type:string,name:string,badges?:true,roster:{name:string,role?:string}[]}
