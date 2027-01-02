@@ -37,7 +37,7 @@ function sample(s,row){
   // Older tasks only retain the last successful capture for each phase.
   const waits=[s.startCapture,s.preview,s.verify].filter(Boolean).map(c=>c.waitMs)
   const queueMs=count(s.queueMs)?s.queueMs:waits.length&&waits.every(count)?waits.reduce((a,b)=>a+b,0):null
-  return {start,elapsedMs,ways:s.ways,legacy:!attempts&&!s.audit,kind:s.audit?'audit':kind,result,way:Number.isSafeInteger(way)&&way!==0?way:null,retries,queueMs,
+  return {start,elapsedMs,ways:s.ways,legacy:!attempts&&!s.audit,kind:s.audit?'audit':kind,result,way:Number.isSafeInteger(way)&&way!==0?way:null,retries,queueMs,browserMs:count(s.browserMs)?s.browserMs:null,
     tokens:counters.every(k=>count(tokens?.[k]))?Object.fromEntries(counters.map(k=>[k,tokens[k]])):null}
 }
 
@@ -55,7 +55,7 @@ function metrics(rows){
   return {tasks:rows.length,verified:rows.filter(r=>r.result==='verified').length,buildings:ways.size,
     activeMs,buildingsPerHour:activeMs?ways.size*3600000/activeMs:null,
     meanElapsedMs:mean(measured('elapsedMs')),meanQueueMs:mean(measured('queueMs')),waitSamples:measured('queueMs').length,
-    meanRetries:mean(measured('retries')),retrySamples:measured('retries').length,metered:metered.length,
+    meanBrowserMs:mean(measured('browserMs')),meanRetries:mean(measured('retries')),retrySamples:measured('retries').length,metered:metered.length,
     meanTokens:mean(metered.map(r=>r.tokens.uncached+r.tokens.cached+r.tokens.output)),
     tokens:Object.fromEntries(counters.map(k=>[k,mean(metered.map(r=>r.tokens[k]))]))}
 }
@@ -82,7 +82,9 @@ function report(rows,split){
       const row={key,period,...metrics(list)}
       if(baseline){
         const change=k=>baseline[k]>0&&row[k]!=null?(row[k]-baseline[k])*100/baseline[k]:null
-        row.changePct={time:change('meanElapsedMs'),wait:change('meanQueueMs'),tokens:change('meanTokens'),rate:change('buildingsPerHour')}
+        row.changePct={time:change('meanElapsedMs'),wait:change('meanQueueMs'),tokens:change('meanTokens'),
+          uncached:baseline.tokens.uncached>0&&row.tokens.uncached!=null?
+            (row.tokens.uncached-baseline.tokens.uncached)*100/baseline.tokens.uncached:null,rate:change('buildingsPerHour')}
       }
       byKind.push(row)
       baseline=row
@@ -97,11 +99,11 @@ function html({overall:g,byKind,split,compare}){
   const cards=[['Finished tasks',g.tasks],['Verified buildings',g.buildings],['Buildings / active h',fmt(g.buildingsPerHour)],
     ['Mean task time',g.tasks?seconds(g.meanElapsedMs)+' s':'—'],['Metered tasks',g.metered+' / '+g.tasks]]
   const delta=n=>n==null?'':' <small>'+(n>0?'+':'')+fmt(n)+'%</small>'
-  const labels=['Work / outcome','Period','Tasks','Verified','Buildings / h','Time (s)','Wait (s)','Retries','Metered','Total tokens','Uncached','Cached','Output']
+  const labels=['Work / outcome','Period','Tasks','Verified','Buildings / h','Time (s)','Wait (s)','Browser (s)','Retries','Metered','Total tokens','Uncached','Cached','Output']
   const rows=byKind.map(r=>{
     const cells=[r.key,r.period,r.tasks,r.verified,fmt(r.buildingsPerHour)+delta(r.changePct?.rate),
       seconds(r.meanElapsedMs)+delta(r.changePct?.time),
-      seconds(r.meanQueueMs)+delta(r.changePct?.wait),fmt(r.meanRetries),r.metered,fmt(r.meanTokens)+delta(r.changePct?.tokens),...counters.map(k=>fmt(r.tokens[k]))]
+      seconds(r.meanQueueMs)+delta(r.changePct?.wait),seconds(r.meanBrowserMs),fmt(r.meanRetries),r.metered,fmt(r.meanTokens)+delta(r.changePct?.tokens),...counters.map(k=>fmt(r.tokens[k])+delta(r.changePct?.[k]))]
     return '<tr>'+cells.map(v=>'<td>'+v+'</td>').join('')+'</tr>'
   })
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

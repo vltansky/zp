@@ -5,6 +5,8 @@ description: Reconstruct or correct a ZP location from historical evidence, inve
 
 # Проверить место
 
+Начните с `work.jsonl` и листа источников. Для обычных фасадов выполните `pnpm place street <dir> --usage --plan wall`, для крыш — `--plan roof`. Планировщик проверяет подходы до очереди. Сверьте оба ракурса каждого дома в `overview.jpg`, для неудачных углов подготовьте полный набор `--poses` до правок.
+
 ## Сначала откройте задачу
 
 Для 10–20 соседних домов запустите [один цикл на улицу](../../docs/place-workflow.md#несколько-домов). Координатор выполняет `pnpm place packet ids.json --evidence файл`, запускает нового исполнителя с `fork_turns="none"` и передаёт `worker.txt`. Исполнитель выполняет `pnpm place street <dir> --usage` до правки. Проверьте по два угла для каждого id и все проходы. Устраните ранние ошибки до итоговой съёмки.

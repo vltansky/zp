@@ -64,7 +64,7 @@ export function sampleClearance({from:[x,z],to:[u,v],mode},player=sim.player){
 
 // Used by qa:live run and by the standalone comparisons. Keep the real player
 // movement and collision resolution so a displaced camera fails the check.
-export default async function frames({page,errors},folder){
+export default async function frames({page,errors},folder,cdp){
   const rows=[]
   for(const c of read(join(folder,'poses.json'))){
     await page.setViewportSize(loading)
@@ -89,7 +89,12 @@ export default async function frames({page,errors},folder){
     checkFrame(c,row)
     if(c.clearance)row.clearance=await page.evaluate(sampleClearance,c.clearance)
     const path=join(folder,c.id+'.png')
-    await page.screenshot({path,timeout:120_000})
+    if(cdp){
+      // Keep a lossless browser screenshot. Minimize PNG compression while
+      // holding the shared slot. Sheet generation happens after release.
+      const {data}=await cdp.send('Page.captureScreenshot',{format:'png',optimizeForSpeed:true})
+      writeFileSync(path,Buffer.from(data,'base64'))
+    }else await page.screenshot({path,timeout:120_000})
     rows.push({...row,id:c.id,sha256:fileHash(path)})
   }
   assert.deepEqual(errors,[])
@@ -98,7 +103,7 @@ export default async function frames({page,errors},folder){
 
 // Page-level LOD and blocker stability on the approach and the reverse trip.
 // For an unanchored view the first camera's cell is the only known location.
-async function probe(page,way,view){
+async function probe(page,way,view,cells){
   const target=await page.evaluate(({way,x,z})=>{
     const {world,district,replay}=sim
     replay.hold=true
@@ -109,10 +114,14 @@ async function probe(page,way,view){
     const {i,j}=world.cells.get(world.owners.get(building))
     return [(i+.5)*128,(j+.5)*128]
   },{way,x:view.x,z:view.z})
+  // The approach is defined by the owner cell, not by the individual way.
+  const key=JSON.stringify(target)
+  if(cells?.has(key))return cells.get(key)
   const {row}=await page.evaluate(probeCell,target)
   assert.deepEqual(row.map(r=>r[0]),[2,1,0,1,2])
   assert.deepEqual(row[0],row[4])
   assert.deepEqual(row[1],row[3])
+  cells?.set(key,{target,row})
   return {target,row}
 }
 
@@ -202,7 +211,7 @@ async function runCapture({dir,phase,way,ways,poses,refs,viewIds}){
   const pending=cache?.pending??views
   const reusedViews=cache?[...cache.reused.keys()]:[]
   write(join(folder,'poses.json'),pending)
-  let fresh=[],lod,waitMs=0
+  let fresh=[],lod,waitMs=0,browserMs=0
   if(pending.length){
     const since=Date.now(),release=await acquire('scenario','place '+phase)
     waitMs=Date.now()-since
@@ -215,28 +224,30 @@ async function runCapture({dir,phase,way,ways,poses,refs,viewIds}){
       }else{
         await withBrowser(async browser=>{
           const game=await openGame(browser,{file,viewport:loading,query,deviceScaleFactor:1,console:true,timeout:300_000})
-          fresh=await frames(game,folder)
-          lod=await probe(game.page,way,views[0])
+          const cdp=ways?await game.page.context().newCDPSession(game.page):undefined
+          fresh=await frames(game,folder,cdp)
+          const cells=new Map()
+          lod=await probe(game.page,way,views[0],cells)
           if(ways){
             lod.others=[]
-            for(const id of ways.slice(1))lod.others.push({way:id,...await probe(game.page,id,views[0])})
+            for(const id of ways.slice(1))lod.others.push({way:id,...await probe(game.page,id,views[0],cells)})
           }
           assert.deepEqual(game.errors,[])
         })
       }
-    }finally{release()}
+    }finally{release();browserMs=Date.now()-since-waitMs}
   }
   assert.deepEqual(fresh.map(r=>r.id),pending.map(v=>v.id))
   const rows=views.map(v=>cache?.reused.get(v.id)??fresh.find(r=>r.id===v.id))
   if(reusedViews.length)write(join(folder,'poses.json'),views)
-  write(join(folder,'results.json'),{way,views,rows,lod,...build,waitMs,reusedViews})
+  write(join(folder,'results.json'),{way,views,rows,lod,...build,waitMs,browserMs,reusedViews})
   views.forEach((view,i)=>checkFrame(view,rows[i],base?.rows.find(r=>r.id===view.id)))
   cache?.save(fresh)
   await contactSheet(views,folder,start?null:before,refs)
   if(ways)await streetOverview(views,folder,start?null:before)
   if(start)renameSync(folder,before)
   const path=start?before:folder
-  return {folder:path,sheet:join(path,'comparison.jpg'),overview:ways?join(path,'overview.jpg'):undefined,...build,waitMs,reusedViews,
+  return {folder:path,sheet:join(path,'comparison.jpg'),overview:ways?join(path,'overview.jpg'):undefined,...build,waitMs,browserMs,reusedViews,
     checks:{matched:base?views.length:0,free:rows.length,routes:rows.filter(r=>r.clearance).length,lod:lod?.row.map(r=>r[0])??null}}
 }
 
