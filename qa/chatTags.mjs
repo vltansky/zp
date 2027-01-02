@@ -109,8 +109,37 @@ window.game={cityChat}`,{query:'qa'+(touch?'&touch=1':''),viewport:touch?{width:
     await (touch?page.locator('#cancelChat').tap():page.keyboard.press('Escape'))
     if(!touch)await page.keyboard.press('Escape')
     assert.equal(await input.isVisible(),false)
+    // A mute survives closing the editor. Restore only one sender, preserving the draft.
+    await open()
+    await page.evaluate(()=>{
+      window.changes=[]
+      chat.onMute=name=>changes.push([name,chat.muted.has(name)])
+      chat.append('Гість 3','Привіт',false,'Олег К')
+    })
+    const press=button=>touch?button.tap():button.click()
+    for(const name of ['Олег К','Оля'])await press(log.getByRole('button',{name,exact:true}).last())
+    await press(page.locator('#cancelChat'))
+    if(touch){
+      await page.setViewportSize({width:390,height:844})
+      await page.evaluate(()=>delete visualViewport.height)
+    }
+    await open()
+    await input.fill('Моя чернетка')
+    const restore=page.getByRole('button',{name:'Увімкнути повідомлення · Оля'})
+    assert.equal(await restore.isVisible(),true)
+    await press(restore)
+    assert.equal(await input.inputValue(),'Моя чернетка')
+    assert.deepEqual(await page.evaluate(()=>changes),[['Гість 3',true],['Гість 2',true],['Гість 2',false]])
+    await page.evaluate(()=>{
+      chat.append('Гість 2','Видно',false,'Оля')
+      chat.append('Гість 3','Приховано',false,'Олег К')
+    })
+    assert.deepEqual(await log.locator('[data-sender="Гість 2"] bdi').allTextContents(),['Видно'])
+    assert.equal(await log.locator('[data-sender="Гість 3"]').count(),0)
+    await page.evaluate(()=>chat.resetHistory())
+    assert.equal(await page.getByRole('button',{name:/Увімкнути повідомлення/}).count(),0)
     assert.deepEqual(errors,[])
     await page.close()
   }
-  console.log('PASS tags: list, keyboard, touch, highlight, notice')
+  console.log('PASS tags: list, keyboard, touch, highlight, notice, selective unmute')
 })
