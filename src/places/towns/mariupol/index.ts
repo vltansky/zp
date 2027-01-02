@@ -1,2 +1,5 @@
 export {place as dramaTheatre} from './dramaTheatre.ts'
+export {place as eastSpireHouse} from './eastSpireHouse.ts'
 export {place as station} from './station.ts'
+export {place as waterTower} from './waterTower.ts'
+export {place as westSpireHouse} from './westSpireHouse.ts'
