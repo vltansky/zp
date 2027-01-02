@@ -14,6 +14,7 @@ import {tailor,summerTop,forearms,tan} from './outfit.ts'
 import {figure,figureShader,skirtHang} from './figure.ts'
 import {firstStepSample} from './pivot.ts'
 import {pivotRows,pivotStrips} from './pivotStrips.ts'
+import {shoeCheck} from './shoeCheck.ts'
 import {stairRows,stairStrips} from './stairStrips.ts'
 import type {Elevation} from './types.ts'
 import {portraitIndex,portraitShader,portraitPart,features,garb,hemline,trouserDye,blink,glance} from './portrait.ts'
@@ -42,7 +43,8 @@ const exitStart=vanStart+entryFrames+1
 const stairsStart=exitStart+entryFrames+1,pivotStart=stairsStart+stairRows,startRow=pivotStart+pivotRows
 const startFrames=frames/2+1,stumbleStart=startRow+strides.length*startFrames
 const holdStart=stumbleStart+stumbleRows
-const slumpStart=holdStart+holdRows,easeStart=slumpStart+restFrames+1,asideStart=easeStart+restFrames+1,atlasRows=asideStart+restFrames+1
+const slumpStart=holdStart+holdRows,easeStart=slumpStart+restFrames+1,asideStart=easeStart+restFrames+1
+const shoeStart=asideStart+restFrames+1,shoeFrames=64,atlasRows=shoeStart+shoeFrames+1
 const postures=[slumpStart,easeStart,asideStart]
 // One packed displacement per bind vertex, shared by all distance levels.
 // Values are signed half-millimetres to keep the standalone payload small.
@@ -112,12 +114,12 @@ function* bake(body:T.Group,skin:Skin,clips:T.AnimationClip[],height:Elevation){
     }
     mixer.stopAllAction()
   }
-  for(const [name,start] of [['Idle',restStart],['WaitLeft',leftStart],['WaitRight',rightStart],['Bench',benchStart],['Rise',riseStart],['BoardCoach',coachStart],['BoardVan',vanStart],['ExitVan',exitStart],['BenchSlump',slumpStart],['BenchEase',easeStart],['BenchAside',asideStart]] as const){
+  for(const [name,start] of [['Idle',restStart],['WaitLeft',leftStart],['WaitRight',rightStart],['Bench',benchStart],['Rise',riseStart],['BoardCoach',coachStart],['BoardVan',vanStart],['ExitVan',exitStart],['BenchSlump',slumpStart],['BenchEase',easeStart],['BenchAside',asideStart],['ShoeCheck',shoeStart]] as const){
     yield
     const clip=T.AnimationClip.findByName(clips,name)!
     const action=mixer.clipAction(clip).play()
-    const loops=start<riseStart||start>=slumpStart
-    const count=loops?restFrames:name==='Rise'?riseFrames:entryFrames
+    const loops=start<riseStart||start>=slumpStart&&start<shoeStart
+    const count=loops?restFrames:name==='Rise'?riseFrames:name==='ShoeCheck'?shoeFrames:entryFrames
     // Idle loops. The final sample of the rise must be upright, or the
     // actor snaps back onto the bench just before taking the first step.
     if(!loops){
@@ -485,8 +487,13 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
         if(w.ride){
           r=w.ride.t<.5?pose:restStart+w.rest*restFrames
         }else{
-          t=pose
-          blend=T.MathUtils.smoothstep(w.waiting!,0,.65)
+          const shoe=shoeCheck(w)
+          if(shoe){
+            r=pose;t=shoeStart+Math.min(.99999,shoe.t)*shoeFrames;blend=shoe.weight
+          }else{
+            t=pose
+            blend=T.MathUtils.smoothstep(w.waiting!,0,.65)
+          }
         }
       }
       else if(raise&&!w.reaction){

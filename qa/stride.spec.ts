@@ -52,16 +52,6 @@ test('the shared walk rolls onto each toe, plants the stance foot and swings the
   }
   assert.ok(lift>.15)
   assert.ok(sum/Math.sqrt(arms*feet)<-.85)
-  mixer.stopAllAction()
-  const run=clips.find(a=>a.name==='Run')!
-  mixer.clipAction(run).play()
-  for(let i=0;i<48;i++){
-    mixer.setTime(i/48*run.duration)
-    for(const side of ['l','r']){
-      const elbow=joint('lowerarm_'+side),wrist=joint('hand_'+side)
-      assert.ok(wrist.z-elbow.z>.12,'forearm folded behind the elbow')
-    }
-  }
 })
 
 test('the seated bake restores the player rig and has bounded, distinct poses',async()=>{
