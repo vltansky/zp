@@ -411,10 +411,32 @@ export function storkRig(){
 
 const glide:StorkPose={open:1,beat:0,effort:0,tuck:0,gear:0,step:0,pace:0,clatter:0,turn:.5,soar:1,seconds:0}
 
+// The golden bird of VIP players. Only the white feathers change: the same
+// shape, material and draw, with two attributes of its own.
+const gold=new T.Color(0xefaa26),golden=new WeakMap<T.BufferGeometry,T.BufferGeometry>()
+function gilded(plain:T.BufferGeometry){
+  let g=golden.get(plain)
+  if(g)return g
+  g=new T.BufferGeometry().setIndex(plain.index)
+  for(const [name,a] of Object.entries(plain.attributes))g.setAttribute(name,a)
+  const color=plain.attributes.color.clone(),plume=plain.attributes.plume.clone()
+  for(let i=0;i<color.count;i++){
+    const r=color.getX(i),green=color.getY(i)
+    if(r<.12||green<r*.6)continue
+    color.setXYZ(i,r*gold.r,green*gold.g,color.getZ(i)*gold.b)
+    // Smoother than down, so that the sun runs along the back and the wings.
+    plume.setX(i,.42)
+  }
+  g.setAttribute('color',color).setAttribute('plume',plume)
+  golden.set(plain,g)
+  return g
+}
+
 // The player's bird: one mesh, one draw. Birds of other players take the shape
 // and the plumage of `twin` and only have bones of their own.
-export function storkModel(twin?:T.SkinnedMesh<T.BufferGeometry,ReturnType<typeof plumageFinish>>){
-  const geometry=twin?.geometry??storkGeometry(true),material=twin?.material??plumageFinish(),rig=storkRig()
+export type Plumage={geometry:T.BufferGeometry;material:ReturnType<typeof plumageFinish>}
+export function storkModel(twin?:Plumage){
+  const {geometry,material}=twin??{geometry:storkGeometry(true),material:plumageFinish()},rig=storkRig()
   const mesh=new T.SkinnedMesh(geometry,material),skeleton=new T.Skeleton(rig.bones,rig.inverses)
   mesh.name='stork'
   // The bones already stand in model space: nothing to undo.
@@ -446,6 +468,7 @@ export function storkModel(twin?:T.SkinnedMesh<T.BufferGeometry,ReturnType<typeo
     flock.boundingSphere=new T.Sphere()
     return flock
   }
-  return {group,mesh,pose:rig.pose,soaring,
-    dispose(){geometry.dispose();material.dispose();skeleton.dispose();group.removeFromParent()}}
+  return {group,mesh,plain:{geometry,material} as Plumage,pose:rig.pose,soaring,
+    gild(on:boolean){mesh.geometry=on?gilded(geometry):geometry},
+    dispose(){geometry.dispose();golden.get(geometry)?.dispose();material.dispose();skeleton.dispose();group.removeFromParent()}}
 }

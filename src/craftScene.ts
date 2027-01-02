@@ -18,6 +18,7 @@ import {craftPlay} from './craftPlay.ts'
 import {device} from './deviceProfile.ts'
 import {clamp} from './planar.ts'
 import {reliefCamera} from './relief.ts'
+import {vipOpen,watchVip} from './vipCars.ts'
 
 const smooth=(t:number)=>{t=clamp(t,0,1);return t*t*(3-2*t)}
 // Frustum/distance culling scratch objects reused every frame to avoid GC.
@@ -61,6 +62,8 @@ export function craftScene(player:Player,ui:Controls,scene:T.Scene,district:Dist
   let relief:ReturnType<typeof reliefCamera>|undefined,wanted:{x:number;z:number;ceil:number;still:boolean}|undefined
   function ready(){
     player.craft=craft
+    const look=()=>{craft!.vip=vipOpen()}
+    look();watchVip(look)
     ui.vessels=craftPlay(ui,craft!,fleet!)
     ui.atlas.craft=craft!.markers
     group.add(fleet!.group,craft!.group)

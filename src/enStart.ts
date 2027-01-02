@@ -256,7 +256,7 @@ export default {
   'Задній привід':'Rear-wheel drive',
   'Передній привід':'Front-wheel drive',
   'Повний привід':'All-wheel drive',
-  'VIP · запросіть 10 друзів':'VIP · invite 10 friends',
+  'VIP · запросіть друга':'VIP · invite a friend',
   'год':'h',
   'хв':'min',
   'Відкрити VIP':'Unlock VIP',

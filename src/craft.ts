@@ -30,7 +30,8 @@ type Rider=Pick<Player,'world'|'x'|'y'|'z'|'yaw'|'pitch'|'view'|'speed'|'side'|'
 export type CraftInput={f:number;s:number;up:number}
 export type CraftSky={hour:number;weather:string;light:number}
 // `at` is the surface a helicopter was left on, once it has moved.
-type Vessel={spot:Spot;x:number;z:number;yaw:number;at?:Landing}
+// `vip` is the livery of whoever flew it last.
+type Vessel={spot:Spot;x:number;z:number;yaw:number;at?:Landing;vip?:boolean}
 // A disc of a helicopter standing where cars, trams and people pass.
 export type Stand={x:number;z:number;r:number}
 export const standing=(list:readonly Stand[],x:number,z:number,r:number)=>list.some(s=>(s.x-x)**2+(s.z-z)**2<(s.r+r)**2)
@@ -40,6 +41,8 @@ export type Offer={kind:Parked;index:number}
 // A boat, helicopter or stork another player steers, already smoothed.
 export type PeerCraft={kind:CraftKind;index:number;x:number;y:number;z:number;yaw:number;pitch:number;roll:number;
   power:number;speed:number;turn:number;landed:boolean;places:readonly number[]
+  // Steered by a player whose pass the relay has checked.
+  vip?:boolean
   // The connection is gone and this is only its last picture: solid to nobody.
   held?:boolean}
 
@@ -60,12 +63,12 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
   const {water,air}=spots
   const vessels=(list:Spot[]):Vessel[]=>list.map(spot=>({spot,x:spot.x,z:spot.z,yaw:spot.yaw}))
   const boats=vessels(spots.boats),helis=vessels(spots.helis)
-  const home=(v:Vessel)=>{v.x=v.spot.x;v.z=v.spot.z;v.yaw=v.spot.yaw;v.at=undefined}
+  const home=(v:Vessel)=>{v.x=v.spot.x;v.z=v.spot.z;v.yaw=v.spot.yaw;v.at=undefined;v.vip=false}
   // Other players' vessels. Their berths stand empty meanwhile.
   let peers:readonly PeerCraft[]=[],places:readonly number[]=[]
   const taken=(kind:Parked,index:number)=>active?.kind===kind&&active.index===index||peers.some(c=>c.kind===kind&&c.index===index)
   // A passenger rides in a vessel somebody else steers.
-  let led=false
+  let led=false,vip=false
   let following=false,active:{kind:CraftKind;index:number}|undefined,anchor:{x:number;y:number;z:number;yaw:number}|undefined
   const boat=new Motorboat(water,(x,z,r)=>!!fleet?.obstacle(x,z,r)||
     boats.some((b,i)=>!taken('boat',i)&&hullGap(b,x,z,1.5,.85)<r))
@@ -119,6 +122,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     else{
       heli.place(to.x,to.z,to.yaw,{y:to.y,pitch:to.pitch,roll:to.roll})
       heli.rotor=to.power
+      helis[offer.index].vip=to.vip
     }
     p.roof=p.swim=undefined
     p.view=0;p.pitch=-.06
@@ -179,12 +183,12 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     return to
   }
   // Where another player left a vessel is where everyone finds it.
-  function park(h:{kind:Parked;index:number;x:number;y:number;z:number;yaw:number}){
+  function park(h:{kind:Parked;index:number;x:number;y:number;z:number;yaw:number;vip?:boolean}){
     const v=list(h.kind)[h.index]
     if(!v||taken(h.kind,h.index))return
     const at=h.kind==='heli'?air.landing(h.x,h.z,h.yaw,h.y):undefined
     if(h.kind==='heli'&&!at)return
-    v.x=h.x;v.z=h.z;v.yaw=h.yaw;v.at=at
+    v.x=h.x;v.z=h.z;v.yaw=h.yaw;v.at=at;v.vip=h.vip
   }
   // The player becomes a stork wherever there is sky above, even in mid-jump.
   function takeWing(p:Rider){
@@ -424,6 +428,8 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
       g.visible=own||!!near
       if(g.visible){
         const x=own?heli.x:near!.x,z=own?heli.z:near!.z
+        if(own&&!led)helis[active!.index].vip=vip
+        machine.vip(!!(own?helis[active!.index]:near!).vip)
         g.rotation.order='YZX'
         g.rotation.set(own?heli.roll:near!.at?.roll??0,Math.PI/2-(own?heli.yaw:near!.yaw),own?heli.pitch:near!.at?.pitch??0)
         g.position.set(x,own?heli.y:near!.at?.y??w.height(x,z),z)
@@ -444,6 +450,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
       if(c.kind!=='heli'||n>=shownPeers)continue
       const m=hangar[n]??=attach();n++
       m.group.visible=m.crew.visible=true
+      m.vip(!!c.vip)
       m.group.rotation.order='YZX'
       m.group.rotation.set(c.roll,Math.PI/2-c.yaw,c.pitch)
       m.group.position.set(c.x,c.y,c.z)
@@ -460,11 +467,12 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     const ease=(rate:number)=>1-Math.exp(-dt*rate)
     for(const c of peers){
       if(c.kind!=='stork'||n>=shownPeers)continue
-      const own=roost[n]??={model:storkModel(roost[0]?.model.mesh),posture:{...posture}}
+      const own=roost[n]??={model:storkModel(roost[0]?.model.plain),posture:{...posture}}
       n++
       const {model:{group:g,pose},posture:s}=own
       if(!g.parent)group.add(g)
       g.visible=true
+      own.model.gild(!!c.vip)
       s.open+=(+!c.landed-s.open)*ease(c.landed?5:7)
       s.gear+=(+c.landed-s.gear)*ease(3)
       s.effort=c.landed?0:c.power
@@ -490,6 +498,7 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
       group.add(bird.group,flock)
     }
     bird.group.visible=true
+    bird.gild(vip)
     bird.group.position.set(stork.x,stork.y,stork.z)
     // The body sits half a metre above the feet: turn around it.
     bird.group.rotation.set(stork.roll,Math.PI/2-stork.yaw,stork.pitch)
@@ -596,6 +605,8 @@ export function createCraft(w:Player['world'],{fleet,mobile=false,spots=finish(f
     get peers(){return peers},
     set peers(list:readonly PeerCraft[]){peers=list},
     get led(){return led},
+    // This player holds a VIP or admin pass.
+    set vip(on:boolean){vip=on},
     call,
     // The called helicopter while other players do not know of its new place.
     get called():{index:number;x:number;y:number;z:number;yaw:number;hull:Hull}|undefined{
