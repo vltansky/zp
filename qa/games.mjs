@@ -230,9 +230,39 @@ await withBrowser(async browser=>{
         assert.ok(await table.evaluate(e=>e.scrollWidth<=e.clientWidth+1))
         if(out)await shot(page,out,'myru-small')
         await press(page,'З початку')
-        await page.evaluate(()=>{sim.player.impactDelay=1;sim.games.frame(.02)})
-        assert.equal(await table.count(),0)
+        // A bump adds two seconds and the lap goes on. Far off the track the car comes back by itself.
+        const bumped=await page.evaluate(()=>{
+          const {player:p,games}=sim,lap=games.desk.play.play.probe(),g=lap.gate,toast=()=>document.querySelector('#toast').textContent
+          const drive=(n,off=0)=>{Object.assign(p,{speed:20,x:g.a+g.u*n-g.v*off,z:g.b+g.v*n+g.u*off,yaw:g.yaw});games.frame(.1)}
+          for(let n=1;n<=40;n++)drive(n)
+          const before=lap.elapsed
+          p.impact={strength:6,x:g.u,z:g.v,kind:'wall'};games.frame(.02)
+          const hit={cost:lap.elapsed-before,hits:lap.hits,toast:toast()}
+          for(let n=1;n<=10;n++)drive(40,n*4)
+          return {hit,toast:toast(),invalid:lap.invalid,side:Math.abs((p.x-g.a)*g.v-(p.z-g.b)*g.u),gate:lap.gate===g}
+        })
+        assert.ok(bumped.hit.cost>=2&&bumped.hit.cost<2.1);assert.equal(bumped.hit.hits,1);assert.equal(bumped.hit.toast,'Удар · +2 с')
+        assert.equal(bumped.toast,'Повернули на трасу');assert.equal(bumped.invalid,'');assert.ok(bumped.side<9&&bumped.gate)
+        if(out)await shot(page,out,'myru-back')
         assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('zp-sectors-v1-myru-trial'))),result.records)
+        // Slower than the record only because of the bump: so close.
+        await page.keyboard.press('Backspace')
+        await page.waitForFunction(()=>!sim.games.desk.play.play.probe().elapsed)
+        await page.evaluate(()=>{
+          const {player:p,games}=sim,lap=games.desk.play.play.probe()
+          while(lap.gate&&!lap.invalid){
+            const g=lap.gate,n=Math.ceil(g.len)
+            for(let i=1;i<=n;i++){
+              Object.assign(p,{speed:21,x:i===n?g.x:g.a+g.u*g.len*i/n,z:i===n?g.z:g.b+g.v*g.len*i/n,yaw:g.yaw})
+              if(lap.passed===4&&i===5)p.impact={strength:6,x:g.u,z:g.v,kind:'wall'}
+              games.frame(g.len/n/21)
+            }
+          }
+        })
+        await page.locator('#gameDesk[open]').waitFor()
+        assert.match(await page.locator('#gameDesk').innerText(),/Майже рекорд!/)
+        assert.match(await page.locator('#gameDesk').innerText(),/Без ударів був би рекорд/)
+        if(out)await shot(page,out,'myru-close')
       }
       if(!second)await press(page,'З початку')
     }
