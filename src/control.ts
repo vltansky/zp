@@ -2010,7 +2010,7 @@ export class Controls{
         document.body.classList.contains('gaming')||document.body.classList.contains('clean'),
       pad:this.padUsed,keys:this.keys,split:this.thumb.splitPedals})
     const boost=p.drive&&!this.paused&&!!(has('ShiftLeft')||has('ShiftRight')||has('Nitro')||pad.drive.fast)
-    p.updateGhost(now,driving&&!this.paused&&!!(f||s||boost||has('Space')||pad.brake))
+    p.updateGhost(now,(driving||!p.drive)&&!this.paused&&!!(f||s||boost||has('Space')||pad.brake))
     if(this.mapHint&&driving&&!this.paused&&!this.overlook.active&&!this.touch&&
       !document.getElementById('loading')&&el('toast').hidden){
       this.mapHint=false

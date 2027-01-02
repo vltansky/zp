@@ -20,6 +20,7 @@ import {blockedMessage,sharesContact} from './chatFilter.ts'
 import {cabin} from './cabinMode.ts'
 import {ridePlay} from './ridePlay.ts'
 import {fillSeats} from './driverSeat.ts'
+import {peerCollision} from './peerCollision.ts'
 import {overlappingCars} from './driveGhost.ts'
 import {awayPlace,carFields,code,honoured,hullFields,readRide,seatFields,type Rider} from './sharedRide.ts'
 import {wireModel} from './streetRide.ts'
@@ -135,6 +136,14 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
   p0.peerOverlap=()=>{
     for(const peer of bodies.values())if(overlappingCars(p0,peer))return true
     return false
+  }
+  const solids=p0.peers=peerCollision(p0,what=>telemetry?.used('peer-crash',what))
+  // Cars that can be met soon. Ghosts, whoever is away and the car this player
+  // rides in stay open to drive through.
+  function* solidCars(now:number){
+    for(const [name,b] of bodies)
+      if(b.model>=0&&!b.ride&&!b.ghost&&!b.away&&name!==rides.driver&&Math.abs(b.x-p0.x)<80&&Math.abs(b.z-p0.z)<80&&!actors.stale(name,now))
+        yield [name,b.model] as const
   }
   const damage=ui.player.damage
   if(damage){
@@ -521,6 +530,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     ui.city=undefined
     servers?.show()
     bodies.clear()
+    solids.clear()
     telemetry?.lag.reset()
     hosts.clear()
     hosting=managed=reports=false
@@ -1019,6 +1029,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
       if(motion&&socket)post(socket,motion)
       const {craft}=p
       const near=shown?draw(dt,now,visible):0
+      solids.frame(shown?solidCars(now):[],name=>actors.solid(name,now),dt,ui.paused)
       telemetry?.crowd(near,bodies.size,actors.drawn())
       const places=rides.places
       // From inside, a passenger must not see their own head.
