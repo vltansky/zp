@@ -470,3 +470,11 @@ test('retina high returns after a 52 Hz drive but waits at 40 Hz',()=>{
     assert.equal(b.native,true)
   }
 })
+
+test('update-bound mobile frames relieve load at step 0 without blurring pixels first',()=>{
+  const b=new FrameBudget(1,true)
+  for(let i=0;i<20;i++)b.sample(.042,true,.038,.032)
+  assert.ok(b.reliefLevel>=1,'update-bound frames raise relief')
+  assert.equal(b.scale,1,'keeps native scale while update-bound')
+  assert.equal(b.reduced,false,'does not drop effects just because simulation was slow')
+})

@@ -187,10 +187,11 @@ export class Site {
           mesh.receiveShadow=false
         }
         mesh.computeBoundingSphere()
-        // Drop small parts once they shrink below about two pixels. The
-        // largest instance sets the range; Three's LOD switches by distance.
+        // Drop small parts once they shrink below about two pixels. Phones have
+        // half the viewport width so sub-1.2 m ornaments shrink below 2 px sooner.
         const {center,radius}=mesh.boundingSphere!
-        const reach=Math.min(this.range,size<1.2?Math.max(70,size*550):Math.max(90,size*700))+radius
+        const smallReach=size<1.2?Math.max(device.mobile?48:70,size*(device.mobile?360:550)):Math.max(90,size*700)
+        const reach=Math.min(this.range,smallReach)+radius
         if(reach>1200)out.add(mesh)
         else{
           const lod=new T.LOD()

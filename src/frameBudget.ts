@@ -61,6 +61,7 @@ export class FrameBudget{
   private level=0
   private rest=0
   private busy=0
+  private updateBusy=0
   private failed=failedSeconds
   private frames=0
   private elapsed=0
@@ -136,7 +137,7 @@ export class FrameBudget{
   get steps(){return [this.step,this.level] as const}
 
   private clearWindow(){
-    this.frames=this.elapsed=this.peak=this.misses=this.total=this.longest=this.busy=0
+    this.frames=this.elapsed=this.peak=this.misses=this.total=this.longest=this.busy=this.updateBusy=0
   }
   pause(){
     this.clearWindow()
@@ -245,8 +246,10 @@ export class FrameBudget{
     this.settled=this.slow=0
     return true
   }
-  // `work` is the time the script itself took, when it is known.
-  sample(seconds:number,active=true,work=0){
+  // `work` is total JS frame time; `update` is non-render simulation/UI time
+  // (script - render) when known, so update-bound phones relieve load at step 0
+  // without blurring pixels first.
+  sample(seconds:number,active=true,work=0,update=0){
     if(!active){this.pause();return false}
     // A resumed tab can report the entire hidden interval as one frame.
     if(this.resumed){this.resumed=false;return false}
@@ -260,6 +263,7 @@ export class FrameBudget{
     this.total+=seconds
     this.longest=Math.max(this.longest,seconds)
     this.busy+=Math.min(work,seconds)
+    this.updateBusy+=Math.min(update,seconds)
     if(dt>.029)this.misses++
     this.frames++
     if(this.elapsed<.5)return false
@@ -268,7 +272,9 @@ export class FrameBudget{
     const real=(this.total-this.longest)/(this.frames-1)
     const uneven=this.misses*3>=this.frames
     const busy=this.busy/this.frames
+    const updateMean=this.updateBusy/this.frames
     const script=busy>scriptBound*this.total/this.frames
+    const updateBound=updateMean>scriptBound*this.total/this.frames
     // Battery saving on an iPhone or MacBook paces every frame at 33.3 ms.
     // Allow small scheduling jitter (<= 38.5 ms) so a single 36 ms tick never
     // crushes resolution or triggers preset fallback to low.
@@ -296,9 +302,10 @@ export class FrameBudget{
         return true
       }
     }else if(this.step===1&&this.hold&&(real*worthIt>this.full||real<this.full*worthIt))this.hold=0
-    // Try the lighter street first when script fills the frame. A full command
-    // queue can look the same, so pixels still get their turn afterwards.
-    if(script&&this.step&&mean>limit&&this.level<most)return this.rest?false:this.relieve()
+    // Try the lighter street first when simulation/UI alone fills the frame
+    // (even at step 0, avoiding a pointless pixel cut), or when total script
+    // fills the frame after step 1.
+    if((updateBound||script&&this.step)&&mean>limit&&this.level<most)return this.rest?false:this.relieve()
     const floor=this.step===this.scales.length-1
     if(floor&&this.level===most&&!script&&!capped&&mean>floorLimit){
       this.floorHold+=span

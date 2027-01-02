@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from './deviceProfile.ts'
 import type {World} from './geography.ts'
 import type {Site} from './landmarks.ts'
 import {footEdge,hasPoliakSpan,pierSites,railEdge,spanEast,spanPoint,spanRise,spanWest,spanYaw} from './poliakSpan.ts'
@@ -7,8 +8,8 @@ import {glow,nightPower} from './lampGlow.ts'
 import asphalt from '../assets/asphalt_diffuse.png'
 import paving from '../assets/pavement_diffuse.png'
 
-const box=new T.BoxGeometry(),round=new T.SphereGeometry(.5,10,7)
-const cylinder=new T.CylinderGeometry(.5,.5,1,12),rod=new T.CylinderGeometry(.5,.5,1,6)
+const box=new T.BoxGeometry(),round=new T.SphereGeometry(.5,device.mobile?7:10,device.mobile?5:7)
+const cylinder=new T.CylinderGeometry(.5,.5,1,device.mobile?8:12),rod=new T.CylinderGeometry(.5,.5,1,6)
 const lathe=(p:number[][],sides=12)=>new T.LatheGeometry(p.map(([r,h])=>new T.Vector2(r,h)),sides)
 const white=0xe9e6db,shadow=0xb1a997,steel=0x2a292c
 const cap=lathe([[.399,0],[.415,.038],[.426,.139],[.445,.166],[.445,.2],[.493,.241],
@@ -27,7 +28,7 @@ globe.onBeforeCompile=shader=>{
     '#include <emissivemap_fragment>','totalEmissiveRadiance *= poliakLamps * 2.8;')
 }
 const halo=new T.PlaneGeometry()
-const disk=new T.TorusGeometry(.055,.012,3,8)
+const disk=new T.TorusGeometry(.055,.012,3,device.mobile?5:8)
 const scroll=new T.TorusGeometry(.12,.032,4,8)
 
 // The photographs from 2014 and 2017 show the same taper, square abacus,

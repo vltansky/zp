@@ -1030,7 +1030,7 @@ async function start(){
     budget.pace(pacer.locked)
     // Judge native pixels separately. Mixing their slower cadence into the
     // base window could cut effects and resize the canvas at the same stop.
-    const changed=budget.sample(elapsed,active&&graphicsPrefs.adaptive&&!retina.native,script)
+    const changed=budget.sample(elapsed,active&&graphicsPrefs.adaptive&&!retina.native,script,Math.max(0,script-renderSec))
     const retinaChanged=active&&adaptive&&retina.sample(elapsed,p.drive?p.speed:0,budget.reduced)
     if(graphicsPrefs.adaptive&&(budget.exhausted||budget.headroom)&&!reference&&!ui.photo.active&&!ui.overlook.active&&qualityFallback(budget.exhausted,sky,budget,resize)){/* shifted medium<->low */}
     else if(changed||retinaChanged){

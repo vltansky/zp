@@ -135,7 +135,7 @@ export class Batch {
         if(leafDepth)mesh.customDepthMaterial=leafDepth
         if(lines)noWireShadow(mesh)
       }
-      this.group.add(cull?visibilityRange(mesh,stamps):mesh)
+      this.group.add(cull?visibilityRange(mesh,stamps,near):mesh)
       // Allow the district to yield between complete meshes. A page remains
       // off scene until every material and all shadow data are ready.
       work+=stamps.length+24

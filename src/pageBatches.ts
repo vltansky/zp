@@ -35,8 +35,9 @@ type Cluster={members:Map<T.Object3D,number>;pools:Map<string,Pool>;pooled:Map<T
 const span=4
 // The middle ring streams in dense tree bins that are worth culling page by
 // page. Merging them all added 25 to 75 thousand triangles per view, so only
-// bins cheaper than their own draw call join.
-const light=600
+// bins cheaper than their own draw call join. Compact 2x2 near clusters keep
+// culling tight enough to pool mid-size kerb, bark and shadow-decal bins too.
+const light=600,nearLight=3200
 
 const triangles=(m:T.InstancedMesh)=>(m.geometry.index?.count??m.geometry.attributes.position.count)/3*m.count
 const poolCapacity=(count:number)=>Math.max(32,Math.ceil(count*1.5))
@@ -54,14 +55,14 @@ function orderIndependentTransparent(m:T.Material){
 // children, and order-dependent transparents keep their per-page sort order.
 // Custom hooks (e.g. thinWires onBeforeShadow), named specials, and animated
 // crown fades stay unpooled.
-function mergeable(o:T.Object3D,lod:number,allowShadow:boolean):o is T.InstancedMesh{
+function mergeable(o:T.Object3D,lod:number,allowShadow:boolean,limit:number):o is T.InstancedMesh{
   return o instanceof T.InstancedMesh&&o.visible&&o.count>0&&o.name===''&&!!o.instanceColor&&
     (allowShadow||(!o.castShadow&&!o.receiveShadow))&&
     o.onBeforeRender===defaultBeforeRender&&o.onBeforeShadow===defaultBeforeShadow&&
     !o.customDepthMaterial&&!o.customDistanceMaterial&&isIdentity(o)&&
     o.geometry!==crownSprays&&o.geometry!==columnSprays&&
     !Array.isArray(o.material)&&(!o.material.transparent||orderIndependentTransparent(o.material))&&
-    (lod>1&&!o.material.transparent||triangles(o)<=light)
+    (lod>1&&!o.material.transparent||triangles(o)<=limit)
 }
 
 export class PageBatches{
@@ -270,9 +271,10 @@ export class PageBatches{
   private bins(cluster:Cluster){
     const bins=this.binMap
     bins.clear()
+    const limit=this.span<=2?nearLight:light
     for(const [furniture,lod] of cluster.members)for(const mesh of furniture.children){
       if(mesh instanceof T.InstancedMesh&&cluster.pooled.has(mesh))continue
-      if(!mergeable(mesh,lod,this.allowShadow))continue
+      if(!mergeable(mesh,lod,this.allowShadow,limit))continue
       const key=`${mesh.geometry.id}|${(mesh.material as T.Material).id}|${mesh.castShadow?1:0}|${mesh.receiveShadow?1:0}|${mesh.renderOrder}`
       const bin=bins.get(key)
       if(bin){bin.sources.push(mesh);bin.count+=mesh.count}

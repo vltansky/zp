@@ -396,7 +396,9 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
     for(let wi=0;wi<total;wi++){
       const guest=wi<peers.length
       const mass=wi>=street,w=guest?peers[wi]:wi<played?cast[wi-peers.length]:wi<staged?riders[wi-played]:mass?throng[wi-street]:people[wi-staged]
-      sphere.center.set(w.x,w.y+.9,w.z)
+      const glide=!guest&&w.acc&&w.speed>.05&&!w.ride&&!w.seated&&!w.reaction?w.acc*w.speed:0
+      const wx=glide?w.x+Math.sin(w.heading)*glide:w.x,wz=glide?w.z+Math.cos(w.heading)*glide:w.z
+      sphere.center.set(wx,w.y+.9,wz)
       const range=sphere.center.distanceTo(cam.position)
       // A crowd of players steps down to the plain figure sooner.
       const distance=guest?range*1.8:mass?Math.max(range,farWalker+.01):range
@@ -427,7 +429,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       const breadth=body<0?w.scale*((f.tile<4?.91:1.015)+.064*f.frame+.038*((w.seed%19)/9-1)):tall*(1+.03*f.frame)
       if(climbing)entryPlacement(mat,w.ride!.mount,w.ride!.t,w.ride!.car.service!.coach,tall,breadth,!!w.ride!.exit)
       else if(inside)mat.copy(w.ride!.mount)
-      else mat.makeRotationY(w.heading).setPosition(w.x,w.y,w.z)
+      else mat.makeRotationY(w.heading).setPosition(wx,w.y,wz)
       mat.scale(axes.set(breadth,tall,tall))
       grade.set(0,0)
       // Stairs, seats and vehicles already have authored support heights. A player
@@ -457,7 +459,7 @@ export function* crowd(body:T.Group,clips:T.AnimationClip[],height:Elevation,cut
       support.copy(mat)
       support.elements[1]+=grade.x*tall
       support.elements[9]+=grade.y*tall
-      const si=strides.indexOf(w.stride),cycle=w.stride.length,step=si*(frames+1)+w.phase%cycle/cycle*frames
+      const si=strides.indexOf(w.stride),cycle=w.stride.length,step=si*(frames+1)+(w.phase+glide)%cycle/cycle*frames
       const idle=restStart+w.rest*restFrames
       let t=step,blend=w.blend
       const cover=w.ride||w.seated?0:w.cover??0,raise=w.seated?0:w.raise??0

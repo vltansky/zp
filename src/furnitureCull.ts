@@ -49,7 +49,7 @@ export function subCells(geo:T.BufferGeometry,stamps:Stamp[]){
 
 // Wrap a part in a LOD whose far level is empty. The margin keeps a part
 // from flickering when the camera stops right at its range.
-export function visibilityRange(mesh:T.InstancedMesh,stamps:Stamp[]):T.Object3D{
+export function visibilityRange(mesh:T.InstancedMesh,stamps:Stamp[],near=false):T.Object3D{
   mesh.computeBoundingSphere()
   clipFurniture(mesh)
   const geo=mesh.geometry
@@ -59,9 +59,9 @@ export function visibilityRange(mesh:T.InstancedMesh,stamps:Stamp[]):T.Object3D{
   const size=2*geo.boundingSphere!.radius*scale
   const {center,radius}=mesh.boundingSphere!
   const reach=Math.max(minRange,size*pixels)+radius
-  // Furniture pages end near 320 m and the page LOD drops them first. A
-  // longer range would only add a LOD update per part and frame.
-  if(reach>480)return mesh
+  // Near (lod=0) pages downgrade to lod=1 by ~250 m and distant pages end near
+  // 320 m; a LOD beyond that never fires and blocks PageBatches pooling.
+  if(reach>(near?260:480))return mesh
   const lod=new T.LOD()
   lod.position.copy(center)
   mesh.position.copy(center).negate()
@@ -98,7 +98,9 @@ function clipFurniture(mesh:T.InstancedMesh){
     material.onBeforeCompile!==T.Material.prototype.onBeforeCompile&&!material.userData.wires||
     ('displacementMap' in material&&material.displacementMap))return
   const triangles=(geometry.index?.count??geometry.attributes.position.count)/3
-  if(count*triangles<768)return
+  // Leave bins <= 3200 tris hook-free so near PageBatches (span=2) can pool
+  // them across adjacent pages instead of paying per-page draws and JS loops.
+  if(count*triangles<3600)return
   if(!geometry.boundingSphere)geometry.computeBoundingSphere()
   const gs=geometry.boundingSphere!
   // Precompute local-space bounding spheres [cx, cy, cz, r] once at setup
