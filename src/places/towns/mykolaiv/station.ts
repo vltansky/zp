@@ -13,7 +13,7 @@ function ribbon(f:Face,from:number,to:number,y:number,h:number,pitch:number,lod:
   bays(from,to,Math.max(1,Math.round(w/pitch)),(x,i,step)=>f.pane(x,y,step-(lod?.1:.16),h,d+.05,3+i%3,sash))
 }
 
-// Commons, "Mykolaiv railway station" day and night views: a studded ring, a
+// From day and night photographs of the front: a studded ring, a
 // square hub on four arms and four long points on a ribbed yellow field.
 function emblem(f:Face,x:number,y:number,r:number,d:number,lod:number){
   const seg=[32,20,12][lod]
