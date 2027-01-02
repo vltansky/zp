@@ -14,6 +14,7 @@ const crossings=[
   {id:'sichi',x:-2534.6,z:1107.2,dir:[.573,.819]},
   {id:'naukovoho-mistechka',x:-2342.9,z:974.9,dir:[.366,.931]},
   {id:'west-ramp-street',x:-2435,z:1008.4,dir:[-.597,-.802]},
+  {id:'west-pair',x:-3278.28,z:3963.23,dir:[-0.680,0.733]},
   {id:'khortytsia-approach',x:-1168.8,z:712.9,dir:[.912,-.409]},
 ]
 const heading=([px,pz],[tx,tz])=>Math.atan2(tx-px,pz-tz)

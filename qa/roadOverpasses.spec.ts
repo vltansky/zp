@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {distance,isDrive,nearest,type Edge} from '../src/geography.ts'
 import {velycharaBanks} from '../src/places/terrain/velychara.ts'
+import {westOverpassBanks} from '../src/places/terrain/westOverpass.ts'
 import {Player} from '../src/motion.ts'
 import {Traffic,type Motorist} from '../src/traffic.ts'
 import {roadCrossings,roadClear,roadSlab,walkSlab} from '../src/roadOverpasses.ts'
@@ -29,8 +30,6 @@ const exceptions=new Map([
   ['368431593/87141800',1.6],
   // Short spans the DEM puts at street level: no ramp room for 5.2 m.
   ['387694544/387694545',-1.2],
-  ['457855445/1171249041',-.1],
-  ['457855448/1171249041',-.2],
 ])
 
 function crossings(){
@@ -168,6 +167,32 @@ test('Velychara ramp joins both banks and clears the full width of the lower roa
     const y=w.height(x,z),deck=w.deck(e,((x-e.a[0])*(e.b[0]-e.a[0])+(z-e.a[1])*(e.b[1]-e.a[1]))/e.len**2)
     assert.ok(deck-roadSlab-y>=roadClear,`clearance ${deck-roadSlab-y} at ${s}, ${t}`)
     assert.equal(w.ground(x,z,y,true),y)
+  }
+})
+
+test('the paired western overpass clears the lower road and meets gentle approaches',()=>{
+  const lower=w.city.roads.find(r=>r.id===1171249041)!
+  for(const [deck,approaches] of [[457855445,[457855446,457855442]],[457855448,[457855444,457855447]]] as const){
+    const r=w.city.roads.find(r=>r.id===deck)!
+    assert.ok(roadCrossings(w.city.roads,r).some(c=>c.under===lower))
+    for(const [i,id] of approaches.entries()){
+      const end=i?r.p.at(-1)!:r.p[0]
+      assert.ok(Math.abs(w.height(...end)-w.bridges.get(r)![i]-.14)<.01,'step at '+deck)
+      const road=w.city.roads.find(r=>r.id===id)!
+      for(let j=1;j<road.p.length;j++){
+        const [x,z]=road.p[j-1],[a,b]=road.p[j],len=Math.hypot(a-x,b-z)
+        for(let s=0;s+2<=len;s+=2){
+          const at=(s:number)=>w.height(x+(a-x)*s/len,z+(b-z)*s/len)
+          if(distance([x,z],end)<160)assert.ok(Math.abs(at(s+2)-at(s))/2<.085,'steep approach '+id)
+        }
+      }
+    }
+  }
+  // The banks leave the whole lower carriageway at its own level.
+  const fill=westOverpassBanks(w.city.roads,()=>0)
+  for(let j=1;j<lower.p.length;j++){
+    const [x,z]=lower.p[j-1],[a,b]=lower.p[j],len=Math.hypot(a-x,b-z),u=(a-x)/len,v=(b-z)/len
+    for(let s=0;s<=len;s+=2)for(const d of [-lower.w/2,0,lower.w/2])assert.equal(fill(x+s*u+d*v,z+s*v-d*u),0)
   }
 })
 
