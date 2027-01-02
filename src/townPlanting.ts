@@ -1,4 +1,5 @@
 import {kerbTrees} from './kerbTrees.ts'
+import {withTownSquares} from './places/towns/squares.ts'
 import {distance,inArea} from './planar.ts'
 import type {Survey} from './treeSurvey.ts'
 import type {Area,City,Point} from './types.ts'
@@ -102,5 +103,5 @@ export function plantTown(city:City,clearings:readonly Clearing[]=[]):Survey{
     sow([l-ring,t-ring,r+ring,d+ring],low?garden:courtyard,low?70:90,
       (x,z)=>!(x>l-3.5&&x<r+3.5&&z>t-3.5&&z<d+3.5)&&x>l-ring&&x<r+ring&&z>t-ring&&z<d+ring)
   }
-  return {nodes:[],rows:kerbTrees(city,clear),pages:[...pages.values()].map(({i,j,bytes})=>[i,j,btoa(bytes)])}
+  return {nodes:[],rows:kerbTrees(withTownSquares(city),clear),pages:[...pages.values()].map(({i,j,bytes})=>[i,j,btoa(bytes)])}
 }

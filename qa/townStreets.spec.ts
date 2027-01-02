@@ -2,8 +2,9 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {bustle} from '../src/bustle.ts'
-import {World,distance,nearest} from '../src/geography.ts'
+import {World,distance,inArea,nearest} from '../src/geography.ts'
 import {kerbTrees} from '../src/kerbTrees.ts'
+import {withTownSquares} from '../src/places/towns/squares.ts'
 import {townPlaces} from '../src/towns.ts'
 import {plantTown} from '../src/townPlanting.ts'
 import {roadsideLights} from '../src/tramSupports.ts'
@@ -42,6 +43,14 @@ test('kerb trees repeat and stand clear of roads, crossings and walls',()=>{
     }
     // Campus fences follow from the map later than the rows do.
     assert.ok(blocked<checked*.002,`${id} ${blocked} of ${checked} in walls`)
+  }
+})
+
+test('kerb trees leave paved squares open',()=>{
+  for(const [id,own] of maps){
+    const city={...own,town:id},squares=withTownSquares(city).areas.filter(a=>a.type==='pedestrian'||a.type==='square')
+    const inside=plantTown(city).rows!.flatMap(r=>r.stems).filter(([x,z])=>squares.some(a=>inArea(x,z,a)))
+    assert.deepEqual(inside,[],id)
   }
 })
 

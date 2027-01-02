@@ -38,12 +38,16 @@ function surroundings(city:City){
     else if(drive.test(r.type))line(r.p,half+1.4,half+(r.type==='service'?3.5:8),r.id)
     else line(r.p,half+.7)
   }
+  const fill=(a:Area)=>{
+    const xs=a.p.map(q=>q[0]),zs=a.p.map(q=>q[1])
+    add({a:[Math.min(...xs),Math.min(...zs)],b:[Math.max(...xs),Math.max(...zs)],pad:0,corner:0,inside:a})
+  }
   for(const b of city.buildings){
     line([...b.p,b.p[0]],2.9)
     // The edges alone would let a stem stand in the middle of a hall.
-    const xs=b.p.map(q=>q[0]),zs=b.p.map(q=>q[1])
-    add({a:[Math.min(...xs),Math.min(...zs)],b:[Math.max(...xs),Math.max(...zs)],pad:0,corner:0,inside:b})
+    fill(b)
   }
+  for(const a of city.areas)if(a.type==='pedestrian'||a.type==='square')fill(a)
   for(const d of city.details??[])if(d.p.length>1)line(d.p,1.3)
   for(const i of city.items)if(i.type==='crossing'||i.type==='bus_stop')
     add({a:i.p,b:i.p,pad:i.type==='crossing'?8:11,corner:0})
