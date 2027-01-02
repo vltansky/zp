@@ -1114,8 +1114,7 @@ export class Controls{
     el('takePin').onclick=()=>{const pin=this.crew?.offered(true);if(pin)mark(pin.point)}
     el('goal').onclick=()=>{atlas.goal=undefined}
     el('layer').onclick=()=>{atlas.satellite=!atlas.satellite;el('layer').textContent=atlas.satellite?tr('Вулиці'):tr('Супутник');atlas.render()}
-    el('layer').hidden=!!town;el('fit').onclick=()=>{atlas.fit();atlas.render()}
-    el('minus').onclick=()=>atlas.zoomBy(.65);el('plus').onclick=()=>atlas.zoomBy(1.6)
+    el('layer').hidden=!!town;el('fit').onclick=()=>{atlas.fit();atlas.render()};el('minus').onclick=()=>atlas.zoomBy(.65);el('plus').onclick=()=>atlas.zoomBy(1.6)
     atlas.map.onwheel=e=>{e.preventDefault();atlas.zoomBy(e.deltaY>0?.8:1.25,atlas.point(e))}
     let pan:Point|undefined,travel=0
     atlas.map.onpointerdown=e=>{if(!e.isPrimary)return;pan=[e.clientX,e.clientY];travel=0;atlas.map.setPointerCapture(e.pointerId)}

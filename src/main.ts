@@ -871,7 +871,7 @@ async function start(){
     join()
   }
   const accountReturn=params.get('account')
-  const dueLesson=directStart&&lessonDue(firstVisit)
+  const dueLesson=directStart&&!away&&lessonDue(firstVisit)
   const shouldPromptArrival=!lobby&&directStart&&opening&&!atHome&&!seasonSpot&&player.drive&&!params.has('trial')&&
     accountReturn!=='connected'&&accountReturn!=='ready'&&accountReturn!=='error'
   let revealed=false,arrivalPrompted=false

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {device} from '../../../../deviceProfile.ts'
 import {diffuse} from '../../../../surface.ts'
 import type {Edge,World} from '../../../../geography.ts'
 import type {Point} from '../../../../types.ts'
@@ -18,7 +19,7 @@ function jointed(){
   map.magFilter=T.LinearFilter
   map.minFilter=T.LinearMipmapLinearFilter
   map.generateMipmaps=true
-  map.anisotropy=8
+  map.anisotropy=Math.min(8,device.anisotropy)
   map.needsUpdate=true
   return map
 }
