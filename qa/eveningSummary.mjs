@@ -1,5 +1,7 @@
 import {execFileSync} from 'node:child_process'
 import {appendFileSync} from 'node:fs'
+import {request} from 'node:http'
+import {json} from 'node:stream/consumers'
 import {readChanges} from '../changelog.mjs'
 import {cityDistrict} from '../src/cityDistrict.ts'
 
@@ -29,16 +31,23 @@ export function shortlist(entries,limit = listed) {
 export const checked = ({picks},candidates) =>
   ({picks:[...new Set(picks)].map(n => candidates[n-1]?.id).filter(Boolean)})
 
+// fetch gives up after 300 s without response headers, whatever its signal says. A slow runner reads the list longer.
+export async function ask(url,body) {
+  const res = await new Promise((resolve,reject) => {
+    request(url,{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(20*60000)},resolve)
+      .on('error',reject).end(JSON.stringify(body))
+  })
+  if (res.statusCode !== 200) throw new Error('Local inference HTTP '+res.statusCode)
+  return json(res)
+}
+
 async function summarise(entries) {
   const candidates = shortlist(entries)
   const list = candidates.map(({text},i) => `${i+1}. ${withoutAuthor(text).slice(0,260)}`).join('\n')
-  const res = await fetch('http://127.0.0.1:8185/v1/chat/completions',{
-    method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(20*60000),
-    body:JSON.stringify({response_format,temperature:0,max_tokens:100,chat_template_kwargs:{enable_thinking:false},
-      messages:[{role:'system',content:instructions},{role:'user',content:list}]})
+  const body = await ask('http://127.0.0.1:8185/v1/chat/completions',{
+    response_format,temperature:0,max_tokens:100,chat_template_kwargs:{enable_thinking:false},
+    messages:[{role:'system',content:instructions},{role:'user',content:list}]
   })
-  if (!res.ok) throw new Error('Local inference HTTP '+res.status)
-  const body = await res.json()
   const reply = JSON.parse(body.choices[0].message.content)
   if (process.env.RAW) console.error(body.usage,JSON.stringify(reply,null,1))
   return checked(reply,candidates)
