@@ -81,10 +81,9 @@ ${raceSignalStyle}
  & select{width:47%}
  & p{margin:10px 0;text-align:center;font-weight:650;color:white}
  & h2{text-align:center}
- & .cover,&[data-step=new] .plan{background:center 54%/cover url("${cover}")}
+ & .cover{background:center 54%/cover url("${cover}")}
  & .cover{height:100px;border-radius:12px;margin-bottom:12px}
- &[data-step=new] .plan>*{display:none}
- &:is([data-step=rules],[data-step=published],[data-step=review]) canvas{cursor:grab}
+ &:is([data-step=published],[data-step=review]) canvas{cursor:grab}
  @media(max-width:760px) and (orientation:portrait){
    & .plan{flex:1}
    & section{flex:0 1 auto;max-height:55%;padding:14px;border-radius:18px 18px 0 0}
@@ -97,7 +96,17 @@ ${raceSignalStyle}
  }
 }
 body:has(#goldRace) :is(#controlsGuide,#voiceGuide,#fireworkStatus,#fireworkHint){display:none}
-#goldCreator .creatorChoices>div+div{border-top:1px solid #536175;margin-top:16px;padding-top:16px}
+#goldCreator[data-step=new]{width:min(490px,94vw);height:fit-content;max-height:94dvh}
+#goldCreator[data-step=new] .layout{display:block;flex:auto;overflow:auto;background:#0c162b}
+#goldCreator[data-step=new] .plan{display:none}
+#goldCreator[data-step=new] section{background:transparent;max-height:none;padding:4px 16px 18px}
+#goldCreator .creatorChoices{display:grid;gap:14px}
+#goldCreator .creatorChoices .mode{display:flex;align-items:center;gap:12px;text-align:left;background:#1b3049;color:white;border:1px solid #41546d;padding:18px 12px;font-size:clamp(16px,4.3vw,20px);font-weight:800}
+#goldCreator .creatorChoices .mode:is(:hover,:focus-visible){border-color:var(--lime);background:#213c59}
+#goldCreator .mode svg{flex:none;width:36px;height:36px;color:var(--lime)}
+#goldCreator #clear svg{color:#73c7ff}
+#goldCreator .mode small{display:block;color:#c9d7e7;font-size:14px;font-weight:500;margin-top:4px}
+#goldCreator .mode span:last-child{margin-left:auto;font-size:26px}
 #goldCreator .creatorChoices button+button{margin-top:6px}
 #goldCreator #undoStop{width:auto}
 #goldCreator #driveTrack{width:100%;min-height:44px;margin-bottom:8px}

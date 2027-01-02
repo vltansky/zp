@@ -154,6 +154,11 @@ export const style=`
 #gameDesk li .next .track{color:#caff59}
 #gameDesk li .done .track{color:oklch(.78 .13 152)}
 #gameDesk .cup{display:flex;width:calc(100% - 32px);margin:14px auto 0;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:14px 18px 14px 44px;border-radius:10px;color:#102024;background:linear-gradient(110deg,#caff59,#62e8c9);position:relative;overflow:hidden}
+#gameDesk .cup.workshop{align-items:center;padding-block:9px;gap:6px}
+#gameDesk .workshop b{flex:1 0 120px}
+#gameDesk .workshop button{min-height:44px;flex:auto;border-radius:9px;padding:0 10px;background:#ffffff91;color:#102024;font-weight:750}
+#gameDesk .workshop .workshopMake{background:#102024;color:white}
+#gameDesk .workshop button:hover{outline:2px solid #102024}
 #gameDesk .cup::before{content:"";position:absolute;inset:0 auto 0 -8px;width:38px;transform:skew(-15deg);background:repeating-conic-gradient(#102024 0 25%,transparent 0 50%) 0 0/20px 20px}
 #gameDesk .rallyStart{padding-left:18px;background:linear-gradient(110deg,#ffc24d,#ffe2a3)}
 #gameDesk .rallyStart::before{content:none}

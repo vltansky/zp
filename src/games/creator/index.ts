@@ -11,7 +11,7 @@ import {blank,complete,pins,valid,type Design,type Pin,type Side} from './gold.t
 import {play} from './drive.ts'
 import {api,type Game} from './catalog.ts'
 import {sample,title} from './routes.ts'
-import {heading,screens,steps,type Screen} from './steps.ts'
+import {modeButton,heading,screens,steps,type Screen} from './steps.ts'
 import {fresh,isTrack,validTrack,maxStops,type Track} from './course.ts'
 import {driveTrack} from './trackRun.ts'
 import {buildCourse,maxDistance} from './planTrack.ts'
@@ -33,7 +33,7 @@ const stats=(g:Game)=>tr('Гравці')+' '+g.players+'　♥ '+g.likes+'　'+t
 export function creator(stage:Stage){
   const city=stage.world.city,dlg=document.createElement('dialog')
   dlg.id='goldCreator'
-  dlg.innerHTML='<header><button id="back" aria-label="'+tr('Назад')+'">‹</button><strong class="progress"></strong><strong class="normal">'+tr('Поліція та грабіжники')+'</strong><button id="games">'+tr('Ігри спільноти')+'</button><button id="make">'+tr('Створити заїзд')+'</button><button id="close" aria-label="'+tr('Закрити')+'">'+icon('close')+'</button></header>'+
+  dlg.innerHTML='<header><button id="back" aria-label="'+tr('Назад')+'">‹</button><strong class="progress"></strong><strong class="normal">'+tr('Поліція та грабіжники')+'</strong><button id="games">'+tr('Ігри спільноти')+'</button><button id="make">'+tr('Створити гру')+'</button><button id="close" aria-label="'+tr('Закрити')+'">'+icon('close')+'</button></header>'+
     '<div class="layout"><div class="plan"><canvas></canvas><div class="zoom"><button id="out">−</button><button id="fit">'+tr('Усі точки')+'</button><button id="in">+</button></div></div><section></section></div><output aria-live="polite"></output>'
   const sheet=document.createElement('style');sheet.textContent=style;document.head.append(sheet)
   stage.root.append(dlg)
@@ -127,7 +127,7 @@ export function creator(stage:Stage){
       panel.innerHTML=trackView?trackPanel(raceStep,trackView,meters):steps(step,d,pin,ready,!!source)
       if(step==='new'&&!trackView){
         const remix=isTrack(previous?.design)&&raceSource
-        panel.innerHTML='<div class="creatorChoices"><div><h2>'+tr('Перегони')+'</h2><button id="newTrack" class="primary">'+tr('Прокласти трасу')+'</button>'+
+        panel.innerHTML='<div class="creatorChoices"><div>'+modeButton('newTrack',tr('Перегони'),tr('Прокласти трасу'))+
           (remix?'<button id="cloneTrack">'+tr('Змінити цей маршрут')+'</button>':'')+
           (track.stops.length?'<button id="resumeTrack">'+tr('Продовжити чернетку')+'</button>':'')+'</div><div>'+panel.innerHTML+'</div></div>'
       }
@@ -235,11 +235,12 @@ export function creator(stage:Stage){
   dlg.onchange=e=>{
     const el=e.target as HTMLSelectElement
     if(view==='edit'&&racing&&el.dataset.race&&!busy){
+      raceMark('settings')
       if(el.dataset.race==='pace')track.pace=Number(el.value)
       else track.rain=el.value==='1'
       saveTrack();return
     }
-    if(el.dataset.option&&view==='edit'&&!busy){draft[el.dataset.option as 'seconds'|'speed']=+el.value;changed()}
+    if(el.dataset.option&&view==='edit'&&!busy){mark('settings');draft[el.dataset.option as 'seconds'|'speed']=+el.value;changed()}
   }
   dlg.onclick=e=>{
     const b=(e.target as HTMLElement).closest('button')
@@ -317,6 +318,10 @@ export function creator(stage:Stage){
       direct=false
       if(route){
         shared=null
+        if(route==='new'){
+          previous=undefined;source=undefined;raceSource=undefined
+          mark('edit');return go('new')
+        }
         show('sample')
         if(route!=='demo')void run(async()=>detail(await api('detail',{id:route})))
         return

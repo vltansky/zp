@@ -25,6 +25,16 @@ export function gameMap(bounds:number[],launch:(id:string)=>void){
   button.textContent=tr('Ігри')
   // One of the map's tabs, next to people and places.
   ;(document.getElementById('mapTabs')??group.parentElement!).append(button)
+  const make=document.createElement('button')
+  make.id='mapMake'
+  make.textContent='+ '+tr('Створити гру')
+  make.onclick=()=>{
+    telemetry?.used('gold','map-create')
+    places.close()
+    for(const id of ['settings','cityMenu'])document.querySelector<HTMLDialogElement>('#'+id)?.close()
+    launch('new')
+  }
+  group.after(make)
   group.add(new Option(tr('Ігри спільноти'),'games'))
   const change=()=>group.dispatchEvent(new Event('change'))
   let retry=false
