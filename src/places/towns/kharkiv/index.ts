@@ -1,2 +1,5 @@
+export {place as administration} from './administration.ts'
 export {place as derzhprom} from './derzhprom.ts'
+export {place as hotel} from './hotel.ts'
+export {place as karazin} from './karazin.ts'
 export {place as station} from './station.ts'
