@@ -429,7 +429,7 @@ export class Controls{
     <label>${tr('Вид із салону')} <kbd>Z</kbd><input type="checkbox" id="cabinSeat"></label>
     <button id="recover">${tr('Повернути авто на дорогу')} <kbd>X</kbd></button>
     <h4>${tr('Місто')}</h4>
-    <label>${tr('Дорожній рух і перехожі')}<input type="checkbox" id="traffic"></label>
+    <label>${tr('Дорожній рух і перехожі')}<input type="checkbox" id="traffic"></label><label>${tr('Поліція зупиняє за порушення')}<input type="checkbox" id="patrols" checked></label>
     <h4>${tr('Радіо')}</h4>
     <label>${tr('Станція')}<select id="station"></select></label>
     <button id="music"><span id="radioStatus" aria-live="polite"></span></button></section>

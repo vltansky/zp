@@ -1,9 +1,29 @@
 import {Face} from '../masonry.ts'
-import type {Place} from './place.ts'
+import type {BuildingHooks,Place} from './place.ts'
+
+// Count from the roof because the shops hide the lower rows. Windows
+// project 41 mm from the wall. At LOD 2 they are baked into the wall itself.
+function bands(edge:number,levels:number,rows:number[],tone:number,blind=false):BuildingHooks{
+  return {
+    upperBay:blind?side=>side===edge:undefined,
+    facade({building:{p},b,y,top,lod}){
+      if(lod===2)return false
+      const f=new Face(p[edge+1],p[edge],b),rise=(top-y-.66)/levels
+      for(const row of rows)f.panel(f.length/2,top-row*rise+.04,f.length,rise-.08,.012,tone,b.stucco)
+      return false
+    }
+  }
+}
 
 // The source edges run right to left as seen from the street.
 // The blue strip disappears behind a two-storey building after six panels.
 export const place:Place={name:'baburka-panels',buildings:[
+  [112067850,bands(3,9,[2,3,4],0x915b4e)],
+  [112067836,bands(5,9,[2,3,4],0x915b4e)],
+  [51014136,bands(0,10,[3,6],0xe4e2dc,true)],
+  [51014137,bands(0,10,[3],0xe4e2dc,true)],
+  [51014138,{upperBay:edge=>edge===0}],
+  [1541094823,{upperBay:edge=>edge===1}],
   [112167212,{
     upperBay:edge=>edge===1,
     facade({building:{p},b,y,top}){
