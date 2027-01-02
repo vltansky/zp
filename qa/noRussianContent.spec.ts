@@ -9,14 +9,14 @@ const read=(file:string)=>readFileSync(new URL(file,root),'utf8')
 const word=(list:string)=>new RegExp(`(?<![\\p{L}\\p{N}])(?:${list})`,'iu')
 const telecomAndAirlines=word('мтс(?!\\p{L})|mts(?!\\p{L})|билайн|beeline|мегафон|megafon|а[эе]рофлот|aeroflot|трансаэро')
 const tied=[
-  word('москв|московс|moscow|росси|росій|русск|russia|кремл|ссср|срср|ussr|погибшим вов'),
+  word('старомосков|москв|московс|moscow|росси|росі[йїяює]|русск|russia|кремл|ссср|срср|ussr|погибшим вов'),
   word('санкт-петербург|петербург|новосибирск|екатеринбург|ростов|белгород|краснодар|сочи(?!\\p{L})'),
-  word('сбер|sber|втб(?!\\p{L})|vtb|альфа-?банк|газпром|gazprom|лукойл|lukoil|роснефт|rosneft|тнк(?!\\p{L})'),
+  word('сбер|sber|втб(?!\\p{L})|vtb|альфа[- ]?банк|газпром|gazprom|лукойл|lukoil|роснефт|rosneft|тнк(?!\\p{L})'),
   telecomAndAirlines,
   word('яндекс|yandex|вконтакте|vkontakte|vk\\.com|одноклассник|mail\\.ru|касперск|kaspersky|навител'),
   word('детский мир|faberlic|спортмастер|sportmaster|глория джинс|gloria jeans|балтика|baltika|русское радио|первый канал'),
   word('оппозиционный блок|опозиційний блок|партия регионов|единая россия|путин|крым|новоросси'),
-  word('упц мп')
+  word('упц \\(?мп')
 ]
 const offence=(s:string)=>tied.find(re=>re.test(s))
 // The war's own name on memorials to its Ukrainian victims.
@@ -48,7 +48,7 @@ function* names(o:unknown):Generator<string>{
 }
 
 test('the rule catches what was removed and spares ordinary words',()=>{
-  for(const s of ['ДЕТСКИЙ МИР','Москва','Сбербанк России','МТС','АЭРОФЛОТ','СССР','faberlic','ОППОЗИЦИОННЫЙ БЛОК','КРЫМ','Свято-покровський собор УПЦ МП','"Русский трактиръ"'])
+  for(const s of ['ДЕТСКИЙ МИР','Ощадбанк Росії','Альфа Банк','УПЦ (МП)','Старомосковська вулиця','Москва','Сбербанк России','МТС','АЭРОФЛОТ','СССР','faberlic','ОППОЗИЦИОННЫЙ БЛОК','КРЫМ','Свято-покровський собор УПЦ МП','"Русский трактиръ"'])
     assert.ok(offence(s),s)
   for(const s of ['Київ','Росинка','Весёлый Роджер','КРИТИЙ РИНОК','ВАЗ-2107','Новомосковська вулиця'])
     assert.ok(!offence(s),s)
