@@ -21,7 +21,8 @@ test('a change made in an unpacked GitHub ZIP is sent without git history',async
     mkdirSync(join(source,'src/places'),{recursive:true})
     writeFileSync(join(source,'src/places/old.ts'),'export const a=1\n')
     writeFileSync(join(source,'package.json'),'{"type":"module"}\n')
-    writeFileSync(join(source,'.gitignore'),'dist\n')
+    // Like the real archive, exclude the test runner's inherited Node cache.
+    writeFileSync(join(source,'.gitignore'),'dist\nnode_modules/\n')
     git(source,'init','-q');git(source,'add','-A');git(source,'commit','-qm','main')
     const commit=git(source,'rev-parse','HEAD')
     git(source,'archive','--format=zip','--prefix=zp-main/','-o',join(root,'main.zip'),'HEAD')

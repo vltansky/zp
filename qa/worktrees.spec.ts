@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
-import {mkdirSync,mkdtempSync,realpathSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
+import {mkdirSync,mkdtempSync,realpathSync,rmSync,statSync,symlinkSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {keep,parse} from './worktrees.mjs'
@@ -21,7 +21,10 @@ test('only a worktree with nothing of its own may be removed',t=>{
 
   assert.equal(keep(trees()[0],{busy:[],here:dir,days:0,upstream:'main'}),'main checkout')
   assert.equal(reason(),undefined)
-  assert.match(reason({days:3})??'',/used 0\.0 days ago/)
+  // Measure age against the fixture's filesystem clock, including in shared test workers.
+  const now=statSync(work).mtimeMs+60_000
+  assert.match(reason({days:3,now})??'',/used 0\.0 days ago/)
+  assert.equal(reason({days:3,now:now+4*86400_000}),undefined)
   assert.equal(reason({here:join(work,'src')}),'current')
   assert.equal(reason({busy:[join(work,'src')]}),'a process works in it')
   assert.equal(reason({busy:[work+'-other']}),undefined)
