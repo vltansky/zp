@@ -33,6 +33,7 @@ import {clonedTexture} from './textureCache.ts'
 import {masonryMaterial} from './facadeMaterials.ts'
 
 import {hash} from './buildingStyle.ts'
+import {syncMaterialVariants} from './materialVariant.ts'
 import {uploadOnce} from './uploadOnce.ts'
 export {hash} from './buildingStyle.ts'
 
@@ -78,6 +79,7 @@ const signLight={value:0}
 export function setWindowLight(day:number){
   signLight.value=Math.pow(1-day,1.5)*.68
   windowGlow.value=glassMaterial.emissiveIntensity=Math.pow(1-day,1.7)*1.5
+  syncMaterialVariants(glassMaterial)
 }
 function atlas() {
   const canvas=document.createElement('canvas')

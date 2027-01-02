@@ -231,3 +231,12 @@ a{color:var(--accent)}
 #mapGroup{min-width:0}
 #places:has(#mapGames[aria-pressed=true]) #fireworkMap{display:none}
 body.gaming #mapGames,#places.pickSpawn #mapGames{display:none}
+.routeResult{width:min(318px,80vw);max-width:80vw;font-variant-numeric:tabular-nums}
+.routeResult table{width:100%;margin:7px 0;color:white;text-align:right;border-spacing:0 3px}
+.routeResult th{font-size:.8em;opacity:.8}
+.routeResult :is(th,td){padding:0 4px}
+.routeResult :is(th,td):first-child{text-align:left}
+.routeResult .faster td:last-child{color:var(--accent)}
+.routeResult button{float:right;min-height:36px;padding:0 12px;border-radius:7px;background:var(--accent);color:var(--bg);font-weight:650}
+.routeResult span{display:inline-block;padding:9px 0;color:var(--ink)}
+@media(max-width:380px){.routeResult{font-size:12px}.routeResult :is(th,td){padding:0 2px}}

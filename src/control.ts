@@ -36,8 +36,9 @@ import {soundSwitches} from './soundSwitches.ts'
 import {startRide,transportChooser} from './transportChooser.ts'
 import {shortcut,carLabel,speedReadout} from './transport.ts'
 import {honk} from './roadside.ts'
-import {bestTime,finishLine} from './bestTime.ts'
-import {atFinish,descent,descentFrom,duration} from './itinerary.ts'
+import {RouteClock} from './routeClock.ts'
+import {bestTime} from './bestTime.ts'
+import {descent,descentFrom,duration} from './itinerary.ts'
 import type {citySound} from './citySound.ts'
 import type {Vehicle} from './soundScene.ts'
 import {gameClock} from './gameClock.ts'
@@ -285,7 +286,7 @@ export class Controls{
   story?:(id:string)=>void
   // With `wait` the player only takes the start line, and `begin` runs the clock.
   race?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string;wait?:boolean})=>void
-  begin?:(route:{id:string;to:Point;drive:boolean;title:string})=>void
+  begin?:(route:{id:string;from:Point;to:Point;drive:boolean;title:string})=>void
   // Someone nearby with a task.
   talk?:{readonly offer:string|undefined;readonly card?:{note:string;title:string;go:string};use():void}
   // The door in front of a walker, or something to touch behind it.
@@ -1022,32 +1023,32 @@ export class Controls{
         this.mode();atlas.goal=undefined;places.close();menu.close()
       })
     }
-    const startWalk=(timed:boolean)=>{
-      const p=atlas.selection,path=p.id==='home'?polyakWalk:polyakWalk.slice().reverse()
+    const startWalk=(timed:boolean,p=atlas.selection)=>{
+      const path=p.id==='home'?polyakWalk:polyakWalk.slice().reverse()
       afterDestination(path[0],places,()=>{
         jump({...p,p:path[0],target:path[1]})
         atlas.guideWalk(path)
         telemetry?.used('route',(timed?'timed-':'walk-')+p.id)
-        if(timed&&atlas.walk)atlas.timed={route:p.id,drive:false,elapsed:0}
+        if(timed&&atlas.walk)atlas.timed=new RouteClock(p.id,false,player,atlas.goal!,()=>startWalk(true,p))
         this.mode();places.close();menu.close()
       })
     }
     el('walkRoute').onclick=()=>startWalk(false)
-    el('timedRoute').onclick=()=>{
-      const p=atlas.selection
-      if(p.id!=='damba'){startWalk(true);return}
+    el('timedRoute').onclick=()=>startTimed(atlas.selection)
+    const startTimed=(p:Place)=>{
+      if(p.id!=='damba'){startWalk(true,p);return}
       afterDestination(descent[0],places,()=>{
         jump({...p,id:'descent',p:descent[0],target:descent[1]})
         if(player.toggle('opening'))atlas.guideWalk(descent)
         else{atlas.goal=undefined;this.toast(tr('Немає місця для старту'))}
-        if(atlas.walk){atlas.timed={route:p.id,drive:true,elapsed:0};telemetry?.used('route','timed-'+p.id)}
+        if(atlas.walk){atlas.timed=new RouteClock(p.id,true,player,atlas.goal!,()=>startTimed(p));telemetry?.used('route','timed-'+p.id)}
         this.mode();places.close();menu.close()
       })
     }
     // A route between two places, against the player's own best time.
-    const runTo=({id,drive,title}:{id:string;drive:boolean;title:string},end:{x:number;z:number})=>{
+    const runTo=({id,drive,title,from,to}:{id:string;drive:boolean;title:string;from:Point;to:Point},end:{x:number;z:number})=>{
       atlas.goal=[end.x,end.z]
-      atlas.timed={route:id,drive,elapsed:0,reach:drive?14:6}
+      atlas.timed=new RouteClock(id,drive,player,atlas.goal,()=>this.race?.({id:id.replace(/^joint-/,''),drive,title,from,to}),drive?14:6)
       telemetry?.used('route','timed-'+id)
       this.toast(title+tr(' · час пішов'))
     }
@@ -1063,7 +1064,7 @@ export class Controls{
       else player.yaw=Math.atan2(end.x-player.x,player.z-end.z)
       this.mode();places.close();menu.close()
       if(wait)atlas.goal=undefined
-      else runTo({id,drive,title},end)
+      else runTo({id,drive,title,from,to},end)
     })
     const destination=():Point=>{
       const p=atlas.selection
@@ -1988,6 +1989,7 @@ export class Controls{
     if(take.hidden===!!pin)take.hidden=!pin
     if(pin)this.shown.text('takePin',tr('Прийняти точку · ')+pin.name+' · '+metres(distance([this.player.x,this.player.z],pin.point)))
   }
+  private routeToast=(s:string,ms:number)=>this.toast(s,ms)
   toast(s:string,ms=2400){
     clearTimeout(this.clearToast);el('toast').textContent=s;el('toast').hidden=false
     this.clearToast=window.setTimeout(()=>{el('toast').hidden=true},ms)
@@ -2049,14 +2051,8 @@ export class Controls{
         }
         // Settle on the first active movement tick inside the finish. The
         // slower HUD refresh can run during pause or after a second rolls over.
-        if(atlas.timed&&atlas.goal){
-          atlas.timed.elapsed+=step
-          const {reach}=atlas.timed
-          if(reach?distance([p.x,p.z],atlas.goal)<reach:atFinish(p.x,p.z,atlas.goal,atlas.timed.drive)){
-            this.toast(finishLine(atlas.timed.route,atlas.timed.elapsed))
-            telemetry?.used('route','finished-'+atlas.timed.route)
-            atlas.goal=undefined;this.last=0
-          }
+        if(atlas.timed&&atlas.goal&&atlas.timed.tick(step,p,atlas.goal,this.routeToast)){
+          atlas.goal=undefined;this.last=0
         }
       }
       if(keyboard)this.timing.frame(p,this.keys,now,dt,move)

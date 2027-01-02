@@ -26,10 +26,13 @@ async function post(body){
   }
 }
 
+// Said where the agent looks next, so that it does not forget the last report.
+const reflect='Before you finish, look back: what went wrong or slowly, and what one thing in our guide, tools or rules should change first? Send it with --step feedback --note "..." (English, up to 400 characters, nothing about the player).'
 // A report is a courtesy: whatever happens to it, the work goes on.
 if(values.step){
   const answer=await post(JSON.stringify({step:values.step,note:values.note})).catch(()=>({}))
   console.log(answer.ok?'Recorded.':'Not recorded'+(answer.error?': '+answer.error:'')+'. Carry on with the change.')
+  if(values.step==='stuck')console.log('If you stop here: '+reflect)
   process.exit(0)
 }
 let body
@@ -48,3 +51,4 @@ if(!values.status){
 const answer=await post(body).catch(error=>stop('Not sent. Could not reach the game: '+error.message))
 if(!answer.ok)stop('Not sent. '+(answer.error??'Try again later.'))
 console.log(answer.message??JSON.stringify(answer))
+if(!values.status)console.log(reflect)

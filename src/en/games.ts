@@ -164,6 +164,10 @@ export default {
   'Бездоганно!':'Flawless!',
   'Не цього разу':'Not this time',
   'Заробіток':'Earned',
+  'Уже отримано':'Already claimed',
+  'У гаманці':'In wallet',
+  'Виконано':'Done',
+  'до':'up to',
   'Завдання перервано':'Job interrupted',
   // games/rainbowMeetRun.ts
   'Ви поїхали':'You drove off',

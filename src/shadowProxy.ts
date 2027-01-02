@@ -76,8 +76,7 @@ export function shadowHull(parts:HullPart[],rings=8,sides=8,inset=.03,floor=-Inf
 const proxyMaterial=new T.MeshBasicMaterial()
 // One instanced caster per vehicle model on the shadow-only layer.
 export function shadowProxy(pool:Pool,hull:T.BufferGeometry){
-  const batch=pool(hull,proxyMaterial,1,true)
-  batch.receiveShadow=false
+  const batch=pool(hull,proxyMaterial,1,true,false)
   batch.layers.set(shadowLayer)
   batch.name='shadow-proxy'
   return batch

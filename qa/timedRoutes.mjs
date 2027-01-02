@@ -10,7 +10,7 @@ function check(name,value){
   if(!value)failures.push(name)
 }
 await withBrowser(async browser=>{
-  const {page,errors}=await openGame(browser,{file,hash:'walk-back',offline:true,viewport:{width:1280,height:800},frames:4,timeout:120000,
+  const {page,errors}=await openGame(browser,{file,hash:'walk-back',noRaster:'runner',offline:true,viewport:{width:1280,height:800},frames:4,timeout:120000,
     setup:page=>page.setDefaultTimeout(120000)})
   const key=k=>page.keyboard.press(k)
   const frames=n=>page.evaluate(n=>new Promise(done=>{
@@ -124,6 +124,36 @@ await withBrowser(async browser=>{
     await page.waitForFunction(()=>!sim.ui.paused)
     check(id+' jump cancels',await clean())
     await start(id)
+    // Two finishes with complementary best splits. Retry through the card,
+    // including on a narrow screen. Leave the old full-route record intact.
+    if(id==='home'){
+      await page.setViewportSize({width:360,height:740})
+      for(const second of [false,true]){
+        const result=await page.evaluate(second=>{
+          const {ui,player:p}=sim,a=ui.atlas,[x,z]=a.goal,sx=p.x,sz=p.z
+          const messages=[]
+          for(const [fraction,t] of [[.36,second?18:20],[.71,42],[1,72]]){
+            const X=sx+(x-sx)*fraction,Z=sz+(z-sz)*fraction
+            Object.assign(p,{x:X,z:Z,y:sim.world.ground(X,Z),speed:0})
+            a.timed.elapsed=t
+            ui.last=0;ui.frame(.01,performance.now())
+            messages.push(document.querySelector('#toast').textContent)
+          }
+          const card=document.querySelector('.routeResult')
+          return {messages,rows:card?.querySelectorAll('tbody tr').length,
+            fits:card&&card.scrollWidth<=card.clientWidth+1,
+            best:JSON.parse(localStorage.getItem('zp-sectors-v1-home'))}
+        },second)
+        console.log(result)
+        check('sector gates',result.messages[0].startsWith('Ділянка 1/3')&&result.messages[1].startsWith('Ділянка 2/3'))
+        check('sector card',result.fits&&result.rows===3&&result.best?.length===3)
+        if(second)check('combined best',result.best[0]<1900&&result.best[1]<2300&&result.messages[2].includes('−'))
+        if(second)await key('y')
+        else await page.locator('.routeResult button').click()
+        await page.waitForFunction(()=>sim.ui.atlas.timed?.route==='home'&&sim.ui.atlas.timed.elapsed>0)
+      }
+      await page.setViewportSize({width:1280,height:800})
+    }
     // Inject a fixed finish pose between two HUD refreshes, then pause. The
     // running frame must settle exactly once before the next modal opens.
     const result=await page.evaluate(()=>{

@@ -81,14 +81,29 @@ export class Progress{
     const i=this.missions.findIndex(m=>m.id===id)+1
     return [...this.missions.slice(i),...this.missions.slice(0,i)].find(m=>!this.stars(m.id)&&this.unlocked(m.id))
   }
+  // Merges any progress restored into storage after this page opened.
+  reload(){
+    if(!this.store)return
+    let text:string|null=null
+    try{text=this.store.getItem(this.key)??null}catch{return}
+    if(newer(text))return
+    const next=parse(text)
+    for(const [id,b] of Object.entries(next.best)){
+      const old=this.data.best[id]
+      if(!old){this.data.best[id]=b;continue}
+      this.data.best[id]={stars:Math.max(b.stars,old.stars),pay:Math.max(b.pay,old.pay),plays:Math.max(b.plays,old.plays)}
+      if(b.seconds||old.seconds)this.data.best[id].seconds=Math.min(b.seconds??Infinity,old.seconds??Infinity)
+    }
+  }
   // Returns what this attempt changed. A replay adds only the improvement.
   record(m:Mission,r:Result){
     const stars=starsOf(r),pay=payOf(m,stars),old=this.best(m.id)
     const improved=stars>(old?.stars??0)
+    const added=Math.max(0,pay-(old?.pay??0))
     this.data.best[m.id]={stars:Math.max(stars,old?.stars??0),pay:Math.max(pay,old?.pay??0),plays:(old?.plays??0)+1}
     if(r.seconds||old?.seconds)this.data.best[m.id].seconds=Math.min(r.seconds??Infinity,old?.seconds??Infinity)
     try{this.store?.setItem(this.key,JSON.stringify(this.data))}catch{this.store=undefined}// Full or revoked storage: keep playing in memory.
-    return {stars,pay,improved,first:!!stars&&!old?.stars}
+    return {stars,pay,added,improved,first:!!stars&&!old?.stars}
   }
   get saved(){return !!this.store}
 }

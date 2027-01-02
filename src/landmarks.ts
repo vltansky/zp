@@ -181,7 +181,7 @@ export class Site {
         const size=2*g.boundingSphere!.radius*Math.max(...part.map(([matrix])=>matrix.getMaxScaleOnAxis()))
         // Sub-65 cm props are sub-texel in the sun shadow map; keep benches, poles, bollards, trees and buildings casting.
         mesh.castShadow=this.shadows&&size>=.65&&m!==water&&m!==poolSurface&&!m.userData.noShadow
-        mesh.receiveShadow=true
+        mesh.receiveShadow=!(m instanceof T.ShaderMaterial)
         if(m===flagCloth){
           // The shadow trails the cloth by a tick, so it must not fall on it.
           mesh.customDepthMaterial=flagDepth
