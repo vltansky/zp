@@ -17,7 +17,20 @@ await withBrowser(async browser=>{
   const report=await page.evaluate(async routes=>{
     const {district,city,sky,renderer}=sim
     const levels=[]
+    // The desktop low tier keeps the near shadow when environment lighting
+    // is present. Exercise the software fallback on the same page too.
+    let lowLit,lowWithoutEnvironment
     for(const q of [2,0,1]){
+      if(q===0){
+        const env=sky.scene.environment
+        lowLit=env!==null
+        try{
+          sky.scene.environment=null
+          sky.quality=0
+          sky.set()
+          lowWithoutEnvironment=sky.sun.castShadow
+        }finally{sky.scene.environment=env}
+      }
       sky.quality=q;sky.set();sim.resize()
       for(let f=0;f<4;f++)await new Promise(r=>requestAnimationFrame(r))
       levels.push([q,sky.sun.castShadow,sky.sun.shadow.map?.width])
@@ -88,7 +101,7 @@ await withBrowser(async browser=>{
         }
       await new Promise(r=>requestAnimationFrame(r))
     }
-    return {levels,pages:pages.size,keys:[...pages],scenery,conflicts,trees,trunks,lost:renderer.getContext().isContextLost()}
+    return {levels,lowLit,lowWithoutEnvironment,pages:pages.size,keys:[...pages],scenery,conflicts,trees,trunks,lost:renderer.getContext().isContextLost()}
   },routes)
   const survey={items:pools}
   if(views==='--pools')assert.ok(pools.some(mappedPool),'No mapped basins in this build')
@@ -110,7 +123,8 @@ await withBrowser(async browser=>{
   assert.equal(report.conflicts,0)
   assert.deepEqual(report.rimConflicts,[])
   if(process.argv.length===2){
-    assert.deepEqual(report.levels.map(([q,active])=>[q,active]),[[2,true],[0,false],[1,true]])
+    assert.equal(report.lowWithoutEnvironment,false)
+    assert.deepEqual(report.levels.map(([q,active])=>[q,active]),[[2,true],[0,report.lowLit],[1,true]])
     assert.equal(report.levels[2][2],2048)
   }
 })
