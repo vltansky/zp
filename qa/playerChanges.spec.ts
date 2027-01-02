@@ -4,7 +4,8 @@ import {readdirSync,readFileSync} from 'node:fs'
 import {DatabaseSync} from 'node:sqlite'
 import worker,{Changes,quota} from '../relay/playerChanges.js'
 import {checkChange,checkReport,limits} from '../relay/playerChangeRules.js'
-import {describe as body,open} from '../relay/openPlayerChanges.mjs'
+import {receiptOf} from '../src/myChanges.ts'
+import {describe as body,landed,open} from '../relay/openPlayerChanges.mjs'
 
 const base='a'.repeat(40),id='2af74f10-241b-4e78-ba5b-96e99eb6d6c2',entry='changes/2027-01-01-'+id
 const files=[{path:'src/places/bench.ts',content:'export const place={}\n'},{path:entry+'.md',content:'- Нова лавка.\n'}]
@@ -140,6 +141,29 @@ test('only the collecting job on main reads the queue',async t=>{
   assert.deepEqual((await queue(good)).json.ids,[])
   assert.deepEqual((await queue(good,'/'+ids[0])).json.files,[],'the files are gone')
   assert.equal((await call('GET','/change',undefined,{Authorization:'Bearer '+key})).json.url,'https://github.com/vltansky/zp/pull/5')
+  // The player's game learns that the change is live, and only with the receipt.
+  const mine=(receipts:unknown,origin='https://www.vltansky.com')=>call('POST','/mine',{receipts},{Origin:origin}),receipt=await receiptOf(key)
+  assert.deepEqual((await queue(good)).json.opened,[{id:ids[0],pr:5}])
+  assert.deepEqual((await mine([receipt])).json.live,[])
+  assert.equal((await queue('','/'+ids[0],{live:true})).status,401)
+  assert.equal((await queue(good,'/'+ids[0],{live:true})).status,200)
+  const {live}=(await mine([receipt,'0'.repeat(64)])).json
+  assert.equal(live.length,1)
+  assert.equal(live[0].r,receipt)
+  assert.ok(Math.abs(Date.now()-live[0].at)<5000)
+  assert.deepEqual((await queue(good)).json.opened,[],'asked about no more')
+  assert.equal((await mine([receipt],'https://evil.example')).status,403)
+  for(const bad of [undefined,'x',[1],['x'],Array(21).fill(receipt)])assert.equal((await mine(bad)).status,400)
+  assert.equal((await send(receipt)).status,401,'a receipt sends nothing')
+})
+
+test('a change counts as live once merged or accepted by label, and after the site had time to publish',()=>{
+  const now=Date.parse('2027-01-02T12:00:00Z'),old='2027-01-02T11:00:00Z',label=[{name:'player-change-accepted'}]
+  assert.equal(landed({state:'closed',merged_at:old},now),true)
+  assert.equal(landed({state:'closed',merged_at:'2027-01-02T11:50:00Z'},now),false)
+  assert.equal(landed({state:'closed',merged_at:null,closed_at:old,labels:label},now),true)
+  assert.equal(landed({state:'closed',merged_at:null,closed_at:old,labels:[]},now),false)
+  assert.equal(landed({state:'open',merged_at:null,closed_at:null,labels:label},now),false)
 })
 
 test('the job opens one draft from main and repeats the check',async()=>{

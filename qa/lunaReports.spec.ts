@@ -70,7 +70,7 @@ test('concurrent flags recheck once and retract only the confirmed message witho
 
 test('voice reports, forged, self and stale flags cannot submit text to the model',async t=>{
   const {a,chat,sender,fetch,room}=setup(t)
-  const report=await chat(1,'hello')
+  const report=await chat(1,'hello from the bridge')
   assert.equal(decode(JSON.stringify({...report,reportId:5})),null)
   await sender.send(report)
   await a.send({...report,name:'Гість 3'})
@@ -83,7 +83,7 @@ test('voice reports, forged, self and stale flags cannot submit text to the mode
 
 test('a failed review keeps the line and allows a different reporter to retry',async t=>{
   const {a,b,chat,fetch}=setup(t)
-  const report=await chat(1,'hello')
+  const report=await chat(1,'hello from the bridge')
   fetch.mock.mockImplementationOnce(async()=>Response.json({}, {status:503}))
   await a.send(report)
   await a.send(report)
@@ -151,7 +151,7 @@ function persistent(t:TestContext){
   return {...session,db}
 }
 
-test('exact approved text survives restarts with independent fixed nickname and chat lifetimes',async t=>{
+test('case-insensitive approved text survives restarts with independent fixed nickname and chat lifetimes',async t=>{
   t.mock.timers.enable({apis:['Date'],now:Date.now()})
   const {room,calls,chat,db,points}=persistent(t)
   const {approvedNick}=await import('../relay/luna.js')
@@ -170,15 +170,15 @@ test('exact approved text survives restarts with independent fixed nickname and 
   assert.equal(calls.length,2)
   assert.doesNotMatch(JSON.stringify([points,db.prepare('SELECT * FROM luna').all()]),/Maple/)
   await chat(3,'maple')
-  assert.equal(calls.length,3)
+  assert.equal(calls.length,2)
   const day=86400000
   t.mock.timers.tick(day)
   await chat(4,'Maple')
   await nick()
-  assert.equal(calls.length,4)
+  assert.equal(calls.length,3)
   t.mock.timers.tick(29*day)
   await nick()
-  assert.equal(calls.length,5)
+  assert.equal(calls.length,4)
 })
 
 test('a confirmed fresh report revokes the cached message and failed decisions never seed it',async t=>{
@@ -216,5 +216,70 @@ test('a failed API call or missing cache cannot approve a message',async t=>{
   fetch.mock.mockImplementationOnce(async()=>answer(.99))
   await sender.send({type:'chat',text:'Maple',id:3})
   assert.equal(sender.events.at(-1)?.type,'reject')
+  assert.equal(fetch.mock.callCount(),3)
+})
+
+test('only complete phrases bypass the model and reports still use context',async t=>{
+  const {chat,calls,a,points}=persistent(t)
+  await chat(1,'ПрИвЕт!!!')
+  await chat(2,'бля!')
+  const report=await chat(3,'Сука...')
+  assert.equal(calls.length,0)
+  await a.send(report)
+  assert.equal(calls.length,1)
+  assert.equal(JSON.parse(calls[0].input).reported,'Сука...')
+  assert.doesNotMatch(JSON.stringify(points),/ПрИвЕт|бля|Сука/)
+})
+
+test('a cached violation requires high confidence and identical spelling and expires after an hour',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.now()})
+  const {sender,fetch,chat,points}=persistent(t)
+  fetch.mock.mockImplementationOnce(async()=>answer(.99))
+  const send=(id:number)=>sender.send({type:'chat',id,text:'selected'})
+  await send(1)
+  await send(2)
+  assert.equal(fetch.mock.callCount(),1)
+  assert.equal(sender.events.at(-1)?.type,'reject')
+  assert.match(JSON.stringify(points),/violation/)
+  await chat(3,'Selected')
+  t.mock.timers.tick(3600000)
+  await chat(4,'selected')
+  assert.equal(fetch.mock.callCount(),2)
+})
+
+test('low confidence blocks are checked again on retry',async t=>{
+  const {sender,fetch,chat}=persistent(t)
+  fetch.mock.mockImplementationOnce(async()=>answer(.55))
+  await sender.send({type:'chat',id:1,text:'selected'})
+  assert.equal(sender.events.at(-1)?.type,'reject')
+  await chat(2,'selected')
+  assert.equal(fetch.mock.callCount(),2)
+})
+
+test('count only the first new spelling as an extra saving',async t=>{
+  const {chat,points}=persistent(t)
+  await chat(1,'Maple')
+  await chat(2,'maple')
+  await chat(3,'maple')
+  assert.deepEqual(points.map(p=>(p as {blobs:string[]}).blobs[6]),['api','case','cache'])
+})
+
+test('an expired violation requires a new decision without another approval',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.now()})
+  const {sender,fetch,chat}=persistent(t)
+  fetch.mock.mockImplementationOnce(async()=>answer(.96))
+  await sender.send({type:'chat',id:1,text:'selected'})
+  t.mock.timers.tick(3600000)
+  await chat(2,'selected')
+  assert.equal(fetch.mock.callCount(),2)
+})
+
+test('a fresh report invalidates approvals across cases without caching contextual violations',async t=>{
+  const {chat,a,fetch}=persistent(t)
+  await chat(1,'Maple')
+  const report=await chat(2,'MAPLE')
+  fetch.mock.mockImplementationOnce(async()=>answer(.99))
+  await a.send(report)
+  await chat(3,'Maple')
   assert.equal(fetch.mock.callCount(),3)
 })

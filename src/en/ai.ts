@@ -17,5 +17,9 @@ export default {
   'Не вдалося скопіювати. Текст виділено: скопіюйте його вручну.':'Could not copy. The message is selected: copy it by hand.',
   'Якщо в ChatGPT порожньо, вставте текст: ми його скопіювали.':'If ChatGPT is empty, paste the message: we copied it for you.',
   'Скопійовано. Вставте текст у ChatGPT.':'Copied. Paste the message into ChatGPT.',
-  'Зробити самому з ChatGPT':'Build it yourself with ChatGPT'
+  'Зробити самому з ChatGPT':'Build it yourself with ChatGPT',
+  // changeAccepted.ts
+  'Дякуємо':'Thank you',
+  'Ваша зміна вже в грі.':'Your change is in the game.',
+  'Вашу зміну прийнято. Побачите її, коли відкриєте гру знову.':'Your change was accepted. You will see it when you open the game again.'
 }

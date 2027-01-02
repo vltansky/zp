@@ -4,6 +4,7 @@ import {placeLine} from './changeRequests.ts'
 import type {Controls} from './control.ts'
 import {icon} from './controlIcons.ts'
 import {placeName,tr} from './i18n.ts'
+import {receiptOf,rememberChange} from './myChanges.ts'
 import {telemetry} from './telemetry.ts'
 
 // Long enough to read and reach for while driving.
@@ -32,7 +33,13 @@ export function aiContribute(ui:Controls){
   const server=new URLSearchParams(location.search).get('changes')??undefined
   let task:Task={},code:string|undefined,attempt=0
   const say=(message:string,error=false)=>{notice.textContent=message;notice.className=error?'error':''}
+  // From here on the change may be sent, so the game remembers it to tell the player when it is accepted.
+  async function remember(){
+    const {text='',place}=task,at=Date.now()
+    rememberChange({r:await receiptOf(code!),t:text.replace(/\s+/g,' ').trim(),at,...(place&&{p:[Math.round(place.x),Math.round(place.z)]})})
+  }
   async function copy(done:string){
+    void remember().catch(()=>{})
     try{
       await navigator.clipboard.writeText(promptFor(task,code!))
       say(done)

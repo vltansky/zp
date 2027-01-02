@@ -21,9 +21,9 @@ export function issueFromRequest(id:unknown):Issue|undefined{
 export type Task={text?:string,place?:Spot,issue?:Issue,nick?:string}
 
 // Takes the finished change, so the player needs no GitHub account (relay/playerChanges.js).
-const inbox='https://zp-player-changes.vl-tansky.workers.dev'
+export const changesInbox='https://zp-player-changes.vl-tansky.workers.dev'
 /** A code that sends one change, or undefined when none is given out now. `origin` is another server, for checks. */
-export async function sendingCode({issue,nick}:Task,origin=inbox):Promise<string|undefined>{
+export async function sendingCode({issue,nick}:Task,origin=changesInbox):Promise<string|undefined>{
   try{
     const reply=await fetch(origin+'/code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({request:issue?.code,nick}),signal:AbortSignal.timeout(10000)})
     const {code}=await reply.json()

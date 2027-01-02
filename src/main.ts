@@ -35,10 +35,11 @@ import {followService} from './passenger.ts'
 import {multiplayer} from './multiplayer.ts'
 import {FireworkPlay} from './newYear/fireworkPlay.ts'
 import {arenaCentre} from './arenaPlan.ts'
-import {matchActive,matchdayForced} from './matchday/schedule.ts'
+import {footballOpen,matchActive,matchdayForced} from './matchday/schedule.ts'
 import {cityEvents} from './cityEvents.ts'
 import {galaPreview} from './newYear/showPlan.ts'
 import {changeRequestPanel} from './changeRequestPanel.ts'
+import {changeAccepted} from './changeAccepted.ts'
 import {gameHost} from './games/host.ts'
 import {dniproHes} from './dniproHes.ts'
 import {riverSpans} from './riverSpans.ts'
@@ -734,6 +735,7 @@ async function start(){
   if(pedestrian)session=multiplayer(ui,crowd,scene,cam,garageFleet.choices,pedestrian.body,pedestrian.animations,scenery,surface,tracks.trace,peerShaders)
   // A change request draws one extra frame on I and copies it before the buffer is discarded.
   changeRequestPanel(ui,garageFleet.choices.map(c=>c.name),()=>{draw();return canvas})
+  changeAccepted(ui,jump)
   const skills=ui.touch?undefined:drivingHud()
   const games=gameHost(ui,world,scene,cam,jump,traffic,foot.cast,group=>optic.compileAsync(group,sky.quality),on=>crowd.alone(on))
   player.nearbyCar=()=>fleet&&!games.running?nearbyCar(player,traffic,fleet.nearby,loose,crowd.drop):undefined
@@ -1212,10 +1214,10 @@ async function start(){
     matchday?.restore()
     pedestrian?.frame(p,!obscured&&!p.trip,photo.active?0:dt,p.x-x,p.z-z,drink)
     smokes.frame(pedestrian??gestureModel,ui.paused||photo.active?0:dt,!!overlook,p.x-x,p.z-z)
-    if(!matchday&&!matchdayLoading&&pedestrian&&matchActive()&&(matchdayForced||Math.hypot(p.x-arenaCentre[0],p.z-arenaCentre[1])<480)){
+    if(!matchday&&!matchdayLoading&&pedestrian&&(footballOpen||matchActive())&&(matchdayForced||Math.hypot(p.x-arenaCentre[0],p.z-arenaCentre[1])<480)){
       matchdayLoading=true
       const walker=pedestrian
-      void import('./matchday/index.ts').then(m=>{matchday=m.matchday({scene,renderer,world,walker,parent:armsGroup,pastimes,calm,stats})})
+      void import('./matchday/index.ts').then(m=>{matchday=m.matchday({scene,renderer,world,walker,parent:armsGroup,pastimes,calm,stats,play:games.play})})
         .catch(error=>{matchdayLoading=false;console.warn('Matchday did not load',error)})
     }
     matchday?.frame(ui.paused?0:dt,cam,p)
@@ -1236,7 +1238,7 @@ async function start(){
     hintFair(dt)
     party?.frame(pedestrian?.body)
     const crashFx=!calm&&!sky.reduced&&sky.quality>0&&!photo.active&&!overlook
-    tracks.update(p,ui.paused?0:dt,slippery(sky.weather))
+    tracks.update(p,ui.paused?0:dt,slippery(sky.weather),crashFx&&!device.mobile)
     if(Math.hypot(p.x-x,p.z-z)>.02)movedAt=performance.now()
     district.damage.frame(p)
     newYear?.frame(now*.001,cam.position,district.heads)

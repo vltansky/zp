@@ -1,3 +1,4 @@
+import type {MyChange} from './myChanges.ts'
 import type {Visit} from './lastVisit.ts'
 import type {SpawnChoice} from './spawnChoice.ts'
 import type {Home} from './homeSave.ts'
@@ -8,7 +9,7 @@ import {markLogin,referralStep} from './referralFunnel.ts'
 import {telemetry} from './telemetry.ts'
 
 export type AccountEntry='menu'|'album'|'connect'|'delete'|'vip'
-export type AccountProfile={nickname:string;car:string;avatar?:string;title?:string;home?:Home|null;spawn?:SpawnChoice|null;last?:Visit}
+export type AccountProfile={nickname:string;car:string;avatar?:string;title?:string;home?:Home|null;spawn?:SpawnChoice|null;last?:Visit;changes?:MyChange[]}
 export const accountEntryKey='zp-account-entry'
 export const pendingProfileKey='zp-account-pending-profile'
 export const googleLoginKey='zp-google-login'

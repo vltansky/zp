@@ -1,3 +1,4 @@
+import {spotlight} from './spotlight.ts'
 import {workshop} from './creator/web.ts'
 import {playerStore} from '../playerSave.ts'
 import {tr} from '../i18n.ts'
@@ -17,7 +18,7 @@ import {telemetry} from '../telemetry.ts'
 import {giverMark} from './giverMark.ts'
 import {givers,waiting,type Giver} from './givers.ts'
 import {parse,storageKey} from './progress.ts'
-import type {Operator,Stage} from './types.ts'
+import type {Input,Operator,Stage} from './types.ts'
 
 // The only part of the games that ships with the start-up code. It lends
 // the city to them and loads the rest when the player first asks.
@@ -50,12 +51,13 @@ function guideTo(pos:Point,path:Point[]){
 const earshot=(drive:boolean)=>drive?8.5:3.6
 export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCamera,jump:(place:Place)=>void,traffic:Traffic,cast:Person[],compile:(group:Object3D)=>Promise<unknown>,alone:(on:boolean)=>void){
   let desk:ReturnType<typeof createDesk>|undefined,loading=false,saved:{hour:number;weather:string}|undefined,quiet=false
-  const input={x:0,y:0,lift:0,act:false}
+  const input:Input={x:0,y:0,lift:0,act:false}
   let down=false
   const operator:Operator=({f,s,lift,act,keys})=>{
     const has=(k:string)=>Number(keys.has(k))
     input.x=Math.max(-1,Math.min(1,s+has('ArrowRight')-has('ArrowLeft')));input.y=f
     input.lift=Math.max(-1,Math.min(1,lift+has('ArrowUp')-has('ArrowDown')))
+    input.keys=keys
     if(act&&!down)input.act=true
     down=act
   }
@@ -170,23 +172,17 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     if(!workshop.load||loading||desk?.running||editor?.running)return
     loading=true
     try{
+      spot?.()
       editor??=(await workshop.load()).creator(stage)
       editor.open()
     }catch(error){telemetry?.fault('games',error);ui.toast(tr('Завдання не завантажилися. Перевірте з’єднання'))}
     finally{loading=false}
   }
-  // Shared links wait for the city to release its first pause before opening the workshop.
-  if(workshop.load&&new URLSearchParams(location.search).has('creator')){
-    const ready=()=>{
-      if(document.getElementById('loading')||document.getElementById('driveStart')){setTimeout(ready,300);return}
-      if(!document.querySelector('dialog[open]'))void create()
-    }
-    ready()
-  }
   const open=async(who?:Giver,quick?:Quick,from:'road'|'key'|'link'='key')=>{
     if(loading||editor?.running||editor?.editing)return
     loading=true
     try{
+      spot?.()
       desk??=(await import('./index.ts')).createDesk(stage,workshop.load?create:undefined)
       telemetry?.used('games',who?'person':quick?from:'menu')
       if(quick&&!desk.running){invitation.hidden=true;await (quick==='meet'?desk.meetStart(from):desk.trialStart(from))}
@@ -195,6 +191,18 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
     }
     catch(error){console.error('games',error);telemetry?.fault('games',error);ui.toast(tr('Завдання не завантажилися. Перевірте з’єднання'))}
     finally{loading=false}
+  }
+  const spot=workshop.load&&!new URLSearchParams(location.search).has('creator')?spotlight(ui.touch,()=>{
+    const p=ui.player
+    return !loading&&!ui.paused&&!editor?.running&&!desk?.running&&!offer&&!ui.rally?.taking&&!p.ride&&!p.trip&&!p.craft?.active&&!p.belowStreet&&!p.seat&&!p.inClub&&!p.swim
+  },create,()=>void open()):undefined
+  // Shared links wait for the city to release its first pause before opening the workshop.
+  if(workshop.load&&new URLSearchParams(location.search).has('creator')){
+    const ready=()=>{
+      if(document.getElementById('loading')||document.getElementById('driveStart')){setTimeout(ready,300);return}
+      if(!document.querySelector('dialog[open]'))void create()
+    }
+    ready()
   }
   ui.openGames=()=>void open()
   addEventListener('keydown',e=>{
@@ -209,6 +217,16 @@ export function gameHost(ui:Panel,world:World,scene:Scene,camera:PerspectiveCame
   return {
     open:()=>open(),
     startTrial:()=>open(undefined,'lap','link'),
+    /** A game that is started at its own place and not from the list. */
+    async play(get:()=>Promise<Parameters<NonNullable<typeof desk>['begin']>[0]>){
+      if(loading||desk?.running||editor?.running)return
+      loading=true
+      try{
+        desk??=(await import('./index.ts')).createDesk(stage)
+        desk.begin(await get())
+      }catch(error){console.error('games',error);telemetry?.fault('games',error);ui.toast(tr('Не вдалося завантажити гру. Перевірте з’єднання'))}
+      finally{loading=false}
+    },
     get trial(){return !!desk?.trial},
     get desk(){return desk},
     get running(){return !!desk?.running||!!editor?.running},

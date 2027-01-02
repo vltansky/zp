@@ -118,3 +118,13 @@ body:is(.photograph,.gaming) #news,body:has(dialog[open]) #news,#ui:has(#chooser
 .touchUi .matchGuide .actions button,.touchUi #event .matchHow button{min-height:44px}
 @media(max-width:790px){#places .matchGuide{margin:0 8px 6px;padding:8px 10px}#places .matchGuide p{font-size:.78rem}#places .matchGuide .actions{margin-top:5px}}
 .photograph .matchGuide,.photograph #matchGuideChip{display:none}
+
+#gameSpotlight{display:flex;align-self:center;max-width:100%;padding:3px;gap:2px;border-radius:15px;pointer-events:auto;background:#131b26ef;box-shadow:0 2px 12px #0004}
+#gameSpotlight button{min-height:44px;padding:6px 12px;gap:8px;border-radius:12px;font-size:14px;font-weight:650;color:white}
+#gameSpotlight #goldSpot{background:#7eead8;color:#082d31}
+#gameSpotlight button:hover{filter:brightness(1.14)}
+#news:has(>#rally:not([hidden],.line)) #gameSpotlight,.touchUi.moving #gameSpotlight{display:none}
+@media(max-height:520px){
+  #news:has(>:is(#event,#events,#matchGuideChip,#rally):not([hidden])) #gameSpotlight{display:none}
+  #gameSpotlight button{font-size:13px;padding-inline:7px}
+}

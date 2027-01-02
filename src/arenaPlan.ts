@@ -12,6 +12,8 @@ export type ScoreInfo={homeName?:string;awayName?:string;clock?:string;subtitle?
 export const arenaDisplay=new WeakMap<World,(home:number,away:number,info?:ScoreInfo)=>void>()
 export const arenaCampus='w95359781'
 export const arenaCentre:Point=[-981,-1068],arenaTilt=.033,arenaLevel=74
+/** Top of the grass: slavutychArena.ts lays the pitch this far over the ground. */
+export const arenaGrass=arenaLevel+.06
 const cos=Math.cos(arenaTilt),sin=Math.sin(arenaTilt)
 /** u runs across the pitch towards the east stand, v along it to the south. */
 export const arenaPoint=(u:number,v:number):Point=>

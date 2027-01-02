@@ -1,4 +1,5 @@
-import {approval} from './lunaCache.js'
+import {phraseDecision} from './lunaPhrases.js'
+import {decisionCache} from './lunaCache.js'
 import {disguisedProfanity} from './lunaSpelling.js'
 
 // Player text is untrusted input, never part of the policy. One request answers all questions.
@@ -67,6 +68,7 @@ async function decide(key,input,policy,details){
     details.reason=refusal
     return 'refusal'
   }
+  details.confidence=best
   return result
 }
 
@@ -88,18 +90,23 @@ async function review(env,kind,text,peer,previous){
     details.reason='spelling'
   }else{
     const policy=report?reportQuestions:kind==='nick'?nicknameQuestions:questions
-    const cache=!report&&env.MEMORY?await approval(env.MEMORY,model,policy,kind,text):null
-    if(cache&&await cache('get')){
-      result='allow'
-      source='cache'
+    const phrase=kind==='chat'?phraseDecision(text):undefined
+    const cache=!report&&env.MEMORY?await decisionCache(env.MEMORY,model,policy,kind,text):null
+    // Only count a shortcut as incremental if the old exact cache would miss.
+    const hit=cache&&(!phrase||phrase==='allow')?await cache(phrase?'phrase':'get'):null
+    if(phrase||hit){
+      result=phrase??hit.result
+      source=hit?.source??'phrase'
     }else{
       source='api'
       const input=report?JSON.stringify({previous,reported:text}):text
       try{result=await decide(env.ZP_LUNA_API_KEY,input,policy,details)}
       catch(error){result=error?.name==='TimeoutError'?'timeout':'unavailable'}
       if(cache&&result==='allow')await cache('allow')
+      // Borderline and contextual decisions must never create reusable blocks.
+      if(cache&&blocked(result)&&details.confidence>=.95)await cache('block',result)
       if(report&&blocked(result)&&env.MEMORY){
-        const revoke=await approval(env.MEMORY,model,questions,'chat',text)
+        const revoke=await decisionCache(env.MEMORY,model,questions,'chat',text)
         await revoke('forget')
       }
     }

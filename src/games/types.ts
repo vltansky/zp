@@ -13,7 +13,9 @@ export type Kind='race'|'delivery'|'valet'|'crane'|'kiosk'|'chase'|'shift'|'sear
 // One frame of input for a game that takes the controls away from the
 // player. x is right, y is forward, both -1..1. `act` is true only on the
 // frame of the press, so a held key never repeats an action.
-export interface Input{x:number;y:number;lift:number;act:boolean}
+export interface Input{x:number;y:number;lift:number;act:boolean
+  /** Held key codes, for a game with more actions than one. */
+  keys?:ReadonlySet<string>}
 
 // What the city lends to a running game. The host builds it once and every
 // game goes through it, so none of them reaches into Controls or main.ts.
@@ -76,7 +78,9 @@ export interface Run{
   readonly captures:boolean
   restart?():void
   // Titles of the pause and result pages of a run that can be restarted.
-  card?(result?:Result):{eyebrow:string;title:string;goals?:Goals}
+  card?(result?:Result):{eyebrow:string;title:string;goals?:Goals;
+    /** What leaving it is called. */
+    leave?:string}
   readonly keys?:TouchKey[]
   // Extra controls of the game, shown inside the HUD.
   readonly panel?:HTMLElement

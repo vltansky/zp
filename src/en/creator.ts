@@ -1,4 +1,5 @@
 export default {
+  'Усі ігри':'All games',
   'Вийти із заїзду':'Leave round',
   'Заїзд перервано':'Run interrupted',
   'Немає проїзного маршруту':'No driving route',

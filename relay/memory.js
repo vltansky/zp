@@ -16,6 +16,8 @@ export class CityMemory{
     this.sql=state.storage.sql
     this.sql.exec('CREATE TABLE IF NOT EXISTS luna(key TEXT PRIMARY KEY,until INTEGER NOT NULL)')
     this.sql.exec('CREATE INDEX IF NOT EXISTS lunaExpiry ON luna(until)')
+    this.sql.exec('CREATE TABLE IF NOT EXISTS lunaBlocks(key TEXT PRIMARY KEY,result TEXT NOT NULL,until INTEGER NOT NULL)')
+    this.sql.exec('CREATE INDEX IF NOT EXISTS lunaBlockExpiry ON lunaBlocks(until)')
     // until is 0 while the guest is connected.
     this.sql.exec('CREATE TABLE IF NOT EXISTS guests(city TEXT NOT NULL,key TEXT NOT NULL,name TEXT NOT NULL,until INTEGER NOT NULL,PRIMARY KEY(city,key))')
     this.sql.exec('CREATE TABLE IF NOT EXISTS penalties(city TEXT NOT NULL,act TEXT NOT NULL,source TEXT NOT NULL,until INTEGER NOT NULL,PRIMARY KEY(city,act,source))')
