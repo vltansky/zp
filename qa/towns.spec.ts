@@ -1,5 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {build} from 'esbuild'
 import {readFileSync} from 'node:fs'
 import {World} from '../src/geography.ts'
 import {crossingStarts} from '../src/crossingStarts.ts'
@@ -105,4 +106,22 @@ test('the solid parts of a scene stop people, and the ground beside them stays o
       assert.ok(!round.wall(at[0]+4.6*u,at[1]+4.6*v,.1))
     }
   }finally{scenes.length=0}
+})
+
+// Without its own renderer a mapped tower is extruded as a block of flats.
+test('every television mast and every town building above 90 m has its own renderer',async()=>{
+  const result=await build({stdin:{contents:`import './src/places/towns/all.ts'
+    import {buildingHooks} from './src/places/registry.ts'
+    export const drawn=[...buildingHooks].filter(([,h])=>h.replace).map(([id])=>id)`,resolveDir:process.cwd()},
+    bundle:true,write:false,format:'esm',platform:'node',loader:{'.webp':'empty','.jpg':'empty','.png':'empty'}})
+  const {drawn}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'))
+  const has=new Set<number>(drawn),missing:string[]=[]
+  let found=0
+  for(const [id,map] of maps)for(const b of map.buildings){
+    if(!/телевежа/i.test(b.name??'')&&!((b.height??0)>90))continue
+    found++
+    if(!has.has(b.id))missing.push(`${id} ${b.id} ${b.name??''} ${b.height??''}`)
+  }
+  assert.ok(found>=2)
+  assert.deepEqual(missing,[])
 })
