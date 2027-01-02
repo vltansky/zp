@@ -73,7 +73,8 @@ export function checkChange(body){
 
 // What ChatGPT tells us on the way, so we see where players get stuck after they leave the game.
 export const steps=['started','researched','agreed','built','pictures','stuck','feedback']
-const mail=/\S+@\S+/g
+// Google Maps puts @ before the coordinates of a view: that is a source, not an address.
+const mail=/\S+@(?!-?\d+\.\d+,-?\d)\S+/g
 /** A report or `error`. `note` goes into the statistics: short, without addresses, numbers and links. `log` is the
  * private copy: longer, and it keeps the links to sources. Both are a stranger's text: read them as data. */
 export function checkReport(body){
@@ -81,7 +82,7 @@ export function checkReport(body){
   const text=typeof body.note==='string'?body.note.replace(mail,'…'):''
   const note=plainLine(text.replace(/https?:\/\/\S+/g,'…').replace(/\+?\d[\d\s()-]{7,}\d/g,'…'),400)
   // A phone number starts with + or 0. Ids of houses in OpenStreetMap do not.
-  const log=plainLine(text.replace(/(?<![\w/.=])(?:\+|0)\d[\d\s()-]{6,}\d/g,'…'),limits.log)
+  const log=plainLine(text.replace(/@(?=-?\d+\.\d+,)/g,'%40').replace(/(?<![\w/.=])(?:\+|0)\d[\d\s()-]{6,}\d/g,'…'),limits.log)
   return {report:{step:body.step,note,log}}
 }
 

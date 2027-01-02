@@ -4,6 +4,7 @@ import {distance,isDrive} from '../src/geography.ts'
 import {Player} from '../src/motion.ts'
 import {rounds,Trip} from '../src/games/delivery.ts'
 import {Drive,shifts} from '../src/games/shift.ts'
+import {FreeShift,circle,kerbside} from '../src/games/freeShift.ts'
 import {calls} from '../src/games/taxi.ts'
 import {rides} from '../src/games/turbo.ts'
 import {busLine} from '../src/busNetwork.ts'
@@ -98,6 +99,63 @@ test('route 93 stops at its own mapped platforms, and a steady driver wins the s
     console.log('shift',event,shift.elapsed.toFixed(0)+' s of '+r.gold+'/'+r.limit,'calm',shift.cargo.condition.toFixed(2),'hits',shift.cargo.crashes)
     assert.equal(event,'done');assert.deepEqual(shift.result().met,[true,true,true])
   }
+})
+// The same numbers every run.
+const dice=(seed:number)=>()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646}
+test('the free shift calls at mapped platforms of route 93 both ways and turns round on mapped roads',()=>{
+  const platforms=[...new Traffic(world).buses.stops.values()].flat()
+  for(const [i,h] of circle.entries()){
+    const near=platforms.filter(b=>b.lane.u*h.way[0]+b.lane.v*h.way[1]>.9&&distance([b.lane.a[0]+b.lane.u*b.at,b.lane.a[1]+b.lane.v*b.at],h.at)<5)
+    assert.ok(near.some(b=>b.lines.includes(busLine(-93))),h.name+' '+i+' is no stop of the route')
+    const to=circle[(i+1)%circle.length],path=route(world,h.at,to.at)
+    assert.ok(path&&length(path)<distance(h.at,to.at)+500,'the way on from '+h.name+' '+i)
+  }
+})
+test('a steady driver works a full circle and a half, lets people out on request and keeps the saloon calm',()=>{
+  const p=new Player(world),shift=new FreeShift(dice(5)),dt=1/60,seen=new Map<string,number>(),moods=new Set<string>()
+  const [x0,z0]=circle[0].at,[u,v]=circle[0].way
+  p.place({id:'game',name:'',current:'',note:'',p:[x0,z0],target:[x0+u*10,z0+v*10]})
+  assert.ok(p.toggle('opening'),'no lane to start in')
+  let drive:ReturnType<typeof roadPilot>,vx=0,vz=0,calm=1
+  const head=()=>{const way=route(world,[p.x,p.z],shift.target)!;drive=roadPilot(world,way,3.3,15);return length(way)}
+  shift.depart(head())
+  for(let t=0;t<2400&&shift.trip<4;t+=dt){
+    const {f,s}=drive!(p,dt)
+    p.tick(dt,f,s,false,false,false)
+    const ux=p.speed*Math.sin(p.yaw)+p.side*Math.cos(p.yaw),uz=p.side*Math.sin(p.yaw)-p.speed*Math.cos(p.yaw)
+    if(shift.riders)shift.cargo.ride(vx,vz,ux,uz,dt)
+    vx=ux;vz=uz
+    const event=shift.frame(dt,p.x,p.z,p.speed)
+    calm=Math.min(calm,shift.cargo.condition);moods.add(shift.mood.name)
+    if(!event)continue
+    seen.set(event,(seen.get(event)??0)+1)
+    if(event==='served'||event==='trip')shift.depart(head())
+    else if(event==='wish'){
+      const path=route(world,[p.x,p.z],shift.halt.at)!
+      shift.ask(kerbside(world,path,(a,b,yaw)=>p.free(a,b,true,yaw)))
+      if(shift.spot){
+        const away=distance([p.x,p.z],shift.spot.at)
+        assert.ok(away>60&&away<290,'asked '+away+' m ahead')
+        head()
+      }
+    }else if(event!=='walkout')head()
+  }
+  console.log('free shift',JSON.stringify([...seen]),shift.takings,'UAH, calm',calm.toFixed(2),'passengers',shift.carried)
+  assert.equal(shift.trip,4,'stuck on trip '+shift.trip);assert.equal(moods.size,4)
+  assert.ok(seen.get('let out')!>=3&&!seen.has('missed')&&!seen.has('walkout'))
+  assert.ok(calm>.6&&shift.takings>150)
+})
+test('a request on the way never stops the van in a junction or on top of the next platform',()=>{
+  let found=0
+  // The van turns round empty, so nobody asks between the last platform and the first.
+  for(const [i,h] of circle.entries())if(!h.last){
+    const to=circle[i+1],path=route(world,h.at,to.at)!,p=new Player(world),spot=kerbside(world,path,(a,b,yaw)=>p.free(a,b,true,yaw))
+    if(!spot)continue
+    found++
+    assert.ok(distance(spot.at,to.at)>60,h.name+' '+i)
+    assert.ok(world.street(...spot.at,false,true).d<world.street(...spot.at,false,true).edge!.r.w/2,h.name+' '+i+' is off the road')
+  }
+  assert.ok(found>=8,'only '+found+' legs have a place to stop')
 })
 test('the real car parks in every yard without a touch, within the gold time',()=>{
   for(const [i,y] of yards.entries()){

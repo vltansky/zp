@@ -1,6 +1,6 @@
 // Plays the mini-games in the built game: the campaign on desktop by keys
 // and mouse, the crane and the kiosk by touch, and a gamepad through the menu.
-//   node qa/games.mjs [out] [game.html] [campaign,round,port,rain,saved,cones,meet,chase,touch,pad,myru]
+//   node qa/games.mjs [out] [game.html] [campaign,round,port,rain,saved,cones,meet,chase,touch,pad,myru,free]
 // Software WebGL draws about one frame a second, so the script advances the
 // game between drawn frames through the same ui.frame and games.frame calls
 // as the render loop. Every input is a DOM event or a real touch. Traffic is
@@ -10,7 +10,7 @@ import {mkdir} from 'node:fs/promises'
 import {openGame,withBrowser} from './harness.mjs'
 import {bundle} from './mount.mjs'
 
-const [out,file,parts='campaign,round,port,rain,saved,cones,meet,chase,touch,pad,myru']=process.argv.slice(2)
+const [out,file,parts='campaign,round,port,rain,saved,cones,meet,chase,touch,pad,myru,free']=process.argv.slice(2)
 if(out)await mkdir(out,{recursive:true})
 const pilots=await bundle(`
   export {cranePilot,kioskPilot,parkPilot,planPark,roadPilot,yardFree} from './qa/gamePilots.ts'
@@ -89,7 +89,7 @@ function install(){
     if(parked?.g===g&&p.drive)Object.assign(p,parked.pose)
     let t=0,leg=-1
     for(;t<seconds&&desk.running&&!ui.paused;t+=dt){
-      if(kind==='delivery'||kind==='valet')stream()
+      if(kind==='delivery'||kind==='valet'||kind==='free')stream()
       if(!idle){
         if(kind==='crane'){
           const o=mind(dt)
@@ -105,6 +105,8 @@ function install(){
             const calm=g.round.calm?4:5
             if(!mind||mind.leg!==leg){mind=pilots.roadPilot(world,pilots.route(world,[p.x,p.z],g.stop.p),calm,20);mind.leg=leg}
           }
+          // A request moves the mark in the middle of a leg.
+          if(kind==='free'&&mind?.to!==g.target){mind=pilots.roadPilot(world,pilots.route(world,[p.x,p.z],g.target),3.5,16);mind.to=g.target}
           const {f,s}=mind(p,dt)
           press('f','KeyW','KeyS',f);press('s','KeyD','KeyA',s)
         }
@@ -235,6 +237,79 @@ await withBrowser(async browser=>{
       if(!second)await press(page,'З початку')
     }
     assert.deepEqual(errors,[]);await page.close()
+  }
+  if(parts.includes('free')){
+    const done={script:()=>{
+      if(!localStorage.getItem('zp-games'))localStorage.setItem('zp-games',JSON.stringify({v:1,best:{'shift-1':{stars:2,pay:175,plays:1}}}))
+    }}
+    const toShift=async(page)=>{
+      await page.locator('#gameDesk .freeStart').evaluate(b=>b.click())
+      await page.waitForFunction(()=>document.querySelector('#gameDesk footer .main')?.textContent==='Почати зміну',undefined,{polling:100})
+    }
+    const until=async(page,when)=>{
+      const s=await page.evaluate(w=>play(400,{until:w}),when)
+      assert.ok(s.running,'the shift ended before '+when);return s
+    }
+    // Slow frames would outlive the toast that belongs to the picture.
+    const pose=async(page,name)=>{await page.evaluate(()=>{const t=document.getElementById('toast');if(t.textContent)sim.ui.toast(t.textContent,120000)});await snap(page,name)}
+    const pay=page=>saved(page).then(s=>s.best['shift-free']?.pay??0)
+    {
+      const {page,errors}=await open(browser,{viewport:{width:960,height:600},init:done})
+      await page.keyboard.press('j');await page.locator('#gameDesk[open]').waitFor()
+      await page.locator('#gameDesk .freeStart').scrollIntoViewIfNeeded()
+      if(out)await shot(page,out,'free-list')
+      await toShift(page);if(out)await shot(page,out,'free-card')
+      await press(page,'Почати зміну')
+      await until(page,'g.leg===2&&Math.hypot(p.x-g.halt.at[0],p.z-g.halt.at[1])<60');await snap(page,'free-stop')
+      await until(page,'g.held>1.2');await snap(page,'free-doors')
+      await until(page,'g.spot');await pose(page,'free-request')
+      await until(page,'!g.spot&&g.trip>1');await pose(page,'free-trip-2')
+      await until(page,'g.trip>2')
+      const made=await page.evaluate(()=>sim.games.desk.play.play.probe().takings)
+      await page.keyboard.press('Backspace')
+      await page.locator('#gameDesk[open]').waitFor()
+      const first=await card(page)
+      console.log('free',JSON.stringify(first))
+      assert.equal(first.title,'Зміну завершено');assert.ok(made>40);assert.equal(await pay(page),made)
+      assert.ok(first.rows.includes('Заробіток+₴'+made),JSON.stringify(first.rows))
+      if(out)await shot(page,out,'free-result')
+      // A short second shift earns less and pays nothing. J is the other way to end it.
+      await press(page,'Нова зміна')
+      await until(page,'g.leg>1')
+      await page.keyboard.press('j');await page.locator('#gameDesk[open]').waitFor()
+      if(out)await shot(page,out,'free-pause')
+      await press(page,'Завершити зміну')
+      const second=await card(page)
+      assert.ok(second.rows.includes('ЗаробітокУже отримано'),JSON.stringify(second.rows));assert.equal(await pay(page),made)
+      assert.deepEqual(errors,[]);await page.close()
+    }
+    {
+      const {page,errors}=await open(browser,{viewport:{width:390,height:844},hasTouch:true,isMobile:true,init:done})
+      await page.evaluate(()=>sim.games.open());await page.locator('#gameDesk[open]').waitFor()
+      await toShift(page);if(out)await shot(page,out,'free-phone-card')
+      await press(page,'Почати зміну')
+      await until(page,'g.leg>1');await until(page,'g.spot');await pose(page,'free-phone')
+      const size=()=>page.evaluate(()=>{
+        const box=e=>{const b=e.getBoundingClientRect();return {l:b.left,t:b.top,r:b.right,b:b.bottom}},end=document.querySelector('#gameHud .endShift'),me=box(end)
+        const over=[...document.querySelectorAll('#ui button,#stick,#radar')].filter(e=>e!==end&&!e.contains(end)&&e.checkVisibility({visibilityProperty:true,opacityProperty:true}))
+          .filter(e=>{const b=box(e);return b.l<me.r&&b.r>me.l&&b.t<me.b&&b.b>me.t}).map(e=>e.id||e.className)
+        const x=(me.l+me.r)/2,y=(me.t+me.b)/2
+        return {me,over,hit:document.elementFromPoint(x,y)===end}
+      })
+      for(const [width,height] of [[390,844],[844,390]]){
+        await page.setViewportSize({width,height})
+        if(height<width)await snap(page,'free-phone-wide')
+        const s=await size();console.log('end button',width,JSON.stringify(s))
+        assert.ok(s.me.b-s.me.t>=44&&s.me.r<=width&&s.hit,JSON.stringify(s));assert.deepEqual(s.over,[])
+      }
+      await page.evaluate(()=>{sim.ui.paused=false})
+      await page.locator('#gameHud .endShift').tap({noWaitAfter:true})
+      await page.locator('#gameDesk[open]').waitFor()
+      if(out)await shot(page,out,'free-phone-result')
+      assert.ok(await pay(page)>0)
+      assert.deepEqual(errors,[]);await page.close()
+    }
+    console.log('free shift ok')
   }
   if(parts.includes('campaign')){
     const {page,errors}=await open(browser,{viewport:{width:720,height:450}})

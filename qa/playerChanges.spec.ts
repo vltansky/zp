@@ -4,7 +4,7 @@ import {readdirSync,readFileSync} from 'node:fs'
 import {DatabaseSync} from 'node:sqlite'
 import worker,{Changes,quota} from '../relay/playerChanges.js'
 import {checkChange,checkReport,checkUnfinished,limits} from '../relay/playerChangeRules.js'
-import {comment,publish} from '../relay/playerWorkComment.mjs'
+import {ownHome,comment,publish} from '../relay/playerWorkComment.mjs'
 import {assemble} from '../relay/playerWork.mjs'
 import {receiptOf} from '../src/myChanges.ts'
 import {credited,describe as body,landed,open} from '../relay/openPlayerChanges.mjs'
@@ -85,11 +85,11 @@ test('reports are counted for the change, carry no contacts and stop at the limi
 
 test('the private log is longer and keeps sources, and unfinished code can be put together again',async()=>{
   const {call,code,send,points,kept}=setup(),key=(await code()).json.code,auth={Authorization:'Bearer '+key}
-  const source='https://www.openstreetmap.org/way/1048837471',note='Found '+source+', id 1048837471. me@example.com +380 50 123 45 67. '+'a'.repeat(600)
+  const source='https://www.openstreetmap.org/way/1048837471',maps='https://www.google.com/maps/@47.8783283,35.0156399,46a',note='Found '+source+' and '+maps+', id 1048837471. me@example.com +380 50 123 45 67. '+'a'.repeat(600)
   assert.deepEqual((await call('POST','/progress',{step:'researched',note},auth)).json,{ok:true})
   const [,short,,log]=points.at(-1)!.blobs
   assert.equal(short.length,400);assert.ok(!short.includes('openstreetmap'))
-  assert.ok(log.startsWith('Found '+source+', id 1048837471. … …. aaa')&&log.length>600,log)
+  assert.ok(log.startsWith('Found '+source+' and '+maps.replace('@','%40')+', id 1048837471. … …. aaa')&&log.length>600,log)
   const draft=(patch='diff --git a/src/main.ts b/src/main.ts\n+x\n',who=key)=>call('POST','/unfinished',{base,patch},{Authorization:'Bearer '+who})
   const long='diff --git a b\n+'+'aйцу'.repeat(9000)
   assert.equal((await draft(long)).status,200)
@@ -257,6 +257,10 @@ test('the comment in the issue lets others go on and cannot notify, link or hide
   assert.match(comment({...entry,pr:7} as never),/pull request #7/)
   assert.doesNotMatch(comment({...entry,pr:7} as never),/diff/)
   for(const [bad,why] of [['diff --git a b\n+\u202e','invisible'],['diff --git a b\n+// shelling','sensitive'],['diff --git a b\n+'+'x'.repeat(65000),'too long']])assert.match(comment({...entry,patch:bad} as never),new RegExp('not shown: [^.]*'+why))
+  const private_=comment(entry as never,'Добавьте мой дом')
+  assert.ok(private_.includes('Research')&&!private_.includes('2025 photo')&&!private_.includes('diff'))
+  for(const own of ['Добавьте пожалуйста мой дом по адресу','у нашому дворі, мій двір','Я живу тут',"The player's own home"])assert.ok(ownHome(own),own)
+  for(const other of ['Этот дом выше','двор школы','my car is stuck','дом культуры'])assert.ok(!ownHome(other),other)
   const calls:string[]=[]
   const github=(comments:unknown[],gone=false)=>async(method:string,path:string)=>{
     calls.push(method+' '+path)
@@ -264,8 +268,8 @@ test('the comment in the issue lets others go on and cannot notify, link or hide
     return method==='GET'?comments:{id:5}
   }
   const mark='<!-- zp-work:0123456789ab -->'
-  assert.equal(await publish(entry as never,41,github([{id:3,user:{login:'stranger'},body:mark}])),5)
-  assert.equal(await publish(entry as never,41,github([{id:4,user:{login:'github-actions[bot]'},body:mark}])),4)
-  assert.equal(await publish({...entry,comment:8} as never,41,github([],true)),8)
+  assert.equal(await publish(entry as never,{number:41},github([{id:3,user:{login:'stranger'},body:mark}])),5)
+  assert.equal(await publish(entry as never,{number:41},github([{id:4,user:{login:'github-actions[bot]'},body:mark}])),4)
+  assert.equal(await publish({...entry,comment:8} as never,{number:41},github([],true)),8)
   assert.deepEqual(calls.map(c=>c.split(' ')[0]),['GET','POST','GET','PATCH','PATCH'],'a deleted comment stays deleted')
 })
