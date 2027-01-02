@@ -60,6 +60,30 @@ jobs:
           $links | Format-List FullName
           if($apps.Count -ne 1 -or $apps[0].DisplayName -notmatch 'Misto UA'){throw 'Expected one installed app called Misto UA'}
           if($links.Count -ne 2 -or ($links | Where-Object Name -ne 'Misto UA.lnk')){throw 'Expected two shortcuts called Misto UA'}
+      # Any file with a list of its own stands for the next release.
+      - name: Update the installed app
+        timeout-minutes: 10
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            app="$(cygpath "$LOCALAPPDATA")/Programs/$(ls "$(cygpath "$LOCALAPPDATA")/Programs" | grep -i 'misto\|zaporizhzhia' | head -1)"
+            list="$app/resources/app-update.yml"
+          else
+            mkdir -p ~/Applications && app="$HOME/Applications/Misto UA.app"
+            ditto "dist/mac-universal/Misto UA.app" "$app"
+            list="$app/Contents/Resources/app-update.yml"
+          fi
+          cat "$list"
+          grep -q 'https://www.vltansky.com/zp/app/' "$list"
+          sed -i.bak 's#https://www.vltansky.com/zp/app/#http://127.0.0.1:8799/#' "$list" && rm "$list.bak"
+          if [ "$RUNNER_OS" = Windows ]; then
+            node checkUpdate.mjs "$(cygpath -w "$app")" "$(ls dist/*-win.exe)"
+            grep -q 'https://www.vltansky.com/zp/app/' "$list"
+          else
+            codesign --force --sign - --preserve-metadata=entitlements,flags "$app"
+            ditto -c -k --sequesterRsrc --keepParent "$app" next.zip
+            node checkUpdate.mjs "$app" next.zip
+            codesign --verify --deep --strict "$app"
+          fi
       - if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

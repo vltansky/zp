@@ -63,25 +63,27 @@ export function requireGatekeeper(result){
   if(!/: accepted$/m.test(result)||!/^source=Notarized Developer ID$/m.test(result))throw Error('Unexpected Gatekeeper assessment: '+result)
 }
 
-export function verifyMac(dmg,version,team){
+export function verifyMac(dmg,update,version,team){
   const dir=mkdtempSync(join(tmpdir(),'zp-verify-'))
-  const app=join(dir,bundle)
+  const app=join(dir,bundle),next=join(dir,'update',bundle)
   try{
     mounted(dmg,true,source=>run('ditto',[source,app]))
-    checkBundle(app,version)
-    for(const target of [dmg,app]){
+    run('ditto',['-x','-k',update,join(dir,'update')])
+    for(const copy of [app,next])checkBundle(copy,version)
+    for(const target of [dmg,app,next]){
       run('codesign',['--verify','--strict',target])
       const details=run('codesign',['-dv','--verbose=4',target])
       if(!details.split('\n').includes('TeamIdentifier='+team))throw Error('Unexpected signing team')
       run('xcrun',['stapler','validate',target])
-      const mode=target===app?['exec']:['open','--context','context:primary-signature']
+      const mode=target===dmg?['open','--context','context:primary-signature']:['exec']
       requireGatekeeper(run('spctl',['-a','-vv','-t',...mode,target]))
       console.log(target,'accepted, source=Notarized Developer ID')
     }
   }finally{rmSync(dir,{recursive:true})}
 }
 
-export function signMac(input,output,version,identity,entitlements){
+/** The installed app takes its next version from `update`, a zip of the same signed app. */
+export function signMac(input,output,update,version,identity,entitlements){
   const dir=mkdtempSync(join(tmpdir(),'zp-sign-'))
   const app=join(dir,bundle),working=join(dir,'working.dmg'),zip=join(dir,'app.zip')
   const plist=join(dir,'entitlements.plist')
@@ -109,6 +111,7 @@ export function signMac(input,output,version,identity,entitlements){
       checkBundle(app,version)
       run('ditto',['-c','-k','--keepParent',app,zip])
       notarize(zip,app)
+      run('ditto',['-c','-k','--sequesterRsrc','--keepParent',app,update])
       // Replace only the app in our converted copy, retaining the volume icon and Finder layout.
       rmSync(source,{recursive:true})
       run('ditto',[app,source])
@@ -119,6 +122,6 @@ export function signMac(input,output,version,identity,entitlements){
     run('hdiutil',['convert',working,'-format','UDZO','-o',output,'-quiet'])
     run('codesign',['--force','--timestamp','--sign',identity.hash,output])
     notarize(output,output)
-    verifyMac(output,version,identity.team)
+    verifyMac(output,update,version,identity.team)
   }finally{rmSync(dir,{recursive:true})}
 }

@@ -11,13 +11,19 @@
     "start": "electron .",
     "dist": "electron-builder --publish never"
   },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
   "devDependencies": {
     "electron": "45.8.3",
     "electron-builder": "26.18.0"
   },
   "build": {
     "appId": "com.vltansky.zp",
-    "publish": null,
+    "publish": {
+      "provider": "generic",
+      "url": "https://www.vltansky.com/zp/app/"
+    },
     "files": [
       "main.mjs",
       "login.mjs",

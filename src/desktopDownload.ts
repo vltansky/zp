@@ -1,6 +1,5 @@
 import {insideShell} from './appShell.ts'
 import {icon} from './controlIcons.ts'
-import {exitButton} from './exitApp.ts'
 import {tr} from './i18n.ts'
 import {telemetry} from './telemetry.ts'
 
@@ -35,12 +34,6 @@ export function offerDesktop(parent:Element|null,from:'lobby'|'menu'){
   open.innerHTML=icon('install')+`<span>${tr('Встановити гру')}</span>`
   open.onclick=()=>{telemetry?.used('download',from);openCard(own)}
   parent.append(open)
-}
-
-/** The pause menu offers the app in a browser and the way out in the app. */
-export function appMenu(parent:Element|null){
-  offerDesktop(parent,'menu')
-  exitButton(parent,'menu')
 }
 
 function openCard(own:System){

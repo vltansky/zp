@@ -1,0 +1,13 @@
+{
+  "version": "1.3.0",
+  "files": [
+    {
+      "url": "https://github.com/vltansky/zp/releases/download/apps-1.3.0/Zaporizhzhia-1.3.0-win.exe",
+      "sha512": "2IEl07+9vtF4nTRnZ1tS9gSE8uPpWJWNQ9DodIbAug6Krute9CauYQn5fps+vSDmqGL8L9cMyZjI0xobSOfUJQ==",
+      "size": 113136875
+    }
+  ],
+  "path": "Zaporizhzhia-1.3.0-win.exe",
+  "sha512": "2IEl07+9vtF4nTRnZ1tS9gSE8uPpWJWNQ9DodIbAug6Krute9CauYQn5fps+vSDmqGL8L9cMyZjI0xobSOfUJQ==",
+  "releaseDate": "2027-01-02T04:13:12Z"
+}

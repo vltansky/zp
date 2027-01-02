@@ -4,6 +4,8 @@ const named=(name:string)=>(globalThis.navigator?.userAgent??'').includes(name+'
 export const insideIosApp=()=>named('ZaporizhzhiaApp')
 /** Windows and Mac. */
 export const insideDesktopApp=()=>named('ZaporizhzhiaDesktop')
+/** Since 1.4 the app hands the page its own sound and saves videos (desktop/main.mjs). */
+export const recordsVideo=()=>/ZaporizhzhiaDesktop\/(?:1\.(?:[4-9]|\d\d)|[2-9]|\d\d)/.test(globalThis.navigator?.userAgent??'')
 export const insideShell=()=>insideIosApp()||insideDesktopApp()
 /** iPads report a Mac with a touch screen. */
 export const deviceOs=(agent:string,touch=0)=>/iPhone|iPad|iPod/.test(agent)||/Mac/.test(agent)&&touch>1?'ios':

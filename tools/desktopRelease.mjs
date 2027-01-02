@@ -3,6 +3,7 @@ import {closeSync,createReadStream,existsSync,mkdirSync,mkdtempSync,openSync,rea
 import {homedir,tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createInterface} from 'node:readline/promises'
+import {switchGame} from './desktopFeed.mjs'
 import {run,signingIdentity,signMac,verifyMac} from './desktopMac.mjs'
 
 const repo='vltansky/zp'
@@ -12,7 +13,7 @@ const git=(...args)=>run('git',args)
 const usage='pnpm desktop:release <X.Y.Z> [--check | --publish]'
 export function parseArgs([version,mode,...extra]){
   if(!/^\d+\.\d+\.\d+$/.test(version)||extra.length||![undefined,'--check','--publish'].includes(mode))throw Error(usage)
-  return {version,mode,tag:'apps-'+version,files:['MistoUA-'+version+'-mac.dmg','MistoUA-'+version+'-win.exe']}
+  return {version,mode,tag:'apps-'+version,files:['MistoUA-'+version+'-mac.dmg','MistoUA-'+version+'-win.exe','MistoUA-'+version+'-mac.zip']}
 }
 
 export function trustedRun(runInfo){
@@ -94,7 +95,7 @@ async function download(dir,artifact,name){
 }
 
 export async function approved(tag,interactive,ask){
-  return Boolean(interactive)&&await ask('Publish both installers as a public pre-release? Type '+tag+' to confirm: ')===tag
+  return Boolean(interactive)&&await ask('Publish the installers as a public pre-release? Type '+tag+' to confirm: ')===tag
 }
 
 async function confirm(tag){
@@ -135,12 +136,13 @@ async function main(args){
     try{
       const input=await download(staging,artifacts[0],files[0])
       await download(staging,artifacts[1],files[1])
-      const signed=join(staging,'signed.dmg')
-      signMac(input,signed,version,identity,git('show',head+':desktop/build/entitlements.mac.plist'))
-      const hashes=await Promise.all([signed,join(staging,files[1])].map(digest))
+      const signed=join(staging,'signed.dmg'),update=join(staging,files[2])
+      signMac(input,signed,update,version,identity,git('show',head+':desktop/build/entitlements.mac.plist'))
+      const hashes=await Promise.all([signed,join(staging,files[1]),update].map(digest))
       mkdirSync(dir,{mode:0o700})
       renameSync(signed,paths[0])
       renameSync(join(staging,files[1]),paths[1])
+      renameSync(update,paths[2])
       writeFileSync(receipt,JSON.stringify({target:head,runId,hashes},null,2))
     }finally{rmSync(staging,{recursive:true})}
   }
@@ -159,7 +161,7 @@ async function main(args){
     for(const [i,file] of paths.entries())if(await digest(file)!==saved.hashes[i])throw Error('Changed installer: '+file)
   }
   await checkFiles()
-  if(mode==='--publish')verifyMac(paths[0],version,identity.team)
+  if(mode==='--publish')verifyMac(paths[0],paths[2],version,identity.team)
   for(const [i,file] of paths.entries())console.log(file,statSync(file).size,'bytes',saved.hashes[i])
   console.log('Windows is unsigned. Test fullscreen, city, browser login, microphone and exit before publishing.')
   if(!await confirm(tag))return console.log('Not published. Resume with pnpm desktop:release '+version+' --publish')
@@ -169,6 +171,8 @@ async function main(args){
   const notes='macOS (Apple silicon та Intel) — застосунок і DMG підписані Developer ID, нотаризацію Apple пройдено.\n\nWindows (x64) — інсталятор без цифрового підпису. Microsoft SmartScreen може показати попередження.'
   console.log(run('gh',['release','create',tag,'-R',repo,'--target',target,'--prerelease','--title','Misto UA '+version,'--notes',notes,...paths]))
   await verifyDownloads(tag,files,saved.hashes)
+  await switchGame(version,{mac:paths[0],windows:paths[1],update:paths[2]})
+  console.log('Changed public/app and src/desktopDownload.ts here. Commit and push them to main: the button and the installed apps then get '+version+'.')
 }
 
 if(import.meta.main)main(process.argv.slice(2)).catch(error=>{console.error(error.message);process.exitCode=1})

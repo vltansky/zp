@@ -187,7 +187,7 @@ await withBrowser(async browser=>{
   // Windows and Mac get the app itself, in place of the browser's own installation.
   for(const [system,own,other] of [['Windows NT 10.0; Win64; x64','win.exe','mac.dmg'],['Macintosh; Intel Mac OS X 10_15_7','mac.dmg','win.exe']]){
     const {page,errors}=await mount(browser,hud+`
-      import {appMenu} from './src/desktopDownload.ts'
+      import {appMenu} from './src/appMenu.ts'
       appMenu(document.querySelector('#settings .extras'))
     `,{viewport:{width:1280,height:800},userAgent:`Mozilla/5.0 (${system}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36`,
       route:req=>req.url().endsWith('/zp/zp-192.png')?{contentType:'image/png',body:icon}:undefined})

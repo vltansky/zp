@@ -26,7 +26,8 @@ import {doorPlay} from './doorPlay.ts'
 import {drawnDoors} from './doorsteps.ts'
 import {basinReflections} from './poolMirror.ts'
 import {advanceWind,leafArraysReady,startLeafNormals} from './foliage.ts'
-import {appMenu} from './desktopDownload.ts'
+import {appMenu} from './appMenu.ts'
+import {filmFrame} from './videoRecorder.ts'
 import {telemetry} from './telemetry.ts'
 import {trackPlayRewards} from './playerBadges.ts'
 import {tourOf} from './routeChoice.ts'
@@ -1380,7 +1381,7 @@ async function start(){
     overlook?.drawn()
     // The WebGL back buffer is only readable before returning to the browser.
     replay?.capture?.(canvas)
-    photo.finish(canvas)
+    photo.finish(canvas);filmFrame(canvas)
     stats.frames=++frames;stats.dt=elapsed;stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles
     if(frames===1){
       turn.cityBuilt(performance.now()-bootStart)

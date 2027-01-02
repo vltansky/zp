@@ -1,5 +1,6 @@
 import {app,BrowserWindow,Menu,screen,session,shell,systemPreferences} from 'electron'
-import {readFileSync,writeFileSync} from 'node:fs'
+import updater from 'electron-updater'
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {browserLogin} from './login.mjs'
 
@@ -7,7 +8,7 @@ import {browserLogin} from './login.mjs'
 // players get site updates without installing anything again.
 const site='https://www.vltansky.com'
 const game=site+'/zp/'
-const allowed=new Set(['media','fullscreen','pointerLock','keyboardLock','clipboard-sanitized-write','screen-wake-lock'])
+const allowed=new Set(['media','fullscreen','pointerLock','keyboardLock','clipboard-sanitized-write','screen-wake-lock','display-capture'])
 
 // The release check opens the city itself, waits until it draws, saves a picture and leaves.
 // `?qa` keeps it out of the shared city and the statistics.
@@ -36,6 +37,39 @@ function savedWindow(){
     const on=screen.getAllDisplays().some(({workArea:a})=>bounds.x<a.x+a.width-80&&bounds.x+bounds.width>a.x+80&&bounds.y>=a.y-20&&bounds.y<a.y+a.height-80)
     return {bounds:on?bounds:{width:bounds.width,height:bounds.height},maximized}
   }catch{return {bounds:{width:1280,height:800},maximized:true}}
+}
+
+// src/videoRecorder.ts films the city itself and asks here for the sound of the game. The page
+// gets only itself, never the screen or another program.
+function films(from){
+  from.setDisplayMediaRequestHandler((request,answer)=>{
+    const page=window?.webContents.mainFrame
+    if(!page||request.frame!==page||!ours(request.securityOrigin)||!request.userGesture)return answer(null)
+    answer({video:page,audio:page,enableLocalEcho:true})
+  })
+  // A save dialog would throw the player out of the game.
+  from.on('will-download',(_event,item)=>{
+    const name=item.getFilename()
+    if(!item.getURL().startsWith('blob:'+site)||!/^Misto UA [\d -]+\.(?:mp4|webm)$/.test(name))return
+    const folder=join(app.getPath('videos'),'Misto UA')
+    try{mkdirSync(folder,{recursive:true})}catch{return/* The usual dialog asks for a place. */}
+    item.setSavePath(join(folder,name))
+    item.once('done',(_done,state)=>{
+      void window?.webContents.executeJavaScript(`dispatchEvent(new CustomEvent('zp-video',{detail:${state==='completed'}}))`).catch(()=>{/* The page is gone. */})
+    })
+  })
+}
+
+// The game comes from the site, the window around it does not. A new one is fetched while the
+// player plays and replaces this one after the game is closed. tools/desktopRelease.mjs writes the
+// list of versions. Windows compares the checksum from it, the Mac also the signature.
+function update(){
+  const {autoUpdater}=updater
+  autoUpdater.logger=null
+  autoUpdater.disableDifferentialDownload=true
+  autoUpdater.on('error',()=>{/* No connection or no list yet: the next start asks again. */})
+  // The city loads first. A game closed before that asks at the next start.
+  setTimeout(()=>void autoUpdater.checkForUpdates().catch(()=>{/* Told above. */}),60_000)
 }
 
 let window
@@ -190,6 +224,7 @@ else{
 function ready(){
   const {defaultSession}=session
   keepSignIn(defaultSession)
+  films(defaultSession)
   defaultSession.setPermissionCheckHandler((_page,permission,origin)=>ours(origin)&&allowed.has(permission))
   defaultSession.setPermissionRequestHandler(async(_page,permission,answer,details)=>{
     if(!ours(details.requestingUrl)||!allowed.has(permission))return answer(false)
@@ -203,4 +238,5 @@ function ready(){
   Menu.setApplicationMenu(process.platform==='darwin'?Menu.buildFromTemplate([
     {role:'appMenu'},{role:'editMenu'},{label:'Вигляд',submenu:[{role:'reload'},{role:'togglefullscreen'}]},{role:'windowMenu'}]):null)
   open()
+  if(app.isPackaged&&!check)update()
 }
