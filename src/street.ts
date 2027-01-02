@@ -483,7 +483,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     if(!lampSite(w,x,z))return
     if(!inside(x,z))return true
     const y=w.ground(x,z)
-    if(!avenue&&!wired)batch.beginProp?.('lamp',x,y,z)
+    batch.beginProp?.('lamp',x,y,z)
     const curved=avenue&&squareMast(x,z)
     if(near&&!curved){
       batch.stamp(footings[Number(avenue)],paintedPost,x,y,z,1,1,1,uprightPost,grey?0xb0b6b9:0xffffff)
@@ -504,11 +504,10 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
     // One light per standard keeps the nearest-light budget unchanged.
     if(near)lamps.push(new T.Vector3(x+dx*1.64,y+h,z+dz*1.64))
     blocks.push([x,z,.13])
-    if(!avenue&&!wired)batch.endProp?.(blocks,blocks.length-1,near?lamps.at(-1):undefined)
+    batch.endProp?.(blocks,blocks.length-1,near?lamps.at(-1):undefined)
     return true
   }
-  // A contact-line support may look identical to a freestanding lamp.
-  // Wire ownership, even off the avenue, keeps that mast fixed.
+  // A contact-line support uses the same lamp builder as a freestanding post.
   const wiredLamp:Parameters<typeof drawOverhead>[5]=(...args)=>lamp(...args,true)
   if(courtyard||c.i===1&&c.j===-3){
     for(const [x,z] of vergeTrees)if(inside(x,z))tree(x,z,7.8,1,2.4,5.3)
@@ -576,6 +575,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
         // Площа Маяковського in 2015: cream posts with black lanterns on
         // three scrolled arms, not globes (Commons photos, 30.10.2015).
         const y=w.ground(x,z),cream=0xe7e0cc,black=0x1f2021
+        batch.beginProp?.('lamp',x,y,z)
         batch.block(x,y+1.9,z,.13,3.8,.13,cream,0,pole)
         batch.block(x,y+.45,z,.3,.9,.3,cream,0,pole)
         if(lifeBasket(x,z))hangingPetunias(batch,x,y,z,a,near)
@@ -589,10 +589,12 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
         }
         if(near)lamps.push(localLamp(x,y+3.8,z))
         blocks.push([x,z,.15])
+        batch.endProp?.(blocks,blocks.length-1,near?lamps.at(-1):undefined)
       }else if(fixture.boulevard||isParkWalk(x,z)){
         // The central alley of бульвар Шевченка has dark-brown twin-globe
         // standards with the bar across the walk, as at the fountains.
         const y=w.ground(x,z),bronze=0x4b3428,ox=Math.sin(a)*.66,oz=Math.cos(a)*.66
+        batch.beginProp?.('lamp',x,y,z)
         batch.block(x,y+2.15,z,.1,4.3,.1,bronze,0,pole)
         batch.block(x,y+.42,z,.23,.84,.23,bronze,0,pole)
         batch.rod(x-ox*1.1,y+4.18,z-oz*1.1,x+ox*1.1,y+4.18,z+oz*1.1,.06,bronze)
@@ -603,8 +605,10 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
         }
         if(near)lamps.push(localLamp(x,y+4.6,z))
         blocks.push([x,z,.12])
+        batch.endProp?.(blocks,blocks.length-1,near?lamps.at(-1):undefined)
       }else{
         const y=w.ground(x,z),iron=0x344041
+        batch.beginProp?.('lamp',x,y,z)
         if(rail){
           const dx=Math.sin(a),dz=Math.cos(a)
           batch.block(x,y+2.95,z,.14,6,.14,iron,0,pole)
@@ -613,6 +617,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
           lens(batch,x+dx,y+5.7,z+dz,2.3)
           if(near)lamps.push(localLamp(x+dx,y+5.7,z+dz))
           blocks.push([x,z,.12])
+          batch.endProp?.(blocks,blocks.length-1,near?lamps.at(-1):undefined)
           continue
         }
         batch.block(x,y+1.86,z,.102,3.74,.102,iron,0,pole)
@@ -622,6 +627,7 @@ export function* street(w:World,c:Cell,lod:number,blocks:Blocker[],lamps:T.Vecto
         lens(batch,x,y+3.93,z,2.3)
         if(near)lamps.push(localLamp(x,y+3.93,z))
         blocks.push([x,z,.12])
+        batch.endProp?.(blocks,blocks.length-1,near?lamps.at(-1):undefined)
       }
     }
     if(c.buildings.some(b=>b.id===instituteId))instituteEdge(batch,w,near)

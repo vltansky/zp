@@ -15,7 +15,7 @@ export function mode(kind:Kind,power:number){
      kind==='gate'&&power>=8&&power<18)return 'bend'
   if(power<rules[kind][0])return kind==='sign'&&power>=3?'bend':'shake'
   if(kind==='bin'||kind==='board'||kind==='sign'&&power>=16)return 'fly'
-  if(kind==='signal'||kind==='branch'||kind==='kiosk'||kind==='gate'||kind==='window'||kind==='shelter')return 'break'
+  if(kind==='branch'||kind==='kiosk'||kind==='gate'||kind==='window'||kind==='shelter')return 'break'
   return 'fall'
 }
 // Centimetres survive page reconstruction and the wire round trip. Source ids
@@ -51,7 +51,7 @@ export function readStrike(input:unknown):Strike|undefined{
 // the same reach, direction and energy loss. Secondary hits cannot propagate.
 export function reach(hit:Strike){
   if(hit.via||mode(hit.kind,hit.power)!=='fall')return 0
-  return hit.kind==='lamp'?8:hit.kind==='billboard'?6.3:hit.kind==='tree'?4:0
+  return hit.kind==='lamp'?8:hit.kind==='billboard'?6.3:hit.kind==='signal'?6:hit.kind==='tree'?4:0
 }
 export function contactDistance(hit:Strike,site:Site){
   const length=reach(hit)
