@@ -1,5 +1,6 @@
 import {markOldTown} from './oldTown.ts'
 import {markTradeHalls} from './tradeHall.ts'
+import {markSilicateBrick} from './silicateBrick.ts'
 import {withTitan} from './places/scenery/titan.ts'
 import {peremohyGrade} from './places/terrain/peremohyApron.ts'
 import {victoryBanks,withVictoryStream} from './places/terrain/victoryStream.ts'
@@ -446,6 +447,7 @@ export class World {
     const exempt=(id:number)=>bespoke.has(id)||profiles.has(id)||ways.has(id)
     markOldTown(city,buildings,exempt)
     markTradeHalls(city,buildings,exempt)
+    markSilicateBrick(buildings)
     yield
     const campus=yield* planCampuses(city,exempt,surveyOnly)
     return {city,buildings,forecourts:[] as ReturnType<typeof avenueForecourts>,campus}

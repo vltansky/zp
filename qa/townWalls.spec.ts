@@ -6,6 +6,7 @@ import {commercialWall} from '../src/centrePlan.ts'
 import {batches} from '../src/masonry.ts'
 import {oldTownLevels} from '../src/oldTown.ts'
 import {finish,withMasonry} from '../src/places/towns/landmarkWalls.ts'
+import {markSilicateBrick} from '../src/silicateBrick.ts'
 import type {Building,City,Point} from '../src/types.ts'
 
 const read=(path:string):City=>JSON.parse(readFileSync(new URL(path,import.meta.url),'utf8'))
@@ -65,4 +66,13 @@ test('only upright planes of a landmark move, and the rest stays a valid mesh',(
   assert.deepEqual(b.plain.indices,[0,1,2,0,2,3,4,5,6,4,6,7])
   assert.equal(b.plain.positions.length,8*3)
   assert.equal(b.plain.uvs.length,8*2)
+})
+
+test('a mapped dark grey brick becomes light silicate masonry, other paint stays',()=>{
+  const grey=house(plan(20,12),{material:'brick',colour:'#666666'}),red=house(plan(20,12),{material:'brick',colour:'#cc6633'})
+  const slab=house(plan(20,12),{material:'concrete',colour:'#666666'}),light=house(plan(20,12),{material:'brick',colour:'#cccccc'})
+  markSilicateBrick([grey,red,slab,light])
+  assert.deepEqual([grey,red,slab,light].map(b=>b.colour),['#bdb9b0','#cc6633','#666666','#cccccc'])
+  const {buildings}=World.precompute(read('../data/towns/mariupol.json')).world.city
+  assert.ok(!buildings.some(b=>b.material==='brick'&&b.colour==='#666666'))
 })
