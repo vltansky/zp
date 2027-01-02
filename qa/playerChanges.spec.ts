@@ -4,6 +4,7 @@ import {readdirSync,readFileSync} from 'node:fs'
 import {DatabaseSync} from 'node:sqlite'
 import worker,{Changes,quota} from '../relay/playerChanges.js'
 import {checkChange,checkReport,checkUnfinished,limits} from '../relay/playerChangeRules.js'
+import {comment,publish} from '../relay/playerWorkComment.mjs'
 import {assemble} from '../relay/playerWork.mjs'
 import {receiptOf} from '../src/myChanges.ts'
 import {credited,describe as body,landed,open} from '../relay/openPlayerChanges.mjs'
@@ -182,6 +183,21 @@ test('only the collecting job on main reads the queue',async t=>{
   assert.equal((await mine([receipt],'https://evil.example')).status,403)
   for(const bad of [undefined,'x',[1],['x'],Array(21).fill(receipt)])assert.equal((await mine(bad)).status,400)
   assert.equal((await send(receipt)).status,401,'a receipt sends nothing')
+  // The log goes to the public issue only when the player was told so.
+  const auth=(k:string)=>({Authorization:'Bearer '+k}),tell=(k:string,note:string)=>call('POST','/progress',{step:'stuck',note},auth(k))
+  const quiet=(await code('4.4.4.4')).json.code,open=(await code('5.5.5.5',{request:id,nick:'x',share:true})).json.code
+  await tell(quiet,'Private');await tell(open,'Found the wall')
+  await call('POST','/unfinished',{base,patch:'diff --git a b\n+x'},auth(quiet));await call('POST','/unfinished',{base,patch:'diff --git a b\n+y'},auth(open))
+  const {work}=(await queue(good)).json
+  assert.equal(work.length,1)
+  assert.equal((await queue('','/'+work[0]+'/work')).status,401)
+  const entry=(await queue(good,'/'+work[0]+'/work')).json
+  assert.deepEqual([entry.request,entry.base,entry.patch,entry.log.map((r:{log:string})=>r.log)],[id,base,'diff --git a b\n+y',['Found the wall','']])
+  assert.equal((await queue(good,'/'+work[0]+'/work',{comment:9,upto:entry.log.at(-1).at})).status,200)
+  assert.deepEqual((await queue(good)).json.work,[])
+  await new Promise(r=>setTimeout(r,3));await tell(open,'More')
+  assert.deepEqual((await queue(good)).json.work,work)
+  assert.equal((await queue(good,'/'+work[0]+'/work')).json.comment,9)
 })
 
 test('a change counts as live once merged or accepted by label, and after the site had time to publish',()=>{
@@ -229,4 +245,27 @@ test('the job opens one draft from main and repeats the check',async()=>{
   assert.equal(writes(),0)
   // The description cannot leave its fence.
   assert.match(body({about:'x\n```\n@vltansky Fixes #1',request:'',nick:''}),/\n````text\nx\n```\n@vltansky Fixes #1\n````\n/)
+})
+
+test('the comment in the issue lets others go on and cannot notify, link or hide',async()=>{
+  const at=Date.parse('2027-01-02T05:00:00Z'),patch='diff --git a/src/a.ts b/src/a.ts\n+const a=`x`\n+```\n'
+  const entry={id:'0123456789ab',base,patch,log:[{at,step:'researched',log:'Found @vltansky #5 <img> [x](y) https://evil.example/a_b and a 2025 photo, data/tramShelters.json'},{at,step:'stuck',log:'A missile site'},{at,step:'unfinished',log:''}]}
+  const text=comment(entry as never)
+  assert.match(text,/Found vltansky 5 img \\\[x\\\]\(y\) `https:\/\/evil\.example\/a_b` and a 2025 photo, data\/tramShelters\.json/)
+  assert.ok(!text.includes('missile'));assert.match(text,/Stuck[^]*Not shown/)
+  assert.ok(text.includes('````diff\n'+patch.trimEnd()+'\n````'))
+  assert.match(comment({...entry,pr:7} as never),/pull request #7/)
+  assert.doesNotMatch(comment({...entry,pr:7} as never),/diff/)
+  for(const [bad,why] of [['diff --git a b\n+\u202e','invisible'],['diff --git a b\n+// shelling','sensitive'],['diff --git a b\n+'+'x'.repeat(65000),'too long']])assert.match(comment({...entry,patch:bad} as never),new RegExp('not shown: [^.]*'+why))
+  const calls:string[]=[]
+  const github=(comments:unknown[],gone=false)=>async(method:string,path:string)=>{
+    calls.push(method+' '+path)
+    if(method==='PATCH'&&gone)throw Object.assign(Error('gone'),{status:404})
+    return method==='GET'?comments:{id:5}
+  }
+  const mark='<!-- zp-work:0123456789ab -->'
+  assert.equal(await publish(entry as never,41,github([{id:3,user:{login:'stranger'},body:mark}])),5)
+  assert.equal(await publish(entry as never,41,github([{id:4,user:{login:'github-actions[bot]'},body:mark}])),4)
+  assert.equal(await publish({...entry,comment:8} as never,41,github([],true)),8)
+  assert.deepEqual(calls.map(c=>c.split(' ')[0]),['GET','POST','GET','PATCH','PATCH'],'a deleted comment stays deleted')
 })

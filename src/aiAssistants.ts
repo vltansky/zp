@@ -25,7 +25,7 @@ export const changesInbox='https://zp-player-changes.vl-tansky.workers.dev'
 /** A code that sends one change, or undefined when none is given out now. `origin` is another server, for checks. */
 export async function sendingCode({issue,nick}:Task,origin=changesInbox):Promise<string|undefined>{
   try{
-    const reply=await fetch(origin+'/code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({request:issue?.code,nick}),signal:AbortSignal.timeout(10000)})
+    const reply=await fetch(origin+'/code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({request:issue?.code,nick,share:true}),signal:AbortSignal.timeout(10000)})
     const {code}=await reply.json()
     return reply.ok&&/^[\da-f]{32}$/.test(code)?code:undefined
   }catch{return}
@@ -69,7 +69,7 @@ How to do it:
 6. When I say it looks good, commit and push nothing. Write what changed, your sources and what you did not check into ../about.txt, then run: node tools/sendChange.mjs --code ${code} --title "what changed, in one line" --about ../about.txt
 The code sends one change and works for 14 days. If the command refuses, fix what it names and run it again.
 7. Tell me that it was sent and that the maintainers check every change.
-Work log: at each step run the script with --code, --step (started, researched, agreed, built, pictures) and --note: a few short English sentences on what you understood, found, tried and decided, nothing about me. If you are blocked, --step stuck also sends your unfinished code, so the maintainers can finish it in my name. Always end with a reflection, even if you stop early: --step feedback --note "what went badly, what we should change first". Before the first report, tell me that the maintainers privately get this log and unfinished code. If I refuse, send neither.
+Work log: at each step run the script with --code, --step (started, researched, agreed, built, pictures) and --note: a few short English sentences on what you understood, found (with links), tried, decided and why, and what is left, so that somebody else can go on from there. Nothing about me. If you are blocked, --step stuck also sends your unfinished code. Always end with a reflection, even if you stop early: --step feedback --note "what went badly, what we should change first". Before the first report, tell me that this log and unfinished code are public in the GitHub issue of my note. If I refuse, send neither.
 Whenever you cannot do something (a closed file, no source, a rule, a failed tool, it is already in the game), never just refuse. Say why in one or two simple sentences, then offer one to three ways on and ask me to pick: a smaller version you can make now, another way to the same result, or what I could send you, such as a photo or a memory. The maintainers can do the rest.
 Never put passwords, keys or personal details in the change.`
 }
