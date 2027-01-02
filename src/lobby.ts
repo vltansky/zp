@@ -111,9 +111,8 @@ export function openLobby(tips:()=>void):Lobby{
   loading.append(root)
   let settle!:(p:Start)=>void,settleReady!:(p:Pick)=>void
   let wake=()=>{}
-  const settlePlace=(p:Start)=>{lobby.picked=p;telemetry?.lobby('place');if(!placeSettled){placeSettled=true;settle(p)}}
-  let placeSettled=false
-  const lobby:Lobby={place:new Promise(r=>settle=r),likely:highlighted,wish:{},changed:()=>new Promise(r=>wake=r),ready:new Promise(r=>settleReady=r),leave,loaded:()=>{loading.dataset.ready='';telemetry?.lobby('ready');cityReady=true;if(!returning())touched=performance.now();consider()}}
+  const settlePlace=(p:Start)=>{lobby.picked=p;telemetry?.lobby('place');settle(p)}
+  const lobby:Lobby={place:new Promise(r=>settle=r),likely:highlighted,wish:{},changed:()=>new Promise(r=>wake=r),ready:new Promise(r=>settleReady=r),leave,loaded:()=>{loading.dataset.ready='';telemetry?.lobby('ready');cityReady=true}}
   // An account may bring its home and last start a moment later.
   let choice:SpawnChoice|{kind:'home'}|{kind:'map'}|undefined,label='',asHome=false,home=savedHome()
   const kept=()=>{
@@ -156,17 +155,12 @@ export function openLobby(tips:()=>void):Lobby{
     return b
   }
   const placeEvents=new AbortController()
-  // Where the player is in the lobby, for the auto-enter and for the exit report.
-  let here:'place'|'sky'|'garage'|'wait'='place'
-  let cityReady=false,went:'go'|'auto'|undefined,stayed=false
-  // What the open step would start with. The garage knows its own car and nickname.
-  let garagePick:(()=>Pick|undefined)|undefined
-  let garageBegin:(auto:boolean)=>void=()=>{}
+  // Where the player is in the lobby, for the exit report.
+  let here:'place'|'sky'|'garage'|'wait'='place',cityReady=false,went=false
   function phase(name:'place'|'sky'|'garage'|'wait'){
     if(name!=='place')placeEvents.abort()
     stopCounting()
     here=name
-    if(name==='wait')stopAuto()
     root.replaceChildren()
     loading.dataset.lobby=name
   }
@@ -298,9 +292,7 @@ export function openLobby(tips:()=>void):Lobby{
     element(foot,'p','',panels[open].title)
     const name=element(foot,'h2')
     const seasons=element(foot,'div','seasons'),list=element(foot,'div','weathers')
-    const next=button(foot,'go',tr('Поїхали'),depart)
-    progress(next)
-    button(foot,'next',tr('Далі'),garage)
+    const next=button(foot,'go',tr('Далі'),garage)
     seasons.role=list.role='group'
     seasons.ariaLabel=tr('Сезон')
     list.ariaLabel=tr('Погода')
@@ -373,10 +365,8 @@ export function openLobby(tips:()=>void):Lobby{
       const note=element(item,'p','',p.note)
       const starts=i===own?element(item,'div','starts'):undefined
       const actions=element(item,'div','actions')
-      // «Поїхали» starts at once with the saved car and weather; «Грати» goes on to choose them.
-      const go=button(actions,'go',tr('Поїхали'),()=>{if(choose(false))depart()})
-      progress(go)
-      button(actions,'next',tr('Грати'),()=>choose(false))
+      // Only the last visit starts from here. Any other place goes on to the weather and the vehicle.
+      const go=button(actions,'go',p.id==='last'?tr('Грати'):tr('Далі'),()=>choose(false))
       button(actions,'plain',tr('Грати соло'),()=>choose(true))
       return {item,name,note,go,actions,starts}
     })
@@ -436,21 +426,20 @@ export function openLobby(tips:()=>void):Lobby{
     show(open,true)
     function choose(solo:boolean){
       // Nowhere picked yet: the button asks for the address instead.
-      if(open===own&&!choice){mine.starts!.querySelector('button')!.click();return false}
+      if(open===own&&!choice){mine.starts!.querySelector('button')!.click();return}
       const panel=panels[open]
       if(panel.id!=='last')read(()=>localStorage.setItem(placeKey,panel.id))
       read(()=>sessionStorage.setItem('zp-solo',solo?'1':'0'))
       if(!solo)settleServer()
-      if(panel.id==='last'){goOn();return false}
+      if(panel.id==='last')return goOn()
       if(open===own)keepOwn()
       const start=highlighted()
       settlePlace(start)
       sky(start)
-      return true
     }
   }
   // Everything is as it was, so the only thing left is to wait for the city.
-  function goOn(auto=false){
+  function goOn(){
     const {season:when,car,colour,ride,foot,weather,hour}=last!
     if(when!==season){
       read(()=>{
@@ -463,8 +452,8 @@ export function openLobby(tips:()=>void):Lobby{
     }
     wait()
     settlePlace({last})
-    went=auto?'auto':'go'
-    if(!auto)telemetry?.lobby('go')
+    went=true
+    telemetry?.lobby('go')
     settleReady({car:Math.max(0,cars.findIndex(c=>c[0]===car)),colour:colours.slice(0,paintCount(activeSeconds())).findIndex(c=>c.id===colour)+1,
       nick:savedNick(),ride:foot?undefined:ride,weather,hour})
   }
@@ -607,12 +596,8 @@ export function openLobby(tips:()=>void):Lobby{
     }
     const shut=()=>!ride&&locked(car)
     // It stays in reach of the keyboard, so the reason on it can be read.
-    const go=button(root,'go',tr('Поїхали'),()=>begin(false))
-    // The car and nickname as they stand, or nothing while a locked VIP car is chosen.
-    garagePick=()=>shut()?undefined:{car,colour,ride,nick:commitName(nick).nick,weather:weather[0]}
-    const begin=garageBegin=(auto:boolean)=>{
+    const go=button(root,'go',tr('Поїхали'),()=>{
       if(shut()){
-        if(auto)return
         if(hostedAccounts)openPlayerAccount('vip')
         return
       }
@@ -622,17 +607,17 @@ export function openLobby(tips:()=>void):Lobby{
       read(()=>localStorage.setItem(coloursKey,JSON.stringify(all)))
       read(()=>localStorage.setItem(rideKey,ride??''))
       if(!ride&&colours[colour-1]?.seconds)telemetry?.used('reward-start',colours[colour-1].id)
-      const pick=garagePick!()!
-      went=auto?'auto':'go'
+      const pick={car,colour,ride,nick:commitName(nick).nick,weather:weather[0]}
       left=true
       clearTimeout(resting)
       meter.disconnect()
       watching.abort()
       live?.stop()
       wait()
-      if(!auto)telemetry?.lobby('go')
+      went=true
+      telemetry?.lobby('go')
       settleReady(pick)
-    }
+    })
     // The button fills up while the city loads, and can be pressed all the while.
     const load=element(go,'small'),percent=loading.querySelector('.loadTrack span')
     load.ariaHidden='true'
@@ -699,144 +684,10 @@ export function openLobby(tips:()=>void):Lobby{
     go.focus({preventScroll:true})
   }
 
-  // «Поїхали» on the place and weather steps: into the city with the car, colour and
-  // ride the garage would offer, and the weather chosen so far or the season's own.
-  function keptPick():Pick{
-    const paints=readColours(read(()=>localStorage.getItem(coloursKey)),read(()=>localStorage.getItem('zp-purse')))
-    const mine=cars.findIndex(c=>c[0]===last?.car)
-    if(mine>=0&&last?.colour&&read(()=>localStorage.getItem(coloursKey))===null)paints[factory[mine][0]]=last.colour
-    const unlocked=paintCount(activeSeconds())
-    const saved=cars.findIndex(([name])=>name===read(()=>playerStore.getItem(chosenCarKey)))
-    const recent=(last?.recent??[]).map(name=>rides.find(r=>r.id===name)?.id??cars.findIndex(c=>c[0]===name))
-      .filter(k=>k!==-1&&!(typeof k==='number'&&locked(k)))
-    const car=typeof recent[0]==='number'?recent[0]:saved<0||locked(saved)&&!saveScope?2:saved
-    const ride:Ride|undefined=recent.length?typeof recent[0]==='string'?recent[0]:undefined:rides.find(r=>r.id===read(()=>localStorage.getItem(rideKey)))?.id
-    return {car,colour:colours.slice(0,unlocked).findIndex(c=>c.id===paints[factory[car][0]])+1,ride,nick:savedNick(),weather:weather[0]}
-  }
-  function depart(auto=false){
-    if(went||here==='wait')return
-    if(here==='garage'){root.querySelector<HTMLButtonElement>(':scope>.go')?.click();return}
-    if(here==='place'){
-      // The last visit keeps everything as it was, season included.
-      if(panels[open].id==='last'){goOn(auto);return}
-      if(open===own&&!choice){
-        // Nothing to start at yet: ask for the address, unless nobody is choosing.
-        if(!auto)root.querySelector<HTMLButtonElement>('.open .starts .find')?.click()
-        return
-      }
-      const panel=panels[open]
-      read(()=>localStorage.setItem(placeKey,panel.id))
-      read(()=>sessionStorage.setItem('zp-solo','0'))
-      settleServer()
-      if(open===own)keepOwn()
-      settlePlace(highlighted())
-    }
-    const pick=keptPick()
-    went=auto?'auto':'go'
-    wait()
-    if(!auto)telemetry?.lobby('go')
-    settleReady(pick)
-  }
-  // The loading share on a «Поїхали» outside the garage, as on the garage button.
-  const meters:{tell:()=>void}[]=[]
-  function progress(go:HTMLButtonElement){
-    const load=element(go,'small'),percent=loading.querySelector('.loadTrack span')
-    load.ariaHidden='true'
-    const tell=()=>{load.textContent='ready' in loading.dataset?tr('Місто готове'):tr('Завантаження')+' '+(percent?.textContent??'')}
-    const meter=new MutationObserver(tell)
-    if(percent)meter.observe(percent,{childList:true,characterData:true,subtree:true})
-    meter.observe(loading,{attributeFilter:['data-ready']})
-    tell()
-    meters.push({tell})
-  }
-
-  // The city is ready before the player pressed: go in with the choices so far, as the
-  // city used to open by itself. Somebody busy choosing gets a short countdown with a
-  // way to stay instead, and «Залишитися» keeps the lobby for the rest of the visit.
-  // A first visit always sees the steps: its «Поїхали» lights up with «Місто готове»,
-  // and the lobby goes in by itself only after 30 seconds without any interaction.
-  const busyFor=5000,idleFor=30000,countFrom=3
-  // A saved visit, a previous game or a kept lobby choice means the player has been here.
   // Read once, when the lobby opens: choosing a place writes zp-lobby-place during this visit.
   const cameBack=!!(last||read(()=>localStorage.getItem('zp-played'))||read(()=>localStorage.getItem(placeKey))||
     read(()=>localStorage.getItem(rideKey))||read(()=>playerStore.getItem(chosenCarKey)))
-  const returning=()=>cameBack||!!last
-  let touched=performance.now(),autoTimer=0,counting=0,note:HTMLElement|undefined,left=0,say:(n:number)=>void=()=>{}
-  const typing=()=>{
-    const a=document.activeElement
-    return a instanceof HTMLInputElement||a instanceof HTMLTextAreaElement||a instanceof HTMLSelectElement||!!root.querySelector('dialog[open]')||
-      !!document.querySelector('dialog[open]')||[...document.querySelectorAll<HTMLElement>('#lobby .servers')].some(l=>!l.hidden)
-  }
-  function stopAuto(){clearTimeout(autoTimer);clearInterval(counting);autoTimer=counting=0;note?.remove();note=undefined}
-  function consider(){
-    if(!cityReady||went||stayed||here==='wait'||!root.isConnected)return
-    if(!returning())root.classList.add('cityReady')
-    if(document.hidden)return
-    clearTimeout(autoTimer);autoTimer=0
-    const idle=performance.now()-touched
-    if(!returning()){
-      // Still choosing, or not idle long enough yet: look again once the idle time is up.
-      if(typing()||idle<idleFor){
-        if(note){note.remove();note=undefined;clearInterval(counting);counting=0}
-        autoTimer=window.setTimeout(consider,typing()?1000:idleFor-idle+50)
-        return
-      }
-      if(!note)showCount()
-      return
-    }
-    if(typing()||idle<busyFor){if(!note)showCount()}
-    else if(!note)autoEnter()
-  }
-  function autoEnter(){
-    stopAuto()
-    if(went||stayed||here==='wait')return
-    if(here==='garage'){
-      const pick=garagePick?.()
-      if(!pick)return
-      garageBegin(true)
-      return
-    }
-    depart(true)
-  }
-  function showCount(){
-    left=countFrom
-    note=element(root,'div','autoEnter')
-    note.setAttribute('role','status')
-    const text=element(note,'span')
-    const stay=button(note,'stay',tr('Залишитися'),()=>{stayed=true;stopAuto()})
-    const draw=()=>{text.textContent=tr('Заходимо через')+' '+left+'…'}
-    say=draw
-    draw()
-    counting=window.setInterval(()=>{
-      if(document.hidden)return
-      // Still typing or choosing in a dialog: hold the count.
-      if(typing()){left=countFrom;draw();return}
-      left--
-      if(left>0)return draw()
-      autoEnter()
-    },1000)
-    void stay
-  }
-  const touch=(e:Event)=>{
-    // Returning players keep the former rule: only presses, keys and input count.
-    if(returning()&&!['pointerdown','keydown','input','focusin'].includes(e.type))return
-    touched=performance.now()
-    if(!returning()){
-      // A first visit that does anything starts its idle time again, countdown included.
-      // Keep «Залишитися» until its click, or pressing it would never keep the lobby.
-      const onStay=e.target instanceof Element&&!!e.target.closest('#lobby .autoEnter .stay')
-      if(note&&!onStay){note.remove();note=undefined;clearInterval(counting);counting=0}
-      if(cityReady&&!note)consider()
-      return
-    }
-    // Busy again during the count: back to the full count, keeping the same note and its button.
-    if(note&&!typing()){left=countFrom;say(left)}
-    if(cityReady&&!note)consider()
-  }
-  for(const type of ['pointerdown','pointermove','keydown','input','wheel','touchmove'])window.addEventListener(type,touch,{capture:true,passive:true})
-  root.addEventListener('focusin',e=>{if(e.target instanceof HTMLInputElement)touch(e)},true)
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)consider()})
-  telemetry?.lobbyExit(()=>({lobby_step:here,lobby_go:went==='go'?'1':'0',lobby_ready:cityReady?'1':'0',lobby_auto:went==='auto'?'1':'0',lobby_who:returning()?'back':'new'}))
+  telemetry?.lobbyExit(()=>({lobby_step:here,lobby_go:went?'1':'0',lobby_ready:cityReady?'1':'0',lobby_auto:'0',lobby_who:cameBack||last?'back':'new'}))
 
   // The usual loading screen comes back, over the chosen place.
   const overAvenue=()=>panels[open].id==='april'||open===own&&choice?.kind==='map'
