@@ -100,8 +100,9 @@ export type Motorist=Start&Body&{
   // its top speed. Others pull over for it by `drift` metres to the right.
   // `way` names the streets it takes, in order, each once.
   // `patrol` marks a police car stopping the player, see patrolStop.ts: it
-  // keeps its livery and stays behind instead of overtaking them.
-  dash?:{pace:number;siren?:boolean;way?:readonly string[];patrol?:boolean}
+  // keeps its livery and stays behind instead of overtaking them. `plan` is
+  // its way to a player who drove off, lane by lane, see pursuit.ts.
+  dash?:{pace:number;siren?:boolean;way?:readonly string[];patrol?:boolean;plan?:ReadonlyMap<Lane,Lane>}
   drift?:number
   // Getting out of the way of a player's car, see dodge.ts. `startled` lasts a
   // moment: the horn and the flashed headlamps.
@@ -195,8 +196,10 @@ export function hits(c:Body,x:number,z:number,r:number){
   }
   return false
 }
-function exit(lane:Lane,seed:number,service?:Service,way?:readonly string[]){
+function exit(lane:Lane,seed:number,service?:Service,dash?:Pick<NonNullable<Motorist['dash']>,'way'|'plan'>){
   if(service)return through(lane,service)
+  const planned=dash?.plan?.get(lane),way=dash?.way
+  if(planned)return planned
   if(way){
     // Turn off at the first corner with the next street, else keep straight.
     const i=way.indexOf(lane.road.name??'')
@@ -255,7 +258,7 @@ function steering(c:Motorist,end:number,start:number){
   let l=c.lane,d=c.at+4.7
   if(d>end){
     d+=start-end;l=c.exit
-    while(d>l.len){d-=l.len;l=exit(l,c.seed,c.service,c.dash?.way)}
+    while(d>l.len){d-=l.len;l=exit(l,c.seed,c.service,c.dash)}
   }
   const side=lateral(l,c.seed,c.service,d)
   let tx=l.a[0]+l.u*d-l.v*side,tz=l.a[1]+l.v*d+l.u*side
@@ -288,7 +291,7 @@ function signalGap(net:SignalNetwork,c:Motorist,brake:number){
       return gap
     }
     d+=lane.len
-    lane=lane===c.lane?c.exit:exit(lane,c.seed,c.service,c.dash?.way)
+    lane=lane===c.lane?c.exit:exit(lane,c.seed,c.service,c.dash)
   }
   return Infinity
 }
@@ -952,7 +955,7 @@ export class Traffic {
       const pt=position(lane,on,seed),d=Math.hypot(pt.x-x,pt.z-z)
       if(d>=best||lane.u*u+lane.v*v<.5)continue
       best=d
-      found=motorist({lane,at:on,seed,...pt,u:lane.u,v:lane.v,speed:0,cruise:1,exit:exit(lane,seed,undefined,way),paint,shape,metres:0,braking:false,dash:{pace,way}})
+      found=motorist({lane,at:on,seed,...pt,u:lane.u,v:lane.v,speed:0,cruise:1,exit:exit(lane,seed,undefined,{way}),paint,shape,metres:0,braking:false,dash:{pace,way}})
     }
     if(!found)return
     const car=found
@@ -962,7 +965,7 @@ export class Traffic {
     return car
   }
   // The same stretch of a two-way road, the other way.
-  private opposite(l:Lane){
+  opposite(l:Lane){
     if(l.road.oneway||l.road.bridge||l.road.w<6.5)return
     return this.lanes.find(o=>o.road===l.road&&o.sign===-l.sign&&o.a[0]===l.b[0]&&o.a[1]===l.b[1]&&o.b[0]===l.a[0]&&o.b[1]===l.a[1])
   }
@@ -972,7 +975,7 @@ export class Traffic {
     const back=this.opposite(c.lane)
     if(!back)return false
     c.at=(c.x-back.a[0])*back.u+(c.z-back.a[1])*back.v
-    c.lane=back;c.exit=exit(back,c.seed,c.service,c.dash?.way);c.drift=c.committed=undefined
+    c.lane=back;c.exit=exit(back,c.seed,c.service,c.dash);c.drift=c.committed=undefined
     return true
   }
   // Apply a velocity change (ix, iz) at the point (px, pz). The driver lets go
@@ -1495,7 +1498,7 @@ export class Traffic {
       if(c.at>=end-.05||onExit&&c.at>end-3.6){
         c.lane=c.exit
         if(c.service&&!c.service.line.roads.has(c.lane.road.id))c.service.outOfService=true
-        c.exit=exit(c.lane,c.seed,c.service,c.dash?.way)
+        c.exit=exit(c.lane,c.seed,c.service,c.dash)
         c.at=(x-c.lane.a[0])*c.lane.u+(z-c.lane.a[1])*c.lane.v
       }
     }

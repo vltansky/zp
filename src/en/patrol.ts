@@ -8,5 +8,9 @@ export default {
   'Інспектор: «Понад сто кілометрів на годину, а це місто»':'Officer: “Over a hundred kilometres an hour, in a city”',
   'Цього разу попередження. Гарної дороги!':'Just a warning this time. Drive safely!',
   'Цього разу штраф. Їдьте обережніше':'This time it is a fine. Drive more carefully',
-  'Патруль не став вас наздоганяти':'The patrol let you go'
+  'Погоня! Зупиніться або сховайтеся від патруля':'Police chase! Pull over or get out of sight',
+  'Патруль вас не бачить. Не показуйтеся ще':'The patrol cannot see you. Stay hidden for',
+  'Патруль знову вас бачить!':'The patrol can see you again!',
+  'Вас наздогнали. Штраф за порушення і за втечу':'They caught you. A fine for the offence and for running',
+  'Ви відірвалися від патруля':'You lost the patrol'
 }

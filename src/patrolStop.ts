@@ -2,24 +2,29 @@ import type {Controls} from './control.ts'
 import {tr} from './i18n.ts'
 import type {Player} from './motion.ts'
 import {patrolModel,responseModel} from './response.ts'
+import {aim,lanesNear,Nearby} from './pursuit.ts'
 import {phase} from './signalPlan.ts'
 import {telemetry} from './telemetry.ts'
 import type {Motorist,Traffic} from './traffic.ts'
 
 // A patrol already in the traffic that sees the player break a rule turns on
-// its siren and asks them to pull over. There is no chase: whoever drives on is
-// left alone. See docs/traffic.md.
+// its siren and asks them to pull over. Whoever drives on is chased until they
+// stop or stay out of sight. See docs/traffic.md.
 export type Offence='ram'|'red'|'wrong'|'speed'
-export type Ending='warned'|'fined'|'fled'|'lost'
+export type Ending='warned'|'fined'|'caught'|'escaped'|'lost'
 type Driver=Pick<Player,'x'|'z'|'yaw'|'speed'|'contacts'|'poseVersion'|'drive'>&{y?:number;ghost?:boolean}
-type Event={at:'seen'}|{at:'signal';offence:Offence}|{at:'again'}|{at:'talk';offence:Offence}|{at:'end';ending:Ending;offence:Offence}
+type Spot={x:number;z:number}
+type Event={at:'seen'}|{at:'signal';offence:Offence}|{at:'again'}|{at:'chase'}|{at:'hidden';left:number}|{at:'found'}|{at:'talk';offence:Offence}|{at:'end';ending:Ending;offence:Offence}
 
 // Metres from which a patrol notices, and seconds between two looks for one.
 const sight=60,look=.25
 // 100 km/h and how long a driver gets away with each thing, seconds.
 const fast=27.8,fastFor=1.5,wrongFor=2.5
-// Seconds of driving on, or metres, after which the patrol gives up.
-const patience=14,gone=130
+// Seconds of driving on, or metres, after which the patrol gives chase.
+const patience=8,gone=90
+// A chase: metres a patrol sees, seconds out of sight that end it, and the
+// longest it lasts. Another patrol within `call` metres joins, two at most.
+const view=120,hide=20,longest=180,call=220
 // Seconds a stopped player waits for a patrol that is stuck in traffic.
 const wait=20
 const talk=5.5,rest=45
@@ -44,10 +49,22 @@ export class PatrolStop{
   private left=0
   private reminded=false
   private stops=0
+  // Cars in the chase, when each may turn round again, and its state.
+  private units:{car:Motorist;turn:number;left:number;stuck:number}[]=[]
+  private goals:ReturnType<typeof lanesNear>=new Map()
+  private nearby?:Nearby
+  private think=0
+  private peek=0
+  private time=0
+  private unseen=0
+  private told=0
+  get chasing(){return this.units.length>0}
   constructor(traffic:Traffic){this.traffic=traffic}
   // Back to ordinary traffic.
   release(){
     if(this.car)this.car.dash=undefined
+    for(const u of this.units)u.car.dash=undefined
+    this.units=[]
     this.car=this.witness=this.offence=undefined
     this.talking=false
     this.quick=this.wrong=0
@@ -66,7 +83,7 @@ export class PatrolStop{
     }
     return best
   }
-  private sees(c:Motorist,p:Driver){
+  private sees(c:Motorist,p:Spot){
     const world=this.traffic.place,d=Math.hypot(p.x-c.x,p.z-c.z),n=Math.ceil(d/3)
     for(let i=1;i<n;i++)if(world.wall(c.x+(p.x-c.x)*i/n,c.z+(p.z-c.z)*i/n,.2,undefined,false,undefined,false))return false
     return true
@@ -139,35 +156,106 @@ export class PatrolStop{
     return {at:'signal',offence}
   }
   private follow(p:Driver,dt:number,moved:boolean):Event|undefined{
+    if(this.talking)return this.speak(p,dt)
+    if(this.chasing)return this.chase(p,dt)
     const c=this.car!,dash=c.dash,dx=p.x-c.x,dz=p.z-c.z,d=Math.hypot(dx,dz)
     if(moved||!dash||!this.traffic.cars.includes(c))return this.end('lost')
     const still=Math.abs(p.speed)<1
-    if(this.talking){
-      dash.pace=0
-      if(Math.abs(p.speed)>3)return this.end('fled')
-      if((this.left-=dt)>0)return
-      return this.end(this.stops++?'fined':'warned')
-    }
     const ahead=dx*c.u+dz*c.v
     // The lane, not the car: halfway round the car still points the old way.
     if(c.lane.u*Math.sin(p.yaw)-c.lane.v*Math.cos(p.yaw)< -.3&&ahead< -4&&!c.knock)this.traffic.turnBack(c)
     // Close up from behind and stop a car's length short. With the player still
     // behind or coming towards it, slow down and let them pass.
     dash.pace=ahead>0?Math.min(28,Math.max(0,(d-10)*.7)+(still?0:Math.max(0,p.speed)*.8)):still&&d<25?0:5
-    if(d>gone)return this.end('fled')
     if(still){
       this.stood+=dt
-      if(this.stood>.6&&d<45&&c.speed<1&&(d<18||this.stood>4)){
-        this.talking=true;this.left=talk
-        dash.siren=false
-        return {at:'talk',offence:this.offence!}
-      }
+      if(this.stood>.6&&d<45&&c.speed<1&&(d<18||this.stood>4))return this.stopHere()
       return this.stood>wait?this.end('lost'):undefined
     }
     this.stood=0
     this.driven+=dt
-    if(this.driven>patience)return this.end('fled')
+    if(this.driven>patience||d>gone)return this.pursue()
     if(!this.reminded&&this.driven>patience/2){this.reminded=true;return {at:'again'}}
+  }
+  private stopHere():Event{
+    this.talking=true;this.left=talk
+    for(const c of [this.car!,...this.units.map(u=>u.car)])if(c.dash)c.dash.siren=false
+    return {at:'talk',offence:this.offence!}
+  }
+  private speak(p:Driver,dt:number):Event|undefined{
+    for(const c of [this.car!,...this.units.map(u=>u.car)])if(c.dash)c.dash.pace=0
+    if(Math.abs(p.speed)>3){this.talking=false;return this.pursue()}
+    if((this.left-=dt)>0)return
+    const caught=this.chasing
+    return this.end(caught?'caught':this.stops++?'fined':'warned')
+  }
+  private join(car:Motorist){
+    car.dash={pace:car.speed,siren:true,patrol:true}
+    this.units.push({car,turn:0,left:Infinity,stuck:0})
+  }
+  private pursue():Event{
+    if(!this.chasing){this.join(this.car!);this.nearby??=new Nearby(this.traffic.lanes);this.time=this.unseen=this.told=0}
+    for(const u of this.units)if(u.car.dash)u.car.dash.siren=true
+    this.stood=this.think=this.peek=0
+    return {at:'chase'}
+  }
+  private chase(p:Driver,dt:number):Event|undefined{
+    // Another street network or a jump on the map. A nudge back onto the road
+    // is part of the chase.
+    this.units=this.units.filter(u=>u.car.dash&&this.traffic.cars.includes(u.car))
+    if(!this.units.length||Math.hypot(p.x-this.x,p.z-this.z)>40)return this.end('lost')
+    this.car=this.units[0].car
+    const speed=Math.abs(p.speed),still=speed<1.5
+    this.time+=dt
+    if((this.think-=dt)<=0){
+      // Close behind, a corner leaves no time to think twice a second.
+      this.think=this.units.some(u=>Math.hypot(u.car.x-p.x,u.car.z-p.z)<70)?.12:.5
+      this.goals=lanesNear(this.nearby!.at(p),p)
+      if(this.units.length<2){
+        const other=this.traffic.cars.find(c=>!c.dash&&!c.knock&&c.lane&&responseModel(c)===patrolModel&&Math.hypot(c.x-p.x,c.z-p.z)<call)
+        if(other)this.join(other)
+      }
+      for(const u of this.units){
+        const {left,turned}=aim(this.traffic,u.car,this.goals,p,u.turn<=this.time)
+        u.left=left
+        if(turned)u.turn=this.time+6
+      }
+    }
+    let near=false
+    for(const u of this.units){
+      const c=u.car,d=Math.hypot(p.x-c.x,p.z-c.z),beside=this.goals.get(c.lane)
+      u.left-=c.speed*dt
+      // Gain on the player from afar, and only creep up from close behind: a
+      // clean line through the corners has to be worth something.
+      let pace=d>45?Math.min(31,Math.max(20,speed+6)):Math.min(speed+3,Math.max(0,(d-9-speed*.3)*.8+speed*.85))
+      if(still)pace=Math.min(18,Math.max(0,(d-9)*.8))
+      // The player is off the road: wait on it at the nearest place.
+      if(beside&&beside.d>c.lane.road.w/2+3)pace=Math.min(13,Math.max(0,u.left-2)*.8)
+      c.dash!.pace=pace
+      u.stuck=c.speed<.5&&d>25&&pace>3?u.stuck+dt:0
+      if(u.stuck>6&&!c.knock){u.stuck=0;u.turn=this.time+6;this.traffic.turnBack(c)}
+      near||=c.speed<1.5&&(d<18||d<45&&this.stood>4&&this.sees(c,p))
+    }
+    this.stood=still?this.stood+dt:0
+    if(this.stood>1.5&&near)return this.stopHere()
+    if(this.time>longest)return this.end('escaped')
+    this.unseen+=dt
+    if((this.peek-=dt)<=0){
+      this.peek=look
+      if(this.units.some(u=>Math.hypot(u.car.x-p.x,u.car.z-p.z)<view&&this.sees(u.car,p))){
+        const told=this.told
+        this.unseen=this.told=0
+        if(told)return {at:'found'}
+      }
+    }
+    if(this.unseen>=hide)return this.end('escaped')
+    // Say it after two seconds, then every five.
+    if(this.unseen>2+this.told*5)return {at:'hidden',left:Math.ceil(hide-2-this.told++*5)}
+  }
+  // The player got out of the car, which stops nobody who sees them do it.
+  leave(p:Spot):Event|undefined{
+    if(!this.chasing)return
+    return this.end(this.units.some(({car:c})=>Math.hypot(c.x-p.x,c.z-p.z)<45&&this.sees(c,p))?'caught':'escaped')
   }
 }
 
@@ -186,19 +274,29 @@ export function patrolStops(ui:Controls,traffic:Traffic){
     try{localStorage.setItem(key,box.checked?'1':'0')}catch{/* Keep the choice for this tab. */}
     telemetry?.used(box.checked?'on':'off','patrols')
   }
+  let seconds=0
   return (p:Player,dt:number,enabled:boolean)=>{
-    if(!enabled||!box.checked){stop.release();return}
-    const e=stop.frame(p,dt)
+    const on=enabled&&box.checked
+    if(on&&stop.chasing)seconds+=dt
+    const e=on?stop.frame(p,dt):box.checked&&!p.drive?stop.leave(p):undefined
+    if(!on)stop.release()
     if(!e)return
     if(e.at==='seen')telemetry?.used('patrol','near')
     else if(e.at==='signal'){telemetry?.used('patrol-signal',e.offence);ui.toast(order(),5000)}
     else if(e.at==='again')ui.toast(order(),4000)
+    else if(e.at==='chase'){seconds=0;telemetry?.used('patrol-chase','start');ui.toast(tr('Погоня! Зупиніться або сховайтеся від патруля'),4500)}
+    else if(e.at==='hidden')ui.toast(tr('Патруль вас не бачить. Не показуйтеся ще')+' '+e.left+' '+tr('с'),5200)
+    else if(e.at==='found')ui.toast(tr('Патруль знову вас бачить!'),2500)
     else if(e.at==='talk')ui.toast(reason(e.offence),talk*1000)
     else{
       telemetry?.used('patrol-end',e.ending)
       if(e.ending==='warned')ui.toast(tr('Цього разу попередження. Гарної дороги!'),3500)
       else if(e.ending==='fined')ui.toast(tr('Цього разу штраф. Їдьте обережніше'),3500)
-      else if(e.ending==='fled')ui.toast(tr('Патруль не став вас наздоганяти'),3000)
+      else if(e.ending==='caught')ui.toast(tr('Вас наздогнали. Штраф за порушення і за втечу'),4000)
+      else if(e.ending==='escaped')ui.toast(tr('Ви відірвалися від патруля'),3500)
+      // How long the chase was, by the half minute.
+      if(seconds)telemetry?.used('patrol-chase',e.ending+'-'+Math.min(180,Math.ceil(seconds/30)*30))
+      seconds=0
     }
   }
 }

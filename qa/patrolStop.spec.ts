@@ -24,7 +24,7 @@ function scene(x:number,z:number,facing=1,gap=25,pick=0){
   const p:Driver={x:c.x+c.lane.u*gap-c.lane.v*side,z:c.z+c.lane.v*gap+c.lane.u*side,
     yaw:Math.atan2(c.lane.u*facing,-c.lane.v*facing),speed:8,drive:true,contacts:0,poseVersion:1}
   traffic.cars=traffic.cars.filter(o=>o===c||Math.hypot(o.x-p.x,o.z-p.z)>9)
-  return {traffic,c,p,stop:new PatrolStop(traffic)}
+  return {traffic,c,p,stop:new PatrolStop(traffic),wreck:undefined as Motorist|undefined}
 }
 type Scene=NonNullable<ReturnType<typeof scene>>
 function run({traffic,c,p,stop}:Scene,seconds:number,speed:(t:number)=>number,each?:(t:number)=>void){
@@ -51,6 +51,7 @@ const bump=(s:Scene)=>{
     if(done||t<1)return
     done=true;s.p.contacts++
     s.traffic.cars.push({...s.c,seed:3,x:s.p.x+s.c.lane.v*5,z:s.p.z-s.c.lane.u*5,speed:0,dash:undefined,knock:{vx:0,vz:0,spin:0,rest:9}} as Motorist)
+    s.wreck=s.traffic.cars.at(-1)
   }
 }
 
@@ -90,11 +91,91 @@ test('an oncoming patrol swings round to a player who stops only after passing i
   assert.ok(met/tries>=.7,met+' of '+tries+' patrols came back')
 })
 
-test('a player who drives on is left alone',()=>{
+// A player who knows the streets: keeps to a lane, slows for corners and turns
+// off every so often. `pace(t)` is the speed they want.
+function flee(s:Scene,seconds:number,pace:(t:number)=>number,turns=1){
+  const {traffic,c,p,stop}=s,out={at:[] as string[],end:'',seconds:0,touched:0,gap:99,far:0,turned:0,road:new Set<string>(),ms:0}
+  const hit=bump(s)
+  let lane=c.lane,at=c.at+25,heading=c.lane,corner=0
+  for(let t=0;t<seconds;t+=dt){
+    const room=lane.len-at,next=lane.next.filter(l=>!l.routeOnly)
+    const pick=next[corner%2<turns&&next.length>1?1:0]??next[0]
+    const bend=pick?lane.u*pick.u+lane.v*pick.v:1
+    p.speed=Math.max(0,Math.min(pace(t),bend<.7?6+Math.max(0,room)*.5:99))
+    at+=p.speed*dt
+    while(at>lane.len&&pick){at-=lane.len;if(bend<.7)corner++;lane=at>=0?pick:lane;break}
+    const x=lane.a[0]+lane.u*at-lane.v*lane.offset,z=lane.a[1]+lane.v*at+lane.u*lane.offset
+    heading=lane;p.x=x;p.z=z;p.yaw=Math.atan2(heading.u,-heading.v)
+    hit(t)
+    traffic.frame(p,dt)
+    const before=performance.now(),e=stop.frame(p,dt)
+    out.ms=Math.max(out.ms,performance.now()-before)
+    if(e?.at==='signal')traffic.cars=traffic.cars.filter(o=>o!==s.wreck)
+    if(e)out.at.push(e.at+('ending' in e?':'+e.ending:'')+'@'+t.toFixed(0))
+    if(stop.chasing){
+      const car=stop.car!
+      out.gap=Math.min(out.gap,Math.hypot(car.x-p.x,car.z-p.z))
+      out.far=Math.max(out.far,Math.hypot(car.x-p.x,car.z-p.z));out.road.add(car.lane.road.name??'')
+      if(discs.some(d=>hits(car,p.x+Math.sin(p.yaw)*d,p.z-Math.cos(p.yaw)*d,.9)))out.touched++
+    }
+    if(e?.at==='end'){out.end=e.ending;out.seconds=t;break}
+  }
+  return out
+}
+const scenes=function*(){for(const [x,z] of spots)for(let pick=0;pick<3;pick++){const s=scene(x,z,1,25,pick);if(s)yield ready(s)}}
+
+test('a patrol stays with a player who flees through the streets and catches them once they stop',()=>{
+  let tries=0,caught=0
+  for(const s of scenes()){
+    tries++
+    const out=flee(s,110,t=>t<45?13:Math.max(0,13-(t-45)*9))
+    assert.ok(out.at.some(a=>a.startsWith('chase')))
+    assert.equal(out.touched,0,'the patrol rammed the player')
+    assert.ok(out.gap>5.5,'the patrol stopped '+out.gap.toFixed(1)+' m away')
+    if(out.end==='caught')caught++
+    assert.ok(s.traffic.cars.every(c=>!c.dash),'every car is back to ordinary driving')
+  }
+  assert.ok(tries>=8&&caught/tries>=.7,caught+' of '+tries+' were caught')
+})
+
+test('a quick driver who turns off often gets away',()=>{
+  let tries=0,away=0
+  for(const s of scenes()){
+    tries++
+    const out=flee(s,200,()=>27,2)
+    if(out.end==='escaped')away++
+  }
+  assert.ok(away/tries>=.6,away+' of '+tries+' got away')
+})
+
+test('driving off from the officer, or getting out of the car, is no way out',()=>{
   const s=ready(scene(...spots[0])!)
-  const out=run(s,22,()=>8,bump(s))
-  assert.ok(out.signal);assert.equal(out.talk,undefined);assert.ok(['fled','lost'].includes(out.end!.ending!))
-  assert.equal(s.c.dash,undefined)
+  // Away for three seconds as soon as the officer starts to talk.
+  const talking=()=>(s.stop as unknown as {talking:boolean}).talking
+  let off=Infinity
+  const out=run(s,60,t=>{
+    if(off===Infinity&&talking())off=t+1
+    return t<2||t>off&&t<off+3?8:0
+  },bump(s)),at=out.events.map(e=>e.at)
+  assert.ok(at.indexOf('talk')<at.indexOf('chase')&&at.includes('talk'),at.join())
+  assert.equal(out.end?.ending,'caught')
+  const walk=ready(scene(...spots[0])!)
+  run(walk,12,()=>8,bump(walk))
+  assert.ok(walk.stop.chasing)
+  const end=walk.stop.leave(walk.p)
+  assert.ok(end?.at==='end'&&end.ending==='caught')
+  assert.equal(walk.c.dash,undefined)
+  assert.equal(walk.stop.leave(walk.p),undefined,'no chase, nothing to end')
+})
+
+test('a jump on the map ends the chase',()=>{
+  const s=ready(scene(...spots[0])!)
+  run(s,12,()=>8,bump(s))
+  assert.ok(s.stop.chasing)
+  s.p.x+=900
+  const e=s.stop.frame(s.p,dt)
+  assert.ok(e?.at==='end'&&e.ending==='lost')
+  assert.ok(s.traffic.cars.every(c=>!c.dash))
 })
 
 test('a second stop is a fine',()=>{
