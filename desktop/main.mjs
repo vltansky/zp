@@ -28,11 +28,11 @@ const outside=url=>{if(/^(https|mailto):/.test(url))void shell.openExternal(url)
 const boundsFile=()=>join(app.getPath('userData'),'window.json')
 function savedWindow(){
   try{
-    const {bounds,maximized}=JSON.parse(readFileSync(boundsFile(),'utf8'))
+    const {bounds,maximized,fullscreen=true}=JSON.parse(readFileSync(boundsFile(),'utf8'))
     // The second screen it stood on may be gone.
     const on=screen.getAllDisplays().some(({workArea:a})=>bounds.x<a.x+a.width-80&&bounds.x+bounds.width>a.x+80&&bounds.y>=a.y-20&&bounds.y<a.y+a.height-80)
-    return {bounds:on?bounds:{width:bounds.width,height:bounds.height},maximized}
-  }catch{return {bounds:{width:1280,height:800},maximized:true}}
+    return {bounds:on?bounds:{width:bounds.width,height:bounds.height},maximized,fullscreen}
+  }catch{return {bounds:{width:1280,height:800},maximized:true,fullscreen:true}}
 }
 
 let window
@@ -59,8 +59,31 @@ function keepSignIn({cookies}){
   })
 }
 
+// The button and the U key in the game ask for the browser's own full screen, which knows nothing
+// of a window that is full already and ends on Esc, the pause key. So the request only switches
+// the window, and the page's own mode ends as soon as it starts.
+const fill={
+  leave:false,
+  asked(answer){
+    this.leave=window.isFullScreen()
+    if(this.leave)return answer(true)
+    window.once('enter-full-screen',()=>answer(true))
+    window.setFullScreen(true)
+  },
+  async entered(page){
+    // The window hears of it first, and the page cannot leave a mode it has not entered yet.
+    await page.executeJavaScript(`new Promise(done=>{
+      const end=()=>{if(document.fullscreenElement)document.exitFullscreen().then(done,done)}
+      document.addEventListener('fullscreenchange',end,{once:true})
+      end()
+      setTimeout(done,1000)
+    })`).catch(()=>{/* The page is gone. */})
+    if(this.leave)window?.setFullScreen(false)
+  }
+}
+
 function open(){
-  const {bounds,maximized}=check?{bounds:{width:960,height:540}}:savedWindow()
+  const {bounds,maximized,fullscreen}=check?{bounds:{width:960,height:540}}:savedWindow()
   window=new BrowserWindow({...bounds,minWidth:640,minHeight:400,show:false,backgroundColor:'#101418',title:'Запоріжжя',
     webPreferences:{contextIsolation:true,sandbox:true,nodeIntegration:false,spellcheck:false}})
   const page=window.webContents
@@ -68,8 +91,10 @@ function open(){
   page.setUserAgent(page.getUserAgent()+' ZaporizhzhiaDesktop/'+app.getVersion())
   if(maximized)window.maximize()
   window.show()
+  // A game fills the screen. A player who left that mode gets the window back next time.
+  if(fullscreen)window.setFullScreen(true)
   if(!check)window.on('close',()=>{
-    try{writeFileSync(boundsFile(),JSON.stringify({bounds:window.getNormalBounds(),maximized:window.isMaximized()}))}catch{/* The next start uses the usual size. */}
+    try{writeFileSync(boundsFile(),JSON.stringify({bounds:window.getNormalBounds(),maximized:window.isMaximized(),fullscreen:window.isFullScreen()}))}catch{/* The next start uses the usual size. */}
   })
   window.on('closed',()=>{window=undefined;login.stop()})
 
@@ -87,6 +112,7 @@ function open(){
     // -3 is a load the page itself replaced with another.
     if(main&&code!==-3)void window?.loadFile('offline.html',{query:{game}})
   })
+  page.on('enter-html-full-screen',()=>void fill.entered(page))
   page.on('before-input-event',(event,input)=>{
     if(input.type!=='keyDown'||input.key!=='F11')return
     event.preventDefault()
@@ -105,9 +131,28 @@ async function prove(page){
     console.log(JSON.stringify(state))
     if(state.frames>5||state.lost||state.offline)break
   }
+  const filled=state?.frames>5?await proveFullScreen(page):[]
   writeFileSync(check+'.png',(await page.capturePage()).toPNG())
-  writeFileSync(check+'.json',JSON.stringify({...state,graphics:app.getGPUFeatureStatus()},null,1))
-  app.exit(state?.frames>5&&!state.lost?0:1)
+  writeFileSync(check+'.json',JSON.stringify({...state,filled,graphics:app.getGPUFeatureStatus()},null,1))
+  app.exit(state?.frames>5&&!state.lost&&filled.join()==='true false,false false,true false'?0:1)
+}
+
+// As the game's button does it: from a full window to a small one and back. Each step is the
+// window's state and the page's own, which must never stay on.
+async function proveFullScreen(page){
+  const steps=[]
+  const settled=async()=>{
+    await new Promise(r=>setTimeout(r,4000))
+    steps.push(window.isFullScreen()+' '+await page.executeJavaScript('!!document.fullscreenElement'))
+  }
+  window.setFullScreen(true)
+  await settled()
+  for(let i=0;i<2;i++){
+    await page.executeJavaScript('document.documentElement.requestFullscreen().then(()=>1,String)',true)
+    await settled()
+  }
+  console.log('full screen',steps)
+  return steps
 }
 
 if(!app.requestSingleInstanceLock())app.quit()
@@ -128,6 +173,7 @@ function ready(){
   defaultSession.setPermissionCheckHandler((_page,permission,origin)=>ours(origin)&&allowed.has(permission))
   defaultSession.setPermissionRequestHandler(async(_page,permission,answer,details)=>{
     if(!ours(details.requestingUrl)||!allowed.has(permission))return answer(false)
+    if(permission==='fullscreen')return fill.asked(answer)
     if(permission!=='media')return answer(true)
     // The game uses the microphone only.
     if(details.mediaTypes?.includes('video'))return answer(false)
