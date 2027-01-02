@@ -33,8 +33,10 @@ Record the head SHA you read. If the author pushes again, read the new commits t
 | Good idea, wrong approach | Keep the idea and the author's commits, rework the code on top |
 | Part is good, part does not fit | Keep the good part and tell the author why the rest is left out |
 | A source or a fact only the author knows | Look for it yourself first. If it is still missing, leave the unproven detail out and merge the rest. Ask the author one question only if nothing useful remains without it |
-| Large new mechanic, change of direction, new dependency, licence or political doubt | **Ask** the user, with your recommendation |
+| New game mode, major feature or large new mechanic, economy (money, prices, rewards, purchases), violence (weapons, fighting), change of direction, new dependency, licence or political doubt, or anything close to these | **Ask** the user, with your recommendation, and do not merge until they approve this pull request |
 | Malicious code, propaganda, secrets, personal data, military or present-day infrastructure | Do not run, finish or merge. Tell the user privately and write nothing on GitHub |
+
+The ask-first row applies to scheduled and unattended checks too, and to the maintainer's own pull requests. Review the change and prepare what it lacks while you wait, but keep it out of `main`. Approval of one pull request does not cover the next.
 
 Lower effort from the author is never a reason to refuse. The bar for what reaches players stays the same: we close the gap, we do not lower it. Never merge a known loss of player progress, a crash or a failing check "to be nice".
 
