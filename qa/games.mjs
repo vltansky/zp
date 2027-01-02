@@ -430,19 +430,19 @@ await withBrowser(async browser=>{
   }
   if(parts.includes('chase')){
     const {page,errors}=await begin(browser,8,'chase-1')
-    // The chase needs street traffic, which this script switches off. The
-    // player is towed behind the patrol: qa/gamesChase.spec.ts drives it.
+    // Progress depends on distance to the runaway. The patrol can lag more
+    // than 60 m in traffic, so tow behind the target itself. gamesChase.spec.ts
+    // separately checks patrol separation and drives the actual player car.
     const tow=seconds=>page.evaluate(async seconds=>{
       const p=sim.player,dt=1/30,run=()=>sim.games.desk.play?.play.probe()
       for(let n=0;n<60&&!run()?.thief;n++){await new Promise(requestAnimationFrame);sim.games.frame(dt)}
       if(!run()?.police)throw Error('no chase cars')
       for(let i=0;i<seconds*30&&sim.games.running;i++){
-        const {thief,police,chase}=run(),c=chase.stopped?thief:police,back=chase.stopped?9:12
-        // Switching from the patrol to the stopped car can span more than
-        // 40 m. Approach at pursuit speed or the game sees a map teleport.
+        const {thief:c,chase}=run(),back=chase.stopped?9:32
+        // Approach at pursuit speed to avoid jumping across the final gap.
         const dx=c.x-c.u*back-p.x,dz=c.z-c.v*back-p.z
         const step=chase.round.pace*dt
-        const share=chase.stopped?step/Math.max(step,Math.hypot(dx,dz)):1
+        const share=step/Math.max(step,Math.hypot(dx,dz))
         p.x+=dx*share;p.z+=dz*share
         p.yaw=Math.atan2(c.u,-c.v);p.speed=c.speed;p.y=sim.world.ground(p.x,p.z,undefined,true)
         sim.traffic.frame(p,dt);sim.games.frame(dt)

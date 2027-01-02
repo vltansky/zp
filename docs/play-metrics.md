@@ -146,6 +146,8 @@ const key = async id => [...new Uint8Array(await crypto.subtle.digest('SHA-256',
 | `zp_voice_quality` | 8 `lost` | 4 `checkpoint`, 5 `gaps`, 6 `gap_ms`, 7 `dropped`, 8 `unsent`, 9 `silent`, 10 `losses`, 11 `heard_max`, 12 `unheard`, 13 `cushion_ms` |
 | `zp_perf` | 8 `preset`, 9 `view`, 10 `gpu`, 11 `tier` | 4 `seconds`, 5 `fps`, 6 `fps_p10`, 7 `dt_p95_ms`, 8 `gpu_ms`, 9 `shadow_ms`, 10 `probe_ms`, 11 `draws`, 12 `tris_k`, 13 `programs`, 14 `geoms`, 15 `textures`, 16 `heap_mb`, 17 `stutter_250`, 18 `stutter_500` |
 
+`zp_hosts` пише сам relay раз на хвилину для кожного міста, де хтось веде рух ([порядок вибору](../relay/README.md#хто-веде-рух-міста)). Спільних полів гравця немає, `blob1` — номер міста. Зміни ведучого за хвилину: `double1` вийшов, `double2` не може вести (вкладку згорнуто, пауза, політ), `double3` замовк, `double4` зустрів іншого ведучого. `double5` — скільки разів ведучий стояв понад 3 с без нової позиції: до 2 січня 2027 кожен такий випадок забирав у нього вулицю. `double6` і `double7` — секунди ведення та слідування. Пауза в русі після зміни ведучого: `double8` кількість, `double9` сума, `double10` найдовша, мс. Готовий запит — `node qa/telemetrySql.mjs hosts`.
+
 # Запросы к PostHog
 
 [Доска ZP](https://us.posthog.com/project/829905/dashboard/2558267) · [SQL](https://us.posthog.com/project/829905/sql).

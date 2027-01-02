@@ -1,6 +1,7 @@
 import {badgeCheck} from './badge.js'
 import {readBadge} from '../src/roleBadge.ts'
 import {Gold,complete,valid} from '../src/games/creator/gold.ts'
+import {validTrack} from '../src/games/creator/course.ts'
 import {distance} from '../src/planar.ts'
 
 const reply=(body,status=200,headers={})=>Response.json(body,{status,headers:{'Cache-Control':'no-store',...headers}})
@@ -31,12 +32,30 @@ function check(ok,error='invalid'){
 }
 // No player-written labels or scripts leave a browser. Always rebuild the stored layout.
 function layout(d){
+  if(d?.kind==='race'){
+    check(validTrack(d,[-30000,-30000,30000,30000]))
+    return {kind:'race',stops:d.stops,pace:d.pace,rain:d.rain}
+  }
   check(valid(d,[-30000,-30000,30000,30000])&&complete(d))
   const {cops,robbers,gold}=d.points
   return {points:{cops,robbers,gold},seconds:d.seconds,speed:d.speed}
 }
 function replay(d,trace,elapsed){
-  check(Array.isArray(trace)&&trace.length>=5&&trace.length<=1000)
+  check(Array.isArray(trace)&&trace.length>=5&&trace.length<=(d.kind==='race'?1800:1000))
+  if(d.kind==='race'){
+    // Only author-selected checkpoints travel over the wire. Street geometry stays in the city.
+    let at=d.stops[0],next=1,total=0
+    for(const row of trace){
+      check(Array.isArray(row)&&row.length===3&&row.every(Number.isFinite))
+      const [ms,...p]=row
+      check(ms>=1&&ms<=500&&distance(at,p)<=ms*.095+2)
+      total+=ms
+      if(next<d.stops.length&&distance(p,d.stops[next])<=10)next++
+      at=p
+    }
+    check(next===d.stops.length&&total<=elapsed+1000)
+    return 'race'
+  }
   const r=new Gold(d)
   let a=d.points.cops,b=d.points.robbers
   for(const row of trace){
@@ -66,7 +85,7 @@ export class GoldGames{
     try{return reply(this.transaction(()=>this.handle(data)))}
     catch(e){if(e.reason)return reply({error:e.reason},400);throw e}
   }
-  handle({op,id,player,admin,side,design,key,trace,vote,on}){
+  handle({op,id,player,admin,side,design,key,trace,vote,on,races}){
     const q=this.query,now=Date.now()
     const read=id=>q(`SELECT g.id,g.author,g.design,g.official,g.created,count(p.player) players,
       coalesce(sum(p.finished),0) runs,count(CASE WHEN p.vote=1 THEN 1 END) likes,
@@ -77,7 +96,8 @@ export class GoldGames{
         author:g.author.slice(0,6),players:g.players,runs:g.runs,likes:g.likes,vote:g.vote}
     }
     if(op==='list'){
-      const ids=q('SELECT id FROM games WHERE hidden=0 ORDER BY official DESC,created DESC LIMIT 60')
+      // Cached older clients only understand the original police game schema.
+      const ids=q("SELECT id FROM games WHERE hidden=0 AND (? OR json_extract(design,'$.kind') IS NULL) ORDER BY official DESC,created DESC LIMIT 60",races===true?1:0)
       return {admin,games:ids.map(r=>card(read(r.id)))}
     }
     if(op==='finish'){
@@ -97,11 +117,12 @@ export class GoldGames{
     const g=id&&read(id)
     if(id)check(g,'missing')
     if(op==='start'){
-      check(side==='cops'||side==='robbers')
+      const data=g?.design??JSON.stringify(layout(design))
+      check(JSON.parse(data).kind==='race'?g&&side==='race':side==='cops'||side==='robbers')
       const token=crypto.randomUUID()
       q('DELETE FROM runs WHERE started<?',now-900000)
       q('DELETE FROM tests WHERE created<?',now-7*86400000)
-      q('INSERT OR REPLACE INTO runs VALUES(?,?,?,?,?,?)',player,token,now,g?.id??null,side,g?.design??JSON.stringify(layout(design)))
+      q('INSERT OR REPLACE INTO runs VALUES(?,?,?,?,?,?)',player,token,now,g?.id??null,side,data)
       return {key:token}
     }
     if(op==='publish'||op==='tests'){

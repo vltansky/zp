@@ -26,7 +26,7 @@ export const events={
   zp_street:{blobs:['graphics'],doubles:['retry']},
   zp_ready:{blobs:['stage','graphics','app','account'],doubles:[...loading,...steps,'load_ms']},
   zp_leave:{blobs:['stage','graphics'],doubles:[...loading,...steps,'waited_ms']},
-  zp_started:{blobs:[...referral,'photo_source','photo_visitor','app']},
+  zp_started:{blobs:[...referral,'photo_source','photo_visitor','app','site']},
   zp_active60:{},
   zp_first_move:{blobs:['stage','mode','photo_source','photo_visitor']},
   zp_first_drive:{blobs:['stage','mode']},
@@ -86,6 +86,7 @@ export const slots=(event:EventName)=>[...blobs(event),...doubles(event)].map(fi
 const word=/^[\w .:-]{0,80}$/,id=/^[a-f\d-]{36}$/
 const shapes:Record<string,RegExp>={
   entry:/^(listen|talk|hint|saved)?$/,failure:/^(denied|dismissed|blocked|system|missing|busy|audio|capture)?$/,
+  site:/^(misto|legacy)$/,
   run:id,distinct_id:id,build:/^[\w-]{1,40}$/,device:/^(phone|desktop)$/,os:/^(ios|android|mac|win|linux|other)$/,webview:/^(yes|no)$/,app:/^(android|ios|desktop|standalone|none)$/,
   preset:/^(low|medium|high)?$/,tier:/^(standard|light|software)?$/,
   referring_domain:/^[\w.$:-]{0,100}$/,account:/^[a-f\d]{16}$/,used:/^[\w :-]{0,4500}$/,shown:/^[\w :-]{0,4500}$/,

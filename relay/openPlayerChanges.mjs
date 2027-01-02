@@ -1,4 +1,5 @@
 import {checkChange,isPhoto} from './playerChangeRules.js'
+import {publish} from './playerWorkComment.mjs'
 
 // Turns waiting changes into draft pull requests. It writes files through the API and never runs them.
 // A pull request opened with the job's own token starts no workflows, so a player's code runs nowhere by itself.
@@ -26,8 +27,11 @@ export function credited(content,nick){
 /** The issue that the player's note became. Only the sync job's own issues count, anyone can copy its marker. */
 async function issueOf(request,github){
   if(!request)return
-  const issues=await github('GET','/issues?state=all&labels=player-request&creator=github-actions%5Bbot%5D&per_page=100').catch(e=>console.warn('Issue:',e.message))
-  return Array.isArray(issues)?issues.find(i=>i.body?.includes(`<!-- zp-request:${request} -->`))?.number:undefined
+  for(let page=1;page<=3;page++){
+    const issues=await github('GET','/issues?state=all&labels=player-request&creator=github-actions%5Bbot%5D&per_page=100'+(page>1?'&page='+page:'')).catch(e=>console.warn('Issue:',e.message))
+    const found=Array.isArray(issues)?issues.find(i=>i.body?.includes(`<!-- zp-request:${request} -->`)):undefined
+    if(found||!Array.isArray(issues)||issues.length<100)return found?.number
+  }
 }
 
 /** The number of the pull request, or `refused` with the reason. Anything temporary throws, and the next run tries again. */
@@ -78,7 +82,7 @@ if(import.meta.main){
   const {ACTIONS_ID_TOKEN_REQUEST_URL:ask,ACTIONS_ID_TOKEN_REQUEST_TOKEN:askToken,GITHUB_TOKEN:token}=process.env
   const queue=async(path='',body)=>call(worker+'/queue'+path,(await call(ask+'&audience=zp-player-changes',askToken)).value,body?'POST':'GET',body)
   const github=(method,path,body)=>call(`https://api.github.com/repos/${repo}${path}`,token,method,body)
-  const {ids,opened=[]}=await queue()
+  const {ids,opened=[],work=[]}=await queue()
   console.log(ids.length+' waiting, '+opened.length+' not merged yet')
   for(const {id,pr} of opened){
     try{
@@ -98,6 +102,24 @@ if(import.meta.main){
       // One bad change must not hold the others.
       console.log('::error::'+id+' '+String(error.message).replace(/\s+/g,' '))
       process.exitCode=1
+    }
+  }
+  // The same pages of issues serve every change of this run.
+  const pages=new Map(),reading=(method,path,body)=>{
+    if(method!=='GET'||!path.startsWith('/issues?'))return github(method,path,body)
+    if(!pages.has(path))pages.set(path,github(method,path))
+    return pages.get(path)
+  }
+  for(const id of work){
+    try{
+      const entry=await queue('/'+id+'/work'),issue=await issueOf(entry.request,reading)
+      // The note becomes an issue within half an hour. One that was held back never does, and its log stays here too.
+      if(!issue)continue
+      const comment=await publish(entry,issue,github)
+      await queue('/'+id+'/work',{comment,upto:entry.log.at(-1).at})
+      console.log(id,'log in issue',issue)
+    }catch(error){
+      console.log('::warning::'+id+' '+String(error.message).replace(/\s+/g,' '))
     }
   }
 }

@@ -12,7 +12,7 @@ invocation_logs = false
 [vars]
 # "off" stops new codes and changes at once; the game then says that changes are not accepted.
 OPEN = "on"
-ORIGINS = "https://www.vltansky.com,https://vltansky.com"
+ORIGINS = "https://mistoua.com,https://www.vltansky.com,https://vltansky.com"
 AUDIENCE = "zp-player-changes"
 REPOSITORY_ID = "1500256953"
 WORKFLOW = "vltansky/zp/.github/workflows/player-changes.yml@refs/heads/main"

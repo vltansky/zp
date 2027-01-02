@@ -417,8 +417,10 @@ function browserIdentity(run:string){
 }
 
 function connect(){
-  // Wix resolves both public links to /zp/index.html before the game starts.
-  if(typeof window==='undefined'||!/^https:\/\/(www\.)?vltansky\.com\/zp(?:\/(?:index\.html)?)?$/.test(location.origin+location.pathname)
+  if(typeof window==='undefined')return
+  // The public root and Wix's older entry points serve the same game build.
+  const misto=location.origin==='https://mistoua.com'&&location.pathname==='/'
+  if((!misto&&!/^https:\/\/(www\.)?vltansky\.com\/zp(?:\/(?:index\.html)?)?$/.test(location.origin+location.pathname))
     ||navigator.doNotTrack==='1'
     ||('globalPrivacyControl' in navigator&&navigator.globalPrivacyControl))return
   const params=new URLSearchParams(location.search)
@@ -452,7 +454,7 @@ function connect(){
     ...photoSource&&(event==='zp_open'||event==='zp_started'||event==='zp_first_move')&&{
       photo_source:photoSource,photo_visitor:id_storage==='created'?'new':
         id_storage==='reused'||id_storage==='rotated'?'returning':'unknown'},
-    ...(event==='zp_open'||event==='zp_started'||event==='zp_play'?referral:{}),...event==='zp_play'&&{gpu:gpu()},...account&&(event==='zp_play'||event==='zp_ready')&&{account},...data})
+    ...(event==='zp_open'||event==='zp_started'||event==='zp_play'?referral:{}),...event==='zp_started'&&{site:misto?'misto':'legacy'},...event==='zp_play'&&{gpu:gpu()},...account&&(event==='zp_play'||event==='zp_ready')&&{account},...data})
   // One load in ten describes the network well enough. The weight restores the total.
   const weight=probe==='yes'?1:10,measured=weight===1||parseInt(run.slice(0,4),16)%10===0
   const play=meter(send),lag=lagMeter((event,data)=>{if(measured)send(event,{...data,weight})})

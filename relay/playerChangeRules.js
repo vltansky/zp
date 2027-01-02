@@ -23,6 +23,8 @@ export const isPhoto=path=>photo.test(path)
 
 // Direction and invisible marks can make code read differently from what it does.
 const hidden=/[\0-\x08\x0b\x0c\x0e-\x1f\x7f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]|[\u{e0000}-\u{e007f}]/u
+/** Whether the text has characters a reader cannot see. */
+export const hides=text=>hidden.test(text)
 const bytes=base64=>Uint8Array.from(atob(base64),c=>c.charCodeAt(0))
 // `@` would notify people and `#1` would link issues, so a title carries neither.
 export const plainLine=(value,max)=>typeof value==='string'?[...value.replace(/[\p{Cc}\p{Cf}\s]+/gu,' ').replace(/[@#<>`]/g,'').trim()].slice(0,max).join(''):''

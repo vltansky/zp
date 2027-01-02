@@ -4,7 +4,6 @@ import {carIndex,carNames} from './carChoice.ts'
 import {placeName,tr} from './i18n.ts'
 import {savedNick} from './playerProfile.ts'
 import {withTerms} from './termsGate.ts'
-import {mapMemory,type MemoryMark} from './mapMemory.ts'
 import type {Controls} from './control.ts'
 import {telemetry} from './telemetry.ts'
 import {revision} from './cityWire.ts'
@@ -78,7 +77,7 @@ export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCa
   let mode=chosen
   const say=(message:string,kind='')=>{notice.textContent=message;notice.className=kind}
   const offerAi=aiContribute(ui)
-  let written='',memory=false
+  let written=''
   const keep=()=>saveDraft(store,{text:text.value,method})
   function counter(){
     const n=[...text.value].length
@@ -186,8 +185,8 @@ export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCa
       text.value='';method=undefined;keep();counter()
       close()
       const thanks=result.state==='sent'?tr('Запит надіслано. Дякуємо!'):tr('Запит збережено на пристрої. Надішлемо, коли буде зв’язок')
-      // The AI works from words: a voice note alone gives it nothing to read, and a memory is not a task.
-      if(written&&!memory)offerAi(thanks,{text:written,place:here,nick,issue:result.state==='sent'?issueFromRequest(result.id):undefined})
+      // The AI works from words: a voice note alone gives it nothing to read.
+      if(written)offerAi(thanks,{text:written,place:here,nick,issue:result.state==='sent'?issueFromRequest(result.id):undefined})
       else ui.toast(thanks)
     }
   })
@@ -254,9 +253,9 @@ export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCa
     return spot(p,models[carIndex(p)],street,hud===tr('Запоріжжя')||hud===placeName(street??'')?undefined:hud)
   }
   // The scene is drawn and copied before the panel opens, so the picture shows the view and not the form.
-  function snap(source=frame){
+  function snap(){
     forget()
-    if(!source||!grabFrame(source,surface as Surface))return
+    if(!frame||!grabFrame(frame,surface as Surface))return
     encode=shotEncoder(surface as Surface,scratch)
     // JPEG encoding waits until the panel is on screen.
     setTimeout(()=>{
@@ -272,19 +271,15 @@ export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCa
     const pad=[...navigator.getGamepads?.()??[]].some(Boolean)
     keys.innerHTML=pad?'<kbd>A</kbd> '+tr('надіслати ·')+' <kbd>B</kbd> '+tr('скасувати'):'<kbd>Enter</kbd> '+tr('надіслати ·')+' <kbd>Esc</kbd> '+tr('скасувати')
   }
-  function open(mark?:MemoryMark){
+  function open(){
     if(dlg.open||document.getElementById('loading'))return
-    withTerms('request',locked=>compose(locked,mark),ui)
+    withTerms('request',locked=>compose(locked),ui)
   }
-  function compose(locked:boolean,mark?:MemoryMark){
-    snap(mark?.frame)
+  function compose(locked:boolean){
+    snap()
     // Capture where the player stands now, not where the car rolls to.
-    here=mark?.place??place()
-    memory=!!mark
-    $('#changeTitle').textContent=mark?tr('Спогад про місце'):tr('Запросити зміни')
-    $('.spot').textContent=mark?tr('Позначка · x ')+here.x+', z '+here.z:placeName(placeLine(here))
-    $('.spot').title=mark?tr('Точка на мапі'):tr('Місце додається автоматично')
-    $('.shotChip span').textContent=mark?tr('Мапа'):tr('Кадр')
+    here=place()
+    $('.spot').textContent=placeName(placeLine(here))
     // The notice names exactly what will be sent, so the nickname is read once per opening.
     nick=savedNick()
     $('.signed').textContent=nick?tr('Запис, текст, кадр, фото, місце й ваш нікнейм з’являться відкрито на GitHub. Нікнейм: ')+nick+tr('. Не називайте справжніх імен.'):
@@ -296,7 +291,7 @@ export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCa
     document.body.classList.remove('clean')
     say(sink?'':tr('Надсилання вимкнено: запит збережеться на цьому пристрої'));retry.hidden=true
     hints()
-    mode=mark?.mode??chosen
+    mode=chosen
     paintMode()
     dlg.showModal()
     if(mode==='text')focusText()
@@ -352,6 +347,5 @@ export function changeRequestPanel(ui:Controls,garage:string[],frame?:()=>HTMLCa
     const b=document.getElementById(id)
     if(b)b.onclick=()=>open()
   }
-  mapMemory(ui,open,mic)
   void deliver()
 }

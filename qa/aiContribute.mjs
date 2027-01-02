@@ -100,7 +100,7 @@ async function check(label,viewport,touch){
   await sheet.locator('.aiGo').focus()
   await page.keyboard.press('Enter')
   await sheet.locator('.aiGo[href]').waitFor()
-  assert.deepEqual(codes.at(-1),{request:id,nick:'Козак_1'},'the code knows the note and the nickname')
+  assert.deepEqual(codes.at(-1),{request:id,nick:'Козак_1',share:true},'the code knows the note and the nickname')
   assert.equal(await sheet.locator('output').textContent(),'')
   await fits()
   await shot('sheet')

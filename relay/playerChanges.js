@@ -61,7 +61,7 @@ export default {
       if(env.OPEN!=='on')return reply({ok:false,error:'closed'},503,cors)
       const body=await read(request,2000)
       if(!body||typeof body!=='object')return reply({ok:false},400,cors)
-      const answer=await ask('code',{who:sourceOf(request.headers.get('CF-Connecting-IP')),request:uuid.test(body.request)?body.request.toLowerCase():'',nick:plainLine(body.nick,40)})
+      const answer=await ask('code',{who:sourceOf(request.headers.get('CF-Connecting-IP')),share:body.share===true,request:uuid.test(body.request)?body.request.toLowerCase():'',nick:plainLine(body.nick,40)})
       return reply(await answer.json(),answer.status,cors)
     }
     if(url.pathname==='/change'){
@@ -95,9 +95,14 @@ export default {
       if(error)return reply({ok:false,error},422)
       return ask('keep',{code,...work})
     }
-    const entry=/^\/queue(?:\/([\da-f]{12}))?$/.exec(url.pathname)
+    const entry=/^\/queue(?:\/([\da-f]{12})(\/work)?)?$/.exec(url.pathname)
     if(entry){
       if(!await fromJob(request.headers.get('Authorization'),env))return reply({ok:false},401)
+      if(entry[2]){
+        if(method==='GET')return ask('work',{id:entry[1]})
+        const {comment,upto}=await read(request,2000)??{}
+        return Number.isInteger(comment)&&Number.isInteger(upto)?ask('posted',{id:entry[1],comment,upto}):reply({ok:false},400)
+      }
       if(method==='GET')return entry[1]?ask('take',{id:entry[1]}):ask('queue')
       if(method==='POST'&&entry[1]){
         const body=await read(request,2000)
@@ -122,6 +127,11 @@ export class Changes{
     this.sql.exec('CREATE TABLE IF NOT EXISTS files(id TEXT,path TEXT,content TEXT,PRIMARY KEY(id,path))')
     this.sql.exec('CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY,n INTEGER)')
     this.sql.exec('CREATE TABLE IF NOT EXISTS unfinished(id TEXT,at INTEGER)')
+    // What ChatGPT did, for the player's public issue. Only for codes whose player was told that it is public (`share`).
+    if(!this.rows('PRAGMA table_info(codes)').some(c=>c.name==='share'))this.sql.exec('ALTER TABLE codes ADD COLUMN share INTEGER')
+    this.sql.exec('CREATE TABLE IF NOT EXISTS work(id TEXT,at INTEGER,step TEXT,log TEXT)')
+    this.sql.exec('CREATE TABLE IF NOT EXISTS patches(id TEXT PRIMARY KEY,at INTEGER,base TEXT,patch TEXT)')
+    this.sql.exec('CREATE TABLE IF NOT EXISTS posted(id TEXT PRIMARY KEY,comment INTEGER,upto INTEGER)')
     this.sql.exec('CREATE TABLE IF NOT EXISTS salt(one INTEGER PRIMARY KEY,day INTEGER,value TEXT)')
   }
   rows(query,...args){return this.sql.exec(query,...args).toArray()}
@@ -171,9 +181,10 @@ export class Changes{
     if(action==='code'){
       const code=random(16),hash=await digest(code),who=data.who?await digest(this.salt(now)+data.who):''
       this.sql.exec('DELETE FROM codes WHERE sent IS NULL AND created<?',now-quota.codeLife)
+      for(const table of ['work','patches'])this.sql.exec(`DELETE FROM ${table} WHERE at<?`,now-watchFor)
       if(this.rows('SELECT count(*) n FROM codes WHERE who=? AND created>?',who,now-day)[0].n>=quota.codesPerPlayer)return reply({ok:false,error:'limit'},429)
       const id=random(6)
-      this.sql.exec('INSERT INTO codes(code,id,who,request,nick,created) VALUES(?,?,?,?,?,?)',hash,id,who,data.request,data.nick,now)
+      this.sql.exec('INSERT INTO codes(code,id,who,request,nick,created,share) VALUES(?,?,?,?,?,?,?)',hash,id,who,data.request,data.nick,now,data.share?1:0)
       this.event(id,'code','',data.request)
       return reply({ok:true,code},201)
     }
@@ -195,6 +206,7 @@ export class Changes{
       if(n>=quota.reportsPerCode)return reply({ok:false,error:'limit'},429)
       this.sql.exec('INSERT OR REPLACE INTO reports VALUES(?,?)',row.id,n+1)
       this.event(row.id,data.step,data.note,row.request,data.log)
+      if(row.share&&row.request&&data.log)this.sql.exec('INSERT INTO work VALUES(?,?,?,?)',row.id,now,data.step,data.log)
       return reply({ok:true})
     }
     if(action==='roomy')return this.roomy(data.code,now).error??reply({ok:true})
@@ -208,6 +220,10 @@ export class Changes{
       try{parts.forEach((part,i)=>this.unfinished.writeDataPoint({indexes:[row.id],blobs:[sum,data.base,row.nick??'',row.request??'',part],doubles:[i,parts.length]}))}
       catch{return reply({ok:false,error:'Could not keep it.'},503)}
       this.event(row.id,'unfinished',String(data.patch.length),row.request)
+      if(row.share&&row.request){
+        this.sql.exec('INSERT OR REPLACE INTO patches VALUES(?,?,?,?)',row.id,now,data.base,data.patch)
+        this.sql.exec('INSERT INTO work VALUES(?,?,?,?)',row.id,now,'unfinished','')
+      }
       return reply({ok:true})
     }
     if(action==='status'){
@@ -216,7 +232,16 @@ export class Changes{
       return reply({ok:true,state:row.pr?'opened':row.refused?'refused':row.sent?'waiting':'unused',...(row.pr?{url:'https://github.com/vltansky/zp/pull/'+row.pr}:{}),...(row.refused?{reason:row.refused}:{})})
     }
     if(action==='mine')return reply({ok:true,live:data.receipts.flatMap(r=>this.rows('SELECT code r,at FROM codes JOIN live USING(id) WHERE code=?',r))})
-    if(action==='queue')return reply({ok:true,opened:this.rows('SELECT id,pr FROM codes WHERE pr IS NOT NULL AND sent>? AND id NOT IN (SELECT id FROM live) ORDER BY sent DESC LIMIT 100',now-watchFor),ids:this.rows('SELECT id FROM codes WHERE sent IS NOT NULL AND pr IS NULL AND refused IS NULL ORDER BY sent LIMIT 20').map(r=>r.id)})
+    if(action==='work'){
+      const row=this.rows('SELECT id,request,pr FROM codes WHERE id=?',data.id)[0],log=this.rows('SELECT at,step,log FROM work WHERE id=? ORDER BY at,rowid',data.id)
+      if(!row||!log.length)return reply({ok:false},404)
+      return reply({ok:true,...row,log,...this.rows('SELECT base,patch FROM patches WHERE id=?',data.id)[0],comment:this.rows('SELECT comment FROM posted WHERE id=?',data.id)[0]?.comment})
+    }
+    if(action==='posted'){
+      this.sql.exec('INSERT OR REPLACE INTO posted VALUES(?,?,?)',data.id,data.comment,data.upto)
+      return reply({ok:true})
+    }
+    if(action==='queue')return reply({ok:true,work:this.rows('SELECT id FROM work LEFT JOIN posted USING(id) GROUP BY id HAVING max(at)>coalesce(max(upto),0) ORDER BY max(at) DESC LIMIT 40').map(r=>r.id),opened:this.rows('SELECT id,pr FROM codes WHERE pr IS NOT NULL AND sent>? AND id NOT IN (SELECT id FROM live) ORDER BY sent DESC LIMIT 100',now-watchFor),ids:this.rows('SELECT id FROM codes WHERE sent IS NOT NULL AND pr IS NULL AND refused IS NULL ORDER BY sent LIMIT 20').map(r=>r.id)})
     const row=this.rows('SELECT * FROM codes WHERE id=? AND sent IS NOT NULL',data.id)[0]
     if(!row)return reply({ok:false},404)
     if(action==='take'){
@@ -234,6 +259,8 @@ export class Changes{
     if(action==='settle'){
       this.sql.exec('UPDATE codes SET pr=?,refused=? WHERE id=?',data.pr||null,data.refused||null,row.id)
       this.sql.exec('DELETE FROM files WHERE id=?',row.id)
+      // The comment in the issue then names the pull request.
+      if(data.pr&&this.rows('SELECT id FROM work WHERE id=? LIMIT 1',row.id).length)this.sql.exec('INSERT INTO work VALUES(?,?,?,?)',row.id,now,'opened','')
       this.event(row.id,data.pr?'opened':'refused',data.pr?String(data.pr):data.refused,row.request)
       console.log(JSON.stringify({change:data.pr?'opened':'refused',id:row.id,pr:data.pr}))
       return reply({ok:true})

@@ -39,8 +39,6 @@ export default {
   'Запит збережено на пристрої. Надішлемо, коли буде зв’язок':'Request saved on your device. We will send it when you are back online',
   'надіслати':'send',
   'скасувати':'cancel',
-  'Спогад про місце':'A memory of this place',
-  'Позначка · x':'Mark · x',
   'Точка на мапі':'Point on the map',
   'Надсилання вимкнено: запит збережеться на цьому пристрої':'Sending is off: the request will be saved on this device',
   'Для огляду навколо авто затисніть ліву кнопку миші біля краю вікна':'Hold the left mouse button at the window’s edge to look around the car',

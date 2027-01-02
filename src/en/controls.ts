@@ -138,7 +138,6 @@ export default {
   'Час доби':'Time of day',
   'Погода й атмосфера':'Weather and atmosphere',
   'Місця':'Places',
-  'Додому':'Go home',
   'Мій маршрут':'My route',
   'Автопроліт містом':'City flyover',
   'Перейти до місця':'Go to a place',

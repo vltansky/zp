@@ -54,3 +54,26 @@ test('publication without tests, replay verification, deduped votes and admin pr
   call('owner','hide',{id,admin:true})
   assert.deepEqual(call('maker','list').games,[])
 })
+
+test('race routes publish without a win, and only ordered finishes unlock voting',t=>{
+  const db=new DatabaseSync(':memory:');t.after(()=>db.close())
+  const games=new GoldGames({storage:{sql:{exec:(s:string,...args:any[])=>({toArray:()=>s.startsWith('CREATE')?db.exec(s):db.prepare(s).all(...args)})},transactionSync:(f:()=>unknown)=>f()}})
+  const call=(player:string,op:string,data={})=>games.handle({player,op,...data})
+  const race={kind:'race',stops:[[0,0],[60,0],[60,60]],pace:17,rain:false}
+  for(const stops of [[],[[0,0]],[[0,0],[1,0]],[[0,0],[60,NaN]],Array(13).fill([0,0])]){
+    assert.throws(()=>call('maker','publish',{design:{...race,stops}}))
+  }
+  const {id}=call('maker','publish',{design:race}).game
+  assert.equal(call('guest','list',{races:true}).games[0].id,id)
+  assert.equal(call('guest','list').games.length,0)
+  assert.throws(()=>call('guest','start',{id,side:'cops'}))
+  const {key}=call('guest','start',{id,side:'race'})
+  db.exec('UPDATE runs SET started=started-8000')
+  const trace=Array.from({length:12},(_,i)=>[300,Math.min(i+1,6)*10,Math.max(0,i-5)*10])
+  assert.throws(()=>call('guest','finish',{key,trace:trace.slice(0,6)}))
+  assert.throws(()=>call('guest','finish',{key,trace:trace.map((_,i)=>[300,(i+1)*5,(i+1)*5])}))
+  assert.throws(()=>call('guest','vote',{id,vote:1}))
+  assert.equal(call('guest','finish',{key,trace}).game.players,1)
+  assert.throws(()=>call('guest','finish',{key,trace}))
+  assert.equal(call('guest','vote',{id,vote:1}).game.likes,1)
+})

@@ -25,7 +25,7 @@ export function aiContribute(ui:Controls){
     <button type="button" class="aiCopy">${tr('Скопіювати текст')}</button>
     <output role="status"></output>
     <details><summary>${tr('Що побачить ChatGPT?')}</summary><textarea readonly rows="9" aria-label="${tr('Текст для ChatGPT')}"></textarea></details>
-    <p class="aiNeeds">${tr('Режим Work є в платних планах ChatGPT, від Plus. Без нього нічого робити не треба: ваш запит ми вже маємо.')} ${tr('Обліковий запис GitHub не потрібен: ChatGPT надішле зміну сам.')} ${tr('Він також надсилає нам короткий журнал роботи, а якщо застрягне — незавершений код. Їх бачимо лише ми.')} <a href="${guideUrl}" ${away}>${tr('Докладніше')}</a></p>`
+    <p class="aiNeeds">${tr('Режим Work є в платних планах ChatGPT, від Plus. Без нього нічого робити не треба: ваш запит ми вже маємо.')} ${tr('Обліковий запис GitHub не потрібен: ChatGPT надішле зміну сам.')} ${tr('Хід своєї роботи, а якщо застрягне, то й незавершений код, він покаже у вашому запиті на GitHub. Їх бачать усі.')} <a href="${guideUrl}" ${away}>${tr('Докладніше')}</a></p>`
   document.getElementById('ui')!.append(dlg)
   const $=<E extends HTMLElement>(q:string)=>dlg.querySelector<E>(q)!
   const preview=$<HTMLTextAreaElement>('textarea'),notice=$('output'),go=$<HTMLAnchorElement>('.aiGo')

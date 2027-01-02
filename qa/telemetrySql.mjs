@@ -462,6 +462,19 @@ GROUP BY minute
 HAVING disconnects >= 10
 ORDER BY minute DESC
 LIMIT 100`},
+  // Written by the relay itself (relay/hostStats.js), so there is no player traffic column.
+  hosts:{about:'how often the player who leads the street changes, per hour of leading, and how long followers waited',sql:hours=>`SELECT intDiv(toUInt32(timestamp),3600)*3600 AS hour,
+  round(SUM(${rows}*double6)/3600,1) AS hosted_h, round(SUM(${rows}*double7)/3600,1) AS followed_h,
+  SUM(${rows}*double1) AS gone, SUM(${rows}*double2) AS unable, SUM(${rows}*double3) AS silent, SUM(${rows}*double4) AS met,
+  SUM(${rows}*double5) AS spared,
+  round(60*SUM(${rows}*(double1+double2+double3+double4))/SUM(${rows}*double6),3) AS changes_min,
+  round(60*SUM(${rows}*double5)/SUM(${rows}*double6),3) AS spared_min,
+  round(SUM(${rows}*double9)/if(SUM(${rows}*double8)>0,SUM(${rows}*double8),1)) AS gap_avg_ms, MAX(double10) AS gap_max_ms
+FROM ${dataset}
+WHERE timestamp > NOW() - INTERVAL '${hours}' HOUR AND index1='zp_hosts' AND double6>0
+GROUP BY hour
+ORDER BY hour DESC
+LIMIT 100`},
   // Hidden and prerendered pages open without anyone looking, so visible_opens counts shown='visible' only.
   funnel:{about:'load funnel by build and device: all and visible opens, reached the city, first move, active minute',sql:hours=>`SELECT ${open('build')} AS build, ${open('device')} AS device, ${open('os')} AS os,
   ${opens} AS opens, sumIf(${rows}*(1+${open('repeats')}),${is('zp_open')} AND ${open('shown')}='visible') AS visible_opens,
@@ -552,6 +565,13 @@ ${from(hours,['zp_match'])} AND ${slot('zp_match','forced')} != 'yes'
 GROUP BY kickoff, came, stand, flag, whistle, device
 ORDER BY kickoff DESC
 LIMIT 5000`},
+  raceCreator:{about:'Community race visitors by action. Each column counts distinct players in the selected window.',sql:hours=>`SELECT
+${['link','blank','remix','place','rules','review','test','publish-tap','publish','duplicate','detail','play','finish','rate'].map(k=>{
+    const seen=`position(' race-maker:${k} ' IN ${use('used')})>0`
+    return `  count(DISTINCT if(${seen},${use('distinct_id')},''))-max(if(${seen},0,1)) AS ${k.replace('-','_')}_visitors`
+  }).join(',\n')},
+  SUM(if(position(' gold-error:' IN ${use('used')})>0,${rows},0)) AS shared_catalog_errors
+${from(hours,['zp_use'])}`},
   creator:{about:'Cops vs Robbers visitors by action. Each column counts distinct players in the selected window.',sql:hours=>`SELECT
 ${['shown','map','map-play','post','post-create','street','street-play','street-games','menu','open','demo','browse','edit','blank','bases','place','gold','rules','review','publish-tap','duplicate','remix','test','won-cops','won-robbers','publish','share','link','detail','community','played','like','dislike','official','blocked'].map(k=>{
     const seen=`position(' gold:${k} ' IN ${use('used')})>0`

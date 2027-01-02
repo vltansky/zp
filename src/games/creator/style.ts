@@ -1,5 +1,7 @@
 import cover from '../../../assets/gold-chase.webp'
+import {raceSignalStyle} from '../raceSignal.ts'
 export const style=`
+${raceSignalStyle}
 #goldRace{position:fixed;z-index:12;left:50%;transform:translateX(-50%);top:max(88px,env(safe-area-inset-top));pointer-events:auto;background:#14242bee;color:#fff;border-radius:14px;padding:9px 14px;font:600 14px system-ui;width:max-content;max-width:95vw}
 #goldRace button{margin-left:10px;background:#c0fa67;color:#132025;border:0;padding:7px;border-radius:8px;cursor:pointer}
 #goldCreator{box-sizing:border-box;width:min(1150px,97vw);height:min(720px,94dvh);padding:0;margin:auto;background:#122129;color:#f3f7f7;border:1px solid #506068;border-radius:18px;font:14px system-ui;overflow:hidden}
@@ -94,4 +96,13 @@ export const style=`
    & .cover{display:none}
  }
 }
+body:has(#goldRace) :is(#controlsGuide,#voiceGuide,#fireworkStatus,#fireworkHint){display:none}
+#goldCreator .creatorChoices>div+div{border-top:1px solid #536175;margin-top:16px;padding-top:16px}
+#goldCreator .creatorChoices button+button{margin-top:6px}
+#goldCreator #undoStop{width:auto}
+#goldCreator #driveTrack{width:100%;min-height:44px;margin-bottom:8px}
+#goldCreator .line #driveTrack{margin:0}
+#goldCreator[data-step=route] section{min-height:min(200px,43vh)}
+#goldCreator[data-step=route] .line{margin:0}
+#goldCreator[data-step=route] .zoom button{min-width:36px}
 `

@@ -25,12 +25,12 @@ import {awayPlace,carFields,code,honoured,hullFields,readRide,seatFields,sentMod
 import {cityActors} from './cityActors.ts'
 import {coatOf} from './carCoat.ts'
 import {cityNumber,closeReason,configuredCity,endpoint,revision,type Act,type ChatViewWire,type Npc,type Pose} from './cityWire.ts'
-import {companyReach,posePeriod,sendBudget} from './sendBudget.ts'
+import {companyReach,posePeriod,sendBudget,stillPeriod} from './sendBudget.ts'
 import {goMeter,linkLag} from './peerDrive.ts'
 import {citySeat} from './citySeat.ts'
 import {holdTime} from './heldPeers.ts'
 import {heartbeat} from './heartbeat.ts'
-import {hostPace} from './hostPace.ts'
+import {canLead,hostPace} from './hostPace.ts'
 import {moderation} from './moderation.ts'
 import {askCities} from './cityList.ts'
 import {arrival,cityServers} from './cityServers.ts'
@@ -832,6 +832,15 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
     if(link==='reconnecting')scheduleRetry(50+Math.random()*200)
   }
   document.addEventListener('visibilitychange',availability)
+  // A hidden page draws nothing, so its street stops for everybody around. Say
+  // so at once instead of letting the relay wait until the traffic falls silent.
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden||!managed||!latest?.host||!socket||!ready(performance.now()))return
+    latest={...latest,host:undefined,go:undefined}
+    post(socket,JSON.stringify({type:'pose',...latest,seq:++seq,jump:false,sent:Math.round(performance.now())}))
+    // The first picture after the return offers to lead again.
+    previous=''
+  })
   // The relay binds a verified badge to the connection. Rejoin without
   // it when the last paid second is spent, keeping the current city.
   // An edit must reach the next relay batch, even in a short visit.
@@ -958,7 +967,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         const seat=rides.seat,called=delivery(now),hull=seat?undefined:p.craft?.hull??called?.hull
         const at=called??(seat||hull?p:p.craft?.presence??p)
         const gone=idle?.still
-        const canHost=managed&&pace.fit(now)&&ui.traffic&&trafficReady&&!ui.paused&&!p.craft?.flying&&!seat
+        const canHost=managed&&canLead({fit:pace.fit(now),hidden:document.hidden,traffic:!!ui.traffic,ready:trafficReady,following:crowd.following,paused:!!ui.paused,flying:!!p.craft?.flying,riding:!!seat})
         const state={...(canHost?{host:true as const}:{}),...(ui.nick&&(tabs||chatOn)?{nick:ui.nick}:{}),x:gone?awayPlace(at.x):at.x,z:gone?awayPlace(at.z):at.z,yaw:Math.atan2(Math.sin(at.yaw),Math.cos(at.yaw)),...carFields(p.drive&&!seat?sentModel(p.model,p.borrowed?.model):-1,at.y,p.drive&&!seat?coatOf(p):0),
           ...(p.drive&&!seat?{braking:p.braking,steer:Math.round(p.steer*1000)/1000,...(go?{go}:{}),...(p.skid>.05?{skid:Math.min(1,Math.round(p.skid*100)/100)}:{})}:{}),
           ...(p.ghost&&!seat?{ghost:true as const}:{}),
@@ -969,7 +978,7 @@ export function multiplayer(ui:Controls,crowd:ReturnType<typeof npcSync>,...args
         // Resend a stationary pose occasionally in case the last sample was rate limited.
         // One repeat after stopping lets receivers zero their extrapolated velocity.
         still=key===previous?still+1:0
-        if(jump||still<2||now-last>5000){
+        if(jump||still<2||now-last>stillPeriod){
           // Position came from the frame clock. Variable CPU work before send
           // must not change the speed and yaw rate inferred on another screen.
           const pose:Pose={type:'pose',...state,...(go&&!tabs&&lag.ms?{lag:lag.ms}:{}),seq:++seq,jump,sent:Math.round(now)}

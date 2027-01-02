@@ -10,7 +10,7 @@ import {checkChange,checkUnfinished,isPhoto} from '../relay/playerChangeRules.js
 //   node tools/sendChange.mjs --code <code> --status
 //   --base <commit>   where the code came from a ZIP and git knows only a local commit (docs/contribute-with-ai.md)
 //   node tools/sendChange.mjs --code <code> --step researched --note "Found two photos"   tells us how it goes
-// With "stuck" and "feedback" the unfinished code goes too, unless the change was sent. Only the maintainers see it.
+// With "stuck" and "feedback" the unfinished code goes too, unless the change was sent. It appears in the public issue of the player's note.
 const {values}=parseArgs({options:{code:{type:'string'},title:{type:'string'},about:{type:'string'},status:{type:'boolean'},step:{type:'string'},note:{type:'string'},base:{type:'string'},to:{type:'string'}}})
 const inbox=values.to??'https://zp-player-changes.vl-tansky.workers.dev',url=inbox+(values.step?'/progress':'/change')
 const stop=message=>{console.error(message);process.exit(1)}
@@ -48,7 +48,7 @@ if(values.step){
   if(answer.ok&&['stuck','feedback'].includes(values.step))try{
     const work=unfinished(),problem=work&&checkUnfinished(work).error
     if(problem)console.log('The unfinished code is not kept: '+problem)
-    else if(work&&(await post(JSON.stringify(work),inbox+'/unfinished')).ok)console.log('The unfinished code is kept for the maintainers. They can finish it, and the player still gets the credit.')
+    else if(work&&(await post(JSON.stringify(work),inbox+'/unfinished')).ok)console.log('The unfinished code is kept. Somebody else can finish it, and the player still gets the credit.')
   }catch{/* No git or no connection. */}
   if(values.step==='stuck')console.log('If you stop here: '+reflect)
   process.exit(0)

@@ -1,5 +1,5 @@
 export default {
-  'Збір тут':'Meetup here',
+  'Зібрати людей тут':'Call people here',
   'Збори':'Meetups',
   'Зустріч':'Meetup',
   'Гонка':'Race',

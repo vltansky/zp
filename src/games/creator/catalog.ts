@@ -1,9 +1,10 @@
 import {own} from '../../roleBadge.ts'
 import {telemetry} from '../../telemetry.ts'
+import type {Track} from './course.ts'
 import type {Layout} from './gold.ts'
 
 export interface Game{
-  id:string;design:Layout;author:string;mine:boolean;players:number;likes:number;runs:number
+  id:string;design:Layout|Track;author:string;mine:boolean;players:number;likes:number;runs:number
   vote:number|null;official:boolean;eligible:boolean
 }
 interface Reply{games:Game[];game:Game;key:string;admin:boolean;existing?:boolean}
@@ -15,7 +16,7 @@ export async function api(op:string,body:object={}):Promise<Reply>{
     let player=localStorage.getItem(storage)
     if(!player){player=crypto.randomUUID();localStorage.setItem(storage,player)}
     const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(8000),
-      body:JSON.stringify({...body,op,player,badge:!local&&own.badge.startsWith('admin.')?own.badge:undefined})})
+      body:JSON.stringify({...body,op,player,races:true,badge:!local&&own.badge.startsWith('admin.')?own.badge:undefined})})
     const result=await res.json()
     if(!res.ok)throw Error(result.error||String(res.status))
     return result

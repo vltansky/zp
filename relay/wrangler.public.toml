@@ -10,7 +10,7 @@ enabled = true
 enabled = true
 invocation_logs = false
 [vars]
-ORIGINS = "https://www.vltansky.com,https://vltansky.com"
+ORIGINS = "https://mistoua.com,https://www.vltansky.com,https://vltansky.com"
 CHAT = "on"
 ZP_SHIELD = "on"
 RELEASE_URL = "https://www.vltansky.com/zp/"
