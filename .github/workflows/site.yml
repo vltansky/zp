@@ -144,12 +144,31 @@ jobs:
           done
           exit 1
 
+  public-package:
+    needs: [changelog, record]
+    if: >-
+      always() && github.ref == 'refs/heads/main' && github.event_name == 'push' &&
+      vars.ZP_PUBLIC_RELEASE == 'enabled' && needs.changelog.result == 'success' &&
+      (needs.record.result == 'success' || needs.record.result == 'skipped')
+    permissions:
+      actions: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      # Trigger the protected release code only after the changelog job, including
+      # its optional auto-generated commit. The job reads main itself, never a user ref.
+      - name: Request protected deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run zp-package.yml -R vltansky/zp --ref vladta/zp-production
+
   request:
     needs: [changelog, record]
     # Lint, types, specs and guard run locally before a push (AGENTS.md), not here.
     # A GITHUB_TOKEN push does not start another run. Dispatch once after `record`.
     if: >-
       always() && github.ref == 'refs/heads/main' && !inputs.preview &&
+      (vars.ZP_PUBLIC_RELEASE != 'enabled' || github.event_name != 'push') &&
       needs.changelog.result == 'success' &&
       (needs.record.result == 'success' || needs.record.result == 'skipped')
     runs-on: ubuntu-latest

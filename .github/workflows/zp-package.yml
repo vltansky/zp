@@ -1,0 +1,146 @@
+name: ZP protected package
+on:
+  workflow_dispatch:
+  push:
+    branches: [vladta/zp-deploy-rehearsal]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zp-package-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    if: >-
+      github.repository == 'vltansky/zp' &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/vladta/zp-deploy-rehearsal' && github.actor == 'vltansky') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/vladta/zp-production' &&
+      github.actor == 'github-actions[bot]' && vars.ZP_PUBLIC_RELEASE == 'enabled'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ github.event_name == 'workflow_dispatch' && 'zp-production' || 'zp-package-dry-run' }}
+    env:
+      IMAGE: node:24.22.1-bookworm@sha256:d862bb5d082c5ae0210ac07e8c0344cb8cf7bef6d78e9b8c50c179da923108ea
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Resolve current game main for production
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: main
+          path: candidate
+      - name: Resolve the game revision
+        run: |
+          game="$GITHUB_WORKSPACE"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then game="$game/candidate"; fi
+          echo "GAME_ROOT=$game" >> "$GITHUB_ENV"
+          echo "GAME_SHA=$(git -C "$game" rev-parse HEAD)" >> "$GITHUB_ENV"
+      - name: Build game without site access
+        run: bash scripts/packageRehearsal.sh game
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.22.1'
+          package-manager-cache: false
+      - name: Check current MistoUA login, routes and caching without publishing
+        if: github.event_name == 'push'
+        run: node scripts/verifyMisto.mjs
+      # Cache only previously published game files. Private checkout follows this step.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/published-zp
+          key: zp-public-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: zp-public-v1-
+      - name: Check the container output before reading it on the host
+        run: |
+          test -d "$RUNNER_TEMP/game/dist/assets"
+          test -z "$(find "$RUNNER_TEMP/game/dist" ! -type d ! -type f -print -quit)"
+      - name: Validate published assets against the live manifest
+        id: retain
+        env:
+          CACHE_AUTH: ${{ secrets.PUBLISHED_ASSET_CACHE_AUTH }}
+        run: |
+          node scripts/publishedAssets.mjs "$RUNNER_TEMP/game/dist" "$RUNNER_TEMP/published-zp"
+          test -s "$RUNNER_TEMP/game/dist/release-assets.json"
+      - name: Preserve verified downloads even when a retry is needed
+        if: ${{ !cancelled() && (steps.retain.outcome == 'success' || steps.retain.outcome == 'failure') }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/published-zp
+          key: zp-public-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Fetch pinned site snapshot with a read-only key
+        env:
+          SITE_KEY: ${{ secrets.SITE_SNAPSHOT_KEY }}
+          SITE_REV: ${{ vars.SITE_SNAPSHOT_REV }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$SITE_REV" =~ ^[a-f0-9]{40}$ && -n "$SITE_KEY" ]]
+          key=$(mktemp)
+          trap 'shred -u "$key"' EXIT
+          printf '%s\n' "$SITE_KEY" > "$key"
+          unset SITE_KEY
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$RUNNER_TEMP/hosts"
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/hosts"
+          cd "$RUNNER_TEMP"
+          git init -q snapshot
+          live=$(git ls-remote git@github.com:vltansky/vltansky.com.git refs/heads/main 2>/dev/null | cut -f1)
+          test "$live" = "$SITE_REV" || { echo 'Refresh the site pin before deploying'; exit 1; }
+          git -C snapshot fetch -q --depth=1 git@github.com:vltansky/vltansky.com.git "$SITE_REV" 2>/dev/null
+          test "$(git -C snapshot rev-parse FETCH_HEAD)" = "$SITE_REV"
+          mkdir site
+          git -C snapshot archive FETCH_HEAD | tar -x -C site
+      - name: Install locked site dependencies without lifecycle scripts
+        run: bash scripts/packageRehearsal.sh dependencies
+      - name: Build offline and verify synthetic credential isolation
+        if: github.event_name == 'push'
+        run: bash scripts/packageRehearsal.sh package
+
+      - name: Compile production backend offline
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          STORE_TOKEN: ${{ secrets.ZP_ACCOUNT_STORE_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$STORE_TOKEN"
+          token=$(mktemp)
+          trap 'shred -u "$token"' EXIT
+          printf '%s' "$STORE_TOKEN" > "$token"
+          unset STORE_TOKEN
+          STORE_FILE="$token" bash scripts/packageRehearsal.sh package
+      - name: Prepare pinned Wix CLI
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/wix" --no-audit --no-fund @wix/cli@1.2.23 >/dev/null 2>&1
+          test -x "$RUNNER_TEMP/wix/node_modules/.bin/wix"
+      - name: Authenticate and release the checked package
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          RELEASE_KEY: ${{ secrets.ZP_WIX_RELEASE_KEY }}
+          SITE_REV: ${{ vars.SITE_SNAPSHOT_REV }}
+        run: |
+          set -euo pipefail
+          test -n "$RELEASE_KEY"
+          cd "$RUNNER_TEMP/site"
+          cd hosting/wix-accounts
+          wix="$RUNNER_TEMP/wix/node_modules/.bin/wix"
+          "$wix" login --api-key "$RELEASE_KEY" >/dev/null 2>&1
+          unset RELEASE_KEY
+          "$wix" release --comment "GitHub $SITE_REV zp $GAME_SHA" >/dev/null 2>&1
+      - name: Verify live routes and deployed revision
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 4 --max-time 20 https://vltansky.com/ -o /dev/null
+          curl -fsSL --retry 4 --max-time 20 https://www.vltansky.com/reichman-rush/ -o /dev/null
+          for path in zp zp/; do
+            curl -fsSL --retry 4 --max-time 20 "https://vltansky.com/$path" -o "$RUNNER_TEMP/game.html"
+            grep -Fq '/zp/assets/' "$RUNNER_TEMP/game.html"
+          done
+          node scripts/verifyMisto.mjs "$RUNNER_TEMP/game/dist"

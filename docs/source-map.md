@@ -142,6 +142,7 @@
 | `docs/` | [Указатель](README.md) |
 | `ios/` | Приложение для iPhone и iPad, которое открывает сайт игры, [ios.md](ios.md) |
 | `relay/` | Сервер сетевой игры на Cloudflare |
+| `scripts/` | Сборка без публикации в защищённой ветке, `scripts/packageRehearsal.sh` и `scripts/offlinePackage.sh` |
 | `skills/` | Навыки агентов |
 | `store/` | Тексты и картинки для Google Play и App Store, [publishing.md](publishing.md) |
 | `tools/` | [Замеры восстановления Космоса и Бабурки](../tools/place-trials/README.md), индекс архивных фотографий, `tools/sendChange.mjs` — отправка изменения игрока из ChatGPT |

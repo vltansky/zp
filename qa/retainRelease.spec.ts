@@ -50,9 +50,9 @@ async function serve(t,state){
 const manifestOf=dir=>JSON.parse(readFileSync(join(dir,manifestName),'utf8'))
 
 test('only content-hashed asset names are retained',()=>{
-  for(const name of ['index-N73Ua_7t.js','city-7c38c485bfe63af8.bin','region--1_-3-96257699af58b7e3.bin','lada2107.mobile.glb-CDFOFq00.bin','sky-HzBz6QgW.hdr'])
+  for(const name of ['draco_decoder-Z1_iN-Ht.wasm','faults-BHZrhhvP.txt','restore-a0fb1c816b3c.js','index-N73Ua_7t.js','city-7c38c485bfe63af8.bin','region--1_-3-96257699af58b7e3.bin','lada2107.mobile.glb-CDFOFq00.bin','sky-HzBz6QgW.hdr'])
     assert.equal(isHashedAsset(name),true,name)
-  for(const name of ['index.html','asset-cache.js','release-assets.json','../index-N73Ua_7t.js','a/b-N73Ua_7t.js','portal.jpg','x-N73Ua_7t.wasm',''])
+  for(const name of ['restore-zzzzzzzzzzzz.js','../restore-a0fb1c816b3c.js','index.html','asset-cache.js','release-assets.json','../index-N73Ua_7t.js','a/b-N73Ua_7t.js','portal.jpg','x-N73Ua_7t.wasm',''])
     assert.equal(isHashedAsset(name),false,name)
 })
 
@@ -208,4 +208,69 @@ test('a file that keeps failing stays in the manifest for the next build',async 
   assert.ok(existsSync(join(out,'assets','a-11111111.js')))
   assert.equal(existsSync(join(out,'assets','b-11111111.js')),false)
   assert.equal(manifestOf(out).files['b-11111111.js'].seen,t0)
+})
+
+test('packaging reuses only verified published bytes and refuses an incomplete release',async t=>{
+  const root=tempDir(t),out=join(root,'dist'),cacheDir=join(root,'published')
+  const name='a-11111111.js',now=Date.now()
+  const state={requests:[] as string[],assets:{[name]:'a1'},manifest:{version:1,files:{[name]:{seen:now,bytes:2}}},failFor:{[name]:0}}
+  const site=await serve(t,state)
+  const run=async()=>{
+    build(out,{'a-22222222.js':'a2'})
+    await retainReleaseAssets({outDir:out,site,now,cacheDir,strict:true,log:quiet})
+  }
+  await run()
+  assert.equal(readFileSync(join(cacheDir,name),'utf8'),'a1')
+  assert.equal(existsSync(join(cacheDir,'a-22222222.js')),false)
+  state.requests.length=0
+  await run()
+  assert.equal(state.requests.filter(path=>path.startsWith('/assets/')).length,0)
+  assert.equal(readFileSync(join(out,'assets',name),'utf8'),'a1')
+  writeFileSync(join(cacheDir,name),'bad size')
+  state.failFor[name]=9
+  await assert.rejects(run,/incomplete/)
+  assert.equal(existsSync(join(out,manifestName)),false)
+})
+
+test('strict packaging rejects missing or unreadable production manifests',async t=>{
+  const root=tempDir(t),out=join(root,'dist')
+  const site=await serve(t,{requests:[],manifest:'<html>'})
+  build(out,{'a-11111111.js':'a1'})
+  await assert.rejects(retainReleaseAssets({outDir:out,site,strict:true,log:quiet}),/not readable/)
+})
+
+test('public cache rejects same-size substitutions and keeps the warm path offline for assets',async t=>{
+  const {prepare}=await import('../scripts/publishedAssets.mjs')
+  const root=tempDir(t),out=join(root,'dist'),cache=join(root,'cache')
+  const name='a-11111111.js',now=Date.now(),requests:string[]=[]
+  const site=await serve(t,{requests,assets:{[name]:'a1'},manifest:{version:1,files:{[name]:{seen:now,bytes:2}}}})
+  async function run(){
+    build(out,{'a-22222222.js':'a2'})
+    requests.length=0
+    await prepare(out,cache,'x'.repeat(32),{site,log:quiet})
+    assert.equal(readFileSync(join(out,'assets',name),'utf8'),'a1')
+    return requests.filter(path=>path.startsWith('/assets/')).length
+  }
+  assert.equal(await run(),1)
+  assert.equal(await run(),0)
+  writeFileSync(join(cache,'assets',name),'xx')
+  assert.equal(await run(),1)
+})
+
+test('a failed cold fill can resume without approving a partial package',async t=>{
+  const {prepare}=await import('../scripts/publishedAssets.mjs')
+  const root=tempDir(t),out=join(root,'dist'),cache=join(root,'cache')
+  const a='a-11111111.js',b='b-11111111.js',now=Date.now(),requests:string[]=[],logs:string[]=[]
+  const failFor={[b]:3}
+  const site=await serve(t,{requests,failFor,assets:{[a]:'a1',[b]:'b1'},manifest:{version:1,files:{[a]:{seen:now,bytes:2},[b]:{seen:now,bytes:2}}}})
+  const run=()=>prepare(out,cache,'x'.repeat(32),{site,log:line=>logs.push(line),spacingMs:0})
+  build(out,{'a-22222222.js':'a2'})
+  await assert.rejects(run(),/incomplete/)
+  assert.equal(existsSync(join(out,manifestName)),false)
+  assert.ok(logs.some(line=>line.includes('503')))
+  build(out,{'a-22222222.js':'a2'})
+  requests.length=0
+  await run()
+  assert.deepEqual(requests.filter(path=>path.startsWith('/assets/')),['/assets/'+b])
+  assert.equal(readFileSync(join(out,'assets',a),'utf8'),'a1')
 })
