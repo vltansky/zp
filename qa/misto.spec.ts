@@ -59,3 +59,13 @@ test('both login paths mark only the Wix callback, and logout clears local crede
   assert.equal(logout.headers.get('location'),home+'/')
   assert.match(logout.headers.getSetCookie()[0],/^wixSession=.*Max-Age=0/)
 })
+
+test('only the trusted proxy marks one-time transfers and preserves the HttpOnly session',async()=>{
+  const url=home+'/api/zp/account/handoff'
+  assert.equal((await serve(new Request(url,{method:'POST',headers:{origin:wix}}),noFetch)).status,403)
+  const r=await serve(new Request(url,{method:'POST',headers:{origin:home,'x-zp-misto':'0'}}),async(_:string,init:RequestInit)=>{
+    assert.equal(new Headers(init.headers).get('x-zp-misto'),'1')
+    return Response.json({},{headers:{'set-cookie':'wixSession=temporary; Secure; HttpOnly; Path=/'}})
+  })
+  assert.match(r.headers.get('set-cookie')!,/HttpOnly/)
+})

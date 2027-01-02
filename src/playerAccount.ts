@@ -1,3 +1,4 @@
+import {manualMove,supported,skipAutomatic} from './siteBridge.ts'
 import {recover,loginMessage} from './loginRecovery.ts'
 import {tr,locale} from './i18n.ts'
 import {icon} from './controlIcons.ts'
@@ -351,6 +352,7 @@ function bindWixEmail(
 }
 
 function signOut(returnTo='/zp/'){
+  skipAutomatic()
   nextSaveScope(null)
   const form=document.createElement('form')
   form.method='post'
@@ -389,6 +391,7 @@ function setup(){
     </header>
     ${vipIntro()}
     <p id="playerAccountNote" data-note role="status"></p>
+    ${hostedAccounts&&supported()?`<button type="button" data-restore-site>${tr('Відновити прогрес з іншого сайту')}</button>`:''}
     <div data-recovery hidden>
       <button type="button" data-account-retry>${tr('Спробувати ще раз')}</button>
       <button type="button" data-keep-playing>${tr('Продовжити гру')}</button>
@@ -462,6 +465,8 @@ ${hostedAccounts?referralSection():''}
       <button type="button" data-delete-account hidden>${tr('Видалити обліковий запис')}</button>
     </section>
 ${hostedAccounts?deletionSection():''}`
+  const transfer=panel.querySelector<HTMLButtonElement>('[data-restore-site]')
+  if(transfer)transfer.onclick=()=>{flushPlayerStats();manualMove()}
   for(const button of panel.querySelectorAll<HTMLButtonElement>('[data-close],[data-continue-guest],[data-keep-playing]'))button.onclick=()=>panel.close()
   panel.addEventListener('close',()=>{
     if(panel.open)return

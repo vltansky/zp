@@ -222,6 +222,7 @@ export default {
   'Мапа відкриється, щойно завантажиться місто':'The map opens as soon as the city has loaded',
   'Обліковий запис':'Account',
   'Увійти':'Sign in',
+  'Відновити прогрес з іншого сайту':'Restore progress from the other site',
   'Інші способи входу':'Other sign-in options',
   'Прогрес зберігається':'Progress saved',
   'Увійти, щоб зберегти прогрес':'Sign in to save progress',

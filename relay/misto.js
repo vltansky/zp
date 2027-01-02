@@ -65,6 +65,7 @@ export async function serve(request,send=fetch){
     if(cookies.length)headers.set('Cookie',cookies.join('; '))
     if(!read){
       headers.set('Origin',wix)
+      if(path==='/api/zp/account/handoff')headers.set('X-ZP-Misto','1')
       headers.set('Referer',wix+'/zp/')
     }
   }

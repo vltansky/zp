@@ -1,4 +1,6 @@
 import './oldSafari.ts'
+import {hostedAccounts} from './playerSave.ts'
+import {firstVisit,result as transferResult} from './siteBridge.ts'
 import {workshop} from './games/creator/web.ts'
 import './installPrompt.ts'
 import {showLoadingTips} from './loadingTips.ts'
@@ -242,6 +244,15 @@ function showKeys(){
   track.append(keys)
 }
 async function open(){
+  if(hostedAccounts){
+    try{
+      const result=sessionStorage.getItem(transferResult)
+      if(result){
+        sessionStorage.removeItem(transferResult)
+        telemetry?.account(result==='failed'?'fail':'ok','transfer',result)
+      }else if(!robot(navigator.userAgent)&&await firstVisit())return
+    }catch{/* Blocked storage must not stop the game. */}
+  }
   rememberReferral()
   // A tab that keeps opening by itself and never reaches the city waits for the player.
   if(reloadLoop()){
