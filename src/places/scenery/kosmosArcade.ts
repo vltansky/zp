@@ -1,3 +1,5 @@
+import {chainFront} from '../../chainFront.ts'
+import {displayGlass} from '../../shopGlass.ts'
 import {markDoor} from '../../doorways.ts'
 import {floorAboveStairToe,riser,tread} from '../../entrances.ts'
 import {roundPane} from '../../fanlight.ts'
@@ -7,7 +9,7 @@ import {ring} from '../../poliakStone.ts'
 import {retailStyle} from '../../retail.ts'
 import {ridgedRoof} from '../../roofline.ts'
 import {dressing} from '../../shopTrim.ts'
-import {shopDoor} from '../../storefronts.ts'
+import {shopDoor,shopfronts} from '../../storefronts.ts'
 import type {Elevation} from '../../types.ts'
 import {booth,pharmacySteps} from '../entrances/kosmos.ts'
 import type {BuildingHooks} from '../place.ts'
@@ -46,7 +48,8 @@ function pediment(f:Face,top:number,lod:number){
 }
 
 export const arcade98:BuildingHooks={
-  facade({b,building:{p},top,lod,elevation}){
+  facade({b,building,top,lod,elevation}){
+    const {p}=building
     // Look out towards Kosmichna. Negative depth puts the ridge over the flats.
     const f=new Face(p[2],p[1],b)
     ridgedRoof(f,top+.03,15.25,top+2.6,7.4,0xd4d3c8,0xc0c1b8)
@@ -62,17 +65,20 @@ export const arcade98:BuildingHooks={
       f.box(doorX,h-1,stairs.width,1,d,i?tread:d,0x76716a)
       if(lod<2)f.box(doorX,h-.05,stairs.width+.06,.05,d+.04,.14,0xaaa598)
     }
-    const bays=[2.1,5.47,9.1,12.6,doorX,19.6,23.1,26.6,30.1,33.6,37.1,40.6,44.1,47.4]
+    const shops=shopfronts.get(building)?.get(p[2])
+    const seed=shops?.find(s=>'node' in s.source&&s.source.node===3047119089)
+    const pharmacy=shops?.find(s=>'node' in s.source&&s.source.node===3047119090)
+    const bays=[2.1,seed?shopDoor(seed):5.47,seed?.center??8.13,12.6,doorX,pharmacy?.center??18.56,23.1,26.6,30.1,33.6,37.1,40.6,44.1,47.4]
     for(const [i,x] of bays.entries()){
       const y=elevation(f.x+f.u*x,f.z+f.v*x),door=i===1||i===4
-      const sill=i===4?floor:y+(door?.09:.62),spring=y+(i===4?2.44:2.18),r=1.14,n=lod===2?6:12
+      const sill=i===4?floor:y+(door?.09:.62),spring=y+(i===4?2.44:2.18),r=door||i===2||i===5?.99:1.14,n=lod===2?6:12
       roundPane(f,x,sill,r,spring-sill,.11,5,n,0x798481)
       ring(f,x,spring,r+.09,.21,.28,chalk,Math.PI,n)
       for(const s of [-1,1])f.box(x+s*(r+.09),sill-.12,.28,spring-sill+.12,.21,.25,chalk)
       f.panel(x,spring-.07,2*r,.08,.15,chalk)
       if(lod===2)continue
       f.panel(x,sill,.063,spring-sill,.15,chalk)
-      f.box(x,sill-.13,2.73,.12,.29,.31,0x938a7d)
+      f.box(x,sill-.13,2*r+.45,.12,.29,.31,0x938a7d)
       if(door)f.pane(x,sill,1.59,spring-sill-.07,.17,12)
       else if(i===3||i===6)for(let k=0;k<6;k++)f.panel(x,sill+.11+.19*k,2.19,.15,.16,0xb6b4a8)
     }
@@ -92,9 +98,15 @@ export const arcade98:BuildingHooks={
     if(f.u>-.75||f.v>-.55)return false
     const x=front.center,w=front.width,u=shopDoor(front)
     const pharmacy='retail' in front.source&&front.source.retail==='pharmacy'
-    if(near)markDoor(f,'shop',u,y+(pharmacy?pharmacySteps.count*riser:0),{name:front.name,span:[x-w/2-u,x+w/2-u],row:dressing(front,seed,!!retailStyle(front.source,seed).chain).row})
-    f.box(x,y+3.43,w,.61,.34,.38,pharmacy?0x20714c:chalk,true)
-    if(lod<2)f.text(front.name.toUpperCase(),x,y+3.5,.4,.36,pharmacy?chalk:0x3d673f)
+    const {chain,index}=retailStyle(front.source,seed),dress=dressing(front,seed,!!chain)
+    if(lod<2){
+      displayGlass(f,x,y+.65,1.92,1.43,index,undefined,false,.268,dress.hours)
+      f.panel(x,y+.65,.06,1.45,.28,chalk)
+    }
+    if(near)markDoor(f,'shop',u,y+(pharmacy?pharmacySteps.count*riser:0),{name:front.name,span:[x-w/2-u,x+w/2-u],row:dress.row})
+    f.box(x,y+3.43,w,.61,.34,.38,chain?.tone??chalk,true)
+    if(chain)chainFront(f,chain,x,y+3.43,w,.61,.34,near,front.name)
+    else if(lod<2)f.text(front.name.toUpperCase(),x,y+3.5,.4,.36,0x3d673f)
     return true
   }
 }
