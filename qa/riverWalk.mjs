@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
-import {withBrowser,watchErrors,loadGame,settle} from './harness.mjs'
+import {withBrowser,watchErrors,loadGame,settle,patience} from './harness.mjs'
 import views from './shoreViews.json' with {type:'json'}
 
 const folder=process.argv[2]??'dist/river-walk'
@@ -8,6 +8,7 @@ const file=process.argv[3]
 await mkdir(folder,{recursive:true})
 await withBrowser(async browser=>{
   const page=await browser.newPage({viewport:{width:1120,height:680}})
+  page.setDefaultTimeout(patience)
   const errors=watchErrors(page,{console:true})
 
   async function capture(name){
@@ -25,7 +26,7 @@ await withBrowser(async browser=>{
 
   async function place(id){
     const v=views.find(v=>v.id===id)
-    await loadGame(page,{file,query:'qa&reference&view='+id,hash:'river-'+id,frames:5})
+    await loadGame(page,{file,query:'qa&reference&view='+id,hash:'river-'+id,frames:5,noRaster:'runner'})
     await settle(page,{frames:0,glazing:false})
     await page.evaluate(()=>document.body.classList.add('clean'))
     const start=await capture(id)

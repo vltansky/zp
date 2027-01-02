@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {mkdir,readFile, writeFile} from 'node:fs/promises'
-import {withBrowser,watchErrors,loadGame,freshStandalone} from './harness.mjs'
+import {withBrowser,watchErrors,loadGame,freshStandalone,patience} from './harness.mjs'
 import {square} from '../src/blockLayout.ts'
 
 const root=new URL('../dist/',import.meta.url)
@@ -12,6 +12,7 @@ await mkdir(new URL('../dist/validation/',import.meta.url),{recursive:true})
 const launches=[]
 await withBrowser(async browser=>{
   const page=await browser.newPage({offline:true,viewport:{width:1280,height:800}})
+  page.setDefaultTimeout(patience)
   const errors=watchErrors(page,{console:true})
   async function check(id,expected) {
     const frame=await page.evaluate(()=>window.sim?.stats.frames??0)
@@ -32,8 +33,9 @@ await withBrowser(async browser=>{
   }
   // Changing just the fragment in one tab would skip the game's cold start.
   for(const id of ['left','corner-up','view2019','stand','path','to-yard','school','bypass','four-back','patriot-close','patriot-yard','twins','spire-fit']){
-    await loadGame(page,{file:game,query:'qa&view='+id,hash:id,frames:false})
+    await loadGame(page,{file:game,query:'qa&view='+id,hash:id,frames:false,noRaster:'runner'})
     await check(id,cameras.find(c=>c.id===id))
+    console.log(id)
   }
   await page.keyboard.press('Shift+m')
   await page.locator('#list button').nth(4).click()

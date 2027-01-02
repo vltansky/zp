@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
-import {withBrowser,watchErrors} from './harness.mjs'
+import {withBrowser,watchErrors,loadGame,patience} from './harness.mjs'
 import {serverFor} from './servers.mjs'
 import views from './layerViews.json' with {type:'json'}
 
@@ -11,10 +11,11 @@ assert.ok(['127.0.0.1','localhost'].includes(base.hostname))
 await mkdir('dist/layer-links',{recursive:true})
 await withBrowser(async browser=>{
   const page=await browser.newPage({viewport:{width:1120,height:680}})
+  page.setDefaultTimeout(patience)
   const errors=watchErrors(page)
   for(const v of views){
     // A separate document is required because the arrival hash is read on startup.
-    await page.goto(new URL('/zp/?qa='+v.id+'#'+v.id,base).href)
+    await loadGame(page,{base:base.href,query:'qa='+v.id,hash:v.id,frames:false,noRaster:'runner'})
     await page.waitForFunction(()=>window.sim?.stats.frames>6&&!sim.district.queue.length)
     const result=await page.evaluate(ref=>{
       const {player:p,city,renderer}=sim
